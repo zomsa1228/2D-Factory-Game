@@ -28,6 +28,9 @@ const nrm = (a) => v3(a).normalize();
 export const WEAPON_SPECS = {
   // back: 背負うときの置き方。center = モデルのどの点を背中の位置に合わせるか、dir = 重い側の向き（胴の座標: x 左・y 上・z 背中側）
   tool_hand_tool: { kind: 'tool', scale: 1.7, grip: [0, 0, -0.1], back: { center: [0, 0, 0], dir: [0.38, -0.92, 0] } },
+  // 装備枠のピッケル・斧（2026-12-03）。背中だけ（採掘中は GLB の道具を手に持つ）。頭を下へ
+  pickaxe: { kind: 'tool', scale: 1.7, grip: [0, 0, -0.1], back: { center: [0, 0, 0], dir: [0.38, -0.92, 0] } },
+  axe: { kind: 'tool', scale: 1.7, grip: [0, 0, -0.12], back: { center: [0, 0, 0], dir: [0.38, -0.92, 0] } },
   dagger: { kind: 'blade', scale: 1.5, grip: [0, 0.006, -0.1], base: [0, 0.006, -0.03], tip: [0, 0.006, 0.155], back: { center: [0, 0, 0.03], dir: [0.3, -0.95, 0] } },
   sword: { kind: 'blade', scale: 2.1, grip: [0, 0.006, -0.155], base: [0, 0.006, -0.06], tip: [0, 0.006, 0.21], back: { center: [0, 0, 0.03], dir: [0.38, -0.92, 0] } },
   pistol: { kind: 'gun', scale: 1.0, grip: [0, 0.03, -0.075], muzzle: [0, 0.115, 0.31], recoil: 1, back: { center: [0, 0.12, 0.1], dir: [0.15, -0.99, 0] } },
@@ -338,6 +341,12 @@ export function createWeaponRig(scene, ctx) {
     /** 毎フレーム（モーキャプの姿勢を書き込んだあと）。moving = 歩いている度合い */
     update(dt, moving) {
       if (!st.mesh) { trail.setEnabled(false); return; }
+      // 武器は体（root）の子ではないので、体を隠している間（車に乗っている間など）は武器も隠す（2026-12-03）
+      if (!root.isEnabled()) {
+        st.mesh.setEnabled(false);
+        samples.length = 0; trail.setEnabled(false);
+        return;
+      }
       if (!st.axes) {
         st.axes = {};
         for (const side of ['R', 'L']) st.axes[side] = { ua: boneAxis(`upper_arm.${side}`, `forearm.${side}`), fa: boneAxis(`forearm.${side}`, `hand.${side}`) };

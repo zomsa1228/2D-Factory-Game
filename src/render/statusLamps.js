@@ -52,7 +52,7 @@ export class StatusLamps {
   /** 設備の状態 → ランプの色（ランプを出さない設備は null） */
   stateOf(building, def) {
     if (def.generatorMW) {
-      const fueled = (building.fuelEnergy ?? 0) > 0 || (building.fuel?.amount ?? 0) > 0;
+      const fueled = (building.fuelEnergy ?? 0) > 0 || (building.fuel?.amount ?? 0) > 0 || (building.fluidIn?.amount ?? 0) > 1e-6;
       if (!fueled) return 'stop';
       return (building.generating ?? 0) > 0.01 ? 'run' : 'wait';
     }

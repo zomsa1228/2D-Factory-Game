@@ -154,6 +154,7 @@ export class SaveSystem {
       handcraft: game.handcraft.toJSON(),
       equipCraft: game.equipCraft.toJSON(),
       hotbar: game.hotbar.toJSON(),
+      gear: game.gear?.toJSON() ?? null,
       chainsaw: game.chainsaw?.toJSON() ?? null,
       creative: game.creative,
       mods: game.data.mods.active,

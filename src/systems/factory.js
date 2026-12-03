@@ -16,6 +16,7 @@ import { ConveyorSystem } from './conveyor.js';
 import { PowerSystem, vertexKey, connectorPoint, isWireAnchorDef, isPowerDef, wireLength, legacyWireLinks } from './power.js';
 import { StorageBox, isStorageDef, storageOf, storageCanAccept, storageNextOutput } from './storage.js';
 import { FluidSystem, isFluidItem } from './fluids.js';
+import { pipeFrom } from './pipeLinks.js';
 import { slopeAlong as shapeAlong, slopeHeight, foundationSlopeCode } from '../world/slopeShape.js';
 
 /** 輸送設備（地面に置いても上を歩ける） */
@@ -163,22 +164,106 @@ export class Factory {
     return level + slopeHeight(code, x - cx, z - cz);
   }
 
-  /** 頂点（セルの角）の高さ。周りの4セルの地面の一番高い所 */
-  vertexLevel(x, z) {
-    return Math.max(this.groundLevel(x - 1, z - 1), this.groundLevel(x, z - 1), this.groundLevel(x - 1, z), this.groundLevel(x, z));
+  /**
+   * セルの地面の一番高い所（土台の上面。斜面土台・地形の斜面なら上の端）。
+   * 設備はこれより下には置けない（2026-12-03 ユーザー指定: 地形に当たる所は自動で地面の上に乗せる）
+   */
+  groundTop(x, z) {
+    const foundationId = this.foundationAt.get(`${x},${z}`);
+    if (foundationId) {
+      const building = this.buildings.get(foundationId);
+      return (building?.y ?? 0) + (this.data.buildings.get(building?.typeId)?.ramp ? 1 : 0);
+    }
+    return this.terrainTop(x, z);
   }
 
-  /** 設備を置く高さ（占有範囲の地面の一番高い所） */
+  /**
+   * 頂点（セルの角）の高さ。周りの4セルの表面の、その角での高さの一番高い所（坂の途中の角でも埋まらない）。
+   * 2026-12-03: 電柱が高さ0固定で地面に埋まっていたのを修正
+   */
+  vertexLevel(x, z) {
+    let top = -Infinity;
+    for (const [cx, cz] of [[x - 1, z - 1], [x, z - 1], [x - 1, z], [x, z]]) {
+      const px = cx === x ? x : x - 1e-4;
+      const pz = cz === z ? z : z - 1e-4;
+      top = Math.max(top, this.surfaceHeight(px, pz));
+    }
+    return Math.round(top * 100) / 100;
+  }
+
+  /** 設備を置く高さ（占有範囲の地面の一番高い所。低い所は浮かせて置く） */
   baseLevelFor(def, x, z, rotation) {
     let level = 0;
-    for (const cell of footprintCells(x, z, def.size, rotation)) level = Math.max(level, this.groundLevel(cell.x, cell.z));
+    for (const cell of footprintCells(x, z, def.size, rotation)) level = Math.max(level, this.groundTop(cell.x, cell.z));
     return level;
   }
 
-  checkPlacement(typeId, x, z, rotation, { ignoreCost = false, y = 0, shape = null, path = null, ends = null } = {}) {
+  /**
+   * 上書き設置（2026-12-03 ユーザー指定）: ポンプ・パイプの十字分岐は敷いたパイプの上に、分配器・合流機は敷いたベルトの上に置ける。
+   * そのセルのパイプ・ベルトと置き換わる（置き換えた分の素材と中身は返す）。ポンプはパイプの上にしか置けない。
+   * @returns {'pipe'|'belt'|null}
+   */
+  overlayKindOf(def) {
+    if (def.overlay) return def.overlay;
+    if (def.kind === 'pump') return 'pipe';
+    if (def.kind === 'splitter' || def.kind === 'merger') return 'belt';
+    return null;
+  }
+
+  /**
+   * (x, z) にある、上書きできる1マスのパイプ・ベルト。y を指定するとその高さだけ、anyLevel なら列の中で y に近いもの
+   */
+  overlayTargetAt(def, x, z, y = 0, { anyLevel = false } = {}) {
+    const kind = this.overlayKindOf(def);
+    if (!kind) return null;
+    let best = null;
+    // 高さの上限は地形からの高さ（土台の分も少し余分に探す）
+    const floor = this.terrainLevel(x, z);
+    const levels = anyLevel ? Array.from({ length: this.buildConfig.maxLevel + 5 }, (_, index) => floor + index) : [y];
+    for (const level of levels) {
+      const id = this.space.get(x, level, z);
+      const building = id ? this.buildings.get(id) : null;
+      if (!building) continue;
+      const targetDef = this.data.buildings.get(building.typeId);
+      if (targetDef?.kind !== kind || targetDef.junction || building.x !== x || building.z !== z || (building.y ?? 0) !== level) continue;
+      if (building.shape?.lift || building.shape?.ramp) continue;
+      if (!best || Math.abs(level - y) < Math.abs((best.y ?? 0) - y)) best = building;
+    }
+    return best;
+  }
+
+  /** 上書き設置の判定。置ける向き（ベルト・パイプの向きに合わせる）を rotation で返す */
+  checkOverlay(def, target, rotation, ignoreCost) {
+    if (def.kind === 'splitter' || def.kind === 'merger') {
+      if (target.curve || target.shape?.curve) return { ok: false, reason: '曲がり角のベルトには置けません' };
+      rotation = target.rotation;
+    } else if (def.kind === 'pump') {
+      if (pipeFrom(target) !== (target.rotation + 2) % 4) return { ok: false, reason: 'パイプの曲がり角には置けません（まっすぐな所に置いてください）' };
+      // 流す向きは選べる（パイプの軸に合わない向きなら、パイプの向きにそろえる）
+      if (rotation !== target.rotation && rotation !== (target.rotation + 2) % 4) rotation = target.rotation;
+    } else {
+      rotation = 0;
+    }
+    const cost = this.placementCost(def, {});
+    if (!ignoreCost && !this.creative) {
+      // 置き換えるパイプ・ベルトの素材は返ってくるので、それも足して払えるか調べる
+      const refund = this.placementCost(this.data.buildings.get(target.typeId), target);
+      const short = cost.filter((entry) => this.inventory.count(entry.item) + (refund.find((back) => back.item === entry.item)?.amount ?? 0) < entry.amount);
+      if (short.length) return { ok: false, reason: `素材が足りません（${cost.map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、')}）` };
+    }
+    return { ok: true, cells: buildingCells(def, { x: target.x, y: target.y ?? 0, z: target.z, rotation }), replace: target.id, rotation, y: target.y ?? 0 };
+  }
+
+  checkPlacement(typeId, x, z, rotation, { ignoreCost = false, y = 0, shape = null, path = null, ends = null, restoring = false } = {}) {
     const def = this.data.buildings.get(typeId);
     if (!def) return { ok: false, reason: '未定義の設備です' };
     if (!this.isUnlocked(typeId)) return { ok: false, reason: 'まだ解放されていません' };
+    // 上書き設置（ロード時は置き換えない）
+    if (!restoring && this.overlayKindOf(def)) {
+      const target = this.overlayTargetAt(def, x, z, y);
+      if (target) return this.checkOverlay(def, target, rotation, ignoreCost);
+      if (def.kind === 'pump') return { ok: false, reason: 'ポンプは敷いたパイプの上に置いてください（まっすぐな所）' };
+    }
     if (def.kind === 'wire') return this.checkWireLink(def, ends, ignoreCost);
     if (def.kind === 'pole') return this.checkVertexPlacement(def, x, z, path, ignoreCost);
     if (def.kind === 'foundation') return this.checkFoundationPlacement(def, x, z, ignoreCost, y);
@@ -188,23 +273,27 @@ export class Factory {
     }
     const cells = buildingCells(def, { x, y, z, rotation, shape });
     if (!cells.every((cell) => this.grid.isInside(cell.x, cell.z))) return { ok: false, reason: 'ワールドの外です' };
-    if (!cells.every((cell) => cell.y >= 0 && cell.y <= this.buildConfig.maxLevel)) return { ok: false, reason: `高さ0〜${this.buildConfig.maxLevel}の範囲に置いてください` };
+    if (cells.some((cell) => cell.y < 0)) return { ok: false, reason: '地面より下には置けません' };
+    // 高さの上限は、その場所の地形からの高さ（2026-12-03: 山の上でも同じだけ積める）
+    if (cells.length) {
+      const base = Math.min(...cells.map((cell) => cell.y));
+      const terrain = Math.min(...cells.map((cell) => this.terrainLevel(cell.x, cell.z)));
+      if (base - terrain > this.buildConfig.maxLevel) return { ok: false, reason: `地面から高さ${this.buildConfig.maxLevel}より上には置けません` };
+    }
 
     let nodeId = null;
+    // 線路・トラック用の道・車両は坂に沿うので段の高さ、ほかは坂・斜面土台の上の端より下に置けない
+    const followsSlope = ['rail', 'truck_route', 'vehicle'].includes(def.kind);
     for (const cell of cells) {
-      if (cell.y < this.groundLevel(cell.x, cell.z)) return { ok: false, reason: '地面・崖にめり込みます（高さを上げるか、土台で高さをそろえてください）' };
+      const floor = followsSlope ? this.groundLevel(cell.x, cell.z) : this.groundTop(cell.x, cell.z);
+      if (cell.y < floor) return { ok: false, reason: '地面より下には置けません' };
     }
     const ground = cells.filter((cell) => cell.y === this.groundLevel(cell.x, cell.z));
     // 坂（地形の斜面・斜面土台）の上には、線路・トラック用の道・車両しか置けない
     if (!['rail', 'truck_route', 'vehicle'].includes(def.kind) && ground.some((cell) => this.slopeDirAt(cell.x, cell.z) >= 0)) {
       return { ok: false, reason: '坂の上には置けません（土台で平らにしてください）' };
     }
-    const freePlacement = def.placement === 'line' || def.placement === 'transport';
-    if (!freePlacement && def.kind !== 'vehicle') {
-      // 床に置く設備は、占有範囲の地面の高さがそろっている必要がある（仕様3-3・7-4: 土台で調整する）
-      const footprint = footprintCells(x, z, def.size, rotation);
-      if (footprint.some((cell) => this.groundLevel(cell.x, cell.z) !== y)) return { ok: false, reason: '地面の高さがそろっていません（土台で高さをそろえてください）' };
-    }
+    // 2026-12-03 ユーザー指定: 地面の高さがそろっていなくても、一番高い所に乗せて置ける（低い所は浮く）
     if (def.placement === 'resource_node') {
       if (!ground.length) return { ok: false, reason: '資源鉱床の上に置いてください' };
       // 採掘機: 地面のセルがすべて同じ鉱床である必要がある
@@ -263,7 +352,7 @@ export class Factory {
     const terrainY = this.terrainTop(x, z);
     const level = y ?? terrainY;
     if (level < terrainY) return { ok: false, reason: '地形より低い所には置けません' };
-    if (level > this.buildConfig.maxLevel) return { ok: false, reason: `高さ${this.buildConfig.maxLevel}より上には置けません` };
+    if (level - this.terrainLevel(x, z) > this.buildConfig.maxLevel) return { ok: false, reason: `地面から高さ${this.buildConfig.maxLevel}より上には置けません` };
     const floorY = this.terrainLevel(x, z);
     if (level > floorY) {
       // 持ち上げた土台（と地形の斜面を埋める土台）は地形から上面までを埋める。間に物があると置けない
@@ -388,6 +477,8 @@ export class Factory {
   place(typeId, x, z, rotation, restore = null, options = {}) {
     const kind = this.data.buildings.get(typeId)?.kind;
     let y = restore?.y ?? options.y;
+    // 電柱はいつも頂点の地面の上に立てる（古いセーブで埋まっていた電柱も持ち上げる）
+    if (kind === 'pole') y = Math.max(y ?? -Infinity, this.vertexLevel(x, z));
     if (y === undefined) {
       if (kind === 'foundation') y = Math.max(...tileCells(this.data.buildings.get(typeId), x, z).map((cell) => this.terrainTop(cell.x, cell.z)));
       else if (kind === 'pole') y = this.vertexLevel(x, z);
@@ -397,9 +488,18 @@ export class Factory {
     const shape = restore?.shape ?? options.shape ?? null;
     const ends = restore?.ends ?? options.ends ?? null;
     let path = restore?.path ?? options.path ?? null;
-    const check = this.checkPlacement(typeId, x, z, rotation, { ignoreCost: Boolean(restore), y, shape, path, ends });
+    const check = this.checkPlacement(typeId, x, z, rotation, { ignoreCost: Boolean(restore), y, shape, path, ends, restoring: Boolean(restore) });
     if (kind === 'wire' && check.ok) path = this.wirePathOf(ends);
     if (!check.ok && !(restore && check.reason === 'まだ解放されていません')) return check;
+    if (check.replace) {
+      // 上書き設置: そのセルのパイプ・ベルトを外して（素材と中身は返す）、その向き・高さで置く
+      const target = this.buildings.get(check.replace);
+      if (!target || !this.remove(target.id, { replaced: true })) return { ok: false, reason: '置き換えられませんでした' };
+      x = target.x;
+      z = target.z;
+      y = check.y;
+      rotation = check.rotation;
+    }
 
     const def = this.data.buildings.get(typeId);
     const usesCarried = def.kind === 'container' && this.carriedContainers.length > 0;
@@ -444,7 +544,7 @@ export class Factory {
     if (def.kind === 'cloud_io') building.cloudItem = restore?.cloudItem ?? null;
     if (def.kind === 'station') {
       const count = [...this.buildings.values()].filter((entry) => entry.typeId === typeId).length + 1;
-      building.stationName = restore?.stationName ?? `駅 ${count}`;
+      building.stationName = restore?.stationName ?? `${def.trainKind === 'passenger' || typeId === 'passenger_station' ? '旅客駅' : '駅'} ${count}`;
     }
     if (restore?.fluidIn) building.fluidIn = restore.fluidIn;
     if (restore?.fluidOut) building.fluidOut = restore.fluidOut;
@@ -472,7 +572,7 @@ export class Factory {
       building.course = restore?.course ?? 1;
       building.order = restore?.order ?? 1;
     }
-    if (def.generatorMW || def.kind === 'truck_terminal') {
+    if (def.generatorMW || def.kind === 'truck_terminal' || def.fuelSlots) {
       building.fuel = restore?.fuel ?? null;
       building.fuelEnergy = restore?.fuelEnergy ?? 0;
     }
@@ -522,7 +622,8 @@ export class Factory {
     return def.buildable !== false;
   }
 
-  remove(buildingId) {
+  /** @param {{ replaced?: boolean }} [options] replaced = 上書き設置で置き換えた（演出・音を出さない） */
+  remove(buildingId, { replaced = false } = {}) {
     const building = this.buildings.get(buildingId);
     if (!building || !this.canRemove(building)) return false;
     const def = this.data.buildings.get(building.typeId);
@@ -580,7 +681,7 @@ export class Factory {
     this.releaseCells(def, building);
     this.buildings.delete(buildingId);
     this.conveyor.markDirty();
-    this.events.emit('building:removed', { building, returned });
+    this.events.emit('building:removed', { building, returned, replaced });
     return true;
   }
 

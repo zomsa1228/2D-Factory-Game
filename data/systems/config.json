@@ -135,10 +135,10 @@
     "radius": 0.35,
     "maxHealth": 100,
     "interactRange": 3.0,
-    "safeFallHeight": 3.2,
-    "fallDamagePerBlock": 18,
+    "safeFallHeight": 3,
+    "fallDamagePerBlock": 5,
     "stepHeight": 0.35,
-    "_fallComment": "仮値（仕様8-4: 安全高度・ダメージ計算式は未確定）。落下高さ - safeFallHeight に fallDamagePerBlock を掛けたダメージ"
+    "_fallComment": "Minecraft式（2026-12-03ユーザー指示）。ダメージ = ceil(落下ブロック数 - safeFallHeight) × fallDamagePerBlock。マイクラのHP20を体力100に換算して1ポイント=5。1ブロック=1マス"
   },
   "manualMining": {
     "_comment": "手動採掘（2026-11-27 ユーザー指定で変更）。1回押すと必ず1個。拍に合わせて押せたらボーナス = bonusItems + (連続成功-1)/comboPerExtraBonus（最大 maxBonusItems）。押してから swingSeconds は次を受け付けない（連打の上限 = 毎分 60/swingSeconds 個）。ずれたら連続成功数に missComboKeepRatio を掛ける。baseItemsPerMinute・maxRatioOfLowestMiner は旧方式の値（今は使わない）。",
@@ -240,6 +240,18 @@
         {
           "item": "petroleum_coke",
           "energyMJ": 180
+        },
+        {
+          "item": "packaged_fuel",
+          "energyMJ": 750
+        },
+        {
+          "item": "packaged_turbofuel",
+          "energyMJ": 2000
+        },
+        {
+          "item": "packaged_rocket_fuel",
+          "energyMJ": 3600
         }
       ]
     },
@@ -253,7 +265,64 @@
       "transferSeconds": 1,
       "maxSearchCells": 20000
     },
-    "_fuelNote": "トラックの燃料（2026-11-27 ユーザー指定: 燃料が無いと走らない）。消費は Satisfactory のトラックと同じ 75MW（アクセルの踏み込みに比例。自動運転は走行中ずっと）。燃料のエネルギーは発電機と同じ値。トラックターミナルの横に止まると、ターミナルの燃料置き場から自動で給油する"
+    "_fuelNote": "トラックの燃料（2026-11-27 ユーザー指定: 燃料が無いと走らない）。消費は Satisfactory のトラックと同じ 75MW（アクセルの踏み込みに比例。自動運転は走行中ずっと）。燃料のエネルギーは発電機と同じ値。トラックターミナルの横に止まると、ターミナルの燃料置き場から自動で給油する",
+    "explorer": {
+      "_note": "移動用の探索車（2026-12-03 ユーザー要望、仮値）。積み荷なし・自動運転なし。トラックより速く、未舗装でも速くて滑りにくい。燃料はトラックと同じ表",
+      "length": 1.7,
+      "width": 1.05,
+      "accel": 11,
+      "brake": 20,
+      "reverseAccel": 5,
+      "maxSpeedRoad": 26,
+      "maxSpeedOffroad": 20,
+      "maxReverse": 7,
+      "drag": 0.2,
+      "rolling": 1.0,
+      "steerRate": 2.8,
+      "steerFullSpeed": 4,
+      "gripRoad": 9,
+      "gripOffroad": 6,
+      "bounce": 0.3,
+      "modelScale": 0.72,
+      "fuelMW": 75,
+      "fuelSlots": 1,
+      "cargo": false,
+      "autoDrive": false,
+      "fuels": [
+        {
+          "item": "wood",
+          "energyMJ": 100
+        },
+        {
+          "item": "biomass",
+          "energyMJ": 180
+        },
+        {
+          "item": "solid_biofuel",
+          "energyMJ": 450
+        },
+        {
+          "item": "coal",
+          "energyMJ": 300
+        },
+        {
+          "item": "petroleum_coke",
+          "energyMJ": 180
+        },
+        {
+          "item": "packaged_fuel",
+          "energyMJ": 750
+        },
+        {
+          "item": "packaged_turbofuel",
+          "energyMJ": 2000
+        },
+        {
+          "item": "packaged_rocket_fuel",
+          "energyMJ": 3600
+        }
+      ]
+    }
   },
   "timing": {
     "_note": "計測ゲート（仮値）",
@@ -275,7 +344,53 @@
     "maxWagons": 4,
     "powerMWRunning": 85,
     "powerMWIdle": 25,
-    "_powerNote": "列車の電力（2026-11-27 ユーザー指定）: 電力網につないだ貨物駅から、その駅につながる線路全体に電気が届く。電気が無い線路では走らない。消費は Satisfactory の電気機関車（25〜110MW）を参考に、走行中 powerMWRunning・停車中 powerMWIdle。複数の駅から届くときは等分する"
+    "_powerNote": "列車の電力（2026-11-27 ユーザー指定）: 電力網につないだ貨物駅から、その駅につながる線路全体に電気が届く。電気が無い線路では走らない。消費は Satisfactory の電気機関車（25〜110MW）を参考に、走行中 powerMWRunning・停車中 powerMWIdle。複数の駅から届くときは等分する",
+    "passenger": {
+      "_note": "旅客列車（2026-12-03 ユーザー要望、仮値）。燃料で走る（線路の電気は使わない）。走行中 fuelMW、停車中 idleMW を燃やす。燃料はトラックと同じ表",
+      "maxSpeed": 20,
+      "accel": 4,
+      "brake": 5,
+      "dwellSeconds": 6,
+      "coaches": 1,
+      "maxCoaches": 3,
+      "fuelMW": 75,
+      "idleMW": 0,
+      "fuelSlots": 2,
+      "fuels": [
+        {
+          "item": "wood",
+          "energyMJ": 100
+        },
+        {
+          "item": "biomass",
+          "energyMJ": 180
+        },
+        {
+          "item": "solid_biofuel",
+          "energyMJ": 450
+        },
+        {
+          "item": "coal",
+          "energyMJ": 300
+        },
+        {
+          "item": "petroleum_coke",
+          "energyMJ": 180
+        },
+        {
+          "item": "packaged_fuel",
+          "energyMJ": 750
+        },
+        {
+          "item": "packaged_turbofuel",
+          "energyMJ": 2000
+        },
+        {
+          "item": "packaged_rocket_fuel",
+          "energyMJ": 3600
+        }
+      ]
+    }
   },
   "fluids": {
     "_note": "液体（仮値。流速・圧力・高低差・ポンプ性能は仕様16-3で未確定）",
@@ -307,11 +422,15 @@
     "facingHoldSeconds": 0.5
   },
   "hotbar": {
-    "_comment": "仕様8-5。1・2番は採掘ツールとソナーで固定（仮）。装備は手に入れると空きスロットへ自動で入る。",
-    "fixed": [
-      "hand_tool",
-      "sonar"
-    ]
+    "_comment": "仕様8-5。2026-12-03 ユーザー指示でソナーは V キーの常備機能、ピッケル・斧は装備枠の道具になったため、固定スロットは無い。装備は手に入れると空きスロットへ自動で入る。",
+    "fixed": []
+  },
+  "gear": {
+    "_comment": "2026-12-03 ユーザー指示。持ち物画面の装備枠に入れておく道具。新規ワールドと、この仕組みより前のセーブは両方を装備した状態で始まる",
+    "startEquipped": {
+      "pickaxe": "pickaxe",
+      "axe": "axe"
+    }
   },
   "loadGuard": {
     "_comment": "仕様24-3・24-4。しきい値と継続秒数はすべて仮値。どれかが sustainSeconds 続くと緊急一時停止する。再開後 graceSeconds は再判定しない。",

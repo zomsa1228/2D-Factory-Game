@@ -21,6 +21,7 @@ export const KEY_ACTIONS = [
   { id: 'slide', label: 'スライディング（建築中はベルトのカーブ）', group: '移動' },
   { id: 'interact', label: '調べる・採掘・実行', group: '行動' },
   { id: 'vehicle', label: '乗り降り', group: '行動' },
+  { id: 'sonar', label: 'ソナー（探す資源を選んで調査）', group: '行動' },
   { id: 'reload', label: 'リロード（銃）', group: '行動' },
   { id: 'inventory', label: '持ち物', group: '行動' },
   { id: 'targetSwitch', label: '調べる対象（↓）の切り替え（マウスは合わせるだけ）', group: '行動' },
@@ -45,6 +46,9 @@ export const DEFAULT_KEYS = {
   slide: ['KeyC', 'ControlLeft'],
   interact: ['KeyF'],
   vehicle: ['KeyE'],
+  // ソナーはアイテムではなく、いつでも使える常備機能（2026-12-03 ユーザー指示「Vキーで常時使えるように」）。
+  // V は建築中の「上下の方式」と同じだが、場面が違うので両方に効く
+  sonar: ['KeyV'],
   reload: ['KeyR'],
   targetSwitch: ['KeyZ'],
   build: ['KeyQ'],
@@ -74,7 +78,8 @@ export const PAD_ACTIONS = [
   { id: 'reload', label: 'リロード（銃を持っている間。調べると同じボタンでよい）' },
   { id: 'build', label: '建築モード' },
   { id: 'dash', label: 'ダッシュ' },
-  { id: 'use', label: '使う（道具・武器）' },
+  { id: 'use', label: '使う（道具・武器。鉱石・木の近くでは採取）' },
+  { id: 'sonar', label: 'ソナー' },
   { id: 'targetSwitch', label: '調べる対象（↓）の切り替え' },
   { id: 'inventory', label: '持ち物' },
   { id: 'hotbarPrev', label: 'ホットバー 前' },
@@ -88,8 +93,9 @@ export const DEFAULT_PAD = {
   interact: ['X'],
   reload: ['X'], // 銃を持っている間だけ X がリロード（2026-12-03 ユーザー指示）
   build: ['Y'],
-  dash: ['LT', 'L3'],
+  dash: ['LT'],
   use: ['RT'],
+  sonar: ['L3'], // 2026-12-03: ダッシュの2つ目（左スティック押し込み）をソナーへ
   targetSwitch: ['R3'],
   inventory: ['VIEW'],
   hotbarPrev: ['LB'],
@@ -167,6 +173,8 @@ export class GameSettings {
     for (const [action, list] of Object.entries(stored.pad ?? {})) {
       if (this.pad[action] && Array.isArray(list)) this.pad[action] = list.filter((name) => PAD_BINDABLE.includes(name)).slice(0, 2);
     }
+    // 2026-12-03: ダッシュの初期値が LT・L3 だった頃の保存は、L3 をソナーへ譲る（ソナーを割り当てたことがない場合だけ）
+    if (stored.pad && !stored.pad.sonar && this.pad.dash.join() === 'LT,L3') this.pad.dash = ['LT'];
     // 後から増えた操作（保存した割り当てに無いもの）は、ほかの操作で使っているキー・ボタンを初期値から外す
     for (const [map, stored_] of [[this.keys, stored.keys], [this.pad, stored.pad]]) {
       if (!stored_) continue;

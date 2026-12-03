@@ -1,0 +1,68 @@
+/**
+ * fuelMigration.js
+ * 2026-12-03 ユーザー指定: 燃料・ターボ燃料・ロケット燃料は液体（パイプで運ぶ）。品物になるのは充填機で詰めた「パック燃料」だけ。
+ * それより前のセーブでは燃料が品物（スタック可）だったため、読み込み時に直す。
+ * - 持ち物・倉庫・コンテナ・クラウド・車両の燃料タンクなどの燃料 → 同じ数のパック燃料
+ * - 燃料発電機に入っていた燃料 → 発電機の燃料タンク（液体）
+ * - 精製機・混合機の出口に溜まっていた燃料 → 液体の排出待ち
+ * 液体として扱う場所（材料置き場 inputs・fluidIn/fluidOut・タンク・パイプ）はそのまま。
+ */
+export const FUEL_TO_PACKAGED = {
+  fuel: 'packaged_fuel',
+  turbo_fuel: 'packaged_turbofuel',
+  rocket_fuel: 'packaged_rocket_fuel',
+};
+
+const FLUID_KEYS = new Set(['inputs', 'fluidIn', 'fluidOut', 'fluidStore', 'fluid', 'networks']);
+
+/** セーブ（JSONのオブジェクト）をその場で書き換える。書き換えたら true */
+export function migrateFluidFuels(saved, data) {
+  let changed = false;
+  for (const building of saved?.factory?.buildings ?? []) {
+    const def = data.buildings.get(building.typeId);
+    if (!def) continue;
+    const fuel = building.fuel;
+    if (def.fluidFuels && fuel?.item && FUEL_TO_PACKAGED[fuel.item]) {
+      if (!building.fluidIn) building.fluidIn = { item: fuel.item, amount: Math.min(fuel.amount ?? 0, def.fluidCapacity ?? 50) };
+      building.fuel = null;
+      changed = true;
+    }
+    const out = building.output;
+    if (out?.item && FUEL_TO_PACKAGED[out.item] && def.kind === 'processor') {
+      if (!building.fluidOut) building.fluidOut = { item: out.item, amount: out.amount ?? 0 };
+      building.output = null;
+      changed = true;
+    }
+  }
+  const walk = (node) => {
+    if (Array.isArray(node)) {
+      // 持ち物の並び [itemId, amount]
+      if (node.length === 2 && typeof node[0] === 'string' && typeof node[1] === 'number' && FUEL_TO_PACKAGED[node[0]]) {
+        node[0] = FUEL_TO_PACKAGED[node[0]];
+        changed = true;
+        return;
+      }
+      for (const entry of node) walk(entry);
+      return;
+    }
+    if (!node || typeof node !== 'object') return;
+    if (typeof node.item === 'string' && FUEL_TO_PACKAGED[node.item]) {
+      node.item = FUEL_TO_PACKAGED[node.item];
+      changed = true;
+    }
+    for (const key of Object.keys(node)) {
+      if (FLUID_KEYS.has(key)) continue;
+      const value = node[key];
+      if (FUEL_TO_PACKAGED[key] && typeof value === 'number') {
+        const to = FUEL_TO_PACKAGED[key];
+        node[to] = (node[to] ?? 0) + value;
+        delete node[key];
+        changed = true;
+        continue;
+      }
+      walk(value);
+    }
+  };
+  walk(saved);
+  return changed;
+}

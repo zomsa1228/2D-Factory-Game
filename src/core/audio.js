@@ -100,9 +100,28 @@ const SOUNDS = {
   voiceBlast: { files: ['voice-special2'], bus: 'voice', volume: 0.85, minGap: 3 },
   voiceScared: { files: ['voice-guard1', 'voice-guard2'], bus: 'voice', volume: 0.75, minGap: 15 },
   voiceWin: { files: ['voice-win1'], bus: 'voice', volume: 0.8, minGap: 5 },
+  // 車（systems/vehicleFx.js）: ドア → セル → エンジン、ギア、後退ブザー、ブレーキ、衝突
+  carDoorOpen: { files: ['car-door-open'], bus: 'sfx', volume: 0.5, pitch: 0.04 },
+  engineStart: { files: ['car-engine-start'], bus: 'sfx', volume: 0.6 },
+  carGear: { files: ['car-gear'], bus: 'sfx', volume: 0.45, pitch: 0.05, minGap: 0.4 },
+  reverseBeep: { files: ['reverse-beep'], bus: 'sfx', volume: 0.32 },
+  carSkid: { files: ['car-skid'], bus: 'sfx', volume: 0.45, pitch: 0.05, minGap: 1 },
+  carBrake: { files: ['car-brake'], bus: 'sfx', volume: 0.4, pitch: 0.06, minGap: 0.8 },
+  carBump: { files: ['car-bump'], bus: 'sfx', volume: 0.6, pitch: 0.06, minGap: 0.4 },
+  // 列車・電力
+  trainStart: { files: ['train-start'], bus: 'sfx', volume: 0.45 },
+  trainSteam: { files: ['train-steam'], bus: 'sfx', volume: 0.4 },
+  powerDown: { files: ['power-down'], bus: 'sfx', volume: 0.5, minGap: 2 },
+  powerUp: { files: ['power-up'], bus: 'sfx', volume: 0.4, minGap: 2 },
+  // チェーンソー（追加分）: 木を切り倒す瞬間、止めたときの回転が落ちる音
+  chainsawBite: { files: ['chainsaw-bite'], bus: 'sfx', volume: 0.45, pitch: 0.04, minGap: 0.5 },
+  chainsawStop: { files: ['chainsaw-stop'], bus: 'sfx', volume: 0.4, minGap: 0.3 },
   // ループ（環境音）。loopPad: ファイルの前後に付けた「つなぎ」の秒数（MP3の前後の無音で途切れないように）
   machine: { files: ['machine-loop'], bus: 'ambient', volume: 0.35, loop: true, loopPad: 0.1 },
   truck: { files: ['truck-loop'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
+  carIdle: { files: ['car-idle-loop'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
+  carDrive: { files: ['truck-loop'], bus: 'ambient', volume: 0.5, loop: true, loopPad: 0.1 },
+  train: { files: ['train-loop'], bus: 'ambient', volume: 0.5, loop: true, loopPad: 0.1 },
   production: { files: ['loop-production'], bus: 'ambient', volume: 0.5, loop: true, loopPad: 0.1 },
   miner: { files: ['loop-miner'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
   generator: { files: ['loop-generator'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
@@ -112,6 +131,8 @@ const SOUNDS = {
 
 const DEFAULTS = { master: 0.8, sfx: 0.9, ui: 0.8, ambient: 0.6, voice: 0.85, muted: false };
 const BUS_IDS = ['sfx', 'ui', 'ambient', 'voice'];
+/** 主人公の声（2026-12-03 ユーザー指示で一旦止めている。true に戻すと鳴り、設定に「声」の音量も出る） */
+export const VOICE_ENABLED = false;
 /** 声どうしの最小の間隔（秒）。前の声が終わる前に次の声を重ねない */
 const VOICE_GAP = 0.9;
 
@@ -120,7 +141,7 @@ export const AUDIO_BUSES = [
   { id: 'sfx', label: '効果音' },
   { id: 'ui', label: 'UI' },
   { id: 'ambient', label: '機械・環境音' },
-  { id: 'voice', label: '声' },
+  ...(VOICE_ENABLED ? [{ id: 'voice', label: '声' }] : []),
 ];
 
 export class AudioSystem {
@@ -183,7 +204,7 @@ export class AudioSystem {
       this.applyVolumes();
       // よく使う短い音は先に読んでおく（初回の遅れを減らす）
       // ループ音は鳴らすときに読む（スマホのメモリを使いすぎないように）
-      for (const sound of Object.values(SOUNDS)) if (!sound.loop || sound.fromStart) for (const file of sound.files) this.load(file);
+      for (const sound of Object.values(SOUNDS)) if ((!sound.loop || sound.fromStart) && (VOICE_ENABLED || sound.bus !== 'voice')) for (const file of sound.files) this.load(file);
     }
     if (this.ctx.state !== 'running') {
       this.ctx.resume().catch(() => {});
@@ -262,6 +283,7 @@ export class AudioSystem {
     const now = this.ctx.currentTime;
     const gap = sound.minGap ?? 0.03;
     if (now - (this.lastPlayed.get(name) ?? -Infinity) < gap) return;
+    if (sound.bus === 'voice' && !VOICE_ENABLED) return;
     // 声は1つずつ（force のときは前の声が鳴っていても鳴らす）
     if (sound.bus === 'voice' && !options.force && now < (this.voiceUntil ?? 0)) return;
     let volume = sound.volume * (options.volume ?? 1);

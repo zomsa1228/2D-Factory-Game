@@ -110,8 +110,8 @@ export class Hud {
       el('div', { class: 'drive-bar__gauge' }, [this.driveSpeed, el('span', { class: 'drive-bar__unit', text: 'km/h' })]),
       el('div', { class: 'drive-bar__text' }, [this.driveInfo, this.driveKeys, this.driveTimer]),
       el('div', { class: 'drive-bar__buttons' }, [
-        el('button', { class: 'btn', type: 'button', onclick: () => game.panels.open('vehicle', game.driving), text: '積み荷' }),
-        el('button', { class: 'btn btn--primary', type: 'button', onclick: () => game.exitVehicle() }, ['降りる', keyActionText('vehicle', 'drive-bar__key kb-only', (key) => ` ${key}`), padActionHint('interact', null, 'btn__pad')]),
+        (this.driveCargoButton = el('button', { class: 'btn', type: 'button', onclick: () => game.panels.open('vehicle', game.driving), text: '積み荷' })),
+        el('button', { class: 'btn btn--primary', type: 'button', onclick: () => (game.riding ? game.exitTrain() : game.exitVehicle()) }, ['降りる', keyActionText('vehicle', 'drive-bar__key kb-only', (key) => ` ${key}`), padActionHint('interact', null, 'btn__pad')]),
       ]),
     ]);
     this.root.append(this.taskCard, this.topRight, this.perf, this.bottomBar, this.buildPalette, this.prompt, this.toastArea, this.driveBar);
@@ -146,11 +146,11 @@ export class Hud {
     this.game.hotbar.select(index);
   }
 
-  /** スロットのタップ: 選び直し。選択中のソナー・食事をもう一度タップすると使う（スマホ向け） */
+  /** スロットのタップ: 選び直し。選択中の食事をもう一度タップすると使う（スマホ向け） */
   tapSlot(index) {
     const hotbar = this.game.hotbar;
     const entry = hotbar.entry(index);
-    if (index === hotbar.selected && (entry?.tool === 'sonar' || hotbar.equipOf(entry)?.type === 'food')) {
+    if (index === hotbar.selected && hotbar.equipOf(entry)?.type === 'food') {
       this.game.useButtonDown();
       return;
     }
@@ -164,16 +164,14 @@ export class Hud {
     const equip = hotbar.equipOf(selected);
     const touch = this.game.touch?.enabled;
     const hints = {
-      sonar: touch ? '「ソナー」ボタンで探す資源を選んで調査' : 'クリックで探す資源を選んで調査',
       melee: touch ? '方向をタップ、または「攻撃」ボタンで近くの標的へ' : 'クリックで振る（カーソルの方向）',
       single: touch ? '方向を押して離すと発射、または「射撃」ボタンで近くの標的へ' : '押して狙い、離すと発射（カーソルで照準）',
       auto: touch ? '方向を押し続ける、または「連射」ボタンを押し続ける' : '押している間、連射（カーソルで照準）',
       food: touch ? '「食べる」ボタンで食べる' : 'クリックで食べる',
       chainsaw: touch ? '「切る」ボタンを押している間、周りの木をまとめて切る' : '押している間、周りの木をまとめて切る（燃料: 固形バイオ燃料）',
     };
-    const hint = selected?.tool === 'sonar' ? hints.sonar : equip ? hints[equip.type] : '';
-    const useLabels = { melee: '攻撃', single: '射撃', auto: '連射', food: '食べる', chainsaw: '切る' };
-    this.game.touch?.setUseLabel(selected?.tool === 'sonar' ? 'ソナー' : selected?.tool === 'hand_tool' || !selected ? '調べる' : useLabels[equip?.type] ?? '使う');
+    const hint = equip ? hints[equip.type] : '';
+    this.game.touch?.setUseLabel(this.useLabelText());
     // 弾倉のある銃は残り弾数（リロード中はその表示）
     const ammo = this.game.ammoText?.(selected) ?? '';
     const labelText = selected && selected.tool !== 'hand_tool' ? `${hotbar.nameOf(selected)}${ammo ? `［${ammo}］` : ''}${hint ? `：${hint}` : ''}` : '';
@@ -226,7 +224,7 @@ export class Hud {
       this.taskCard.append(
         el('div', { class: 'hud-task__eyebrow', text: 'Hub 課題' }),
         el('div', { class: 'hud-task__title', text: 'すべてのフェーズを完了' }),
-        el('p', { class: 'hud-task__note', text: '用意したフェーズはここまでです。自由に工場を広げてください。' }),
+        el('p', { class: 'hud-task__note', text: '軌道エレベーターが解放されました。建てると、ランダムで決まる納品に挑戦できます。' }),
       );
       return;
     }
@@ -261,7 +259,7 @@ export class Hud {
   updateTaskStatus() {
     if (!this.taskStatus) return;
     const hub = this.game.hub;
-    let text = hub.blockedByElevator ? '軌道エレベーターを建てると納品できます（建築 → Hub・特殊）。' : 'Hubの納品端末で納品できます。';
+    let text = hub.blockedByElevator ? '必要な建物を建てると納品できます。' : 'Hubの納品端末で納品できます。';
     if (hub.state === HubState.SHUTTLE) text = `シャトル往復中… 残り${hub.shuttleSecondsLeft}秒`;
     if (hub.state === HubState.AWAITING_SELECTION) text = 'Hubで次の課題を選んでください。';
     if (this.taskStatus.textContent !== text) this.taskStatus.textContent = text;
@@ -347,7 +345,7 @@ export class Hud {
       ? [
         el('div', { class: 'palette-level' }, [
           iconButton('chevron-down', '低くする', { key: 'G', pad: 'DPAD_DOWN', iconOnly: true, onclick: () => buildMode.changeLevel(-1) }),
-          el('span', { class: 'palette-level__value', text: `高さ ${buildMode.level}` }),
+          el('span', { class: 'palette-level__value', text: `地面+${buildMode.level}` }),
           iconButton('chevron-up', '高くする', { key: 'T', pad: 'DPAD_UP', iconOnly: true, onclick: () => buildMode.changeLevel(1) }),
         ]),
         buildMode.canCurve
@@ -386,7 +384,7 @@ export class Hud {
     } else if (isLine) {
       hintText = buildMode.lineStart
         ? `${isTouch ? '終点をタップして「終点を決定」' : '終点をクリック'}。高さを変えると${buildMode.liftMode === 'stair' ? '階段式（3ブロックで1段）' : '垂直式（リフト）'}で上下します。右クリック／Escで取り消し。`
-        : `${isTouch ? '指でなぞった向きに敷く（スティックは視点の移動だけ）、または始点をタップして「始点を決定」' : 'ドラッグでなぞった向きに敷く、または始点をクリック'}。${buildMode.canCurve ? (buildMode.curveMode ? `カーブ中: 1マスなら${buildMode.curveMode === 1 ? '左' : '右'}に曲がる角を置き、曲がり角は必ずカーブになります（R で向き）。` : '「カーブ」で角のベルトを置けます。') : ''}${def?.kind === 'pipe' ? '設備の液体口の近くでは自動で吸着します。' : ''}`;
+        : `${isTouch ? '指でなぞった向きに敷く（スティックは視点の移動だけ）、または始点をタップして「始点を決定」' : 'ドラッグでなぞった向きに敷く、または始点をクリック'}。${buildMode.canCurve ? (buildMode.curveMode ? `カーブ中: 1マスなら${buildMode.curveMode === 1 ? '左' : '右'}に曲がる角を置き、曲がり角は必ずカーブになります（R で向き）。` : '「カーブ」で角のベルトを置けます。') : ''}${def?.kind === 'pipe' && !def.junction ? '設備の液体口やパイプの端から引くとつながり、曲がり角はなめらかに曲がります（隣に置いただけではつながりません）。' : ''}`;
     } else if (isTouch) hintText = '置きたい場所をタップしてから「設置する」。スティックは視点の移動だけで、置く場所は動きません。';
     else hintText = 'クリックで設置、右クリックで撤去。WASDで視点移動、ホイールでズーム。ベルトの端の近くでは搬入出口がそろう位置に吸着します。';
     const hint = el('p', { class: 'palette-hint kb-only', text: hintText });
@@ -422,6 +420,22 @@ export class Hud {
 
   updateDriveBar() {
     const game = this.game;
+    const train = game.riding ? game.rail.trains.get(game.riding) : null;
+    this.driveBar.classList.toggle('is-riding', Boolean(train));
+    if (train) {
+      // 旅客列車に乗っている間: 速さ・次の駅・状態と「降りる」だけ（2026-12-03）
+      this.driveBar.hidden = false;
+      const kmh = String(Math.round(Math.abs(train.speed ?? 0) * 3.6));
+      if (this.driveSpeed.textContent !== kmh) this.driveSpeed.textContent = kmh;
+      const next = game.rail.targetStation(train)?.stationName;
+      const info = `${train.name}・${train.state === 'dwell' ? '停車中（降りられます）' : next ? `次は ${next}` : train.status || '待機中'}`;
+      if (this.driveInfo.textContent !== info) this.driveInfo.textContent = info;
+      this.driveBar.classList.toggle('is-empty', !game.rail.hasFuel(train));
+      this.driveCargoButton.hidden = true;
+      if (this.driveTimer.textContent) this.driveTimer.textContent = '';
+      return;
+    }
+    if (this.driveCargoButton) this.driveCargoButton.hidden = false;
     const vehicle = game.driving ? game.vehicles.vehicles.get(game.driving) : null;
     this.driveBar.hidden = !vehicle;
     if (!vehicle) return;
@@ -429,7 +443,10 @@ export class Hud {
     if (this.driveSpeed.textContent !== kmh) this.driveSpeed.textContent = kmh;
     const cargo = vehicle.cargo ? `コンテナ ${Object.values(vehicle.cargo.storage).reduce((a, b) => a + b, 0)}個` : '積み荷なし';
     const fuel = vehicle.fuel ? `燃料 ${game.data.itemName(vehicle.fuel.item)}${vehicle.fuel.amount}` : (vehicle.fuelEnergy ?? 0) > 0 ? '燃料 残りわずか' : '燃料切れ';
-    const info = `${fuel}・${vehicle.onRoad ? '道路' : '未舗装'}・${cargo}`;
+    const carry = game.vehicles.canCarry(vehicle); // 探索車は積み荷なし
+    const info = `${fuel}・${vehicle.onRoad ? '道路' : '未舗装'}${carry ? `・${cargo}` : ''}`;
+    const buttonText = carry ? '積み荷' : '燃料';
+    if (this.driveCargoButton.textContent !== buttonText) this.driveCargoButton.textContent = buttonText;
     this.driveBar.classList.toggle('is-empty', !vehicle.fuel && !((vehicle.fuelEnergy ?? 0) > 0));
     if (this.driveInfo.textContent !== info) this.driveInfo.textContent = info;
     const now = game.timing.now;
@@ -445,9 +462,24 @@ export class Hud {
   }
 
   /* ---------------- 毎フレームの更新 ---------------- */
+  /**
+   * 「使う」ボタンの文字。鉱石・木の近くでは何を持っていても採取（チェーンソーを除く。2026-12-03）、
+   * それ以外は選んでいる物に合わせる
+   */
+  useLabelText() {
+    const game = this.game;
+    const harvest = game.harvestTarget?.();
+    if (harvest) return harvest.node.tree ? '伐採' : '採掘';
+    const selected = game.hotbar.selectedEntry;
+    if (!selected || selected.tool === 'hand_tool') return '調べる';
+    const useLabels = { melee: '攻撃', single: '射撃', auto: '連射', food: '食べる', chainsaw: '切る' };
+    return useLabels[game.hotbar.equipOf(selected)?.type] ?? '使う';
+  }
+
   updateFrame() {
     const game = this.game;
     const player = game.player;
+    this.game.touch?.setUseLabel(this.useLabelText());
 
     // 体力
     const ratio = player.health / player.maxHealth;
@@ -457,7 +489,7 @@ export class Hud {
     // 方角とモード
     const compassText = `${game.cameraRig.directionName}向き`;
     if (this.compass.textContent !== compassText) this.compass.textContent = compassText;
-    const mode = game.mining.active ? '採掘中' : game.buildMode.active ? '建築モード' : game.driving ? '運転中' : '探索';
+    const mode = game.mining.active ? '採掘中' : game.buildMode.active ? '建築モード' : game.driving ? '運転中' : game.riding ? '乗車中' : '探索';
     this.updateDriveBar();
     // クリエイティブ中はメニューの「クリエイティブ」ボタンを点灯させて示す
     this.creativeButton.classList.toggle('is-active', game.creative);
@@ -469,7 +501,7 @@ export class Hud {
     // 調べる対象の名前（2026-12-03 ユーザー指示: ↓ と切り替えボタンがあるので、画面下に小さく名前だけ出す）
     const targeting = game.targeting;
     const target = game.interactionTarget;
-    const showPrompt = Boolean(target) && !game.buildMode.active && !game.mining.active && !game.panels.isOpen && !game.driving;
+    const showPrompt = Boolean(target) && !game.buildMode.active && !game.mining.active && !game.panels.isOpen && !game.driving && !game.riding;
     this.prompt.hidden = !showPrompt;
     const many = showPrompt && (targeting?.candidates.length ?? 0) > 1;
     if (showPrompt) {
@@ -478,7 +510,7 @@ export class Hud {
       const actionButton = padButtonFor('interact') ?? 'X';
       const switchButton = padButtonFor('targetSwitch');
       // 車両は乗り降りのキー（E）、それ以外は調べるキー（F）
-      const key = touch ? '' : (game.settings?.keyName(target.kind === 'vehicle' ? 'vehicle' : 'interact') ?? 'F');
+      const key = touch ? '' : (game.settings?.keyName(target.kind === 'vehicle' || target.kind === 'train' ? 'vehicle' : 'interact') ?? 'F');
       const switchKey = game.settings?.keyName('targetSwitch');
       const text = `${usingPad}|${touch}|${target.label}|${many}|${actionButton}|${switchButton}|${key}|${switchKey}`;
       if (this.promptText !== text) {

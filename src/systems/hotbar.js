@@ -2,25 +2,23 @@
  * hotbar.js
  * ホットバー（仕様8-5）の中身。9スロット。
  *
- * - 1・2番は採掘ツールとソナーで固定（仕様10: ソナーは開始時から使える）。
- * - 3〜9番には装備（武器・回復用の食事）を登録できる。登録できる範囲は仕様で未確定のため、
+ * - 2026-12-03 ユーザー指示: ソナーは V キーでいつでも使える常備機能、ピッケル・斧は装備枠の道具（gear.js）になったため、
+ *   固定のスロットは無くなった。1〜9番すべてに装備（武器・回復用の食事など）を登録できる。何も無いスロットは素手（調べる・採取）。登録できる範囲は仕様で未確定のため、
  *   items.json で equip を持つアイテムだけを対象にする（仮）。
  * - 装備を初めて手に入れたら空きスロットへ自動で入れる。プレイヤーが外したものは自動では戻さない。
  * - スロットはアイテムの「種類」を指す。持っていない間はスロットを暗く表示し、使えない。
  */
 export const HOTBAR_SIZE = 9;
 
-export const TOOLS = {
-  hand_tool: { name: '採掘ツール', short: '採', description: '鉱床・木・設備をクリック（タップ）して採掘・操作' },
-  sonar: { name: 'ソナー', short: 'ソ', description: 'クリック（タップ）で資源を調査。遠い資源ほど時間がかかる' },
-};
+/** 固定スロットの道具（2026-12-03 から無し。Mod などで config.hotbar.fixed を足したときのための名前表） */
+export const TOOLS = {};
 
 export class Hotbar {
   constructor(gameData, inventory, events) {
     this.data = gameData;
     this.inventory = inventory;
     this.events = events;
-    this.fixed = gameData.config.hotbar?.fixed ?? ['hand_tool', 'sonar'];
+    this.fixed = (gameData.config.hotbar?.fixed ?? []).filter((tool) => TOOLS[tool]);
     this.reset();
     inventory.onChange(() => this.autoAssign());
   }

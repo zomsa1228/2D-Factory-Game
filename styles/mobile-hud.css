@@ -468,3 +468,15 @@ body.is-touch .touch-controls .fps-btn--reload { --d: 48px; }
   .touch-controls .fps-btn--reload { right: calc(152px + var(--safe-right)); bottom: calc(232px + var(--safe-bottom)); }
   body.is-touch .touch-controls .fps-btn--reload { --d: 44px; }
 }
+
+/* ---------- ソナーボタン（2026-12-03 ユーザー指示: アイテムではなくいつでも使える）。切替ボタンの上 ---------- */
+.touch-controls .fps-btn--sonar { right: calc(124px + var(--safe-right)); bottom: calc(236px + var(--safe-bottom)); }
+body.is-touch .touch-controls .fps-btn--sonar { --d: 48px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch-controls .fps-btn--sonar { right: calc(108px + var(--safe-right)); bottom: calc(200px + var(--safe-bottom)); }
+  body.is-touch .touch-controls .fps-btn--sonar { --d: 44px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .touch-controls .fps-btn--sonar { right: calc(100px + var(--safe-right)); bottom: calc(286px + var(--safe-bottom)); }
+  body.is-touch .touch-controls .fps-btn--sonar { --d: 44px; }
+}
