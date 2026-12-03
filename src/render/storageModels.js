@@ -7,6 +7,7 @@
  */
 import { ModelKit } from './modelKit.js';
 import { PALETTE } from './models.js';
+import { buildDeathCrateModel } from './deathCrateModel.js';
 
 const { TransformNode, MeshBuilder, StandardMaterial, Color3 } = BABYLON;
 
@@ -166,4 +167,5 @@ export const STORAGE_MODEL_FACTORIES = {
   storage_large: buildLargeStorageModel,
   storage_filter: buildFilterStorageModel,
   container: buildContainerModel,
+  death_crate: buildDeathCrateModel,
 };

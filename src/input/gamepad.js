@@ -558,7 +558,7 @@ export class GamepadControls {
       scroller?.scrollBy(0, right.y * 900 * deltaSeconds);
     }
 
-    // 作業台: X（または RT）を押している間だけ製作（Satisfactory の長押し）。短く押すと連続製作の切り替え
+    // 作業台: X（または RT）を押している間だけ製作（長押し）。短く押すと連続製作の切り替え
     const bench = game.panels.benchCraft;
     if (bench && scope === game.panels.panel) {
       const held = this.state.down[PAD.X] || this.state.down[PAD.RT];

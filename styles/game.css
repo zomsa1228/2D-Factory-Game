@@ -1248,7 +1248,7 @@ body:has(.build-palette:not([hidden])) .joystick {
   color: var(--ink-faint);
 }
 
-/* 作業台の上部（タブの上）: 選んだレシピ・ハンマーで区切った進捗バー・長押しの製作ボタン（Satisfactory の Craft Bench と同じ） */
+/* 作業台の上部（タブの上）: 選んだレシピ・ハンマーで区切った進捗バー・長押しの製作ボタン */
 .craft-bench {
   position: sticky;
   top: -12px;
@@ -1899,6 +1899,11 @@ body.is-driving .drive-pad {
 .schedule-list .schedule-row,
 .wagon-list li {
   grid-template-columns: auto 1fr auto;
+}
+
+/* 時刻表・編成の行: 番号・名前のあとにボタンを横に並べる（ボタンの数は行ごとに違う） */
+.schedule-list .schedule-row:not(.line-stop) {
+  grid-template-columns: auto 1fr repeat(3, auto);
 }
 
 .schedule-row.is-current {
@@ -2744,6 +2749,7 @@ body.is-touch .btn__key { display: none; }
 .scan-marker__arrow { display: block; line-height: 0; }
 .scan-marker:not(.is-offscreen) .scan-marker__arrow { order: 3; }
 .scan-marker__label { color: var(--ink); }
+.scan-marker--crate { border-color: #ff8a2e; color: #ff8a2e; } /* 落とし物ボックスの目印 */
 .scan-status {
   position: absolute;
   left: 50%;

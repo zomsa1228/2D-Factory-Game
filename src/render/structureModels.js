@@ -287,10 +287,10 @@ export class FoundationRenderer {
       else if (def.ramp === 'inner') inners.push(matrix(rotation));
       else if (def.ramp) ramps.push(matrix(rotation));
       else bases.push(matrix(Quaternion.Identity()));
-      // 柱は区画のうち一番低い地形まで（地形の斜面の上に敷いたときも隙間が見えない）
       let floor = Infinity;
       for (let dx = 0; dx < t; dx += 1) for (let dz = 0; dz < t; dz += 1) floor = Math.min(floor, this.terrainLevelAt(building.x + dx, building.z + dz));
-      const lift = y - floor;
+      // 2026-12-03: 土台は厚さ1ブロックの箱（宙に浮かせて置ける）。地面まで柱は伸ばさない
+      const lift = Math.min(1, y - floor);
       if (lift > 0) pillars.push(Matrix.Compose(new Vector3(t, lift, t), Quaternion.Identity(), new Vector3(cx, y, cz)));
       if (building.paint?.pattern && !def.ramp) {
         // 模様の「上」（テクスチャのv方向 = +Z）を、塗ったときの向き（設備の正面と同じ規格）へ回す

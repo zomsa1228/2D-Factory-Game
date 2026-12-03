@@ -30,6 +30,27 @@ export function localToWorldCell(def, building, lx, lz) {
   return { x: Math.floor(center.x + offset.x), z: Math.floor(center.z + offset.z) };
 }
 
+/**
+ * 線路一体型のターミナル（def.track）の線路のセル（2026-12-03）。回転0で西の1列（ローカル x=0）、奥行き方向に並ぶ。
+ * ends はその両端の外側のセル（ここに線路をつなげる）と、そこからターミナルへ入る向き
+ */
+export function terminalTrack(def, building) {
+  if (!def?.track) return null;
+  const cells = [];
+  for (let z = 0; z < def.size.depth; z += 1) cells.push(localToWorldCell(def, building, 0, z));
+  const first = cells[0];
+  const last = cells[cells.length - 1];
+  const dx = Math.sign(last.x - first.x);
+  const dz = Math.sign(last.z - first.z);
+  return {
+    cells,
+    ends: [
+      { x: first.x - dx, z: first.z - dz, inward: { x: dx, z: dz } },
+      { x: last.x + dx, z: last.z + dz, inward: { x: -dx, z: -dz } },
+    ],
+  };
+}
+
 /** 輸送設備の形の種類 */
 export function shapeKind(building) {
   if (building.shape?.ramp) return 'ramp';

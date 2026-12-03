@@ -100,7 +100,7 @@ function foundation(kit, width, depth) {
 }
 
 /**
- * 発光する細いアクセントライン（Death Stranding の「線」のモチーフ。控えめに使う）
+ * 発光する細いアクセントライン（「線」のモチーフ。控えめに使う）
  * axis 方向に length の線を置く。y は線の中心の高さ
  */
 const ACCENT = '#7fd6ff';

@@ -17,7 +17,7 @@ import { SoundHooks } from './systems/soundHooks.js';
 import { ObjectScanner, Detonator, Chainsaw } from './systems/equipmentTools.js';
 import { PerfMonitor } from './core/perfMonitor.js';
 import { BuildGrid, footprintCenter, rotatedSize } from './world/buildGrid.js';
-import { dockArrowsAround } from './render/vehicleDockArrows.js';
+import { dockArrowsAround, trackTerminalArrows } from './render/vehicleDockArrows.js';
 import { generateWorld } from './world/worldGenerator.js';
 import { generateChunkedWorld } from './world/chunkWorld.js';
 import { WorldRenderer } from './render/worldRenderer.js';
@@ -57,6 +57,7 @@ import { TouchControls } from './ui/touchControls.js';
 import { readPendingWorld, clearPendingWorld, browserSaveWorld, makeWorldConfig, reloadIntoWorld, seedFromText } from './systems/worldSession.js';
 import { migrateLegacyPipes } from './systems/pipeLinks.js';
 import { migrateFluidFuels } from './systems/fuelMigration.js';
+import { DeathCrates } from './systems/deathCrate.js';
 
 const PURITY_NAMES = { low: '低純度', normal: '通常純度', high: '高純度' };
 
@@ -115,11 +116,15 @@ class Game {
     /** 装備作業場での手作り（装備だけ。作業場の画面を開いている間だけ進む） */
     this.equipCraft = new Handcraft(data, this.inventory, this.events, EQUIPMENT_STATION);
     this.player = new Player(data.config.player, this.grid, (x, z) => this.factory.groundLevel(x, z));
-    this.player.surfaceAt = (x, z) => this.factory.surfaceHeight(x, z);
+    // 宙に浮いた土台の下も歩けるよう、自分の高さから見た床に立つ（2026-12-03）
+    this.player.surfaceAt = (x, z, ref = Infinity) => this.factory.floorBelow(x, z, ref);
+    this.player.walkBlockedAt = (cx, cz, feet, step, height) => this.factory.walkBlocked(cx, cz, feet, step, height);
+    this.player.ceilingAt = (cx, cz, a, b) => this.factory.solidInSpan(cx, cz, a, b);
     this.player.onDamage = (amount, reason) => this.onPlayerDamage(amount, reason);
     this.hotbar = new Hotbar(data, this.inventory, this.events);
     /** 装備枠の道具（ピッケル・斧）。2026-12-03 ユーザー指示 */
     this.gear = new Gear(data, this.inventory, this.events);
+    this.deathCrates = new DeathCrates(this); // 倒れたときの落とし物ボックス（2026-12-03）
     this.sonar = new Sonar(data, this.factory, this.events);
     this.combat = new Combat(data, this.factory, this.player, this.inventory, this.events);
     this.targeting = new TargetSelector(this);
@@ -129,14 +134,16 @@ class Game {
     this.lines = new LineSystem(this);
     /** 運転中の車両ID（null なら徒歩） */
     this.driving = null;
-    /** 乗っている旅客列車のID（乗客として乗るだけで運転はしない。2026-12-03） */
+    /** 乗っている旅客列車のID（2026-12-03） */
     this.riding = null;
+    /** 乗っている列車を自分で運転しているか（2026-12-03 ユーザー「列車も手動操作できる」） */
+    this.trainDriving = false;
     this.driveControls = { throttle: 0, steer: 0, brake: false };
 
     // ---- 描画（GPU側） ----
     this.renderer = new WorldRenderer(this.scene, data);
     this.renderer.isTreeCut = (id) => this.cutTrees.has(id);
-    this.renderer.isCoverBlocked = (x, z) => Boolean(this.grid.get(x, z)) || this.factory.foundationAt.has(`${x},${z}`);
+    this.renderer.isCoverBlocked = (x, z) => Boolean(this.grid.get(x, z)) || this.factory.hasGroundFoundation(x, z);
     this.renderer.buildTerrain(this.worldConfig, this.layout);
     this.playerModel = this.renderer.createPlayer();
     this.cameraRig = new CameraRig(this.scene, this.engine, data.config.camera);
@@ -179,6 +186,7 @@ class Game {
     this.renderer.isFloorCell = (x, z) => this.factory.foundationAt.has(`${x},${z}`);
     this.renderer.groundLevelAt = (x, z) => this.factory.groundLevel(x, z);
     this.renderer.surfaceAt = (x, z) => this.factory.surfaceHeight(x, z);
+    this.renderer.floorAt = (x, z, ref) => this.factory.floorBelow(x, z, ref);
     this.events.on('tree:depleted', (tree) => this.cutTree(tree.id));
 
     // ---- 入力・UI ----
@@ -375,20 +383,32 @@ class Game {
   }
 
   /* ---------------- 体力 ---------------- */
+  /** プレイヤーの足元の床の高さ（宙に浮いた土台の下にいるときは、その下の床） */
+  playerFloor() {
+    const position = this.player.position;
+    return this.factory.floorBelow(position.x, position.z, position.y + 0.3);
+  }
+
   onPlayerDamage(amount, reason) {
     this.events.emit('player:damaged', { amount, reason });
     if (reason === 'fall') this.hud.toast(`落下ダメージ −${amount}`, 'warn');
     if (this.player.health > 0) return;
-    // 倒れたらHubの前に戻る（仮仕様: 持ち物は失わない）
+    // 倒れたら、持ち物と装備（ピッケル・斧も）をその場の落とし物ボックスへ入れ、Hubの前に戻る（2026-12-03 ユーザー指示）
     if (this.driving) this.exitVehicle();
     if (this.riding) this.exitTrain(true);
     this.stopMining();
+    this.chainsaw?.stop?.();
+    this.useHeld = null;
+    this.panels.close();
+    const dropped = this.deathCrates.dropAll();
     const hub = this.hubBuilding;
     const def = this.data.buildings.get('hub');
     const x = hub ? hub.x + def.size.width / 2 : this.layout.spawn.x;
     const z = hub ? hub.z - 2 : this.layout.spawn.z;
     this.player.loadFrom({ x, y: this.factory.groundLevel(Math.floor(x), Math.floor(z)), z, facingAngle: 0, health: this.player.maxHealth });
-    this.hud.toast('倒れたため、Hubの前に戻りました', 'warn');
+    if (!dropped) this.hud.toast('倒れたため、Hubの前に戻りました', 'warn');
+    else if (dropped.toHub) this.hud.toast('倒れたため、Hubの前に戻りました。持ち物と装備は近くに置けなかったため、Hubの保管に入れました', 'warn');
+    else this.hud.toast('倒れたため、Hubの前に戻りました。持ち物と装備は倒れた場所の落とし物ボックスにあります（橙の光の柱が目印）', 'warn');
   }
 
   resetWorld() {
@@ -579,9 +599,20 @@ class Game {
       });
     }
 
-    // 旅客列車: 止まっているときだけ乗れる（2026-12-03）
+    // 列車: 止まっているときだけ乗れる（客車）・運転できる（機関車）（2026-12-03）
     for (const train of this.rail.trains.values()) {
-      if (train.kind !== 'passenger' || this.riding || !this.canBoardTrain(train, Infinity)) continue;
+      if (this.riding || this.driving || (train.speed ?? 0) > 0.3) continue;
+      const loco = this.rail.carPose(train, this.rail.cabSlot(train));
+      consider({
+        key: `td:${train.id}`,
+        kind: 'trainDrive',
+        train,
+        distance: Math.max(0, Math.hypot(loco.x - position.x, loco.z - position.z) - 1),
+        range,
+        label: `${train.name}を運転する`,
+        markerPosition: { x: loco.x, y: (loco.y ?? 0) + 2.4, z: loco.z },
+      });
+      if (!this.canBoardTrain(train, Infinity)) continue;
       const near = this.trainDistance(train, position);
       consider({
         key: `t:${train.id}`,
@@ -652,6 +683,7 @@ class Game {
     } else if (target.kind === 'node') this.startMining(target.node);
     else if (target.kind === 'vehicle') this.enterVehicle(target.vehicle);
     else if (target.kind === 'train') this.boardTrain(target.train);
+    else if (target.kind === 'trainDrive') this.driveTrain(target.train);
     else if (target.kind === 'vehiclePanel') this.panels.open('vehicle', target.vehicle.id);
     else if (target.kind === 'trainPanel') this.panels.open('train', target.train.id);
   }
@@ -670,20 +702,49 @@ class Game {
 
   /** 乗れるか: 旅客列車で、止まっていて、近く（range 以内）にいる */
   canBoardTrain(train, range = this.data.config.player.interactRange * 1.5) {
-    if (!train || train.kind !== 'passenger' || this.driving || this.mining.active) return false;
+    if (!train || !train.wagons.some((wagon) => wagon.type === 'coach') || this.driving || this.mining.active) return false; // 客車がある列車だけ乗れる
     if ((train.speed ?? 0) > 0.3) return false;
     return this.trainDistance(train).distance <= range;
   }
 
-  /** 乗っている間の位置（客車の中。客車がなければ先頭車） */
+  /** 列車を運転する（機関車に乗る）。止まっていて近くにいるとき */
+  driveTrain(train) {
+    if (!train || this.driving || this.mining.active || (train.speed ?? 0) > 0.3) {
+      this.hud.toast('列車は止まっているときに運転できます', 'warn');
+      return;
+    }
+    const cabs = [this.rail.locoSlot(train), this.rail.cabSlot(train)].map((slot) => this.rail.carPose(train, slot));
+    if (Math.min(...cabs.map((loco) => Math.hypot(loco.x - this.player.position.x, loco.z - this.player.position.z))) - 1 > this.data.config.player.interactRange * 1.5) {
+      this.hud.toast('機関車のそばまで行ってから運転してください', 'warn');
+      return;
+    }
+    this.panels.close();
+    this.riding = train.id;
+    this.trainDriving = true;
+    train.auto = false;
+    train.route = null;
+    train.control = { throttle: 0, steer: 0, brake: false };
+    this.player.movementLocked = true;
+    this.playerModel.root.setEnabled(false);
+    document.body.classList.add('is-riding', 'is-driving');
+    this.touch.resetDrive();
+    this.hud.toast(this.touch.enabled
+      ? '列車の運転: アクセルで進む、ブレーキで止まる（止まってから押すと向きを変える）。分岐は ← → で選ぶ'
+      : `列車の運転: W/↑ で進む、S/↓ でブレーキ（止まってから押すと向きを変える）、分岐は A D/← → で選ぶ、${this.settings.keyName('vehicle')} で降りる`);
+    this.events.emit('ride:changed', train);
+  }
+
+  /** 乗っている間の位置（運転中は機関車、乗客は客車の中。客車がなければ先頭車） */
   ridePose(train) {
-    const slot = train.wagons.length ? this.rail.wagonSlot(train, 0) : this.rail.locoSlot(train);
+    if (this.trainDriving) return this.rail.carPose(train, this.rail.cabSlot(train));
+    const coach = train.wagons.findIndex((wagon) => wagon.type === 'coach');
+    const slot = coach >= 0 ? this.rail.wagonSlot(train, coach) : this.rail.locoSlot(train);
     return this.rail.carPose(train, slot);
   }
 
   boardTrain(train) {
     if (!this.canBoardTrain(train)) {
-      this.hud.toast('旅客列車には、近くで止まっているときに乗れます', 'warn');
+      this.hud.toast('客車のある列車に、近くで止まっているときに乗れます', 'warn');
       return;
     }
     this.panels.close();
@@ -703,13 +764,21 @@ class Game {
       this.hud.toast('走っている間は降りられません。駅に止まるまで待ってください', 'warn');
       return false;
     }
+    if (train && this.trainDriving) {
+      train.control = null;
+      train.speed = 0;
+      train.route = null;
+      train.state = 'idle';
+    }
+    const pose = train ? this.ridePose(train) : null;
     this.riding = null;
+    this.trainDriving = false;
     this.player.movementLocked = false;
     this.playerModel.root.setEnabled(true);
-    document.body.classList.remove('is-riding');
+    document.body.classList.remove('is-riding', 'is-driving');
+    this.touch.resetDrive();
     if (train) {
-      // 客車の横（駅のホームを優先、なければ歩ける方）に降りる
-      const pose = this.ridePose(train);
+      // 客車（運転していたら機関車）の横（駅のホームを優先、なければ歩ける方）に降りる
       const fx = Math.sin(pose.heading);
       const fz = Math.cos(pose.heading);
       const spots = [];
@@ -1167,7 +1236,7 @@ class Game {
   /** 画面上の点を、照準の高さの水平面上の点にする */
   aimPointFrom(point) {
     if (!point) return null;
-    const height = this.factory.groundLevel(Math.floor(this.player.position.x), Math.floor(this.player.position.z)) + this.data.config.combat.aimHeight;
+    const height = this.playerFloor() + this.data.config.combat.aimHeight;
     const hit = this.renderer.pickPlanePoint(point.x, point.y, height || 0.0001);
     return hit ? { x: hit.x, z: hit.z } : null;
   }
@@ -1182,7 +1251,7 @@ class Game {
     const tick = this.loop.tickCount;
     if (!this.combat.canAct(tick)) return;
     const position = this.player.position;
-    const ground = this.factory.groundLevel(Math.floor(position.x), Math.floor(position.z));
+    const ground = this.playerFloor();
     const origin = { x: position.x, y: ground + this.data.config.combat.aimHeight, z: position.z };
     let angle = Math.atan2(aim.x - origin.x, aim.z - origin.z);
     this.player.faceTowards(normalizeAngle(angle + Math.PI), this.data.config.combat.facingHoldSeconds);
@@ -1223,7 +1292,7 @@ class Game {
     if (strike && now >= strike.due) {
       this.pendingStrike = null;
       const position = this.player.position;
-      const ground = this.factory.groundLevel(Math.floor(position.x), Math.floor(position.z));
+      const ground = this.playerFloor();
       const origin = { x: position.x, y: ground + this.data.config.combat.aimHeight, z: position.z };
       const readyTick = this.combat.readyTick;
       const struck = this.combat.melee(origin, strike.angle, strike.equip, this.loop.tickCount);
@@ -1241,7 +1310,7 @@ class Game {
   fireShot(equip, aim) {
     const tick = this.loop.tickCount;
     const position = this.player.position;
-    const ground = this.factory.groundLevel(Math.floor(position.x), Math.floor(position.z));
+    const ground = this.playerFloor();
     const origin = { x: position.x, y: ground + this.data.config.combat.aimHeight, z: position.z };
     let angle = Math.atan2(aim.x - origin.x, aim.z - origin.z);
     this.player.faceTowards(normalizeAngle(angle + Math.PI), this.data.config.combat.facingHoldSeconds);
@@ -1357,7 +1426,7 @@ class Game {
       return;
     }
     const position = this.player.position;
-    const ground = this.factory.groundLevel(Math.floor(position.x), Math.floor(position.z));
+    const ground = this.playerFloor();
     const origin = { x: position.x, y: ground + this.data.config.combat.aimHeight, z: position.z };
     const dx = aim.x - origin.x;
     const dz = aim.z - origin.z;
@@ -1437,7 +1506,7 @@ class Game {
       this.driveControls = { throttle: 0, steer: 0, brake: true };
       if (input.wasPressed('cancel') || input.wasPressed('inventory') && this.panels.current.kind === 'inventory'
         || input.wasPressed('sonar') && this.panels.current.kind === 'sonar') this.panels.close();
-      // 作業台: Space で製作ボタンの押しっぱなしを切り替え（Satisfactory と同じ）
+      // 作業台: Space で製作ボタンの押しっぱなしを切り替え
       else if (input.wasPressed('jump') && this.panels.benchCraft) this.panels.benchCraft.toggleHolding();
       this.moveDirection = { x: 0, z: 0 };
       return;
@@ -1458,7 +1527,28 @@ class Game {
         this.panels.open('options');
         return;
       }
-      if (input.wasPressed('vehicle') || input.wasPressed('interact')) this.exitTrain();
+      if (input.wasPressed('vehicle') || input.wasPressed('interact')) {
+        this.exitTrain();
+        return;
+      }
+      const ridingTrain = this.rail.trains.get(this.riding);
+      if (this.trainDriving && ridingTrain) {
+        // 列車の手動運転: アクセル W/↑・ブレーキ S/↓（止まっているときに押すと向きを変える）・分岐の選択 A D/← →
+        const pad = this.touch.driveInput();
+        const gamepad = this.gamepad?.drive ?? { throttle: 0, steer: 0 };
+        const forward = (input.isHeld('moveUp') ? 1 : 0) + Math.max(0, pad.throttle) + Math.max(0, gamepad.throttle);
+        const back = input.isHeld('moveDown') || pad.throttle < 0 || gamepad.throttle < 0;
+        const steer = (input.isHeld('moveRight') ? 1 : 0) - (input.isHeld('moveLeft') ? 1 : 0) + pad.steer + gamepad.steer;
+        if (back && !this.trainBackLatch && (ridingTrain.speed ?? 0) < 0.05) {
+          if (this.rail.reverseTrain(ridingTrain)) this.hud.toast('列車の向きを変えました');
+        }
+        this.trainBackLatch = back;
+        ridingTrain.control = { throttle: Math.min(1, forward), steer: Math.max(-1, Math.min(1, steer)), brake: back || input.isHeld('jump') };
+        if (forward > 0 && ridingTrain.powerState !== 'on' && performance.now() - (this.fuelWarnAt ?? -1e9) > 4000) {
+          this.fuelWarnAt = performance.now();
+          this.hud.toast(this.rail.noPowerText(ridingTrain), 'warn');
+        }
+      }
       if (input.wasPressed('inventory')) this.panels.toggle('inventory');
       if (input.wasPressed('sonar')) this.panels.open('sonar');
       const wheel = input.consumeWheel();
@@ -1541,9 +1631,10 @@ class Game {
     }
     // 乗り降り（E）と調べる・実行（F）は別のキー（2026-12-03 ユーザー指示）
     const target = this.interactionTarget;
-    if (input.wasPressed('vehicle') && (target?.kind === 'vehicle' || target?.kind === 'train')) this.interact();
+    const rideKinds = ['vehicle', 'train', 'trainDrive'];
+    if (input.wasPressed('vehicle') && rideKinds.includes(target?.kind)) this.interact();
     else if (input.wasPressed('interact')) {
-      if ((target?.kind === 'vehicle' || target?.kind === 'train') && !input.wasPressed('vehicle')) this.hud.toast(`${this.settings.keyName('vehicle')} で乗ります`);
+      if (rideKinds.includes(target?.kind) && !input.wasPressed('vehicle')) this.hud.toast(`${this.settings.keyName('vehicle')} で乗ります`);
       // チェーンソーを持って木を調べたら、押している間チェーンソーで周りの木をまとめて切る（斧より優先）
       else if (target?.kind === 'node' && target.node.tree && this.selectedChainsaw()) this.holdChainsawWith('interact');
       else this.interact();
@@ -1596,7 +1687,7 @@ class Game {
   async prepareWorld(onProgress) {
     const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
     const target = this.cameraRig.camera.target;
-    target.set(this.player.position.x, this.factory.groundLevel(Math.floor(this.player.position.x), Math.floor(this.player.position.z)), this.player.position.z);
+    target.set(this.player.position.x, this.playerFloor(), this.player.position.z);
     this.cameraRig.follow(target.clone());
     this.cameraRig.update(0);
     const streamer = this.renderer.terrainStreamer;
@@ -1665,7 +1756,7 @@ class Game {
       this.cameraLead ??= { x: 0, z: 0 };
       this.cameraLead.x += (player.velocity.x * 0.22 - this.cameraLead.x) * leadRate;
       this.cameraLead.z += (player.velocity.z * 0.22 - this.cameraLead.z) * leadRate;
-      this.cameraRig.follow(new BABYLON.Vector3(player.position.x + this.cameraLead.x, this.factory.surfaceHeight(player.position.x, player.position.z), player.position.z + this.cameraLead.z));
+      this.cameraRig.follow(new BABYLON.Vector3(player.position.x + this.cameraLead.x, this.playerFloor(), player.position.z + this.cameraLead.z));
     }
     this.cameraRig.update(deltaSeconds);
 
@@ -1739,6 +1830,17 @@ class Game {
     for (const building of this.factory.buildings.values()) {
       const def = this.data.buildings.get(building.typeId);
       if (!def || !['truck_terminal', 'station', 'cargo_platform'].includes(def.kind)) continue;
+      if (def.track) {
+        // 線路一体型のターミナル（2026-12-03）: 線路の両端の外側に、ターミナルへ入る向きの矢印（ベルトの出入口と同じ考え方）。
+        // 線路がつながっている端は濃く、まだの端は建築中だけ薄く。貨物ターミナルは東側にコンテナトラックの停車位置の矢印
+        const arrows = trackTerminalArrows(def, building, groundY);
+        for (const arrow of arrows.ends) {
+          if (this.rail.isRail(arrow.cell.x, arrow.cell.z)) dock.push(arrow);
+          else if (showHint) hint.push(arrow);
+        }
+        dock.push(...arrows.bay);
+        continue;
+      }
       const size = rotatedSize(def.size, building.rotation);
       const rect = { x: building.x, z: building.z, width: size.width, depth: size.depth, y: building.y ?? groundY(building.x, building.z), lift: def.kind === 'truck_terminal' ? 0 : 0.26 };
       const isDock = def.kind === 'truck_terminal'
