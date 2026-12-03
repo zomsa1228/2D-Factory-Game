@@ -34,13 +34,13 @@
         "chunked": true
       },
       "giant": {
-        "name": "Satisfactory級",
+        "name": "超巨大",
         "side": 5120,
         "chunked": true
       }
     },
     "chunked": {
-      "_comment": "巨大ワールド（2026-11-30、chunkWorld.js）の生成。数値はすべて仮値。1ブロック=1mとすると giant は約5km四方（Satisfactoryのマップ程度）。高さはブロック（段）。scale はノイズ1山の大きさ（ブロック）",
+      "_comment": "巨大ワールド（2026-11-30、chunkWorld.js）の生成。数値はすべて仮値。1ブロック=1mとすると giant は約5km四方。高さはブロック（段）。scale はノイズ1山の大きさ（ブロック）",
       "startFlatRadius": 40,
       "biomeScale": 0.0015,
       "continentScale": 900,
@@ -101,7 +101,10 @@
     "groundCoverDistance": 80,
     "groundCoverDistanceMobile": 50,
     "shadowSize": 110,
-    "shadowSizeMobile": 80
+    "shadowSizeMobile": 80,
+    "_shadowMapComment": "2026-12-03 FPS改善: 影の画像の大きさ（画素）。スマホは軽くするため小さく",
+    "shadowMapSize": 2048,
+    "shadowMapSizeMobile": 1024
   },
   "camera": {
     "_projectionComment": "2026-11-30 巨大マップ対応（ユーザー要望: 立体が分かるように・カメラの向きを少し変える）: 透視投影にし、見下ろし角を 38→34°、下限 25→18° に。zoomMax 32→44 で遠くまで見渡せる",
@@ -138,7 +141,7 @@
     "safeFallHeight": 3,
     "fallDamagePerBlock": 5,
     "stepHeight": 0.35,
-    "_fallComment": "Minecraft式（2026-12-03ユーザー指示）。ダメージ = ceil(落下ブロック数 - safeFallHeight) × fallDamagePerBlock。マイクラのHP20を体力100に換算して1ポイント=5。1ブロック=1マス"
+    "_fallComment": "（2026-12-03ユーザー指示）。ダメージ = ceil(落下ブロック数 - safeFallHeight) × fallDamagePerBlock。HP20基準の1ポイントを体力100に換算して5。1ブロック=1マス"
   },
   "manualMining": {
     "_comment": "手動採掘（2026-11-27 ユーザー指定で変更）。1回押すと必ず1個。拍に合わせて押せたらボーナス = bonusItems + (連続成功-1)/comboPerExtraBonus（最大 maxBonusItems）。押してから swingSeconds は次を受け付けない（連打の上限 = 毎分 60/swingSeconds 個）。ずれたら連続成功数に missComboKeepRatio を掛ける。baseItemsPerMinute・maxRatioOfLowestMiner は旧方式の値（今は使わない）。",
@@ -157,13 +160,13 @@
     "beatsPerTempoChange": 8
   },
   "handcraft": {
-    "_comment": "作業台の手作り時間 = レシピの handcraftHammers × secondsPerHammer（Satisfactory の Craft Bench と同じ 1ハンマー=0.25秒）。製作ボタンを押している間だけ進む。hotSeconds: 押し続けてボタンが赤く光るまでの秒数（見た目だけ。仮値）。tapSeconds: これより短い押下は連続製作の切り替えとして扱う（仮値）",
+    "_comment": "作業台の手作り時間 = レシピの handcraftHammers × secondsPerHammer（1ハンマー=0.25秒）。製作ボタンを押している間だけ進む。hotSeconds: 押し続けてボタンが赤く光るまでの秒数（見た目だけ。仮値）。tapSeconds: これより短い押下は連続製作の切り替えとして扱う（仮値）",
     "secondsPerHammer": 0.25,
     "hotSeconds": 4,
     "tapSeconds": 0.3
   },
   "power": {
-    "_comment": "仮値。オーバークロック時の消費電力 = 基本電力 × クロック速度^overclockExponent（Satisfactory と同じ）。creativeFreePower: クリエイティブでは電線につながっていない設備も動く（つながっている設備は通常どおり電力判定）。燃料のエネルギー(MJ)は buildings.json の fuels。 wireMaxLength: 電線1本の最大の長さ（ブロック。Satisfactory の電線 100m に合わせた仮値）。",
+    "_comment": "仮値。オーバークロック時の消費電力 = 基本電力 × クロック速度^overclockExponent。creativeFreePower: クリエイティブでは電線につながっていない設備も動く（つながっている設備は通常どおり電力判定）。燃料のエネルギー(MJ)は buildings.json の fuels。 wireMaxLength: 電線1本の最大の長さ（ブロック。仮値）。",
     "overclockExponent": 1.321928,
     "creativeFreePower": true,
     "wireMaxLength": 100
@@ -176,7 +179,7 @@
     "storageKey": "factory-proto-world"
   },
   "conveyor": {
-    "_comment": "仮値。ベルト上のアイテムの最小間隔（ブロック）。流れる速さ = 毎分の搬送量/60 × 間隔（Mk.1 = 0.5ブロック/秒、Mk.5 = 6.5ブロック/秒）。速度段階の数値は Satisfactory（60/120/270/480/780）。",
+    "_comment": "仮値。ベルト上のアイテムの最小間隔（ブロック）。流れる速さ = 毎分の搬送量/60 × 間隔（Mk.1 = 0.5ブロック/秒、Mk.5 = 6.5ブロック/秒）。速度段階の数値は 60/120/270/480/780。",
     "itemSpacing": 0.5
   },
   "build": {
@@ -265,7 +268,7 @@
       "transferSeconds": 1,
       "maxSearchCells": 20000
     },
-    "_fuelNote": "トラックの燃料（2026-11-27 ユーザー指定: 燃料が無いと走らない）。消費は Satisfactory のトラックと同じ 75MW（アクセルの踏み込みに比例。自動運転は走行中ずっと）。燃料のエネルギーは発電機と同じ値。トラックターミナルの横に止まると、ターミナルの燃料置き場から自動で給油する",
+    "_fuelNote": "トラックの燃料（2026-11-27 ユーザー指定: 燃料が無いと走らない）。消費は 75MW（アクセルの踏み込みに比例。自動運転は走行中ずっと）。燃料のエネルギーは発電機と同じ値。トラックターミナルの横に止まると、ターミナルの燃料置き場から自動で給油する",
     "explorer": {
       "_note": "移動用の探索車（2026-12-03 ユーザー要望、仮値）。積み荷なし・自動運転なし。トラックより速く、未舗装でも速くて滑りにくい。燃料はトラックと同じ表",
       "length": 1.7,
@@ -322,6 +325,62 @@
           "energyMJ": 3600
         }
       ]
+    },
+    "container_truck": {
+      "length": 2.6,
+      "width": 1.15,
+      "accel": 7,
+      "brake": 16,
+      "reverseAccel": 4,
+      "maxSpeedRoad": 16,
+      "maxSpeedOffroad": 8,
+      "maxReverse": 5,
+      "drag": 0.25,
+      "rolling": 1.2,
+      "steerRate": 2.4,
+      "steerFullSpeed": 5,
+      "gripRoad": 8,
+      "gripOffroad": 3.5,
+      "bounce": 0.3,
+      "modelScale": 0.8,
+      "fuelMW": 75,
+      "fuelSlots": 1,
+      "fuels": [
+        {
+          "item": "wood",
+          "energyMJ": 100
+        },
+        {
+          "item": "biomass",
+          "energyMJ": 180
+        },
+        {
+          "item": "solid_biofuel",
+          "energyMJ": 450
+        },
+        {
+          "item": "coal",
+          "energyMJ": 300
+        },
+        {
+          "item": "petroleum_coke",
+          "energyMJ": 180
+        },
+        {
+          "item": "packaged_fuel",
+          "energyMJ": 750
+        },
+        {
+          "item": "packaged_turbofuel",
+          "energyMJ": 2000
+        },
+        {
+          "item": "packaged_rocket_fuel",
+          "energyMJ": 3600
+        }
+      ],
+      "_note": "コンテナトラック（2026-12-03、仮値）。トラックと同じ走り。貨物ターミナルの横に止まると自動でコンテナを受け渡す",
+      "containerBay": true
     }
   },
   "timing": {
@@ -344,14 +403,14 @@
     "maxWagons": 4,
     "powerMWRunning": 85,
     "powerMWIdle": 25,
-    "_powerNote": "列車の電力（2026-11-27 ユーザー指定）: 電力網につないだ貨物駅から、その駅につながる線路全体に電気が届く。電気が無い線路では走らない。消費は Satisfactory の電気機関車（25〜110MW）を参考に、走行中 powerMWRunning・停車中 powerMWIdle。複数の駅から届くときは等分する",
+    "_powerNote": "動力（2026-12-03 ユーザー指定）: 貨物・旅客とも、電化区間（電化線路＋電力網につないだターミナル）では電気、それ以外は燃料で走る。fuelMW は燃料で走るときの消費（仮値）。燃料の種類・タンクは passenger.fuels / fuelSlots を共通で使う",
     "passenger": {
-      "_note": "旅客列車（2026-12-03 ユーザー要望、仮値）。燃料で走る（線路の電気は使わない）。走行中 fuelMW、停車中 idleMW を燃やす。燃料はトラックと同じ表",
+      "_note": "旅客列車（2026-12-03 ユーザー要望、仮値）。電化区間では電気、それ以外は燃料で走る。走行中 fuelMW、停車中 idleMW を燃やす。燃料はトラックと同じ表",
       "maxSpeed": 20,
       "accel": 4,
       "brake": 5,
       "dwellSeconds": 6,
-      "coaches": 1,
+      "coaches": 2,
       "maxCoaches": 3,
       "fuelMW": 75,
       "idleMW": 0,
@@ -390,7 +449,10 @@
           "energyMJ": 3600
         }
       ]
-    }
+    },
+    "maxCars": 6,
+    "_formationNote": "編成（2026-12-03 ユーザー「列車は編成を決めたい」）: 先頭の機関車のうしろに、貨車（コンテナ1個をそのまま載せる）と客車を好きな順に最大 maxCars 両。旅客列車も貨物列車も混ぜられる。機関車の種類で動力が決まる（貨物=電気、旅客=燃料）",
+    "fuelMW": 85
   },
   "fluids": {
     "_note": "液体（仮値。流速・圧力・高低差・ポンプ性能は仕様16-3で未確定）",

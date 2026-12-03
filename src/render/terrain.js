@@ -185,6 +185,7 @@ class MeshBuilderData {
     vertexData.colors = this.colors.view();
     vertexData.uvs = this.uvs.view();
     vertexData.indices = this.indices.view();
+    orientTriangles(vertexData.positions, vertexData.normals, vertexData.indices);
     const mesh = new Mesh(name, scene);
     vertexData.applyToMesh(mesh, false);
     mesh.material = material;
@@ -192,6 +193,31 @@ class MeshBuilderData {
     mesh.receiveShadows = true;
     mesh.freezeWorldMatrix();
     return mesh;
+  }
+}
+
+/**
+ * 三角形の表裏を法線の向きにそろえる（2026-12-03 背面カリング）。
+ * 地形は面ごとに頂点の並び順がまちまちだったため両面を描いていた。表を法線側にそろえれば、
+ * 裏向きの面（カメラから見えない側）は描かずに済む。Babylon の表面は (b-a)×(c-a)・法線 < 0 の向き。
+ */
+function orientTriangles(P, N, I) {
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3;
+    const b = I[t + 1] * 3;
+    const c = I[t + 2] * 3;
+    const ux = P[b] - P[a];
+    const uy = P[b + 1] - P[a + 1];
+    const uz = P[b + 2] - P[a + 2];
+    const vx = P[c] - P[a];
+    const vy = P[c + 1] - P[a + 1];
+    const vz = P[c + 2] - P[a + 2];
+    const dot = (uy * vz - uz * vy) * N[a] + (uz * vx - ux * vz) * N[a + 1] + (ux * vy - uy * vx) * N[a + 2];
+    if (dot > 0) {
+      const swap = I[t + 1];
+      I[t + 1] = I[t + 2];
+      I[t + 2] = swap;
+    }
   }
 }
 
@@ -263,7 +289,8 @@ export class TerrainStreamer {
     this.material.diffuseColor = Color3.White();
     this.material.specularColor = Color3.Black();
     this.material.diffuseTexture = createDetailTexture(scene);
-    this.material.backFaceCulling = false;
+    // 裏向きの面は描かない（toMesh で表裏を法線の向きにそろえてある。2026-12-03 背面カリング）
+    this.material.backFaceCulling = true;
 
     this.waterMaterial = new StandardMaterial('lake_mat', scene);
     this.waterMaterial.diffuseColor = WATER;

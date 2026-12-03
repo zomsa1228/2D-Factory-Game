@@ -3,7 +3,7 @@
  * 3D空間に重ねるUI: ソナーの方向マーカー（画面外の資源）と、ダメージの数字。
  *
  * - ソナー（仕様10）: 画面内の資源は柱の上にアイコンと距離のピン、画面外の資源は画面中央を囲む
- *   楕円の上に方向矢印つきのピンを出す（Satisfactory のスキャナー風）。資源の種類ごとに近い順に数個まで（仮値）。
+ *   楕円の上に方向矢印つきのピンを出す。資源の種類ごとに近い順に数個まで（仮値）。
  *   ピン同士が重なるときは近い方だけ出し、遠い方は近い方の「+n」に数える。
  * - 楕円の上下は、画面中央を横切るHUD（メニュー・課題カード・案内・ホットバー・ソナー表示）を実測して避ける。
  * - 位置は毎フレーム、カメラから投影し直す。
@@ -39,6 +39,11 @@ export class WorldOverlay {
     this.scanMarker = el('div', { class: 'scan-marker', hidden: true }, [this.scanArrow, icon('scan-search', { size: 16 }), this.scanLabel]);
     this.scanStatus = el('div', { class: 'scan-status', hidden: true });
     this.layer.append(this.scanMarker);
+    // 落とし物ボックス（倒れた場所の箱）の目印。いちばん近い箱を、画面内なら箱の上、画面外なら端の矢印で指す
+    this.crateArrow = el('span', { class: 'scan-marker__arrow' }, [icon('navigation-2', { size: 16 })]);
+    this.crateLabel = el('span', { class: 'scan-marker__label' });
+    this.crateMarker = el('div', { class: 'scan-marker scan-marker--crate', hidden: true, title: '落とし物ボックス' }, [this.crateArrow, icon('package', { size: 16 }), this.crateLabel]);
+    this.layer.append(this.crateMarker);
     root.append(this.scanStatus);
     this.damageNumbers = [];
     this.candidates = [];
@@ -274,6 +279,7 @@ export class WorldOverlay {
     for (let index = used; index < this.markers.length; index += 1) this.markers[index].node.hidden = true;
 
     this.updateScanner(width, height);
+    this.updateCrate(width, height);
 
     // ダメージの数字: 上へ流れて消える
     for (let index = this.damageNumbers.length - 1; index >= 0; index -= 1) {
@@ -288,6 +294,50 @@ export class WorldOverlay {
       item.node.style.transform = `translate(${screen.x}px, ${screen.y}px) translate(-50%, -50%)`;
       item.node.style.opacity = String(1 - Math.max(0, item.age - 0.5) / 0.4);
     }
+  }
+
+  /** 落とし物ボックスの目印（あるときだけ。近くまで来たら消す） */
+  updateCrate(width, height) {
+    const game = this.game;
+    const target = game.buildMode.active || game.panels.isOpen || !game.deathCrates ? null : game.deathCrates.nearest();
+    if (!target || target.distance < 2.5) {
+      this.crateMarker.hidden = true;
+      return;
+    }
+    this.placeMarker(this.crateMarker, this.crateArrow, this.crateLabel, target, width, height);
+  }
+
+  /** 目印を対象の位置（画面外なら画面の端）へ置く。target = { x, y, z, distance } */
+  placeMarker(marker, arrow, labelNode, target, width, height) {
+    const game = this.game;
+    const screen = game.renderer.effects.project({ x: target.x, y: target.y + 0.1, z: target.z });
+    const inView = screen.depth > 0 && screen.depth < 1 && screen.x >= 24 && screen.x <= width - 24 && screen.y >= 24 && screen.y <= height - 24;
+    let x = screen.x;
+    let y = screen.y;
+    let angle = Math.PI;
+    if (!inView) {
+      const cx = width / 2;
+      const cy = height / 2;
+      let dx = screen.x - cx;
+      let dy = screen.y - cy;
+      if (screen.depth > 1 || screen.depth < 0) {
+        dx = -dx;
+        dy = -dy;
+      }
+      const left = INSET.side;
+      const top = Math.min(INSET.top, height * 0.3);
+      const bottom = height - Math.min(game.touch?.enabled ? 140 : INSET.bottom, height * 0.4);
+      const scale = Math.min((width / 2 - left) / Math.max(1e-3, Math.abs(dx)), (dy < 0 ? cy - top : bottom - cy) / Math.max(1e-3, Math.abs(dy)));
+      x = cx + dx * scale;
+      y = cy + dy * scale;
+      angle = Math.atan2(dy, dx) + Math.PI / 2;
+    }
+    marker.hidden = false;
+    marker.classList.toggle('is-offscreen', !inView);
+    marker.style.transform = `translate(${x}px, ${y}px) translate(-50%, ${inView ? '-100%' : '-50%'})`;
+    arrow.style.transform = `rotate(${angle}rad)`;
+    const label = `${Math.round(target.distance)}m`;
+    if (labelNode.textContent !== label) labelNode.textContent = label;
   }
 
   /** オブジェクトスキャナーの目印と読み値 */

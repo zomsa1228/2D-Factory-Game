@@ -901,9 +901,17 @@ export class BuildMode {
     // 範囲の中で地形がそれより高い所は、自動で地面の上に乗せる（地面に埋めない）
     const start = this.lineStart ?? this.cursor;
     const planeY = topOf(start.x, start.z, (x, z) => factory.groundTop(x, z)) + this.level;
-    return this.areaCells().map((cell) => {
+    const cellsInArea = this.areaCells();
+    const filled = (x, z, y) => factory.foundationsAt(x, z).some((other) => Math.abs((other.y ?? 0) - y) < 1);
+    // 範囲がすべて同じ高さの土台で埋まっていれば、その上に1段積む（ブロックを積む感覚。2026-12-03 ユーザー指定）。
+    // 空いた所があれば、始点の高さで横に広げる
+    let layer = planeY;
+    if (def.kind === 'foundation') {
+      while (cellsInArea.every((cell) => filled(cell.x, cell.z, layer))) layer += 1;
+    }
+    return cellsInArea.map((cell) => {
       const terrain = topOf(cell.x, cell.z, (x, z) => factory.terrainTop(x, z));
-      const y = def.kind === 'foundation' ? Math.max(planeY, terrain) : factory.groundLevel(cell.x, cell.z);
+      const y = def.kind === 'foundation' ? Math.max(layer, terrain) : factory.groundLevel(cell.x, cell.z);
       // 塗装は区画（tile×tile）のどこかに平らな土台があれば塗れる
       const paintable = (x, z) => {
         const foundation = factory.foundationAtCell(x, z);

@@ -8,6 +8,7 @@ import { ModelKit } from './modelKit.js';
 import { PALETTE } from './models.js';
 import { buildContainerModel } from './storageModels.js';
 import { RAIL_DIRS, railConnected, railSlope } from '../world/railSlope.js';
+import { buildRailCurves, curvePoint, CURVE_RADIUS } from '../world/railCurves.js';
 
 const { TransformNode, MeshBuilder, StandardMaterial, Color3, Matrix, Quaternion, Vector3 } = BABYLON;
 
@@ -17,6 +18,23 @@ function buildHalfRail(scene) {
   kit.box('#6a5a48', 0.34, 0.05, 0.5, 0, 0, -0.25); // バラスト（砂利）
   for (const z of [-0.12, -0.38]) kit.box('#4a3a2c', 0.86, 0.06, 0.12, 0, 0.04, z); // 枕木
   for (const x of [-0.22, 0.22]) kit.box(PALETTE.steel, 0.06, 0.08, 0.5, x, 0.1, -0.25); // レール
+  return kit.build(null);
+}
+
+/** 電化線路の架線（中心から -Z 側へ半分）。レールの上の高さ2.1に張る */
+function buildHalfCatenary(scene) {
+  const kit = new ModelKit(scene, 'rail_catenary');
+  kit.box('#2a2c2e', 0.03, 0.03, 0.5, 0, 2.1, -0.25); // 架線
+  kit.box('#2a2c2e', 0.02, 0.02, 0.5, 0, 2.32, -0.25); // 吊り線
+  return kit.build(null);
+}
+
+/** 架線柱（線路の横に立つ柱と腕） */
+function buildCatenaryPole(scene) {
+  const kit = new ModelKit(scene, 'rail_catenary_pole');
+  kit.box(PALETTE.steel, 0.1, 2.5, 0.1, 0.62, 1.25, 0);
+  kit.box(PALETTE.steel, 0.72, 0.06, 0.06, 0.28, 2.38, 0);
+  kit.box(PALETTE.yellow, 0.12, 0.12, 0.12, 0.62, 2.52, 0);
   return kit.build(null);
 }
 
@@ -54,7 +72,10 @@ export class RailRenderer {
     this.tile = options.tile ?? 1;
     this.half = (options.half ?? buildHalfRail)(scene);
     this.hub = (options.hub ?? buildRailHub)(scene);
-    for (const mesh of [this.half, this.hub]) {
+    const electric = (options.typeId ?? 'rail') === 'rail';
+    this.wire = electric ? buildHalfCatenary(scene) : null;
+    this.pole = electric ? buildCatenaryPole(scene) : null;
+    for (const mesh of [this.half, this.hub, this.wire, this.pole].filter(Boolean)) {
       mesh.isPickable = false;
       mesh.receiveShadows = true;
       mesh.thinInstanceSetBuffer('matrix', new Float32Array(16), 16, false);
@@ -73,12 +94,42 @@ export class RailRenderer {
     /** "x,z" → 線路の高さ */
     const cells = new Map();
     const list = [];
+    /** ふつうの線路のセル（ターミナルの線路はカーブにしない） */
+    const plain = new Set();
+    /** 電化線路のセル（架線を張る） */
+    const electric = new Set();
     for (const building of buildings) {
-      if (building.typeId !== this.typeId) continue;
+      // 電化線路（2026-12-03）はふつうの線路と同じに描き、上に架線を張る
+      if (this.typeId === 'rail' && building.typeId === 'electric_rail') {
+        cells.set(`${building.x},${building.z}`, building.y ?? 0);
+        plain.add(`${building.x},${building.z}`);
+        electric.add(`${building.x},${building.z}`);
+        list.push(building);
+        continue;
+      }
+      if (building.typeId !== this.typeId) {
+        // 線路一体型のターミナルの線路（2026-12-03）: ふつうの線路と同じように描き、隣の線路ともつなげる
+        if (this.typeId === 'rail' && building.trackCells) {
+          for (const cell of building.trackCells) {
+            cells.set(`${cell.x},${cell.z}`, building.y ?? 0);
+            list.push({ x: cell.x, z: cell.z, y: building.y ?? 0, rotation: building.rotation });
+          }
+        }
+        continue;
+      }
       cells.set(`${building.x},${building.z}`, building.y ?? 0);
+      plain.add(`${building.x},${building.z}`);
       list.push(building);
     }
     const levelAt = (x, z) => cells.get(`${x},${z}`);
+    // 4×4のカーブ（railCurves.js。列車の動きも rail.js で同じカーブを使う）
+    const curves = this.typeId === 'rail' && this.tile === 1
+      ? buildRailCurves(list.map((rail) => ({ x: rail.x, z: rail.z })), {
+        levelAt,
+        eligible: (x, z) => plain.has(`${x},${z}`),
+        connected: (ax, az, bx, bz) => railConnected(levelAt, ax, az, bx, bz, 1),
+      })
+      : new Map();
     const halves = [];
     const hubs = [];
     // 方向: 0 = -Z, 1 = -X, 2 = +Z, 3 = +X（設備の回転と同じ規格）
@@ -87,14 +138,43 @@ export class RailRenderer {
     // 斜面: 区画の半分（水平 t/2）で 0.5 段上がる。長さを伸ばして傾ける
     const slopePitch = Math.atan2(1, t);
     const slopeScale = new Vector3(t, 1, t * (Math.hypot(t / 2, 0.5) / (t / 2)));
+    const wires = [];
+    const poles = [];
+    const drawn = new Set();
+    for (const curve of curves.values()) {
+      if (drawn.has(curve)) continue;
+      drawn.add(curve);
+      // カーブの7マスがすべて電化線路なら、カーブにも架線を張る
+      const wired = [...curves].filter(([, c]) => c === curve).every(([k]) => electric.has(k));
+      // 円弧を短い直線に分けて、半分の線路を伸ばして並べる
+      const steps = 14;
+      const total = CURVE_RADIUS * 2;
+      for (let i = 0; i < steps; i += 1) {
+        const p = curvePoint(curve, (total * i) / steps);
+        const q = curvePoint(curve, (total * (i + 1)) / steps);
+        const dx = p.x - q.x;
+        const dz = p.z - q.z;
+        const length = Math.hypot(dx, dz);
+        const m = Matrix.Compose(new Vector3(1, 1, (length / 0.5) * 1.04), Quaternion.RotationYawPitchRoll(Math.atan2(-dx, -dz), 0, 0), new Vector3(q.x, curve.y, q.z));
+        halves.push(m);
+        if (wired) {
+          wires.push(m);
+          if (i % 5 === 0) poles.push(Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(Math.atan2(-dx, -dz), 0, 0), new Vector3(q.x, curve.y, q.z)));
+        }
+      }
+    }
     for (const rail of list) {
+      if (curves.has(`${rail.x},${rail.z}`)) continue;
       const y = rail.y ?? 0;
       const slope = railSlope(levelAt, rail.x, rail.z, t);
       const center = new Vector3(rail.x + t / 2, y + (slope >= 0 ? 0.5 : 0), rail.z + t / 2);
+      const wired = electric.has(`${rail.x},${rail.z}`);
       if (slope >= 0) {
         // 斜面はまっすぐ: 上る向き（上り）と反対（下り）の半分を傾けて描く
-        halves.push(Matrix.Compose(slopeScale, Quaternion.RotationYawPitchRoll((slope * Math.PI) / 2, slopePitch, 0), center));
-        halves.push(Matrix.Compose(slopeScale, Quaternion.RotationYawPitchRoll((((slope + 2) % 4) * Math.PI) / 2, -slopePitch, 0), center));
+        const up = Matrix.Compose(slopeScale, Quaternion.RotationYawPitchRoll((slope * Math.PI) / 2, slopePitch, 0), center);
+        const down = Matrix.Compose(slopeScale, Quaternion.RotationYawPitchRoll((((slope + 2) % 4) * Math.PI) / 2, -slopePitch, 0), center);
+        halves.push(up, down);
+        if (wired) wires.push(up, down);
         continue;
       }
       let connected = RAIL_DIRS.map(([dx, dz]) => railConnected(levelAt, rail.x, rail.z, rail.x + dx * t, rail.z + dz * t, t));
@@ -105,12 +185,23 @@ export class RailRenderer {
       }
       connected.forEach((on, index) => {
         if (!on) return;
-        halves.push(Matrix.Compose(scale, Quaternion.RotationYawPitchRoll((index * Math.PI) / 2, 0, 0), center));
+        const m = Matrix.Compose(scale, Quaternion.RotationYawPitchRoll((index * Math.PI) / 2, 0, 0), center);
+        halves.push(m);
+        if (wired) wires.push(m);
       });
+      // 架線柱は3マスおき（まっすぐな所だけ。線路の向きに合わせて横に立てる）
+      const alongX = connected[1] || connected[3];
+      const alongZ = connected[0] || connected[2];
+      const mod3 = (v) => ((v % 3) + 3) % 3;
+      if (wired && alongX !== alongZ && mod3(alongX ? rail.x : rail.z) === 0) {
+        poles.push(Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(alongX ? Math.PI / 2 : 0, 0, 0), center));
+      }
       hubs.push(Matrix.Compose(scale, Quaternion.Identity(), center));
     }
     fill(this.half, halves);
     fill(this.hub, hubs);
+    if (this.wire) fill(this.wire, wires);
+    if (this.pole) fill(this.pole, poles);
   }
 }
 
@@ -353,7 +444,89 @@ export function buildCoachModel(scene) {
   return { root };
 }
 
+/**
+ * 貨物ターミナル（3×6、線路一体型。2026-12-03）。西の1列（x -1.5〜-0.5）は線路（RailRenderer が描く）。
+ * 中央〜東は荷さばきのホームでコンテナ置き場2つ、線路をまたぐ門型クレーン、東の端はコンテナトラックの停車枠（白い斜線）
+ */
+export function buildFreightTerminalModel(scene) {
+  const root = new TransformNode('fterm_root', scene);
+  const kit = new ModelKit(scene, 'fterm');
+  // ホーム（線路の東）
+  kit.chamferBox(PALETTE.concreteDark, 2.0, 0.42, 5.96, 0.12, 0.5, 0, 0);
+  kit.box(PALETTE.frameLight, 1.9, 0.04, 5.86, 0.5, 0.42, 0);
+  kit.hazardStripe(0.1, 0.04, 5.8, -0.42, 0.46, 0, 'z', 16);
+  // 線路の下の土台（線路のバラストより少し下）
+  kit.box(PALETTE.concrete, 1.0, 0.02, 5.96, -1.0, 0, 0);
+  // 門型クレーン2基（線路からホームまでまたぐ）
+  for (const z of [-1.7, 1.7]) {
+    for (const x of [-1.4, 1.4]) kit.box(PALETTE.yellow, 0.14, 2.3, 0.14, x, 0, z);
+    kit.box(PALETTE.yellow, 3.0, 0.18, 0.18, 0, 2.3, z);
+    kit.box(PALETTE.frame, 0.5, 0.3, 0.5, -0.2, 2.0, z);
+    kit.box(PALETTE.steel, 0.04, 0.5, 0.04, -0.2, 1.5, z);
+  }
+  // 東の端: コンテナトラックの停車枠を示す黄色い車止め
+  for (const z of [-2.6, 2.6]) kit.box(PALETTE.yellow, 0.1, 0.3, 0.3, 1.45, 0.42, z);
+  // 管理小屋と表示板
+  kit.chamferBox(PALETTE.panel, 0.7, 0.9, 0.9, 0.1, 1.0, 0.46, 0);
+  kit.box('#2a3440', 0.04, 0.26, 0.6, 0.63, 0.86, 0);
+  kit.build(root);
+  const sign = glow(scene, 'fterm_sign', '#63e3d1');
+  glowBox(scene, sign, 0.02, 0.12, 0.7, 0.62, 1.2, 0, root);
+  const slots = [];
+  for (const z of [-1.5, 1.5]) {
+    const container = buildContainerModel(scene);
+    container.root.parent = root;
+    container.root.position.set(0.3, 0.46, z);
+    container.root.scaling.set(1, 1, 1.1);
+    container.root.setEnabled(false);
+    slots.push(container);
+  }
+  return {
+    root,
+    animate(dt, state) {
+      slots.forEach((slot, index) => slot.root.setEnabled(Boolean(state.slots?.[index])));
+    },
+  };
+}
+
+/** 旅客ターミナル（3×6、線路一体型）。西の1列は線路。ホームに屋根・ベンチ・案内板、北の端に燃料置き場 */
+export function buildPassengerTerminalModel(scene) {
+  const root = new TransformNode('pterm_root', scene);
+  const kit = new ModelKit(scene, 'pterm');
+  kit.chamferBox(PALETTE.concreteDark, 2.0, 0.42, 5.96, 0.12, 0.5, 0, 0);
+  kit.box(PALETTE.panel, 1.9, 0.06, 5.86, 0.5, 0.42, 0);
+  kit.box(PALETTE.yellow, 0.14, 0.03, 5.8, -0.36, 0.48, 0);
+  kit.hazardStripe(0.04, 0.06, 5.8, -0.48, 0.34, 0, 'z', 18);
+  kit.box(PALETTE.concrete, 1.0, 0.02, 5.96, -1.0, 0, 0);
+  for (const z of [-2.2, -0.7, 0.8]) {
+    kit.box(PALETTE.frame, 0.12, 1.86, 0.12, 1.2, 0.48, z);
+    kit.box(PALETTE.frame, 1.7, 0.08, 0.1, 0.45, 2.28, z, { rz: 0.08 });
+  }
+  kit.box(PALETTE.panelShade, 2.0, 0.08, 4.4, 0.4, 2.36, -0.7);
+  kit.box(PALETTE.orange, 0.06, 0.14, 4.44, -0.6, 2.32, -0.7);
+  for (const z of [-1.6, 0.0]) {
+    kit.box(PALETTE.frameLight, 0.36, 0.06, 0.9, 0.95, 0.72, z);
+    kit.box(PALETTE.frameLight, 0.06, 0.3, 0.9, 1.12, 0.78, z);
+    for (const dz of [-0.36, 0.36]) kit.box(PALETTE.frame, 0.3, 0.24, 0.05, 0.95, 0.48, z + dz);
+  }
+  kit.box(PALETTE.frame, 0.08, 1.2, 0.08, 0.2, 0.48, -0.7);
+  kit.box(PALETTE.frame, 0.12, 0.34, 1.0, 0.2, 1.68, -0.7);
+  // 燃料置き場（北の端、黄黒のタンク）
+  kit.cylinder(PALETTE.yellow, 0.8, 0.62, 0.62, 0.8, 0.48, 2.35, { tessellation: 10 });
+  kit.hazardStripe(0.64, 0.1, 0.04, 0.8, 0.96, 2.04, 'x', 4);
+  kit.cylinder(PALETTE.steel, 0.12, 0.2, 0.2, 0.8, 1.28, 2.35, { tessellation: 8 });
+  kit.build(root);
+  const sign = glow(scene, 'pterm_sign', '#63e3d1');
+  glowBox(scene, sign, 0.02, 0.18, 0.86, 0.13, 1.76, -0.7, root);
+  glowBox(scene, sign, 0.02, 0.18, 0.86, 0.27, 1.76, -0.7, root);
+  const lamp = glow(scene, 'pterm_lamp', '#fff2c4');
+  glowBox(scene, lamp, 0.06, 0.03, 4.0, -0.5, 2.28, -0.7, root);
+  return { root };
+}
+
 export const RAIL_MODEL_FACTORIES = {
+  freight_terminal: buildFreightTerminalModel,
+  passenger_terminal: buildPassengerTerminalModel,
   train_station: buildStationModel,
   passenger_station: buildPassengerStationModel,
   cargo_platform: buildPlatformModel,

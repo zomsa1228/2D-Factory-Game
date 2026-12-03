@@ -1,6 +1,6 @@
 # 工場自動化ゲーム（プロトタイプ）
 
-Satisfactory を手本にした、ブラウザで遊べる3D工場自動化ゲームです。物量で押し切るのではなく、ベルトや電線、物流ルートの引き方を見直しながら工場を育てていくゲームを目指しています。
+ブラウザで遊べる3D工場自動化ゲームです。物量で押し切るのではなく、ベルトや電線、物流ルートの引き方を見直しながら工場を育てていくゲームを目指しています。
 
 - 見た目: ローポリ3Dに、線と幾何学模様の入った無骨なデザイン
 - 動く環境: PC（キーボード・マウス）、スマホ（縦・横）、Xbox 系コントローラー（iOS・Android・Windows・Mac のブラウザ）
@@ -62,7 +62,7 @@ Babylon.js は CDN（jsDelivr の `babylonjs@8.40.0`）から読み込みます�
 
 ### ワールド
 
-- 既定のワールドは Satisfactory 級の広さ（5120×5120ブロック、1ブロック=1m）で、見ている所の周りだけを作ります。シードを入れれば同じ地形を作り直せます
+- 既定のワールドは「超巨大」（5120×5120ブロック、1ブロック=1m）で、見ている所の周りだけを作ります。シードを入れれば同じ地形を作り直せます
 - 地形は台地・丘・山脈・湖とバイオーム5種。右上に今いるバイオームと多く採れる資源を出します
 - 坂（地形の斜面・斜面土台）は歩いて上れます。坂でない1段の段差はジャンプで上り、2段以上は上れません。車は1段までの段差を上り下りでき、鉄道は1段の差なら自動で斜面レールになります
 - 土台は1×1。斜面土台、緩い斜面土台（2×2）、角斜面土台（外角・内角）があります
@@ -144,7 +144,7 @@ Babylon.js は CDN（jsDelivr の `babylonjs@8.40.0`）から読み込みます�
 - 入口は後ろの辺、出口は正面の辺に1マスずつ並びます（→□→）。
 - 採掘機・抽出機は2×2の鉱床をまたぐので2×2のまま。保管庫は容量の違いを大きさで見せるので対象外。
 
-| 設備 | 大きさ | 入口 | 出口 | 主なレシピ（Satisfactory の値） |
+| 設備 | 大きさ | 入口 | 出口 | 主なレシピ |
 |---|---|---|---|---|
 | 製錬炉 | 1×1 | ベルト1 | ベルト1 | 鉱石1 → インゴット1（2秒） |
 | 製作機 | 1×1 | ベルト1 | ベルト1 | 鉄板・ロッド・ネジ・ワイヤー・ケーブル・銅板・空き容器 |
@@ -156,13 +156,13 @@ Babylon.js は CDN（jsDelivr の `babylonjs@8.40.0`）から読み込みます�
 | 発電機・クラウド搬入出機 | 1×1 | 1 | 1 | |
 
 - 材料が2種以上のレシピは、すべての材料が揃うと動く。どの入口からどの材料を入れてもよい（材料ごとに置き場がある）。
-- 燃料・ターボ燃料・ロケット燃料は液体（Satisfactory と同じ）。混合機のターボ燃料は燃料をパイプで入れる。品物にするには充填機で空き容器に詰めて「パック燃料」にする。
+- 燃料・ターボ燃料・ロケット燃料は液体。混合機のターボ燃料は燃料をパイプで入れる。品物にするには充填機で空き容器に詰めて「パック燃料」にする。
 - 充填機は液体を出さないので、パックから液体に戻すレシピはない。
 - 組立機はフェーズ1、製造機・混合機はフェーズ3で解放。
 
 - 設備の正面の角の状態ランプ: 緑=動作中、橙=待ち、赤=停止（電気が来ない・出口が満杯・燃料切れ）
 - 出入口の色: ベルトの搬入口=青緑、搬出口=橙、液体口=水色、燃料専用口=黄黒の縞、乗り物の出入口=紫の矢印
-- 燃料の効率（Satisfactory と同じ）: 木材100MJ → バイオマス180MJ → 固形バイオ燃料450MJ
+- 燃料の効率: 木材100MJ → バイオマス180MJ → 固形バイオ燃料450MJ
 
 ## セーブ
 
@@ -221,7 +221,7 @@ DESIGN.md             UI のデザインルール（色・文字・形・動き�
 
 ## 数値について
 
-レシピ・設備の速度・電力などの数値は Satisfactory を基準にしています。仕様で決まっていない値は仮値で、すべて `data/` の JSON（主に `data/systems/config.json`）にまとめ、各ファイルの `_comment` に仮値と書いています。
+仕様で決まっていない数値は仮値で、すべて `data/` の JSON（主に `data/systems/config.json`）にまとめ、各ファイルの `_comment` に仮値と書いています。
 
 ## UI のデザイン
 
@@ -229,12 +229,14 @@ DESIGN.md             UI のデザインルール（色・文字・形・動き�
 
 ## クレジット
 
+このゲームで使っている外部の素材・ソフトウェアと、その著作権者・ライセンスです。ライセンス本文は [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) にあります。
+
 ### 効果音
 
-効果音はすべて **効果音ラボ**（https://soundeffect-lab.info/ ）の素材です。`sounds/` には短く切り出してモノラルにしたものを入れています。
+効果音と声はすべて **効果音ラボ**（https://soundeffect-lab.info/ ）の素材です。`sounds/` には短く切り出してモノラルにしたものを入れています。
 
-- 利用規約: https://soundeffect-lab.info/agreement/ （商用・ゲームへの組み込みは無料、クレジット表記は任意）
-- 守ること: 音のファイルだけを取り出して再配布しない。直リンクしない。AI の学習に使わない。Content ID などに登録しない
+- 利用規約: https://soundeffect-lab.info/agreement/ （商用・ゲームへの組み込みは無料、クレジット表記は任意。このゲームでは全素材を載せています）
+- 守ること: 音のファイルだけを取り出して再配布しない。直リンクしない。AI の学習に使わない。Content ID などに登録しない。声素材は声優の尊厳を傷つける使い方をしない
 
 | ゲーム内のファイル | 元の素材（効果音ラボ） | 使う場面 |
 |---|---|---|
@@ -264,10 +266,15 @@ DESIGN.md             UI のデザインルール（色・文字・形・動き�
 | launch | ブースター2（booster2） | シャトルの出発 |
 | truck-stop / car-door / refuel | エンジン停止（car-engine-stop2）、車のドアを閉める（car-door-close1）、水の流れ（water-flow1） | 降車、乗り降り、ターミナルでの給油 |
 | train-door | 電車のドア（train-door1） | 列車の到着後 |
-| swing-sword / swing-dagger | 剣を振る：大剣（sword-gesture1）、小剣（sword-gesture3） | 剣・短剣を振って外れた |
-| slash-sword / slash-dagger | 剣の斬撃（sword-slash2）、ナイフの斬撃（knife-slash-1） | 剣・短剣が当たった |
-| gun-pistol | ハンドガンの銃声（handgun-firing1） | ピストルを撃つ |
-| gun-rifle1 / gun-rifle2 | マシンガンの連射（machinegun-firing1）から1発ずつ切り出し | ライフル（連射） |
+| sword-gesture2 / sword-gesture3 | 剣の素振り2・3（sword-gesture2, sword-gesture3、そのまま） | 剣・短剣を振る |
+| sword-slash2 / knife-slash-1 | 剣で斬る2（sword-slash2）、ナイフで切る（knife-slash-1、そのまま） | 剣・短剣が当たった |
+| sniperrifle--firing1 / sniperrifle-boltaction1 | 狙撃銃発射、狙撃銃のボルトアクション（そのまま） | 鉄筋ガン（ピストル）を撃つ・次弾 |
+| machinegun-magazine-remove1 / machinegun-magazine-set1 / machinegun-slide1 | サブマシンガンの弾倉を外す・弾倉をセット・ボルトリリース（そのまま） | 銃のリロード |
+| handgun-out-bullets1 | 拳銃の弾切れ（そのまま） | 弾がないのに撃った |
+| rifle-loop.wav | サブマシンガン発射1（machinegun-firing1）の連射部分6発分をループにしたもの | ライフル（連射）を撃っている間 |
+| explosion | 爆発2（bomb2） | 起爆装置の爆発 |
+| charge-set | 効果音ラボの素材（元の素材名は記録が残っていません） | 起爆装置の爆薬を置く |
+| gun-pistol / gun-rifle1 / gun-rifle2 / swing-sword / swing-dagger / slash-sword / slash-dagger | ハンドガンの銃声（handgun-firing1）、マシンガンの連射（machinegun-firing1）の切り出し、剣を振る：大剣・小剣（sword-gesture1, sword-gesture3）、剣の斬撃（sword-slash2）、ナイフの斬撃（knife-slash-1） | **今は使っていない**（上の音に差し替え済み） |
 | ricochet / target-down | 跳弾（bullets-bounce1）、金属の衝突（machine-hit3） | 外れた弾がたまに跳ねる、標的を倒した |
 | hurt / hurt-fall | 服越しに殴る（punch-light2、高音を落とす）、倒れる（real-down1） | ダメージを受けた、落下ダメージ |
 | voice-*（17個） | 声素材「ゲームの戦闘」の **僧侶見習いの女の子**（CV: 藤堂れんげ）healer-greeting1〜win1 | 主人公の声（下の表）。**2026-12-03 から一旦止めている**（audio.js の VOICE_ENABLED = false） |
@@ -283,13 +290,89 @@ DESIGN.md             UI のデザインルール（色・文字・形・動き�
 
 主人公の声は、声素材「ゲームの戦闘」の **僧侶見習いの女の子**（CV: **藤堂れんげ**）を使っています（`sounds/voice-*`）。いまは一旦鳴らさない設定です（`src/core/audio.js` の `VOICE_ENABLED = false`）。
 
+### フォント
+
+Google Fonts から読み込んでいます（ファイルは同梱していません）。
+
+| フォント | 著作権者 | ライセンス |
+|---|---|---|
+| M PLUS 1 | Copyright 2021 The M+ FONTS Project Authors（https://github.com/coz-m/MPLUS_FONTS ） | SIL Open Font License 1.1 |
+| Share Tech Mono | Copyright (c) 2012, Carrois Type Design, Ralph du Carrois（Reserved Font Name 'Share'） | SIL Open Font License 1.1 |
+
 ### ライブラリ
 
-- Babylon.js（Apache License 2.0）
-- qrcode-generator（QRコードの生成、MIT License）
-- jsQR（QRコードの読み取り、Apache License 2.0）
-- Lucide（アイコン、ISC License）
+| ライブラリ | 用途 | 著作権者 | ライセンス | 入れ方 |
+|---|---|---|---|---|
+| Babylon.js 8.40.0（https://www.babylonjs.com/ ） | 3D描画 | Copyright 2023 The Babylon.js team | Apache License 2.0 | CDN（jsDelivr）から読み込み |
+| babylonjs-loaders 8.40.0 | 主人公の GLB の読み込み | Copyright 2023 The Babylon.js team | Apache License 2.0 | CDN（jsDelivr）から読み込み |
+| jsQR 1.4.0（https://github.com/cozmo/jsQR ） | セーブ転送の QR コード読み取り | Copyright (c) Cosmo Wolfe | Apache License 2.0 | `src/lib/jsqr.min.js`（改変なし） |
+| qrcode-generator 1.4.4（https://github.com/kazuhikoarase/qrcode-generator ） | セーブ転送の QR コード表示 | Copyright (c) 2009 Kazuhiko Arase | MIT License | `src/lib/qrcode.min.js`（改変なし） |
 
-## まだ無いもの
+「QRコード」は株式会社デンソーウェーブの登録商標です。
 
-敵、鉄道の信号と細かな運行制御、手動で運転する列車、パック燃料を液体に戻すレシピ、液体の細かな圧力計算、JavaScript での Mod 拡張。
+### アイコン
+
+| 素材 | 著作権者 | ライセンス | 入れ方 |
+|---|---|---|---|
+| Lucide（lucide-static 1.81.0、https://lucide.dev ） | Copyright (c) Lucide Icons and Contributors | ISC License | `src/ui/icons.js` に必要な形だけ埋め込み |
+| うち Feather 由来のアイコン（crosshair・target・corner-up-left・corner-up-right など） | Copyright (c) 2013-present Cole Bemis | MIT License | 同上 |
+
+### モーションキャプチャ
+
+主人公（`assets/hero.glb`）の歩き・走り・待機・採掘・伐採・空中・着地の動きは、CMU Graphics Lab Motion Capture Database のデータを主人公の骨格に移し替えて作っています（クリップ 35_01・09_11・82_08・80_71・124_07・75_01・16_01。元データは同梱していません）。
+
+> The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+### キャラクター・画像
+
+- 主人公のデザイン、持ち物画面の全身画像（`images/`）、サイトアイコン（`icons/`）の元のイラストは、このゲームの作者が用意したオリジナルです
+- 主人公の3Dモデル・アイテムや設備の3Dモデルはこのゲームのために作ったものです（主人公は Blender で制作、ほかは Babylon.js のコードで生成）
+
+### 制作に使ったツール
+
+成果物に権利表記の義務はありませんが、記録として載せます。
+
+- Blender（主人公のモデル・骨格・動き）
+- Adobe Leonardo（UI の配色をコントラスト比から決める）
+- Playwright（画面の動作確認）
+
+### ライセンス本文
+
+上の各ライセンスが求める著作権表示と許諾文の全文は [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) にまとめています。
+
+## 今後の予定
+
+### 生産
+
+- 合金を作るための鋳造炉
+- 地熱発電
+
+### レシピ・アイテム
+
+- 半導体やコンピュータを用いた要素
+- 原子力や放射線要素
+
+### 物流
+
+- スマート分配器
+- 液体の細かな圧力計算
+
+### 探索
+
+- 敵、植物、毒
+- 敵や環境に対応できる装備
+- 敵や植物、その他、研究をすすめるアイテム研究そのもの実装（研究所）
+- ハードドライブ、代替レシピ
+- ガスや放射能
+- 全体マップ
+
+### 輸送・移動
+
+- 人が直接高速で移動する要素（ハイパーチューブ）
+- ドローン
+- 鉄道の信号と細かな運行制御
+
+### その他
+
+- 壁、看板
+- JavaScript での Mod 拡張。

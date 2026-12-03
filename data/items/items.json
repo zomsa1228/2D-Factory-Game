@@ -293,7 +293,7 @@
       "category": "packaged",
       "color": "#9aa3ab",
       "stackSize": 64,
-      "note": "充填機で液体を詰める容器（Satisfactory の空のキャニスター）"
+      "note": "充填機で液体を詰める容器"
     },
     {
       "id": "water",
@@ -510,7 +510,7 @@
         "range": 5,
         "holdSeconds": 0.25,
         "cooldownSeconds": 0.3,
-        "_note": "仮値。押している間エンジンが回り、cutSeconds ごとに半径 radius の木をまとめて切る（木材は全部入る）。燃料は固形バイオ燃料だけ（Satisfactory と同じ）。消費 = powerMW × 切っている秒数（MJ）。固形バイオ燃料1個 450MJ で約10回"
+        "_note": "仮値。押している間エンジンが回り、cutSeconds ごとに半径 radius の木をまとめて切る（木材は全部入る）。燃料は固形バイオ燃料だけ。消費 = powerMW × 切っている秒数（MJ）。固形バイオ燃料1個 450MJ で約10回"
       }
     },
     {

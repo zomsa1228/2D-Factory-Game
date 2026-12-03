@@ -9,8 +9,8 @@
  *   → 通常移動・ダッシュより若干速く移動できる
  *
  * - 地形の段・土台の上に立つ。段差が stepHeight 以下なら上れる。1段（1ブロック）はジャンプで上れる
- * - 落下ダメージ（仕様8-4、Minecraft式）: 3ブロックを超えた分を切り上げ、1ブロックにつき
- *   マイクラの1ポイント（HP20中の1）＝体力100換算で5ダメージ
+ * - 落下ダメージ（仕様8-4）: 3ブロックを超えた分を切り上げ、1ブロックにつき
+ *   1ポイント（HP20中の1）＝体力100換算で5ダメージ
  *
  * 数値は data/systems/config.json の player（すべて仮値。安全高度・計算式は仕様27で未確定）。
  */
@@ -27,8 +27,13 @@ export class Player {
     this.grid = grid;
     /** セルの地面の高さ（地形の段・土台） */
     this.groundLevelAt = groundLevelAt;
-    /** 点の地面の表面の高さ（坂の上では小数）。main から factory.surfaceHeight を設定 */
+    /**
+     * 点の床の高さ（坂の上では小数）。ref より下で一番高い床（宙に浮いた土台の下も歩ける）。main から factory.floorBelow を設定
+     * @type {(x:number, z:number, ref:number) => number}
+     */
     this.surfaceAt = (x, z) => this.groundLevelAt(Math.floor(x), Math.floor(z));
+    /** セルに体（足元 feet から height まで）が入れないか。main から factory.walkBlocked を設定。null なら grid だけで判定 */
+    this.walkBlockedAt = null;
     /** 空中で一番高かった位置（落下ダメージ用） */
     this.peakY = 0;
     /** ダメージを受けたとき (amount, reason) */
@@ -154,7 +159,8 @@ export class Player {
     this.moveAxis('z', this.velocity.z * dt);
 
     // 上下: 足元の地面（段・土台・坂）に立つ。段から踏み出したら落ちる。坂を下るときは地面に沿う
-    const ground = this.surfaceAt(this.position.x, this.position.z);
+    const height = this.config.height ?? 1.7;
+    const ground = this.surfaceAt(this.position.x, this.position.z, this.position.y + 0.3);
     if (this.onGround && this.position.y > ground + 0.01 && this.position.y - ground < 0.3 && this.velocity.y <= 0) {
       this.position.y = ground;
       this.peakY = ground;
@@ -165,6 +171,16 @@ export class Player {
     }
     if (!this.onGround && this.velocity.y > 0 && this.peakY < this.position.y) this.peakY = this.position.y;
     this.position.y += this.velocity.y * dt;
+    // 上に浮いた土台などがあれば頭をぶつけて止まる
+    if (this.velocity.y > 0 && this.walkBlockedAt) {
+      const cx = Math.floor(this.position.x);
+      const cz = Math.floor(this.position.z);
+      const head = this.position.y + height;
+      if (this.ceilingAt?.(cx, cz, head - this.velocity.y * dt, head)) {
+        this.position.y = Math.floor(head) - height - 0.001;
+        this.velocity.y = 0;
+      }
+    }
     if (!this.onGround) this.peakY = Math.max(this.peakY, this.position.y);
     if (this.position.y <= ground) {
       const wasInAir = !this.onGround;
@@ -188,7 +204,7 @@ export class Player {
   }
 
   /**
-   * 着地。Minecraft と同じ計算: ceil(落下距離 − 3) ポイント（マイクラのHP20基準）。
+   * 着地。計算: ceil(落下距離 − 3) ポイント（HP20基準）。
    * このゲームの体力100に合わせ、1ポイント = fallDamagePerBlock(5)。4ブロックで5、23ブロックで100（即死）。
    * 浮動小数の誤差で「ちょうど4ブロック」が2ポイントにならないよう、わずかに差し引いてから切り上げる。
    */
@@ -217,12 +233,15 @@ export class Player {
 
   /** 通れないセルか（設備・障害物・ワールド外・自分より高い段） */
   isBlocked(cellX, cellZ) {
-    if (this.grid.isBlockedForWalking(cellX, cellZ)) return true;
+    const height = this.config.height ?? 1.7;
+    if (this.walkBlockedAt) {
+      if (this.walkBlockedAt(cellX, cellZ, this.position.y, this.config.stepHeight ?? 0.35, height)) return true;
+    } else if (this.grid.isBlockedForWalking(cellX, cellZ)) return true;
     // 坂のセルは、自分にいちばん近い所の高さで判定する（坂の下の端からは入れて、横の高い所からは入れない）
     const step = this.config.stepHeight ?? 0.35;
     const nearX = Math.max(cellX, Math.min(this.position.x, cellX + 0.999));
     const nearZ = Math.max(cellZ, Math.min(this.position.z, cellZ + 0.999));
-    const target = this.surfaceAt(nearX, nearZ);
+    const target = this.surfaceAt(nearX, nearZ, this.position.y + height);
     if (target <= this.position.y + step) return false;
     // 坂の続き: 境目のすぐ手前（自分の側）の地面とつながっていれば通れる。
     // 1セルで1段の坂は、体の端が上の段に触れる時点ではまだ足元が低いので、高さの差だけで判定すると坂の途中で止まってしまう
@@ -230,7 +249,7 @@ export class Player {
     const dz = this.position.z - nearZ;
     const length = Math.hypot(dx, dz);
     if (length > 1e-6) {
-      const before = this.surfaceAt(nearX + (dx / length) * 0.02, nearZ + (dz / length) * 0.02);
+      const before = this.surfaceAt(nearX + (dx / length) * 0.02, nearZ + (dz / length) * 0.02, this.position.y + height);
       if (target - before <= 0.06 && before <= this.position.y + step) return false;
     }
     return true;
@@ -286,7 +305,7 @@ export class Player {
     this.velocity.set(0, 0, 0);
     this.facingAngle = saved.facingAngle ?? Math.PI;
     this.health = saved.health ?? this.maxHealth;
-    this.onGround = this.position.y <= this.surfaceAt(this.position.x, this.position.z) + 0.01;
+    this.onGround = this.position.y <= this.surfaceAt(this.position.x, this.position.z, this.position.y + 0.3) + 0.01;
     this.peakY = this.position.y;
     this.moveState = PlayerMoveState.NORMAL;
   }

@@ -20,7 +20,7 @@ function glow(scene, name, hex) {
 }
 
 /** トラック（全長約2.8・全幅約1.6）。キャブ＋コンテナを載せる荷台 */
-export function buildTruckModel(scene) {
+export function buildTruckModel(scene, options = {}) {
   const root = new TransformNode('truck_root', scene);
   const body = new TransformNode('truck_body', scene);
   body.parent = root;
@@ -30,7 +30,7 @@ export function buildTruckModel(scene) {
   kit.hazardStripe(1.34, 0.08, 0.04, 0, 0.36, 1.36, 'x', 6);
   // キャブ（前 = -Z）
   kit.chamferBox(PALETTE.panel, 1.5, 0.75, 0.9, 0.14, 0, 0.5, -0.88);
-  kit.chamferBox(PALETTE.orange, 1.52, 0.2, 0.92, 0.12, 0, 0.5, -0.88);
+  kit.chamferBox(options.accent ?? PALETTE.orange, 1.52, 0.2, 0.92, 0.12, 0, 0.5, -0.88);
   kit.box(PALETTE.visor ?? '#2a3440', 1.3, 0.3, 0.04, 0, 0.88, -1.34);
   for (const sx of [-1, 1]) kit.box(PALETTE.visor ?? '#2a3440', 0.04, 0.26, 0.5, sx * 0.76, 0.9, -0.9);
   kit.box(PALETTE.frame, 1.44, 0.08, 0.84, 0, 1.25, -0.88);
@@ -226,5 +226,7 @@ export function buildExplorerModel(scene) {
 
 export const VEHICLE_MODEL_FACTORIES = {
   truck: buildTruckModel,
+  // コンテナトラック（2026-12-03）: 黄色の帯。荷台はコンテナ専用（模型は同じ形で、コンテナを載せると見える）
+  container_truck: (scene) => buildTruckModel(scene, { accent: PALETTE.yellow }),
   explorer: buildExplorerModel,
 };

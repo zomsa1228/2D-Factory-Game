@@ -32,7 +32,8 @@ import { PRODUCTION_MODEL_FACTORIES } from './productionModels.js';
 import { shapeKind, worldPorts, groundCells, buildingCells, portOutsideCell, itemEnds } from '../systems/shapes.js';
 import { DIRS } from '../world/directions.js';
 import { StatusLamps, StopMarkings } from './statusLamps.js';
-import { VehicleDockArrows, dockArrowsAround } from './vehicleDockArrows.js';
+import { VehicleDockArrows, dockArrowsAround, trackTerminalArrows } from './vehicleDockArrows.js';
+import { ModelInstancer, freezeStatic, unfreezeStatic, CulledThinInstances } from './modelInstancing.js';
 
 const { Color3, Color4, Vector3, HemisphericLight, DirectionalLight, ShadowGenerator, MeshBuilder, Matrix, Quaternion, StandardMaterial, ColorCurves, TransformNode, Mesh } = BABYLON;
 
@@ -73,6 +74,8 @@ export class WorldRenderer {
     this.groundCoverByCell = new Map();
 
     this.setupEnvironment();
+    // 同じ種類の設備の動かない部品を1回でまとめて描く（2026-12-03 FPS改善）
+    this.instancer = new ModelInstancer(scene);
     this.transportModels = new TransportModels(scene, gameData, this.shadowGenerator);
     this.beltItems = new BeltItemRenderer(scene, gameData, gameData.config.rendering.maxBeltItemsDrawn ?? 6000);
     this.foundations = new FoundationRenderer(scene);
@@ -126,7 +129,10 @@ export class WorldRenderer {
     sun.specular = Color3.FromHexString('#fff0d4');
 
     // 影: 輪郭がくっきりしつつ、ギザギザしないPCF（仮: 品質は中）
-    this.shadowGenerator = new ShadowGenerator(2048, sun);
+    // 影の画像の大きさ: スマホは 1024（2026-12-03 FPS改善。config.rendering.shadowMapSize / shadowMapSizeMobile）
+    const isMobileDevice = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    const shadowMapSize = (isMobileDevice ? this.data.config.rendering?.shadowMapSizeMobile : this.data.config.rendering?.shadowMapSize) ?? 2048;
+    this.shadowGenerator = new ShadowGenerator(shadowMapSize, sun);
     this.shadowGenerator.usePercentageCloserFiltering = true;
     this.shadowGenerator.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
     this.shadowGenerator.bias = 0.0012;
@@ -229,10 +235,17 @@ export class WorldRenderer {
         mesh.receiveShadows = true;
         mesh.thinInstanceSetBuffer('matrix', new Float32Array(16), 16, false);
         mesh.thinInstanceCount = 0;
-        this.shadowGenerator.addShadowCaster(mesh, false);
+        // 岩は小さく数が多い（数千個）ので影を落とさない（2026-12-03 FPS改善。影の描画が約半分になる）
+        if (variants !== this.decorationPrototypes.rock) this.shadowGenerator.addShadowCaster(mesh, false);
       }
     }
     this.groundCoverMeshes = [...this.decorationPrototypes.grass, ...this.decorationPrototypes.flower];
+    // 画面に入る木・岩・草花だけを描く（フラスタムカリング。2026-12-03）。半径は1本の大きさの目安
+    this.culledDecorations = new Map();
+    const cullRadius = [[this.decorationPrototypes.tree, 1.6], [this.decorationPrototypes.rock, 0.7], [this.decorationPrototypes.grass, 0.35], [this.decorationPrototypes.flower, 0.35]];
+    for (const [meshes, radius] of cullRadius) for (const mesh of meshes) this.culledDecorations.set(mesh, new CulledThinInstances(mesh, radius));
+    this.cullFrame = 0;
+    this.lastCullMatrix = null;
 
     this.streamCenter = { x: hubCenter.x, z: hubCenter.z };
     // 起動時の地形づくりは main の prepareWorld で少しずつ行う（読み込みバーを進めるため）。ここでは計画だけ
@@ -318,11 +331,32 @@ export class WorldRenderer {
       this.terrainStreamer.updateShadowCasters();
       this.refreshDecorations(false);
     }
+    this.cullDecorations();
     // 影は見ている所の周りだけ（広いワールドでも影の細かさを保つ）
     if (this.sun) {
       const dir = this.sun.direction;
       this.sun.position.set(target.x - dir.x * 120, target.y - dir.y * 120, target.z - dir.z * 120);
     }
+  }
+
+  /**
+   * 木・岩・草花のうち画面に入るものを選び直す（フラスタムカリング。2026-12-03）。
+   * カメラが動いたとき（動き続けている間は3フレームに1回）と、木を切る・草花を隠したときだけ行う
+   */
+  cullDecorations() {
+    if (!this.culledDecorations) return;
+    this.cullFrame += 1;
+    const transform = this.scene.getTransformMatrix();
+    const m = transform.m;
+    let moved = !this.lastCullMatrix;
+    if (!moved) for (let i = 0; i < 16; i += 1) if (Math.abs(m[i] - this.lastCullMatrix[i]) > 1e-4) { moved = true; break; }
+    let dirty = false;
+    for (const culled of this.culledDecorations.values()) if (culled.dirty) { dirty = true; break; }
+    if (!dirty && (!moved || (this.lastCullMatrix && this.cullFrame % 3 !== 0))) return;
+    this.lastCullMatrix = Float32Array.from(m);
+    const planes = BABYLON.Frustum.GetPlanes(transform);
+    // 余裕: 3フレーム分のカメラの動きと、画面のすぐ外から落ちる影
+    for (const culled of this.culledDecorations.values()) culled.cull(planes, 6);
   }
 
   /** ワールドの中のチャンクのうち、中心から distance 以内のもの */
@@ -382,20 +416,17 @@ export class WorldRenderer {
     for (const mesh of [...prototypes.tree, ...prototypes.rock]) {
       const entry = entries.get(mesh) ?? { values: [], treeIds: [] };
       const count = entry.treeIds.length;
-      const buffer = new Float32Array(Math.max(1, count) * 16);
-      buffer.set(entry.values);
-      mesh.thinInstanceSetBuffer('matrix', buffer, 16, false);
-      mesh.thinInstanceCount = count;
-      mesh.isVisible = count > 0;
-      if (entry.treeIds.some(Boolean)) {
-        mesh.isPickable = true;
+      const pickable = entry.treeIds.some(Boolean);
+      mesh.isPickable = pickable;
+      if (pickable) {
         mesh.thinInstanceEnablePicking = true;
         mesh.metadata = { ...(mesh.metadata ?? {}), pickType: 'tree', treeIds: entry.treeIds };
-      } else {
-        mesh.isPickable = false;
       }
-      mesh.thinInstanceRefreshBoundingInfo(false);
+      // 全部の行列を渡し、画面に入るものだけを描く（treeIds は描く順に並べ直される）
+      this.culledDecorations.get(mesh).setAll(entry.values, count, pickable ? entry.treeIds : null);
+      mesh.isVisible = count > 0;
     }
+    this.lastCullMatrix = null; // 次のフレームで選び直す
     // 鉱床のモデル: 遠くのものは隠す（作ったモデルは使い回す）
     for (const [id, model] of this.nodeModels) model.root.setEnabled(shownNodes.has(id));
     this.refreshGroundCover();
@@ -440,13 +471,10 @@ export class WorldRenderer {
     }
     for (const group of groups) {
       const list = matrices.get(group.mesh);
-      const buffer = new Float32Array(Math.max(1, list.count) * 16);
-      buffer.set(list.values);
-      group.mesh.thinInstanceSetBuffer('matrix', buffer, 16, false);
-      group.mesh.thinInstanceCount = list.count;
+      this.culledDecorations.get(group.mesh).setAll(list.values, list.count);
       group.mesh.isVisible = list.count > 0;
-      group.mesh.thinInstanceRefreshBoundingInfo(false);
     }
+    this.lastCullMatrix = null;
   }
 
   /** ワールド外周の丘の上にも木を生やす（見た目だけ・小さいワールドのみ） */
@@ -471,22 +499,17 @@ export class WorldRenderer {
   removeTree(treeId) {
     const entry = this.treeInstances.get(treeId);
     if (!entry) return;
-    entry.mesh.thinInstanceSetMatrixAt(entry.index, Matrix.Scaling(0, 0, 0), true);
-    entry.mesh.metadata.treeIds[entry.index] = null;
+    this.culledDecorations.get(entry.mesh)?.setHidden(entry.index, true);
     this.treeInstances.delete(treeId);
   }
 
   /** 設備の置かれたセルの草花を隠す／戻す */
   setGroundCoverHidden(cells, hidden) {
-    const touched = new Set();
-    const zero = Matrix.Scaling(0, 0, 0);
     for (const cell of cells) {
       for (const entry of this.groundCoverByCell.get(BuildGrid.key(cell.x, cell.z)) ?? []) {
-        entry.mesh.thinInstanceSetMatrixAt(entry.index, hidden ? zero : Matrix.FromArray(entry.values, entry.offset), false);
-        touched.add(entry.mesh);
+        this.culledDecorations?.get(entry.mesh)?.setHidden(entry.index, hidden);
       }
     }
-    for (const mesh of touched) mesh.thinInstanceBufferUpdated('matrix');
   }
 
   addResourceNodeModel(node) {
@@ -594,7 +617,12 @@ export class WorldRenderer {
       return;
     }
     const factory = BUILDING_MODEL_FACTORIES[def.model] ?? POWER_MODEL_FACTORIES[def.model] ?? STORAGE_MODEL_FACTORIES[def.model] ?? STRUCTURE_MODEL_FACTORIES[def.model] ?? RAIL_MODEL_FACTORIES[def.model] ?? FLUID_MODEL_FACTORIES[def.model] ?? PRODUCTION_MODEL_FACTORIES[def.model];
-    const model = factory ? factory(this.scene) : buildGenericModel(this.scene, def);
+    const buildModel = () => (factory ? factory(this.scene) : buildGenericModel(this.scene, def));
+    const model = buildModel();
+    // 動かない部品は種類ごとの原型のインスタンスにして、まとめて描く
+    const instanceKey = factory ? `model:${def.model}` : `generic:${def.id}`;
+    this.instancer.prepare(instanceKey, buildModel);
+    this.instancer.apply(instanceKey, model);
     if (def.kind === 'pole') {
       model.root.position.set(building.x, building.y ?? 0, building.z);
       this.finishVertexModel(model, building);
@@ -616,6 +644,8 @@ export class WorldRenderer {
     const cells = groundCells(def, building);
     this.buildingModels.set(building.id, { model, def, cells });
     this.setGroundCoverHidden(cells, true);
+    freezeStatic(model.root);
+    if (def.track) this.rails.markDirty(); // 線路一体型のターミナル: 自分の線路と隣の線路のつながりを描き直す
   }
 
   /**
@@ -643,6 +673,7 @@ export class WorldRenderer {
     }
     this.addShadowCaster(model.root);
     this.buildingModels.set(building.id, { model, def: this.data.buildings.get(building.typeId), cells: [] });
+    freezeStatic(model.root);
   }
 
   /**
@@ -831,6 +862,7 @@ export class WorldRenderer {
     const ground = groundCells(def, building);
     this.buildingModels.set(building.id, { model: { root }, def, cells: ground });
     this.setGroundCoverHidden(ground, true);
+    freezeStatic(root);
   }
 
   setPortMarkersVisible(visible) {
@@ -856,6 +888,7 @@ export class WorldRenderer {
     const root = entry?.model?.root;
     if (!(root instanceof BABYLON.TransformNode)) return;
     this.popAnims ??= new Map();
+    unfreezeStatic(root);
     this.popAnims.set(root, { age: 0, baseY: root.position.y });
   }
 
@@ -887,6 +920,7 @@ export class WorldRenderer {
           root.position.y = anim.baseY;
           root.scaling.set(1, 1, 1);
           this.popAnims.delete(root);
+          freezeStatic(root);
         }
       }
     }
@@ -911,10 +945,12 @@ export class WorldRenderer {
     if (animate && entry.model.root instanceof BABYLON.TransformNode) {
       // 縮めてから消す（当たり判定から外すため、すぐに選べないようにする）
       for (const mesh of entry.model.root.getChildMeshes()) mesh.isPickable = false;
+      unfreezeStatic(entry.model.root);
       this.dying ??= [];
       this.dying.push({ root: entry.model.root, age: 0 });
     } else entry.model.root.dispose(false, false);
     this.buildingModels.delete(buildingId);
+    if (entry.def?.track) this.rails.markDirty();
     if (entry.cells) {
       // 土台が残っているセルの草花は隠したまま
       const cells = entry.floor ? entry.cells : entry.cells.filter((cell) => !this.isFloorCell(cell.x, cell.z));
@@ -924,8 +960,9 @@ export class WorldRenderer {
 
   /* ---------------- 列車 ---------------- */
   addTrain(train) {
-    const passenger = train.kind === 'passenger'; // 旅客列車は先頭車＋客車
-    const cars = [(passenger ? buildPassengerLocoModel : buildLocomotiveModel)(this.scene), ...train.wagons.map(() => (passenger ? buildCoachModel : buildWagonModel)(this.scene))];
+    const passenger = train.kind === 'passenger'; // 旅客列車は旅客用の先頭車
+    // 編成（2026-12-03）: 車両ごとに貨車（コンテナ）か客車か
+    const cars = [(passenger ? buildPassengerLocoModel : buildLocomotiveModel)(this.scene), ...train.wagons.map((wagon) => (wagon.type === 'power' ? (passenger ? buildPassengerLocoModel : buildLocomotiveModel) : wagon.type === 'coach' ? buildCoachModel : buildWagonModel)(this.scene))];
     for (const car of cars) {
       for (const mesh of car.root.getChildMeshes()) {
         mesh.metadata = { ...(mesh.metadata ?? {}), pickType: 'train', trainId: train.id };
@@ -933,7 +970,7 @@ export class WorldRenderer {
       }
       this.addShadowCaster(car.root);
     }
-    this.trainModels.set(train.id, { cars, train });
+    this.trainModels.set(train.id, { cars, train, signature: train.wagons.map((wagon) => wagon.type).join(',') });
   }
 
   removeTrain(trainId) {
@@ -947,7 +984,7 @@ export class WorldRenderer {
     for (const entry of [...this.trainModels.values()]) {
       const { train } = entry;
       // 貨車の数が変わったら作り直す
-      if (entry.cars.length !== train.wagons.length + 1) {
+      if (entry.cars.length !== train.wagons.length + 1 || entry.signature !== train.wagons.map((wagon) => wagon.type).join(',')) {
         this.removeTrain(train.id);
         this.addTrain(train);
         continue;
@@ -957,8 +994,10 @@ export class WorldRenderer {
         const slot = index === 0 ? rail.locoSlot(train) : rail.wagonSlot(train, index - 1);
         const pose = rail.carPose(train, slot);
         car.root.position.set(pose.x, (pose.y ?? 0) + 0.12, pose.z);
-        car.root.rotation.y = pose.heading + Math.PI + (index === 0 && train.reversed ? Math.PI : 0);
-        car.root.rotation.x = (pose.pitch ?? 0) * (index === 0 && train.reversed ? -1 : 1); // 斜面では前後に傾く
+        // 後ろの動力車（気動車）は機関車と反対の外向き
+        const flip = index === 0 ? train.reversed : train.wagons[index - 1].type === 'power' && !train.reversed;
+        car.root.rotation.y = pose.heading + Math.PI + (flip ? Math.PI : 0);
+        car.root.rotation.x = (pose.pitch ?? 0) * (flip ? -1 : 1); // 斜面では前後に傾く
         car.animate?.(deltaSeconds, { cargo: index > 0 ? train.wagons[index - 1].cargo : null });
       });
     }
@@ -991,8 +1030,10 @@ export class WorldRenderer {
       const fx = Math.sin(vehicle.heading);
       const fz = Math.cos(vehicle.heading);
       const half = 0.8;
-      const front = this.surfaceAt(vehicle.x + fx * half, vehicle.z + fz * half);
-      const back = this.surfaceAt(vehicle.x - fx * half, vehicle.z - fz * half);
+      // 宙に浮いた土台の下を走るときは、車の高さから見た床で傾ける
+      const floor = (x, z) => (this.floorAt ? this.floorAt(x, z, (vehicle.y ?? 0) + 1.05) : this.surfaceAt(x, z));
+      const front = floor(vehicle.x + fx * half, vehicle.z + fz * half);
+      const back = floor(vehicle.x - fx * half, vehicle.z - fz * half);
       const center = vehicle.y ?? 0;
       const targetY = Math.abs(front - back) <= 1.01 ? (front + back) / 2 : center;
       const targetPitch = Math.abs(front - back) <= 1.01 ? Math.atan2(front - back, half * 2) : 0;
@@ -1074,7 +1115,10 @@ export class WorldRenderer {
       ];
     }
     // 乗り物の出入口（紫の二重矢印）: トラックターミナル・駅・貨物プラットフォームはどの面でも受け付ける
-    if (VEHICLE_DOCK_KINDS.has(def.kind)) {
+    if (def.track) {
+      const arrows = trackTerminalArrows(def, { x, z, rotation, y: y ?? 0 });
+      this.vehicleDockArrows.showGhost([...arrows.ends, ...arrows.bay]);
+    } else if (VEHICLE_DOCK_KINDS.has(def.kind)) {
       const size = rotatedSize(def.size, rotation);
       this.vehicleDockArrows.showGhost(dockArrowsAround({ x, z, width: size.width, depth: size.depth, y: y ?? 0 }));
     }

@@ -1,6 +1,6 @@
 /**
  * touchControls.js
- * スマートフォン用の操作（仕様8-1・23-1）。2026-11-30 ユーザー指示でスマホFPS（Call of Duty: Mobile 等）の配置に再設計。
+ * スマートフォン用の操作（仕様8-1・23-1）。2026-11-30 ユーザー指示でスマホFPSでよくある配置に再設計。
  * - 左側: 浮動スティック。左の移動ゾーンのどこを触っても、その場所にスティックが出る（離すと元の位置へ戻る）
  *   オートラン（ダッシュ固定）は 2026-11-30 ユーザー指示で廃止。指を離せば必ず止まる
  * - 右下: 「使う」（射撃ボタンに相当・一番大きい）を中心に、ジャンプ・スライド・ダッシュを弧に並べる
@@ -255,7 +255,7 @@ export class TouchControls {
       const rect = this.joystick.getBoundingClientRect();
       const rest = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
       if (floating) {
-        // 触った場所にスティックを移す（CoD Mobile の「浮動スティック」）
+        // 触った場所にスティックを移す（浮動スティック）
         this.joystick.style.setProperty('--float-x', `${event.clientX - rest.x}px`);
         this.joystick.style.setProperty('--float-y', `${event.clientY - rest.y}px`);
         center = { x: event.clientX, y: event.clientY };

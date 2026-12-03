@@ -19,7 +19,7 @@
  */
 import { exchangeContainer, EXCHANGE_LABEL } from './containerSwap.js';
 import { CellType, footprintCenter, rotatedSize } from '../world/buildGrid.js';
-import { DIRS } from '../world/directions.js';
+import { DIRS, rotateVector } from '../world/directions.js';
 
 /** 車が上り下りできる段差（ブロック）。1段の段差は斜面として走れる */
 const MAX_STEP = 1;
@@ -207,7 +207,38 @@ export class VehicleSystem {
       vehicle.refuelTimer = 0.5;
       const terminal = this.terminalNear(vehicle);
       if (terminal) this.refuelFromTerminal(vehicle, terminal);
+      // コンテナトラック: 貨物ターミナルの横に止まったら、自動でコンテナを受け渡す（1回止まるごとに1回。2026-12-03）
+      if (this.specOf(vehicle).containerBay && !vehicle.auto) {
+        const bay = this.freightTerminalNear(vehicle);
+        if (bay && vehicle.bayDoneId !== bay.id) {
+          const result = this.exchangeAtTerminal(vehicle, bay);
+          if (result !== 'blocked') vehicle.bayDoneId = bay.id;
+          vehicle.lastTransfer = EXCHANGE_LABEL[result];
+          if (result === 'drop' || result === 'take') this.game.events.emit('vehicle:containerBay', { vehicle, terminal: bay, result });
+        }
+      }
     }
+    // 動き出したら、次に止まったときにまた受け渡す
+    for (const vehicle of this.vehicles.values()) if (Math.abs(vehicle.speed ?? 0) > 1.5) vehicle.bayDoneId = null;
+  }
+
+  /** すぐ横（線路と反対側）にある貨物ターミナル */
+  freightTerminalNear(vehicle, reach = 2.2) {
+    let best = null;
+    for (const building of this.factory.buildings.values()) {
+      if (building.typeId !== 'freight_terminal') continue;
+      const def = this.data.buildings.get(building.typeId);
+      const center = footprintCenter(building.x, building.z, def.size, building.rotation);
+      const size = rotatedSize(def.size, building.rotation);
+      const distance = Math.hypot(Math.max(0, Math.abs(vehicle.x - center.x) - size.width / 2), Math.max(0, Math.abs(vehicle.z - center.z) - size.depth / 2));
+      if (distance > reach || (best && distance >= best.distance)) continue;
+      // 線路側（ローカル西）ではなく、反対の東側に止まっているか
+      const east = rotateVector(1, 0, building.rotation);
+      const side = (vehicle.x - center.x) * east.x + (vehicle.z - center.z) * east.z;
+      if (side < (east.x ? size.width : size.depth) / 2 - 0.4) continue;
+      best = { building, distance };
+    }
+    return best?.building ?? null;
   }
 
   /* ---------------- 自動運転 ---------------- */
@@ -463,7 +494,7 @@ export class VehicleSystem {
     const fwd = this.forward(vehicle);
     vehicle.vx = fwd.x * vehicle.speed;
     vehicle.vz = fwd.z * vehicle.speed;
-    vehicle.y = this.factory.surfaceHeight(vehicle.x, vehicle.z);
+    vehicle.y = this.factory.floorBelow(vehicle.x, vehicle.z, (vehicle.y ?? 0) + MAX_STEP + 0.05); // 宙に浮いた土台の下も走れる
     vehicle.onRoad = true;
     if (!vehicle.outOfFuel) vehicle.status = `${target.stationName}へ走行中`;
   }
@@ -572,7 +603,7 @@ export class VehicleSystem {
       this.unstick(vehicle, input.throttle < 0 ? -1 : 1);
     }
     const previousY = vehicle.y ?? 0;
-    vehicle.y = this.factory.surfaceHeight(vehicle.x, vehicle.z);
+    vehicle.y = this.factory.floorBelow(vehicle.x, vehicle.z, (vehicle.y ?? 0) + MAX_STEP + 0.05); // 宙に浮いた土台の下も走れる
     // 上り坂（段を上がった）では少し失速する
     if (vehicle.y > previousY) {
       vF *= 0.85;

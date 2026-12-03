@@ -1,5 +1,5 @@
 {
-  "_comment": "レシピ定義。数量・時間は Satisfactory の同名レシピに合わせた仮値（鉄インゴット 1→1・2秒、鉄板 3→2・6秒、鉄のロッド 1→1・4秒）。handcraftHammers があるレシピは Hub 内蔵の作業台でも手作りできる。手作りの所要時間 = ハンマー数 × 0.25秒（Satisfactory の Craft Bench と同じ式。config.json の handcraft.secondsPerHammer）。 2026-11-27: 組立機・製造機・混合機を追加。材料が2種以上のレシピは、すべての材料が揃うと動く。精製機はベルト（固体）と液体を同時に出す。燃料はこのゲームでは固体（ベルトで運ぶ）なので、混合機のターボ燃料は燃料をベルトで入れる。 2026-12-03: バイオマス（木材4→20・4秒）・固形バイオ燃料（バイオマス8→4・4秒）・チェーンソー（強化鉄板5・ロッド25・ネジ160・ケーブル15）を Satisfactory と同じ数で追加。",
+  "_comment": "レシピ定義。数量・時間は仮値（鉄インゴット 1→1・2秒、鉄板 3→2・6秒、鉄のロッド 1→1・4秒）。handcraftHammers があるレシピは Hub 内蔵の作業台でも手作りできる。手作りの所要時間 = ハンマー数 × 0.25秒（config.json の handcraft.secondsPerHammer）。 2026-11-27: 組立機・製造機・混合機を追加。材料が2種以上のレシピは、すべての材料が揃うと動く。精製機はベルト（固体）と液体を同時に出す。燃料はこのゲームでは固体（ベルトで運ぶ）なので、混合機のターボ燃料は燃料をベルトで入れる。 2026-12-03: バイオマス（木材4→20・4秒）・固形バイオ燃料（バイオマス8→4・4秒）・チェーンソー（強化鉄板5・ロッド25・ネジ160・ケーブル15）を追加。",
   "recipes": [
     {
       "id": "iron_ingot",
@@ -402,6 +402,72 @@
       "outputs": [
         {
           "item": "packaged_rocket_fuel",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "unpack_fuel",
+      "name": "燃料を取り出す",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "packaged_fuel",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fuel",
+          "amount": 2
+        },
+        {
+          "item": "empty_canister",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "unpack_turbofuel",
+      "name": "ターボ燃料を取り出す",
+      "building": "filler",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "packaged_turbofuel",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "turbo_fuel",
+          "amount": 2
+        },
+        {
+          "item": "empty_canister",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "unpack_rocket_fuel",
+      "name": "ロケット燃料を取り出す",
+      "building": "filler",
+      "seconds": 1,
+      "inputs": [
+        {
+          "item": "packaged_rocket_fuel",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "rocket_fuel",
+          "amount": 2
+        },
+        {
+          "item": "empty_canister",
           "amount": 2
         }
       ]

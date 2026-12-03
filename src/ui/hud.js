@@ -372,7 +372,7 @@ export class Hud {
     } else if (isArea) {
       hintText = def.placement === 'paint'
         ? `${buildMode.lineStart ? '反対の角をクリック' : '塗る範囲の角をクリック'}（タップ→決定）。土台の上だけ塗れます。R で模様の向き（矢印の向き）を回します。`
-        : `${buildMode.lineStart ? '反対の角をクリック' : '敷く範囲の角をクリック'}（タップ→決定）。長方形に土台を敷きます（1辺最大${game.data.config.build.maxAreaSide ?? 32}マス）。`;
+        : `${buildMode.lineStart ? '反対の角をクリック' : '敷く範囲の角をクリック'}（タップ→決定）。長方形に土台を敷きます（1辺最大${game.data.config.build.maxAreaSide ?? 32}マス）。敷き終えた範囲にもう一度置くと1段積み重ね、高さを上げると宙に浮かせて置けます。`;
     } else if (def?.placement === 'rail_vehicle') {
       hintText = '線路の上をクリック（タップ→設置）して列車を置きます。置いたら列車をクリックして、時刻表に駅を登録します。';
     } else if ((def?.kind === 'rail' || def?.kind === 'truck_route') && !buildMode.removeMode) {
@@ -428,7 +428,9 @@ export class Hud {
       const kmh = String(Math.round(Math.abs(train.speed ?? 0) * 3.6));
       if (this.driveSpeed.textContent !== kmh) this.driveSpeed.textContent = kmh;
       const next = game.rail.targetStation(train)?.stationName;
-      const info = `${train.name}・${train.state === 'dwell' ? '停車中（降りられます）' : next ? `次は ${next}` : train.status || '待機中'}`;
+      const info = game.trainDriving
+        ? `${train.name}を運転中・${train.status || ''}・前進 W/↑ ブレーキ・後退 S/↓ 分岐 A D/← →`
+        : `${train.name}・${train.state === 'dwell' ? '停車中（降りられます）' : next ? `次は ${next}` : train.status || '待機中'}`;
       if (this.driveInfo.textContent !== info) this.driveInfo.textContent = info;
       this.driveBar.classList.toggle('is-empty', !game.rail.hasFuel(train));
       this.driveCargoButton.hidden = true;
@@ -510,7 +512,7 @@ export class Hud {
       const actionButton = padButtonFor('interact') ?? 'X';
       const switchButton = padButtonFor('targetSwitch');
       // 車両は乗り降りのキー（E）、それ以外は調べるキー（F）
-      const key = touch ? '' : (game.settings?.keyName(target.kind === 'vehicle' || target.kind === 'train' ? 'vehicle' : 'interact') ?? 'F');
+      const key = touch ? '' : (game.settings?.keyName(['vehicle', 'train', 'trainDrive'].includes(target.kind) ? 'vehicle' : 'interact') ?? 'F');
       const switchKey = game.settings?.keyName('targetSwitch');
       const text = `${usingPad}|${touch}|${target.label}|${many}|${actionButton}|${switchButton}|${key}|${switchKey}`;
       if (this.promptText !== text) {

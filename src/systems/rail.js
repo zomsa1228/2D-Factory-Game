@@ -19,10 +19,31 @@
  *   - 旅客列車（2026-12-03 ユーザー要望）: 人の移動用。貨物は積めず、線路の電気ではなく燃料（トラックと同じ表）で走る。
  *     train.kind = 'passenger'。客車は wagons（{ passenger: true }）。止まった駅の燃料置き場（旅客駅）から自動で給油する。
  *     性能は config.rail.passenger。プレイヤーは停車中に乗り降りできる（main.js の boardTrain / exitTrain）。
+ *   - 線路一体型のターミナル（2026-12-03 ユーザー「駅は貨物ターミナルと旅客ターミナルのみ。線路が最初から駅にセット」）:
+ *     ターミナル自身の線路のセル（building.trackCells）が停車位置。列車はターミナルの線路の奥まで入って止まる。
+ *     貨物ターミナルはコンテナ置き場を持ち、中に止まった貨車とコンテナごと受け渡しする。
+ *   - 編成（2026-12-03 ユーザー「列車は編成を決めたい」）: wagons は機関車のうしろの車両の並び。
+ *     type 'container'（貨車。コンテナ1個をそのまま載せる）/ 'coach'（客車）。種類は混ぜられる。最大 config.rail.maxCars 両。
  */
+export const isCoach = (wagon) => wagon?.type === 'coach' || Boolean(wagon?.passenger);
+/** 後ろ側の動力車（2026-12-03 ユーザー指定「気動車-客車-客車-気動車」: 両端に運転台があり、向きを変えずに前後へ走れる） */
+export const isPower = (wagon) => wagon?.type === 'power';
+/** コンテナを載せる貨車か */
+export const isContainerWagon = (wagon) => !isCoach(wagon) && !isPower(wagon);
+
+/** 機関車から遠い端の動力車の手前に車両を足す（動力車がなければ最後に） */
+export function insertWagon(train, wagon) {
+  const wagons = train.wagons;
+  if (!train.reversed) {
+    if (isPower(wagons[wagons.length - 1])) wagons.splice(wagons.length - 1, 0, wagon);
+    else wagons.push(wagon);
+  } else if (isPower(wagons[0])) wagons.splice(1, 0, wagon);
+  else wagons.unshift(wagon);
+}
 import { exchangeContainer } from './containerSwap.js';
 import { footprintCenter, rotatedSize } from '../world/buildGrid.js';
 import { railConnected, railHeightAt } from '../world/railSlope.js';
+import { buildRailCurves, smoothOnCurve } from '../world/railCurves.js';
 
 const NEIGHBORS = [
   { x: 0, z: -1 },
@@ -72,6 +93,7 @@ export class RailSystem {
 
   /** 駅の隣にある線路のセル（列車が止まる場所） */
   stopCells(station) {
+    if (station.trackCells) return station.trackCells;
     const def = this.data.buildings.get(station.typeId);
     const size = rotatedSize(def.size, station.rotation);
     const cells = [];
@@ -127,10 +149,13 @@ export class RailSystem {
     this.groupAge = (this.groupAge ?? 0) + 1;
     if (this.groups && this.groups.signature === signature && this.groupAge < this.game.factory.tps * 2) return this.groups;
     this.groupAge = 0;
+    // 電化区間（2026-12-03 ユーザー指定「電気は電線付きの線路で引かれている電化区間のみ」）:
+    // 電化線路と、送電するターミナル（railPower）の線路だけをつなげてグループにする。ふつうの線路には電気が来ない
     const groupOf = new Map();
     let next = 0;
+    const electric = (cellKey) => this.isElectricCell(cellKey);
     for (const cellKey of this.factory.railAt.keys()) {
-      if (groupOf.has(cellKey)) continue;
+      if (groupOf.has(cellKey) || !electric(cellKey)) continue;
       const id = next;
       next += 1;
       const [sx, sz] = cellKey.split(',').map(Number);
@@ -140,7 +165,7 @@ export class RailSystem {
         const cell = queue.pop();
         for (const near of this.railNeighbors(cell.x, cell.z)) {
           const k = key(near.x, near.z);
-          if (groupOf.has(k)) continue;
+          if (groupOf.has(k) || !electric(k)) continue;
           groupOf.set(k, id);
           queue.push(near);
         }
@@ -149,13 +174,23 @@ export class RailSystem {
     // 駅 → 隣の線路のグループ
     const stationsOf = new Map();
     for (const station of stations) {
+      if (!this.data.buildings.get(station.typeId)?.railPower) continue;
       for (const group of new Set(this.stopCells(station).map((cell) => groupOf.get(key(cell.x, cell.z))))) {
+        if (group === undefined) continue;
         if (!stationsOf.has(group)) stationsOf.set(group, []);
         stationsOf.get(group).push(station);
       }
     }
     this.groups = { signature, groupOf, stationsOf };
     return this.groups;
+  }
+
+  /** 電化されたセルか（電化線路、または送電するターミナルの線路） */
+  isElectricCell(cellKey) {
+    const building = this.factory.buildings.get(this.factory.railAt.get(cellKey));
+    if (!building) return false;
+    if (building.typeId === 'electric_rail') return true;
+    return Boolean(building.trackCells && this.data.buildings.get(building.typeId)?.railPower);
   }
 
   /** 線路のセルに電気を送っている駅（電力網につながっている駅だけ） */
@@ -173,20 +208,31 @@ export class RailSystem {
   }
 
   /** 列車の電力: 使う量を駅に割り振り、走れるかを返す */
+  /**
+   * 動力（2026-12-03 ユーザー指定）: 貨物列車も旅客列車も、電化区間で電気が来ていれば電気で走る。
+   * 電化されていない線路（または電力不足）では燃料で走る。どちらもなければ止まる。
+   * train.powerSource = 'electric' | 'fuel' | null
+   */
   updateTrainPower(train) {
-    if (train.kind === 'passenger') {
-      // 旅客列車は燃料で走る（線路の電気は使わない）
-      train.powerMW = 0;
-      train.powerState = this.hasFuel(train) ? 'on' : 'nofuel';
-      return train.powerState === 'on';
-    }
     const feeders = this.feedersAt(train.trail[0]);
     const moving = train.state === 'run' && (train.route?.length ?? 0) > 0;
-    const demand = !train.auto ? 0 : moving ? this.config.powerMWRunning : this.config.powerMWIdle;
-    for (const station of feeders) station.railDemandMW = (station.railDemandMW ?? 0) + demand / feeders.length;
-    train.powerMW = feeders.length ? demand : 0;
-    train.powerState = !feeders.length ? 'none' : feeders.some((station) => station.powered) ? 'on' : 'shortage';
-    return train.powerState === 'on';
+    const demand = !train.auto && !train.control ? 0 : (moving || (train.control && train.speed > 0.05)) ? this.config.powerMWRunning : this.config.powerMWIdle;
+    if (feeders.length && feeders.some((station) => station.powered)) {
+      for (const station of feeders) station.railDemandMW = (station.railDemandMW ?? 0) + demand / feeders.length;
+      train.powerMW = demand;
+      train.powerSource = 'electric';
+      train.powerState = 'on';
+      return true;
+    }
+    train.powerMW = 0;
+    if (this.hasFuel(train)) {
+      train.powerSource = 'fuel';
+      train.powerState = 'on';
+      return true;
+    }
+    train.powerSource = null;
+    train.powerState = feeders.length ? 'shortage' : 'nofuel';
+    return false;
   }
 
   /* ---------------- 旅客列車の燃料（トラックと同じきまり） ---------------- */
@@ -196,7 +242,7 @@ export class RailSystem {
 
   /** 走りの性能（旅客列車は config.rail.passenger で上書き） */
   motionOf(train) {
-    if (train.kind !== 'passenger') return this.config;
+    if (train.kind !== 'passenger') return this.config; // 燃料で走るときは config.rail.fuelMW
     return { ...this.config, ...this.passengerSpec };
   }
 
@@ -243,7 +289,7 @@ export class RailSystem {
 
   /** 満タンで走れるおよその時間（秒） */
   fuelSeconds(train) {
-    const mw = this.passengerSpec.fuelMW ?? 0;
+    const mw = this.motionOf(train).fuelMW ?? 0;
     if (!mw) return Infinity;
     return ((train.fuelEnergy ?? 0) + (train.fuel ? train.fuel.amount * this.fuelEnergyOf(train.fuel.item) : 0)) / mw;
   }
@@ -279,7 +325,10 @@ export class RailSystem {
       speed: 0,
       fuel: restore?.fuel ?? null,
       fuelEnergy: restore?.fuelEnergy ?? 0,
-      wagons: restore?.wagons ?? (passenger ? Array.from({ length: coaches }, () => ({ passenger: true, cargo: null })) : [{ cargo: null }, { cargo: null }]),
+      // 新しい列車は両端が動力車: 気動車-客車-客車-気動車 / 機関車-貨車-貨車-機関車（2026-12-03）
+      wagons: (restore?.wagons ?? (passenger
+        ? [...Array.from({ length: coaches }, () => ({ type: 'coach', cargo: null })), { type: 'power', cargo: null }]
+        : [{ cargo: null }, { cargo: null }, { type: 'power', cargo: null }])).map((wagon) => ({ ...wagon, type: isCoach(wagon) ? 'coach' : isPower(wagon) ? 'power' : 'container' })),
       schedule: restore?.schedule ?? [],
       lineId: restore?.lineId ?? null,
       scheduleIndex: restore?.scheduleIndex ?? 0,
@@ -356,15 +405,18 @@ export class RailSystem {
 
   /** 電気が来ていないときの説明 */
   noPowerText(train) {
-    if (train.kind === 'passenger') return '燃料切れで止まっています（旅客駅の燃料置き場か、列車の画面で燃料を入れてください）';
     return train.powerState === 'shortage'
-      ? '電力不足で止まっています（駅がつながっている電力網の発電を増やしてください）'
-      : '線路に電気が来ていません（この線路につながる駅を電線で電力網につないでください）';
+      ? '電力不足で、燃料もありません（発電を増やすか、燃料を入れてください）'
+      : '電化区間ではなく、燃料もありません（電化線路と電力網につないだターミナルで電化するか、燃料を入れてください）';
   }
 
   tickTrain(train, dt) {
     const config = this.motionOf(train);
     const powered = this.updateTrainPower(train);
+    if (train.control) {
+      this.tickManual(train, dt, config, powered);
+      return;
+    }
     if (!train.auto) {
       train.speed = Math.max(0, train.speed - config.brake * dt);
       train.state = 'idle';
@@ -375,7 +427,7 @@ export class RailSystem {
     if (!target) {
       train.speed = 0;
       train.state = 'idle';
-      train.status = train.lineId ? '路線に駅がありません（駅の「路線」タブで追加）' : '路線か時刻表に駅を登録してください';
+      train.status = train.lineId ? '路線に駅がありません（駅の「路線」タブで追加）' : '時刻表に駅を登録してください（列車を調べて「時刻表に追加」）';
       return;
     }
 
@@ -386,7 +438,7 @@ export class RailSystem {
         train.status = `${target.stationName ?? '駅'}で詰まり: 受け取る側にコンテナがあって受け渡せません`;
         return;
       }
-      if (train.kind === 'passenger' && !train.refueled) {
+      if (!train.refueled) {
         train.refueled = true;
         this.refuelFromStation(train, this.stationAtHead(train) ?? target);
       }
@@ -398,7 +450,11 @@ export class RailSystem {
         return;
       }
       if (train.dwell <= 0) {
-        train.scheduleIndex = (train.scheduleIndex + 1) % Math.max(1, this.stopsOf(train).length);
+        const stops = this.stopsOf(train);
+        const here = stops[train.scheduleIndex % Math.max(1, stops.length)];
+        train.scheduleIndex = (train.scheduleIndex + 1) % Math.max(1, stops.length);
+        // 時刻表で同じ駅が続くとき（例: 駅1 → 駅2 → 駅1 の最後から最初へ）は、もう一度止まらずに次の駅へ
+        if (stops.length > 1 && stops[train.scheduleIndex] === here) train.scheduleIndex = (train.scheduleIndex + 1) % stops.length;
         train.doneWagons = [];
         train.state = 'run';
         train.route = null;
@@ -434,6 +490,19 @@ export class RailSystem {
         train.speed = Math.max(0, train.speed - config.brake * dt);
         return;
       }
+      // 線路一体型のターミナル: 入ったところで止まらず、ターミナルの線路の奥まで進んで止まる
+      if (target.trackCells && route.length) {
+        const inside = new Set(target.trackCells.map((cell) => key(cell.x, cell.z)));
+        let last = route[route.length - 1];
+        let prev = route.length > 1 ? route[route.length - 2] : train.trail[0];
+        for (let guard = 0; guard < target.trackCells.length; guard += 1) {
+          const next = { x: last.x + (last.x - prev.x), z: last.z + (last.z - prev.z) };
+          if (!inside.has(key(next.x, next.z))) break;
+          route.push(next);
+          prev = last;
+          last = next;
+        }
+      }
       train.route = route;
       train.state = 'run';
     }
@@ -465,7 +534,7 @@ export class RailSystem {
       return;
     }
     train.progress += train.speed * dt;
-    if (train.kind === 'passenger' && powered) this.burnFuel(train, (config.fuelMW ?? 0) * dt);
+    if (train.powerSource === 'fuel') this.burnFuel(train, (config.fuelMW ?? 0) * dt);
     while (train.progress >= 1 && train.route.length) {
       train.progress -= 1;
       const next = train.route.shift();
@@ -481,6 +550,91 @@ export class RailSystem {
     }
     if (!train.route.length) train.progress = 0;
     train.status = powered ? `${target.stationName ?? '駅'}へ走行中` : `惰性で走行中: ${this.noPowerText(train)}`;
+  }
+
+  /* ---------------- 手動運転（2026-12-03 ユーザー「列車も手動操作できる」） ---------------- */
+  /**
+   * train.control = { throttle 0〜1, steer -1〜1, brake } を main.js が毎フレーム入れる。
+   * 線路に沿って進み、分岐ではハンドル（左右）で行き先を選ぶ（何も押さなければまっすぐ）。後退は止まってから向きを変える（reverseTrain）。
+   */
+  tickManual(train, dt, config, powered) {
+    const c = train.control;
+    train.auto = false;
+    if (c.brake) train.speed = Math.max(0, train.speed - config.brake * 2 * dt);
+    else if (c.throttle > 0 && powered) train.speed = Math.min(config.maxSpeed, train.speed + config.accel * c.throttle * dt);
+    else train.speed = Math.max(0, train.speed - 0.4 * dt); // 惰性（少しずつ落ちる）
+    if (!train.route?.length && train.speed > 0) {
+      const next = this.pickNext(train, c.steer);
+      if (!next) {
+        train.speed = 0;
+        train.progress = 0;
+        train.status = '線路の終わりです（止まってから後退で向きを変えられます）';
+        return;
+      }
+      train.route = [next];
+    }
+    train.state = train.speed > 0.05 ? 'run' : 'idle';
+    if (train.powerSource === 'fuel' && c.throttle > 0) this.burnFuel(train, (config.fuelMW ?? 0) * c.throttle * dt);
+    train.progress += train.speed * dt;
+    while (train.progress >= 1 && train.route?.length) {
+      train.progress -= 1;
+      const cell = train.route.shift();
+      if (!this.isRail(cell.x, cell.z)) {
+        train.route = null;
+        train.progress = 0;
+        train.speed = 0;
+        return;
+      }
+      train.trail.unshift(cell);
+      if (train.trail.length > config.trailCells) train.trail.pop();
+      if (train.speed > 0) {
+        const next = this.pickNext(train, c.steer);
+        if (next) train.route = [next];
+        else {
+          train.route = [];
+          train.progress = 0;
+          train.speed = 0;
+        }
+      }
+    }
+    // 止まっている間: ターミナルの中なら受け渡し・給油
+    const station = train.speed < 0.05 ? this.stationAtHead(train) : null;
+    if (station) {
+      this.transferAtStation(train, dt);
+      if (train.stoppedAt !== station.id) this.refuelFromStation(train, station);
+      train.stoppedAt = station.id;
+    } else if (train.speed > 0.5) train.stoppedAt = null;
+    train.status = !powered ? `手動運転: ${this.noPowerText(train)}` : station ? `手動運転: ${station.stationName}に停車中` : '手動運転中';
+  }
+
+  /** 次に進む線路のセル。分岐では steer（-1 左・1 右・0 まっすぐ）で選ぶ */
+  pickNext(train, steer = 0) {
+    const head = train.trail[0];
+    const prev = train.trail.find((cell) => cell.x !== head.x || cell.z !== head.z) ?? null;
+    const options = this.railNeighbors(head.x, head.z).filter((cell) => !prev || cell.x !== prev.x || cell.z !== prev.z);
+    if (!options.length) return null;
+    if (!prev) return options[0];
+    const fx = head.x - prev.x;
+    const fz = head.z - prev.z;
+    const straight = options.find((cell) => cell.x - head.x === fx && cell.z - head.z === fz);
+    if (!steer && straight) return straight;
+    // 進む向き (fx, fz) に対して右は (-fz, fx)…ではなく、上から見て時計回り。x 東・z 北で右手は (fz, -fx)
+    const want = steer > 0 ? { x: fz, z: -fx } : steer < 0 ? { x: -fz, z: fx } : null;
+    const turn = want && options.find((cell) => cell.x - head.x === want.x && cell.z - head.z === want.z);
+    return turn ?? straight ?? options[0];
+  }
+
+  /** 止まっている列車の向きを反対にする（先頭と最後尾が入れ替わる） */
+  reverseTrain(train) {
+    if ((train.speed ?? 0) > 0.05) return false;
+    const occupied = Math.min(train.trail.length, Math.ceil((train.wagons.length + 1) * this.config.carSpacing) + 1);
+    train.trail = train.trail.slice(0, occupied).reverse();
+    while (train.trail.length < this.config.trailCells) train.trail.push({ ...train.trail[train.trail.length - 1] });
+    train.progress = 0;
+    train.route = null;
+    train.wagons.reverse();
+    train.reversed = !train.reversed;
+    return true;
   }
 
   /* ---------------- 位置（描画・判定用） ---------------- */
@@ -514,12 +668,40 @@ export class RailSystem {
 
   cellPoint(cell, dir, offset) {
     const d = dir ?? { x: 0, z: 1 };
-    return { x: cell.x + 0.5 + d.x * offset, z: cell.z + 0.5 + d.z * offset, heading: Math.atan2(d.x, d.z) };
+    const x = cell.x + 0.5 + d.x * offset;
+    const z = cell.z + 0.5 + d.z * offset;
+    // 4×4のカーブの中なら円弧の上に写す（railCurves.js）。高さはマス目の位置（rx, rz）で取る
+    const curved = smoothOnCurve(this.curves(), x, z, d);
+    if (curved) return { ...curved, rx: x, rz: z };
+    return { x, z, rx: x, rz: z, heading: Math.atan2(d.x, d.z) };
+  }
+
+  /** 線路の角の4×4カーブ（線路が変わったときだけ作り直す） */
+  curves() {
+    const rails = this.factory.railAt;
+    let signature = rails.size;
+    for (const [key, id] of rails) signature = (signature * 31 + key.length + id.length) | 0;
+    signature = `${rails.size}:${signature}:${this.factory.buildings.size}`;
+    if (this.curveCache?.signature === signature) return this.curveCache.map;
+    const cells = [...rails.keys()].map((key) => { const [x, z] = key.split(',').map(Number); return { x, z }; });
+    const map = buildRailCurves(cells, {
+      levelAt: this.railCellLevel,
+      eligible: (x, z) => ['rail', 'electric_rail'].includes(this.factory.buildings.get(rails.get(`${x},${z}`))?.typeId),
+      connected: (ax, az, bx, bz) => railConnected(this.railCellLevel, ax, az, bx, bz),
+    });
+    this.curveCache = { signature, map };
+    return map;
   }
 
   /** 先頭から数えた位置（スロット）。折り返し中は機関車が最後尾になる（推進運転） */
   locoSlot(train) {
     return train.reversed ? train.wagons.length : 0;
+  }
+
+  /** 運転する車両（進む向きの先頭の運転台）。両端が動力車なら、いつも先頭で運転する */
+  cabSlot(train) {
+    if (!train.reversed || isPower(train.wagons[0])) return 0;
+    return this.locoSlot(train);
   }
 
   wagonSlot(train, index) {
@@ -533,8 +715,8 @@ export class RailSystem {
     const back = this.pointBehind(train, index * spacing + spacing - 0.35);
     const x = (front.x + back.x) / 2;
     const z = (front.z + back.z) / 2;
-    const frontY = this.railLevel(front.x, front.z);
-    const backY = this.railLevel(back.x, back.z);
+    const frontY = this.railLevel(front.rx ?? front.x, front.rz ?? front.z);
+    const backY = this.railLevel(back.rx ?? back.x, back.rz ?? back.z);
     const length = Math.hypot(front.x - back.x, front.z - back.z) || 1;
     // y は前後の平均（斜面の途中で車体が浮いたり沈んだりしない）、pitch は前上がりが正
     return { x, z, y: (frontY + backY) / 2, pitch: Math.atan2(frontY - backY, length), heading: Math.atan2(front.x - back.x, front.z - back.z) || front.heading };
@@ -542,7 +724,7 @@ export class RailSystem {
 
   /* ---------------- コンテナの受け渡し ---------------- */
   platforms() {
-    return [...this.factory.buildings.values()].filter((building) => building.typeId === 'cargo_platform');
+    return [...this.factory.buildings.values()].filter((building) => building.typeId === 'cargo_platform' || building.typeId === 'freight_terminal');
   }
 
   /**
@@ -551,7 +733,7 @@ export class RailSystem {
    * @returns {boolean} 詰まっているか
    */
   transferAtStation(train, dt) {
-    if (train.kind === 'passenger') return false; // 旅客列車は貨物を積まない
+    if (!train.wagons.some(isContainerWagon)) return false; // 貨車がない（客車・動力車だけ）
     train.transferTimer = (train.transferTimer ?? 0) - dt;
     if (train.transferTimer > 0) return Boolean(train.jammed);
     train.transferTimer = this.config.transferSeconds;
@@ -560,9 +742,30 @@ export class RailSystem {
     for (const platform of this.platforms()) {
       const def = this.data.buildings.get(platform.typeId);
       const center = footprintCenter(platform.x, platform.z, def.size, platform.rotation);
+      // 線路一体型の貨物ターミナル: ターミナルの線路に入っている貨車すべてと受け渡す
+      if (platform.trackCells) {
+        const inside = new Set(platform.trackCells.map((cell) => key(cell.x, cell.z)));
+        train.wagons.forEach((wagon, index) => {
+          if (!isContainerWagon(wagon) || train.doneWagons.includes(index)) return;
+          const pose = this.carPose(train, this.wagonSlot(train, index));
+          if (!inside.has(key(Math.floor(pose.x), Math.floor(pose.z)))) return;
+          const result = exchangeContainer(wagon, platform);
+          if (result === 'blocked') {
+            jammed = true;
+            return;
+          }
+          train.doneWagons.push(index);
+          if (result !== 'none') {
+            this.game.events.emit('platform:changed', platform);
+            this.game.events.emit('container:exchanged', { x: pose.x, z: pose.z });
+          }
+        });
+        continue;
+      }
       // プラットフォームのすぐ横にいる貨車
       let best = null;
       train.wagons.forEach((wagon, index) => {
+        if (!isContainerWagon(wagon)) return;
         const pose = this.carPose(train, this.wagonSlot(train, index));
         const distance = Math.hypot(pose.x - center.x, pose.z - center.z);
         if (distance <= this.config.platformReach && (!best || distance < best.distance)) best = { wagon, index, distance };
