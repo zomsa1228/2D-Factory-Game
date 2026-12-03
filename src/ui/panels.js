@@ -487,8 +487,10 @@ export class Panels {
         this.bufferBlock('燃料', current, data.stackSize(current?.item ?? fuels[0]?.item) * (def.fuelSlots ?? 1), fuels[0]?.item),
         this.statBlock('出力', `${formatNumber(building.generating ?? 0, 1)} / ${def.generatorMW} MW`),
         this.statBlock('燃焼中の残り', `${formatNumber(building.fuelEnergy ?? 0, 0)} MJ`),
+        def.coolant ? this.statBlock('水', `${formatNumber(building.fluidIn?.item === def.coolant.item ? building.fluidIn.amount : 0, 1)} / ${def.fluidCapacity ?? 50} m³`) : null,
       ]),
-      el('p', { class: 'panel__subtitle', text: `使える燃料: ${fuelText}。負荷に応じて燃料を使います。` }),
+      el('p', { class: 'panel__subtitle', text: `使える燃料: ${fuelText}。負荷に応じて燃料を使います。${def.coolant ? `燃料と一緒に${data.itemName(def.coolant.item)}も使います（最大出力で毎分${def.coolant.perMinute}m³。左の液体口にパイプをつなぐ）。水が無いと発電しません。` : ''}` }),
+      def.coolant ? this.fluidSummary(building) : null,
       this.powerSummary(building),
       el('div', { class: 'panel__actions' }, buttons),
     ];

@@ -685,7 +685,7 @@
           "amount": 15
         }
       ],
-      "description": "木材を燃やして最大30MW。燃料はベルトで自動供給できる（固形燃料は効率が低い）。",
+      "description": "木材・バイオマス・固形バイオ燃料を燃やして最大30MW。燃料は後ろのベルトか手で入れる（木材100MJ・バイオマス180MJ・固形バイオ燃料450MJ）。",
       "modelSize": {
         "width": 2,
         "depth": 2,
@@ -716,6 +716,11 @@
           "energyMJ": 180
         }
       ],
+      "coolant": {
+        "item": "water",
+        "perMinute": 45
+      },
+      "fluidCapacity": 50,
       "ports": [
         {
           "kind": "item",
@@ -723,6 +728,13 @@
           "x": 0,
           "z": 0,
           "side": "back"
+        },
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 0,
+          "z": 0,
+          "side": "left"
         }
       ],
       "cost": [
@@ -735,7 +747,7 @@
           "amount": 20
         }
       ],
-      "description": "石炭を燃やして最大75MW。",
+      "description": "石炭・石油コークスと水を両方使って最大75MW。燃料は後ろのベルト、水は左の液体口にパイプでつなぐ（最大出力で毎分45m³）。水が無いと発電しない。",
       "modelSize": {
         "width": 3,
         "depth": 4,

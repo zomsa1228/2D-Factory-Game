@@ -276,6 +276,10 @@ export class FluidSystem {
 
   /** 設備がこの液体をあと何 m³ 受け取れるか */
   sinkWants(building, def, fluid) {
+    if (def.generatorMW && def.coolant) {
+      if (fluid !== def.coolant.item) return 0;
+      return Math.max(0, (def.fluidCapacity ?? 50) - (building.fluidIn?.item === fluid ? building.fluidIn.amount : 0));
+    }
     if (def.generatorMW && def.fluidFuels) {
       const entry = def.fluidFuels.find((fuel) => fuel.item === fluid);
       if (!entry) return 0;
