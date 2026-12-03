@@ -1,0 +1,470 @@
+@charset "UTF-8";
+/* ================================================================
+   スマホの操作UI（2026-11-30 ユーザー指示: スマホFPS、特に Call of Duty: Mobile の配置を参考に再設計）
+   - 左: 浮動スティック（左の移動ゾーンのどこでも触れた所に出る）。オートラン（ダッシュ固定）は廃止
+   - 右下: 大きな「使う」（射撃ボタンの位置）を中心に、ジャンプ・スライド・ダッシュを弧に配置
+   - 丸ボタン・半透明の地・細い線の輪に目盛り（Death Stranding 風の計器の線）
+   - 位置・大きさ・透明度は「ボタン配置」で変更でき、--fps-x / --fps-y / --fps-scale / --fps-alpha で当てる
+   game.css の後に読み込む。古い .touch-btn / .touch-actions の指定はここで上書きする。
+   ================================================================ */
+
+body.is-touch .touch-controls {
+  inset: 0;
+  height: auto;
+}
+
+/* 古い 2×2 の並びをやめ、ボタンを1つずつ自由に置けるようにする（display は既存の非表示ルールに任せる） */
+body.is-touch .touch-controls .touch-actions {
+  position: absolute;
+  inset: 0;
+  gap: 0;
+  pointer-events: none;
+}
+
+/* ---------- 置き方の共通部分 ---------- */
+.touch-controls .fps-ctl {
+  position: absolute;
+  scale: var(--fps-scale, 1);
+  opacity: var(--fps-alpha, 0.85);
+  transition: opacity 0.12s, filter 0.12s;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 配置を変えたボタン: 画面に対する割合で中心を置く */
+.touch-controls .fps-ctl.is-placed {
+  left: var(--fps-x) !important;
+  top: var(--fps-y) !important;
+  right: auto !important;
+  bottom: auto !important;
+  translate: -50% -50%;
+}
+
+/* ---------- 移動ゾーン（見えない） ---------- */
+.touch-controls .fps-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 35vw;
+  height: 60vh;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* ---------- スティック ---------- */
+.touch-controls .fps-stick {
+  --d: 128px;
+  left: calc(40px + var(--safe-left));
+  bottom: calc(40px + var(--safe-bottom));
+  width: var(--d);
+  height: var(--d);
+  translate: var(--float-x, 0px) var(--float-y, 0px);
+}
+.touch-controls .fps-stick.is-placed {
+  translate: calc(var(--float-x, 0px) - 50%) calc(var(--float-y, 0px) - 50%);
+}
+.touch-controls .fps-stick.is-active {
+  opacity: 1;
+}
+
+.fps-stick__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(21, 27, 32, 0.2) 0 55%, rgba(21, 27, 32, 0.5) 100%);
+  border: 1px solid rgba(227, 230, 232, 0.4);
+}
+/* 外周の8方向の目盛り */
+.fps-stick__ring::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from -3deg, rgba(127, 214, 255, 0.75) 0 6deg, transparent 6deg 45deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px));
+}
+/* 内側の点線の円 */
+.fps-stick__ring::after {
+  content: '';
+  position: absolute;
+  inset: 28%;
+  border-radius: 50%;
+  border: 1px dashed rgba(227, 230, 232, 0.28);
+}
+
+.fps-stick__knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(127, 214, 255, 0.55) 0 18%, rgba(227, 230, 232, 0.16) 20% 100%);
+  border: 2px solid var(--line);
+  box-shadow: 0 0 0 3px rgba(21, 27, 32, 0.45);
+  transition: transform 0.08s linear;
+}
+.fps-stick.is-active .fps-stick__knob {
+  transition: none;
+}
+
+
+/* ---------- 丸ボタン ---------- */
+body.is-touch .touch-controls .fps-btn {
+  --d: 60px;
+  width: var(--d);
+  height: var(--d);
+  min-width: 0;
+  padding: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1px;
+  border-radius: 50%;
+  color: var(--ink);
+  background: radial-gradient(circle, rgba(21, 27, 32, 0.45) 0 58%, rgba(21, 27, 32, 0.78) 100%);
+  border: 1px solid rgba(227, 230, 232, 0.5);
+  box-shadow: none;
+  font: 700 10px/1 var(--font-body);
+}
+/* 外周の目盛り（30°ごと） */
+body.is-touch .touch-controls .fps-btn::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from -2deg, rgba(127, 214, 255, 0.55) 0 4deg, transparent 4deg 30deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  pointer-events: none;
+}
+.fps-btn__icon {
+  display: grid;
+  place-items: center;
+  line-height: 0;
+}
+.fps-btn__label {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000;
+}
+body.is-touch .touch-controls .fps-btn.is-pressed {
+  opacity: 1;
+  filter: brightness(1.35);
+  border-color: var(--teal);
+  color: var(--teal);
+}
+/* ダッシュ（切り替え）がオン */
+body.is-touch .touch-controls .fps-btn.touch-btn--toggle.is-active {
+  opacity: 1;
+  color: var(--teal);
+  border: 2px solid var(--teal);
+  background: radial-gradient(circle, rgba(99, 227, 209, 0.18) 0 58%, rgba(21, 27, 32, 0.78) 100%);
+  box-shadow: none;
+}
+
+/* 「使う」: 射撃ボタンの位置・一番大きい。橙の輪と照準の角括弧 */
+body.is-touch .touch-controls .fps-btn--use {
+  --d: 88px;
+  color: var(--ink);
+  border: 2px solid var(--amber);
+  background: radial-gradient(circle, rgba(240, 138, 44, 0.32) 0 55%, rgba(21, 27, 32, 0.78) 100%);
+  font-size: 11px;
+}
+body.is-touch .touch-controls .fps-btn--use::after {
+  content: '';
+  position: absolute;
+  inset: -11px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 25deg, rgba(240, 138, 44, 0.85) 0 40deg, transparent 40deg 90deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+  pointer-events: none;
+}
+body.is-touch .touch-controls .fps-btn--use .icon {
+  width: 30px;
+  height: 30px;
+}
+body.is-touch .touch-controls .fps-btn--use.is-pressed {
+  color: var(--amber-ink);
+  background: var(--amber);
+  border-color: var(--amber);
+  filter: none;
+}
+
+/* ---------- 既定の配置（タブレットなど広い画面） ---------- */
+.touch-controls .fps-btn--use { right: calc(32px + var(--safe-right)); bottom: calc(40px + var(--safe-bottom)); }
+.touch-controls .fps-btn--slide { --d: 58px; right: calc(140px + var(--safe-right)); bottom: calc(22px + var(--safe-bottom)); }
+.touch-controls .fps-btn--jump { --d: 66px; right: calc(130px + var(--safe-right)); bottom: calc(98px + var(--safe-bottom)); }
+.touch-controls .fps-btn--dash { --d: 54px; right: calc(46px + var(--safe-right)); bottom: calc(148px + var(--safe-bottom)); }
+body.is-touch .touch-controls .fps-btn--slide { --d: 58px; }
+body.is-touch .touch-controls .fps-btn--jump { --d: 66px; }
+body.is-touch .touch-controls .fps-btn--dash { --d: 54px; }
+
+/* 運転中は歩き用を隠す（古い .joystick の指定の置き換え） */
+body.is-driving .touch-controls .fps-stick,
+body.is-driving .touch-controls .fps-zone {
+  display: none;
+}
+
+/* ---------- スマホ横画面 ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch-controls .fps-zone { width: 34vw; height: 74vh; }
+  .touch-controls .fps-stick { --d: 112px; left: calc(46px + var(--safe-left)); bottom: calc(26px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--use { right: calc(26px + var(--safe-right)); bottom: calc(30px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--slide { right: calc(118px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--jump { right: calc(112px + var(--safe-right)); bottom: calc(78px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--dash { right: calc(36px + var(--safe-right)); bottom: calc(124px + var(--safe-bottom)); }
+  body.is-touch .touch-controls .fps-btn--use { --d: 78px; }
+  body.is-touch .touch-controls .fps-btn--slide { --d: 52px; }
+  body.is-touch .touch-controls .fps-btn--jump { --d: 58px; }
+  body.is-touch .touch-controls .fps-btn--dash { --d: 48px; }
+}
+
+/* ---------- スマホ縦画面（下端のホットバーの上にまとめる） ---------- */
+@media (orientation: portrait) and (max-width: 600px) {
+  .touch-controls .fps-zone { width: 55vw; height: 42vh; bottom: calc(86px + var(--safe-bottom)); }
+  .touch-controls .fps-stick { --d: 116px; left: calc(26px + var(--safe-left)); bottom: calc(112px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--use { right: calc(20px + var(--safe-right)); bottom: calc(110px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--slide { right: calc(112px + var(--safe-right)); bottom: calc(96px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--jump { right: calc(104px + var(--safe-right)); bottom: calc(162px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--dash { right: calc(28px + var(--safe-right)); bottom: calc(204px + var(--safe-bottom)); }
+  body.is-touch .touch-controls .fps-btn--use { --d: 80px; }
+  body.is-touch .touch-controls .fps-btn--slide { --d: 52px; }
+  body.is-touch .touch-controls .fps-btn--jump { --d: 58px; }
+  body.is-touch .touch-controls .fps-btn--dash { --d: 48px; }
+
+  /* 建築中: 下のシートの上にスティックを出す（配置の変更より優先） */
+  body:has(.build-palette:not([hidden])) .touch-controls .fps-stick {
+    left: calc(20px + var(--safe-left)) !important;
+    top: auto !important;
+    bottom: calc(46vh + 18px + var(--safe-bottom)) !important;
+    translate: var(--float-x, 0px) var(--float-y, 0px);
+    --d: 100px;
+  }
+  body:has(.build-palette:not([hidden])) .touch-controls .fps-zone {
+    bottom: 46vh;
+    height: 24vh;
+  }
+}
+
+/* ================================================================
+   ボタン配置の編集
+   ================================================================ */
+.fps-editor {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: auto;
+  /* 方眼（位置合わせの目安） */
+  background:
+    linear-gradient(rgba(127, 214, 255, 0.07) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(127, 214, 255, 0.07) 1px, transparent 1px) 0 0 / 24px 24px,
+    rgba(10, 14, 17, 0.45);
+}
+.fps-editor[hidden] {
+  display: none;
+}
+body.is-editing-hud .touch-controls {
+  z-index: 61;
+}
+body.is-editing-hud .touch-controls .fps-zone {
+  pointer-events: none;
+  outline: 1px dashed var(--line-dim);
+  outline-offset: -1px;
+}
+body.is-editing-hud .touch-controls .fps-zone::after {
+  content: '移動ゾーン';
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  font: 10px/1 var(--font-body);
+  color: var(--ink-faint);
+}
+body.is-editing-hud .touch-controls .fps-ctl {
+  opacity: max(var(--fps-alpha, 0.85), 0.5);
+  outline: 1px dashed rgba(227, 230, 232, 0.5);
+  outline-offset: 6px;
+  cursor: move;
+}
+body.is-editing-hud .touch-controls .fps-ctl.is-selected {
+  outline: 2px solid var(--teal);
+  outline-offset: 12px;
+  box-shadow: 0 0 0 4px rgba(21, 27, 32, 0.85), 0 0 0 6px var(--teal);
+}
+
+.fps-editor__bar {
+  position: absolute;
+  left: 50%;
+  top: calc(8px + var(--safe-top));
+  translate: -50% 0;
+  width: min(560px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  color: var(--ink);
+  background: var(--plate);
+  border: 1px solid var(--plate-edge);
+  border-top: 2px solid var(--line);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+  z-index: 62;
+  pointer-events: auto;
+}
+.fps-editor__bar[hidden] {
+  display: none;
+}
+.fps-editor__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.fps-editor__eyebrow {
+  font: 11px/1 var(--font-mono);
+  letter-spacing: 0.14em;
+  color: var(--line);
+}
+.fps-editor__title {
+  font-weight: 700;
+  font-size: 14px;
+}
+.fps-editor__hint {
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+.fps-editor__sliders {
+  display: grid;
+  gap: 4px;
+}
+.fps-editor__row {
+  display: grid;
+  grid-template-columns: auto auto 1fr 3.2em;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.fps-editor__row:last-child {
+  grid-template-columns: auto 1fr 3.2em;
+}
+.fps-editor__selected {
+  color: var(--amber);
+  font-size: 12px;
+}
+.fps-editor__name {
+  color: var(--ink-dim);
+}
+.fps-editor__value {
+  font: 12px/1 var(--font-mono);
+  text-align: right;
+}
+.fps-editor__row input[type='range'] {
+  width: 100%;
+  accent-color: var(--amber);
+}
+.fps-editor__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.fps-editor__buttons .btn {
+  padding: 6px 12px;
+  min-height: 0;
+  font-size: 12px;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .fps-editor__bar {
+    gap: 4px;
+    padding: 6px 10px 8px;
+  }
+  .fps-editor__sliders {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 14px;
+  }
+  .fps-editor__row,
+  .fps-editor__row:last-child {
+    grid-template-columns: auto 1fr 3em;
+  }
+  .fps-editor__row:first-child .fps-editor__name {
+    display: none;
+  }
+}
+
+/* 操作説明の「ボタン配置を編集」 */
+.help-layout-button {
+  justify-self: start;
+  margin: 4px 0 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fps-stick__knob,
+  .touch-controls .fps-ctl {
+    transition: none;
+  }
+}
+
+/* 2026-11-30 修正: スマホ横画面で建築メニューのタブが高さ0に潰れて見えなかった。
+   タブの列は横スクロール（overflow-x: auto）のため、グリッドの中で最小の高さが0になり、
+   項目が多くて縦にあふれると真っ先に縮んでいた。行の高さを中身どおりに固定し、タブは上に貼り付ける */
+.build-palette {
+  grid-auto-rows: max-content;
+}
+.build-palette .palette-tabs {
+  flex-shrink: 0;
+  min-height: max-content;
+  overflow-y: hidden;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .build-palette .palette-tabs {
+    position: sticky;
+    top: -6px;
+    z-index: 2;
+    margin: -6px -6px 0;
+    padding: 6px 6px 4px;
+    background: var(--plate-solid);
+    border-bottom: 1px solid var(--plate-edge);
+    scrollbar-width: none;
+    /* 右端を薄くして、横にまだタブがあることを見せる */
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
+  .build-palette .palette-tabs::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* 建築中: 左の移動ゾーン（浮動スティック）を止める。スティック本体だけで視点を動かし、
+   それ以外の画面はどこでもタップ・なぞりで設置先を決められるようにする（2026-12-02 ユーザー指定） */
+body:has(.build-palette:not([hidden])) .touch-controls .fps-zone {
+  pointer-events: none;
+}
+
+/* ---------- 調べる対象（↓）の切替ボタン（2026-12-03）。探索中は常に出す ---------- */
+.touch-controls .fps-btn--target { right: calc(124px + var(--safe-right)); bottom: calc(176px + var(--safe-bottom)); }
+body.is-touch .touch-controls .fps-btn--target { --d: 48px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch-controls .fps-btn--target { right: calc(108px + var(--safe-right)); bottom: calc(146px + var(--safe-bottom)); }
+  body.is-touch .touch-controls .fps-btn--target { --d: 44px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .touch-controls .fps-btn--target { right: calc(100px + var(--safe-right)); bottom: calc(232px + var(--safe-bottom)); }
+  body.is-touch .touch-controls .fps-btn--target { --d: 44px; }
+}
+
+/* ---------- リロードボタン（2026-12-03）。弾倉のある銃を持っている間だけ。切替ボタンの左 ---------- */
+.touch-controls .fps-btn--reload { right: calc(180px + var(--safe-right)); bottom: calc(176px + var(--safe-bottom)); }
+body.is-touch .touch-controls .fps-btn--reload { --d: 48px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch-controls .fps-btn--reload { right: calc(160px + var(--safe-right)); bottom: calc(146px + var(--safe-bottom)); }
+  body.is-touch .touch-controls .fps-btn--reload { --d: 44px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .touch-controls .fps-btn--reload { right: calc(152px + var(--safe-right)); bottom: calc(232px + var(--safe-bottom)); }
+  body.is-touch .touch-controls .fps-btn--reload { --d: 44px; }
+}

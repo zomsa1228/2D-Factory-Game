@@ -1,0 +1,554 @@
+/**
+ * itemModels.js
+ * アイテムごとのローポリ3Dモデル。
+ *
+ * - ベルト上のアイテム（BeltItemRenderer）と、UIのアイコン（itemIcons.js で一度だけ描いて画像にする）の両方がこれを使う。
+ * - 1アイテム = 部品を頂点カラーで塗って1メッシュに結合（modelKit と同じ作り方）。ベルトでは種類ごとに thin instance で大量に描く。
+ * - 座標: 底面 y=0、中心 x=z=0、長い向きは +Z（＝ベルトの進む向き）。横幅はおおむね 0.28 以内（ベルト幅に収まる）。
+ * - 未定義のアイテムは、アイテムの色の木箱で表示する（Mod で追加したアイテムなど）。
+ */
+import { ModelKit, paint } from './modelKit.js';
+
+const { MeshBuilder, Mesh, VertexData, VertexBuffer } = BABYLON;
+
+/* ---------- 色の補助 ---------- */
+function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v) => Math.max(0, Math.min(255, Math.round(v * k))).toString(16).padStart(2, '0');
+  return `#${c((n >> 16) & 255)}${c((n >> 8) & 255)}${c(n & 255)}`;
+}
+
+const STEEL = '#b7c0c9';
+const DARK = '#2a2f35';
+const GUNMETAL = '#4a525b';
+const COPPER = '#c8743a';
+const BRASS = '#d6b04a';
+const CYAN = '#7fd6ff';
+const ORANGE = '#f08a2c';
+
+/* ---------- ItemKit: ModelKit に小物用の形を足したもの ---------- */
+class ItemKit extends ModelKit {
+  /**
+   * 多角形を押し出した柱。outline は [x, z] の配列。top で上面を縮める（インゴットの台形など）
+   */
+  prism(hex, outline, height, x = 0, y = 0, z = 0, options = {}) {
+    const top = options.top ?? 1;
+    const positions = [];
+    const tri = (a, b, c) => positions.push(...a, ...b, ...c);
+    const n = outline.length;
+    const cx = outline.reduce((s, p) => s + p[0], 0) / n;
+    const cz = outline.reduce((s, p) => s + p[1], 0) / n;
+    const up = ([px, pz]) => [cx + (px - cx) * top, height, cz + (pz - cz) * (options.topZ ?? top)];
+    for (let i = 0; i < n; i += 1) {
+      const a = outline[i];
+      const b = outline[(i + 1) % n];
+      const a0 = [a[0], 0, a[1]];
+      const b0 = [b[0], 0, b[1]];
+      const a1 = up(a);
+      const b1 = up(b);
+      tri(a0, b1, b0);
+      tri(a0, a1, b1);
+      tri([cx, height, cz], b1, a1);
+      tri([cx, 0, cz], a0, b0);
+    }
+    this.pushCustom(hex, positions, x, y, z, options);
+  }
+
+  /** 角を面取りした長方形の板・箱（八角形の押し出し） */
+  slab(hex, width, height, depth, chamfer, x = 0, y = 0, z = 0, options = {}) {
+    const w = width / 2;
+    const d = depth / 2;
+    const c = Math.min(chamfer, w * 0.9, d * 0.9);
+    const outline = [[-w + c, -d], [w - c, -d], [w, -d + c], [w, d - c], [w - c, d], [-w + c, d], [-w, d - c], [-w, -d + c]];
+    this.prism(hex, outline, height, x, y, z, options);
+  }
+
+  /** 平らな台形の柱（インゴット） */
+  taper(hex, width, height, depth, top, x = 0, y = 0, z = 0, options = {}) {
+    const w = width / 2;
+    const d = depth / 2;
+    this.prism(hex, [[-w, -d], [w, -d], [w, d], [-w, d]], height, x, y, z, { ...options, top, topZ: options.topZ ?? (1 - (1 - top) * 0.5) });
+  }
+
+  pushCustom(hex, positions, x, y, z, options) {
+    let indices = [];
+    for (let i = 0; i < positions.length / 3; i += 1) indices.push(i);
+    let normals = [];
+    VertexData.ComputeNormals(positions, indices, normals);
+    // 3つ目の三角形（上面）の法線が下向きなら、全体の巻き方向を反転
+    if (normals[(2 * 3) * 3 + 1] < 0) {
+      indices = [];
+      for (let i = 0; i < positions.length / 3; i += 3) indices.push(i, i + 2, i + 1);
+      normals = [];
+      VertexData.ComputeNormals(positions, indices, normals);
+    }
+    const data = new VertexData();
+    data.positions = positions;
+    data.indices = indices;
+    data.normals = normals;
+    data.uvs = new Array((positions.length / 3) * 2).fill(0);
+    const mesh = new Mesh(`${this.name}_prism`, this.scene);
+    data.applyToMesh(mesh);
+    paint(mesh, hex, options.shade);
+    this.applyTransform(mesh, x, y, z, options);
+    this.parts.push(mesh);
+    return mesh;
+  }
+
+  /** ごつごつした石（頂点を位置から決まる乱数で押し出す。同じ位置の頂点は同じだけ動くので割れない） */
+  rock(hex, radius, x, y, z, seed = 1, options = {}) {
+    const mesh = MeshBuilder.CreateIcoSphere(`${this.name}_rock`, { radius, subdivisions: options.subdivisions ?? 1, flat: true }, this.scene);
+    const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
+    const rough = options.rough ?? 0.35;
+    for (let i = 0; i < positions.length; i += 3) {
+      const h = hash3(positions[i], positions[i + 1], positions[i + 2], seed);
+      const k = 1 + (h - 0.5) * rough * 2;
+      positions[i] *= k;
+      positions[i + 1] *= k;
+      positions[i + 2] *= k;
+    }
+    mesh.setVerticesData(VertexBuffer.PositionKind, positions);
+    const indices = mesh.getIndices();
+    const normals = [];
+    VertexData.ComputeNormals(positions, indices, normals);
+    mesh.setVerticesData(VertexBuffer.NormalKind, normals);
+    paint(mesh, hex, options.shade);
+    this.applyTransform(mesh, x, y, z, options);
+    this.parts.push(mesh);
+    return mesh;
+  }
+
+  /** 輪（ケーブルの巻き）。水平に寝かせる。y は中心の高さ */
+  ring(hex, diameter, thickness, x, y, z, options = {}) {
+    const mesh = MeshBuilder.CreateTorus(`${this.name}_ring`, { diameter, thickness, tessellation: options.tessellation ?? 12 }, this.scene);
+    mesh.convertToFlatShadedMesh();
+    paint(mesh, hex, options.shade);
+    this.applyTransform(mesh, x, y, z, options);
+    this.parts.push(mesh);
+    return mesh;
+  }
+}
+
+function hash3(x, y, z, seed) {
+  const s = Math.sin(Math.round(x * 1000) * 12.9898 + Math.round(y * 1000) * 78.233 + Math.round(z * 1000) * 37.719 + seed * 4.1414) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+/* ---------- 形の部品 ---------- */
+
+/** 鉱石・塊の山（3〜4個の石） */
+function orePile(k, main, accent, seed, options = {}) {
+  const r = options.size ?? 1;
+  const sub = options.subdivisions ?? 1;
+  const rough = options.rough ?? 0.35;
+  k.rock(main, 0.078 * r, -0.04, 0.062 * r, 0.025, seed, { subdivisions: sub, rough, sy: 0.82 });
+  k.rock(shade(main, 0.86), 0.066 * r, 0.055, 0.05 * r, -0.03, seed + 1, { subdivisions: sub, rough, sy: 0.8 });
+  k.rock(shade(main, 1.1), 0.054 * r, 0.02, 0.042 * r, 0.085, seed + 2, { subdivisions: sub, rough, sy: 0.85 });
+  if (accent) k.rock(accent, 0.036 * r, -0.07, 0.03 * r, -0.07, seed + 3, { subdivisions: sub, rough });
+}
+
+/** 液体を入れる角形の容器（空き容器・パック・燃料缶） */
+function canister(k, body, band, cap) {
+  k.slab(body, 0.15, 0.17, 0.19, 0.03, 0, 0, 0);
+  if (band) {
+    k.slab(band, 0.156, 0.05, 0.196, 0.03, 0, 0.06, 0);
+  }
+  // 側面の X 字のへこみ（Satisfactory の缶の意匠）
+  k.box(shade(body, 0.78), 0.012, 0.15, 0.02, 0.076, 0.012, 0, { rx: 0.62 });
+  k.box(shade(body, 0.78), 0.012, 0.15, 0.02, 0.076, 0.012, 0, { rx: -0.62 });
+  k.box(shade(body, 0.78), 0.012, 0.15, 0.02, -0.076, 0.012, 0, { rx: 0.62 });
+  k.box(shade(body, 0.78), 0.012, 0.15, 0.02, -0.076, 0.012, 0, { rx: -0.62 });
+  // 持ち手と口
+  k.box(DARK, 0.03, 0.025, 0.11, 0, 0.17, 0.02);
+  k.box(DARK, 0.03, 0.035, 0.02, 0, 0.17, -0.035);
+  k.box(DARK, 0.03, 0.035, 0.02, 0, 0.17, 0.075);
+  k.cylinder(cap ?? GUNMETAL, 0.035, 0.045, 0.04, 0, 0.165, -0.065, { tessellation: 8 });
+}
+
+/** しずく（液体アイコン） */
+function droplet(k, color) {
+  k.blob(color, 0.085, 0, 0.085, 0, { subdivisions: 2, sy: 0.92 });
+  k.cylinder(color, 0.1, 0.11, 0, 0, 0.115, 0, { tessellation: 10 });
+  k.blob(shade(color, 1.6), 0.02, -0.035, 0.12, -0.05, { subdivisions: 1 });
+  k.cylinder(shade(color, 0.6), 0.008, 0.2, 0.2, 0, 0, 0, { tessellation: 12 });
+}
+
+function ingot(k, color) {
+  k.taper(color, 0.15, 0.075, 0.25, 0.72, 0, 0, 0);
+  k.box(shade(color, 0.8), 0.05, 0.004, 0.12, 0, 0.075, 0);
+}
+
+/* ---------- アイテムごとのモデル ---------- */
+const BUILDERS = {
+  iron_ore: (k, c) => orePile(k, c, '#4f5358', 11),
+  copper_ore: (k, c) => orePile(k, c, '#9a6440', 21),
+  coal: (k, c) => orePile(k, c, '#4b4c55', 31, { rough: 0.42 }),
+  limestone: (k, c) => {
+    k.rock(c, 0.085, -0.035, 0.05, 0.02, 41, { subdivisions: 0, rough: 0.18, sy: 0.62 });
+    k.rock(shade(c, 0.88), 0.07, 0.06, 0.04, -0.035, 42, { subdivisions: 0, rough: 0.18, sy: 0.6 });
+    k.rock(shade(c, 0.95), 0.058, 0.02, 0.035, 0.09, 43, { subdivisions: 0, rough: 0.18, sy: 0.65 });
+  },
+  sulfur: (k, c) => {
+    k.rock(shade(c, 0.8), 0.07, 0, 0.035, 0, 51, { subdivisions: 1, rough: 0.25, sy: 0.55 });
+    const crystals = [[0, 0, 0, 0.16, 0], [0.05, 0, 0.03, 0.12, 0.45], [-0.05, 0, -0.02, 0.11, -0.5], [0.01, 0, -0.06, 0.1, 0.6], [-0.03, 0, 0.065, 0.09, -0.4]];
+    for (const [x, , z, h, tilt] of crystals) k.cylinder(c, h, 0.045, 0, x, 0.02, z, { tessellation: 5, rz: tilt * 0.6, rx: tilt * 0.4 });
+  },
+  bauxite: (k, c) => orePile(k, c, '#8e4430', 61, { rough: 0.3 }),
+  wood: (k, c) => {
+    for (const [x, y] of [[-0.05, 0.045], [0.05, 0.045], [0, 0.125]]) {
+      k.pipe(c, 0.26, 0.09, x, y, 0, 'z', { tessellation: 7 });
+      k.pipe('#d2aa72', 0.264, 0.066, x, y, 0, 'z', { tessellation: 7 });
+    }
+  },
+  iron_ingot: (k, c) => ingot(k, c),
+  copper_ingot: (k, c) => ingot(k, c),
+  steel_ingot: (k, c) => ingot(k, c),
+  aluminum_ingot: (k, c) => ingot(k, c),
+  iron_plate: (k, c) => {
+    k.slab(shade(c, 0.85), 0.24, 0.025, 0.24, 0.035, 0, 0, 0, { ry: 0.12 });
+    k.slab(c, 0.24, 0.025, 0.24, 0.035, 0, 0.025, 0);
+    k.box(shade(c, 0.7), 0.2, 0.003, 0.012, 0, 0.05, -0.05);
+    k.box(shade(c, 0.7), 0.2, 0.003, 0.012, 0, 0.05, 0.05);
+  },
+  copper_sheet: (k, c) => {
+    k.slab(c, 0.22, 0.016, 0.24, 0.02, 0, 0, 0);
+    k.pipe(shade(c, 1.12), 0.22, 0.04, 0, 0.022, 0.115, 'x', { tessellation: 8 });
+    k.box(shade(c, 0.8), 0.16, 0.003, 0.01, 0, 0.016, -0.04);
+  },
+  reinforced_iron_plate: (k, c) => {
+    k.slab(c, 0.25, 0.03, 0.25, 0.04, 0, 0, 0);
+    k.box(GUNMETAL, 0.045, 0.022, 0.31, 0, 0.03, 0, { ry: Math.PI / 4 });
+    k.box(GUNMETAL, 0.045, 0.022, 0.31, 0, 0.03, 0, { ry: -Math.PI / 4 });
+    for (const [x, z] of [[-0.09, -0.09], [0.09, -0.09], [-0.09, 0.09], [0.09, 0.09], [0, 0]]) {
+      k.cylinder('#d3d7db', 0.016, 0.03, 0.03, x, 0.05, z, { tessellation: 6 });
+    }
+  },
+  modular_frame: (k, c) => {
+    const s = 0.26;
+    const t = 0.045;
+    const h = 0.06;
+    k.box(c, s, h, t, 0, 0, -s / 2 + t / 2);
+    k.box(c, s, h, t, 0, 0, s / 2 - t / 2);
+    k.box(shade(c, 0.9), t, h, s - t * 2, -s / 2 + t / 2, 0, 0);
+    k.box(shade(c, 0.9), t, h, s - t * 2, s / 2 - t / 2, 0, 0);
+    k.box(GUNMETAL, 0.025, h * 0.7, s * 1.2, 0, 0, 0, { ry: Math.PI / 4 });
+    k.box(GUNMETAL, 0.025, h * 0.7, s * 1.2, 0, 0, 0, { ry: -Math.PI / 4 });
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.box(ORANGE, 0.05, 0.012, 0.05, x * (s / 2 - 0.025), h, z * (s / 2 - 0.025));
+  },
+  iron_rod: (k, c) => {
+    for (const [x, y] of [[-0.024, 0.018], [0.024, 0.018], [0, 0.056]]) {
+      k.pipe(c, 0.28, 0.038, x, y, 0, 'z', { tessellation: 6 });
+    }
+  },
+  screw: (k, c) => {
+    for (const [x, z, ry] of [[-0.05, -0.04, 0], [0.055, -0.02, 0.4], [0, 0.065, 0.9]]) {
+      k.cylinder(shade(c, 0.85), 0.075, 0.026, 0.02, x, 0, z, { tessellation: 6, ry });
+      for (let i = 0; i < 3; i += 1) k.cylinder(shade(c, 0.7), 0.008, 0.032, 0.032, x, 0.012 + i * 0.022, z, { tessellation: 6, ry });
+      k.cylinder(c, 0.026, 0.066, 0.066, x, 0.075, z, { tessellation: 6, ry });
+      k.box(DARK, 0.04, 0.004, 0.008, x, 0.101, z, { ry });
+    }
+  },
+  steel_pipe: (k, c) => {
+    k.pipe(c, 0.28, 0.105, 0, 0.0525, 0, 'z', { tessellation: 8 });
+    k.pipe('#17191c', 0.282, 0.07, 0, 0.0525, 0, 'z', { tessellation: 8 });
+    k.pipe(shade(c, 1.25), 0.025, 0.113, 0, 0.0525, -0.1, 'z', { tessellation: 8 });
+    k.pipe(shade(c, 1.25), 0.025, 0.113, 0, 0.0525, 0.1, 'z', { tessellation: 8 });
+  },
+  steel_beam: (k, c) => {
+    k.box(c, 0.13, 0.02, 0.28, 0, 0, 0);
+    k.box(shade(c, 0.85), 0.026, 0.08, 0.28, 0, 0.02, 0);
+    k.box(c, 0.13, 0.02, 0.28, 0, 0.1, 0);
+    k.box('#e2a23b', 0.132, 0.004, 0.04, 0, 0.12, 0.09);
+  },
+  motor: (k, c) => {
+    k.box(GUNMETAL, 0.17, 0.03, 0.2, 0, 0, 0);
+    k.pipe(c, 0.17, 0.135, 0, 0.1, 0, 'z', { tessellation: 10 });
+    for (const z of [-0.05, 0, 0.05]) k.pipe(shade(c, 0.75), 0.014, 0.148, 0, 0.1, z, 'z', { tessellation: 10 });
+    k.pipe(DARK, 0.2, 0.1, 0, 0.1, 0, 'z', { tessellation: 10 });
+    k.pipe('#d3d7db', 0.29, 0.026, 0, 0.1, 0, 'z', { tessellation: 6 });
+    k.box(DARK, 0.06, 0.03, 0.06, 0, 0.165, -0.02);
+  },
+  rotor: (k, c) => {
+    k.pipe('#d3d7db', 0.29, 0.03, 0, 0.06, 0, 'z', { tessellation: 6 });
+    k.pipe(c, 0.17, 0.1, 0, 0.06, 0, 'z', { tessellation: 8 });
+    for (const z of [-0.06, -0.02, 0.02, 0.06]) k.pipe(COPPER, 0.022, 0.112, 0, 0.06, z, 'z', { tessellation: 8 });
+    k.pipe(GUNMETAL, 0.02, 0.08, 0, 0.06, 0.1, 'z', { tessellation: 8 });
+  },
+  stator: (k, c) => {
+    k.pipe(c, 0.13, 0.18, 0, 0.09, 0, 'z', { tessellation: 10 });
+    k.pipe(COPPER, 0.142, 0.13, 0, 0.09, 0, 'z', { tessellation: 10 });
+    k.pipe('#141618', 0.15, 0.075, 0, 0.09, 0, 'z', { tessellation: 10 });
+    k.box(GUNMETAL, 0.12, 0.02, 0.1, 0, 0, 0);
+  },
+  battery: (k, c) => {
+    k.slab(c, 0.14, 0.12, 0.22, 0.025, 0, 0, 0);
+    k.slab(DARK, 0.146, 0.03, 0.226, 0.025, 0, 0.09, 0);
+    k.box('#e2a23b', 0.147, 0.02, 0.06, 0, 0.04, 0);
+    k.cylinder('#d24a3c', 0.03, 0.03, 0.03, 0, 0.12, -0.06, { tessellation: 8 });
+    k.cylinder('#202226', 0.03, 0.03, 0.03, 0, 0.12, 0.06, { tessellation: 8 });
+  },
+  heat_sink: (k, c) => {
+    k.box(shade(c, 0.85), 0.21, 0.025, 0.24, 0, 0, 0);
+    for (let i = 0; i < 6; i += 1) k.box(c, 0.014, 0.08, 0.24, -0.09 + i * 0.036, 0.025, 0);
+  },
+  cable: (k, c) => {
+    k.ring(c, 0.19, 0.045, 0, 0.022, 0);
+    k.ring(shade(c, 1.2), 0.17, 0.045, 0, 0.06, 0);
+    k.box(COPPER, 0.02, 0.02, 0.05, 0.08, 0.05, -0.09, { ry: 0.5 });
+  },
+  wire: (k, c) => {
+    k.cylinder(GUNMETAL, 0.014, 0.17, 0.17, 0, 0, 0, { tessellation: 10 });
+    k.cylinder(c, 0.09, 0.13, 0.13, 0, 0.014, 0, { tessellation: 10 });
+    for (const y of [0.03, 0.06, 0.09]) k.cylinder(shade(c, 0.82), 0.006, 0.133, 0.133, 0, y, 0, { tessellation: 10 });
+    k.cylinder(GUNMETAL, 0.014, 0.17, 0.17, 0, 0.104, 0, { tessellation: 10 });
+    k.cylinder('#1a1c1f', 0.122, 0.04, 0.04, 0, 0, 0, { tessellation: 8 });
+  },
+  circuit_board: (k, c) => {
+    k.slab(c, 0.22, 0.016, 0.26, 0.02, 0, 0, 0);
+    k.box('#16181b', 0.07, 0.016, 0.07, -0.04, 0.016, -0.04);
+    k.box('#16181b', 0.05, 0.014, 0.08, 0.055, 0.016, 0.05);
+    k.box('#16181b', 0.04, 0.012, 0.04, -0.05, 0.016, 0.07);
+    for (const z of [-0.1, -0.08, 0.0, 0.02, 0.1]) k.box(BRASS, 0.16, 0.003, 0.006, 0, 0.016, z);
+    k.cylinder('#3d6fb0', 0.035, 0.022, 0.022, 0.07, 0.016, -0.06, { tessellation: 8 });
+    k.cylinder('#3d6fb0', 0.035, 0.022, 0.022, 0.07, 0.016, -0.025, { tessellation: 8 });
+  },
+  computer: (k, c) => {
+    k.slab(c, 0.17, 0.15, 0.21, 0.025, 0, 0, 0);
+    k.box('#0e1418', 0.12, 0.075, 0.01, 0, 0.055, -0.105);
+    k.box(CYAN, 0.1, 0.055, 0.01, 0, 0.065, -0.108);
+    k.box(GUNMETAL, 0.176, 0.02, 0.216, 0, 0.15, 0);
+    for (let i = 0; i < 3; i += 1) k.box('#20262c', 0.01, 0.004, 0.14, -0.04 + i * 0.04, 0.17, 0.01);
+    k.box(ORANGE, 0.02, 0.012, 0.004, 0.06, 0.025, -0.106);
+  },
+  plastic: (k, c) => {
+    k.slab(shade(c, 0.85), 0.21, 0.025, 0.23, 0.03, 0, 0, 0, { ry: -0.1 });
+    k.slab(c, 0.21, 0.025, 0.23, 0.03, 0, 0.026, 0, { ry: 0.06 });
+    k.slab(shade(c, 1.12), 0.21, 0.025, 0.23, 0.03, 0, 0.052, 0);
+  },
+  rubber: (k, c) => {
+    k.slab(c, 0.2, 0.06, 0.22, 0.05, 0, 0, 0);
+    k.slab(shade(c, 1.35), 0.2, 0.06, 0.22, 0.05, 0, 0.062, 0, { ry: 0.15, top: 0.92 });
+    k.box(shade(c, 0.6), 0.14, 0.004, 0.012, 0, 0.122, 0, { ry: 0.15 });
+  },
+  synthetic_resin: (k, c) => {
+    k.blob(c, 0.085, -0.03, 0.05, 0.01, { subdivisions: 2, sy: 0.6 });
+    k.blob(shade(c, 1.1), 0.06, 0.06, 0.035, -0.04, { subdivisions: 2, sy: 0.6 });
+    k.blob(shade(c, 0.9), 0.05, 0.035, 0.03, 0.08, { subdivisions: 2, sy: 0.6 });
+  },
+  petroleum_coke: (k, c) => {
+    const spots = [[-0.05, -0.04], [0.04, -0.06], [0.07, 0.03], [-0.02, 0.05], [0.0, -0.005], [-0.07, 0.04], [0.03, 0.09]];
+    spots.forEach(([x, z], i) => k.rock(shade(c, 0.85 + (i % 3) * 0.12), 0.04 + (i % 2) * 0.01, x, 0.03, z, 70 + i, { subdivisions: 0, rough: 0.3 }));
+    k.rock(shade(c, 1.15), 0.045, 0.0, 0.07, 0.0, 79, { subdivisions: 0, rough: 0.3 });
+  },
+  empty_canister: (k, c) => canister(k, c, null, GUNMETAL),
+  packaged_water: (k, c) => canister(k, '#9aa3ab', c, '#3a7fc0'),
+  packaged_oil: (k, c) => canister(k, '#9aa3ab', c, DARK),
+  packaged_heavy_oil: (k, c) => canister(k, '#9aa3ab', c, '#4b2f4d'),
+  fuel: (k, c) => canister(k, c, DARK, DARK),
+  turbo_fuel: (k, c) => canister(k, c, DARK, '#e2a23b'),
+  rocket_fuel: (k, c) => canister(k, c, '#f2f2f2', DARK),
+  water: (k, c) => droplet(k, c),
+  crude_oil: (k, c) => droplet(k, '#2b2622'),
+  heavy_oil_residue: (k, c) => droplet(k, c),
+  dagger: (k, c) => {
+    // 刃は水平（上から見て斜めに写す）。柄は革巻き
+    k.prism(c, [[-0.026, 0], [0.026, 0], [0.018, 0.14], [0, 0.185], [-0.018, 0.14]], 0.012, 0, 0.006, -0.03);
+    k.prism(shade(c, 1.25), [[-0.006, 0.01], [0.006, 0.01], [0.004, 0.12], [-0.004, 0.12]], 0.014, 0, 0.006, -0.03);
+    k.box(GUNMETAL, 0.09, 0.022, 0.022, 0, 0, -0.04);
+    k.box(BRASS, 0.016, 0.026, 0.026, -0.045, -0.002, -0.04);
+    k.box(BRASS, 0.016, 0.026, 0.026, 0.045, -0.002, -0.04);
+    k.box('#5b3a24', 0.026, 0.024, 0.08, 0, -0.001, -0.09);
+    for (const z of [-0.07, -0.09, -0.11]) k.box('#3a2416', 0.03, 0.028, 0.006, 0, -0.003, z);
+    k.slab(GUNMETAL, 0.036, 0.03, 0.03, 0.008, 0, -0.004, -0.14);
+  },
+  sword: (k, c) => {
+    k.prism(c, [[-0.028, 0], [0.028, 0], [0.024, 0.24], [0, 0.29], [-0.024, 0.24]], 0.012, 0, 0.006, -0.08);
+    k.prism(shade(c, 0.72), [[-0.006, 0.01], [0.006, 0.01], [0.006, 0.22], [-0.006, 0.22]], 0.014, 0, 0.006, -0.08);
+    k.box(GUNMETAL, 0.13, 0.024, 0.026, 0, 0, -0.09);
+    k.box(ORANGE, 0.02, 0.028, 0.03, -0.065, -0.002, -0.09);
+    k.box(ORANGE, 0.02, 0.028, 0.03, 0.065, -0.002, -0.09);
+    k.box('#5b3a24', 0.026, 0.024, 0.09, 0, 0, -0.15);
+    for (const z of [-0.12, -0.14, -0.16, -0.18]) k.box('#3a2416', 0.03, 0.028, 0.006, 0, -0.002, z);
+    k.slab(BRASS, 0.04, 0.032, 0.034, 0.01, 0, -0.004, -0.205);
+  },
+  pistol: (k, c) => {
+    // 鉄筋ガン: 横から見た形で作る（アイコンは真横から撮る）
+    k.box('#3a2a20', 0.05, 0.1, 0.055, 0, 0, -0.07, { rx: -0.3 });
+    k.box(DARK, 0.052, 0.012, 0.05, 0, 0.03, -0.075, { rx: -0.3 });
+    k.box(DARK, 0.012, 0.012, 0.06, 0, 0.065, -0.02);
+    k.slab(c, 0.064, 0.075, 0.2, 0.012, 0, 0.08, 0.0);
+    k.box(GUNMETAL, 0.05, 0.022, 0.19, 0, 0.155, 0.0);
+    k.box('#e2a23b', 0.066, 0.018, 0.06, 0, 0.12, -0.05);
+    k.pipe(COPPER, 0.06, 0.07, 0, 0.115, 0.1, 'z', { tessellation: 10 });
+    for (const z of [0.08, 0.1, 0.12]) k.pipe(shade(COPPER, 0.75), 0.008, 0.074, 0, 0.115, z, 'z', { tessellation: 10 });
+    k.pipe(GUNMETAL, 0.14, 0.04, 0, 0.115, 0.2, 'z', { tessellation: 8 });
+    k.pipe(DARK, 0.03, 0.056, 0, 0.115, 0.265, 'z', { tessellation: 8 });
+    k.pipe(ORANGE, 0.07, 0.016, 0, 0.115, 0.3, 'z', { tessellation: 6 });
+    k.box(DARK, 0.03, 0.035, 0.03, 0, 0.155, -0.11);
+    k.box(CYAN, 0.066, 0.01, 0.01, 0, 0.1, 0.06);
+  },
+  rifle: (k, c) => {
+    k.prism('#5b3a24', [[-0.03, 0], [0.03, 0], [0.03, 0.13], [-0.03, 0.13]], 0.07, 0, 0.03, -0.25, { top: 1 });
+    k.box('#5b3a24', 0.05, 0.045, 0.1, 0, 0.05, -0.12, { rx: 0.25 });
+    k.slab(c, 0.06, 0.07, 0.24, 0.012, 0, 0.07, 0.0);
+    k.box(DARK, 0.045, 0.09, 0.045, 0, 0.0, 0.03, { rx: 0.25 });
+    k.box('#3a2a20', 0.045, 0.08, 0.04, 0, 0.0, -0.07, { rx: -0.3 });
+    k.pipe(GUNMETAL, 0.2, 0.03, 0, 0.11, 0.21, 'z', { tessellation: 8 });
+    k.pipe(DARK, 0.06, 0.046, 0, 0.11, 0.15, 'z', { tessellation: 8 });
+    k.pipe(DARK, 0.03, 0.04, 0, 0.11, 0.31, 'z', { tessellation: 8 });
+    k.box(DARK, 0.02, 0.03, 0.02, 0, 0.14, -0.02);
+    k.box(DARK, 0.02, 0.03, 0.02, 0, 0.14, 0.06);
+    k.pipe(GUNMETAL, 0.14, 0.04, 0, 0.18, 0.02, 'z', { tessellation: 8 });
+    k.pipe(CYAN, 0.006, 0.032, 0, 0.18, 0.093, 'z', { tessellation: 8 });
+    k.box('#e2a23b', 0.062, 0.016, 0.05, 0, 0.11, -0.06);
+  },
+  object_scanner: (k, c) => {
+    k.box('#3a2a20', 0.045, 0.1, 0.045, 0, 0, -0.06, { rx: -0.25 });
+    k.slab(GUNMETAL, 0.07, 0.06, 0.18, 0.012, 0, 0.08, -0.02);
+    k.box('#0e1418', 0.056, 0.006, 0.08, 0, 0.14, -0.05);
+    k.box(c, 0.046, 0.006, 0.064, 0, 0.143, -0.05);
+    k.pipe(DARK, 0.05, 0.03, 0, 0.11, 0.09, 'z', { tessellation: 8 });
+    k.cylinder(c, 0.05, 0.05, 0.17, 0, 0.11, 0.1, { tessellation: 12, rx: Math.PI / 2 });
+    k.cylinder('#16303a', 0.012, 0.15, 0.15, 0, 0.11, 0.152, { tessellation: 12, rx: Math.PI / 2 });
+    k.blob(c, 0.016, 0, 0.11, 0.17, { subdivisions: 1 });
+    k.box(ORANGE, 0.072, 0.012, 0.03, 0, 0.1, -0.08);
+  },
+  detonator: (k, c) => {
+    k.slab('#3a3f45', 0.13, 0.09, 0.16, 0.02, 0, 0, 0);
+    k.box('#e2a23b', 0.132, 0.016, 0.162, 0, 0.055, 0);
+    k.box('#23252a', 0.134, 0.016, 0.03, 0, 0.055, -0.03);
+    k.box('#23252a', 0.134, 0.016, 0.03, 0, 0.055, 0.03);
+    k.cylinder(GUNMETAL, 0.012, 0.07, 0.07, -0.02, 0.09, 0.025, { tessellation: 12 });
+    k.cylinder(c, 0.03, 0.055, 0.05, -0.02, 0.1, 0.025, { tessellation: 12 });
+    k.box('#0e1418', 0.05, 0.004, 0.04, 0.03, 0.09, -0.045);
+    k.box('#8fd4a0', 0.04, 0.004, 0.012, 0.03, 0.093, -0.045);
+    k.cylinder(DARK, 0.15, 0.012, 0.008, 0.045, 0.09, 0.05, { tessellation: 6 });
+    k.blob(c, 0.014, 0.045, 0.245, 0.05, { subdivisions: 1 });
+  },
+  chainsaw: (k, c) => {
+    // チェーンソー: 横から見た形（+Z がバーの先）。後ろハンドル（右手）・上ハンドル（左手）・エンジン・バー
+    k.slab(c, 0.09, 0.1, 0.16, 0.018, 0, 0.02, -0.02);
+    k.box(shade(c, 0.7), 0.092, 0.012, 0.162, 0, 0.065, -0.02);
+    k.box('#e2a23b', 0.094, 0.016, 0.03, 0, 0.09, 0.03);
+    k.box('#23252a', 0.096, 0.016, 0.012, 0, 0.09, 0.03);
+    for (const z of [-0.07, -0.05, -0.03]) k.box(DARK, 0.094, 0.05, 0.006, 0, 0.035, z);
+    k.cylinder(DARK, 0.015, 0.03, 0.03, -0.025, 0.12, -0.06, { tessellation: 8 });
+    // 後ろハンドル（輪）と引き金
+    k.box(DARK, 0.03, 0.03, 0.1, 0, 0.11, -0.15);
+    k.box(DARK, 0.03, 0.09, 0.025, 0, 0.03, -0.19);
+    k.box(DARK, 0.03, 0.025, 0.08, 0, 0.02, -0.15);
+    k.box(ORANGE, 0.016, 0.02, 0.02, 0, 0.09, -0.13);
+    // 上ハンドル（左手）: エンジンをまたぐ弓形
+    k.box(DARK, 0.11, 0.022, 0.024, 0, 0.16, 0.02);
+    k.box(DARK, 0.02, 0.06, 0.024, 0.05, 0.11, 0.02);
+    k.box(DARK, 0.02, 0.12, 0.024, -0.05, 0.05, 0.02);
+    // 手を守る板
+    k.box('#23252a', 0.1, 0.09, 0.01, 0, 0.12, 0.075, { rx: -0.25 });
+    // バーと刃（鎖）
+    k.box(DARK, 0.026, 0.064, 0.25, 0, 0.022, 0.19);
+    k.box(STEEL, 0.03, 0.044, 0.235, 0, 0.032, 0.188);
+    k.cylinder(DARK, 0.026, 0.064, 0.064, 0.013, 0.054, 0.315, { tessellation: 10, rz: Math.PI / 2 });
+    k.cylinder(STEEL, 0.03, 0.044, 0.044, 0.015, 0.054, 0.306, { tessellation: 10, rz: Math.PI / 2 });
+    for (let i = 0; i < 9; i += 1) k.box('#3a3f45', 0.032, 0.006, 0.012, 0, 0.051, 0.085 + i * 0.026);
+    k.box(CYAN, 0.094, 0.008, 0.01, 0, 0.05, 0.065);
+  },
+  biomass: (k, c) => {
+    // バイオマス: 木くずと葉を固めた山
+    const bits = [[-0.06, -0.03, 0.3], [0.05, -0.05, -0.5], [0.0, 0.05, 1.1], [-0.04, 0.07, -1.2], [0.07, 0.04, 0.8], [0.02, -0.08, 0.2], [-0.08, 0.02, 1.6]];
+    k.blob(shade(c, 0.8), 0.1, 0, 0.03, 0, { subdivisions: 1, sy: 0.45 });
+    bits.forEach(([x, z, ry], i) => k.box(i % 2 ? shade(c, 1.15) : '#a8834e', 0.08, 0.02, 0.025, x, 0.05 + (i % 3) * 0.015, z, { ry, rz: 0.2 * (i % 2 ? 1 : -1) }));
+    k.blob(shade(c, 1.25), 0.035, 0.02, 0.09, -0.01, { subdivisions: 1, sy: 0.5 });
+  },
+  solid_biofuel: (k, c) => {
+    // 固形バイオ燃料: 押し固めた四角いブロックを2段（側面に圧縮の筋）
+    for (const [x, y, z, ry] of [[-0.055, 0, 0, 0.1], [0.06, 0, 0.01, -0.08], [0, 0.07, 0, 0.5]]) {
+      k.slab(c, 0.11, 0.07, 0.15, 0.015, x, y, z, { ry });
+      k.box(shade(c, 0.7), 0.114, 0.008, 0.154, x, y + 0.03, z, { ry });
+      k.box(shade(c, 1.25), 0.07, 0.004, 0.1, x, y + 0.07, z, { ry });
+    }
+  },
+  tool_hand_tool: (k) => {
+    // 採掘ツール（つるはし）: 平らに置いた形。アイコンは上から斜めに写す
+    k.box('#6b4a2e', 0.03, 0.03, 0.3, 0, 0, -0.03);
+    for (const z of [-0.16, -0.14, -0.12, -0.1]) k.box('#3a2416', 0.036, 0.034, 0.008, 0, -0.002, z);
+    k.box(DARK, 0.032, 0.034, 0.012, 0, -0.002, -0.178);
+    // 頭は円弧に沿って重なる板を並べる（先端ほど細く、少し明るい）
+    const R = 0.2;
+    const steps = 11;
+    for (let i = 0; i < steps; i += 1) {
+      const t = i / (steps - 1) * 2 - 1; // -1..1
+      const angle = t * 0.85;
+      const taper = 1 - Math.abs(t) * 0.6;
+      k.box(shade(STEEL, 1 + Math.abs(t) * 0.12), 0.05, 0.03 * taper + 0.006, 0.045 * taper + 0.01, R * Math.sin(angle), 0.012 * (1 - taper), -0.075 + R * Math.cos(angle), { ry: angle });
+    }
+    k.slab(GUNMETAL, 0.06, 0.044, 0.05, 0.01, 0, -0.007, 0.125);
+    k.box(ORANGE, 0.062, 0.01, 0.02, 0, 0.03, 0.125);
+  },
+  tool_sonar: (k) => {
+    // ソナー: 手持ちの探知機。画面に同心円、上に送受信の皿
+    k.slab(GUNMETAL, 0.16, 0.05, 0.2, 0.03, 0, 0, 0);
+    k.slab('#0e1418', 0.13, 0.008, 0.13, 0.02, 0, 0.05, -0.02);
+    k.ring(CYAN, 0.1, 0.006, 0, 0.06, -0.02, { tessellation: 20 });
+    k.ring(shade(CYAN, 0.75), 0.06, 0.006, 0, 0.06, -0.02, { tessellation: 16 });
+    k.cylinder(CYAN, 0.006, 0.02, 0.02, 0, 0.058, -0.02, { tessellation: 8 });
+    k.box('#63e3d1', 0.05, 0.004, 0.006, 0.022, 0.062, -0.012, { ry: 0.6 });
+    k.box(ORANGE, 0.03, 0.012, 0.03, -0.05, 0.05, 0.075);
+    k.box('#e2a23b', 0.03, 0.012, 0.03, 0.0, 0.05, 0.075);
+    k.cylinder(DARK, 0.05, 0.016, 0.016, 0.05, 0.05, 0.075, { tessellation: 6 });
+    k.cylinder('#d3d7db', 0.02, 0.07, 0.04, 0.05, 0.1, 0.075, { tessellation: 10 });
+    k.box('#3a2a20', 0.06, 0.03, 0.05, 0, -0.0, -0.12);
+  },
+  ration: (k, c) => {
+    k.slab(c, 0.11, 0.05, 0.2, 0.015, 0, 0, 0);
+    k.box(shade(c, 0.7), 0.114, 0.052, 0.05, 0, 0, 0);
+    k.box('#f2f2f2', 0.115, 0.012, 0.03, 0, 0.02, 0);
+    k.box(shade(c, 1.1), 0.1, 0.03, 0.02, 0, 0.01, -0.105);
+    k.box(shade(c, 1.1), 0.1, 0.03, 0.02, 0, 0.01, 0.105);
+  },
+};
+
+/** 定義の無いアイテム用: アイテムの色の箱（角に金具） */
+function fallbackCrate(k, c) {
+  k.slab(c, 0.2, 0.15, 0.2, 0.02, 0, 0, 0);
+  k.box(shade(c, 0.7), 0.206, 0.02, 0.206, 0, 0.065, 0);
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.box(GUNMETAL, 0.03, 0.152, 0.03, x * 0.09, 0, z * 0.09);
+}
+
+/** ホットバーの道具（アイテムではない）のモデル。アイコン用の id は tool_<道具> */
+export const TOOL_MODEL_IDS = ['tool_hand_tool', 'tool_sonar'];
+
+/**
+ * アイコンを撮る向き（既定は斜め上から）。alpha/beta は ArcRotateCamera の角度。
+ * 刃物・つるはしは真上寄りから斜めに、銃・スキャナーは真横から撮ると形が読みやすい。
+ */
+const TOP_DIAGONAL = { alpha: -Math.PI / 2 - Math.PI / 4, beta: 0.45 };
+const SIDE = { alpha: 0.18, beta: 1.32 };
+export const ICON_VIEWS = {
+  dagger: TOP_DIAGONAL,
+  sword: TOP_DIAGONAL,
+  tool_hand_tool: TOP_DIAGONAL,
+  pistol: SIDE,
+  rifle: SIDE,
+  object_scanner: SIDE,
+  chainsaw: SIDE,
+  iron_rod: { alpha: -Math.PI / 2 - 0.9, beta: 0.8 },
+};
+
+/** 3Dモデルのあるアイテムか（Mod の新アイテムは false） */
+export function hasItemModel(itemId) {
+  return itemId in BUILDERS;
+}
+
+/**
+ * アイテムのモデルを作って1メッシュで返す（頂点カラー＋共通マテリアル）
+ * @returns {BABYLON.Mesh}
+ */
+export function buildItemModel(scene, gameData, itemId) {
+  const item = gameData.items.get(itemId);
+  const color = item?.color ?? '#999999';
+  const kit = new ItemKit(scene, `item_${itemId}`);
+  (BUILDERS[itemId] ?? fallbackCrate)(kit, color);
+  const mesh = kit.build(null, { textured: false });
+  mesh.isPickable = false;
+  return mesh;
+}

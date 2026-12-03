@@ -1,0 +1,330 @@
+{
+  "_comment": "システム設定。ここにある数値はすべてプロトタイプ用の仮値（仕様27の未確定事項を含む）。",
+  "simulation": {
+    "ticksPerSecond": 60,
+    "maxTicksPerFrame": 240
+  },
+  "world": {
+    "_comment": "ワールド生成（仮値。仕様27「ワールド生成アルゴリズム」は未確定）。sizes の値は1辺のブロック数。infinite は本来チャンク読み込みで無限に広がる想定だが、プロトタイプでは大きな有限ワールドで代用する。",
+    "seed": 20261125,
+    "size": "giant",
+    "sizeX": 128,
+    "sizeZ": 128,
+    "sizes": {
+      "small": {
+        "name": "小",
+        "side": 64
+      },
+      "medium": {
+        "name": "中",
+        "side": 128
+      },
+      "large": {
+        "name": "大",
+        "side": 192
+      },
+      "infinite": {
+        "name": "無限",
+        "side": 320,
+        "warning": true
+      },
+      "huge": {
+        "name": "巨大",
+        "side": 2048,
+        "chunked": true
+      },
+      "giant": {
+        "name": "Satisfactory級",
+        "side": 5120,
+        "chunked": true
+      }
+    },
+    "chunked": {
+      "_comment": "巨大ワールド（2026-11-30、chunkWorld.js）の生成。数値はすべて仮値。1ブロック=1mとすると giant は約5km四方（Satisfactoryのマップ程度）。高さはブロック（段）。scale はノイズ1山の大きさ（ブロック）",
+      "startFlatRadius": 40,
+      "biomeScale": 0.0015,
+      "continentScale": 900,
+      "plateauHeight": 4,
+      "hillScale": 70,
+      "hillHeight": 8,
+      "mountainRangeScale": 1100,
+      "ridgeScale": 300,
+      "mountainHeight": 30,
+      "maxLevel": 40,
+      "lakeScale": 0.026,
+      "nodeChance": 0.42,
+      "treeDensity": 1,
+      "maxCachedChunks": 400,
+      "slopeScale": 160,
+      "slopeThreshold": 0.47,
+      "_slopeComment": "斜面（1段の段差の下を坂にする）が出る地域の広さと割合。slopeThreshold を上げると斜面が減り段々が増える（1以上で斜面なし）"
+    },
+    "biomeScale": 0.035,
+    "reliefScale": 0.05,
+    "nodesPer1000Cells": 3.2,
+    "fluidNodeShare": 0.25,
+    "minNodeSpacing": 6,
+    "lakeScale": 0.11,
+    "startClearRadius": 7,
+    "treeWood": {
+      "_comment": "木1本から取れる木材（仮値）。取り尽くすと木は消える",
+      "min": 12,
+      "max": 24
+    },
+    "starterNodes": [
+      "iron_ore",
+      "copper_ore",
+      "limestone",
+      "coal"
+    ],
+    "guaranteedNodes": [
+      "water",
+      "crude_oil"
+    ]
+  },
+  "rendering": {
+    "_comment": "仮値（仕様27: 解像度は未確定）。端末の画素密度で描画し、上限をこの倍率に抑える。ドット絵風の低解像度処理は廃止（3Dローポリ方針）。",
+    "maxPixelRatio": 2,
+    "maxPixelRatioMobile": 1.5,
+    "maxBeltItemsDrawn": 6000,
+    "_streamComment": "巨大マップの描画範囲（ブロック、カメラの見ている所から）。Mobile はスマホ用。near=1セル単位の正確な地形、far=4セル単位の遠景、decoration=木・岩・鉱床、groundCover=草花、shadowSize=影の範囲。fog は far の割合から自動",
+    "terrainNearDistance": 150,
+    "terrainNearDistanceMobile": 100,
+    "terrainFarDistance": 620,
+    "terrainFarDistanceMobile": 420,
+    "terrainFarStep": 4,
+    "terrainFarStepMobile": 8,
+    "terrainShadowDistance": 70,
+    "terrainShadowDistanceMobile": 40,
+    "decorationDistance": 130,
+    "decorationDistanceMobile": 90,
+    "groundCoverDistance": 80,
+    "groundCoverDistanceMobile": 50,
+    "shadowSize": 110,
+    "shadowSizeMobile": 80
+  },
+  "camera": {
+    "_projectionComment": "2026-11-30 巨大マップ対応（ユーザー要望: 立体が分かるように・カメラの向きを少し変える）: 透視投影にし、見下ろし角を 38→34°、下限 25→18° に。zoomMax 32→44 で遠くまで見渡せる",
+    "projection": "perspective",
+    "fovDegrees": 40,
+    "maxZ": 900,
+    "pitchDegrees": 34,
+    "rotateSeconds": 0.45,
+    "pitchMin": 18,
+    "pitchMax": 70,
+    "_dragComment": "仮値: 自由回転の感度と見下ろし角の範囲",
+    "dragYawPerPixel": 0.008,
+    "dragPitchPerPixel": 0.15,
+    "_zoomComment": "2026-11-27 ユーザー指定で全体的に引いた（既定 11→17、建築 14→21、最大 22→32）",
+    "zoomDefault": 17,
+    "_zoomMinComment": "2026-12-03 ユーザー指示: 既定の距離より近づけない（キャラを寄りで見せず雰囲気で見せる）→ zoomMin = zoomDefault",
+    "zoomMin": 17,
+    "zoomMax": 44,
+    "buildZoom": 21
+  },
+  "player": {
+    "walkSpeed": 4.5,
+    "dashSpeed": 7.5,
+    "slideStartSpeed": 10.0,
+    "slideFriction": 7.0,
+    "slideMinSpeed": 4.0,
+    "jumpVelocity": 6.5,
+    "gravity": 20.0,
+    "slideJumpCarry": 0.85,
+    "airControl": 0.15,
+    "radius": 0.35,
+    "maxHealth": 100,
+    "interactRange": 3.0,
+    "safeFallHeight": 3.2,
+    "fallDamagePerBlock": 18,
+    "stepHeight": 0.35,
+    "_fallComment": "仮値（仕様8-4: 安全高度・ダメージ計算式は未確定）。落下高さ - safeFallHeight に fallDamagePerBlock を掛けたダメージ"
+  },
+  "manualMining": {
+    "_comment": "手動採掘（2026-11-27 ユーザー指定で変更）。1回押すと必ず1個。拍に合わせて押せたらボーナス = bonusItems + (連続成功-1)/comboPerExtraBonus（最大 maxBonusItems）。押してから swingSeconds は次を受け付けない（連打の上限 = 毎分 60/swingSeconds 個）。ずれたら連続成功数に missComboKeepRatio を掛ける。baseItemsPerMinute・maxRatioOfLowestMiner は旧方式の値（今は使わない）。",
+    "baseItemsPerMinute": 24,
+    "maxRatioOfLowestMiner": 0.8,
+    "comboForMaxSpeed": 8,
+    "missComboKeepRatio": 0.5,
+    "swingSeconds": 0.4,
+    "bonusItems": 1,
+    "comboPerExtraBonus": 5,
+    "maxBonusItems": 3,
+    "range": 3.0,
+    "hitWindowSeconds": 0.25,
+    "tempoMinSeconds": 0.6,
+    "tempoMaxSeconds": 0.9,
+    "beatsPerTempoChange": 8
+  },
+  "handcraft": {
+    "_comment": "作業台の手作り時間 = レシピの handcraftHammers × secondsPerHammer（Satisfactory の Craft Bench と同じ 1ハンマー=0.25秒）。製作ボタンを押している間だけ進む。hotSeconds: 押し続けてボタンが赤く光るまでの秒数（見た目だけ。仮値）。tapSeconds: これより短い押下は連続製作の切り替えとして扱う（仮値）",
+    "secondsPerHammer": 0.25,
+    "hotSeconds": 4,
+    "tapSeconds": 0.3
+  },
+  "power": {
+    "_comment": "仮値。オーバークロック時の消費電力 = 基本電力 × クロック速度^overclockExponent（Satisfactory と同じ）。creativeFreePower: クリエイティブでは電線につながっていない設備も動く（つながっている設備は通常どおり電力判定）。燃料のエネルギー(MJ)は buildings.json の fuels。 wireMaxLength: 電線1本の最大の長さ（ブロック。Satisfactory の電線 100m に合わせた仮値）。",
+    "overclockExponent": 1.321928,
+    "creativeFreePower": true,
+    "wireMaxLength": 100
+  },
+  "inventory": {
+    "playerStackSlots": 27
+  },
+  "save": {
+    "autosaveMinutes": 5,
+    "storageKey": "factory-proto-world"
+  },
+  "conveyor": {
+    "_comment": "仮値。ベルト上のアイテムの最小間隔（ブロック）。流れる速さ = 毎分の搬送量/60 × 間隔（Mk.1 = 0.5ブロック/秒、Mk.5 = 6.5ブロック/秒）。速度段階の数値は Satisfactory（60/120/270/480/780）。",
+    "itemSpacing": 0.5
+  },
+  "build": {
+    "_comment": "仮値。輸送設備を置ける高さの上限、木・岩の上を通せる高さ",
+    "maxLevel": 12,
+    "obstacleHeight": 2,
+    "border": 2,
+    "maxAreaSide": 32
+  },
+  "startInventory": {
+    "_comment": "仮値。新規ワールドの初期持ち物（木材は Hub の発電所（バイオマス発電機と同じ）の燃料、ワイヤーはチュートリアル0-2で電線を引く分）",
+    "items": [
+      {
+        "item": "wood",
+        "amount": 60
+      },
+      {
+        "item": "wire",
+        "amount": 10
+      }
+    ]
+  },
+  "vehicles": {
+    "_note": "車両の性能（仮値）。速さはブロック/秒、加速はブロック/秒²。表示の km/h は 1ブロック=1m として換算。トラックは長さ2ブロック（modelScale は見た目の縮尺）",
+    "truck": {
+      "length": 2.0,
+      "width": 1.15,
+      "accel": 7,
+      "brake": 16,
+      "reverseAccel": 4,
+      "maxSpeedRoad": 16,
+      "maxSpeedOffroad": 8,
+      "maxReverse": 5,
+      "drag": 0.25,
+      "rolling": 1.2,
+      "steerRate": 2.4,
+      "steerFullSpeed": 5,
+      "gripRoad": 8,
+      "gripOffroad": 3.5,
+      "bounce": 0.3,
+      "modelScale": 0.72,
+      "fuelMW": 75,
+      "fuelSlots": 1,
+      "fuels": [
+        {
+          "item": "wood",
+          "energyMJ": 100
+        },
+        {
+          "item": "biomass",
+          "energyMJ": 180
+        },
+        {
+          "item": "solid_biofuel",
+          "energyMJ": 450
+        },
+        {
+          "item": "coal",
+          "energyMJ": 300
+        },
+        {
+          "item": "petroleum_coke",
+          "energyMJ": 180
+        }
+      ]
+    },
+    "auto": {
+      "_note": "トラックの自動運転（仮値）。速さはブロック/秒。停車時間は秒。受け渡しは停車してから transferSeconds 後",
+      "speed": 8,
+      "accel": 4,
+      "brake": 6,
+      "turnRate": 8,
+      "dwellSeconds": 4,
+      "transferSeconds": 1,
+      "maxSearchCells": 20000
+    },
+    "_fuelNote": "トラックの燃料（2026-11-27 ユーザー指定: 燃料が無いと走らない）。消費は Satisfactory のトラックと同じ 75MW（アクセルの踏み込みに比例。自動運転は走行中ずっと）。燃料のエネルギーは発電機と同じ値。トラックターミナルの横に止まると、ターミナルの燃料置き場から自動で給油する"
+  },
+  "timing": {
+    "_note": "計測ゲート（仮値）",
+    "maxRecords": 50,
+    "defaultLaps": 3,
+    "maxCourses": 9
+  },
+  "rail": {
+    "_note": "鉄道（仮値。線路・信号・列車制御・貨車構成は仕様で未確定）",
+    "maxSpeed": 12,
+    "accel": 2.5,
+    "brake": 4,
+    "dwellSeconds": 8,
+    "transferSeconds": 1,
+    "carSpacing": 2.2,
+    "trailCells": 16,
+    "platformReach": 3.2,
+    "maxSearchCells": 20000,
+    "maxWagons": 4,
+    "powerMWRunning": 85,
+    "powerMWIdle": 25,
+    "_powerNote": "列車の電力（2026-11-27 ユーザー指定）: 電力網につないだ貨物駅から、その駅につながる線路全体に電気が届く。電気が無い線路では走らない。消費は Satisfactory の電気機関車（25〜110MW）を参考に、走行中 powerMWRunning・停車中 powerMWIdle。複数の駅から届くときは等分する"
+  },
+  "fluids": {
+    "_note": "液体（仮値。流速・圧力・高低差・ポンプ性能は仕様16-3で未確定）",
+    "cellVolume": 1,
+    "pipeMk1PerMinute": 300,
+    "sourceHead": 4,
+    "tankHead": 3,
+    "pumpHead": 12,
+    "fullFlowFill": 0.5
+  },
+  "hub": {
+    "_comment": "仮値。クラウドストレージ（Hubの保管）のスタック枠数",
+    "cloudStacks": 120
+  },
+  "sonar": {
+    "_comment": "仕様10。表示時間5分は仕様どおり。調査時間の式（基本秒＋距離×秒/ブロック）と画面外マーカーの数は仮値。",
+    "baseSeconds": 1.5,
+    "secondsPerBlock": 0.04,
+    "displaySeconds": 300,
+    "markersPerResource": 3,
+    "_maxRangeComment": "巨大ワールド（chunked）でソナーが届く距離（ブロック、仮値）。小さいワールドは全域",
+    "maxRange": 400
+  },
+  "combat": {
+    "_comment": "仕様8-6。数値はすべて仮値。hitTolerancePx は画面上で当たって見えるかの判定の余裕（ピクセル）。",
+    "hitTolerancePx": 14,
+    "aimHeight": 1.0,
+    "targetRespawnSeconds": 5,
+    "facingHoldSeconds": 0.5
+  },
+  "hotbar": {
+    "_comment": "仕様8-5。1・2番は採掘ツールとソナーで固定（仮）。装備は手に入れると空きスロットへ自動で入る。",
+    "fixed": [
+      "hand_tool",
+      "sonar"
+    ]
+  },
+  "loadGuard": {
+    "_comment": "仕様24-3・24-4。しきい値と継続秒数はすべて仮値。どれかが sustainSeconds 続くと緊急一時停止する。再開後 graceSeconds は再判定しない。",
+    "sustainSeconds": 8,
+    "graceSeconds": 30,
+    "thresholds": {
+      "fpsBelow": 5,
+      "frameMsAbove": 150,
+      "tickMsAbove": 12,
+      "tickDelayPerSecondAbove": 30,
+      "cpuLoadAbove": 0.97,
+      "gpuFrameMsAbove": 80,
+      "gpuMemoryMBAbove": 1536
+    }
+  }
+}

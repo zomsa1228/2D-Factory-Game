@@ -1,0 +1,692 @@
+/**
+ * chunkWorld.js
+ * 巨大ワールド（Satisfactory並み、数km四方）の生成。2026-11-30 ユーザー要望。
+ *
+ * 小さいワールド（worldGenerator.js）は最初に全セルを作るが、数千×数千セルでは時間もメモリも足りない。
+ * ここでは 64×64 セルのチャンクに分け、必要になったチャンクだけをシードから作る（同じシードなら同じ地形）。
+ * - 地形の高さ・バイオーム・湖は、セルごとの純粋な関数（computeCell）。どのチャンクから作っても同じ値になる。
+ * - 木・岩もセル座標のハッシュで決めるので、チャンクを捨てて作り直しても同じ所に同じ木が生える。
+ *   ID はセル座標（tree_x_z）。切った木・削った木の残りはこのクラスが覚えておく。
+ * - 鉱床はチャンクを 32×32 の区画に分け、区画ごとに最大1つ（離れ具合が保証される）。資源の「豊かさ」のノイズで
+ *   多い地域と少ない地域ができる。ID はセル座標（node_x_z）。
+ * - スタート地点（中央の Hub）の周りは平らな草原で、最初の鉱床・水源・原油源と木を近くに置く。
+ * - 遠くのチャンクは捨てる（LRU）。捨てても再生成で同じ内容になる。
+ *
+ * - 斜面（2026-11-30 ユーザー要望「地形にも斜めの斜面を」）: 1段の段差の下のセルの一部を、上の段へ上る坂にする。
+ *   向きは RAIL_DIRS と同じ（0=-Z, 1=-X, 2=+Z, 3=+X）。坂のセルの段（level）は低い方のまま、見た目と人・車の高さだけ坂になる。
+ *   斜面の多い地域と段々の多い地域ができるよう、広いノイズで分ける。
+ *
+ * 数値はすべて仮値（仕様27「ワールド生成アルゴリズム」は未確定）。config.json の world.chunked で変えられる。
+ */
+import { createSeededRandom } from '../core/random.js';
+import { createFbm, createRidged, createValueNoise, hash2, stretch } from '../core/noise.js';
+import { CellType } from './buildGrid.js';
+import { slopeHeight } from './slopeShape.js';
+
+export const CHUNK = 64;
+const CHUNK_MASK = CHUNK - 1;
+const NODE_CELL = 32; // 鉱床の区画の大きさ
+
+const PURITY_TABLE = [
+  { purity: 'low', weight: 3 },
+  { purity: 'normal', weight: 4 },
+  { purity: 'high', weight: 2 },
+];
+
+function pickPurity(roll) {
+  const total = PURITY_TABLE.reduce((sum, entry) => sum + entry.weight, 0);
+  let left = roll * total;
+  for (const entry of PURITY_TABLE) {
+    left -= entry.weight;
+    if (left <= 0) return entry.purity;
+  }
+  return 'normal';
+}
+
+function pickWeighted(roll, weights) {
+  const entries = Object.entries(weights ?? {});
+  const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
+  if (total <= 0) return null;
+  let left = roll * total;
+  for (const [key, weight] of entries) {
+    left -= weight;
+    if (left <= 0) return key;
+  }
+  return entries[entries.length - 1][0];
+}
+
+const smoothstep = (a, b, v) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** 斜面の向き（RAIL_DIRS と同じ: 0=-Z, 1=-X, 2=+Z, 3=+X） */
+const SLOPE_DIRS = [
+  [0, -1],
+  [-1, 0],
+  [0, 1],
+  [1, 0],
+];
+/** 向き dir の辺の両端 (u, v)（0=-Z, 1=-X, 2=+Z, 3=+X） */
+const EDGE_ENDS = [[[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 1], [1, 1]], [[1, 0], [1, 1]]];
+/** 同じ段の隣（向き dir）の坂 ncode と、この坂 code の共有する辺の高さが合うか */
+function edgeMatches(code, ncode, dir) {
+  const [dx, dz] = SLOPE_DIRS[dir];
+  return EDGE_ENDS[dir].every(([u, v]) => Math.abs(slopeHeight(code, u, v) - slopeHeight(ncode, u - dx, v - dz)) < 1e-6);
+}
+
+const inRange = (value, range) => !range || (value >= range[0] && value <= range[1]);
+
+/** 鉱床ID・木IDのキャッシュを持つ Map。登録されていない鉱床を get したら、そのチャンクの鉱床を作って登録する */
+class LazyNodeMap extends Map {
+  constructor(world) {
+    super();
+    this.world = world;
+  }
+
+  get(id) {
+    if (!super.has(id) && typeof id === 'string') {
+      const match = /^node_(-?\d+)_(-?\d+)$/.exec(id);
+      if (match) this.world.nodesOfChunk(Math.floor(Number(match[1]) / CHUNK), Math.floor(Number(match[2]) / CHUNK));
+    }
+    return super.get(id);
+  }
+}
+
+export class ChunkedWorld {
+  /**
+   * @param {object} worldConfig config.json の world（sizeX/sizeZ/seed）
+   * @param {Array} biomes biomes.json の biomes
+   * @param {{width:number, depth:number}} hubSize
+   */
+  constructor(worldConfig, biomes, hubSize) {
+    this.config = worldConfig;
+    this.params = worldConfig.chunked ?? {};
+    this.seed = worldConfig.seed >>> 0;
+    this.sizeX = worldConfig.sizeX;
+    this.sizeZ = worldConfig.sizeZ;
+    this.biomes = biomes;
+    this.borderWidth = 2;
+    this.chunksX = Math.ceil(this.sizeX / CHUNK);
+    this.chunksZ = Math.ceil(this.sizeZ / CHUNK);
+
+    this.hub = {
+      x: Math.floor(this.sizeX / 2 - hubSize.width / 2),
+      z: Math.floor(this.sizeZ / 2 - hubSize.depth / 2),
+    };
+    this.hubSize = hubSize;
+    this.hubCenter = { x: this.hub.x + hubSize.width / 2, z: this.hub.z + hubSize.depth / 2 };
+    this.spawn = { x: this.hubCenter.x, z: this.hub.z - 3 };
+    this.clearRadius = Math.max(hubSize.width, hubSize.depth) / 2 + (worldConfig.startClearRadius ?? 7);
+    /** スタート地点の周りの平らな範囲（ここから外へ向かって起伏が出てくる） */
+    this.flatRadius = this.params.startFlatRadius ?? 40;
+
+    const s = this.seed;
+    this.noise = {
+      temperature: createFbm(s + 101, 3),
+      moisture: createFbm(s + 202, 3),
+      detail: createValueNoise(s + 250),
+      continent: createFbm(s + 303, 4),
+      hills: createFbm(s + 333, 3),
+      mountainMask: createFbm(s + 363, 3),
+      ridge: createRidged(s + 393, 3),
+      lake: createFbm(s + 404, 2),
+      clump: createValueNoise(s + 505),
+      richness: createFbm(s + 606, 2),
+      slope: createFbm(s + 707, 2),
+    };
+    this.plainsIndex = Math.max(0, biomes.findIndex((biome) => biome.id === 'plains'));
+    this.mountainsIndex = biomes.findIndex((biome) => biome.id === 'mountains');
+    this.maxLevel = this.params.maxLevel ?? 40;
+
+    /** チャンクキー → チャンク（地形・障害物）。古いものから捨てる */
+    this.chunks = new Map();
+    this.maxChunks = this.params.maxCachedChunks ?? 400;
+    this.useCounter = 0;
+    /** チャンクキー → そのチャンクの鉱床（小さいので捨てない） */
+    this.chunkNodes = new Map();
+    /** 鉱床ID → 鉱床（作ったものだけ。Factory.resourceNodes として使う） */
+    this.resourceNodes = new LazyNodeMap(this);
+    /** 切り倒した木のID（main の cutTrees と同じ Set を使う） */
+    this.cutTrees = new Set();
+    /** 削った木の残り（捨てたチャンクの分も覚えておく） */
+    this.treeWood = new Map();
+    /** チャンクを作った／捨てたときに呼ぶ（木の登録など） */
+    this.onChunkLoaded = null;
+    this.onChunkUnloaded = null;
+    this.scratch = { level: 0, biome: 0, lake: 0, height: 0 };
+
+    this.fixedNodes = [];
+    this.placeFixedNodes();
+  }
+
+  /* ---------------- 地形（セルごとの純粋な関数） ---------------- */
+
+  /**
+   * セル (x, z) の地形を out に書く: height（連続値）、level（段）、biome（番号）、lake（0/1）
+   * 呼ぶ順番に関係なく同じ値を返す。
+   */
+  computeCell(x, z, out = this.scratch) {
+    const n = this.noise;
+    const p = this.params;
+    const cx = x + 0.5;
+    const cz = z + 0.5;
+    const startDistance = Math.hypot(cx - this.hubCenter.x, cz - this.hubCenter.z);
+    const startFade = smoothstep(this.clearRadius + 2, this.flatRadius + this.clearRadius, startDistance);
+
+    // バイオーム: 広い範囲で変わる気温・湿度に、境目をぎざぎざにする細かいノイズを少し混ぜる
+    const biomeScale = p.biomeScale ?? 1 / 650;
+    const jitter = (n.detail(cx / 37, cz / 37) - 0.5) * 0.12;
+    const temperature = stretch(n.temperature(cx * biomeScale, cz * biomeScale) + jitter, 2.0);
+    const moisture = stretch(n.moisture(cx * biomeScale + 40, cz * biomeScale - 70) - jitter, 2.0) * (0.4 + 0.6 * startFade);
+
+    // 高さ（ブロック）: 大陸の起伏（台地）＋丘＋山脈（尾根）
+    const continent = n.continent(cx / (p.continentScale ?? 900), cz / (p.continentScale ?? 900));
+    const plateauHeight = p.plateauHeight ?? 4;
+    const plateau = smoothstep(0.42, 0.52, continent) * plateauHeight + smoothstep(0.56, 0.64, continent) * plateauHeight;
+    const hills = Math.max(0, (n.hills(cx / (p.hillScale ?? 70), cz / (p.hillScale ?? 70)) - 0.36) * (p.hillHeight ?? 8));
+    const mountainMask = smoothstep(0.46, 0.6, n.mountainMask(cx / (p.mountainRangeScale ?? 1100), cz / (p.mountainRangeScale ?? 1100)));
+    const ridge = n.ridge(cx / (p.ridgeScale ?? 300), cz / (p.ridgeScale ?? 300));
+    const mountains = mountainMask * Math.pow(ridge, 1.6) * (p.mountainHeight ?? 30);
+    const height = (plateau + hills + mountains) * startFade;
+    const level = Math.max(0, Math.min(this.maxLevel, Math.floor(height)));
+
+    let biome = -1;
+    if (mountains > 3.5 && this.mountainsIndex >= 0) biome = this.mountainsIndex;
+    else {
+      for (let i = 0; i < this.biomes.length; i += 1) {
+        const match = this.biomes[i].match;
+        if (match?.relief && match.relief[0] > 0.5) continue; // 山岳は高さで決める
+        if (inRange(temperature, match?.temperature) && inRange(moisture, match?.moisture)) {
+          biome = i;
+          break;
+        }
+      }
+    }
+    if (biome < 0 || startDistance < this.clearRadius + 4) biome = this.plainsIndex;
+
+    // 湖: 湿地の低い所。大きめのノイズで、まとまった水域にする
+    let lake = 0;
+    const lakeThreshold = this.biomes[biome].lakes;
+    if (lakeThreshold && level === 0 && height < 0.7) {
+      const lakeScale = p.lakeScale ?? 1 / 38;
+      if (n.lake(cx * lakeScale, cz * lakeScale) > lakeThreshold - 0.08) lake = 1;
+    }
+
+    out.height = height;
+    out.level = level;
+    out.biome = biome;
+    out.lake = lake;
+    return out;
+  }
+
+  /**
+   * 斜面のきまり（純粋）。L はセルの段、n は上下左右（RAIL_DIRS の順）の隣の段。坂でなければ -1。
+   * 返り値は slopeShape.js のコード（2026-12-02 から内角も含む。斜面土台・角斜面土台と同じ形）
+   * - ちょうど1段高い隣が1つ → その向きへ上るまっすぐな坂
+   * - ちょうど1段高い隣が直角に2つ（斜めの等高線のへこんだ角）→ 内角の坂
+   * - 向かい合う2つ・3つ以上が高い所（谷・くぼみ）と、2段以上の崖の下は段のまま
+   * - 斜面の地域（ノイズ）の中だけ
+   */
+  slopeRule(x, z, L, lake, n) {
+    if (lake || L >= this.maxLevel || this.isBorder(x, z)) return -1;
+    const threshold = this.params.slopeThreshold ?? 0.44;
+    if (threshold >= 1) return -1;
+    const scale = this.params.slopeScale ?? 160;
+    if (this.noise.slope((x + 0.5) / scale, (z + 0.5) / scale) < threshold) return -1;
+    let high = 0;
+    let first = -1;
+    for (let i = 0; i < 4; i += 1) {
+      if (n[i] > L + 1) return -1;
+      if (n[i] === L + 1) {
+        high += 1;
+        if (first < 0) first = i;
+      }
+    }
+    if (high === 1) return first;
+    if (high === 2) {
+      // 直角の2つ（r と r+1）なら内角。r は 0〜3（3 と 0 の組は r=3）
+      for (let r = 0; r < 4; r += 1) if (n[r] === L + 1 && n[(r + 1) % 4] === L + 1) return 8 + r;
+    }
+    return -1;
+  }
+
+  /**
+   * 外角の坂のきまり（純粋。2026-12-02）。まっすぐな坂・内角が2方向から出会う出っ張った角を坂でつなぐ。
+   * n は上下左右の隣の段、ns はその隣の坂の形（slopeRule の結果）。返り値は slopeShape.js のコード
+   * - 隣 a・b が同じ段の坂で、共有する辺の高さがこの外角とぴったり合う（坂の横・斜めの等高線の階段の出っ張り）
+   */
+  cornerRule(x, z, L, lake, n, ns) {
+    if (lake || L >= this.maxLevel || this.isBorder(x, z)) return -1;
+    for (let r = 0; r < 4; r += 1) {
+      const a = r;
+      const b = (r + 1) % 4;
+      const oa = (a + 2) % 4;
+      const ob = (b + 2) % 4;
+      if (n[a] !== L || n[b] !== L || ns[a] < 0 || ns[b] < 0 || n[oa] > L || n[ob] > L) continue;
+      const code = 4 + r;
+      if (edgeMatches(code, ns[a], a) && edgeMatches(code, ns[b], b)) return code;
+    }
+    return -1;
+  }
+
+  /** チャンクを作らずに求めた坂の形（角の坂も含む。遠い所・鉱床の場所選び用） */
+  slopeDirAt(x, z) {
+    if (!this.inside(x, z)) return -1;
+    return this.slopeResolver().final(x, z);
+  }
+
+  /** チャンクを作らずに求めた、まっすぐな坂・内角（外角は含まない。確かめる前の候補） */
+  baseSlopeDirAt(x, z) {
+    if (!this.inside(x, z)) return -1;
+    return this.slopeResolver().base(x, z);
+  }
+
+  /**
+   * 坂の形を決める手順（2026-12-02。斜面土台・角斜面土台と同じ形で、地形の坂がつながるように）
+   * 1. base: 周りの段だけで決まる候補（まっすぐな坂・内角）
+   * 2. valid: 高い側の辺で、上の隣の面が平らに接していない候補は崖に戻す（坂の上に坂が横向きに続くとすき間ができる）
+   * 3. final: valid が坂でなければ、隣の valid の辺とぴったり合う所を外角の坂にする
+   * localLevel / localLake は分かる所だけ値を返す（チャンク生成中の配列）。ほかは生成の式から求めてメモする
+   */
+  slopeResolver(localLevel = () => null, localLake = () => null) {
+    const out = { level: 0, biome: 0, lake: 0, height: 0 };
+    const cells = new Map();
+    const key = (x, z) => x * 16384 + z;
+    const cell = (x, z) => {
+      const k = key(x, z);
+      let entry = cells.get(k);
+      if (entry) return entry;
+      if (!this.inside(x, z)) entry = { level: 0, lake: 0, base: -1, valid: -1 };
+      else {
+        let level = localLevel(x, z);
+        let lake = localLake(x, z);
+        if (level === null || lake === null) {
+          this.computeCell(x, z, out);
+          level = out.level;
+          lake = out.lake;
+        }
+        entry = { level, lake, base: undefined, valid: undefined };
+      }
+      cells.set(k, entry);
+      return entry;
+    };
+    const n = [0, 0, 0, 0];
+    const ns = [-1, -1, -1, -1];
+    const levelsAround = (x, z) => {
+      for (let i = 0; i < 4; i += 1) n[i] = cell(x + SLOPE_DIRS[i][0], z + SLOPE_DIRS[i][1]).level;
+      return n;
+    };
+    const base = (x, z) => {
+      const c = cell(x, z);
+      if (c.base === undefined) c.base = this.slopeRule(x, z, c.level, c.lake, levelsAround(x, z));
+      return c.base;
+    };
+    const valid = (x, z) => {
+      const c = cell(x, z);
+      if (c.valid !== undefined) return c.valid;
+      let code = base(x, z);
+      if (code >= 0) {
+        for (let d = 0; d < 4 && code >= 0; d += 1) {
+          const [dx, dz] = SLOPE_DIRS[d];
+          if (cell(x + dx, z + dz).level !== c.level + 1) continue;
+          // この辺が高い辺なら、上の隣の面はこの辺で高さ0（平ら・向こうへ上る坂）でなければならない
+          const upper = base(x + dx, z + dz);
+          if (upper >= 0 && !EDGE_ENDS[d].every(([u, v]) => slopeHeight(upper, u - dx, v - dz) < 1e-6)) code = -1;
+        }
+      }
+      c.valid = code;
+      return code;
+    };
+    const final = (x, z) => {
+      const v = valid(x, z);
+      if (v >= 0) return v;
+      const c = cell(x, z);
+      levelsAround(x, z);
+      if (!n.some((value) => value === c.level)) return -1;
+      for (let i = 0; i < 4; i += 1) ns[i] = valid(x + SLOPE_DIRS[i][0], z + SLOPE_DIRS[i][1]);
+      if (ns[0] < 0 && ns[1] < 0 && ns[2] < 0 && ns[3] < 0) return -1;
+      levelsAround(x, z);
+      return this.cornerRule(x, z, c.level, c.lake, n, ns);
+    };
+    return { base, valid, final };
+  }
+
+  inside(x, z) {
+    return x >= 0 && z >= 0 && x < this.sizeX && z < this.sizeZ;
+  }
+
+  isBorder(x, z) {
+    const b = this.borderWidth;
+    return x < b || z < b || x >= this.sizeX - b || z >= this.sizeZ - b;
+  }
+
+  /* ---------------- チャンク ---------------- */
+
+  chunkKey(cx, cz) {
+    return cx * 4096 + cz;
+  }
+
+  /** チャンク（無ければ作る）。ワールド外は null */
+  chunk(cx, cz) {
+    if (cx < 0 || cz < 0 || cx >= this.chunksX || cz >= this.chunksZ) return null;
+    const key = this.chunkKey(cx, cz);
+    let chunk = this.chunks.get(key);
+    if (!chunk) {
+      chunk = this.generateChunk(cx, cz);
+      this.chunks.set(key, chunk);
+      if (this.chunks.size > this.maxChunks + 32) this.evict();
+      this.onChunkLoaded?.(chunk);
+    }
+    chunk.lastUse = this.useCounter;
+    this.useCounter += 1;
+    return chunk;
+  }
+
+  chunkAtCell(x, z) {
+    return this.chunk(Math.floor(x / CHUNK), Math.floor(z / CHUNK));
+  }
+
+  /** 使われていないチャンクを捨てる（keep のチャンクは残す） */
+  evict(keep = null) {
+    const list = [...this.chunks.values()].filter((chunk) => !keep?.has(this.chunkKey(chunk.cx, chunk.cz))).sort((a, b) => a.lastUse - b.lastUse);
+    const remove = this.chunks.size - this.maxChunks;
+    for (let i = 0; i < remove && i < list.length; i += 1) {
+      const chunk = list[i];
+      for (const decoration of chunk.decorations) {
+        if (decoration.tree && decoration.wood !== decoration.initialWood) this.treeWood.set(decoration.id, decoration.wood);
+      }
+      this.chunks.delete(this.chunkKey(chunk.cx, chunk.cz));
+      this.onChunkUnloaded?.(chunk);
+    }
+  }
+
+  generateChunk(cx, cz) {
+    const x0 = cx * CHUNK;
+    const z0 = cz * CHUNK;
+    const count = CHUNK * CHUNK;
+    const levels = new Uint8Array(count);
+    const biome = new Uint8Array(count);
+    const lake = new Uint8Array(count);
+    const slope = new Int8Array(count).fill(-1);
+    const out = { level: 0, biome: 0, lake: 0, height: 0 };
+    for (let lz = 0; lz < CHUNK; lz += 1) {
+      for (let lx = 0; lx < CHUNK; lx += 1) {
+        const x = x0 + lx;
+        const z = z0 + lz;
+        if (!this.inside(x, z)) continue;
+        this.computeCell(x, z, out);
+        const index = lz * CHUNK + lx;
+        levels[index] = out.level;
+        biome[index] = out.biome;
+        lake[index] = out.lake;
+      }
+    }
+    // 斜面: 隣のチャンクの段は生成の式から直接求める（隣のチャンクを丸ごと作らない）
+    const resolver = this.slopeResolver((x, z) => {
+      const lx = x - x0;
+      const lz = z - z0;
+      if (lx >= 0 && lz >= 0 && lx < CHUNK && lz < CHUNK) return levels[lz * CHUNK + lx];
+      return null;
+    }, (x, z) => {
+      const lx = x - x0;
+      const lz = z - z0;
+      if (lx >= 0 && lz >= 0 && lx < CHUNK && lz < CHUNK) return lake[lz * CHUNK + lx];
+      return null;
+    });
+    for (let lz = 0; lz < CHUNK; lz += 1) {
+      for (let lx = 0; lx < CHUNK; lx += 1) {
+        if (!this.inside(x0 + lx, z0 + lz)) continue;
+        slope[lz * CHUNK + lx] = resolver.final(x0 + lx, z0 + lz);
+      }
+    }
+    /** ローカル番号 → { type, refId }（地面に最初からある物: 外周・湖・鉱床・木・岩） */
+    const statics = new Map();
+    for (let lz = 0; lz < CHUNK; lz += 1) {
+      for (let lx = 0; lx < CHUNK; lx += 1) {
+        const x = x0 + lx;
+        const z = z0 + lz;
+        if (!this.inside(x, z)) continue;
+        if (this.isBorder(x, z)) statics.set(lz * CHUNK + lx, { type: CellType.OBSTACLE, refId: 'border' });
+        else if (lake[lz * CHUNK + lx]) statics.set(lz * CHUNK + lx, { type: CellType.OBSTACLE, refId: 'lake' });
+      }
+    }
+    const nodes = this.nodesOfChunk(cx, cz);
+    for (const node of nodes) {
+      for (let dx = 0; dx < 2; dx += 1) {
+        for (let dz = 0; dz < 2; dz += 1) statics.set((node.z + dz - z0) * CHUNK + (node.x + dx - x0), { type: CellType.NODE, refId: node.id });
+      }
+    }
+    const chunk = { cx, cz, x0, z0, levels, biome, lake, slope, statics, nodes, decorations: [], trees: [], lastUse: 0 };
+    this.generateDecorations(chunk);
+    return chunk;
+  }
+
+  /** 木と岩（1セルの障害物）。セル座標のハッシュで決める */
+  generateDecorations(chunk) {
+    const { x0, z0 } = chunk;
+    const seed = this.seed + 505;
+    const treeWood = this.config.treeWood ?? { min: 12, max: 24 };
+    const nearNode = (x, z) => chunk.nodes.some((node) => x >= node.x - 1 && x <= node.x + 2 && z >= node.z - 1 && z <= node.z + 2)
+      || this.fixedNodes.some((node) => x >= node.x - 1 && x <= node.x + 2 && z >= node.z - 1 && z <= node.z + 2);
+    const treeScale = this.params.treeDensity ?? 1;
+    for (let lz = 0; lz < CHUNK; lz += 1) {
+      for (let lx = 0; lx < CHUNK; lx += 1) {
+        const x = x0 + lx;
+        const z = z0 + lz;
+        const index = lz * CHUNK + lx;
+        if (!this.inside(x, z) || chunk.statics.has(index) || chunk.slope[index] >= 0) continue;
+        if (this.isNearStart(x, z, 6) || nearNode(x, z)) continue;
+        const biome = this.biomes[chunk.biome[index]];
+        const roll = hash2(seed, x, z);
+        const clump = this.noise.clump(x * 0.18, z * 0.18) * 2;
+        let treeChance = (biome.trees ?? 0) * clump * treeScale;
+        // チュートリアル用: スタート地点の左上に木の林
+        const dx = x + 0.5 - this.hubCenter.x;
+        const dz = z + 0.5 - this.hubCenter.z;
+        const distance = Math.hypot(dx, dz);
+        if (distance < this.clearRadius + 9 && distance > this.clearRadius + 2 && Math.abs(Math.atan2(dz, dx) - Math.PI * 0.75) < 0.6) treeChance = 0.3;
+        let kind = null;
+        if (roll < treeChance) kind = 'tree';
+        else if (roll > 1 - (biome.rocks ?? 0)) kind = 'rock';
+        if (!kind) continue;
+        const id = `${kind}_${x}_${z}`;
+        if (kind === 'tree' && this.cutTrees.has(id)) continue;
+        const decoration = {
+          id,
+          kind,
+          x,
+          z,
+          y: chunk.levels[index],
+          scale: 0.8 + hash2(seed + 1, x, z) * 0.5,
+          angle: hash2(seed + 2, x, z) * Math.PI * 2,
+        };
+        if (kind === 'tree') {
+          decoration.initialWood = treeWood.min + Math.floor(hash2(seed + 3, x, z) * (treeWood.max - treeWood.min + 1));
+          decoration.wood = this.treeWood.get(id) ?? decoration.initialWood;
+          decoration.resource = 'wood';
+          decoration.purity = 'normal';
+          decoration.tree = true;
+          chunk.trees.push(decoration);
+        }
+        chunk.statics.set(index, { type: CellType.OBSTACLE, refId: id });
+        chunk.decorations.push(decoration);
+      }
+    }
+  }
+
+  /* ---------------- 鉱床 ---------------- */
+
+  isNearStart(x, z, margin) {
+    return Math.abs(x - this.hubCenter.x) < this.hubSize.width / 2 + margin && Math.abs(z - this.hubCenter.z) < this.hubSize.depth / 2 + margin;
+  }
+
+  /** 鉱床（2×2）を置けるか: 4セルが同じ段・湖でない・外周でない */
+  nodeSpotOk(x, z) {
+    if (x < this.borderWidth + 1 || z < this.borderWidth + 1 || x > this.sizeX - this.borderWidth - 3 || z > this.sizeZ - this.borderWidth - 3) return false;
+    if (this.isNearStart(x, z, 2)) return false;
+    const out = { level: 0, biome: 0, lake: 0, height: 0 };
+    let level = -1;
+    for (let dx = 0; dx < 2; dx += 1) {
+      for (let dz = 0; dz < 2; dz += 1) {
+        this.computeCell(x + dx, z + dz, out);
+        if (out.lake) return false;
+        if (level >= 0 && out.level !== level) return false;
+        level = out.level;
+      }
+    }
+    for (let dx = 0; dx < 2; dx += 1) for (let dz = 0; dz < 2; dz += 1) if (this.slopeDirAt(x + dx, z + dz) >= 0) return false;
+    return true;
+  }
+
+  /** スタート地点の近くに必ず置く鉱床（鉄・銅・石灰岩・石炭）と、水源・原油源 */
+  placeFixedNodes() {
+    const random = createSeededRandom(this.seed);
+    const place = (resource, purity, x, z) => {
+      if (!this.nodeSpotOk(x, z)) return false;
+      if (this.fixedNodes.some((node) => Math.hypot(node.x - x, node.z - z) < 6)) return false;
+      const level = this.computeCell(x, z).level;
+      this.fixedNodes.push({ id: `node_${x}_${z}`, resource, purity, x, z, y: level, fixed: true });
+      return true;
+    };
+    (this.config.starterNodes ?? ['iron_ore']).forEach((resource, order) => {
+      for (let tries = 0; tries < 200; tries += 1) {
+        const angle = (order / 4) * Math.PI * 2 - Math.PI / 4 + (random() - 0.5) * 0.8;
+        const distance = this.clearRadius + 1 + random() * 5 + order;
+        const x = Math.floor(this.hubCenter.x + Math.cos(angle) * distance) - 1;
+        const z = Math.floor(this.hubCenter.z + Math.sin(angle) * distance) - 1;
+        if (place(resource, order === 0 ? 'normal' : pickPurity(random()), x, z)) break;
+      }
+    });
+    // 液体の源は少し離れた所（歩いて行ける距離）に1つずつ
+    for (const resource of this.config.guaranteedNodes ?? []) {
+      for (let tries = 0; tries < 400; tries += 1) {
+        const angle = random() * Math.PI * 2;
+        const distance = this.clearRadius + 12 + random() * 40;
+        const x = Math.floor(this.hubCenter.x + Math.cos(angle) * distance);
+        const z = Math.floor(this.hubCenter.z + Math.sin(angle) * distance);
+        if (place(resource, pickPurity(random()), x, z)) break;
+      }
+    }
+  }
+
+  /** チャンクの鉱床（作って Factory 用の Map に登録する。地形のチャンクを作らずに求められる） */
+  nodesOfChunk(cx, cz) {
+    if (cx < 0 || cz < 0 || cx >= this.chunksX || cz >= this.chunksZ) return [];
+    const key = this.chunkKey(cx, cz);
+    const cached = this.chunkNodes.get(key);
+    if (cached) return cached;
+    const nodes = [];
+    const x0 = cx * CHUNK;
+    const z0 = cz * CHUNK;
+    for (const node of this.fixedNodes) {
+      if (node.x >= x0 && node.x < x0 + CHUNK && node.z >= z0 && node.z < z0 + CHUNK) nodes.push(node);
+    }
+    const chance = this.params.nodeChance ?? 0.42;
+    const seed = this.seed + 606;
+    const out = { level: 0, biome: 0, lake: 0, height: 0 };
+    for (let gz = 0; gz < CHUNK / NODE_CELL; gz += 1) {
+      for (let gx = 0; gx < CHUNK / NODE_CELL; gx += 1) {
+        const ox = x0 + gx * NODE_CELL;
+        const oz = z0 + gz * NODE_CELL;
+        const richness = this.noise.richness(ox / 700, oz / 700);
+        if (hash2(seed, ox, oz) > chance * (0.25 + 1.6 * richness * richness)) continue;
+        const x = ox + 3 + Math.floor(hash2(seed + 1, ox, oz) * (NODE_CELL - 8));
+        const z = oz + 3 + Math.floor(hash2(seed + 2, ox, oz) * (NODE_CELL - 8));
+        if (Math.hypot(x - this.hubCenter.x, z - this.hubCenter.z) < this.clearRadius + 14) continue;
+        if (this.fixedNodes.some((node) => Math.hypot(node.x - x, node.z - z) < 8)) continue;
+        if (!this.nodeSpotOk(x, z)) continue;
+        this.computeCell(x, z, out);
+        const resource = pickWeighted(hash2(seed + 3, ox, oz), this.biomes[out.biome].resources);
+        if (!resource) continue;
+        nodes.push({ id: `node_${x}_${z}`, resource, purity: pickPurity(hash2(seed + 4, ox, oz)), x, z, y: out.level });
+      }
+    }
+    this.chunkNodes.set(key, nodes);
+    for (const node of nodes) if (!this.resourceNodes.has(node.id)) this.resourceNodes.set(node.id, node);
+    return nodes;
+  }
+
+  /** 中心から radius ブロック以内のチャンクの鉱床を登録する（ソナー用。地形のチャンクは作らない） */
+  ensureNodesAround(x, z, radius) {
+    const c0x = Math.floor((x - radius) / CHUNK);
+    const c1x = Math.floor((x + radius) / CHUNK);
+    const c0z = Math.floor((z - radius) / CHUNK);
+    const c1z = Math.floor((z + radius) / CHUNK);
+    for (let cx = c0x; cx <= c1x; cx += 1) for (let cz = c0z; cz <= c1z; cz += 1) this.nodesOfChunk(cx, cz);
+  }
+
+  /* ---------------- シミュレーション側から使う問い合わせ ---------------- */
+
+  level(x, z) {
+    if (!this.inside(x, z)) return 0;
+    const chunk = this.chunkAtCell(x, z);
+    return chunk.levels[(z & CHUNK_MASK) * CHUNK + (x & CHUNK_MASK)];
+  }
+
+  /** 斜面の上る向き（0〜3）。坂でなければ -1 */
+  slopeAt(x, z) {
+    if (!this.inside(x, z)) return -1;
+    const chunk = this.chunkAtCell(x, z);
+    return chunk.slope[(z & CHUNK_MASK) * CHUNK + (x & CHUNK_MASK)];
+  }
+
+  isLake(x, z) {
+    if (!this.inside(x, z)) return false;
+    const chunk = this.chunkAtCell(x, z);
+    return chunk.lake[(z & CHUNK_MASK) * CHUNK + (x & CHUNK_MASK)] === 1;
+  }
+
+  biomeIndexAt(x, z) {
+    if (!this.inside(x, z)) return this.plainsIndex;
+    const chunk = this.chunkAtCell(x, z);
+    return chunk.biome[(z & CHUNK_MASK) * CHUNK + (x & CHUNK_MASK)];
+  }
+
+  biomeAt(x, z) {
+    return this.biomes[this.biomeIndexAt(x, z)];
+  }
+
+  /** 地面に最初からある物（外周・湖・鉱床・木・岩）。切った木は除く */
+  staticAt(x, z) {
+    if (!this.inside(x, z)) return null;
+    const chunk = this.chunkAtCell(x, z);
+    const cell = chunk.statics.get((z & CHUNK_MASK) * CHUNK + (x & CHUNK_MASK));
+    if (!cell) return null;
+    if (this.cutTrees.has(cell.refId)) return null;
+    return cell;
+  }
+
+  /** 木（IDから。チャンクが無ければ作る） */
+  treeById(id) {
+    const match = /^tree_(-?\d+)_(-?\d+)$/.exec(id);
+    if (!match) return null;
+    const x = Number(match[1]);
+    const z = Number(match[2]);
+    const chunk = this.chunkAtCell(x, z);
+    return chunk?.trees.find((tree) => tree.id === id) ?? null;
+  }
+}
+
+/**
+ * 巨大ワールドを作る（worldGenerator.generateWorld と同じ形の結果を返す）
+ * @returns {object} { hub, spawn, resourceNodes, decorations:[], trees:[], borderWidth, terrain, world, chunked:true }
+ */
+export function generateChunkedWorld(worldConfig, grid, hubSize, biomes) {
+  const world = new ChunkedWorld(worldConfig, biomes, hubSize);
+  grid.staticSource = (x, z) => world.staticAt(x, z);
+  // スタート地点の周りは先に作っておく
+  const hc = { x: Math.floor(world.hubCenter.x / CHUNK), z: Math.floor(world.hubCenter.z / CHUNK) };
+  for (let cx = hc.x - 1; cx <= hc.x + 1; cx += 1) for (let cz = hc.z - 1; cz <= hc.z + 1; cz += 1) world.chunk(cx, cz);
+  return {
+    hub: world.hub,
+    spawn: world.spawn,
+    resourceNodes: world.resourceNodes,
+    decorations: [],
+    trees: [],
+    borderWidth: world.borderWidth,
+    terrain: world,
+    world,
+    chunked: true,
+  };
+}

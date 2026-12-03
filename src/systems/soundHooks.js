@@ -1,0 +1,399 @@
+/*
+ * ゲームの出来事に効果音を割り当てる
+ * 音そのものは core/audio.js。ここは「いつ・どの音を」だけを決める
+ *
+ * 工場の音（ループ）は設備の種類ごとに1本だけ鳴らす。
+ * - 近くで動いている設備を0.5秒ごとに数え、距離で弱めて足し合わせる
+ * - 足し合わせた値は 1 - e^(-x) で頭打ちにする（10台でも100台でもうるさくなりすぎない）
+ * - 左右の振り分けは、聞こえる設備の位置の重み付き平均
+ * - 鳴っているループは最大でも種類の数（7本）なので、設備が何台あっても再生の負荷は増えない
+ */
+import { rotatedSize } from '../world/buildGrid.js';
+
+const MACHINE_RANGE = 18; // 設備の音が聞こえる距離（マス）
+const BELT_RANGE = 10; // ベルトの音が聞こえる距離
+const FACTORY_RANGE = 48; // 遠くの工場のざわめきが聞こえる距離
+const VEHICLE_RANGE = 24;
+
+/** 設備の種類（buildings.json の kind）→ ループ音の名前 */
+const LOOP_OF_KIND = {
+  miner: 'miner',
+  processor: 'production',
+  fluid_extractor: 'fluid',
+  pump: 'fluid',
+  generator: 'generator',
+  belt: 'belt',
+};
+const MACHINE_LOOPS = ['production', 'miner', 'generator', 'fluid', 'belt'];
+/** 1台ぶんの重み（大きいほど少ない台数で最大の音量に近づく） */
+const LOOP_WEIGHT = { production: 0.7, miner: 0.8, generator: 0.8, fluid: 0.6, belt: 0.25 };
+
+export class SoundHooks {
+  constructor(game) {
+    this.game = game;
+    const { events } = game;
+    const audio = game.audio;
+    this.scanTimer = 0;
+    this.machineLevel = 0;
+    this.wasOnGround = true;
+    this.shortage = false;
+    /** 建築モードで置いて、まだ一度も動いていない設備（動き出した瞬間に起動音） */
+    this.pendingStart = new WeakSet();
+
+    // 採掘: 木なら斧、それ以外はつるはし。ずれたときは空振りの音
+    events.on('mining:press', ({ hit }) => {
+      const wood = game.mining.node?.resource === 'wood';
+      if (hit) audio.play(wood ? 'axe' : 'pick');
+      else {
+        audio.play('miss');
+        audio.play(wood ? 'axe' : 'pick', { volume: 0.35, rate: 0.9 });
+      }
+    });
+    events.on('mining:mined', () => audio.play('pickup'));
+    events.on('tree:depleted', (node) => audio.play('treeFall', { at: node?.x != null ? { x: node.x, z: node.z } : null }));
+    // 武器: 剣・短剣は振る音（当たれば斬る音）、銃は発砲音（外れたときはたまに跳弾）
+    events.on('combat:attack', ({ equip, hit }) => {
+      const heavy = (equip.damage ?? 0) >= 25;
+      if (equip.type === 'melee') audio.play(hit ? (heavy ? 'slashSword' : 'slashDagger') : (heavy ? 'swingSword' : 'swingDagger'));
+      else if (equip.type === 'single') audio.play('pistol');
+      // 連射（ライフル）は撃っている間ループを鳴らす（main.updateActions の rifleLoop）
+      if (equip.type !== 'melee' && !hit && Math.random() < 0.2) audio.play('ricochet');
+    });
+    // 標的に当たった音（銃弾の着弾）。倒したときは重い金属音
+    events.on('combat:hit', ({ target, killed }) => {
+      const at = target.center ?? null;
+      if (killed) audio.play('targetDown', { at });
+      else audio.play('hit', { at, volume: 0.8 });
+    });
+    // プレイヤーがダメージを受けた
+    events.on('player:damaged', ({ reason }) => {
+      audio.play(reason === 'fall' ? 'hurtFall' : 'hurt');
+      this.damageVoice();
+    });
+    this.setupVoice();
+
+    // 建築: 建築モードでプレイヤーが置いた・壊したときだけ（ロードや自動配置では鳴らさない）
+    events.on('building:placed', (building) => {
+      if (!game.buildMode?.active) return;
+      const at = this.centerOf(building);
+      audio.play('place', { at, range: 40 });
+      const def = game.data.buildings.get(building.typeId);
+      // 2x2 以上の設備は重い金属音を重ねる
+      if ((def?.size?.width ?? 1) * (def?.size?.depth ?? 1) >= 4 && def.kind !== 'foundation' && def.kind !== 'paint') audio.play('placeHeavy', { at, range: 40 });
+      if (LOOP_OF_KIND[def?.kind] && def.kind !== 'belt') this.pendingStart.add(building);
+    });
+    events.on('building:removed', ({ building }) => {
+      if (game.buildMode?.active) audio.play('remove', { at: this.centerOf(building), range: 40 });
+    });
+
+    // 建築モードの中の操作: 回す・選ぶ・撤去モードの切り替え・高さ
+    const build = game.buildMode;
+    if (build) {
+      let last = this.buildState();
+      events.on('build:changed', () => {
+        const now = this.buildState();
+        if (now.active && last.active) {
+          // 選ぶ・切り替えるだけの操作（設備の選択・撤去モード・高さ）は鳴らさない（UI音を出しすぎない）
+          if (now.rotation !== last.rotation) audio.play('rotate');
+        }
+        last = now;
+      });
+      // 回転は build:changed を出さないので、rotate() にも付ける
+      const rotate = build.rotate.bind(build);
+      build.rotate = (...args) => {
+        const result = rotate(...args);
+        if (build.active) audio.play('rotate');
+        last = this.buildState();
+        return result;
+      };
+    }
+    events.on('hotbar:changed', () => {
+      const selected = game.hotbar?.selected;
+      this.hotbarSelected = selected;
+    });
+
+    // 手作業・Hub・ソナー・保存
+    events.on('craft:changed', (detail) => {
+      if (detail?.crafted) audio.play('craft');
+    });
+    events.on('hub:shuttleLaunched', () => audio.play('launch'));
+    events.on('sonar:changed', () => {
+      if (game.sonar.survey && !this.sonarPlayed) {
+        this.sonarPlayed = true;
+        audio.play('sonar');
+      }
+      if (!game.sonar.survey) this.sonarPlayed = false;
+    });
+    events.on('sonar:completed', () => audio.play('sonarDone'));
+    events.on('save:autosaved', () => audio.play('save'));
+    events.on('loadGuard:paused', () => audio.play('alarm'));
+
+    // 車両
+    events.on('container:exchanged', (at) => audio.play('container', { at }));
+    events.on('train:arrived', (train) => {
+      const at = this.trainPos(train);
+      audio.play('trainBrake', { at, range: 34 });
+      setTimeout(() => audio.play('trainDoor', { at, range: 30 }), 1400);
+    });
+    events.on('train:departed', (train) => audio.play('trainHorn', { at: this.trainPos(train), range: 40 }));
+    events.on('vehicle:refueled', ({ vehicle }) => audio.play('refuel', { at: vehicle, range: 20 }));
+    this.wasDriving = false;
+    events.on('drive:changed', () => {
+      audio.play('carDoor');
+      if (game.driving) audio.play('truckStart');
+      else if (this.wasDriving) audio.play('truckStop', { volume: 0.8 });
+      this.wasDriving = Boolean(game.driving);
+    });
+
+    // UI: タブを切り替えたときだけ鳴らす。メニューを開く・閉じる音は panels.js / buildMode.js が鳴らす。
+    // ふつうのボタン（ダッシュ切り替え・項目の選択など）は鳴らさない（UI音を出しすぎない）
+    document.addEventListener('click', (event) => {
+      const tab = event.target.closest?.('[role="tab"]');
+      if (tab && !tab.disabled && tab.getAttribute('aria-selected') !== 'true' && !tab.classList.contains('is-active') && !tab.closest('[data-silent]')) audio.play('click');
+    }, true);
+  }
+
+  /*
+   * 主人公の声（効果音ラボ「僧侶見習いの女の子」）。うるさくならないように:
+   * - 声どうしは重ねない（audio.js の VOICE_GAP）。同じ声にも間隔（minGap）がある
+   * - 攻撃の声は毎回ではなく確率で（剣・ピストル 35%、連射のライフル 6%）
+   * - 採掘・設置・手作りなど繰り返す作業には声を付けない（合うセリフがなく、くり返しで耳につくため）
+   */
+  setupVoice() {
+    const { game } = this;
+    const audio = game.audio;
+    const { events } = game;
+    this.lowHealthSaid = false;
+    // 攻撃: 「えいっ！」「そこです！」「当たって！」
+    events.on('combat:attack', ({ equip }) => {
+      const chance = equip.type === 'auto' ? 0.06 : equip.type === 'melee' || equip.type === 'single' ? 0.35 : 0;
+      if (Math.random() < chance) audio.play('voiceAttack');
+    });
+    // 標的を倒した: 「やりました！」（ときどき）
+    events.on('combat:hit', ({ killed }) => {
+      if (killed && Math.random() < 0.5) setTimeout(() => audio.play('voiceWin'), 350);
+    });
+    // Hub の課題・シャトル: 「やりました！」
+    events.on('hub:taskCompleted', () => setTimeout(() => audio.play('voiceWin'), 500));
+    events.on('hub:shuttleLaunched', () => setTimeout(() => audio.play('voiceWin'), 900));
+    // 武器に持ち替えた: 「心の準備をしないと…！」「強そう…大丈夫かな…。」（ときどき、40秒に1回まで）
+    events.on('hotbar:changed', () => {
+      const entry = game.hotbar?.slots?.[game.hotbar.selected];
+      const equip = entry && game.hotbar.equipOf?.(entry);
+      const weapon = equip && ['melee', 'single', 'auto'].includes(equip.type);
+      if (weapon && entry.item !== this.lastWeaponItem && Math.random() < 0.4) audio.play('voiceReady');
+      this.lastWeaponItem = weapon ? entry.item : null;
+    });
+    // 食べて回復: 「癒しの力よ！」
+    const player = game.player;
+    const heal = player.heal.bind(player);
+    player.heal = (amount, ...rest) => {
+      const before = player.health;
+      const result = heal(amount, ...rest);
+      if (player.health > before) {
+        audio.play('voiceHeal');
+        if (player.health / player.maxHealth >= 0.5) {
+          this.lowHealthSaid = false;
+          this.halfHealthSaid = false;
+        }
+      }
+      return result;
+    };
+    // 起爆: 「神の裁きを！」、近くで爆発したら「怖いです…」「お手柔らかに…」
+    // （起爆装置はこのクラスより後に作られるので、最初の update で付ける）
+  }
+
+  wrapDetonator() {
+    const detonator = this.game.detonator;
+    if (!detonator?.detonate) return;
+    this.detonatorWrapped = true;
+    const detonate = detonator.detonate.bind(detonator);
+    detonator.detonate = (...args) => {
+      const result = detonate(...args);
+      if (result?.ok) this.game.audio.play('voiceBlast');
+      return result;
+    };
+  }
+
+  /** ダメージの声: 「いたっ！」「きゃあ！」。体力が少ないと「目が回りますぅ～…」、倒れたら「もう…だめ…」 */
+  damageVoice() {
+    const { game } = this;
+    const audio = game.audio;
+    const player = game.player;
+    if (player.health <= 0) {
+      audio.play('voiceDeath', { force: true });
+      // Hub の前で起き上がったら
+      setTimeout(() => audio.play(Math.random() < 0.5 ? 'voiceLose' : 'voiceRevive', { force: true }), 2600);
+      this.lowHealthSaid = false;
+      this.halfHealthSaid = false;
+      return;
+    }
+    if (!this.lowHealthSaid && player.health / player.maxHealth < 0.25) {
+      this.lowHealthSaid = true;
+      audio.play('voiceFaint', { force: true });
+      return;
+    }
+    // 体力が半分を切った最初の1回は「怖いです…」「お手柔らかに…」
+    if (!this.halfHealthSaid && player.health / player.maxHealth < 0.5) {
+      this.halfHealthSaid = true;
+      audio.play('voiceDamage', { force: true });
+      setTimeout(() => audio.play('voiceScared'), 1100);
+      return;
+    }
+    audio.play('voiceDamage', { force: true });
+  }
+
+  buildState() {
+    const build = this.game.buildMode;
+    return { active: Boolean(build?.active), rotation: build?.rotation, remove: Boolean(build?.removeMode), type: build?.selectedTypeId, level: build?.level };
+  }
+
+  centerOf(building) {
+    const def = this.game.data.buildings.get(building.typeId);
+    const size = rotatedSize(def?.size ?? { width: 1, depth: 1 }, building.rotation ?? 0);
+    return { x: building.x + (size.width ?? 1) / 2, z: building.z + (size.depth ?? 1) / 2 };
+  }
+
+  trainPos(train) {
+    try {
+      return this.game.rail.carPose(train, 0);
+    } catch {
+      return null;
+    }
+  }
+
+  /** 足音: 土台の上は金属、地面は土 */
+  footstep(run) {
+    const { player, factory } = this.game;
+    const key = `${Math.floor(player.position.x)},${Math.floor(player.position.z)}`;
+    const metal = factory.foundationAt.has(key);
+    this.game.audio.play(metal ? 'stepMetal' : 'stepSoil', { volume: run > 0.5 ? 1.15 : 0.8, rate: run > 0.5 ? 1.05 : 1 });
+  }
+
+  land(strength) {
+    this.game.audio.play('land', { volume: 0.5 + strength * 0.6 });
+  }
+
+  /** 聞く位置: 運転中は車両、それ以外はプレイヤー。左右はカメラの向きで決める */
+  updateListener() {
+    const { game } = this;
+    const vehicle = game.driving ? game.vehicles.vehicles.get(game.driving) : null;
+    const x = vehicle?.x ?? game.player.position.x;
+    const z = vehicle?.z ?? game.player.position.z;
+    let rightX = 1;
+    let rightZ = 0;
+    const camera = game.cameraRig?.camera;
+    if (camera && typeof camera.alpha === 'number') {
+      // ArcRotateCamera: カメラは注視点から (cos α, sin α) の方向にいる。画面の右は (-sin α, cos α)
+      rightX = -Math.sin(camera.alpha);
+      rightZ = Math.cos(camera.alpha);
+    }
+    game.audio.listener = { x, z, rightX, rightZ };
+  }
+
+  /** 毎フレーム: ジャンプの検出と、ループ音（工場・車両）の大きさ */
+  update(deltaSeconds) {
+    const { game } = this;
+    const audio = game.audio;
+    const player = game.player;
+    this.updateListener();
+    // ジャンプの瞬間は鳴らさない（プラットフォーマーではないので、着地音だけにする）
+
+    if (!this.detonatorWrapped) this.wrapDetonator();
+    // 音が使えるようになった最初の1回だけ「よ、よろしくお願いします」
+    if (!this.greeted && audio.ctx?.state === 'running' && audio.ready('voice-greeting1')) {
+      this.greeted = true;
+      setTimeout(() => audio.play('voiceGreeting'), 1200);
+    }
+    this.scanTimer -= deltaSeconds;
+    if (this.scanTimer > 0) return;
+    this.scanTimer = 0.5;
+    if (!audio.ctx || audio.ctx.state !== 'running') return;
+    this.scanMachines();
+    this.scanVehicles();
+  }
+
+  /** 工場の音: 種類ごとに、近くで動いている設備の音を足し合わせる */
+  scanMachines() {
+    const { game } = this;
+    const audio = game.audio;
+    const { x: lx, z: lz } = audio.listener;
+    const sum = {};
+    const panSum = {};
+    for (const name of MACHINE_LOOPS) {
+      sum[name] = 0;
+      panSum[name] = 0;
+    }
+    let factoryCount = 0;
+    let shortage = false;
+    for (const building of game.factory.buildings.values()) {
+      if (building.powerState === 'shortage') shortage = true;
+      const dx = building.x - lx;
+      const dz = building.z - lz;
+      if (Math.abs(dx) > FACTORY_RANGE || Math.abs(dz) > FACTORY_RANGE) continue;
+      const def = game.data.buildings.get(building.typeId);
+      const loop = LOOP_OF_KIND[def?.kind];
+      if (!loop) continue;
+      const active = loop === 'belt' ? building.items?.length > 0 : loop === 'generator' ? building.generating > 0 : building.running;
+      if (!active) continue;
+      if (loop !== 'belt') {
+        factoryCount += 1;
+        if (this.pendingStart.has(building)) {
+          this.pendingStart.delete(building);
+          audio.play('machineStart', { at: this.centerOf(building), range: 24 });
+        }
+      }
+      const range = loop === 'belt' ? BELT_RANGE : MACHINE_RANGE;
+      if (Math.abs(dx) > range + 4 || Math.abs(dz) > range + 4) continue;
+      const at = loop === 'belt' ? { x: building.x + 0.5, z: building.z + 0.5 } : this.centerOf(building);
+      const weight = audio.falloff(at, range) * LOOP_WEIGHT[loop];
+      if (weight <= 0) continue;
+      sum[loop] += weight;
+      panSum[loop] += weight * audio.panOf(at);
+    }
+    for (const name of MACHINE_LOOPS) {
+      const level = 1 - Math.exp(-sum[name]); // 頭打ちにする
+      const pan = sum[name] > 0 ? panSum[name] / sum[name] : 0;
+      audio.setLoop(name, level, 1, pan);
+    }
+    // 遠くの工場のざわめき: 動いている設備が多いほど少しずつ大きく（最大でも控えめ）
+    this.machineLevel = Math.min(0.8, Math.sqrt(factoryCount) * 0.12);
+    audio.setLoop('machine', this.machineLevel);
+    // 電力不足になった瞬間に警告
+    if (shortage && !this.shortage) audio.play('alarm');
+    this.shortage = shortage;
+  }
+
+  /** 車両の音: 運転中の車両、または一番近くで走っている車両・列車 */
+  scanVehicles() {
+    const { game } = this;
+    const audio = game.audio;
+    let vehicleLevel = 0;
+    let rate = 1;
+    let pan = 0;
+    for (const vehicle of game.vehicles.vehicles.values()) {
+      const speed = Math.abs(vehicle.speed ?? Math.hypot(vehicle.vx ?? 0, vehicle.vz ?? 0));
+      const driven = game.driving === vehicle.id;
+      if (!driven && speed < 0.3) continue;
+      const near = driven ? 1 : audio.falloff(vehicle, VEHICLE_RANGE);
+      const level = near * (driven ? 0.55 + Math.min(0.45, speed / 20) : 0.7);
+      if (level > vehicleLevel) {
+        vehicleLevel = level;
+        rate = 0.85 + Math.min(0.45, speed / 25);
+        pan = driven ? 0 : audio.panOf(vehicle);
+      }
+    }
+    for (const train of game.rail.trains?.values?.() ?? []) {
+      if (train.state !== 'run' || (train.speed ?? 0) < 0.3) continue;
+      const pos = this.trainPos(train);
+      if (!pos) continue;
+      const level = audio.falloff(pos, VEHICLE_RANGE + 6) * 0.8;
+      if (level > vehicleLevel) {
+        vehicleLevel = level;
+        rate = 0.7 + Math.min(0.3, (train.speed ?? 0) / 40);
+        pan = audio.panOf(pos);
+      }
+    }
+    audio.setLoop('truck', vehicleLevel, rate, pan);
+  }
+}

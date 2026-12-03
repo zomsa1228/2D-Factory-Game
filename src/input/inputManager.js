@@ -1,0 +1,238 @@
+/**
+ * inputManager.js
+ * キーボード・マウス・タッチの入力をまとめ、「行動（アクション）」として扱う。
+ * ゲーム側はキーの種類を気にせず、アクション名で入力を参照する。
+ *
+ * PCの基本操作（仕様8）:
+ *   WASD 移動 / Shift ダッシュ / C スライディング / Space ジャンプ
+ *   F 調べる・採掘 / B 建築モード / Q・E カメラ回転 / Tab インベントリ
+ *   マウスホイール カメラ距離（ホットバーは1〜9）
+ * スマートフォン: 仮想ジョイスティックと画面ボタン（touchControls.js）からこのクラスに入力を送る。
+ * コントローラー（Xbox 系）: gamepad.js が毎フレーム padHeld / padMove と押されたアクションを書き込む。
+ */
+
+import { DEFAULT_KEYS, FIXED_KEYS } from '../systems/gameSettings.js';
+
+/** 初期の割り当て。オプション画面で変えたものは setKeyBindings で差し替える（gameSettings.js） */
+const KEY_BINDINGS = { ...DEFAULT_KEYS, ...FIXED_KEYS };
+
+export class InputManager {
+  constructor(canvas, bindings = KEY_BINDINGS) {
+    this.canvas = canvas;
+    /** オプション画面でキーを待っている間の受け取り先（押されたキーはゲームに渡さない） */
+    this.keyCapture = null;
+    this.heldKeys = new Set();
+    this.pressedActions = new Set();
+    this.heldTouchActions = new Set();
+    this.joystick = { x: 0, y: 0 };
+    /** コントローラーで押している行動と、左スティック（gamepad.js が毎フレーム書き込む） */
+    this.padHeld = new Set();
+    this.padMove = { x: 0, y: 0 };
+    this.wheelDelta = 0;
+    /** カメラ距離の変更量（Ctrl+ホイール・ピンチ）。1より大きいと遠ざかる倍率 */
+    this.zoomScale = 1;
+    /** 2本指でピンチ中か。ピンチ中と、ピンチした操作の指を離すまでは true */
+    this.pinching = false;
+    this.touchPoints = new Map();
+    this.pinchDistance = 0;
+    this.digitPressed = null;
+
+    /** キャンバス上のポインター操作のリスナー */
+    this.pointerHandlers = { down: [], move: [], up: [] };
+    this.pointerPosition = { x: 0, y: 0, inside: false };
+
+    this.setKeyBindings(bindings);
+
+    this.bindKeyboard();
+    this.bindPointer();
+    InputManager.blockPageZoom();
+  }
+
+  /** キーの割り当てを差し替える（{ 行動: [KeyboardEvent.code, ...] }） */
+  setKeyBindings(bindings) {
+    this.keyBindings = bindings;
+    this.keyToAction = new Map();
+    for (const [action, keys] of Object.entries(bindings)) {
+      for (const key of keys) if (!this.keyToAction.has(key)) this.keyToAction.set(key, action);
+    }
+  }
+
+  isTypingInForm(event) {
+    const tag = event.target?.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  }
+
+  bindKeyboard() {
+    window.addEventListener('keydown', (event) => {
+      if (this.keyCapture) {
+        event.preventDefault();
+        if (!event.repeat) this.keyCapture(event);
+        return;
+      }
+      if (this.isTypingInForm(event)) return;
+      const action = this.keyToAction.get(event.code);
+      if (action || event.code === 'Tab' || event.code === 'Space') event.preventDefault();
+      if (!event.repeat && action) this.pressedActions.add(action);
+      if (!event.repeat && /^Digit[1-9]$/.test(event.code)) this.digitPressed = Number(event.code.slice(5));
+      this.heldKeys.add(event.code);
+    });
+    window.addEventListener('keyup', (event) => {
+      this.heldKeys.delete(event.code);
+    });
+    // フォーカスが外れたらキー押しっぱなし状態を解除
+    window.addEventListener('blur', () => this.heldKeys.clear());
+  }
+
+  bindPointer() {
+    const canvas = this.canvas;
+    const position = (event) => {
+      const rect = canvas.getBoundingClientRect();
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    };
+    // ピンチ（2本指の距離の変化）でカメラ距離を変える
+    const touchDistance = () => {
+      const [a, b] = [...this.touchPoints.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    canvas.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'touch') {
+        this.touchPoints.set(event.pointerId, position(event));
+        if (this.touchPoints.size === 2) {
+          this.pinching = true;
+          this.pinchDistance = touchDistance();
+        }
+      }
+    }, { capture: true });
+    canvas.addEventListener('pointermove', (event) => {
+      if (event.pointerType !== 'touch' || !this.touchPoints.has(event.pointerId)) return;
+      this.touchPoints.set(event.pointerId, position(event));
+      if (this.touchPoints.size === 2) {
+        const distance = touchDistance();
+        if (this.pinchDistance > 0 && distance > 0) this.zoomScale *= this.pinchDistance / distance;
+        this.pinchDistance = distance;
+      }
+    }, { capture: true });
+    const releaseTouch = (event) => {
+      if (!this.touchPoints.delete(event.pointerId)) return;
+      this.pinchDistance = 0;
+      // すべての指を離したら、ピンチの操作が終わる（タップとして扱わない）
+      if (this.touchPoints.size === 0) setTimeout(() => { this.pinching = false; }, 0);
+    };
+    canvas.addEventListener('pointerup', releaseTouch);
+    canvas.addEventListener('pointercancel', releaseTouch);
+
+    canvas.addEventListener('pointerdown', (event) => {
+      const point = position(event);
+      this.pointerPosition = { ...point, inside: true };
+      this.pointerHandlers.down.forEach((handler) => handler(point, event));
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      const point = position(event);
+      this.pointerPosition = { ...point, inside: true };
+      this.pointerHandlers.move.forEach((handler) => handler(point, event));
+    });
+    canvas.addEventListener('pointerup', (event) => {
+      const point = position(event);
+      this.pointerHandlers.up.forEach((handler) => handler(point, event));
+    });
+    canvas.addEventListener('pointerleave', () => {
+      this.pointerPosition.inside = false;
+    });
+    canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+    canvas.addEventListener(
+      'wheel',
+      (event) => {
+        event.preventDefault();
+        // Ctrl+ホイール（トラックパッドのピンチも含む）は倍率でカメラ距離。ホイールだけも段階的にカメラ距離
+        if (event.ctrlKey) this.zoomScale *= Math.exp(Math.max(-60, Math.min(60, event.deltaY)) * 0.0025);
+        else this.wheelDelta += Math.sign(event.deltaY);
+      },
+      { passive: false },
+    );
+  }
+
+  /** ブラウザ自体の拡大（Ctrl+ホイール・ピンチ）を止める。ゲーム画面の外（UIの上）でも効かせる */
+  static blockPageZoom() {
+    window.addEventListener('wheel', (event) => {
+      if (event.ctrlKey) event.preventDefault();
+    }, { passive: false });
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+      document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+    }
+    document.addEventListener('touchmove', (event) => {
+      if (event.touches.length > 1) event.preventDefault();
+    }, { passive: false });
+  }
+
+  consumeZoomScale() {
+    const scale = this.zoomScale;
+    this.zoomScale = 1;
+    return scale;
+  }
+
+  onPointer(type, handler) {
+    this.pointerHandlers[type].push(handler);
+  }
+
+  /* ---------- 画面ボタン（タッチ）からの入力 ---------- */
+  pressTouchAction(action) {
+    this.pressedActions.add(action);
+  }
+
+  setTouchHeld(action, isHeld) {
+    if (isHeld) this.heldTouchActions.add(action);
+    else this.heldTouchActions.delete(action);
+  }
+
+  setJoystick(x, y) {
+    this.joystick.x = x;
+    this.joystick.y = y;
+  }
+
+  /* ---------- ゲーム側からの参照 ---------- */
+  isHeld(action) {
+    if (this.heldTouchActions.has(action) || this.padHeld.has(action)) return true;
+    return (this.keyBindings[action] ?? []).some((key) => this.heldKeys.has(key));
+  }
+
+  /** このフレームで押されたか（1フレームに1回だけ true） */
+  wasPressed(action) {
+    return this.pressedActions.has(action);
+  }
+
+  /** 移動入力（画面基準）。x=右、y=上。長さは最大1 */
+  moveVector() {
+    let x = 0;
+    let y = 0;
+    if (this.isHeld('moveUp')) y += 1;
+    if (this.isHeld('moveDown')) y -= 1;
+    if (this.isHeld('moveLeft')) x -= 1;
+    if (this.isHeld('moveRight')) x += 1;
+    x += this.joystick.x;
+    y += this.joystick.y + this.padMove.y;
+    x += this.padMove.x;
+    const length = Math.hypot(x, y);
+    if (length > 1) {
+      x /= length;
+      y /= length;
+    }
+    return { x, y };
+  }
+
+  consumeWheel() {
+    const delta = this.wheelDelta;
+    this.wheelDelta = 0;
+    return delta;
+  }
+
+  consumeDigit() {
+    const digit = this.digitPressed;
+    this.digitPressed = null;
+    return digit;
+  }
+
+  /** フレームの最後に呼ぶ */
+  endFrame() {
+    this.pressedActions.clear();
+  }
+}

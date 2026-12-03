@@ -1,0 +1,1060 @@
+/**
+ * factory.js
+ * 設備（建築物）の管理と生産シミュレーション。CPU側・Tick単位で処理する（仕様2-3）。
+ *
+ * - 設置: グリッドの空き・設置条件（採掘機は鉱床の上）・解放状況・建設コストを確認する
+ * - 撤去: 建設コストと設備内のアイテムをインベントリに戻す（仮仕様）
+ * - 生産: 画面外かどうかに関係なく、全設備を毎Tick進める（仕様2-5）
+ *
+ * 電力はプロトタイプ範囲外のため、全設備が電力なしで稼働する（仮）。
+ * ベルトもプロトタイプ範囲外のため、設備への投入・取り出しはプレイヤーが手で行う。
+ */
+import { CellType, footprintCells } from '../world/buildGrid.js';
+import { Space3D } from '../world/space3d.js';
+import { buildingCells, groundCells, setGroundLevelFunction } from './shapes.js';
+import { ConveyorSystem } from './conveyor.js';
+import { PowerSystem, vertexKey, connectorPoint, isWireAnchorDef, isPowerDef, wireLength, legacyWireLinks } from './power.js';
+import { StorageBox, isStorageDef, storageOf, storageCanAccept, storageNextOutput } from './storage.js';
+import { FluidSystem, isFluidItem } from './fluids.js';
+import { slopeAlong as shapeAlong, slopeHeight, foundationSlopeCode } from '../world/slopeShape.js';
+
+/** 輸送設備（地面に置いても上を歩ける） */
+/** 2×2単位の設備（土台など）が覆うマス */
+function tileCells(def, x, z) {
+  const tile = def?.tile ?? 1;
+  const cells = [];
+  for (let dx = 0; dx < tile; dx += 1) for (let dz = 0; dz < tile; dz += 1) cells.push({ x: x + dx, z: z + dz });
+  return cells;
+}
+
+const TRANSPORT_KINDS = new Set(['belt', 'splitter', 'merger', 'pipe', 'pump', 'pipe_junction', 'pole', 'gate', 'rail', 'truck_route']);
+/** コンテナ置き場を持つ設備（置き場のコンテナにベルトで詰める・出す） */
+const SLOT_KINDS = new Set(['cargo_platform', 'truck_terminal']);
+
+/** 坂の区画の中の位置 (fx, fz: 0〜1) で、低い端から高い端へ 0→1 */
+export function slopeAlong(dir, fx, fz) {
+  return shapeAlong(dir, fx, fz);
+}
+
+export class Factory {
+  /**
+   * @param {object} gameData
+   * @param {import('../world/buildGrid.js').BuildGrid} grid
+   * @param {import('./inventory.js').Inventory} inventory
+   * @param {import('../core/eventBus.js').EventBus} events
+   */
+  constructor(gameData, grid, inventory, events) {
+    this.data = gameData;
+    this.grid = grid;
+    this.inventory = inventory;
+    this.events = events;
+    this.tps = gameData.config.simulation.ticksPerSecond;
+
+    /** 設備ID → 設備の状態 */
+    this.buildings = new Map();
+    this.nextId = 1;
+
+    /** 鉱床ID → 鉱床データ */
+    this.resourceNodes = new Map();
+    /** 3次元の占有（設備・ベルト・パイプ） */
+    this.space = new Space3D();
+    this.buildConfig = gameData.config.build;
+    /** ベルト・分岐機・合流機 */
+    this.conveyor = new ConveyorSystem(this);
+    /** 電力（電柱・電線・発電機・蓄電池） */
+    this.power = new PowerSystem(this);
+    /** 液体（パイプ・ポンプ・タンク） */
+    this.fluids = new FluidSystem(this);
+    /** 頂点 → 電柱ID */
+    this.poleAt = new Map();
+    /** セル "x,z" → 土台ID */
+    this.foundationAt = new Map();
+    /** セル "x,z" → 線路ID */
+    this.railAt = new Map();
+    /** 解放済みの機能（設備以外。例: cloud_storage） */
+    this.features = new Set();
+    /** クラウドストレージ（Hubのアイテム保管。Hubの位置に依存しない。仕様19-2・19-3） */
+    this.cloudCounts = {};
+    this.cloud = new StorageBox(this.cloudCounts, gameData.config.hub?.cloudStacks ?? 120, (item) => gameData.stackSize(item));
+    /** 地形の高さ（TerrainMap）。main から設定 */
+    this.terrain = null;
+    setGroundLevelFunction((x, z) => this.groundLevel(x, z));
+    /** 回収して持ち運び中のコンテナ（中身ごと）: [{ storage }] */
+    this.carriedContainers = [];
+    /** 直前の撤去が失敗した理由（UI表示用） */
+    this.lastRemoveError = null;
+    /** 解放済みの設備ID */
+    /** クリエイティブモード（動作テスト用）: 全設備解放・建設コスト不要 */
+    this.creative = false;
+    this.unlocked = new Set([...gameData.buildings.values()].filter((def) => def.unlockedAtStart).map((def) => def.id));
+  }
+
+  setResourceNodes(nodes) {
+    this.resourceNodes = new Map(nodes.map((node) => [node.id, node]));
+  }
+
+  /* ------------------------------------------------------------ */
+  /* 設置と撤去                                                     */
+  /* ------------------------------------------------------------ */
+
+  /**
+   * 指定位置に設置できるか調べる。
+   * @returns {{ ok: boolean, reason?: string, nodeId?: string }}
+   */
+  /** クラウドストレージの中身を入れ替える（セーブの読み込み・新規ワールド） */
+  setCloud(counts) {
+    for (const key of Object.keys(this.cloudCounts)) delete this.cloudCounts[key];
+    Object.assign(this.cloudCounts, counts);
+  }
+
+  /** 地形の段の高さ（土台を除く） */
+  terrainLevel(x, z) {
+    return this.terrain?.level(x, z) ?? 0;
+  }
+
+  /** セルの地面の高さ。土台があれば土台の上面、なければ地形の段 */
+  groundLevel(x, z) {
+    const foundationId = this.foundationAt.get(`${x},${z}`);
+    if (foundationId) return this.buildings.get(foundationId)?.y ?? 0;
+    return this.terrainLevel(x, z);
+  }
+
+  /** 地形の斜面の形（slopeShape.js のコード。0〜3 はまっすぐな坂の上る向き、4〜11 は角の坂）。坂でなければ -1（小さいワールドには斜面はない） */
+  terrainSlope(x, z) {
+    return this.terrain?.slopeAt?.(x, z) ?? -1;
+  }
+
+  /** 地形の一番高い所（斜面なら上の端 = 段 + 1）。土台の高さを決めるのに使う */
+  terrainTop(x, z) {
+    return this.terrainLevel(x, z) + (this.terrainSlope(x, z) >= 0 ? 1 : 0);
+  }
+
+  /** セルが坂（地形の斜面か斜面土台）なら上る向き、そうでなければ -1 */
+  slopeDirAt(x, z) {
+    const foundationId = this.foundationAt.get(`${x},${z}`);
+    if (foundationId) {
+      const building = this.buildings.get(foundationId);
+      return foundationSlopeCode(this.data.buildings.get(building?.typeId), building?.rotation ?? 0);
+    }
+    return this.terrainSlope(x, z);
+  }
+
+  /**
+   * 点 (x, z) の地面の表面の高さ（小数）。坂の上ではなめらかに変わる（人・車が坂を上り下りするのに使う）
+   * 斜面土台は2×2の区画全体で1段、地形の斜面は1セルで1段上がる
+   */
+  surfaceHeight(x, z) {
+    const cx = Math.floor(x);
+    const cz = Math.floor(z);
+    const foundationId = this.foundationAt.get(`${cx},${cz}`);
+    if (foundationId) {
+      const building = this.buildings.get(foundationId);
+      const y = building?.y ?? 0;
+      const def = this.data.buildings.get(building?.typeId);
+      if (!def?.ramp) return y;
+      const tile = def.tile ?? 1;
+      const u = Math.min(1, Math.max(0, (x - building.x) / tile));
+      const v = Math.min(1, Math.max(0, (z - building.z) / tile));
+      return y + slopeHeight(foundationSlopeCode(def, building.rotation ?? 0), u, v);
+    }
+    const level = this.terrainLevel(cx, cz);
+    const code = this.terrainSlope(cx, cz);
+    if (code < 0) return level;
+    return level + slopeHeight(code, x - cx, z - cz);
+  }
+
+  /** 頂点（セルの角）の高さ。周りの4セルの地面の一番高い所 */
+  vertexLevel(x, z) {
+    return Math.max(this.groundLevel(x - 1, z - 1), this.groundLevel(x, z - 1), this.groundLevel(x - 1, z), this.groundLevel(x, z));
+  }
+
+  /** 設備を置く高さ（占有範囲の地面の一番高い所） */
+  baseLevelFor(def, x, z, rotation) {
+    let level = 0;
+    for (const cell of footprintCells(x, z, def.size, rotation)) level = Math.max(level, this.groundLevel(cell.x, cell.z));
+    return level;
+  }
+
+  checkPlacement(typeId, x, z, rotation, { ignoreCost = false, y = 0, shape = null, path = null, ends = null } = {}) {
+    const def = this.data.buildings.get(typeId);
+    if (!def) return { ok: false, reason: '未定義の設備です' };
+    if (!this.isUnlocked(typeId)) return { ok: false, reason: 'まだ解放されていません' };
+    if (def.kind === 'wire') return this.checkWireLink(def, ends, ignoreCost);
+    if (def.kind === 'pole') return this.checkVertexPlacement(def, x, z, path, ignoreCost);
+    if (def.kind === 'foundation') return this.checkFoundationPlacement(def, x, z, ignoreCost, y);
+
+    if (def.kind === 'hub' || def.kind === 'space_elevator') {
+      for (const other of this.buildings.values()) if (other.typeId === typeId) return { ok: false, reason: `${def.name}はワールドに1つだけです` };
+    }
+    const cells = buildingCells(def, { x, y, z, rotation, shape });
+    if (!cells.every((cell) => this.grid.isInside(cell.x, cell.z))) return { ok: false, reason: 'ワールドの外です' };
+    if (!cells.every((cell) => cell.y >= 0 && cell.y <= this.buildConfig.maxLevel)) return { ok: false, reason: `高さ0〜${this.buildConfig.maxLevel}の範囲に置いてください` };
+
+    let nodeId = null;
+    for (const cell of cells) {
+      if (cell.y < this.groundLevel(cell.x, cell.z)) return { ok: false, reason: '地面・崖にめり込みます（高さを上げるか、土台で高さをそろえてください）' };
+    }
+    const ground = cells.filter((cell) => cell.y === this.groundLevel(cell.x, cell.z));
+    // 坂（地形の斜面・斜面土台）の上には、線路・トラック用の道・車両しか置けない
+    if (!['rail', 'truck_route', 'vehicle'].includes(def.kind) && ground.some((cell) => this.slopeDirAt(cell.x, cell.z) >= 0)) {
+      return { ok: false, reason: '坂の上には置けません（土台で平らにしてください）' };
+    }
+    const freePlacement = def.placement === 'line' || def.placement === 'transport';
+    if (!freePlacement && def.kind !== 'vehicle') {
+      // 床に置く設備は、占有範囲の地面の高さがそろっている必要がある（仕様3-3・7-4: 土台で調整する）
+      const footprint = footprintCells(x, z, def.size, rotation);
+      if (footprint.some((cell) => this.groundLevel(cell.x, cell.z) !== y)) return { ok: false, reason: '地面の高さがそろっていません（土台で高さをそろえてください）' };
+    }
+    if (def.placement === 'resource_node') {
+      if (!ground.length) return { ok: false, reason: '資源鉱床の上に置いてください' };
+      // 採掘機: 地面のセルがすべて同じ鉱床である必要がある
+      const first = this.grid.get(ground[0].x, ground[0].z);
+      const allSameNode = first?.type === CellType.NODE && ground.every((cell) => {
+        const info = this.grid.get(cell.x, cell.z);
+        return info?.type === CellType.NODE && info.refId === first.refId;
+      });
+      if (!allSameNode) return { ok: false, reason: def.nodeResources ? '水源・原油源の上に置いてください' : '資源鉱床の上に置いてください' };
+      const resource = this.resourceNodes.get(first.refId)?.resource;
+      if (def.nodeResources ? !def.nodeResources.includes(resource) : isFluidItem(this.data, resource)) {
+        return { ok: false, reason: def.nodeResources ? `${def.nodeResources.map((item) => this.data.itemName(item)).join('・')}の源の上に置いてください` : '液体の源には抽出機を置いてください' };
+      }
+      nodeId = first.refId;
+    } else if (def.kind === 'vehicle' ? ground.some((cell) => this.grid.get(cell.x, cell.z) && this.grid.get(cell.x, cell.z).type !== CellType.TRANSPORT) : !this.grid.areCellsFree(ground)) {
+      // 車両は道やベルトの上にも置ける
+      return { ok: false, reason: 'ほかの物と重なっています' };
+    }
+    // 木・岩の上空は obstacleHeight より上なら通せる。外周の丘は不可
+    for (const cell of cells) {
+      const groundY = this.groundLevel(cell.x, cell.z);
+      if (cell.y === groundY) continue;
+      const info = this.grid.get(cell.x, cell.z);
+      const lowObstacle = info?.refId !== 'lake' && cell.y - groundY < this.buildConfig.obstacleHeight;
+      if (info?.type === CellType.OBSTACLE && (info.refId === 'border' || lowObstacle)) {
+        return { ok: false, reason: '木や岩、丘と重なっています' };
+      }
+    }
+    if (!this.space.isFree(cells)) return { ok: false, reason: 'ほかの物と重なっています' };
+
+    const cost = this.placementCost(def, { shape });
+    if (!ignoreCost && !this.creative && !(def.kind === 'container' && this.carriedContainers.length) && !this.inventory.hasAll(cost)) {
+      const text = cost.map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、');
+      return { ok: false, reason: `素材が足りません（${text}）` };
+    }
+    return { ok: true, nodeId, cells };
+  }
+
+  /** 土台（床）の設置判定。木・岩・丘の上と、すでに土台がある所には置けない */
+  checkFoundationPlacement(def, x, z, ignoreCost, y = null) {
+    // 土台は2×2ブロック。4マスすべてが置ける所でなければならない。高さは4マスのうち一番高い地形に合わせる
+    const cells = tileCells(def, x, z);
+    const top = Math.max(...cells.map((cell) => this.terrainTop(cell.x, cell.z)));
+    for (const cell of cells) {
+      const check = this.checkFoundationCell(cell.x, cell.z, y ?? top);
+      if (!check.ok) return check;
+    }
+    if (!ignoreCost && !this.creative && !this.inventory.hasAll(def.cost ?? [])) return { ok: false, reason: '素材が足りません' };
+    return { ok: true, cells: [] };
+  }
+
+  checkFoundationCell(x, z, y) {
+    if (!this.grid.isInside(x, z)) return { ok: false, reason: 'ワールドの外です' };
+    if (this.grid.get(x, z)?.type === CellType.OBSTACLE) return { ok: false, reason: '木や岩、丘、湖の上には置けません' };
+    if (this.foundationAt.has(`${x},${z}`)) return { ok: false, reason: 'すでに土台があります' };
+    const terrainY = this.terrainTop(x, z);
+    const level = y ?? terrainY;
+    if (level < terrainY) return { ok: false, reason: '地形より低い所には置けません' };
+    if (level > this.buildConfig.maxLevel) return { ok: false, reason: `高さ${this.buildConfig.maxLevel}より上には置けません` };
+    const floorY = this.terrainLevel(x, z);
+    if (level > floorY) {
+      // 持ち上げた土台（と地形の斜面を埋める土台）は地形から上面までを埋める。間に物があると置けない
+      if (this.grid.get(x, z)) return { ok: false, reason: 'ほかの物と重なっています' };
+      for (let cellY = floorY; cellY <= level; cellY += 1) {
+        if (this.space.get(x, cellY, z)) return { ok: false, reason: 'ほかの物と重なっています' };
+      }
+    }
+    return { ok: true };
+  }
+
+  /**
+   * 土台に道路の塗装をする（pattern が null なら消す）。塗れたら true
+   * part: 塗装の区画（tile×tile）の中のどのマスか { dx, dz, tile }。模様はその区画の大きさで描く
+   */
+  paintFoundation(x, z, pattern, rotation, part = null) {
+    const id = this.foundationAt.get(`${x},${z}`);
+    const building = id ? this.buildings.get(id) : null;
+    if (!building || this.data.buildings.get(building.typeId)?.ramp) return false;
+    building.paint = pattern ? { pattern, rotation, ...(part ? { part } : {}) } : null;
+    this.events.emit('foundation:painted', building);
+    return true;
+  }
+
+  foundationAtCell(x, z) {
+    const id = this.foundationAt.get(`${x},${z}`);
+    return id ? this.buildings.get(id) ?? null : null;
+  }
+
+  /**
+   * 電柱（頂点に立つ）の設置判定（仕様15-1）。設備ブロックの内部（同じ設備のセルに囲まれた頂点）には置けない。
+   */
+  checkVertexPlacement(def, x, z, path, ignoreCost) {
+    const border = this.buildConfig.border ?? 2;
+    const inside = (vx, vz) => vx >= border && vz >= border && vx <= this.grid.sizeX - border && vz <= this.grid.sizeZ - border;
+    const ownerAt = (cx, cz) => {
+      const id = this.space.get(cx, 0, cz);
+      if (!id) return null;
+      const kind = this.data.buildings.get(this.buildings.get(id)?.typeId)?.kind;
+      return kind === 'belt' || kind === 'splitter' || kind === 'merger' || kind === 'pipe' ? null : id;
+    };
+    {
+      if (!inside(x, z)) return { ok: false, reason: 'ワールドの外です' };
+      if (this.poleAt.has(vertexKey(x, z))) return { ok: false, reason: 'すでに電柱があります' };
+      const around = [ownerAt(x - 1, z - 1), ownerAt(x, z - 1), ownerAt(x - 1, z), ownerAt(x, z)];
+      if (around[0] && around.every((id) => id === around[0])) return { ok: false, reason: '設備の内部には置けません' };
+    }
+    const cost = this.placementCost(def, { path });
+    if (!ignoreCost && !this.creative && !this.inventory.hasAll(cost)) {
+      const text = cost.map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、');
+      return { ok: false, reason: `素材が足りません（${text}）` };
+    }
+    return { ok: true, cells: [] };
+  }
+
+  /**
+   * 電線の設置判定（2026-12-02 ユーザー指定）。電線は「電柱→電柱」か「電柱→設備の接続口」だけ。
+   * 地面には置けない。設備どうしを直接はつなげない。同じ組を2本つながない。長さは config.power.wireMaxLength まで。
+   * @param {[string,string]} ends 両端の設備ID
+   */
+  checkWireLink(def, ends, ignoreCost) {
+    if (!ends || !ends[0]) return { ok: false, reason: '電柱か設備の接続口（矢印）から引いてください' };
+    if (!ends[1]) return { ok: false, reason: '電線は電柱か設備の接続口（矢印）につないでください（地面には置けません）' };
+    const [a, b] = ends.map((id) => this.buildings.get(id));
+    if (!a || !b) return { ok: false, reason: 'つなぐ先がありません' };
+    if (a.id === b.id) return { ok: false, reason: '別の電柱か設備を選んでください' };
+    const defA = this.data.buildings.get(a.typeId);
+    const defB = this.data.buildings.get(b.typeId);
+    if (!isWireAnchorDef(defA) || !isWireAnchorDef(defB)) return { ok: false, reason: '電線は電柱か、電気を使う・作る設備にだけつなげます' };
+    if (defA.kind !== 'pole' && defB.kind !== 'pole') return { ok: false, reason: '設備どうしは直接つなげません（間に電柱を立ててください）' };
+    for (const other of this.buildings.values()) {
+      if (other.ends && other.ends.includes(a.id) && other.ends.includes(b.id)) return { ok: false, reason: 'すでに電線でつながっています' };
+    }
+    const length = wireLength([connectorPoint(defA, a), connectorPoint(defB, b)]);
+    const max = this.data.config.power?.wireMaxLength ?? 100;
+    // ロード時（ignoreCost）は長さで弾かない（古いセーブの置き換えで長くなることがある）
+    if (!ignoreCost && length > max) return { ok: false, reason: `電線が長すぎます（${Math.round(length)} / 最大 ${max} ブロック）` };
+    const cost = this.placementCost(def, {});
+    if (!ignoreCost && !this.creative && !this.inventory.hasAll(cost)) {
+      const text = cost.map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、');
+      return { ok: false, reason: `素材が足りません（${text}）` };
+    }
+    return { ok: true, cells: [], length };
+  }
+
+  /** 電線の両端の接続位置（ワールド座標） */
+  wirePathOf(ends) {
+    return ends.map((id) => {
+      const building = this.buildings.get(id);
+      const point = connectorPoint(this.data.buildings.get(building.typeId), building);
+      return { x: point.x, y: point.y, z: point.z };
+    });
+  }
+
+  /**
+   * 古い電線（境界線に沿う方式）を新しい電線に置き換える（ロード時。素材は使わない）。
+   * @returns {number} 置き換えて引いた電線の数
+   */
+  convertLegacyWires(oldWires) {
+    if (!oldWires.length) return 0;
+    const links = legacyWireLinks(oldWires, [...this.buildings.values()], this.data);
+    let count = 0;
+    for (const ends of links) {
+      const [a] = this.wirePathOf(ends);
+      if (this.place('power_wire', Math.round(a.x), Math.round(a.z), 0, { ends, y: 0, legacy: true })?.ok !== false) count += 1;
+    }
+    return count;
+  }
+
+  /** 建設コスト。ベルト・パイプは占有セル数ぶん（階段・リフトは長さに比例。仮）。電線は1本ごと（ワイヤー×1） */
+  placementCost(def, building) {
+    const base = def.cost ?? [];
+    if (def.kind !== 'belt' && def.kind !== 'pipe') return base;
+    const count = buildingCells(def, { x: 0, y: 0, z: 0, rotation: 0, shape: building.shape }).length;
+    return base.map((entry) => ({ item: entry.item, amount: entry.amount * count }));
+  }
+
+  /**
+   * 設備を設置する。
+   * @param {object} [restore] ロード時に復元する状態（このときはコストを消費しない）
+   */
+  place(typeId, x, z, rotation, restore = null, options = {}) {
+    const kind = this.data.buildings.get(typeId)?.kind;
+    let y = restore?.y ?? options.y;
+    if (y === undefined) {
+      if (kind === 'foundation') y = Math.max(...tileCells(this.data.buildings.get(typeId), x, z).map((cell) => this.terrainTop(cell.x, cell.z)));
+      else if (kind === 'pole') y = this.vertexLevel(x, z);
+      else if (kind === 'wire') y = 0; // 電線の高さは両端の接続位置（path）が持つ
+      else y = 0;
+    }
+    const shape = restore?.shape ?? options.shape ?? null;
+    const ends = restore?.ends ?? options.ends ?? null;
+    let path = restore?.path ?? options.path ?? null;
+    const check = this.checkPlacement(typeId, x, z, rotation, { ignoreCost: Boolean(restore), y, shape, path, ends });
+    if (kind === 'wire' && check.ok) path = this.wirePathOf(ends);
+    if (!check.ok && !(restore && check.reason === 'まだ解放されていません')) return check;
+
+    const def = this.data.buildings.get(typeId);
+    const usesCarried = def.kind === 'container' && this.carriedContainers.length > 0;
+    if (!restore && !this.creative && !usesCarried) {
+      for (const entry of this.placementCost(def, { shape, path })) this.inventory.remove(entry.item, entry.amount);
+    }
+
+    const id = restore?.id ?? `b${this.nextId}`;
+    const numericId = Number(String(id).slice(1));
+    if (Number.isFinite(numericId)) this.nextId = Math.max(this.nextId, numericId + 1);
+
+    const building = {
+      id,
+      typeId,
+      x,
+      y,
+      z,
+      rotation,
+      shape,
+      nodeId: check.nodeId ?? restore?.nodeId ?? null,
+      recipeId: restore?.recipeId ?? def.defaultRecipe ?? null,
+      input: restore?.input ?? null, // { item, amount }
+      output: restore?.output ?? null, // { item, amount }
+      progress: restore?.progress ?? 0,
+      clockSpeed: restore?.clockSpeed ?? def.defaultClockSpeed ?? 1,
+      // 起動にかかる残りTick（採掘機は設置直後に起動時間がある。Satisfactory と同じ 10秒）
+      startupTicks: restore?.startupTicks ?? Math.round((def.startupSeconds ?? 0) * this.tps),
+      running: false,
+    };
+    if (def.kind === 'belt') building.items = restore?.items ?? [];
+    if (def.kind === 'wire') {
+      building.path = path;
+      building.ends = [...ends];
+    }
+    if (def.kind === 'pole') this.poleAt.set(vertexKey(x, z), id);
+    if (def.kind === 'foundation') {
+      for (const cell of tileCells(def, x, z)) this.foundationAt.set(`${cell.x},${cell.z}`, id);
+      building.paint = restore?.paint ?? null;
+      // 置いたときの大きさ（2026-12-02 に土台を2×2→1×1にした。古いセーブの見分けに使う）
+      building.tile = def.tile ?? 1;
+    }
+    if (def.kind === 'cloud_io') building.cloudItem = restore?.cloudItem ?? null;
+    if (def.kind === 'station') {
+      const count = [...this.buildings.values()].filter((entry) => entry.typeId === typeId).length + 1;
+      building.stationName = restore?.stationName ?? `駅 ${count}`;
+    }
+    if (restore?.fluidIn) building.fluidIn = restore.fluidIn;
+    if (restore?.fluidOut) building.fluidOut = restore.fluidOut;
+    if (def.kind === 'processor') {
+      // 加工設備の材料置き場: 材料ごとの量 { item: amount }（固体・液体とも。2026-11-27 から複数の材料に対応）
+      // 古いセーブの input / fluidIn（材料1つ）はここへ移す
+      building.inputs = { ...(restore?.inputs ?? {}) };
+      for (const legacy of [restore?.input, restore?.fluidIn]) {
+        if (legacy?.item && legacy.amount > 0) building.inputs[legacy.item] = (building.inputs[legacy.item] ?? 0) + legacy.amount;
+      }
+      building.input = null;
+      building.fluidIn = null;
+    }
+    if (def.kind === 'fluid_tank') building.fluidStore = restore?.fluidStore ?? { item: null, amount: 0 };
+    if (SLOT_KINDS.has(def.kind)) {
+      building.slots = restore?.slots ?? Array.from({ length: def.containerSlots ?? 2 }, () => null);
+      building.platformMode = restore?.platformMode ?? 'unload';
+    }
+    if (def.kind === 'truck_terminal') {
+      const count = [...this.buildings.values()].filter((entry) => entry.typeId === typeId).length + 1;
+      building.stationName = restore?.stationName ?? `ターミナル ${count}`;
+    }
+    if (def.kind === 'gate') {
+      building.gateRole = restore?.gateRole ?? 'start';
+      building.course = restore?.course ?? 1;
+      building.order = restore?.order ?? 1;
+    }
+    if (def.generatorMW || def.kind === 'truck_terminal') {
+      building.fuel = restore?.fuel ?? null;
+      building.fuelEnergy = restore?.fuelEnergy ?? 0;
+    }
+    if (def.kind === 'battery') building.charge = restore?.charge ?? 0;
+    if (isStorageDef(def)) {
+      // コンテナは持ち運び中のものがあれば、その中身ごと置く
+      const carried = !restore && def.kind === 'container' ? this.carriedContainers.shift() : null;
+      building.storage = { ...(restore?.storage ?? carried?.storage ?? {}) };
+      if (def.filterable) {
+        building.filter = restore?.filter ?? [];
+        building.passThrough = restore?.passThrough ?? true;
+      }
+      building.outputCursorItem = 0;
+    }
+    if (def.kind === 'splitter' || def.kind === 'merger') {
+      building.buffer = restore?.buffer ?? null;
+      building.priorities = restore?.priorities ?? [1, 2, 3];
+      building.cursor = 0;
+    }
+
+    const cellType = TRANSPORT_KINDS.has(def.kind) ? CellType.TRANSPORT : CellType.BUILDING;
+    for (const cell of groundCells(def, building)) {
+      if (this.grid.get(cell.x, cell.z)?.type === CellType.NODE && def.placement === 'resource_node') {
+        this.grid.set(cell.x, cell.z, CellType.BUILDING, id);
+      } else {
+        this.grid.set(cell.x, cell.z, cellType, id);
+      }
+    }
+    this.space.occupy(buildingCells(def, building), id);
+    if (def.kind === 'rail') this.railAt.set(`${x},${z}`, id);
+    this.buildings.set(id, building);
+    this.conveyor.markDirty();
+    this.power.markDirty();
+    this.fluids.markDirty();
+    this.events.emit('building:placed', building);
+    return { ok: true, building };
+  }
+
+  /** 解放済みか（クリエイティブでは全設備） */
+  isUnlocked(typeId) {
+    return this.creative || this.unlocked.has(typeId);
+  }
+
+  /** Hubなど撤去できない設備は false */
+  canRemove(building) {
+    const def = this.data.buildings.get(building.typeId);
+    return def.buildable !== false;
+  }
+
+  remove(buildingId) {
+    const building = this.buildings.get(buildingId);
+    if (!building || !this.canRemove(building)) return false;
+    const def = this.data.buildings.get(building.typeId);
+
+    this.lastRemoveError = null;
+    if (def.kind === 'foundation') {
+      // 持ち上げた土台の上に物があると撤去しない（宙に浮くため）
+      const onTop = tileCells(def, building.x, building.z).some((cell) => (building.y ?? 0) > this.terrainLevel(cell.x, cell.z) && (this.grid.get(cell.x, cell.z) || this.space.get(cell.x, building.y, cell.z)));
+      if (onTop) {
+        this.lastRemoveError = '上に設備があります。先に上の設備を撤去してください';
+        return false;
+      }
+    }
+    // コンテナは中身ごと回収して持ち運ぶ（仕様14-2）
+    if (def.kind === 'container') {
+      this.carriedContainers.push({ storage: { ...(building.storage ?? {}) } });
+      building.storage = {};
+    } else if (def.kind === 'storage') {
+      // 倉庫の中身が持ち物に入りきらないときは撤去しない（中身を失わないため）
+      if (!this.inventoryCanHold(building.storage ?? {})) {
+        this.lastRemoveError = '中身が持ち物に入りきりません。先に取り出してください';
+        return false;
+      }
+    }
+    // 中身と建設コストを返却（入りきらない分は失われる。仮仕様）
+    const returned = [];
+    const giveBack = (item, amount) => {
+      if (!item || amount <= 0) return;
+      const added = this.inventory.add(item, amount);
+      returned.push({ item, amount: added, lost: amount - added });
+    };
+    giveBack(building.input?.item, building.input?.amount ?? 0);
+    for (const [item, amount] of Object.entries(building.inputs ?? {})) if (!isFluidItem(this.data, item)) giveBack(item, Math.floor(amount));
+    giveBack(building.output?.item, building.output?.amount ?? 0);
+    for (const entry of building.items ?? []) giveBack(entry.item, 1);
+    if (building.buffer) giveBack(building.buffer, 1);
+    giveBack(building.fuel?.item, building.fuel?.amount ?? 0);
+    for (const [item, amount] of Object.entries(building.storage ?? {})) giveBack(item, amount);
+    // プラットフォームに置かれていたコンテナは中身ごと持ち運びに回す
+    for (const slot of building.slots ?? []) if (slot) this.carriedContainers.push({ storage: { ...slot.storage } });
+    // コンテナ本体は持ち運ぶので建設コストは返さない
+    if (def.kind === 'container') {
+      this.releaseCells(def, building);
+      this.buildings.delete(buildingId);
+      this.events.emit('building:removed', { building, returned, carried: true });
+      return true;
+    }
+    // クリエイティブでは建設コストを払っていないので返さない
+    if (!this.creative) for (const entry of this.placementCost(def, building)) giveBack(entry.item, entry.amount);
+    // 電柱・設備を撤去したら、つながっていた電線も外す（ワイヤーは返却）
+    if (def.kind === 'pole' || isPowerDef(def)) {
+      for (const wire of [...this.buildings.values()]) if (wire.ends?.includes(buildingId)) this.remove(wire.id);
+    }
+
+    this.releaseCells(def, building);
+    this.buildings.delete(buildingId);
+    this.conveyor.markDirty();
+    this.events.emit('building:removed', { building, returned });
+    return true;
+  }
+
+  /** コンテナを車両・貨車に積むため、中身ごと設備一覧から外す（返却も持ち運びもしない） */
+  detachContainer(building) {
+    const def = this.data.buildings.get(building.typeId);
+    this.releaseCells(def, building);
+    this.buildings.delete(building.id);
+    this.events.emit('building:removed', { building, returned: [], loaded: true });
+  }
+
+  removeAll() {
+    this.carriedContainers = [];
+    for (const building of [...this.buildings.values()]) {
+      const def = this.data.buildings.get(building.typeId);
+      this.releaseCells(def, building);
+      this.buildings.delete(building.id);
+      this.events.emit('building:removed', { building, returned: [] });
+    }
+  }
+
+  /** 占有を解除。採掘機の下にあった鉱床は元に戻す */
+  releaseCells(def, building) {
+    for (const cell of groundCells(def, building)) {
+      if (this.grid.get(cell.x, cell.z)?.refId !== building.id) continue;
+      if (building.nodeId) this.grid.set(cell.x, cell.z, CellType.NODE, building.nodeId);
+      else this.grid.clear(cell.x, cell.z);
+    }
+    this.space.release(buildingCells(def, building), building.id);
+    if (def.kind === 'pole' && this.poleAt.get(vertexKey(building.x, building.z)) === building.id) this.poleAt.delete(vertexKey(building.x, building.z));
+    if (def.kind === 'foundation') {
+      for (const cell of tileCells(def, building.x, building.z)) if (this.foundationAt.get(`${cell.x},${cell.z}`) === building.id) this.foundationAt.delete(`${cell.x},${cell.z}`);
+    }
+    if (def.kind === 'rail' && this.railAt.get(`${building.x},${building.z}`) === building.id) this.railAt.delete(`${building.x},${building.z}`);
+    this.conveyor.markDirty();
+    this.power.markDirty();
+    this.fluids.markDirty();
+  }
+
+  /** 中身（{item:個数}）が全部、持ち物に入るか */
+  inventoryCanHold(counts) {
+    const entries = Object.entries(counts).filter(([, amount]) => amount > 0);
+    if (!entries.length) return true;
+    return this.inventory.canHoldAll(Object.fromEntries(entries));
+  }
+
+  /** 採掘機が既に置かれた鉱床か */
+  minerOnNode(nodeId) {
+    for (const building of this.buildings.values()) {
+      if (building.nodeId === nodeId) return building;
+    }
+    return null;
+  }
+
+  /* ------------------------------------------------------------ */
+  /* 生産シミュレーション                                           */
+  /* ------------------------------------------------------------ */
+
+  /** 1Tick分、全設備を進める */
+  tick() {
+    if (this.conveyor.dirty) this.conveyor.rebuild();
+    // 電力の判定（前Tickの「動きたい」状態から、ネットワークごとに供給できるか決める）
+    this.power.tick();
+    this.fluids.tick();
+    for (const building of this.buildings.values()) {
+      const def = this.data.buildings.get(building.typeId);
+      if (def.kind === 'miner') this.tickMiner(building, def);
+      else if (def.kind === 'fluid_extractor') this.tickFluidExtractor(building, def);
+      else if (def.kind === 'processor') this.tickProcessor(building, def);
+      else if (def.kind === 'cloud_io' && def.cloudIo === 'out') this.tickCloudDownloader(building);
+      if (building.storage) {
+        this.tickStorageOutput(building, def);
+        continue;
+      }
+      if (building.slots && SLOT_KINDS.has(def.kind)) {
+        this.tickSlotOutput(building);
+        continue;
+      }
+      // 搬出口にベルトがつながっていれば、完成品を1Tickに1個ずつ送り出す
+      if (building.output?.amount > 0 && this.conveyor.hasOutputLink(building)) {
+        if (this.conveyor.pushFromMachine(building, building.output.item)) {
+          building.output.amount -= 1;
+          if (building.output.amount <= 0) building.output = null;
+        }
+      }
+    }
+    this.conveyor.tick();
+  }
+
+  /** クラウド搬出機: 選んだアイテムをクラウドから1Tickに1個まで送り出す */
+  tickCloudDownloader(building) {
+    const item = building.cloudItem;
+    if (!item || this.cloud.count(item) <= 0 || !this.conveyor.hasOutputLink(building)) return;
+    if (this.conveyor.pushFromMachine(building, item)) this.cloud.remove(item, 1);
+  }
+
+  /** 倉庫の搬出: 1Tickに1個まで。実際の速さは接続ベルトが受け取れる速さで決まる */
+  tickStorageOutput(building, def) {
+    if (!this.conveyor.hasOutputLink(building)) return;
+    const kinds = Object.keys(building.storage).length;
+    for (let attempt = 0; attempt < kinds; attempt += 1) {
+      const item = storageNextOutput(building, def);
+      if (!item) return;
+      building.outputCursorItem = (building.outputCursorItem ?? 0) + 1;
+      if (this.conveyor.pushFromMachine(building, item)) {
+        storageOf(this, building).remove(item, 1);
+        return;
+      }
+    }
+  }
+
+  /** 置き場のコンテナ（中身の箱）。コンテナは32スタック */
+  slotBoxes(building) {
+    const stacks = this.data.buildings.get('container')?.stacks ?? 32;
+    return (building.slots ?? []).map((slot) => (slot ? new StorageBox(slot.storage, stacks, (item) => this.data.stackSize(item)) : null));
+  }
+
+  /**
+   * 置き場の毎Tick処理。
+   * 「降ろす」設定: コンテナの中身を搬出口のベルトへ1Tickに1個まで出す。
+   * 中身が空になったコンテナは自動で消える（ユーザー指示 2026-11-26）。
+   */
+  tickSlotOutput(building) {
+    this.purgeEmptySlots(building);
+    if (building.platformMode !== 'unload' || !this.conveyor.hasOutputLink(building)) return;
+    for (const box of this.slotBoxes(building)) {
+      if (!box) continue;
+      const item = Object.keys(box.counts).find((key) => box.counts[key] > 0);
+      if (!item) continue;
+      if (this.conveyor.pushFromMachine(building, item)) box.remove(item, 1);
+      this.purgeEmptySlots(building);
+      return;
+    }
+  }
+
+  /** 中身のないコンテナを置き場から消す */
+  purgeEmptySlots(building) {
+    let changed = false;
+    (building.slots ?? []).forEach((slot, index) => {
+      if (slot && !Object.values(slot.storage ?? {}).some((amount) => amount > 0)) {
+        building.slots[index] = null;
+        changed = true;
+      }
+    });
+    if (changed) this.events.emit('platform:changed', building);
+  }
+
+  /** 「積む」設定の置き場で、item を詰められるコンテナ。なければ空いた置き場に新しいコンテナを用意できるか */
+  slotTargetFor(building, item) {
+    const boxes = this.slotBoxes(building);
+    const index = boxes.findIndex((box) => box && box.spaceFor(item) > 0);
+    if (index >= 0) return { index, box: boxes[index] };
+    const free = boxes.findIndex((box) => !box);
+    return free >= 0 ? { index: free, box: null } : null;
+  }
+
+  /** ベルトから設備の搬入口へ入れられるか */
+  canInsertItem(building, item, slot = null) {
+    const def = this.data.buildings.get(building.typeId);
+    // 燃料専用の搬入口（トラックターミナル）: 燃料置き場へ入れる。燃料以外は受け取らない
+    if (slot !== null && def.ports?.[slot]?.role === 'fuel') return this.fuelPortSpace(building, def, item) > 0;
+    // 「積む」設定の置き場: 置き場のコンテナに詰める
+    if (SLOT_KINDS.has(def.kind)) return building.platformMode === 'load' && Boolean(this.slotTargetFor(building, item));
+    if (isStorageDef(def)) return storageCanAccept(this, building, def, item);
+    if (def.kind === 'cloud_io') return def.cloudIo === 'in' && this.cloud.spaceFor(item) > 0;
+    if (def.generatorMW) {
+      if (!this.power.fuelEnergyOf(def, item)) return false;
+      if (building.fuel && building.fuel.item !== item) return false;
+      return (building.fuel?.amount ?? 0) < this.data.stackSize(item) * (def.fuelSlots ?? 1);
+    }
+    if (def.kind !== 'processor') return false;
+    return (building.inputs?.[item] ?? 0) < this.inputCapacity(building, item);
+  }
+
+  /** 燃料専用口から入れられる残り（トラックの燃料の種類だけ。違う燃料が残っていれば 0） */
+  fuelPortSpace(building, def, item) {
+    const fuels = this.data.config.vehicles?.truck?.fuels ?? [];
+    if (!fuels.some((entry) => entry.item === item)) return 0;
+    if (building.fuel && building.fuel.item !== item) return 0;
+    return this.data.stackSize(item) * (def.fuelSlots ?? 1) - (building.fuel?.amount ?? 0);
+  }
+
+  insertItem(building, item, slot = null) {
+    const def = this.data.buildings.get(building.typeId);
+    if (slot !== null && def.ports?.[slot]?.role === 'fuel') {
+      building.fuel = { item, amount: (building.fuel?.amount ?? 0) + 1 };
+      return;
+    }
+    if (SLOT_KINDS.has(def.kind)) {
+      const target = this.slotTargetFor(building, item);
+      if (!target) return;
+      if (!target.box) {
+        // 空いた置き場に新しいコンテナを自動で用意して詰め始める
+        building.slots[target.index] = { storage: { [item]: 1 } };
+        this.events.emit('platform:changed', building);
+        return;
+      }
+      target.box.add(item, 1);
+      return;
+    }
+    if (isStorageDef(def)) {
+      storageOf(this, building).add(item, 1);
+      return;
+    }
+    if (def.kind === 'cloud_io') {
+      this.cloud.add(item, 1);
+      return;
+    }
+    if (def.generatorMW) {
+      building.fuel = { item, amount: (building.fuel?.amount ?? 0) + 1 };
+      return;
+    }
+    if (building.inputs) {
+      building.inputs[item] = (building.inputs[item] ?? 0) + 1;
+      return;
+    }
+    building.input = { item, amount: (building.input?.amount ?? 0) + 1 };
+  }
+
+  /** 持ち物から発電機へ燃料を入れられるだけ入れる */
+  insertFuelFromInventory(building, item) {
+    let moved = 0;
+    while (this.inventory.count(item) > 0 && this.canInsertItem(building, item)) {
+      this.inventory.remove(item, 1);
+      this.insertItem(building, item);
+      moved += 1;
+    }
+    return moved;
+  }
+
+  /** 電力が必要な設備で、電力が来ていない（動けない）か */
+  needsPowerAndOff(building, def) {
+    return Boolean(def.powerMW) && !building.powered;
+  }
+
+  /** 採掘機の毎分採掘量 = 純度倍率 × クロック速度 × 基本速度（Satisfactory と同じ式） */
+  minerItemsPerMinute(building) {
+    const def = this.data.buildings.get(building.typeId);
+    const node = this.resourceNodes.get(building.nodeId);
+    const purityMultiplier = def.purityMultiplier[node?.purity ?? 'normal'] ?? 1;
+    return purityMultiplier * building.clockSpeed * def.baseItemsPerMinute;
+  }
+
+  /** 消費電力（MW）= 基本電力 × クロック速度^1.321928。電力システムは未実装のため表示用 */
+  powerUsageMW(building) {
+    const def = this.data.buildings.get(building.typeId);
+    if (def.railPower) return building.railDemandMW ?? 0; // 駅: 線路の列車が使う分（rail.js が毎Tick決める）
+    if (!def.powerMW) return 0;
+    return def.powerMW * Math.pow(building.clockSpeed, this.data.config.power.overclockExponent);
+  }
+
+  tickMiner(building, def) {
+    const node = this.resourceNodes.get(building.nodeId);
+    if (!node) return;
+    const capacity = this.data.stackSize(node.resource) * (def.outputSlots ?? 1);
+    const currentAmount = building.output?.amount ?? 0;
+
+    if (currentAmount >= capacity) {
+      building.running = false; // 搬出先が満杯なら停止（仕様12-4と同じ考え方）
+      building.wantsPower = false;
+      building.blockReason = 'full';
+      return;
+    }
+    building.blockReason = null;
+    building.wantsPower = true;
+    if (this.needsPowerAndOff(building, def)) {
+      building.running = false;
+      return;
+    }
+    if (building.startupTicks > 0) {
+      building.startupTicks -= 1; // 起動中は採掘しない
+      building.running = false;
+      building.starting = true;
+      return;
+    }
+    building.starting = false;
+    building.running = true;
+    building.progress += this.minerItemsPerMinute(building) / 60 / this.tps;
+    while (building.progress >= 1 && (building.output?.amount ?? 0) < capacity) {
+      building.progress -= 1;
+      building.output = { item: node.resource, amount: (building.output?.amount ?? 0) + 1 };
+    }
+  }
+
+  /** 水抽出機・原油抽出機: 源の純度 × クロック × 基本量（m³/分）で排出口に貯める */
+  tickFluidExtractor(building, def) {
+    const node = this.resourceNodes.get(building.nodeId);
+    if (!node) return;
+    const capacity = def.fluidCapacity ?? 50;
+    const current = building.fluidOut?.amount ?? 0;
+    if (current >= capacity) {
+      building.running = false;
+      building.wantsPower = false;
+      building.blockReason = 'full';
+      return;
+    }
+    building.blockReason = null;
+    building.wantsPower = true;
+    if (this.needsPowerAndOff(building, def)) {
+      building.running = false;
+      return;
+    }
+    building.running = true;
+    const perSecond = (def.purityMultiplier[node.purity] ?? 1) * building.clockSpeed * def.baseFluidPerMinute / 60;
+    building.fluidOut = { item: node.resource, amount: Math.min(capacity, current + perSecond / this.tps) };
+  }
+
+  extractorFluidPerMinute(building) {
+    const def = this.data.buildings.get(building.typeId);
+    const node = this.resourceNodes.get(building.nodeId);
+    return (def.purityMultiplier?.[node?.purity ?? 'normal'] ?? 1) * building.clockSpeed * (def.baseFluidPerMinute ?? 0);
+  }
+
+  tickProcessor(building, def) {
+    const recipe = this.data.recipes.get(building.recipeId);
+    if (!recipe) {
+      building.running = false;
+      building.blockReason = 'idle';
+      return;
+    }
+    // 材料はすべて揃っている必要がある（組立機・製造機・混合機は2〜4種類）。
+    // 完成品は固体1つ（ベルト）と液体1つ（パイプ）まで（精製機はベルト1＋液体1を同時に出す）
+    const inputs = building.inputs ?? (building.inputs = {});
+    const hasInput = recipe.inputs.every((entry) => (inputs[entry.item] ?? 0) >= entry.amount - 1e-6);
+    let outputMatches = true;
+    let outputHasRoom = true;
+    for (const output of recipe.outputs) {
+      const fluid = isFluidItem(this.data, output.item);
+      const buffer = fluid ? building.fluidOut : building.output;
+      const capacity = fluid ? def.fluidCapacity ?? 50 : this.data.stackSize(output.item) * (def.outputSlots ?? 1);
+      if (buffer && buffer.item !== output.item) outputMatches = false;
+      if ((buffer?.amount ?? 0) + output.amount > capacity + 1e-6) outputHasRoom = false;
+    }
+
+    if (!hasInput || !outputMatches || !outputHasRoom) {
+      building.running = false;
+      building.wantsPower = false;
+      // 状態ランプ用: 出口が詰まっている（赤）か、材料待ち（橙）か
+      building.blockReason = !outputMatches || !outputHasRoom ? 'full' : 'input';
+      return;
+    }
+    building.blockReason = null;
+    building.wantsPower = true;
+    if (this.needsPowerAndOff(building, def)) {
+      building.running = false;
+      return;
+    }
+
+    building.running = true;
+    // クロック速度が上がるとレシピ時間が短くなる（時間 ÷ クロック速度）
+    building.progress += building.clockSpeed / (recipe.seconds * this.tps);
+    if (building.progress >= 1) {
+      building.progress = 0;
+      for (const entry of recipe.inputs) {
+        inputs[entry.item] -= entry.amount;
+        if (inputs[entry.item] <= 1e-6) delete inputs[entry.item];
+      }
+      for (const output of recipe.outputs) {
+        if (isFluidItem(this.data, output.item)) building.fluidOut = { item: output.item, amount: (building.fluidOut?.amount ?? 0) + output.amount };
+        else building.output = { item: output.item, amount: (building.output?.amount ?? 0) + output.amount };
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------ */
+  /* プレイヤーによる投入・取り出し                                   */
+  /* ------------------------------------------------------------ */
+
+  /** 設備が受け付ける固体の材料（ベルト・持ち物から入れられるもの） */
+  acceptedInputs(building) {
+    const recipe = this.data.recipes.get(building.recipeId);
+    return (recipe?.inputs ?? []).map((entry) => entry.item).filter((item) => !isFluidItem(this.data, item));
+  }
+
+  /** 1つ目の固体の材料（古い呼び出し用） */
+  acceptedInput(building) {
+    return this.acceptedInputs(building)[0] ?? null;
+  }
+
+  /** 材料1種類あたりの置き場の容量。固体はスタック × 投入スロット数、液体は液体容量。レシピの材料でなければ 0 */
+  inputCapacity(building, item = this.acceptedInput(building)) {
+    const def = this.data.buildings.get(building.typeId);
+    const recipe = this.data.recipes.get(building.recipeId);
+    if (!item || !recipe?.inputs.some((entry) => entry.item === item)) return 0;
+    if (isFluidItem(this.data, item)) return def.fluidCapacity ?? 50;
+    return this.data.stackSize(item) * (def.inputSlots ?? 1);
+  }
+
+  /** インベントリから材料（すべての種類）を入れられるだけ入れる */
+  insertFromInventory(building) {
+    building.inputs ??= {};
+    let total = 0;
+    for (const item of this.acceptedInputs(building)) {
+      const space = this.inputCapacity(building, item) - (building.inputs[item] ?? 0);
+      const moved = this.inventory.remove(item, Math.min(space, this.inventory.count(item)));
+      if (moved > 0) building.inputs[item] = (building.inputs[item] ?? 0) + moved;
+      total += Math.max(0, moved);
+    }
+    return total;
+  }
+
+  /** 完成品をインベントリへ取り出せるだけ取り出す */
+  takeOutput(building) {
+    if (!building.output) return 0;
+    const moved = this.inventory.add(building.output.item, building.output.amount);
+    building.output.amount -= moved;
+    if (building.output.amount <= 0) building.output = null;
+    return moved;
+  }
+
+  /** レシピ変更。投入済みの材料はインベントリに戻す */
+  setRecipe(building, recipeId) {
+    if (building.recipeId === recipeId) return;
+    if (building.input) {
+      const returned = this.inventory.add(building.input.item, building.input.amount);
+      building.input.amount -= returned;
+      if (building.input.amount <= 0) building.input = null;
+    }
+    // 材料は持ち物へ戻す（液体は戻せないので捨てる）
+    for (const [item, amount] of Object.entries(building.inputs ?? {})) {
+      if (!isFluidItem(this.data, item)) this.inventory.add(item, Math.floor(amount));
+    }
+    if (building.inputs) building.inputs = {};
+    building.recipeId = recipeId;
+    building.progress = 0;
+  }
+
+  /* ------------------------------------------------------------ */
+  /* セーブ・ロード                                                 */
+  /* ------------------------------------------------------------ */
+  toJSON() {
+    return {
+      unlocked: [...this.unlocked],
+      carriedContainers: this.carriedContainers,
+      buildings: [...this.buildings.values()].map((building) => ({
+        id: building.id,
+        typeId: building.typeId,
+        x: building.x,
+        y: building.y ?? 0,
+        z: building.z,
+        rotation: building.rotation,
+        shape: building.shape ?? null,
+        items: building.items,
+        buffer: building.buffer,
+        priorities: building.priorities,
+        path: building.path,
+        ends: building.ends,
+        fuel: building.fuel,
+        fuelEnergy: building.fuelEnergy,
+        charge: building.charge,
+        fluidIn: building.fluidIn,
+        fluidOut: building.fluidOut,
+        fluidStore: building.fluidStore,
+        storage: building.storage,
+        filter: building.filter,
+        passThrough: building.passThrough,
+        paint: building.paint,
+        tile: building.tile,
+        stationName: building.stationName,
+        cloudItem: building.cloudItem,
+        slots: building.slots,
+        platformMode: building.platformMode,
+        gateRole: building.gateRole,
+        course: building.course,
+        order: building.order,
+        nodeId: building.nodeId,
+        recipeId: building.recipeId,
+        input: building.input,
+        inputs: building.inputs,
+        output: building.output,
+        progress: building.progress,
+        clockSpeed: building.clockSpeed,
+        startupTicks: building.startupTicks,
+      })),
+    };
+  }
+}

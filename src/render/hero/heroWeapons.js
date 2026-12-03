@@ -1,0 +1,556 @@
+/**
+ * heroWeapons.js — 主人公が武器（短剣・剣・鉄筋ガン・ライフル）を手に持ち、振る・構えて撃つ動き（2026-12-03）。
+ *
+ * - 武器のモデルはアイテムと同じもの（itemModels.js）を大きくして、右手の位置に毎フレーム置く（骨の子にはしない。
+ *   GLB は左右反転の下にあるため、世界の座標で向きを決める）。
+ * - 腕は 2 本の骨の IK（肩→ひじ→手首）で、キーポーズ（体の座標）へ寄せる。重み 0 ではモーキャプの腕のまま。
+ * - 剣・短剣: 振りかぶり → 打ち込み → 振り抜き → 戻し。続けて振ると袈裟斬り（右上→左下）と逆袈裟（左下→右上）を交互に。
+ *   当たる瞬間（contact）は打ち込みの途中。ゲーム側はこの時刻に当たり判定と音を出す。
+ * - 銃: 構え（鉄筋ガンは両手で前へ、ライフルは肩付け）へ素早く上げ、撃つと反動で跳ねる。撃ったあと少し構えたまま待って下ろす。
+ *   ライフルは構えていなくても両手で低く持つ。
+ * - 使っていない間は背中に背負う（2026-12-03 ユーザー指示）。重い側（切っ先・銃口・つるはしの頭）を下へ向ける。
+ *   剣は振っている間と振り終えて少しの間、銃は構えている間だけ手に持つ。つるはし（採掘ツール）は常に背中で、採掘中だけ GLB の道具を手に持つ。
+ * - 鉄筋ガン（単発）は撃つたびに左手でボルトを引いて戻す（コッキング）。ライフルは弾倉を外して入れ替え、ボルトを引くリロード（2026-12-03）。
+ *   音はこの動きの瞬間に ctx.cue(name) で知らせる（boltAction / magOut / magIn / boltRelease）。
+ * - チェーンソー: 押している間だけ両手で腰の前に構え、回っている間はバーを下げて左右にゆっくり振り、細かく震わせる（2026-12-03）。
+ * - 刃の軌跡は細く薄い帯を一瞬だけ（攻撃エフェクトは控えめに、というユーザー指示）。
+ *
+ * 体の座標（root のローカル）: -Z が正面、+X がキャラの左、+Y が上。
+ */
+const { Vector3, Quaternion, Matrix } = BABYLON;
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = (x) => x * x * (3 - 2 * x);
+const v3 = (a) => new Vector3(a[0], a[1], a[2]);
+const nrm = (a) => v3(a).normalize();
+
+/** 武器ごとの持ち方。点はアイテムモデルの座標（+Z が刃先・銃口の向き） */
+export const WEAPON_SPECS = {
+  // back: 背負うときの置き方。center = モデルのどの点を背中の位置に合わせるか、dir = 重い側の向き（胴の座標: x 左・y 上・z 背中側）
+  tool_hand_tool: { kind: 'tool', scale: 1.7, grip: [0, 0, -0.1], back: { center: [0, 0, 0], dir: [0.38, -0.92, 0] } },
+  dagger: { kind: 'blade', scale: 1.5, grip: [0, 0.006, -0.1], base: [0, 0.006, -0.03], tip: [0, 0.006, 0.155], back: { center: [0, 0, 0.03], dir: [0.3, -0.95, 0] } },
+  sword: { kind: 'blade', scale: 2.1, grip: [0, 0.006, -0.155], base: [0, 0.006, -0.06], tip: [0, 0.006, 0.21], back: { center: [0, 0, 0.03], dir: [0.38, -0.92, 0] } },
+  pistol: { kind: 'gun', scale: 1.0, grip: [0, 0.03, -0.075], muzzle: [0, 0.115, 0.31], recoil: 1, back: { center: [0, 0.12, 0.1], dir: [0.15, -0.99, 0] } },
+  // チェーンソー: 右手で後ろハンドル、左手で上ハンドル。背負うときは重いエンジンを下（バーを上）へ
+  chainsaw: { kind: 'saw', scale: 1.6, grip: [0, 0.125, -0.15], fore: [0.02, 0.17, 0.02], muzzle: [0, 0.054, 0.3], back: { center: [0, 0.08, 0.05], dir: [-0.35, 0.93, 0] } },
+  rifle: { kind: 'gun', scale: 1.12, grip: [0, 0.02, -0.07], fore: [0, 0.05, 0.05], butt: [0, 0.065, -0.25], muzzle: [0, 0.11, 0.33], recoil: 0.35, back: { center: [0, 0.12, 0.04], dir: [-0.4, -0.92, 0] } },
+};
+
+/*
+ * 振りのキー（右肩からの手首の位置・刃の向き・胴のひねり）。時刻は秒。
+ * twist > 0 = 右肩を後ろへ引く（振りかぶり）、< 0 = 左へ振り抜く。pole はひじの向き。
+ */
+const SLASHES = {
+  sword: [
+    { // 袈裟斬り: 右肩の上から左下へ
+      keys: [
+        { t: 0.13, wrist: [-0.06, 0.2, 0.06], dir: [-0.25, 0.55, 0.8], twist: 0.45, lean: -0.04, pole: [-1, -0.1, 0.4] },
+        { t: 0.21, wrist: [0.12, -0.2, -0.38], dir: [0.45, -0.42, -0.8], twist: -0.3, lean: 0.12, pole: [-0.6, -1, 0.3] },
+        { t: 0.32, wrist: [0.3, -0.33, -0.12], dir: [0.65, -0.7, 0.3], twist: -0.5, lean: 0.1, pole: [-0.4, -1, 0.5] },
+      ],
+      contact: 0.17, end: 0.62,
+    },
+    { // 逆袈裟: 左下から右上へ
+      keys: [
+        { t: 0.1, wrist: [0.25, -0.3, -0.15], dir: [0.6, -0.65, -0.2], twist: -0.45, lean: 0.08, pole: [-0.4, -1, 0.5] },
+        { t: 0.19, wrist: [-0.05, -0.02, -0.42], dir: [-0.45, 0.25, -0.85], twist: 0.15, lean: 0.06, pole: [-0.7, -1, 0.2] },
+        { t: 0.3, wrist: [-0.2, 0.12, -0.26], dir: [-0.75, 0.55, -0.1], twist: 0.4, lean: 0, pole: [-1, -0.4, 0.3] },
+      ],
+      contact: 0.15, end: 0.6,
+    },
+  ],
+  dagger: [
+    { // 右から左へ水平に
+      keys: [
+        { t: 0.07, wrist: [-0.12, -0.12, -0.22], dir: [-0.85, 0.05, -0.5], twist: 0.35, lean: 0, pole: [-1, -0.6, 0.3] },
+        { t: 0.13, wrist: [0.1, -0.14, -0.4], dir: [0.15, -0.05, -1], twist: 0, lean: 0.08, pole: [-0.6, -1, 0.3] },
+        { t: 0.21, wrist: [0.28, -0.18, -0.25], dir: [0.85, -0.1, -0.3], twist: -0.4, lean: 0.06, pole: [-0.4, -1, 0.4] },
+      ],
+      contact: 0.1, end: 0.38,
+    },
+    { // 左から右へ切り返す
+      keys: [
+        { t: 0.06, wrist: [0.22, -0.18, -0.25], dir: [0.8, -0.1, -0.4], twist: -0.35, lean: 0.04, pole: [-0.4, -1, 0.4] },
+        { t: 0.12, wrist: [0, -0.12, -0.43], dir: [-0.1, 0, -1], twist: 0.05, lean: 0.08, pole: [-0.6, -1, 0.3] },
+        { t: 0.2, wrist: [-0.18, -0.12, -0.3], dir: [-0.85, 0.05, -0.4], twist: 0.3, lean: 0.02, pole: [-1, -0.6, 0.3] },
+      ],
+      contact: 0.09, end: 0.36,
+    },
+  ],
+};
+/** 続けて振ったとみなす間（前の振りの振り抜きからこの秒数以内なら、次の型へ） */
+const COMBO_WINDOW = 0.45;
+
+/** 銃の構え。wrist は右肩から、butt は右肩からの床尾の位置（肩付け） */
+const GUN_POSES = {
+  pistol: {
+    aim: { wrist: [0.07, -0.01, -0.42], twist: 0.1, pole: [-0.6, -1, 0.2], leftFromRight: [0.065, -0.03, 0.03], leftPole: [0.6, -1, 0.2] },
+  },
+  rifle: {
+    ready: { wrist: [0.1, -0.27, -0.2], dir: [0.45, -0.35, -0.8], twist: 0.3, pole: [-0.8, -1, 0.3], leftPole: [0.4, -1, 0.1] },
+    aim: { butt: [0.05, 0.01, -0.01], twist: 0.55, pole: [-1, -0.6, 0.2], leftPole: [0.3, -1, 0.1] },
+  },
+};
+
+const AIM_RAISE = 0.11; // 構えるまでの秒数
+const AIM_LOWER = 0.28;
+const AIM_HOLD = 1.1; // 撃ったあと構えたままでいる秒数
+/** 単発銃のコッキング（撃ってからの秒数）。sound で音を鳴らすと 0.16 秒後に引く・0.46 秒後に戻す音 */
+const COCK = { sound: 0.38, end: 1.0 };
+/** ライフルのリロード（1.8 秒の動き。実際の秒数に合わせて伸び縮み） */
+// 音の瞬間は素材の頭の無音を見込んで早める（弾倉を外す音の山 0.24 秒・はめる音 0.32 秒・ボルト 0.2 秒）
+const RELOAD = { base: 1.8, cues: [[0.18, 'magOut'], [0.92, 'magIn'], [1.3, 'boltRelease']] };
+const HAND_LINGER = 0.45; // 振り終えてから背中へ戻すまでの秒数（続けて振れるように）
+/** 背負う位置（胸の骨から: y 上、z 背中側） */
+const BACK_OFFSET = { y: -0.06, z: 0.12 };
+
+/** Catmull-Rom（端は片側を複製） */
+function catmull(p0, p1, p2, p3, u) {
+  const u2 = u * u; const u3 = u2 * u;
+  return p1.scale(1).add(p2.subtract(p0).scale(0.5 * u))
+    .add(p0.scale(1).subtract(p1.scale(2.5)).add(p2.scale(2)).subtract(p3.scale(0.5)).scale(u2))
+    .add(p1.scale(1.5).subtract(p0.scale(0.5)).subtract(p2.scale(1.5)).add(p3.scale(0.5)).scale(u3));
+}
+
+/** 振りの時刻 t の姿勢（キーの間を曲線でつなぐ）。w は腕を寄せる重み */
+function slashPose(slash, t) {
+  const keys = slash.keys;
+  const first = keys[0]; const last = keys[keys.length - 1];
+  let w = 1;
+  if (t < first.t) w = smooth(clamp(t / first.t, 0, 1));
+  else if (t > last.t) w = 1 - smooth(clamp((t - last.t) / (slash.end - last.t), 0, 1));
+  const tt = clamp(t, first.t, last.t);
+  let i = 0;
+  while (i < keys.length - 2 && tt > keys[i + 1].t) i += 1;
+  const a = keys[i]; const b = keys[i + 1];
+  let u = (tt - a.t) / (b.t - a.t);
+  // 打ち込み（最初の区間）は加速して振り抜く
+  u = i === 0 ? u * u * (1.6 - 0.6 * u) : smooth(u);
+  const k0 = keys[Math.max(0, i - 1)]; const k3 = keys[Math.min(keys.length - 1, i + 2)];
+  const lerpN = (name) => catmull(nrm(k0[name]), nrm(a[name]), nrm(b[name]), nrm(k3[name]), u).normalize();
+  return {
+    w,
+    wrist: catmull(v3(k0.wrist), v3(a.wrist), v3(b.wrist), v3(k3.wrist), u),
+    dir: lerpN('dir'),
+    pole: lerpN('pole'),
+    twist: a.twist + (b.twist - a.twist) * u,
+    lean: a.lean + (b.lean - a.lean) * u,
+    // 刃の平らな面は振りの面に直交させる（刃筋を立てる）
+    flat: Vector3.Cross(nrm(first.dir), nrm(keys[1].dir)).normalize(),
+  };
+}
+
+/**
+ * @param scene
+ * @param ctx { root, nodes, updateChain, turnToward, addRot }
+ */
+export function createWeaponRig(scene, ctx) {
+  const { root, nodes } = ctx;
+  const st = {
+    id: null, spec: null, mesh: null,
+    slashIndex: 1, slashAge: 10, slash: null, handTimer: 0,
+    cockAge: 10, reloadAge: 10, reloadDur: 0,
+    aiming: false, aimW: 0, aimHold: 0, recoilAge: 10, readyW: 0,
+    sawHeld: false, sawRunning: false, sawW: 0, sawRun: 0, sawTime: 0,
+    axes: null,
+  };
+
+  /* ---- 刃の軌跡（細く薄い帯。0.1秒で消える） ---- */
+  const TRAIL_N = 10;
+  const trail = new BABYLON.Mesh('hero_blade_trail', scene);
+  const trailPos = new Float32Array(TRAIL_N * 2 * 3);
+  const trailCol = new Float32Array(TRAIL_N * 2 * 4);
+  const trailIdx = [];
+  for (let i = 0; i < TRAIL_N - 1; i += 1) {
+    const a = i * 2; trailIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  const vd = new BABYLON.VertexData();
+  vd.positions = trailPos; vd.colors = trailCol; vd.indices = trailIdx;
+  vd.applyToMesh(trail, true);
+  const trailMat = new BABYLON.StandardMaterial('hero_blade_trail_mat', scene);
+  trailMat.disableLighting = true;
+  trailMat.emissiveColor = new BABYLON.Color3(0.92, 0.96, 1);
+  trailMat.backFaceCulling = false;
+  trailMat.alpha = 0.999; // 頂点の A で薄くする
+  trail.material = trailMat;
+  trail.hasVertexAlpha = true;
+  trail.useVertexColors = true;
+  trail.isPickable = false;
+  trail.alwaysSelectAsActiveMesh = true;
+  trail.metadata = { noShadow: true };
+  trail.setEnabled(false);
+  const samples = []; // { base, tip, age }
+
+  const boneAxis = (name, child) => {
+    const n = nodes[name]; const c = nodes[child];
+    ctx.updateChain(c);
+    const d = c.getAbsolutePosition().subtract(n.getAbsolutePosition());
+    return { local: Vector3.TransformNormal(d, Matrix.Invert(n.getWorldMatrix())).normalize(), len: d.length() };
+  };
+
+  const toWorldP = (p) => Vector3.TransformCoordinates(p, root.getWorldMatrix());
+  const toWorldN = (p) => Vector3.TransformNormal(p, root.getWorldMatrix()).normalize();
+  const twistQ = new Quaternion();
+  const rotByTwist = (v, twist) => {
+    // 体の座標で Y 軸回り（twist > 0 = 右肩が後ろへ）
+    Quaternion.RotationAxisToRef(Vector3.Up(), twist * TWIST_SIGN, twistQ);
+    return v.rotateByQuaternionToRef(twistQ, new Vector3());
+  };
+
+  /** 腕の 2 本 IK: 肩 S から手首 target へ。pole はひじを出す向き（世界）。w で今の手首から寄せる */
+  const solveArm = (side, target, pole, w) => {
+    if (w <= 1e-3) return;
+    const ua = nodes[`upper_arm.${side}`]; const fa = nodes[`forearm.${side}`]; const hand = nodes[`hand.${side}`];
+    const ax = st.axes[side];
+    ctx.updateChain(hand);
+    const S = ua.getAbsolutePosition().clone();
+    const H0 = hand.getAbsolutePosition().clone();
+    const T = Vector3.Lerp(H0, target, w);
+    const a = ax.ua.len; const b = ax.fa.len;
+    let toT = T.subtract(S);
+    let c = toT.length();
+    const maxC = (a + b) * 0.999;
+    if (c > maxC) { toT = toT.scale(maxC / c); c = maxC; }
+    const dir = toT.scale(1 / Math.max(c, 1e-5));
+    const cosA = clamp((a * a + c * c - b * b) / (2 * a * Math.max(c, 1e-5)), -1, 1);
+    const along = a * cosA; const perp = a * Math.sqrt(1 - cosA * cosA);
+    let pp = pole.subtract(dir.scale(Vector3.Dot(pole, dir)));
+    if (pp.length() < 1e-4) pp = new Vector3(0, -1, 0);
+    pp.normalize();
+    const E = S.add(dir.scale(along)).add(pp.scale(perp));
+    ctx.turnToward(ua, ax.ua.local, E.subtract(S).normalize(), 1);
+    ctx.updateChain(fa);
+    const E2 = fa.getAbsolutePosition();
+    ctx.turnToward(fa, ax.fa.local, S.add(toT).subtract(E2).normalize(), 1);
+    ctx.updateChain(hand);
+  };
+
+  /** 武器を置く: 握りの点を手のひら（手首から前腕の延長 7cm）に、向きは dir（刃先・銃口）・up */
+  const placeWeapon = (dir, up) => {
+    const hand = nodes['hand.R']; const fa = nodes['forearm.R'];
+    ctx.updateChain(hand);
+    const wrist = hand.getAbsolutePosition();
+    // 手の骨の向き（休みの姿勢では前腕と同じ向き）で手のひらの中心を出す
+    const fdir = st.axes ? Vector3.TransformNormal(st.axes.R.fa.local, hand.getWorldMatrix()).normalize() : wrist.subtract(fa.getAbsolutePosition()).normalize();
+    const palm = wrist.add(fdir.scale(0.075));
+    let y = up.subtract(dir.scale(Vector3.Dot(up, dir)));
+    if (y.length() < 1e-4) y = Vector3.Cross(dir, Vector3.Right());
+    y.normalize();
+    const x = Vector3.Cross(y, dir).normalize();
+    const q = Quaternion.RotationQuaternionFromAxis(x, y, dir);
+    const m = st.mesh;
+    m.rotationQuaternion = m.rotationQuaternion ?? new Quaternion();
+    m.rotationQuaternion.copyFrom(q);
+    const s = st.spec.scale;
+    m.scaling.setAll(s);
+    const g = v3(st.spec.grip).scale(s).rotateByQuaternionToRef(q, new Vector3());
+    m.position.copyFrom(palm.subtract(g));
+    m.computeWorldMatrix(true);
+  };
+  /** 背中に背負う: 胴の向き（首・両肩の位置から作る）に合わせ、重い側を下へ */
+  const placeOnBack = () => {
+    const chest = nodes.upper_chest; const neck = nodes.neck; const ul = nodes['upper_arm.L']; const ur = nodes['upper_arm.R'];
+    ctx.updateChain(neck); ctx.updateChain(ul); ctx.updateChain(ur);
+    const C = chest.getAbsolutePosition();
+    const Y = neck.getAbsolutePosition().subtract(C).normalize();
+    let X = ul.getAbsolutePosition().subtract(ur.getAbsolutePosition());
+    X = X.subtract(Y.scale(Vector3.Dot(X, Y))).normalize();
+    const Z = Vector3.Cross(X, Y).normalize(); // 背中側
+    const b = st.spec.back;
+    const dir = X.scale(b.dir[0]).add(Y.scale(b.dir[1])).add(Z.scale(b.dir[2])).normalize();
+    // 平らな面を背中に沿わせる（モデルの上 = 背中の外側）
+    let y = Z.subtract(dir.scale(Vector3.Dot(Z, dir))).normalize();
+    const x = Vector3.Cross(y, dir).normalize();
+    const q = Quaternion.RotationQuaternionFromAxis(x, y, dir);
+    const m = st.mesh;
+    m.rotationQuaternion = m.rotationQuaternion ?? new Quaternion();
+    m.rotationQuaternion.copyFrom(q);
+    const s = st.spec.scale;
+    m.scaling.setAll(s);
+    const anchor = C.add(Y.scale(BACK_OFFSET.y)).add(Z.scale(BACK_OFFSET.z));
+    const c = v3(b.center).scale(s).rotateByQuaternionToRef(q, new Vector3());
+    m.position.copyFrom(anchor.subtract(c));
+    m.computeWorldMatrix(true);
+    y = null;
+  };
+  /** 時刻つきの点の列（[t, () => 世界座標]）を t で補間する */
+  const keyed = (keys, t) => {
+    if (t <= keys[0][0]) return keys[0][1]();
+    for (let i = 0; i < keys.length - 1; i += 1) {
+      const [t0, f0] = keys[i]; const [t1, f1] = keys[i + 1];
+      if (t <= t1) return Vector3.Lerp(f0(), f1(), smooth((t - t0) / Math.max(1e-4, t1 - t0)));
+    }
+    return keys[keys.length - 1][1]();
+  };
+  /** 動きの中の音の瞬間（前のフレームから今のフレームの間に来たもの）を知らせる */
+  const cues = (list, from, to) => { for (const [t, name] of list) if (from < t && to >= t) ctx.cue?.(name); };
+  const weaponPoint = (p) => Vector3.TransformCoordinates(v3(p), st.mesh.getWorldMatrix());
+
+  const api = {
+    get id() { return st.id; },
+    /** 武器を持つ（id = アイテムID、mesh = buildItemModel の結果）。null で手放す */
+    set(id, mesh) {
+      if (st.mesh && st.mesh !== mesh) st.mesh.dispose();
+      st.id = id && WEAPON_SPECS[id] ? id : null;
+      st.spec = st.id ? WEAPON_SPECS[st.id] : null;
+      st.mesh = st.id ? mesh : null;
+      if (mesh && !st.id) mesh.dispose();
+      if (st.mesh) {
+        st.mesh.isPickable = false;
+        st.mesh.alwaysSelectAsActiveMesh = true;
+      }
+      st.slashAge = 10; st.slash = null; st.aimW = 0; st.aimHold = 0; st.recoilAge = 10;
+      st.cockAge = 10; st.reloadAge = 10; st.reloadDur = 0;
+      st.sawHeld = false; st.sawRunning = false; st.sawW = 0; st.sawRun = 0;
+      samples.length = 0; trail.setEnabled(false);
+    },
+    /** チェーンソーを構えているか（押している間）・回っているか */
+    setSawing(held, running) { st.sawHeld = Boolean(held); st.sawRunning = Boolean(held && running); },
+    /** 振る。当たる瞬間までの秒数を返す（銃や持っていないときは 0） */
+    slash() {
+      const list = st.spec?.kind === 'blade' ? SLASHES[st.id] : null;
+      if (!list) return 0;
+      const prev = st.slash;
+      const combo = prev && st.slashAge < prev.keys[prev.keys.length - 1].t + COMBO_WINDOW;
+      st.slashIndex = combo ? (st.slashIndex + 1) % list.length : 0;
+      st.slash = list[st.slashIndex];
+      st.slashAge = 0;
+      samples.length = 0;
+      return st.slash.contact;
+    },
+    /** 構えているか（押している間など）。true の間は構え続ける */
+    setAiming(on) { st.aiming = Boolean(on); },
+    /** 構えの度合い（0〜1）。1 に近ければすぐ撃てる */
+    get aimWeight() { return st.spec?.kind === 'gun' ? st.aimW : 0; },
+    /** 撃った: 反動と、しばらく構えたまま */
+    fire() { st.recoilAge = 0; st.aimHold = AIM_HOLD; st.aimW = Math.max(st.aimW, 0.85); },
+    /** 単発銃のコッキング（撃った直後に呼ぶ） */
+    cock() { st.cockAge = 0; st.aimHold = Math.max(st.aimHold, COCK.end + 0.3); },
+    /** 弾倉の入れ替え（seconds 秒） */
+    reload(seconds) { st.reloadAge = 0; st.reloadDur = seconds; st.aimHold = 0; st.aiming = false; },
+    get reloading() { return st.reloadAge < st.reloadDur; },
+    /** 銃口の世界座標（持っていなければ null） */
+    muzzle() {
+      if (!st.mesh || !st.spec?.muzzle) return null;
+      return weaponPoint(st.spec.muzzle);
+    },
+
+    /** 毎フレーム（モーキャプの姿勢を書き込んだあと）。moving = 歩いている度合い */
+    update(dt, moving) {
+      if (!st.mesh) { trail.setEnabled(false); return; }
+      if (!st.axes) {
+        st.axes = {};
+        for (const side of ['R', 'L']) st.axes[side] = { ua: boneAxis(`upper_arm.${side}`, `forearm.${side}`), fa: boneAxis(`forearm.${side}`, `hand.${side}`) };
+      }
+      const spec = st.spec;
+      const rm = root.getWorldMatrix();
+      const mv = clamp(moving, 0, 1);
+      st.mesh.setEnabled(true);
+      // 手に持つのは使っている間だけ。それ以外は背中
+      if (spec.kind === 'blade') {
+        st.slashAge += dt;
+        const active = st.slash && st.slashAge < st.slash.end;
+        if (active) st.handTimer = HAND_LINGER; else st.handTimer = Math.max(0, st.handTimer - dt);
+        st.slashAge -= dt; // 下の処理で進める
+      }
+      const inHand = spec.kind === 'blade' ? st.handTimer > 0
+        : spec.kind === 'saw' ? (st.sawHeld || st.sawW > 0.01)
+        : spec.kind === 'gun' ? (st.aiming || st.aimHold > 0 || st.aimW > 0.01 || st.reloadAge < st.reloadDur || st.cockAge < COCK.end) : false;
+      if (!inHand) {
+        st.aimW = 0; st.sawW = 0;
+        samples.length = 0; trail.setEnabled(false);
+        placeOnBack();
+        return;
+      }
+
+      if (spec.kind === 'blade') {
+        st.slashAge += dt;
+        const carryDir = toWorldN(new Vector3(-0.12 - mv * 0.1, -0.78, -0.6 + mv * 1.1));
+        const carryUp = toWorldN(new Vector3(1, 0, 0));
+        let dir = carryDir; let up = carryUp;
+        const slash = st.slash;
+        if (slash && st.slashAge < slash.end) {
+          const p = slashPose(slash, st.slashAge);
+          // 胴のひねり・前のめり（spine 0.3・chest 0.3・upper_chest 0.4）
+          const tw = p.twist * p.w * TWIST_SIGN;
+          ctx.addRot('spine', Vector3.Up(), tw * 0.3);
+          ctx.addRot('chest', Vector3.Up(), tw * 0.3);
+          ctx.addRot('upper_chest', Vector3.Up(), tw * 0.4);
+          ctx.addRot('spine', Vector3.Right(), p.lean * p.w * LEAN_SIGN);
+          ctx.updateChain(nodes['hand.R']);
+          const sh = nodes['upper_arm.R'].getAbsolutePosition().clone();
+          const wristL = rotByTwist(p.wrist, p.twist);
+          const target = sh.add(Vector3.TransformNormal(wristL, rm));
+          const pole = Vector3.TransformNormal(rotByTwist(p.pole, p.twist), rm).normalize();
+          solveArm('R', target, pole, p.w);
+          const sd = Vector3.TransformNormal(rotByTwist(p.dir, p.twist), rm).normalize();
+          const sf = Vector3.TransformNormal(rotByTwist(p.flat, p.twist), rm).normalize();
+          dir = Vector3.Lerp(carryDir, sd, p.w).normalize();
+          up = Vector3.Lerp(carryUp, sf, p.w).normalize();
+        }
+        placeWeapon(dir, up);
+        // 刃の軌跡: 振りかぶりの終わりから振り抜きまで
+        const k = slash?.keys;
+        const sampling = slash && st.slashAge >= k[0].t - 0.02 && st.slashAge <= k[k.length - 1].t;
+        for (const s of samples) s.age += dt;
+        if (sampling) samples.push({ base: weaponPoint(spec.base), tip: weaponPoint(spec.tip), age: 0 });
+        while (samples.length && (samples[0].age > 0.1 || samples.length > TRAIL_N)) samples.shift();
+        updateTrail();
+        return;
+      }
+
+      if (spec.kind === 'saw') {
+        trail.setEnabled(false);
+        // 構え: 押すと 0.12 秒で両手に、離すと 0.25 秒で下ろして背中へ
+        st.sawW = st.sawHeld ? Math.min(1, st.sawW + dt / 0.12) : Math.max(0, st.sawW - dt / 0.25);
+        st.sawRun = st.sawRunning ? Math.min(1, st.sawRun + dt / 0.2) : Math.max(0, st.sawRun - dt / 0.3);
+        st.sawTime += dt;
+        const w = smooth(st.sawW);
+        const run = smooth(st.sawRun);
+        // 回っている間はバーを下げ、左右にゆっくり振る（周りの木を払うように）。細かい震え
+        const sweep = Math.sin(st.sawTime * 2.4) * 0.55 * run;
+        const buzz = run * 0.006;
+        const jitter = new Vector3((Math.random() - 0.5) * buzz, (Math.random() - 0.5) * buzz, (Math.random() - 0.5) * buzz);
+        ctx.addRot('spine', Vector3.Right(), (0.06 + 0.08 * run) * w * LEAN_SIGN);
+        ctx.addRot('chest', Vector3.Up(), sweep * 0.35 * w * TWIST_SIGN);
+        ctx.updateChain(nodes['hand.R']); ctx.updateChain(nodes['hand.L']);
+        const shR = nodes['upper_arm.R'].getAbsolutePosition().clone();
+        const wristL = rotByTwist(new Vector3(0.03 - sweep * 0.12, -0.3 - 0.04 * run, -0.27 - 0.05 * run), sweep * 0.5);
+        const target = shR.add(Vector3.TransformNormal(wristL, rm)).add(jitter);
+        solveArm('R', target, Vector3.TransformNormal(nrm([-0.8, -1, 0.3]), rm), w);
+        const dirL = rotByTwist(new Vector3(-0.08, -0.12 - 0.3 * run, -1).normalize(), sweep * 0.9);
+        const carry = toWorldN(new Vector3(-0.1, -0.85, -0.4 + mv * 0.4));
+        const dir = Vector3.Lerp(carry, Vector3.TransformNormal(dirL, rm).normalize(), w).normalize();
+        const up = toWorldN(new Vector3(0, 1, 0));
+        placeWeapon(dir, up);
+        // 左手は上ハンドル
+        const fore = weaponPoint(spec.fore).add(up.scale(0.02)).add(jitter);
+        solveArm('L', fore, Vector3.TransformNormal(nrm([0.8, -1, 0.1]), rm), w);
+        return;
+      }
+
+      /* ---- 銃 ---- */
+      trail.setEnabled(false);
+      st.aimHold = Math.max(0, st.aimHold - dt);
+      const want = st.aiming || st.aimHold > 0 ? 1 : 0;
+      st.aimW = want > st.aimW ? Math.min(1, st.aimW + dt / AIM_RAISE) : Math.max(0, st.aimW - dt / AIM_LOWER);
+      st.recoilAge += dt;
+      const ra = st.recoilAge;
+      const recoil = (ra < 0.03 ? ra / 0.03 : Math.exp(-(ra - 0.03) / 0.07)) * (spec.recoil ?? 1) * (ra < 0.5 ? 1 : 0);
+      const aw = smooth(st.aimW);
+      const poses = GUN_POSES[st.id];
+      const fwd = toWorldN(new Vector3(0, 0, -1));
+      const upW = toWorldN(new Vector3(0, 1, 0));
+      // 反動: 銃口が上へ跳ね、手が後ろへ
+      const kick = (d) => d.add(upW.scale(0.45 * recoil)).normalize();
+      const twistTotal = (poses.ready?.twist ?? 0) * (1 - aw) + (poses.aim.twist ?? 0) * aw;
+      if (Math.abs(twistTotal) > 1e-3) {
+        const tw = twistTotal * TWIST_SIGN * (poses.ready ? 1 : aw);
+        ctx.addRot('spine', Vector3.Up(), tw * 0.3);
+        ctx.addRot('chest', Vector3.Up(), tw * 0.3);
+        ctx.addRot('upper_chest', Vector3.Up(), tw * 0.4);
+      }
+      ctx.addRot('upper_chest', Vector3.Right(), -0.06 * recoil * LEAN_SIGN);
+      ctx.updateChain(nodes['hand.R']); ctx.updateChain(nodes['hand.L']);
+      const shR = nodes['upper_arm.R'].getAbsolutePosition().clone();
+      const back = fwd.scale(-0.05 * recoil).add(upW.scale(0.02 * recoil));
+
+      if (st.id === 'pistol') {
+        const aim = poses.aim;
+        const target = shR.add(Vector3.TransformNormal(v3(aim.wrist), rm)).add(back);
+        solveArm('R', target, Vector3.TransformNormal(nrm(aim.pole), rm), aw);
+        // 下げているときは銃口を前下へ（歩くと少し後ろへ）
+        const carry = toWorldN(new Vector3(-0.05, -0.85, -0.5 + mv * 0.5));
+        const dir = Vector3.Lerp(carry, kick(fwd), aw).normalize();
+        const up = Vector3.Lerp(fwd, upW, aw).normalize();
+        placeWeapon(dir, up);
+        // 左手を右手に添える。撃った後はボルトをつまんで引き、戻す（コッキング）
+        const prevCock = st.cockAge;
+        st.cockAge += dt;
+        cues([[COCK.sound, 'boltAction']], prevCock, st.cockAge);
+        if (aw > 0.01) {
+          ctx.updateChain(nodes['hand.R']);
+          const support = () => nodes['hand.R'].getAbsolutePosition().add(Vector3.TransformNormal(v3(aim.leftFromRight), rm));
+          let left = support();
+          if (st.cockAge < COCK.end) {
+            const bolt = (z) => () => weaponPoint([0, 0.16, z]).add(toWorldN(new Vector3(0.05, 0.02, 0)).scale(0.05));
+            left = keyed([[0.2, support], [0.36, bolt(-0.07)], [0.46, bolt(-0.07)], [0.56, bolt(-0.17)], [0.72, bolt(-0.17)], [0.82, bolt(-0.07)], [COCK.end, support]], st.cockAge);
+          }
+          solveArm('L', left, Vector3.TransformNormal(nrm(aim.leftPole), rm), aw);
+        }
+        return;
+      }
+
+      // ライフル: 低く構えた姿勢（ready）と肩付け（aim）を混ぜる。どちらも両手
+      const ready = poses.ready; const aim = poses.aim;
+      const prevReload = st.reloadAge;
+      const reloading = st.reloadAge < st.reloadDur;
+      st.reloadAge += dt;
+      // リロードの時刻（1.8 秒の動きに直した値）
+      const ru = reloading ? (st.reloadAge / st.reloadDur) * RELOAD.base : -1;
+      if (reloading) {
+        cues(RELOAD.cues.map(([t, n]) => [t * st.reloadDur / RELOAD.base, n]), prevReload, st.reloadAge);
+        st.aimW = Math.max(st.aimW, 0.5);
+      }
+      const s = spec.scale;
+      const readyDir = toWorldN(nrm(ready.dir));
+      const aimDir = kick(fwd);
+      let dir = Vector3.Lerp(readyDir, aimDir, aw).normalize();
+      // リロード中は胸の前で銃口を少し上げ、弾倉を見せる
+      const tilt = reloading ? Math.sin(Math.PI * clamp(ru / RELOAD.base, 0, 1)) : 0;
+      if (tilt > 0) dir = Vector3.Lerp(dir, Vector3.Lerp(readyDir, upW, 0.45).normalize(), tilt * 0.6).normalize();
+      const up = upW;
+      // 肩付けのときの手首: 床尾を肩に当てた銃の握りの位置から逆算
+      const readyWrist = shR.add(Vector3.TransformNormal(v3(ready.wrist), rm));
+      let yv = upW.subtract(aimDir.scale(Vector3.Dot(upW, aimDir))).normalize();
+      const xv = Vector3.Cross(yv, aimDir).normalize();
+      const qa = Quaternion.RotationQuaternionFromAxis(xv, yv, aimDir);
+      const butt = shR.add(Vector3.TransformNormal(v3(aim.butt), rm)).add(back);
+      const gripAim = butt.add(v3(spec.grip).subtract(v3(spec.butt)).scale(s).rotateByQuaternionToRef(qa, new Vector3()));
+      // 手のひら→手首（前腕は握りから後ろ下へ）
+      const aimWrist = gripAim.subtract(aimDir.scale(0.05)).subtract(yv.scale(0.045));
+      const target = Vector3.Lerp(readyWrist, aimWrist, aw);
+      const pole = Vector3.TransformNormal(Vector3.Lerp(nrm(ready.pole), nrm(aim.pole), aw).normalize(), rm);
+      const armW = Math.min(1, st.aimW * 4); // 背中から取り出すあいだに両手を寄せる
+      solveArm('R', target, pole, armW);
+      placeWeapon(dir, up);
+      // 左手は先台へ
+      const foreT = () => weaponPoint(spec.fore).subtract(dir.scale(0.06)).subtract(up.scale(0.04));
+      let leftT = foreT();
+      if (reloading) {
+        const mag = (y) => () => weaponPoint([0, y, 0.035]);
+        const pouch = () => { ctx.updateChain(nodes.hips); return nodes.hips.getAbsolutePosition().add(Vector3.TransformNormal(new Vector3(0.16, 0.02, -0.12), rm)); };
+        const bolt = (z) => () => weaponPoint([0, 0.17, z]).add(toWorldN(new Vector3(0.05, 0, 0)).scale(0.05));
+        leftT = keyed([[0, foreT], [0.25, mag(-0.06)], [0.4, mag(-0.06)], [0.68, pouch], [0.85, pouch], [1.08, mag(-0.13)], [1.24, mag(-0.06)],
+          [1.38, bolt(0)], [1.5, bolt(-0.09)], [1.6, bolt(-0.09)], [RELOAD.base, foreT]], ru);
+      }
+      const lpole = Vector3.TransformNormal(Vector3.Lerp(nrm(ready.leftPole), nrm(aim.leftPole), aw).normalize(), rm);
+      solveArm('L', leftT, lpole, armW);
+    },
+    dispose() { st.mesh?.dispose(); trail.dispose(); trailMat.dispose(); },
+  };
+
+  function updateTrail() {
+    const n = samples.length;
+    if (n < 2) { trail.setEnabled(false); return; }
+    trail.setEnabled(true);
+    for (let i = 0; i < TRAIL_N; i += 1) {
+      const s = samples[Math.min(i, n - 1)];
+      // 刃元から 35% の所から先だけを帯にする（細く）
+      const b = Vector3.Lerp(s.base, s.tip, 0.35);
+      trailPos.set([b.x, b.y, b.z, s.tip.x, s.tip.y, s.tip.z], i * 6);
+      const fade = i < n ? clamp(1 - s.age / 0.1, 0, 1) * (i / (n - 1)) : 0;
+      const a = 0.3 * fade;
+      trailCol.set([1, 1, 1, a * 0.4, 1, 1, 1, a], i * 8);
+    }
+    trail.updateVerticesData(BABYLON.VertexBuffer.PositionKind, trailPos);
+    trail.updateVerticesData(BABYLON.VertexBuffer.ColorKind, trailCol);
+    trail.refreshBoundingInfo();
+  }
+
+  return api;
+}
+
+/** 回転の向きの補正（Babylon の左手系と GLB の左右反転のため。テストで確かめた値） */
+const TWIST_SIGN = 1;
+const LEAN_SIGN = -1;

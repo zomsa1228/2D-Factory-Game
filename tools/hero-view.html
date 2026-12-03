@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>主人公ビューア</title>
+<style>html,body{margin:0;height:100%;background:#cfc9c2;font-family:sans-serif}canvas{width:100%;height:100%;display:block}
+#ui{position:fixed;left:8px;top:8px;background:#fff8;padding:6px 8px;border-radius:6px;font-size:13px}
+#ui button{margin:2px}</style>
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.40.0/babylon.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@8.40.0/babylonjs.loaders.min.js"></script>
+</head><body><canvas id="c"></canvas>
+<div id="ui">速度 <input id="spd" type="range" min="0" max="7.5" step="0.1" value="0"> <span id="sv">0</span> m/s<br>
+<button data-t="pickaxe">つるはし</button><button data-t="axe">斧</button><button data-t="">素手</button><button id="sw">振る</button>
+<button id="jump">ジャンプ</button><button id="slide">スライディング</button><button id="turn">回転</button></div>
+<script type="module">
+import { buildHeroModel } from '../src/render/hero/heroGlb.js';
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('c');
+const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true });
+const scene = new BABYLON.Scene(engine);
+scene.clearColor = new BABYLON.Color4(0.81, 0.79, 0.76, 1);
+const cam = new BABYLON.ArcRotateCamera('cam', Number(q.get('alpha') ?? -Math.PI / 2 + 0.5), Number(q.get('beta') ?? 1.35), Number(q.get('r') ?? 3.2), new BABYLON.Vector3(0, Number(q.get('ty') ?? 0.9), 0), scene);
+cam.attachControl(canvas, true); cam.minZ = 0.05; cam.wheelPrecision = 60;
+new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0, 1, 0), scene).intensity = 0.8;
+const ground = BABYLON.MeshBuilder.CreateGround('g', { width: 8, height: 8 }, scene);
+const gm = new BABYLON.StandardMaterial('gm', scene); gm.diffuseColor = new BABYLON.Color3(0.55, 0.53, 0.5); gm.specularColor = BABYLON.Color3.Black(); ground.material = gm;
+const hero = buildHeroModel(scene, { onReady: () => { window.heroReady = true; } });
+window.hero = hero;
+const state = { horizontalSpeed: Number(q.get('speed') ?? 0), onGround: true, verticalSpeed: 0, isSliding: q.get('slide') === '1', facing: 0 };
+window.heroState = state;
+if (q.get('tool')) hero.setTool(q.get('tool'));
+const spd = document.getElementById('spd'); spd.value = state.horizontalSpeed;
+spd.oninput = () => { state.horizontalSpeed = Number(spd.value); document.getElementById('sv').textContent = spd.value; };
+document.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => hero.setTool(b.dataset.t || null); });
+document.getElementById('sw').onclick = () => hero.swing(true);
+document.getElementById('slide').onclick = () => { state.isSliding = !state.isSliding; };
+let jumpT = -1; document.getElementById('jump').onclick = () => { jumpT = 0; };
+let spin = false; document.getElementById('turn').onclick = () => { spin = !spin; };
+// 固定時間で進める（?t= 秒で止めた姿勢を撮る）
+window.advance = (sec, step = 1 / 60) => { for (let t = 0; t < sec; t += step) tick(step); };
+function tick(dt) {
+  if (jumpT >= 0) { jumpT += dt; const vy = 5 - 12 * jumpT; state.onGround = jumpT > 0.83; state.verticalSpeed = state.onGround ? -5 : vy; if (state.onGround) jumpT = -1; }
+  if (spin) state.facing += dt * 2;
+  hero.animate(dt, state);
+}
+const fixed = q.get('t');
+engine.runRenderLoop(() => { if (fixed === null) tick(engine.getDeltaTime() / 1000); scene.render(); });
+addEventListener('resize', () => engine.resize());
+</script></body></html>

@@ -1,0 +1,115 @@
+/**
+ * targeting.js
+ * ターゲット（調べる・開く対象。近くの設備・Hub・鉱床・木・車両）の選び方（2026-12-03 ユーザー指示）。
+ * 攻撃の相手ではなく「今ある施設を選択する」もの（ユーザー訂正）。
+ *
+ * - 選んでいるターゲットの頭上に ↓ を出す（描画は worldRenderer.showTargetMarker）。
+ * - スマホ: 自動では選ばない（2026-12-03 ユーザー指示: 切り替えボタンがあるので自動は外す）。常に出ている
+ *   「切替」ボタンを押すと一番近い対象を選び、続けて押すと画面の左右の順に切り替える（左右スワイプで左右の隣）。
+ *   選んだ対象は届く範囲の外に出るまで固定。対象を直接タップして調べることもできる。
+ * - コントローラー: 近い順に自動で選び、右スティック押し込みで画面の左右の順に切り替える。
+ * - キーボード＋マウス: マウスカーソルを合わせた対象に ↓ を出す（届く範囲のものだけ）。
+ *   合わせていないときは一番近いもの（F で調べられる）。切り替えキー（初期 Z）でも切り替えられる。
+ * - 切り替えたときは小さなカチッという音（ui-click）。
+ */
+export class TargetSelector {
+  constructor(game) {
+    this.game = game;
+    this.lockKey = null; // 切り替えで選んだ相手（範囲外に出たら外す）
+    this.current = null; // いまのターゲット { key, kind, markerPosition, label, distance, ... }
+    this.candidates = [];
+    this.hoverKey = null;
+    this.hoverAt = 0;
+    this.lastHoverPoint = null;
+  }
+
+  /** マウスで操作しているか（スマホ・コントローラーでない） */
+  usingMouse() {
+    return !this.game.touch?.enabled && !this.game.gamepad?.usingPad;
+  }
+
+  /** 毎フレーム */
+  update() {
+    const game = this.game;
+    const idle = game.buildMode.active || game.mining.active || game.driving || game.panels.isOpen || game.loadGuard?.paused;
+    if (idle) {
+      this.current = null;
+      this.candidates = [];
+      return;
+    }
+    const list = game.findInteractionCandidates();
+    this.candidates = list;
+
+    if (this.lockKey && !list.some((c) => c.key === this.lockKey)) this.lockKey = null;
+    let current = null;
+    if (this.usingMouse()) {
+      const hover = this.hoverCandidateKey();
+      current = hover ? list.find((c) => c.key === hover) : null;
+      if (!current && this.lockKey) current = list.find((c) => c.key === this.lockKey);
+      if (!current) current = list[0] ?? null;
+    } else if (game.touch?.enabled && !game.gamepad?.usingPad) {
+      current = (this.lockKey && list.find((c) => c.key === this.lockKey)) || null;
+    } else {
+      current = (this.lockKey && list.find((c) => c.key === this.lockKey)) || list[0] || null;
+    }
+    this.current = current;
+  }
+
+  /** マウスカーソルの下の物（重いので、マウスが動いたときと0.15秒ごとだけ調べる） */
+  hoverCandidateKey() {
+    const game = this.game;
+    const point = game.mousePoint;
+    if (!point) return null;
+    const now = performance.now();
+    const moved = !this.lastHoverPoint || this.lastHoverPoint.x !== point.x || this.lastHoverPoint.y !== point.y;
+    if (!moved && now - this.hoverAt < 150) return this.hoverKey;
+    this.lastHoverPoint = { x: point.x, y: point.y };
+    this.hoverAt = now;
+    const picked = game.renderer.pickObject(point.x, point.y);
+    this.hoverKey = picked ? pickKey(picked) : null;
+    return this.hoverKey;
+  }
+
+  /**
+   * ターゲットを切り替える。dir: 1 = 画面の右隣、-1 = 左隣、0 = 次（右回りで一周）
+   * @returns {boolean} 切り替えたか
+   */
+  cycle(dir = 0) {
+    const list = this.candidates;
+    if (!list.length) {
+      this.game.hud?.toast('近くに調べられるものがありません');
+      return false;
+    }
+    // まだ何も選んでいなければ（スマホ）一番近いものを選ぶ
+    if (!this.current) {
+      this.lockKey = list[0].key;
+      this.current = list[0];
+      this.game.events.emit('target:switch', { target: list[0] });
+      this.game.audio?.play('click');
+      return true;
+    }
+    if (list.length < 2) return false;
+    const project = (c) => this.game.renderer.effects.project(c.markerPosition).x;
+    const ordered = list.map((c) => ({ c, x: project(c) })).sort((a, b) => a.x - b.x);
+    const index = ordered.findIndex((o) => o.c.key === this.current?.key);
+    let next;
+    if (index < 0) next = ordered[0];
+    else if (dir < 0) next = ordered[(index - 1 + ordered.length) % ordered.length];
+    else next = ordered[(index + 1) % ordered.length];
+    if (!next || next.c.key === this.current?.key) return false;
+    this.lockKey = next.c.key;
+    this.current = next.c;
+    this.game.events.emit('target:switch', { target: next.c });
+    this.game.audio?.play('click'); // 小さなカチッという音（ユーザー指示）
+    return true;
+  }
+}
+
+/** pickObject の結果 → 候補のキー */
+function pickKey(picked) {
+  if (picked.pickType === 'building') return `b:${picked.buildingId}`;
+  if (picked.pickType === 'node') return `n:${picked.nodeId}`;
+  if (picked.pickType === 'tree') return `n:${picked.treeId}`;
+  if (picked.pickType === 'vehicle') return `v:${picked.vehicleId}`;
+  return null;
+}

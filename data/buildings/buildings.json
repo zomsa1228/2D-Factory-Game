@@ -1,0 +1,1999 @@
+{
+  "_comment": "設備定義。サイズとコストは仮値。速度・電力は Satisfactory に合わせた仮値。採掘速度(個/分) = 純度倍率 × クロック速度 × 基本速度（純度倍率: 低0.5／通常1／高2）。加工設備はレシピ時間 ÷ クロック速度。消費電力(MW) = 基本電力 × クロック速度^1.321928。ports は回転0（正面=南）のローカル座標（x: 西→東, z: 南→北）。category は建築メニューの分類。",
+  "buildings": [
+    {
+      "id": "miner",
+      "name": "採掘機 Mk.1",
+      "kind": "miner",
+      "model": "miner",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "resource_node",
+      "baseItemsPerMinute": 60,
+      "purityMultiplier": {
+        "low": 0.5,
+        "normal": 1.0,
+        "high": 2.0
+      },
+      "outputSlots": 1,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 5
+        }
+      ],
+      "description": "資源鉱床の上に設置する。純度によって採掘速度が変わる。",
+      "startupSeconds": 10,
+      "powerMW": 5,
+      "defaultClockSpeed": 1.0,
+      "category": "production",
+      "ports": [
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ]
+    },
+    {
+      "id": "smelter",
+      "name": "製錬炉",
+      "kind": "processor",
+      "model": "smelter",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.0
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "defaultRecipe": "iron_ingot",
+      "cost": [],
+      "description": "鉱石を溶かしてインゴットにする。",
+      "powerMW": 4,
+      "defaultClockSpeed": 1.0,
+      "category": "production",
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 0,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "modelSize": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      }
+    },
+    {
+      "id": "constructor",
+      "name": "製作機",
+      "kind": "processor",
+      "model": "constructor",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.0
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "defaultRecipe": "iron_plate",
+      "cost": [],
+      "description": "インゴットから基本部品を製作する。",
+      "powerMW": 4,
+      "defaultClockSpeed": 1.0,
+      "category": "production",
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 0,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "modelSize": {
+        "width": 2,
+        "depth": 3,
+        "height": 2
+      }
+    },
+    {
+      "id": "assembler",
+      "name": "組立機",
+      "kind": "processor",
+      "category": "production",
+      "model": "assembler",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "defaultRecipe": "reinforced_iron_plate",
+      "powerMW": 15,
+      "defaultClockSpeed": 1.0,
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 1,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 1,
+          "z": 1,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 10
+        },
+        {
+          "item": "iron_rod",
+          "amount": 20
+        }
+      ],
+      "description": "2種類の部品を組み合わせる。入口は後ろに2つ、出口は正面の左。"
+    },
+    {
+      "id": "manufacturer",
+      "name": "製造機",
+      "kind": "processor",
+      "category": "production",
+      "model": "manufacturer",
+      "size": {
+        "width": 4,
+        "depth": 4,
+        "height": 2.6
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "defaultRecipe": "computer",
+      "powerMW": 55,
+      "defaultClockSpeed": 1.0,
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 3,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 1,
+          "z": 3,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 2,
+          "z": 3,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 3,
+          "z": 3,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 1,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "modular_frame",
+          "amount": 5
+        },
+        {
+          "item": "rotor",
+          "amount": 10
+        },
+        {
+          "item": "cable",
+          "amount": 50
+        }
+      ],
+      "description": "最大4種類の部品から高度な製品を作る。入口は後ろに4つ、出口は正面。"
+    },
+    {
+      "id": "belt_mk1",
+      "name": "ベルトコンベア Mk.1",
+      "kind": "belt",
+      "category": "logistics",
+      "model": "belt",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "line",
+      "tier": 1,
+      "itemsPerMinute": 60,
+      "color": "#d9a536",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 1
+        }
+      ],
+      "description": "毎分60個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（リフト）で上下する。"
+    },
+    {
+      "id": "belt_mk2",
+      "name": "ベルトコンベア Mk.2",
+      "kind": "belt",
+      "category": "logistics",
+      "model": "belt",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "line",
+      "tier": 2,
+      "itemsPerMinute": 120,
+      "color": "#58b4d6",
+      "cost": [
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 1
+        }
+      ],
+      "description": "毎分120個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（リフト）で上下する。"
+    },
+    {
+      "id": "belt_mk3",
+      "name": "ベルトコンベア Mk.3",
+      "kind": "belt",
+      "category": "logistics",
+      "model": "belt",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "line",
+      "tier": 3,
+      "itemsPerMinute": 270,
+      "color": "#e0603a",
+      "cost": [
+        {
+          "item": "steel_beam",
+          "amount": 1
+        }
+      ],
+      "description": "毎分270個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（リフト）で上下する。"
+    },
+    {
+      "id": "belt_mk4",
+      "name": "ベルトコンベア Mk.4",
+      "kind": "belt",
+      "category": "logistics",
+      "model": "belt",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "line",
+      "tier": 4,
+      "itemsPerMinute": 480,
+      "color": "#9b7be0",
+      "cost": [
+        {
+          "item": "steel_beam",
+          "amount": 1
+        },
+        {
+          "item": "plastic",
+          "amount": 1
+        }
+      ],
+      "description": "毎分480個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（リフト）で上下する。"
+    },
+    {
+      "id": "belt_mk5",
+      "name": "ベルトコンベア Mk.5",
+      "kind": "belt",
+      "category": "logistics",
+      "model": "belt",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "line",
+      "tier": 5,
+      "itemsPerMinute": 780,
+      "color": "#e8e3d8",
+      "cost": [
+        {
+          "item": "steel_beam",
+          "amount": 1
+        },
+        {
+          "item": "rubber",
+          "amount": 1
+        }
+      ],
+      "description": "毎分780個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（リフト）で上下する。"
+    },
+    {
+      "id": "splitter",
+      "name": "分岐機",
+      "kind": "splitter",
+      "category": "logistics",
+      "model": "splitter",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "transport",
+      "priority": false,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "description": "背面から受け取り、正面・左・右へ均等に分ける。"
+    },
+    {
+      "id": "splitter_priority",
+      "name": "優先分岐機",
+      "kind": "splitter",
+      "category": "logistics",
+      "model": "splitter_priority",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "transport",
+      "priority": true,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        }
+      ],
+      "description": "出口ごとの優先順位に従って、優先度の高い出口から送る。"
+    },
+    {
+      "id": "merger",
+      "name": "合流機",
+      "kind": "merger",
+      "category": "logistics",
+      "model": "merger",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "transport",
+      "priority": false,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "description": "背面・左・右から順番に取り込み、正面へ送る。"
+    },
+    {
+      "id": "merger_priority",
+      "name": "優先合流機",
+      "kind": "merger",
+      "category": "logistics",
+      "model": "merger_priority",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "transport",
+      "priority": true,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        }
+      ],
+      "description": "入口ごとの優先順位に従って、優先度の高い入口から取り込む。"
+    },
+    {
+      "id": "power_pole",
+      "name": "電柱",
+      "kind": "pole",
+      "category": "power",
+      "model": "power_pole",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 2
+      },
+      "placement": "vertex",
+      "cost": [
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "iron_plate",
+          "amount": 1
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "グリッドの頂点（セルの角）に立てる。電線の中継点・分岐点。電線は電柱どうし、または電柱と設備の接続口をつなぐ。"
+    },
+    {
+      "id": "power_wire",
+      "name": "電線",
+      "kind": "wire",
+      "category": "power",
+      "model": "power_wire",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "wire",
+      "cost": [
+        {
+          "item": "wire",
+          "amount": 1
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "電柱→電柱、または電柱→設備の接続口（電線モードで矢印が出る所）を1本の線で結ぶ。地面には置けず、設備どうしも直接はつなげない。1本にワイヤー×1。"
+    },
+    {
+      "id": "biomass_burner",
+      "name": "バイオマス発電機",
+      "kind": "generator",
+      "category": "power",
+      "model": "biomass_burner",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.0
+      },
+      "placement": "ground",
+      "generatorMW": 30,
+      "fuelSlots": 1,
+      "fuels": [
+        {
+          "item": "wood",
+          "energyMJ": 100
+        },
+        {
+          "item": "biomass",
+          "energyMJ": 180
+        },
+        {
+          "item": "solid_biofuel",
+          "energyMJ": 450
+        }
+      ],
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 0,
+          "side": "back"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 15
+        },
+        {
+          "item": "iron_rod",
+          "amount": 15
+        }
+      ],
+      "description": "木材を燃やして最大30MW。燃料はベルトで自動供給できる（固形燃料は効率が低い）。",
+      "modelSize": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      }
+    },
+    {
+      "id": "coal_generator",
+      "name": "石炭発電機",
+      "kind": "generator",
+      "category": "power",
+      "model": "coal_generator",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.35
+      },
+      "placement": "ground",
+      "generatorMW": 75,
+      "fuelSlots": 1,
+      "fuels": [
+        {
+          "item": "coal",
+          "energyMJ": 300
+        },
+        {
+          "item": "petroleum_coke",
+          "energyMJ": 180
+        }
+      ],
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 0,
+          "side": "back"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 20
+        },
+        {
+          "item": "iron_rod",
+          "amount": 20
+        }
+      ],
+      "description": "石炭を燃やして最大75MW。",
+      "modelSize": {
+        "width": 3,
+        "depth": 4,
+        "height": 3
+      }
+    },
+    {
+      "id": "battery",
+      "name": "蓄電池",
+      "kind": "battery",
+      "category": "power",
+      "model": "battery",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "capacityMWh": 100,
+      "rateMW": 100,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 20
+        },
+        {
+          "item": "iron_rod",
+          "amount": 10
+        }
+      ],
+      "description": "余った電力を最大100MWh貯め、不足時に放電する（最大100MW）。"
+    },
+    {
+      "id": "hub",
+      "name": "Hub",
+      "kind": "hub",
+      "model": "hub",
+      "size": {
+        "width": 5,
+        "depth": 5,
+        "height": 3
+      },
+      "placement": "ground",
+      "buildable": true,
+      "cost": [],
+      "unlockedAtStart": true,
+      "description": "納品・技術解放の拠点。作業台・発電所（バイオマス発電機と同じ。木材・バイオマス・固形バイオ燃料で最大30MW。背面の接続口に電柱から電線をつなぐと送電）・アイテム保管を内蔵する。解体して別の場所に置き直せる（保管アイテムはクラウドで管理されるので失われない）。ワールドに1つだけ。",
+      "category": "special",
+      "generatorMW": 30,
+      "fuelSlots": 1,
+      "fuels": [
+        {
+          "item": "wood",
+          "energyMJ": 100
+        },
+        {
+          "item": "biomass",
+          "energyMJ": 180
+        },
+        {
+          "item": "solid_biofuel",
+          "energyMJ": 450
+        }
+      ],
+      "generatorSameAs": "biomass_burner"
+    },
+    {
+      "id": "storage_small",
+      "name": "小型倉庫",
+      "kind": "storage",
+      "category": "storage",
+      "model": "storage_small",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "ground",
+      "stacks": 24,
+      "manualOnly": true,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 10
+        }
+      ],
+      "description": "手で出し入れするだけの小さな倉庫。24スタック。ベルトはつながらない。"
+    },
+    {
+      "id": "storage",
+      "name": "倉庫",
+      "kind": "storage",
+      "category": "storage",
+      "model": "storage",
+      "size": {
+        "width": 1,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "stacks": 48,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 20
+        },
+        {
+          "item": "iron_rod",
+          "amount": 10
+        }
+      ],
+      "description": "48スタック。後ろの搬入口から自動で入れ、前の搬出口から自動で出す。満杯になると搬入が止まる。",
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 1,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ]
+    },
+    {
+      "id": "storage_large",
+      "name": "大型倉庫",
+      "kind": "storage",
+      "category": "storage",
+      "model": "storage_large",
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 2
+      },
+      "placement": "ground",
+      "stacks": 64,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 40
+        },
+        {
+          "item": "iron_rod",
+          "amount": 30
+        }
+      ],
+      "description": "64スタック。ベルトで自動搬入・自動搬出できる大きな倉庫。",
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ]
+    },
+    {
+      "id": "storage_filter",
+      "name": "仕分け倉庫",
+      "kind": "storage",
+      "category": "storage",
+      "model": "storage_filter",
+      "size": {
+        "width": 1,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "stacks": 32,
+      "filterable": true,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 20
+        },
+        {
+          "item": "iron_rod",
+          "amount": 15
+        }
+      ],
+      "description": "入れてよいアイテム（保管対象）と、搬出口から送り出すか（通過）を設定できる倉庫。32スタック。",
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 1,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ]
+    },
+    {
+      "id": "container",
+      "name": "コンテナ",
+      "kind": "container",
+      "category": "storage",
+      "model": "container",
+      "size": {
+        "width": 1,
+        "depth": 2,
+        "height": 1
+      },
+      "placement": "ground",
+      "stacks": 32,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 30
+        },
+        {
+          "item": "iron_rod",
+          "amount": 10
+        }
+      ],
+      "description": "持ち運べる倉庫。撤去すると中身ごと回収し、別の場所に置けばそのまま倉庫になる。トラック・列車に積める。32スタック。",
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 1,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ]
+    },
+    {
+      "id": "foundation",
+      "name": "土台",
+      "kind": "foundation",
+      "category": "structure",
+      "model": "foundation",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 0.2
+      },
+      "placement": "area",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 1
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "建築の基本になる床（1×1ブロック）。2点を指定して長方形に敷く。上に設備を置ける。塗装すると道路になる。",
+      "tile": 1
+    },
+    {
+      "id": "ramp_foundation_1",
+      "name": "斜面土台",
+      "kind": "foundation",
+      "ramp": true,
+      "category": "structure",
+      "model": "foundation",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "area",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "1×1ブロックで1段上がる坂の土台（地形の坂と同じ傾き）。回転（R）で上る向きを決める。人も車も上り下りできる。並べると広い坂、つなげると続く坂になる。上に設備は置けない（線路・トラック用の道は可）。",
+      "tile": 1
+    },
+    {
+      "id": "ramp_corner_outer",
+      "name": "角斜面土台（外角）",
+      "kind": "foundation",
+      "ramp": "outer",
+      "category": "structure",
+      "model": "foundation",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "area",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "坂の出っ張った角をつなぐ土台（1×1）。角が1つだけ高い。回転（R）で高い角の向きを決める。2方向の坂が出会う外側の角に置く。上に設備は置けない。",
+      "tile": 1
+    },
+    {
+      "id": "ramp_corner_inner",
+      "name": "角斜面土台（内角）",
+      "kind": "foundation",
+      "ramp": "inner",
+      "category": "structure",
+      "model": "foundation",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "area",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "坂のへこんだ角をつなぐ土台（1×1）。角が1つだけ低い。回転（R）で向きを決める。2方向の坂が出会う内側の角に置く。上に設備は置けない。",
+      "tile": 1
+    },
+    {
+      "id": "ramp_foundation",
+      "name": "緩い斜面土台",
+      "kind": "foundation",
+      "ramp": true,
+      "category": "structure",
+      "model": "foundation",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1
+      },
+      "placement": "area",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 6
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "2×2ブロックで1段上がる緩い坂の土台。回転（R）で上る向きを決める。人も車も上り下りできる。上に設備は置けない（線路・トラック用の道は可）。",
+      "tile": 2
+    },
+    {
+      "id": "paint_asphalt",
+      "name": "舗装",
+      "kind": "paint",
+      "pattern": "asphalt",
+      "category": "structure",
+      "model": "paint",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.05
+      },
+      "placement": "paint",
+      "cost": [],
+      "unlockedAtStart": true,
+      "description": "道路の路面（黒）。 土台の上に2点を指定して2×2単位で塗る（R で向きを回す）。塗装は見た目だけ。",
+      "tile": 2
+    },
+    {
+      "id": "paint_line_white",
+      "name": "白線",
+      "kind": "paint",
+      "pattern": "line_white",
+      "category": "structure",
+      "model": "paint",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.05
+      },
+      "placement": "paint",
+      "cost": [],
+      "unlockedAtStart": true,
+      "description": "中央を通る白い実線。 土台の上に2点を指定して2×2単位で塗る（R で向きを回す）。塗装は見た目だけ。",
+      "tile": 2
+    },
+    {
+      "id": "paint_line_yellow",
+      "name": "黄色線",
+      "kind": "paint",
+      "pattern": "line_yellow",
+      "category": "structure",
+      "model": "paint",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.05
+      },
+      "placement": "paint",
+      "cost": [],
+      "unlockedAtStart": true,
+      "description": "中央の黄色い二重線（追い越し禁止）。 土台の上に2点を指定して2×2単位で塗る（R で向きを回す）。塗装は見た目だけ。",
+      "tile": 2
+    },
+    {
+      "id": "paint_lane",
+      "name": "車線",
+      "kind": "paint",
+      "pattern": "lane",
+      "category": "structure",
+      "model": "paint",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.05
+      },
+      "placement": "paint",
+      "cost": [],
+      "unlockedAtStart": true,
+      "description": "白い破線。 土台の上に2点を指定して2×2単位で塗る（R で向きを回す）。塗装は見た目だけ。",
+      "tile": 2
+    },
+    {
+      "id": "paint_stop",
+      "name": "停止線",
+      "kind": "paint",
+      "pattern": "stop",
+      "category": "structure",
+      "model": "paint",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.05
+      },
+      "placement": "paint",
+      "cost": [],
+      "unlockedAtStart": true,
+      "description": "進行方向の手前に引く太い白線。 土台の上に2点を指定して2×2単位で塗る（R で向きを回す）。塗装は見た目だけ。",
+      "tile": 2
+    },
+    {
+      "id": "paint_arrow",
+      "name": "矢印",
+      "kind": "paint",
+      "pattern": "arrow",
+      "category": "structure",
+      "model": "paint",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.05
+      },
+      "placement": "paint",
+      "cost": [],
+      "unlockedAtStart": true,
+      "description": "進行方向の矢印。 土台の上に2点を指定して2×2単位で塗る（R で向きを回す）。塗装は見た目だけ。",
+      "tile": 2
+    },
+    {
+      "id": "paint_start",
+      "name": "スタートライン",
+      "kind": "paint",
+      "pattern": "start",
+      "category": "structure",
+      "model": "paint",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.05
+      },
+      "placement": "paint",
+      "cost": [],
+      "unlockedAtStart": true,
+      "description": "市松模様のスタートライン。 土台の上に2点を指定して2×2単位で塗る（R で向きを回す）。塗装は見た目だけ。",
+      "tile": 2
+    },
+    {
+      "id": "paint_goal",
+      "name": "ゴールライン",
+      "kind": "paint",
+      "pattern": "goal",
+      "category": "structure",
+      "model": "paint",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.05
+      },
+      "placement": "paint",
+      "cost": [],
+      "unlockedAtStart": true,
+      "description": "市松模様のゴールライン。 土台の上に2点を指定して2×2単位で塗る（R で向きを回す）。塗装は見た目だけ。",
+      "tile": 2
+    },
+    {
+      "id": "paint_parking",
+      "name": "駐車スペース",
+      "kind": "paint",
+      "pattern": "parking",
+      "category": "structure",
+      "model": "paint",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.05
+      },
+      "placement": "paint",
+      "cost": [],
+      "unlockedAtStart": true,
+      "description": "駐車枠。 土台の上に2点を指定して2×2単位で塗る（R で向きを回す）。塗装は見た目だけ。",
+      "tile": 2
+    },
+    {
+      "id": "paint_erase",
+      "name": "塗装を消す",
+      "kind": "paint",
+      "pattern": null,
+      "category": "structure",
+      "model": "paint",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.05
+      },
+      "placement": "paint",
+      "cost": [],
+      "unlockedAtStart": true,
+      "description": "塗装を消して土台に戻す。 土台の上に2点を指定して2×2単位で塗る（R で向きを回す）。塗装は見た目だけ。",
+      "tile": 2
+    },
+    {
+      "id": "truck",
+      "name": "トラック",
+      "kind": "vehicle",
+      "category": "transport",
+      "model": "truck",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1.6
+      },
+      "placement": "vehicle",
+      "vehicle": "truck",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 40
+        },
+        {
+          "item": "iron_rod",
+          "amount": 20
+        }
+      ],
+      "description": "運転できる車両。燃料（石炭・木材・石油コークス）で走り、燃料が無いと動かない。コンテナを1個積める。土台（道路）の上では速く走れる。近づいて F で運転。"
+    },
+    {
+      "id": "timing_gate",
+      "name": "計測ゲート",
+      "kind": "gate",
+      "category": "transport",
+      "model": "timing_gate",
+      "size": {
+        "width": 3,
+        "depth": 1,
+        "height": 2.4
+      },
+      "placement": "ground",
+      "cost": [
+        {
+          "item": "iron_rod",
+          "amount": 10
+        },
+        {
+          "item": "iron_plate",
+          "amount": 6
+        }
+      ],
+      "description": "車両がくぐった時刻を記録する。通常モードは2地点間の移動時間、レースモードは周回・ラップタイムを計測する。"
+    },
+    {
+      "id": "rail",
+      "name": "線路",
+      "kind": "rail",
+      "category": "transport",
+      "model": "rail",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 0.3
+      },
+      "placement": "line",
+      "cost": [
+        {
+          "item": "iron_rod",
+          "amount": 1
+        },
+        {
+          "item": "iron_plate",
+          "amount": 1
+        }
+      ],
+      "description": "2点を指定して敷く。上下左右の隣の線路と自動でつながる（分岐も可）。人やトラックは上を渡れる。"
+    },
+    {
+      "id": "train_station",
+      "name": "貨物駅",
+      "kind": "station",
+      "category": "transport",
+      "model": "train_station",
+      "size": {
+        "width": 2,
+        "depth": 4,
+        "height": 2.4
+      },
+      "placement": "ground",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 40
+        },
+        {
+          "item": "iron_rod",
+          "amount": 20
+        }
+      ],
+      "description": "線路の横に置く。隣の線路が停車位置になる。列車の時刻表・路線に登録して使う。駅を電線で電力網につなぐと、駅につながる線路全体に電気が届く（電気が無い線路では列車は走らない）。",
+      "railPower": true
+    },
+    {
+      "id": "cargo_platform",
+      "name": "貨物プラットフォーム",
+      "kind": "cargo_platform",
+      "category": "transport",
+      "model": "cargo_platform",
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 1
+      },
+      "placement": "ground",
+      "containerSlots": 2,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 30
+        },
+        {
+          "item": "iron_rod",
+          "amount": 20
+        }
+      ],
+      "description": "線路の横に置く。コンテナを2個まで置ける。近くの駅に止まった列車の貨車と、コンテナごと受け渡しする。「積む」は搬入口のベルトで届いた物をコンテナに詰め（コンテナは自動で用意）、「降ろす」は搬出口のベルトへ中身を出す（空のコンテナは自動で消える）。受け取る側にコンテナがあると受け渡せず詰まる。",
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 1,
+          "z": 2,
+          "side": "back"
+        }
+      ]
+    },
+    {
+      "id": "truck_route",
+      "name": "トラック用の道",
+      "kind": "truck_route",
+      "category": "transport",
+      "model": "truck_route",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.1
+      },
+      "placement": "line",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "description": "トラックが自動運転で走る道（幅2ブロック・2×2単位）。線路と同じように敷き、上下左右の隣の道と自動でつながる（分岐も可・向きなし）。トラックは路線の順にトラックターミナルを回る。",
+      "tile": 2
+    },
+    {
+      "id": "truck_terminal",
+      "name": "トラックターミナル",
+      "kind": "truck_terminal",
+      "category": "transport",
+      "model": "truck_terminal",
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 1
+      },
+      "placement": "ground",
+      "containerSlots": 2,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 30
+        },
+        {
+          "item": "iron_rod",
+          "amount": 20
+        }
+      ],
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 1,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 0,
+          "side": "right",
+          "role": "fuel"
+        }
+      ],
+      "description": "トラック用の道の横に置く。コンテナを2個まで置ける。路線で止まったトラックとコンテナごと受け渡しする。「積む」はベルトで届いた物をコンテナに詰めてトラックに渡し、「降ろす」はトラックのコンテナを受け取ってベルトへ中身を出す（空のコンテナは自動で消える）。受け取る側にコンテナがあると受け渡せず詰まる。燃料置き場に石炭・木材などを入れておくと、横に止まったトラックに自動で給油する。燃料置き場には横の燃料専用の搬入口からベルトでも入れられる（燃料以外は入らない）。",
+      "fuelSlots": 2
+    },
+    {
+      "id": "locomotive",
+      "name": "列車（機関車）",
+      "kind": "train",
+      "category": "transport",
+      "model": "locomotive",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.8
+      },
+      "placement": "rail_vehicle",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 60
+        },
+        {
+          "item": "iron_rod",
+          "amount": 40
+        }
+      ],
+      "description": "線路の上に置く。貨車2両つき（1〜4両に変更可）。時刻表の駅を自動で回り、コンテナ単位で運ぶ。"
+    },
+    {
+      "id": "pipe_mk1",
+      "name": "パイプ Mk1",
+      "kind": "pipe",
+      "category": "fluid",
+      "model": "pipe",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "line",
+      "fluidPerMinute": 300,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 1
+        }
+      ],
+      "description": "液体を運ぶ。最大 毎分300m³。上下左右・上下方向の隣のパイプとつながる。設備の液体口（水色）の前に置くと接続する。"
+    },
+    {
+      "id": "pipe_mk2",
+      "name": "パイプ Mk2",
+      "kind": "pipe",
+      "category": "fluid",
+      "model": "pipe",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "line",
+      "fluidPerMinute": 600,
+      "cost": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        }
+      ],
+      "description": "最大 毎分600m³ のパイプ。"
+    },
+    {
+      "id": "pump",
+      "name": "ポンプ",
+      "kind": "pump",
+      "category": "fluid",
+      "model": "pump",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "transport",
+      "fluidPerMinute": 300,
+      "powerMW": 4,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 0,
+          "z": 0,
+          "side": "back"
+        },
+        {
+          "kind": "fluid",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 6
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        }
+      ],
+      "description": "後ろのパイプから前のパイプへ液体を送り、高い所まで押し上げる。電力が必要。"
+    },
+    {
+      "id": "fluid_tank",
+      "name": "液体タンク",
+      "kind": "fluid_tank",
+      "category": "fluid",
+      "model": "fluid_tank",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 3
+      },
+      "placement": "ground",
+      "fluidCapacity": 2400,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "both",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        },
+        {
+          "kind": "fluid",
+          "io": "both",
+          "x": 1,
+          "z": 1,
+          "side": "back"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 40
+        },
+        {
+          "item": "iron_rod",
+          "amount": 20
+        }
+      ],
+      "description": "液体を2400m³まで貯める。前後の液体口のどちらからでも出し入れする。"
+    },
+    {
+      "id": "water_extractor",
+      "name": "水抽出機",
+      "kind": "fluid_extractor",
+      "category": "production",
+      "model": "water_extractor",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "resource_node",
+      "nodeResources": [
+        "water"
+      ],
+      "baseFluidPerMinute": 120,
+      "purityMultiplier": {
+        "low": 0.5,
+        "normal": 1,
+        "high": 2
+      },
+      "fluidCapacity": 50,
+      "powerMW": 20,
+      "defaultClockSpeed": 1.0,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 20
+        },
+        {
+          "item": "iron_rod",
+          "amount": 20
+        }
+      ],
+      "description": "地下水源の上に置き、水をくみ上げる。"
+    },
+    {
+      "id": "oil_extractor",
+      "name": "原油抽出機",
+      "kind": "fluid_extractor",
+      "category": "production",
+      "model": "oil_extractor",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 3
+      },
+      "placement": "resource_node",
+      "nodeResources": [
+        "crude_oil"
+      ],
+      "baseFluidPerMinute": 60,
+      "purityMultiplier": {
+        "low": 0.5,
+        "normal": 1,
+        "high": 2
+      },
+      "fluidCapacity": 50,
+      "powerMW": 40,
+      "defaultClockSpeed": 1.0,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 40
+        },
+        {
+          "item": "iron_rod",
+          "amount": 30
+        }
+      ],
+      "description": "原油源の上に置き、原油をくみ上げる。"
+    },
+    {
+      "id": "refinery",
+      "name": "精製機",
+      "kind": "processor",
+      "category": "production",
+      "model": "refinery",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 3
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "fluidCapacity": 50,
+      "defaultRecipe": "refine_fuel",
+      "powerMW": 30,
+      "defaultClockSpeed": 1.0,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 0,
+          "z": 1,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        },
+        {
+          "kind": "fluid",
+          "io": "out",
+          "x": 1,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 40
+        },
+        {
+          "item": "iron_rod",
+          "amount": 40
+        }
+      ],
+      "description": "原油から燃料・プラスチック・ゴム・廃重油・石油コークスを作る。液体の入口は後ろ。出口は正面の左がベルト（品物）、右が液体。プラスチックやゴムは廃重油も同時に出る。",
+      "modelSize": {
+        "width": 2,
+        "depth": 3,
+        "height": 3
+      }
+    },
+    {
+      "id": "filler",
+      "name": "充填機",
+      "kind": "processor",
+      "category": "production",
+      "model": "filler",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "fluidCapacity": 50,
+      "defaultRecipe": "pack_water",
+      "powerMW": 10,
+      "defaultClockSpeed": 1.0,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 0,
+          "z": 1,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 1,
+          "z": 1,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 20
+        },
+        {
+          "item": "iron_rod",
+          "amount": 20
+        }
+      ],
+      "description": "液体を空き容器に詰めて品物にする（ベルト・車両で運べる）。後ろの左が液体、右が空き容器のベルト。正面の左から出る。"
+    },
+    {
+      "id": "blender",
+      "name": "混合機",
+      "kind": "processor",
+      "category": "production",
+      "model": "blender",
+      "size": {
+        "width": 4,
+        "depth": 4,
+        "height": 2.6
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "defaultRecipe": "diluted_fuel",
+      "powerMW": 75,
+      "defaultClockSpeed": 1.0,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 0,
+          "z": 3,
+          "side": "back"
+        },
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 1,
+          "z": 3,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 2,
+          "z": 3,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 3,
+          "z": 3,
+          "side": "back"
+        },
+        {
+          "kind": "fluid",
+          "io": "out",
+          "x": 1,
+          "z": 0,
+          "side": "front"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 2,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "modular_frame",
+          "amount": 10
+        },
+        {
+          "item": "rotor",
+          "amount": 10
+        },
+        {
+          "item": "computer",
+          "amount": 2
+        }
+      ],
+      "description": "液体2種類とベルトの品物2種類を混ぜる。後ろの左2つが液体、右2つがベルトの入口。正面の左が液体、右がベルトの出口。",
+      "fluidCapacity": 50
+    },
+    {
+      "id": "fuel_generator",
+      "name": "燃料発電機",
+      "kind": "generator",
+      "category": "power",
+      "model": "fuel_generator",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.5
+      },
+      "placement": "ground",
+      "generatorMW": 150,
+      "fuelSlots": 1,
+      "fuels": [
+        {
+          "item": "fuel",
+          "energyMJ": 750
+        },
+        {
+          "item": "turbo_fuel",
+          "energyMJ": 2000
+        },
+        {
+          "item": "rocket_fuel",
+          "energyMJ": 3600
+        }
+      ],
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 0,
+          "side": "back"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 60
+        },
+        {
+          "item": "iron_rod",
+          "amount": 40
+        }
+      ],
+      "description": "燃料（精製機で作る）を燃やして最大150MW。固形燃料よりずっと効率が良い。",
+      "modelSize": {
+        "width": 2,
+        "depth": 3,
+        "height": 3
+      }
+    },
+    {
+      "id": "equipment_workshop",
+      "name": "装備作業場",
+      "kind": "workshop",
+      "category": "special",
+      "model": "equipment_workshop",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 10
+        },
+        {
+          "item": "iron_rod",
+          "amount": 10
+        }
+      ],
+      "description": "装備（短剣・剣・オブジェクトスキャナー・鉄筋ガン・ライフル・起爆装置・チェーンソー）を手で作る台。電気は要らない。画面を開いている間だけ作業が進む。"
+    },
+    {
+      "id": "space_elevator",
+      "name": "軌道エレベーター",
+      "kind": "space_elevator",
+      "category": "special",
+      "model": "space_elevator",
+      "size": {
+        "width": 4,
+        "depth": 4,
+        "height": 6
+      },
+      "placement": "ground",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 60
+        },
+        {
+          "item": "iron_rod",
+          "amount": 60
+        }
+      ],
+      "description": "宇宙へ物資を送る塔。チュートリアルの最後（0-6）はここに納品する。その後のフェーズ納品にも必要（納品はここか Hub で行う）。ワールドに1つだけ。"
+    },
+    {
+      "id": "cloud_uploader",
+      "name": "クラウド搬入機",
+      "kind": "cloud_io",
+      "cloudIo": "in",
+      "category": "special",
+      "model": "cloud_uploader",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.0
+      },
+      "placement": "ground",
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 0,
+          "side": "back"
+        }
+      ],
+      "cost": [
+        {
+          "item": "cable",
+          "amount": 20
+        },
+        {
+          "item": "plastic",
+          "amount": 10
+        }
+      ],
+      "description": "ベルトで受け取ったアイテムをクラウドストレージ（Hubの保管）へ送る。",
+      "modelSize": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      }
+    },
+    {
+      "id": "cloud_downloader",
+      "name": "クラウド搬出機",
+      "kind": "cloud_io",
+      "cloudIo": "out",
+      "category": "special",
+      "model": "cloud_downloader",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.0
+      },
+      "placement": "ground",
+      "ports": [
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "cable",
+          "amount": 20
+        },
+        {
+          "item": "plastic",
+          "amount": 10
+        }
+      ],
+      "description": "クラウドストレージから選んだアイテムを取り出してベルトへ送る。",
+      "modelSize": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      }
+    },
+    {
+      "id": "target_dummy",
+      "name": "練習用の標的",
+      "kind": "target",
+      "category": "special",
+      "model": "target_dummy",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 2
+      },
+      "placement": "ground",
+      "unlockedAtStart": true,
+      "hp": 100,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        }
+      ],
+      "description": "武器の試し打ち用。体力がなくなると倒れ、5秒で起き上がる（仕様に敵がまだないため、戦闘の確認用に置ける標的）。"
+    }
+  ],
+  "_sizeRule": "設備の大きさ（2026-11-27 ユーザー指定）: 入口の数（ベルト＋液体）と出口の数の多い方 N に合わせて N×N の最小限にする。入口は後ろの辺、出口は正面の辺に1マスずつ並ぶ（→□→）。入出力1つ=1×1、組立機・精製機・充填機=2×2、製造機・混合機（入口4つ）=4×4。採掘機・抽出機は2×2の鉱床をまたぐので鉱床の大きさのまま。保管庫は容量の違いを大きさで見せるため対象外。modelSize はモデルを作ったときの大きさで、描画はここから縮める。"
+}

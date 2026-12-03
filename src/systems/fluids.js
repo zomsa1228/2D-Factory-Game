@@ -1,0 +1,335 @@
+/**
+ * fluids.js
+ * 液体システム（仕様16）。
+ *
+ * - パイプはグリッドの1ブロックを単位とし、セルごとに「液体の種類・保有量・圧力・流速・輸送量・接続先・接続方向」を持つ（16-2）。
+ *   ただし計算は「液体ネットワーク」単位でまとめて行い、処理負荷を抑える（16-2）。
+ *   セルの値はネットワークの値から求める（保有量 = 充填率 × セル容量、圧力 = 揚程 − 高さ など）。
+ * - 流速があり、流速が0に近いほど輸送量も0に近づく（16-1）。
+ *   ここでは「流速 = ネットワークを実際に流れた量 ÷ パイプの最大輸送量」とし、輸送量はパイプの性能と
+ *   ネットワークの充填率（簡易的な圧力）で決まる。満たされていないパイプはあまり流れない。
+ * - 高低差: 液体を押し上げられる高さ（揚程）は、抽出機・ポンプ・タンクが与える。揚程より高い搬入口には届かない。
+ *   プレイヤーには圧力を直接管理させず、「届かない」ことだけを表示する（16-1）。
+ * - ポンプはパイプの間に置き、後ろ（入口）から前（出口）へ送る。出口側の揚程を上げる。電力が必要。
+ * - 違う種類の液体は混ざらない（後から来た液体は入れない）。
+ *
+ * 単位: m³。数値はすべて config.fluids（仮値。仕様16-3で未確定）。
+ */
+import { buildingCells, worldPorts, portOutsideCell } from './shapes.js';
+import { cellKey3 } from '../world/directions.js';
+
+const NEIGHBORS6 = [
+  [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
+];
+
+export function isFluidItem(data, item) {
+  return data.items.get(item)?.category === 'fluid';
+}
+
+class UnionFind {
+  constructor() {
+    this.parent = new Map();
+  }
+
+  find(key) {
+    if (!this.parent.has(key)) this.parent.set(key, key);
+    let root = key;
+    while (this.parent.get(root) !== root) root = this.parent.get(root);
+    let node = key;
+    while (this.parent.get(node) !== root) {
+      const next = this.parent.get(node);
+      this.parent.set(node, root);
+      node = next;
+    }
+    return root;
+  }
+
+  union(a, b) {
+    const ra = this.find(a);
+    const rb = this.find(b);
+    if (ra !== rb) this.parent.set(ra, rb);
+  }
+}
+
+export class FluidSystem {
+  constructor(factory) {
+    this.factory = factory;
+    this.data = factory.data;
+    this.config = factory.data.config.fluids;
+    this.tps = factory.tps;
+    this.dirty = true;
+    /** セル "x,y,z" → { buildingId, network } */
+    this.cells = new Map();
+    /** ネットワークID → 状態 */
+    this.networks = new Map();
+    /** 設備ID → [{ port, network }] */
+    this.attachments = new Map();
+  }
+
+  markDirty() {
+    this.dirty = true;
+  }
+
+  pipeCapacityOf(def) {
+    return (def.fluidPerMinute ?? this.config.pipeMk1PerMinute) / 60; // m³/秒
+  }
+
+  /* ---------------- ネットワークの作り直し ---------------- */
+  rebuild() {
+    const factory = this.factory;
+    const previousCells = this.cells;
+    const previousNetworks = this.networks;
+    const uf = new UnionFind();
+    const cells = new Map();
+    for (const building of factory.buildings.values()) {
+      const def = this.data.buildings.get(building.typeId);
+      if (def.kind !== 'pipe') continue;
+      for (const cell of buildingCells(def, building)) {
+        const key = cellKey3(cell.x, cell.y, cell.z);
+        cells.set(key, { buildingId: building.id, x: cell.x, y: cell.y, z: cell.z, rate: this.pipeCapacityOf(def) });
+        uf.find(key);
+      }
+    }
+    for (const [key, cell] of cells) {
+      for (const [dx, dy, dz] of NEIGHBORS6) {
+        const other = cellKey3(cell.x + dx, cell.y + dy, cell.z + dz);
+        if (cells.has(other)) uf.union(key, other);
+      }
+    }
+
+    this.networks = new Map();
+    for (const [key, cell] of cells) {
+      const root = uf.find(key);
+      if (!this.networks.has(root)) {
+        this.networks.set(root, { id: root, cells: [], fluid: null, amount: 0, rate: Infinity, head: 0, flow: 0, reachable: true, sources: [], sinks: [], tanks: [], pumpsIn: [], pumpsOut: [] });
+      }
+      const network = this.networks.get(root);
+      network.cells.push(cell);
+      network.rate = Math.min(network.rate, cell.rate);
+      cell.network = network;
+      // 前のネットワークの中身を、セルの割合で引き継ぐ
+      const before = previousCells.get(key)?.network;
+      if (before && before.amount > 0 && before.cells.length) {
+        network.amount += before.amount / before.cells.length;
+        network.fluid = network.fluid ?? before.fluid;
+      }
+    }
+    for (const network of this.networks.values()) {
+      network.capacity = network.cells.length * this.config.cellVolume;
+      network.amount = Math.min(network.amount, network.capacity);
+      if (network.amount <= 1e-6) network.fluid = null;
+    }
+    this.cells = cells;
+
+    // 設備の液体ポートとパイプのつながり
+    this.attachments = new Map();
+    for (const building of factory.buildings.values()) {
+      const def = this.data.buildings.get(building.typeId);
+      if (!def.ports?.some((port) => port.kind === 'fluid')) continue;
+      const list = [];
+      for (const port of worldPorts(def, building)) {
+        if (port.kind !== 'fluid') continue;
+        const outside = portOutsideCell(port);
+        const cell = cells.get(cellKey3(outside.x, outside.y ?? port.y ?? 0, outside.z));
+        if (!cell) continue;
+        list.push({ port, network: cell.network });
+        const entry = { building, def, port };
+        if (def.kind === 'pump') {
+          if (port.io === 'in') cell.network.pumpsIn.push(entry);
+          else cell.network.pumpsOut.push(entry);
+        } else if (def.kind === 'fluid_tank') {
+          cell.network.tanks.push(entry);
+        } else {
+          if (port.io === 'out' || port.io === 'both') cell.network.sources.push(entry);
+          if (port.io === 'in' || port.io === 'both') cell.network.sinks.push(entry);
+        }
+      }
+      this.attachments.set(building.id, list);
+    }
+    void previousNetworks;
+    this.dirty = false;
+  }
+
+  /* ---------------- 1Tick ---------------- */
+  tick() {
+    if (this.dirty) this.rebuild();
+    const dt = 1 / this.tps;
+    const config = this.config;
+    // 揚程（押し上げられる高さ）: 抽出機・設備の排出・タンクは自分の高さ + 一定、ポンプは出口側を大きく上げる
+    for (const network of this.networks.values()) {
+      let head = -Infinity;
+      for (const { building } of network.sources) head = Math.max(head, (building.y ?? 0) + config.sourceHead);
+      for (const { building } of network.tanks) if ((building.fluidStore?.amount ?? 0) > 0) head = Math.max(head, (building.y ?? 0) + config.tankHead);
+      for (const { building } of network.pumpsOut) if (building.powered || this.freePower(building)) head = Math.max(head, (building.y ?? 0) + config.pumpHead);
+      network.head = Number.isFinite(head) ? head : 0;
+      network.in = 0;
+      network.out = 0;
+    }
+
+    // ポンプ: 入口側のネットワークから出口側へ送る
+    for (const building of this.pumps()) {
+      const def = this.data.buildings.get(building.typeId);
+      const ports = this.attachments.get(building.id) ?? [];
+      const from = ports.find((entry) => entry.port.io === 'in')?.network;
+      const to = ports.find((entry) => entry.port.io === 'out')?.network;
+      building.wantsPower = Boolean(from && to && from.amount > 0.01);
+      building.running = false;
+      if (!from || !to || !(building.powered || this.freePower(building))) continue;
+      if (to.fluid && from.fluid && to.fluid !== from.fluid) continue;
+      const move = Math.min((def.fluidPerMinute / 60) * dt * Math.min(1, from.amount / (from.capacity * 0.25)), from.amount, to.capacity - to.amount, to.rate * dt);
+      if (move <= 1e-6) continue;
+      to.fluid = from.fluid;
+      from.amount -= move;
+      to.amount += move;
+      from.out += move;
+      to.in += move;
+      building.running = true;
+      building.pumped = move / dt;
+      if (from.amount <= 1e-6) from.fluid = null;
+    }
+
+    for (const network of this.networks.values()) {
+      const budget = network.rate * dt;
+      let pushed = 0;
+      // 1) 出す側（抽出機・設備の排出口）
+      for (const { building } of network.sources) {
+        const out = building.fluidOut;
+        if (!out || out.amount <= 0) continue;
+        if (network.fluid && network.fluid !== out.item) continue;
+        const move = Math.min(out.amount, network.capacity - network.amount, budget - pushed);
+        if (move <= 0) continue;
+        network.fluid = out.item;
+        network.amount += move;
+        out.amount -= move;
+        if (out.amount <= 1e-6) building.fluidOut = null;
+        pushed += move;
+      }
+      // 2) 受け取る側（設備の搬入口）。揚程より高い所には届かない。流れる量は充填率（簡易な圧力）で決まる
+      let pulled = 0;
+      const fill = network.capacity > 0 ? network.amount / network.capacity : 0;
+      const pressureFactor = Math.min(1, fill / config.fullFlowFill);
+      network.reachable = true;
+      for (const { building, def } of network.sinks) {
+        if (!network.fluid) break;
+        const want = this.sinkWants(building, def, network.fluid);
+        if (want <= 0) continue;
+        if ((building.y ?? 0) > network.head) {
+          network.reachable = false;
+          continue;
+        }
+        const move = Math.min(want, network.amount, (budget - pulled) * pressureFactor);
+        if (move <= 0) continue;
+        this.sinkReceive(building, def, network.fluid, move);
+        network.amount -= move;
+        pulled += move;
+      }
+      // 3) タンク: ネットワークの充填率を目標（全開で流れる充填率）に保つ。余りは貯め、足りなければ出す
+      const target = network.capacity * config.fullFlowFill;
+      for (const { building, def } of network.tanks) {
+        const store = building.fluidStore ?? { item: null, amount: 0 };
+        if (store.item && network.fluid && store.item !== network.fluid) continue;
+        if (network.amount > target && network.fluid) {
+          const move = Math.min(network.amount - target, def.fluidCapacity - store.amount, budget);
+          if (move > 0) {
+            store.item = network.fluid;
+            store.amount += move;
+            network.amount -= move;
+            network.out += move;
+          }
+        } else if (network.amount < target && store.amount > 0) {
+          const move = Math.min(store.amount, target - network.amount, budget);
+          if (move > 0) {
+            network.fluid = network.fluid ?? store.item;
+            store.amount -= move;
+            network.amount += move;
+            network.in += move;
+          }
+        }
+        if (store.amount <= 1e-6) {
+          store.amount = 0;
+          store.item = null;
+        }
+        building.fluidStore = store;
+      }
+      if (network.amount <= 1e-6) {
+        network.amount = 0;
+        network.fluid = null;
+      }
+      network.in += pushed;
+      network.out += pulled;
+      // 流速（毎秒の流量）はなめらかに変化させる
+      const flow = Math.max(network.in, network.out) / dt; // 入った量と出た量の多い方を流量とする
+      network.flow += (flow - network.flow) * Math.min(1, dt * 4);
+    }
+  }
+
+  freePower(building) {
+    const def = this.data.buildings.get(building.typeId);
+    return Boolean(def.powerMW) && !this.factory.power.networkOf.has(building.id) && this.factory.creative && this.data.config.power.creativeFreePower;
+  }
+
+  pumps() {
+    const list = [];
+    for (const building of this.factory.buildings.values()) if (building.typeId === 'pump') list.push(building);
+    return list;
+  }
+
+  /** 設備がこの液体をあと何 m³ 受け取れるか */
+  sinkWants(building, def, fluid) {
+    if (def.generatorMW && def.fluidFuels) {
+      const entry = def.fluidFuels.find((fuel) => fuel.item === fluid);
+      if (!entry) return 0;
+      return Math.max(0, (def.fluidCapacity ?? 50) - (building.fluidIn?.item === fluid ? building.fluidIn.amount : 0));
+    }
+    const recipe = this.data.recipes.get(building.recipeId);
+    const input = recipe?.inputs.find((entry) => entry.item === fluid);
+    if (!input) return 0;
+    // 加工設備は材料ごとの置き場（混合機は液体を2種類受け取る）
+    if (building.inputs) return Math.max(0, (def.fluidCapacity ?? 50) - (building.inputs[fluid] ?? 0));
+    if (building.fluidIn && building.fluidIn.item !== fluid) return 0;
+    return Math.max(0, (def.fluidCapacity ?? 50) - (building.fluidIn?.amount ?? 0));
+  }
+
+  sinkReceive(building, def, fluid, amount) {
+    if (building.inputs && !def.generatorMW) {
+      building.inputs[fluid] = (building.inputs[fluid] ?? 0) + amount;
+      return;
+    }
+    building.fluidIn = { item: fluid, amount: (building.fluidIn?.item === fluid ? building.fluidIn.amount : 0) + amount };
+  }
+
+  /* ---------------- UI用 ---------------- */
+  /** パイプのセルの状態（仕様16-2の項目） */
+  cellInfo(building) {
+    if (this.dirty) this.rebuild();
+    const def = this.data.buildings.get(building.typeId);
+    const cells = buildingCells(def, building);
+    const cell = this.cells.get(cellKey3(cells[0].x, cells[0].y, cells[0].z));
+    if (!cell) return null;
+    const network = cell.network;
+    const fill = network.capacity > 0 ? network.amount / network.capacity : 0;
+    const connections = NEIGHBORS6.filter(([dx, dy, dz]) => this.cells.has(cellKey3(cell.x + dx, cell.y + dy, cell.z + dz))).length;
+    const machines = [...this.attachments.values()].flat().filter((entry) => entry.network === network).length;
+    return {
+      fluid: network.fluid,
+      amount: fill * this.config.cellVolume,
+      networkAmount: network.amount,
+      networkCapacity: network.capacity,
+      pressure: network.head - cell.y,
+      head: network.head,
+      flow: network.flow,
+      speed: network.rate > 0 ? Math.min(1, network.flow / network.rate) : 0,
+      rate: network.rate,
+      connections,
+      machines,
+      cells: network.cells.length,
+      reachable: network.reachable,
+    };
+  }
+
+  /** 設備のポートがつながっているネットワーク */
+  networksOf(building) {
+    if (this.dirty) this.rebuild();
+    return this.attachments.get(building.id) ?? [];
+  }
+}

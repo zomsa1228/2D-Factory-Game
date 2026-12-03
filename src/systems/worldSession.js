@@ -1,0 +1,86 @@
+/**
+ * worldSession.js
+ * どのワールド（サイズ・シード）で起動するかを決める。
+ *
+ * 地形・鉱床はシード値とサイズから生成するので、別のワールドに切り替えるときは
+ * 「次に開くワールド」を一時保存してページを読み込み直す（新しいワールド・別シードのセーブの読み込み）。
+ * 一時保存は sessionStorage、使えない環境では window.name を使う（どちらもこのタブの中だけ）。
+ */
+const PENDING_KEY = 'factory-proto-pending-world';
+const WINDOW_NAME_PREFIX = 'factory-proto-pending:';
+
+export function readPendingWorld() {
+  let text = null;
+  try {
+    text = window.sessionStorage.getItem(PENDING_KEY);
+  } catch {
+    text = null;
+  }
+  if (!text && typeof window.name === 'string' && window.name.startsWith(WINDOW_NAME_PREFIX)) text = window.name.slice(WINDOW_NAME_PREFIX.length);
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingWorld() {
+  try {
+    window.sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    // 使えない環境では何もしない
+  }
+  if (typeof window.name === 'string' && window.name.startsWith(WINDOW_NAME_PREFIX)) window.name = '';
+}
+
+/** 次に開くワールドを保存してページを読み込み直す */
+export function reloadIntoWorld(pending) {
+  const text = JSON.stringify(pending);
+  let stored = false;
+  try {
+    window.sessionStorage.setItem(PENDING_KEY, text);
+    stored = true;
+  } catch {
+    stored = false;
+  }
+  if (!stored) window.name = WINDOW_NAME_PREFIX + text;
+  window.location.reload();
+}
+
+/** ブラウザ内セーブのワールド設定（サイズ・シード）だけを読む */
+export function browserSaveWorld(storageKey) {
+  try {
+    const text = window.localStorage.getItem(storageKey);
+    if (!text) return null;
+    const saved = JSON.parse(text);
+    return saved?.world ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 設定（{ size, seed }）から、生成に使うワールド設定を作る
+ * @param {object} base config.json の world
+ */
+export function makeWorldConfig(base, settings = {}) {
+  const size = base.sizes?.[settings.size] ? settings.size : base.size ?? 'small';
+  const side = base.sizes?.[size]?.side ?? base.sizeX ?? 64;
+  const seed = Number.isFinite(Number(settings.seed)) ? Number(settings.seed) >>> 0 : base.seed;
+  // chunked: 巨大ワールド（チャンクごとに必要な所だけ作る。chunkWorld.js）
+  return { ...base, size, seed, sizeX: side, sizeZ: side, chunkedWorld: Boolean(base.sizes?.[size]?.chunked) };
+}
+
+/** 文字列のシード（数字以外も可）を32bitの数にする */
+export function seedFromText(text) {
+  const trimmed = String(text ?? '').trim();
+  if (!trimmed) return Math.floor(Math.random() * 0xffffffff) >>> 0;
+  if (/^\d+$/.test(trimmed)) return Number(trimmed) >>> 0;
+  let hash = 2166136261;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    hash ^= trimmed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}

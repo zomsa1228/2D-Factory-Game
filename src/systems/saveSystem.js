@@ -1,0 +1,242 @@
+/**
+ * saveSystem.js
+ * セーブ・ロード（仕様21）。ワールドの状態を1つのJSONにまとめる。
+ *
+ * 保存先（仕様27「セーブデータの具体的な保存先」は未確定のため、プロトタイプでは以下を用意）:
+ * - ブラウザ内保存（localStorage）: 手動セーブと自動セーブ（初期5分）。使えない環境では無効。
+ * - JSONファイル書き出し: ダウンロード。ダウンロードが禁止された環境ではJSON文字列を表示してコピー。
+ * - JSONファイル読み込み: ファイル選択、または貼り付け。
+ *
+ * 地形・鉱床はシード値から再生成するため、セーブにはシード値と変化した部分だけを入れる。
+ */
+export const SAVE_FORMAT = 'factory-prototype-world';
+export const SAVE_VERSION = 1;
+const SETTINGS_KEY = 'factory-proto-settings';
+/** 自動保存の間隔の候補（分・仕様21-2） */
+export const AUTOSAVE_CHOICES = [1, 5, 10, 20, 30];
+
+/** セーブと今のゲーム（Mod）の食い違い。読み込む前に確認してもらう */
+export class CompatibilityError extends Error {
+  constructor(report, saved) {
+    super(describeCompatibility(report));
+    this.report = report;
+    this.saved = saved;
+  }
+}
+
+export function describeCompatibility(report) {
+  const lines = [];
+  if (report.missingMods.length) lines.push(`このセーブで使っていたModが入っていません: ${report.missingMods.map((mod) => `${mod.name ?? mod.id}（${mod.version}）`).join('、')}`);
+  if (report.versionChanged.length) lines.push(`Modの版が変わっています: ${report.versionChanged.map((entry) => `${entry.id} ${entry.saved} → ${entry.current}`).join('、')}`);
+  if (report.unknownBuildings.length) lines.push(`見つからない設備（読み込むと消えます）: ${report.unknownBuildings.join('、')}`);
+  if (report.unknownItems.length) lines.push(`見つからないアイテム（読み込むと消えます）: ${report.unknownItems.join('、')}`);
+  return lines.join('\n');
+}
+
+export class SaveSystem {
+  constructor(game) {
+    this.game = game;
+    this.storageKey = game.data.config.save.storageKey;
+    this.autosaveMinutes = this.readSettings().autosaveMinutes ?? game.data.config.save.autosaveMinutes;
+    this.autosaveIntervalTicks = this.autosaveMinutes * 60 * game.data.config.simulation.ticksPerSecond;
+    this.ticksSinceAutosave = 0;
+    this.lastSavedAt = null;
+  }
+
+  /* ---------- 設定（ワールドではなくブラウザごと） ---------- */
+  readSettings() {
+    try {
+      return JSON.parse(window.localStorage.getItem(SETTINGS_KEY) ?? '{}') ?? {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** 自動保存の間隔を変える（初期5分・仕様21-2） */
+  setAutosaveMinutes(minutes) {
+    this.autosaveMinutes = minutes;
+    this.autosaveIntervalTicks = minutes * 60 * this.game.data.config.simulation.ticksPerSecond;
+    this.ticksSinceAutosave = 0;
+    try {
+      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...this.readSettings(), autosaveMinutes: minutes }));
+    } catch {
+      // 保存できない環境では、この起動の間だけ有効
+    }
+  }
+
+  /* ---------- Modとの互換性（仕様22-5） ---------- */
+  compatibility(saved) {
+    const data = this.game.data;
+    const active = new Map(data.mods.active.map((mod) => [mod.id, mod]));
+    const savedMods = saved.mods ?? [];
+    const missingMods = savedMods.filter((mod) => !active.has(mod.id));
+    const versionChanged = savedMods.filter((mod) => active.has(mod.id) && active.get(mod.id).version !== mod.version).map((mod) => ({ id: mod.id, saved: mod.version, current: active.get(mod.id).version }));
+    const unknownBuildings = new Set();
+    const unknownItems = new Set();
+    const checkItems = (record) => {
+      for (const itemId of Object.keys(record ?? {})) if (!data.items.has(itemId)) unknownItems.add(itemId);
+    };
+    for (const building of saved.factory?.buildings ?? []) {
+      if (!data.buildings.has(building.typeId)) unknownBuildings.add(building.typeId);
+      checkItems(building.storage);
+    }
+    for (const vehicle of saved.vehicles ?? []) if (!data.buildings.has(vehicle.typeId)) unknownBuildings.add(vehicle.typeId);
+    checkItems(saved.inventory);
+    checkItems(saved.cloud);
+    return { missingMods, versionChanged, unknownBuildings: [...unknownBuildings], unknownItems: [...unknownItems] };
+  }
+
+  /** 見つからない設備・アイテムを取り除いたセーブを返す */
+  sanitize(saved) {
+    const data = this.game.data;
+    const copy = JSON.parse(JSON.stringify(saved));
+    const cleanItems = (record) => Object.fromEntries(Object.entries(record ?? {}).filter(([itemId]) => data.items.has(itemId)));
+    if (copy.factory) {
+      copy.factory.buildings = (copy.factory.buildings ?? []).filter((building) => data.buildings.has(building.typeId));
+      for (const building of copy.factory.buildings) if (building.storage) building.storage = cleanItems(building.storage);
+      copy.factory.unlocked = (copy.factory.unlocked ?? []).filter((id) => data.buildings.has(id));
+    }
+    copy.vehicles = (copy.vehicles ?? []).filter((vehicle) => data.buildings.has(vehicle.typeId));
+    copy.inventory = cleanItems(copy.inventory);
+    copy.cloud = cleanItems(copy.cloud);
+    return copy;
+  }
+
+  hasProblems(report) {
+    return report.missingMods.length + report.versionChanged.length + report.unknownBuildings.length + report.unknownItems.length > 0;
+  }
+
+  /**
+   * 互換性を確かめてから読み込む。問題があり force でなければ CompatibilityError を投げる（確認してから force で読み直す）。
+   * @returns {object|null} 問題があったときの報告
+   */
+  applyChecked(saved, text, force) {
+    const report = this.compatibility(saved);
+    if (!this.hasProblems(report)) {
+      this.game.applySave(saved, text);
+      return null;
+    }
+    if (!force) throw new CompatibilityError(report, saved);
+    const cleaned = this.sanitize(saved);
+    this.game.applySave(cleaned, JSON.stringify(cleaned));
+    return report;
+  }
+
+  /** 現在のワールドをJSON用オブジェクトにする */
+  serialize() {
+    const game = this.game;
+    return {
+      format: SAVE_FORMAT,
+      version: SAVE_VERSION,
+      savedAt: new Date().toISOString(),
+      world: {
+        seed: game.worldConfig.seed,
+        size: game.worldConfig.size,
+        sizeX: game.worldConfig.sizeX,
+        sizeZ: game.worldConfig.sizeZ,
+        cutTrees: [...game.cutTrees],
+        treeWood: game.treeWoodState(),
+      },
+      tick: game.loop.tickCount,
+      cameraDirection: game.cameraRig.directionIndex,
+      cameraYaw: game.cameraRig.yaw,
+      cameraPitch: game.cameraRig.pitchDegrees,
+      player: game.player.toJSON(),
+      inventory: game.inventory.toJSON(),
+      inventoryLayout: game.inventory.layoutJSON(),
+      factory: game.factory.toJSON(),
+      lines: game.lines.toJSON(),
+      vehicles: game.vehicles.toJSON(),
+      trains: game.rail.toJSON(),
+      timing: game.timing.toJSON(),
+      hub: game.hub.toJSON(),
+      cloud: { ...game.factory.cloudCounts },
+      handcraft: game.handcraft.toJSON(),
+      equipCraft: game.equipCraft.toJSON(),
+      hotbar: game.hotbar.toJSON(),
+      chainsaw: game.chainsaw?.toJSON() ?? null,
+      creative: game.creative,
+      mods: game.data.mods.active,
+      loadGuard: game.loadGuard?.toJSON() ?? null,
+    };
+  }
+
+  /** JSON文字列を検証して読み込む。失敗時は理由を投げる */
+  parse(text) {
+    let saved;
+    try {
+      saved = JSON.parse(text);
+    } catch {
+      throw new Error('JSONとして読み込めませんでした。ファイルの中身を確認してください。');
+    }
+    if (saved?.format !== SAVE_FORMAT) throw new Error('このゲームのセーブデータではありません。');
+    if (saved.version > SAVE_VERSION) throw new Error('新しい版のセーブデータのため読み込めません。');
+    return saved;
+  }
+
+  /* ---------- ブラウザ内保存 ---------- */
+  saveToBrowser() {
+    const text = JSON.stringify(this.serialize());
+    try {
+      window.localStorage.setItem(this.storageKey, text);
+      this.lastSavedAt = new Date();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  hasBrowserSave() {
+    try {
+      return Boolean(window.localStorage.getItem(this.storageKey));
+    } catch {
+      return false;
+    }
+  }
+
+  loadFromBrowser({ force = false } = {}) {
+    let text = null;
+    try {
+      text = window.localStorage.getItem(this.storageKey);
+    } catch {
+      text = null;
+    }
+    if (!text) throw new Error('ブラウザ内にセーブデータがありません。');
+    return this.applyChecked(this.parse(text), text, force);
+  }
+
+  /* ---------- ファイル ---------- */
+  exportText() {
+    return JSON.stringify(this.serialize(), null, 2);
+  }
+
+  /** ダウンロードを試みる（埋め込み表示などでは無効になることがある） */
+  tryDownload(text) {
+    try {
+      const blob = new Blob([text], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `world-${this.game.worldConfig.seed}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch {
+      // 失敗してもテキスト表示で代替できるので何もしない
+    }
+  }
+
+  loadFromText(text, { force = false } = {}) {
+    return this.applyChecked(this.parse(text), text, force);
+  }
+
+  /* ---------- 自動保存 ---------- */
+  tick() {
+    this.ticksSinceAutosave += 1;
+    if (this.autosaveIntervalTicks > 0 && this.ticksSinceAutosave >= this.autosaveIntervalTicks) {
+      this.ticksSinceAutosave = 0;
+      if (this.saveToBrowser()) this.game.events.emit('save:autosaved', null);
+    }
+  }
+}

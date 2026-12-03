@@ -1,0 +1,54 @@
+{
+  "_comment": "バイオーム（仕様20-3）。種類・分布・数値はすべて仮値（仕様27「バイオームの種類」「ワールド生成アルゴリズム」は未確定）。ここに追加すれば新しいバイオームが生成される。温度・湿度・起伏の3つのノイズ値（0〜1）が範囲に入る場所に出る。上の行ほど優先。",
+  "biomes": [
+    {
+      "id": "mountains",
+      "name": "山岳",
+      "match": { "relief": [0.62, 1] },
+      "maxLevel": 4,
+      "levelStart": 0.62,
+      "levelStep": 0.035,
+      "colors": { "ground": "#8b8a73", "groundAlt": "#7a7b68", "top": "#7e8a62", "cliff": ["#8a8780", "#6f6c67", "#9a958b"] },
+      "trees": 0.025,
+      "rocks": 0.07,
+      "resources": { "iron_ore": 4, "copper_ore": 3, "coal": 2, "limestone": 4, "bauxite": 1 }
+    },
+    {
+      "id": "desert",
+      "name": "荒地",
+      "match": { "temperature": [0.6, 1], "moisture": [0, 0.45] },
+      "colors": { "ground": "#c2ab7c", "groundAlt": "#b39a6c", "top": "#b8a275", "cliff": ["#a8916a", "#8f7a58", "#b59f78"] },
+      "trees": 0.004,
+      "rocks": 0.035,
+      "resources": { "sulfur": 4, "bauxite": 3, "crude_oil": 3, "limestone": 2, "copper_ore": 1 }
+    },
+    {
+      "id": "wetland",
+      "name": "湿地",
+      "match": { "moisture": [0.68, 1] },
+      "lakes": 0.62,
+      "colors": { "ground": "#6c8a5c", "groundAlt": "#5e7c52", "top": "#6c8a5c", "cliff": ["#7d7a6c", "#6a675c", "#8a8574"] },
+      "trees": 0.035,
+      "rocks": 0.008,
+      "resources": { "water": 5, "coal": 2, "iron_ore": 1 }
+    },
+    {
+      "id": "forest",
+      "name": "森林",
+      "match": { "moisture": [0.5, 1] },
+      "colors": { "ground": "#6b8352", "groundAlt": "#5f7749", "top": "#62744f", "cliff": ["#8a8780", "#6f6c67", "#9a958b"] },
+      "trees": 0.11,
+      "rocks": 0.012,
+      "resources": { "coal": 3, "iron_ore": 2, "copper_ore": 1, "water": 1 }
+    },
+    {
+      "id": "plains",
+      "name": "草原",
+      "match": {},
+      "colors": { "ground": "#7f9660", "groundAlt": "#6b8352", "top": "#76885e", "cliff": ["#8a8780", "#6f6c67", "#9a958b"] },
+      "trees": 0.018,
+      "rocks": 0.012,
+      "resources": { "iron_ore": 4, "copper_ore": 3, "limestone": 3, "coal": 1, "water": 1 }
+    }
+  ]
+}

@@ -1,0 +1,484 @@
+{
+  "_comment": "アイテム定義。stackSize と color は仮値。画像（images/）は未作成のため、UIでは color の色アイコンで代用する。 装備（equip）の数値（攻撃力・射程・間隔・回復量）は仮値。仕様8-5/8-6は数値を定めていない。 持ち物・倉庫の1枠は64個（2026-11-27 ユーザー指定。装備は1枠1個、液体は持てない）。",
+  "categories": [
+    {
+      "id": "raw",
+      "name": "原料"
+    },
+    {
+      "id": "ingot",
+      "name": "インゴット"
+    },
+    {
+      "id": "basic_part",
+      "name": "基本部品"
+    },
+    {
+      "id": "industrial_part",
+      "name": "産業部品"
+    },
+    {
+      "id": "electronic_part",
+      "name": "電子部品"
+    },
+    {
+      "id": "petroleum",
+      "name": "石油製品"
+    },
+    {
+      "id": "fluid",
+      "name": "液体"
+    },
+    {
+      "id": "fuel",
+      "name": "燃料"
+    },
+    {
+      "id": "packaged",
+      "name": "充填品"
+    },
+    {
+      "id": "equipment",
+      "name": "装備"
+    },
+    {
+      "id": "consumable",
+      "name": "消耗品"
+    }
+  ],
+  "items": [
+    {
+      "id": "iron_ore",
+      "name": "鉄鉱石",
+      "category": "raw",
+      "color": "#80858b",
+      "stackSize": 64
+    },
+    {
+      "id": "copper_ore",
+      "name": "銅鉱石",
+      "category": "raw",
+      "color": "#6b4429",
+      "stackSize": 64
+    },
+    {
+      "id": "coal",
+      "name": "石炭",
+      "category": "raw",
+      "color": "#2e2e33",
+      "stackSize": 64
+    },
+    {
+      "id": "limestone",
+      "name": "石灰岩",
+      "category": "raw",
+      "color": "#d6bf8e",
+      "stackSize": 64
+    },
+    {
+      "id": "sulfur",
+      "name": "硫黄",
+      "category": "raw",
+      "color": "#d8c43a",
+      "stackSize": 64
+    },
+    {
+      "id": "bauxite",
+      "name": "ボーキサイト",
+      "category": "raw",
+      "color": "#b0573a",
+      "stackSize": 64
+    },
+    {
+      "id": "wood",
+      "name": "木材",
+      "category": "raw",
+      "color": "#8b6a3e",
+      "stackSize": 64
+    },
+    {
+      "id": "biomass",
+      "name": "バイオマス",
+      "category": "fuel",
+      "color": "#7a9a3e",
+      "stackSize": 64,
+      "note": "木材を製作機（または作業台）で砕いた燃料。燃料としての効率は木材より高い（180MJ。木材100MJ）"
+    },
+    {
+      "id": "solid_biofuel",
+      "name": "固形バイオ燃料",
+      "category": "fuel",
+      "color": "#4f7a3a",
+      "stackSize": 64,
+      "note": "バイオマスを固めた燃料（450MJ）。バイオマス発電機・トラックの燃料、チェーンソーの燃料になる"
+    },
+    {
+      "id": "iron_ingot",
+      "name": "鉄インゴット",
+      "category": "ingot",
+      "color": "#9aa3ad",
+      "stackSize": 64
+    },
+    {
+      "id": "copper_ingot",
+      "name": "銅インゴット",
+      "category": "ingot",
+      "color": "#c9824f",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_ingot",
+      "name": "鋼鉄インゴット",
+      "category": "ingot",
+      "color": "#5d6670",
+      "stackSize": 64
+    },
+    {
+      "id": "aluminum_ingot",
+      "name": "アルミインゴット",
+      "category": "ingot",
+      "color": "#d4dbe2",
+      "stackSize": 64
+    },
+    {
+      "id": "iron_plate",
+      "name": "鉄板",
+      "category": "basic_part",
+      "color": "#b7c0c9",
+      "stackSize": 64
+    },
+    {
+      "id": "copper_sheet",
+      "name": "銅板",
+      "category": "basic_part",
+      "color": "#c8743a",
+      "stackSize": 64
+    },
+    {
+      "id": "reinforced_iron_plate",
+      "name": "強化鉄板",
+      "category": "basic_part",
+      "color": "#7f8a96",
+      "stackSize": 64
+    },
+    {
+      "id": "modular_frame",
+      "name": "モジュラーフレーム",
+      "category": "basic_part",
+      "color": "#8d97a1",
+      "stackSize": 64
+    },
+    {
+      "id": "iron_rod",
+      "name": "鉄のロッド",
+      "category": "basic_part",
+      "color": "#a0a8b0",
+      "stackSize": 64
+    },
+    {
+      "id": "screw",
+      "name": "ネジ",
+      "category": "basic_part",
+      "color": "#c2c7cc",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_pipe",
+      "name": "鋼管",
+      "category": "basic_part",
+      "color": "#6a737d",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_beam",
+      "name": "鋼梁",
+      "category": "basic_part",
+      "color": "#565e68",
+      "stackSize": 64
+    },
+    {
+      "id": "motor",
+      "name": "モーター",
+      "category": "industrial_part",
+      "color": "#c78a2c",
+      "stackSize": 64
+    },
+    {
+      "id": "rotor",
+      "name": "ローター",
+      "category": "industrial_part",
+      "color": "#9c8c6a",
+      "stackSize": 64
+    },
+    {
+      "id": "stator",
+      "name": "固定子",
+      "category": "industrial_part",
+      "color": "#7b6a4a",
+      "stackSize": 64
+    },
+    {
+      "id": "battery",
+      "name": "バッテリー",
+      "category": "industrial_part",
+      "color": "#5a9a5a",
+      "stackSize": 64
+    },
+    {
+      "id": "heat_sink",
+      "name": "ヒートシンク",
+      "category": "industrial_part",
+      "color": "#a9b8c4",
+      "stackSize": 64
+    },
+    {
+      "id": "cable",
+      "name": "ケーブル",
+      "category": "electronic_part",
+      "color": "#3a3a3a",
+      "stackSize": 64
+    },
+    {
+      "id": "wire",
+      "name": "ワイヤー",
+      "category": "electronic_part",
+      "color": "#d08a3a",
+      "stackSize": 64
+    },
+    {
+      "id": "circuit_board",
+      "name": "回路基板",
+      "category": "electronic_part",
+      "color": "#3e7d4a",
+      "stackSize": 64
+    },
+    {
+      "id": "computer",
+      "name": "コンピューター",
+      "category": "electronic_part",
+      "color": "#3c4f63",
+      "stackSize": 64
+    },
+    {
+      "id": "plastic",
+      "name": "プラスチック",
+      "category": "petroleum",
+      "color": "#6fa8d6",
+      "stackSize": 64
+    },
+    {
+      "id": "rubber",
+      "name": "ゴム",
+      "category": "petroleum",
+      "color": "#2b2b2b",
+      "stackSize": 64
+    },
+    {
+      "id": "synthetic_resin",
+      "name": "合成樹脂",
+      "category": "petroleum",
+      "color": "#c9b27a",
+      "stackSize": 64
+    },
+    {
+      "id": "petroleum_coke",
+      "name": "石油コークス",
+      "category": "petroleum",
+      "color": "#3d3a36",
+      "stackSize": 64
+    },
+    {
+      "id": "empty_canister",
+      "name": "空き容器",
+      "category": "packaged",
+      "color": "#9aa3ab",
+      "stackSize": 64,
+      "note": "充填機で液体を詰める容器（Satisfactory の空のキャニスター）"
+    },
+    {
+      "id": "water",
+      "name": "水",
+      "category": "fluid",
+      "color": "#4a8fd0",
+      "stackSize": 0,
+      "note": "液体はスタック管理外（液体システムで扱う予定）"
+    },
+    {
+      "id": "crude_oil",
+      "name": "原油",
+      "category": "fluid",
+      "color": "#1d1a17",
+      "stackSize": 0,
+      "note": "液体はスタック管理外（液体システムで扱う予定）"
+    },
+    {
+      "id": "heavy_oil_residue",
+      "name": "廃重油",
+      "category": "fluid",
+      "color": "#4b2f4d",
+      "stackSize": 0,
+      "note": "液体はスタック管理外（液体システムで扱う予定）"
+    },
+    {
+      "id": "fuel",
+      "name": "燃料",
+      "category": "fuel",
+      "color": "#d9a33a",
+      "stackSize": 64
+    },
+    {
+      "id": "turbo_fuel",
+      "name": "ターボ燃料",
+      "category": "fuel",
+      "color": "#d35a2a",
+      "stackSize": 64
+    },
+    {
+      "id": "rocket_fuel",
+      "name": "ロケット燃料",
+      "category": "fuel",
+      "color": "#c43a6a",
+      "stackSize": 64
+    },
+    {
+      "id": "packaged_water",
+      "name": "水パック",
+      "category": "packaged",
+      "color": "#7fb6e6",
+      "stackSize": 64,
+      "note": "充填機で液体を空き容器に詰めた品。ベルト・トラック・列車で運べる"
+    },
+    {
+      "id": "packaged_oil",
+      "name": "原油パック",
+      "category": "packaged",
+      "color": "#3a3530",
+      "stackSize": 64,
+      "note": "充填機で液体を空き容器に詰めた品。ベルト・トラック・列車で運べる"
+    },
+    {
+      "id": "packaged_heavy_oil",
+      "name": "廃重油パック",
+      "category": "packaged",
+      "color": "#6b4a6e",
+      "stackSize": 64,
+      "note": "充填機で液体を空き容器に詰めた品。ベルト・トラック・列車で運べる"
+    },
+    {
+      "id": "dagger",
+      "name": "短剣",
+      "category": "equipment",
+      "color": "#c9d1d8",
+      "stackSize": 1,
+      "equip": {
+        "type": "melee",
+        "damage": 15,
+        "range": 1.9,
+        "arcDegrees": 100,
+        "cooldownSeconds": 0.35
+      }
+    },
+    {
+      "id": "sword",
+      "name": "剣",
+      "category": "equipment",
+      "color": "#9fb3c8",
+      "stackSize": 1,
+      "equip": {
+        "type": "melee",
+        "damage": 32,
+        "range": 2.6,
+        "arcDegrees": 130,
+        "cooldownSeconds": 0.6
+      }
+    },
+    {
+      "id": "pistol",
+      "name": "鉄筋ガン",
+      "category": "equipment",
+      "color": "#6d7884",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "damage": 45,
+        "range": 28,
+        "cooldownSeconds": 1.0,
+        "spreadDegrees": 0
+      }
+    },
+    {
+      "id": "rifle",
+      "name": "ライフル",
+      "category": "equipment",
+      "color": "#4f5a64",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "damage": 8,
+        "range": 24,
+        "cooldownSeconds": 0.087,
+        "magazine": 30,
+        "reloadSeconds": 1.8,
+        "spreadDegrees": 4
+      }
+    },
+    {
+      "id": "object_scanner",
+      "name": "オブジェクトスキャナー",
+      "category": "equipment",
+      "color": "#7fd6ff",
+      "stackSize": 1,
+      "equip": {
+        "type": "scanner",
+        "range": 120,
+        "cooldownSeconds": 0.3
+      }
+    },
+    {
+      "id": "detonator",
+      "name": "起爆装置",
+      "category": "equipment",
+      "color": "#e05a4f",
+      "stackSize": 1,
+      "equip": {
+        "type": "detonator",
+        "damage": 70,
+        "radius": 3.5,
+        "range": 12,
+        "maxCharges": 3,
+        "holdSeconds": 0.45,
+        "cooldownSeconds": 0.3
+      }
+    },
+    {
+      "id": "chainsaw",
+      "name": "チェーンソー",
+      "category": "equipment",
+      "color": "#e08a2c",
+      "stackSize": 1,
+      "equip": {
+        "type": "chainsaw",
+        "fuel": "solid_biofuel",
+        "powerMW": 30,
+        "cutSeconds": 1.4,
+        "radius": 5,
+        "range": 5,
+        "holdSeconds": 0.25,
+        "cooldownSeconds": 0.3,
+        "_note": "仮値。押している間エンジンが回り、cutSeconds ごとに半径 radius の木をまとめて切る（木材は全部入る）。燃料は固形バイオ燃料だけ（Satisfactory と同じ）。消費 = powerMW × 切っている秒数（MJ）。固形バイオ燃料1個 450MJ で約10回"
+      }
+    },
+    {
+      "id": "ration",
+      "name": "携帯食",
+      "category": "consumable",
+      "color": "#d9a35b",
+      "stackSize": 64,
+      "equip": {
+        "type": "food",
+        "heal": 35,
+        "cooldownSeconds": 1.0
+      }
+    }
+  ]
+}

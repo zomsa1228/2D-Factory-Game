@@ -1,0 +1,221 @@
+/**
+ * powerModels.js
+ * 電力設備の固有モデル（電柱・電線・バイオマス発電機・石炭発電機・蓄電池）と、電力不足の表示。
+ * デザインは他の設備と同じ: 生成りパネル＋ガンメタル＋警告帯、細い発光ライン。
+ * 規格: ルートは占有範囲の中心・地面の高さ（電柱は頂点、電線は原点）。正面は南（-Z）。
+ */
+import { ModelKit } from './modelKit.js';
+import { PALETTE } from './models.js';
+
+const { TransformNode, MeshBuilder, StandardMaterial, Color3 } = BABYLON;
+
+function glow(scene, name, hex) {
+  const material = new StandardMaterial(name, scene);
+  const color = Color3.FromHexString(hex);
+  material.diffuseColor = color;
+  material.emissiveColor = color;
+  material.specularColor = Color3.Black();
+  material.disableLighting = true;
+  return material;
+}
+
+function glowBox(scene, material, w, h, d, x, y, z, parent) {
+  const mesh = MeshBuilder.CreateBox('glow', { width: w, height: h, depth: d }, scene);
+  mesh.material = material;
+  mesh.position.set(x, y + h / 2, z);
+  mesh.parent = parent;
+  mesh.metadata = { noShadow: true };
+  return mesh;
+}
+
+function foundation(kit, width, depth) {
+  kit.chamferBox(PALETTE.concreteDark, width, 0.08, depth, 0.22, 0, 0, 0);
+  kit.chamferBox(PALETTE.concrete, width - 0.12, 0.06, depth - 0.12, 0.18, 0, 0.08, 0);
+}
+
+/** 電柱（頂点に立つ。高さ約2ブロック） */
+export function buildPowerPoleModel(scene) {
+  const root = new TransformNode('pole_root', scene);
+  const kit = new ModelKit(scene, 'pole');
+  kit.chamferBox(PALETTE.concreteDark, 0.42, 0.12, 0.42, 0.1, 0, 0, 0);
+  kit.cylinder(PALETTE.frame, 1.7, 0.16, 0.12, 0, 0.12, 0, { tessellation: 6 });
+  kit.hazardStripe(0.18, 0.3, 0.18, 0, 0.25, 0, 'x', 2);
+  // 腕木と碍子
+  kit.box(PALETTE.frameLight, 0.7, 0.07, 0.08, 0, 1.6, 0);
+  for (const x of [-0.28, 0, 0.28]) kit.cylinder(PALETTE.panel, 0.14, 0.08, 0.06, x, 1.67, 0, { tessellation: 6 });
+  kit.box(PALETTE.copperPipe, 0.06, 0.5, 0.06, 0.04, 0.12, 0);
+  kit.build(root);
+  const lamp = glow(scene, 'pole_lamp', '#7fd6ff');
+  glowBox(scene, lamp, 0.06, 0.06, 0.06, 0, 1.84, 0, root);
+  return { root };
+}
+
+/** 電線の中間点（たるみ付き）。a, b はワールド座標 {x,y,z} */
+export function wireCurve(a, b, segments = 12) {
+  const length = Math.hypot(b.x - a.x, b.z - a.z);
+  const sag = Math.min(1.2, 0.05 + length * 0.035);
+  const points = [];
+  for (let i = 0; i <= segments; i += 1) {
+    const t = i / segments;
+    points.push(new BABYLON.Vector3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - sag * 4 * t * (1 - t), a.z + (b.z - a.z) * t));
+  }
+  return points;
+}
+
+function wireMaterial(scene) {
+  let material = scene.getMaterialByName('power_wire_mat');
+  if (!material) {
+    material = new StandardMaterial('power_wire_mat', scene);
+    material.diffuseColor = Color3.FromHexString('#1f2124');
+    material.specularColor = new Color3(0.25, 0.2, 0.15);
+  }
+  return material;
+}
+
+/**
+ * 電線（電柱→電柱・電柱→設備の接続口を結ぶ、少したるんだケーブル）
+ * @param {Array<{x,y,z}>} path 両端の接続位置（ワールド座標）
+ */
+export function buildWireModel(scene, path) {
+  const root = new TransformNode('wire_root', scene);
+  const [a, b] = path;
+  if (!a || !b) return { root };
+  const points = wireCurve(a, b);
+  const cable = MeshBuilder.CreateTube('wire_cable', { path: points, radius: 0.035, tessellation: 6, cap: BABYLON.Mesh.CAP_ALL }, scene);
+  cable.material = wireMaterial(scene);
+  cable.parent = root;
+  // 細くて選びにくいので、撤去・調べる用に見えない太い当たり判定を付ける
+  const hit = MeshBuilder.CreateTube('wire_hit', { path: points, radius: 0.22, tessellation: 4 }, scene);
+  hit.visibility = 0;
+  hit.parent = root;
+  hit.metadata = { noShadow: true };
+  return { root };
+}
+
+/** 設備の電線の接続口（背面の壁に付く小さな受け口と碍子）。正面(-Z)が壁の外向き */
+export function buildPowerConnectorModel(scene) {
+  const root = new TransformNode('power_connector', scene);
+  const kit = new ModelKit(scene, 'power_connector');
+  kit.box(PALETTE.frame, 0.3, 0.3, 0.1, 0, -0.15, 0.08);
+  kit.box(PALETTE.frameLight, 0.08, 0.08, 0.16, 0, -0.04, 0);
+  kit.cylinder(PALETTE.panel, 0.1, 0.1, 0.07, 0, -0.06, -0.06, { tessellation: 6 });
+  kit.box(PALETTE.yellow, 0.3, 0.04, 0.1, 0, -0.19, 0.06);
+  kit.build(root);
+  return { root };
+}
+
+/** バイオマス発電機（2×2） */
+export function buildBiomassBurnerModel(scene) {
+  const root = new TransformNode('biomass_root', scene);
+  const kit = new ModelKit(scene, 'biomass');
+  foundation(kit, 1.96, 1.96);
+  // 燃焼室（八角）と投入口
+  kit.chamferBox(PALETTE.frame, 1.4, 0.9, 1.3, 0.3, 0, 0.14, 0.15);
+  kit.chamferBox(PALETTE.panel, 1.2, 0.35, 1.1, 0.25, 0, 1.04, 0.15);
+  kit.box(PALETTE.steel, 0.6, 0.35, 0.5, 0, 1.39, 0.45);
+  kit.hazardStripe(1.2, 0.08, 0.05, 0, 0.9, -0.52, 'x', 6);
+  // 発電部（側面の円筒）と排気筒
+  kit.pipe(PALETTE.frameLight, 0.5, 0.55, -0.72, 0.55, -0.4, 'x');
+  kit.cylinder(PALETTE.panelShade, 1.1, 0.28, 0.24, 0.6, 1.0, 0.6, { tessellation: 8 });
+  kit.cylinder(PALETTE.orange, 0.08, 0.3, 0.3, 0.6, 1.5, 0.6, { tessellation: 8 });
+  // 火の窓枠
+  kit.box(PALETTE.rubber, 0.6, 0.4, 0.06, 0, 0.25, -0.52);
+  kit.build(root);
+  const fire = glow(scene, 'biomass_fire', '#3a1408');
+  glowBox(scene, fire, 0.5, 0.3, 0.04, 0, 0.3, -0.56, root);
+  const lamp = glow(scene, 'biomass_lamp', '#63e3d1');
+  glowBox(scene, lamp, 0.9, 0.04, 0.03, 0, 1.2, -0.42, root);
+  let t = 0;
+  return {
+    root,
+    animate(dt, state) {
+      t += dt * 9;
+      const level = state.generating > 0 ? 0.6 + Math.sin(t) * 0.12 + Math.min(0.3, state.generating / 100) : 0.08;
+      fire.emissiveColor.set(level, level * 0.45, level * 0.1);
+    },
+  };
+}
+
+/** 石炭発電機（3×4） */
+export function buildCoalGeneratorModel(scene) {
+  const root = new TransformNode('coal_gen_root', scene);
+  const kit = new ModelKit(scene, 'coal_gen');
+  foundation(kit, 2.96, 3.96);
+  // ボイラー（横倒しの円筒）とタービン室
+  kit.pipe(PALETTE.panel, 2.6, 1.5, 0, 1.0, 0.4, 'z', { tessellation: 8 });
+  kit.box(PALETTE.frame, 2.4, 0.3, 2.8, 0, 0.14, 0.4);
+  kit.chamferBox(PALETTE.frame, 2.6, 1.6, 1.0, 0.25, 0, 0.14, -1.3);
+  kit.chamferBox(PALETTE.panelShade, 2.4, 0.2, 0.9, 0.22, 0, 1.74, -1.3);
+  kit.vent(PALETTE.rubber, 1.8, 0.8, 0, 0.5, -1.81, 5);
+  // 煙突2本
+  for (const x of [-0.8, 0.8]) {
+    kit.cylinder(PALETTE.panelShade, 2.2, 0.42, 0.36, x, 1.0, 1.4, { tessellation: 8 });
+    kit.cylinder(PALETTE.orange, 0.12, 0.44, 0.44, x, 2.6, 1.4, { tessellation: 8 });
+    kit.cylinder(PALETTE.rubber, 0.12, 0.4, 0.4, x, 3.08, 1.4, { tessellation: 8 });
+  }
+  kit.hazardStripe(2.6, 0.1, 0.06, 0, 0.3, -1.82, 'x', 8);
+  kit.railing(PALETTE.yellow, 2.4, 0, 1.74, -1.75, 'x', 5);
+  kit.build(root);
+  const lamp = glow(scene, 'coal_lamp', '#63e3d1');
+  glowBox(scene, lamp, 0.04, 0.8, 0.04, -1.31, 0.6, -1.3, root);
+  glowBox(scene, lamp, 0.04, 0.8, 0.04, 1.31, 0.6, -1.3, root);
+  const fire = glow(scene, 'coal_fire', '#3a1408');
+  glowBox(scene, fire, 0.7, 0.2, 0.04, 0, 0.25, -1.84, root);
+  let t = 0;
+  return {
+    root,
+    animate(dt, state) {
+      t += dt * 7;
+      const level = state.generating > 0 ? 0.7 + Math.sin(t) * 0.1 : 0.08;
+      fire.emissiveColor.set(level, level * 0.45, level * 0.1);
+    },
+  };
+}
+
+/** 蓄電池（2×2）。側面のゲージが蓄電量で伸びる */
+export function buildBatteryModel(scene) {
+  const root = new TransformNode('battery_root', scene);
+  const kit = new ModelKit(scene, 'battery');
+  foundation(kit, 1.96, 1.96);
+  for (const [x, z] of [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]]) {
+    kit.chamferBox(PALETTE.panel, 0.72, 1.5, 0.72, 0.16, x, 0.14, z);
+    kit.chamferBox(PALETTE.frame, 0.6, 0.12, 0.6, 0.12, x, 1.64, z);
+    kit.box(PALETTE.yellow, 0.74, 0.08, 0.74, x, 1.2, z, { sx: 1, sz: 1 });
+  }
+  kit.box(PALETTE.frame, 1.7, 0.12, 0.2, 0, 1.76, 0);
+  kit.box(PALETTE.frame, 0.2, 0.12, 1.7, 0, 1.76, 0);
+  kit.build(root);
+  const gaugeBack = glow(scene, 'battery_gauge_bg', '#1b2a30');
+  glowBox(scene, gaugeBack, 0.5, 1.0, 0.02, 0, 0.3, -0.8, root);
+  const gaugeMaterial = glow(scene, 'battery_gauge', '#63e3d1');
+  const gauge = glowBox(scene, gaugeMaterial, 0.4, 1.0, 0.03, 0, 0.3, -0.81, root);
+  return {
+    root,
+    animate(dt, state) {
+      const ratio = Math.max(0.02, state.chargeRatio ?? 0);
+      gauge.scaling.y = ratio;
+      gauge.position.y = 0.3 + ratio * 0.5;
+    },
+  };
+}
+
+/** 電力が来ていない設備の上に出す稲妻マーク（原型） */
+export function buildNoPowerMarker(scene) {
+  const kit = new ModelKit(scene, 'nopower');
+  kit.box('#ff4a3a', 0.12, 0.3, 0.06, 0.04, 0.2, 0, { rz: -0.4 });
+  kit.box('#ff4a3a', 0.12, 0.3, 0.06, -0.04, -0.05, 0, { rz: -0.4 });
+  kit.box('#ff4a3a', 0.2, 0.06, 0.06, 0, 0.17, 0);
+  const mesh = kit.build(null, { textured: false });
+  const material = glow(scene, 'nopower_mat', '#ff4a3a');
+  mesh.material = material;
+  mesh.isPickable = false;
+  mesh.setEnabled(false);
+  return mesh;
+}
+
+export const POWER_MODEL_FACTORIES = {
+  power_pole: buildPowerPoleModel,
+  biomass_burner: buildBiomassBurnerModel,
+  coal_generator: buildCoalGeneratorModel,
+  battery: buildBatteryModel,
+};
