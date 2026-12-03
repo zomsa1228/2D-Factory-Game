@@ -1,0 +1,278 @@
+/**
+ * gameSettings.js
+ * オプション画面の設定（2026-12-03 ユーザー指示: 操作ボタン変更・カメラ感度など）。
+ * キーボードとコントローラーのボタン割り当て、カメラ感度・反転、負荷表示をブラウザに保存する。
+ * localStorage が使えないときは保存せずに動く（その回だけ有効）。
+ * 音量は audio.js が別に保存している。
+ */
+
+const STORAGE_KEY = 'factory-proto.settings.v1';
+/** キーボードの初期割り当ての版。上がったら保存済みのキー割り当てを初期値に戻す（2026-12-03 ユーザー指示で Q 建築 / E 乗り降り / R リロードに変更） */
+const KEYS_VERSION = 2;
+
+/** キーボードで変えられる操作（Esc は「戻る・オプション」、1〜9 はホットバーに固定） */
+export const KEY_ACTIONS = [
+  { id: 'moveUp', label: '前へ移動', group: '移動' },
+  { id: 'moveDown', label: '後ろへ移動', group: '移動' },
+  { id: 'moveLeft', label: '左へ移動', group: '移動' },
+  { id: 'moveRight', label: '右へ移動', group: '移動' },
+  { id: 'dash', label: 'ダッシュ', group: '移動' },
+  { id: 'jump', label: 'ジャンプ（運転中は強ブレーキ）', group: '移動' },
+  { id: 'slide', label: 'スライディング（建築中はベルトのカーブ）', group: '移動' },
+  { id: 'interact', label: '調べる・採掘・実行', group: '行動' },
+  { id: 'vehicle', label: '乗り降り', group: '行動' },
+  { id: 'reload', label: 'リロード（銃）', group: '行動' },
+  { id: 'inventory', label: '持ち物', group: '行動' },
+  { id: 'targetSwitch', label: '調べる対象（↓）の切り替え（マウスは合わせるだけ）', group: '行動' },
+  { id: 'build', label: '建築モード', group: '行動' },
+  { id: 'zoomIn', label: 'カメラを近づける', group: 'カメラ' },
+  { id: 'zoomOut', label: 'カメラを遠ざける', group: 'カメラ' },
+  { id: 'rotate', label: '回転', group: '建築' },
+  { id: 'remove', label: '撤去モード', group: '建築' },
+  { id: 'levelUp', label: '高さを上げる', group: '建築' },
+  { id: 'levelDown', label: '高さを下げる', group: '建築' },
+  { id: 'liftMode', label: '上下の方式（階段/垂直）', group: '建築' },
+  { id: 'perf', label: '負荷表示', group: 'その他' },
+];
+
+export const DEFAULT_KEYS = {
+  moveUp: ['KeyW', 'ArrowUp'],
+  moveDown: ['KeyS', 'ArrowDown'],
+  moveLeft: ['KeyA', 'ArrowLeft'],
+  moveRight: ['KeyD', 'ArrowRight'],
+  dash: ['ShiftLeft', 'ShiftRight'],
+  jump: ['Space'],
+  slide: ['KeyC', 'ControlLeft'],
+  interact: ['KeyF'],
+  vehicle: ['KeyE'],
+  reload: ['KeyR'],
+  targetSwitch: ['KeyZ'],
+  build: ['KeyQ'],
+  // カメラの 90° 回転はキーに割り当てない（画面右上のボタンだけ。2026-12-03 ユーザー指示）
+  rotate: ['KeyR'],
+  remove: ['KeyX'],
+  levelUp: ['KeyT', 'PageUp'],
+  levelDown: ['KeyG', 'PageDown'],
+  liftMode: ['KeyV'],
+  inventory: ['Tab'],
+  zoomIn: ['Equal', 'NumpadAdd'],
+  zoomOut: ['Minus', 'NumpadSubtract'],
+  perf: ['F3'],
+};
+
+/** 変えられないキー（Esc: 戻る・オプション / 1〜9: ホットバー） */
+export const FIXED_KEYS = { cancel: ['Escape'] };
+export function isReservedKey(code) {
+  return code === 'Escape' || /^Digit[1-9]$/.test(code);
+}
+
+/** コントローラーで変えられる操作（探索中）。建築・画面の操作とメニュー（≡）は固定 */
+export const PAD_ACTIONS = [
+  { id: 'jump', label: 'ジャンプ' },
+  { id: 'slide', label: 'スライディング' },
+  { id: 'interact', label: '調べる・乗り降り' },
+  { id: 'reload', label: 'リロード（銃を持っている間。調べると同じボタンでよい）' },
+  { id: 'build', label: '建築モード' },
+  { id: 'dash', label: 'ダッシュ' },
+  { id: 'use', label: '使う（道具・武器）' },
+  { id: 'targetSwitch', label: '調べる対象（↓）の切り替え' },
+  { id: 'inventory', label: '持ち物' },
+  { id: 'hotbarPrev', label: 'ホットバー 前' },
+  { id: 'hotbarNext', label: 'ホットバー 次' },
+];
+
+/** ボタン名（padGlyphs の名前と同じ） → standard 配置のボタン番号は gamepad.js の PAD */
+export const DEFAULT_PAD = {
+  jump: ['A'],
+  slide: ['B'],
+  interact: ['X'],
+  reload: ['X'], // 銃を持っている間だけ X がリロード（2026-12-03 ユーザー指示）
+  build: ['Y'],
+  dash: ['LT', 'L3'],
+  use: ['RT'],
+  targetSwitch: ['R3'],
+  inventory: ['VIEW'],
+  hotbarPrev: ['LB'],
+  hotbarNext: ['RB'],
+};
+/** 割り当てに使えるボタン（十字キー・メニューは固定） */
+export const PAD_BINDABLE = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'L3', 'R3', 'VIEW'];
+
+const DEFAULTS = {
+  cameraSensitivity: 1, // マウス・タッチのドラッグ
+  padCameraSensitivity: 1, // コントローラーの右スティック
+  invertX: false,
+  invertY: false,
+  showPerf: true,
+};
+
+const KEY_NAMES = {
+  Space: 'Space', Tab: 'Tab', Enter: 'Enter', Backspace: 'BackSpace', Escape: 'Esc',
+  ShiftLeft: '左Shift', ShiftRight: '右Shift', ControlLeft: '左Ctrl', ControlRight: '右Ctrl', AltLeft: '左Alt', AltRight: '右Alt',
+  MetaLeft: '左⌘', MetaRight: '右⌘', CapsLock: 'CapsLock',
+  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
+  PageUp: 'PageUp', PageDown: 'PageDown', Home: 'Home', End: 'End', Insert: 'Insert', Delete: 'Delete',
+  Equal: '+', Minus: '−', NumpadAdd: 'テンキー+', NumpadSubtract: 'テンキー−', NumpadMultiply: 'テンキー*', NumpadDivide: 'テンキー/', NumpadEnter: 'テンキーEnter', NumpadDecimal: 'テンキー.',
+  BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', IntlRo: 'ろ', IntlYen: '¥',
+};
+
+/** KeyboardEvent.code を画面に出す名前にする */
+export function keyLabel(code) {
+  if (!code) return '—';
+  if (KEY_NAMES[code]) return KEY_NAMES[code];
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit\d$/.test(code)) return code.slice(5);
+  if (/^Numpad\d$/.test(code)) return `テンキー${code.slice(6)}`;
+  return code;
+}
+
+function readStored() {
+  try {
+    return JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function cloneBindings(map) {
+  return Object.fromEntries(Object.entries(map).map(([key, list]) => [key, [...list]]));
+}
+
+/*
+ * 同じキー・ボタンを使ってよい組（場面が違うので重ならない）:
+ * - 建築中だけの操作と、探索中の操作（例: R = 建築の回転 / 探索のリロード）
+ * - パッドの「調べる」と「リロード」（銃を持っている間だけリロードになる）
+ */
+const BUILD_ONLY = new Set(KEY_ACTIONS.filter((action) => action.group === '建築').map((action) => action.id));
+const SHARED_OK = new Set(['reload']);
+function canShare(a, b) {
+  if (!a || !b) return false;
+  if (BUILD_ONLY.has(a) !== BUILD_ONLY.has(b)) return true;
+  return (a === 'reload' && b === 'interact') || (a === 'interact' && b === 'reload');
+}
+
+export class GameSettings {
+  constructor() {
+    const stored = readStored();
+    this.values = { ...DEFAULTS };
+    for (const key of Object.keys(DEFAULTS)) {
+      if (typeof stored[key] === typeof DEFAULTS[key]) this.values[key] = stored[key];
+    }
+    this.keys = cloneBindings(DEFAULT_KEYS);
+    if (stored.keysVersion !== KEYS_VERSION) delete stored.keys; // 初期割り当てが変わったので保存済みを使わない
+    for (const [action, list] of Object.entries(stored.keys ?? {})) {
+      if (this.keys[action] && Array.isArray(list)) this.keys[action] = list.filter((code) => typeof code === 'string' && !isReservedKey(code)).slice(0, 2);
+    }
+    this.pad = cloneBindings(DEFAULT_PAD);
+    for (const [action, list] of Object.entries(stored.pad ?? {})) {
+      if (this.pad[action] && Array.isArray(list)) this.pad[action] = list.filter((name) => PAD_BINDABLE.includes(name)).slice(0, 2);
+    }
+    // 後から増えた操作（保存した割り当てに無いもの）は、ほかの操作で使っているキー・ボタンを初期値から外す
+    for (const [map, stored_] of [[this.keys, stored.keys], [this.pad, stored.pad]]) {
+      if (!stored_) continue;
+      for (const action of Object.keys(map)) {
+        if (stored_[action] || SHARED_OK.has(action)) continue;
+        map[action] = map[action].filter((code) => !Object.entries(map).some(([other, list]) => other !== action && !canShare(action, other) && list.includes(code)));
+      }
+    }
+    this.listeners = [];
+  }
+
+  get(key) {
+    return this.values[key];
+  }
+
+  set(key, value) {
+    this.values[key] = value;
+    this.changed();
+  }
+
+  onChange(listener) {
+    this.listeners.push(listener);
+  }
+
+  changed() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...this.values, keys: this.keys, pad: this.pad, keysVersion: KEYS_VERSION }));
+    } catch { /* 保存できない環境ではその回だけ */ }
+    for (const listener of this.listeners) listener(this);
+  }
+
+  /** キーボードの割り当て（固定の Esc を含む）。InputManager が使う */
+  keyBindings() {
+    return { ...this.keys, ...FIXED_KEYS };
+  }
+
+  /** そのキーを使っている別の操作 */
+  keyOwner(code, exceptAction = null) {
+    return KEY_ACTIONS.find((action) => action.id !== exceptAction && !canShare(action.id, exceptAction) && this.keys[action.id]?.includes(code)) ?? null;
+  }
+
+  /**
+   * キーを割り当てる。slot は 0（1つ目）か 1（2つ目）。code が null なら外す。
+   * 同じキーを使っていた別の操作からは外す（外した操作を返す）。
+   */
+  setKey(action, slot, code) {
+    const list = [...(this.keys[action] ?? [])];
+    let moved = null;
+    if (code) {
+      const owner = this.keyOwner(code, action);
+      if (owner) {
+        this.keys[owner.id] = this.keys[owner.id].filter((other) => other !== code);
+        moved = owner;
+      }
+      const existing = list.indexOf(code);
+      if (existing >= 0) list.splice(existing, 1);
+      list[Math.min(slot, list.length)] = code;
+    } else if (slot < list.length) list.splice(slot, 1);
+    this.keys[action] = list.filter(Boolean).slice(0, 2);
+    this.changed();
+    return moved;
+  }
+
+  padOwner(name, exceptAction = null) {
+    return PAD_ACTIONS.find((action) => action.id !== exceptAction && !canShare(action.id, exceptAction) && this.pad[action.id]?.includes(name)) ?? null;
+  }
+
+  setPad(action, slot, name) {
+    const list = [...(this.pad[action] ?? [])];
+    let moved = null;
+    if (name) {
+      const owner = this.padOwner(name, action);
+      if (owner) {
+        this.pad[owner.id] = this.pad[owner.id].filter((other) => other !== name);
+        moved = owner;
+      }
+      const existing = list.indexOf(name);
+      if (existing >= 0) list.splice(existing, 1);
+      list[Math.min(slot, list.length)] = name;
+    } else if (slot < list.length) list.splice(slot, 1);
+    this.pad[action] = list.filter(Boolean).slice(0, 2);
+    this.changed();
+    return moved;
+  }
+
+  /** その操作の最初のボタン名（表示用。無ければ null） */
+  padButton(action) {
+    return this.pad[action]?.[0] ?? null;
+  }
+
+  keyName(action) {
+    return keyLabel(this.keys[action]?.[0]);
+  }
+
+  resetKeys() {
+    this.keys = cloneBindings(DEFAULT_KEYS);
+    this.changed();
+  }
+
+  resetPad() {
+    this.pad = cloneBindings(DEFAULT_PAD);
+    this.changed();
+  }
+
+  resetCamera() {
+    for (const key of ['cameraSensitivity', 'padCameraSensitivity', 'invertX', 'invertY']) this.values[key] = DEFAULTS[key];
+    this.changed();
+  }
+}

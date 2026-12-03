@@ -1,0 +1,275 @@
+/**
+ * railModels.js
+ * 線路（隣の線路に合わせて形が変わる）、貨物駅、貨物プラットフォーム、機関車、貨車のモデル。
+ * 線路は大量に敷かれるので thin instance でまとめて描く。
+ * 規格: 設備のルートは占有範囲の中心・地面。正面は -Z。車両は root.rotation.y = heading + π。
+ */
+import { ModelKit } from './modelKit.js';
+import { PALETTE } from './models.js';
+import { buildContainerModel } from './storageModels.js';
+import { RAIL_DIRS, railConnected, railSlope } from '../world/railSlope.js';
+
+const { TransformNode, MeshBuilder, StandardMaterial, Color3, Matrix, Quaternion, Vector3 } = BABYLON;
+
+/** 中心から1方向（-Z 側の辺）へ伸びる「半分の線路」。向きを回して組み合わせる */
+function buildHalfRail(scene) {
+  const kit = new ModelKit(scene, 'rail_half');
+  kit.box('#6a5a48', 0.34, 0.05, 0.5, 0, 0, -0.25); // バラスト（砂利）
+  for (const z of [-0.12, -0.38]) kit.box('#4a3a2c', 0.86, 0.06, 0.12, 0, 0.04, z); // 枕木
+  for (const x of [-0.22, 0.22]) kit.box(PALETTE.steel, 0.06, 0.08, 0.5, x, 0.1, -0.25); // レール
+  return kit.build(null);
+}
+
+function buildRailHub(scene) {
+  const kit = new ModelKit(scene, 'rail_hub');
+  kit.box('#6a5a48', 0.62, 0.05, 0.62, 0, 0, 0);
+  kit.box('#4a3a2c', 0.86, 0.06, 0.12, 0, 0.04, 0);
+  return kit.build(null);
+}
+
+/** トラック用の道の「半分」: アスファルトに白い縁線と黄色の中央破線 */
+function buildHalfRoad(scene) {
+  const kit = new ModelKit(scene, 'road_half');
+  kit.box('#3a3d40', 0.9, 0.06, 0.5, 0, 0, -0.25);
+  for (const x of [-0.42, 0.42]) kit.box('#c9c4b6', 0.025, 0.012, 0.5, x, 0.06, -0.25); // 縁線
+  kit.box(PALETTE.yellow, 0.03, 0.012, 0.18, 0, 0.06, -0.32); // 中央の破線
+  kit.box(PALETTE.yellow, 0.03, 0.012, 0.12, 0, 0.06, -0.06);
+  for (const x of [-0.475, 0.475]) kit.box(PALETTE.frame, 0.05, 0.08, 0.5, x, 0, -0.25); // 縁石
+  return kit.build(null);
+}
+
+function buildRoadHub(scene) {
+  const kit = new ModelKit(scene, 'road_hub');
+  kit.box('#3a3d40', 0.9, 0.061, 0.9, 0, 0, 0);
+  return kit.build(null);
+}
+
+/** 線路をまとめて描く（トラック用の道も同じ仕組みで描く） */
+export class RailRenderer {
+  constructor(scene, options = {}) {
+    this.scene = scene;
+    this.dirty = true;
+    this.typeId = options.typeId ?? 'rail';
+    /** 1区画の大きさ（トラック用の道は2×2） */
+    this.tile = options.tile ?? 1;
+    this.half = (options.half ?? buildHalfRail)(scene);
+    this.hub = (options.hub ?? buildRailHub)(scene);
+    for (const mesh of [this.half, this.hub]) {
+      mesh.isPickable = false;
+      mesh.receiveShadows = true;
+      mesh.thinInstanceSetBuffer('matrix', new Float32Array(16), 16, false);
+      mesh.thinInstanceCount = 0;
+      mesh.isVisible = false;
+    }
+  }
+
+  markDirty() {
+    this.dirty = true;
+  }
+
+  rebuild(buildings) {
+    if (!this.dirty) return;
+    this.dirty = false;
+    /** "x,z" → 線路の高さ */
+    const cells = new Map();
+    const list = [];
+    for (const building of buildings) {
+      if (building.typeId !== this.typeId) continue;
+      cells.set(`${building.x},${building.z}`, building.y ?? 0);
+      list.push(building);
+    }
+    const levelAt = (x, z) => cells.get(`${x},${z}`);
+    const halves = [];
+    const hubs = [];
+    // 方向: 0 = -Z, 1 = -X, 2 = +Z, 3 = +X（設備の回転と同じ規格）
+    const t = this.tile;
+    const scale = new Vector3(t, 1, t);
+    // 斜面: 区画の半分（水平 t/2）で 0.5 段上がる。長さを伸ばして傾ける
+    const slopePitch = Math.atan2(1, t);
+    const slopeScale = new Vector3(t, 1, t * (Math.hypot(t / 2, 0.5) / (t / 2)));
+    for (const rail of list) {
+      const y = rail.y ?? 0;
+      const slope = railSlope(levelAt, rail.x, rail.z, t);
+      const center = new Vector3(rail.x + t / 2, y + (slope >= 0 ? 0.5 : 0), rail.z + t / 2);
+      if (slope >= 0) {
+        // 斜面はまっすぐ: 上る向き（上り）と反対（下り）の半分を傾けて描く
+        halves.push(Matrix.Compose(slopeScale, Quaternion.RotationYawPitchRoll((slope * Math.PI) / 2, slopePitch, 0), center));
+        halves.push(Matrix.Compose(slopeScale, Quaternion.RotationYawPitchRoll((((slope + 2) % 4) * Math.PI) / 2, -slopePitch, 0), center));
+        continue;
+      }
+      let connected = RAIL_DIRS.map(([dx, dz]) => railConnected(levelAt, rail.x, rail.z, rail.x + dx * t, rail.z + dz * t, t));
+      // つながりが1方向以下なら、置いた向きの直線として描く
+      if (connected.filter(Boolean).length <= 1) {
+        const axis = rail.rotation % 2;
+        connected = connected.map((value, index) => value || index % 2 === axis);
+      }
+      connected.forEach((on, index) => {
+        if (!on) return;
+        halves.push(Matrix.Compose(scale, Quaternion.RotationYawPitchRoll((index * Math.PI) / 2, 0, 0), center));
+      });
+      hubs.push(Matrix.Compose(scale, Quaternion.Identity(), center));
+    }
+    fill(this.half, halves);
+    fill(this.hub, hubs);
+  }
+}
+
+function fill(mesh, matrices) {
+  const buffer = new Float32Array(Math.max(1, matrices.length) * 16);
+  matrices.forEach((matrix, index) => matrix.copyToArray(buffer, index * 16));
+  mesh.thinInstanceSetBuffer('matrix', buffer, 16, false);
+  mesh.thinInstanceCount = matrices.length;
+  mesh.isVisible = matrices.length > 0;
+  mesh.thinInstanceRefreshBoundingInfo(false);
+}
+
+function glow(scene, name, hex) {
+  const material = new StandardMaterial(name, scene);
+  const color = Color3.FromHexString(hex);
+  material.diffuseColor = color;
+  material.emissiveColor = color;
+  material.specularColor = Color3.Black();
+  material.disableLighting = true;
+  return material;
+}
+
+function glowBox(scene, material, w, h, d, x, y, z, parent) {
+  const mesh = MeshBuilder.CreateBox('glow', { width: w, height: h, depth: d }, scene);
+  mesh.material = material;
+  mesh.position.set(x, y + h / 2, z);
+  mesh.parent = parent;
+  mesh.metadata = { noShadow: true };
+  return mesh;
+}
+
+/** 貨物駅（2×4）。ホームと屋根、駅名の表示板 */
+export function buildStationModel(scene) {
+  const root = new TransformNode('station_root', scene);
+  const kit = new ModelKit(scene, 'station');
+  kit.chamferBox(PALETTE.concreteDark, 1.96, 0.3, 3.96, 0.12, 0, 0, 0);
+  kit.box(PALETTE.concrete, 1.9, 0.06, 3.9, 0, 0.3, 0);
+  kit.hazardStripe(0.1, 0.04, 3.8, -0.92, 0.36, 0, 'z', 12);
+  // 柱と屋根
+  for (const z of [-1.6, 0, 1.6]) kit.box(PALETTE.frame, 0.14, 1.9, 0.14, 0.6, 0.36, z);
+  kit.box(PALETTE.panel, 1.7, 0.12, 3.9, 0.1, 2.2, 0);
+  kit.box(PALETTE.frame, 1.74, 0.08, 3.94, 0.1, 2.14, 0);
+  kit.box(PALETTE.orange, 0.06, 0.16, 3.94, -0.78, 2.12, 0);
+  // 駅舎（奥側）
+  kit.chamferBox(PALETTE.panel, 0.7, 1.2, 1.4, 0.12, 0.5, 0.36, 0.8);
+  kit.vent(PALETTE.rubber, 0.5, 0.4, 0.14, 0.9, 0.09, 3);
+  // 表示板
+  kit.box(PALETTE.frame, 0.1, 0.5, 1.2, -0.2, 1.5, 0);
+  kit.build(root);
+  const sign = glow(scene, 'station_sign', '#63e3d1');
+  glowBox(scene, sign, 0.02, 0.08, 1.0, -0.26, 1.7, 0, root);
+  return { root };
+}
+
+/** トラック用の道 */
+export function createRoadRenderer(scene) {
+  return new RailRenderer(scene, { typeId: 'truck_route', half: buildHalfRoad, hub: buildRoadHub, tile: 2 });
+}
+
+/** トラックターミナル（2×3）。プラットフォームと同じ台に、屋根付きの荷さばき場と青緑の標識 */
+export function buildTerminalModel(scene) {
+  const model = buildPlatformModel(scene, { crane: false });
+  const kit = new ModelKit(scene, 'terminal');
+  for (const z of [-1.35, 1.35]) kit.box(PALETTE.frame, 0.12, 1.9, 0.12, 0.85, 0.36, z);
+  kit.box(PALETTE.panel, 1.9, 0.1, 2.96, 0, 2.26, 0);
+  kit.box(PALETTE.orange, 1.94, 0.12, 0.06, 0, 2.2, -1.48);
+  kit.box(PALETTE.orange, 1.94, 0.12, 0.06, 0, 2.2, 1.48);
+  kit.hazardStripe(0.06, 0.12, 2.9, -0.95, 2.2, 0, 'z', 10);
+  kit.chamferBox(PALETTE.panel, 0.5, 1.0, 0.7, 0.1, 0.65, 0.36, 1.05);
+  kit.box('#2a3440', 0.04, 0.3, 0.5, 0.39, 0.9, 1.05);
+  kit.build(model.root);
+  const sign = glow(scene, 'terminal_sign', '#63e3d1');
+  glowBox(scene, sign, 0.02, 0.12, 0.9, -0.97, 1.9, 0, model.root);
+  return model;
+}
+
+/** 貨物プラットフォーム（2×3）。コンテナを2個置ける台とクレーン */
+export function buildPlatformModel(scene, options = {}) {
+  const root = new TransformNode('platform_root', scene);
+  const kit = new ModelKit(scene, 'platform');
+  kit.chamferBox(PALETTE.concreteDark, 1.96, 0.36, 2.96, 0.12, 0, 0, 0);
+  kit.box(PALETTE.frameLight, 1.8, 0.04, 2.8, 0, 0.36, 0);
+  kit.hazardStripe(0.1, 0.04, 2.8, -0.92, 0.4, 0, 'z', 10);
+  // 門型クレーン
+  if (options.crane !== false) for (const z of [-1.35, 1.35]) {
+    kit.box(PALETTE.yellow, 0.14, 2.1, 0.14, 0.85, 0.36, z);
+    kit.box(PALETTE.yellow, 0.14, 2.1, 0.14, -0.85, 0.36, z);
+  }
+  if (options.crane !== false) {
+    kit.box(PALETTE.yellow, 1.84, 0.16, 0.16, 0, 2.46, -1.35);
+    kit.box(PALETTE.yellow, 1.84, 0.16, 0.16, 0, 2.46, 1.35);
+    kit.box(PALETTE.frame, 0.5, 0.3, 2.9, -0.4, 2.16, 0);
+  }
+  kit.build(root);
+  const slots = [];
+  for (const z of [-0.72, 0.72]) {
+    const container = buildContainerModel(scene);
+    container.root.parent = root;
+    container.root.position.set(0.2, 0.4, z);
+    container.root.rotation.y = Math.PI / 2;
+    container.root.scaling.set(1, 1, 0.9);
+    container.root.setEnabled(false);
+    slots.push(container);
+  }
+  return {
+    root,
+    animate(dt, state) {
+      slots.forEach((slot, index) => {
+        const filled = Boolean(state.slots?.[index]);
+        slot.root.setEnabled(filled);
+      });
+    },
+  };
+}
+
+/** 機関車（長さ約2） */
+export function buildLocomotiveModel(scene) {
+  const root = new TransformNode('loco_root', scene);
+  const kit = new ModelKit(scene, 'loco');
+  kit.box(PALETTE.frame, 0.9, 0.24, 1.9, 0, 0.16, 0);
+  for (const z of [-0.6, 0.6]) for (const x of [-0.36, 0.36]) kit.pipe(PALETTE.rubber, 0.1, 0.32, x, 0.16, z, 'x', { tessellation: 8 });
+  kit.chamferBox(PALETTE.orange, 0.86, 0.7, 1.2, 0.14, 0, 0.4, 0.3);
+  kit.chamferBox(PALETTE.panel, 0.9, 0.95, 0.6, 0.12, 0, 0.4, -0.55);
+  kit.box('#2a3440', 0.8, 0.26, 0.04, 0, 0.98, -0.86);
+  kit.box(PALETTE.frame, 0.92, 0.08, 0.64, 0, 1.35, -0.55);
+  kit.hazardStripe(0.9, 0.12, 0.05, 0, 0.42, -0.88, 'x', 6);
+  kit.cylinder(PALETTE.steel, 0.3, 0.16, 0.14, 0.2, 1.1, 0.5, { tessellation: 6 });
+  kit.vent(PALETTE.rubber, 0.6, 0.4, 0, 0.6, 0.91, 3);
+  kit.build(root);
+  const light = glow(scene, 'loco_light', '#fff2c4');
+  glowBox(scene, light, 0.5, 0.08, 0.02, 0, 0.62, -0.87, root);
+  return { root };
+}
+
+/** 貨車（コンテナ1個用のフラットカー） */
+export function buildWagonModel(scene) {
+  const root = new TransformNode('wagon_root', scene);
+  const kit = new ModelKit(scene, 'wagon');
+  kit.box(PALETTE.frame, 0.86, 0.14, 1.9, 0, 0.2, 0);
+  kit.box(PALETTE.frameLight, 0.9, 0.06, 1.94, 0, 0.34, 0);
+  for (const z of [-0.6, 0.6]) for (const x of [-0.36, 0.36]) kit.pipe(PALETTE.rubber, 0.1, 0.32, x, 0.16, z, 'x', { tessellation: 8 });
+  for (const z of [-0.95, 0.95]) kit.box(PALETTE.yellow, 0.9, 0.08, 0.05, 0, 0.38, z);
+  kit.box(PALETTE.steel, 0.12, 0.08, 0.2, 0, 0.2, -1.04);
+  kit.build(root);
+  const container = buildContainerModel(scene);
+  container.root.parent = root;
+  container.root.position.set(0, 0.4, 0);
+  container.root.scaling.set(0.92, 1, 0.98);
+  container.root.setEnabled(false);
+  return {
+    root,
+    animate(dt, state) {
+      container.root.setEnabled(Boolean(state.cargo));
+    },
+  };
+}
+
+export const RAIL_MODEL_FACTORIES = {
+  train_station: buildStationModel,
+  cargo_platform: buildPlatformModel,
+  truck_terminal: buildTerminalModel,
+};

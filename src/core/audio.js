@@ -1,0 +1,379 @@
+/*
+ * 効果音（Web Audio API）
+ *
+ * 素材: 効果音ラボ（https://soundeffect-lab.info/）。sounds/ に短く切り出して入れている。
+ * 出典と利用規約のメモは README の「効果音のクレジット」を参照。
+ *
+ * - 系統（バス）: master → sfx（採掘・建築・足音など）/ ui（ボタン・パネル）/ ambient（機械・車両のループ）
+ * - 音量とミュートはブラウザに保存する（localStorage が使えないときは保存せずに動く）
+ * - ブラウザの決まりで、最初のクリックかキー入力までは音を鳴らせない。そのときに準備する
+ * - 同じ音を短い間隔で何度も鳴らさない（minGap）。毎回少しだけ高さと大きさを変えて単調さを減らす
+ */
+
+const STORAGE_KEY = 'factory-proto-audio';
+
+/** 音の名前 → ファイルと鳴らし方 */
+const SOUNDS = {
+  // 採掘
+  pick: { files: ['pick1', 'pick2'], bus: 'sfx', volume: 0.75, pitch: 0.08 },
+  axe: { files: ['axe1', 'axe2'], bus: 'sfx', volume: 0.8, pitch: 0.08 },
+  miss: { files: ['swing'], bus: 'sfx', volume: 0.45, pitch: 0.1 },
+  hit: { files: ['hit'], bus: 'sfx', volume: 0.6, pitch: 0.1 },
+  // 建築
+  place: { files: ['place1', 'place2'], bus: 'sfx', volume: 0.55, pitch: 0.1, minGap: 0.05 },
+  remove: { files: ['remove'], bus: 'sfx', volume: 0.45, pitch: 0.08, minGap: 0.08 },
+  // 移動
+  stepSoil: { files: ['step-soil1', 'step-soil2', 'step-soil3', 'step-soil4'], bus: 'sfx', volume: 0.35, pitch: 0.1, minGap: 0.12 },
+  stepMetal: { files: ['step-metal1', 'step-metal2', 'step-metal3', 'step-metal4'], bus: 'sfx', volume: 0.45, pitch: 0.1, minGap: 0.12 },
+  jump: { files: ['jump1', 'jump2'], bus: 'sfx', volume: 0.35, pitch: 0.05 },
+  land: { files: ['land'], bus: 'sfx', volume: 0.5, pitch: 0.08 },
+  // 道具・車両
+  sonar: { files: ['sonar'], bus: 'sfx', volume: 0.5 },
+  chargeSet: { files: ['charge-set'], bus: 'sfx', volume: 0.5, pitch: 0.05 },
+  explosion: { files: ['explosion'], bus: 'sfx', volume: 0.8, pitch: 0.08, minGap: 0.06 },
+  container: { files: ['container'], bus: 'sfx', volume: 0.6, pitch: 0.05 },
+  truckStart: { files: ['truck-start'], bus: 'sfx', volume: 0.55 },
+  trainHorn: { files: ['train-horn'], bus: 'sfx', volume: 0.6 },
+  trainBrake: { files: ['train-brake'], bus: 'sfx', volume: 0.45 },
+  // UI
+  click: { files: ['ui-click'], bus: 'ui', volume: 0.45, pitch: 0.04, minGap: 0.04 },
+  hover: { files: ['ui-hover'], bus: 'ui', volume: 0.2, minGap: 0.06 },
+  open: { files: ['ui-open'], bus: 'ui', volume: 0.45 },
+  close: { files: ['ui-close'], bus: 'ui', volume: 0.5 },
+  build: { files: ['ui-build'], bus: 'ui', volume: 0.4 },
+  error: { files: ['ui-error'], bus: 'ui', volume: 0.35, minGap: 0.25 },
+  success: { files: ['ui-success'], bus: 'ui', volume: 0.35, minGap: 0.5 },
+  // UI（追加分）
+  rotate: { files: ['ui-rotate'], bus: 'ui', volume: 0.45, pitch: 0.05, minGap: 0.06 },
+  select: { files: ['ui-select'], bus: 'ui', volume: 0.4, pitch: 0.03, minGap: 0.05 },
+  mode: { files: ['ui-mode'], bus: 'ui', volume: 0.4, minGap: 0.1 },
+  save: { files: ['save'], bus: 'ui', volume: 0.35, minGap: 1 },
+  alarm: { files: ['alarm'], bus: 'ui', volume: 0.45, minGap: 2 },
+  // 手作業・入手
+  craft: { files: ['craft'], bus: 'sfx', volume: 0.45, pitch: 0.04, minGap: 0.15 },
+  pickup: { files: ['pickup'], bus: 'sfx', volume: 0.35, pitch: 0.06, minGap: 0.08 },
+  treeFall: { files: ['tree-fall'], bus: 'sfx', volume: 0.6, pitch: 0.06 },
+  sonarDone: { files: ['sonar-done'], bus: 'sfx', volume: 0.45 },
+  // 建築・設備
+  placeHeavy: { files: ['place-heavy'], bus: 'sfx', volume: 0.5, pitch: 0.08, minGap: 0.08 },
+  machineStart: { files: ['machine-start'], bus: 'sfx', volume: 0.35, pitch: 0.05, minGap: 0.3 },
+  launch: { files: ['launch'], bus: 'sfx', volume: 0.6 },
+  // 車両（追加分）
+  truckStop: { files: ['truck-stop'], bus: 'sfx', volume: 0.45 },
+  carDoor: { files: ['car-door'], bus: 'sfx', volume: 0.5, pitch: 0.05 },
+  trainDoor: { files: ['train-door'], bus: 'sfx', volume: 0.4 },
+  refuel: { files: ['refuel'], bus: 'sfx', volume: 0.4, pitch: 0.05, minGap: 0.5 },
+  // 武器・ダメージ
+  // 剣・短剣（効果音ラボ「戦闘[1]」の素材そのまま: 剣で斬る2・ナイフで切る・剣の素振り2/3。2026-12-03）
+  swingSword: { files: ['sword-gesture2'], bus: 'sfx', volume: 0.55, pitch: 0.06, minGap: 0.1 },
+  swingDagger: { files: ['sword-gesture3'], bus: 'sfx', volume: 0.5, pitch: 0.08, minGap: 0.08 },
+  slashSword: { files: ['sword-slash2'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.1 },
+  slashDagger: { files: ['knife-slash-1'], bus: 'sfx', volume: 0.55, pitch: 0.07, minGap: 0.08 },
+  // 銃（「戦闘[2]」の素材そのまま: 鉄筋ガン=狙撃銃発射＋狙撃銃のボルトアクション、リロード=サブマシンガンの弾倉・ボルトリリース）
+  pistol: { files: ['sniperrifle--firing1'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.1 },
+  boltAction: { files: ['sniperrifle-boltaction1'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.3 },
+  magOut: { files: ['machinegun-magazine-remove1'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.3 },
+  magIn: { files: ['machinegun-magazine-set1'], bus: 'sfx', volume: 0.6, pitch: 0.03, minGap: 0.3 },
+  boltRelease: { files: ['machinegun-slide1'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.3 },
+  dryFire: { files: ['handgun-out-bullets1'], bus: 'sfx', volume: 0.5, pitch: 0.04, minGap: 0.25 },
+  // ライフルの連射: 「サブマシンガン発射1」の連射部分（1発目の頭から6発分）をループにしたもの（加工はこれだけ）。
+  // 撃っている間だけ鳴らす。WAV なのは MP3 の前後の無音でループ位置がずれないように。fade: 鳴り始め・止まりの速さ（秒）
+  rifleLoop: { files: ['rifle-loop.wav'], bus: 'sfx', volume: 0.45, loop: true, loopPad: 0.09, fade: 0.015, fromStart: true },
+  // チェーンソー（「機械」のチェーンソーの起動・チェーンソーで木を切る2。2026-12-03）。起動は頭の無音を切っただけ、
+  // 切る音は鳴り続ける部分 2.6 秒をつなぎ目なしのループ（WAV）にしたもの。押している間だけ鳴らす
+  chainsawStart: { files: ['chainsaw-start'], bus: 'sfx', volume: 0.5, minGap: 0.4 },
+  chainsawLoop: { files: ['chainsaw-loop.wav'], bus: 'sfx', volume: 0.42, loop: true, fade: 0.08 },
+  ricochet: { files: ['ricochet'], bus: 'sfx', volume: 0.35, pitch: 0.1, minGap: 0.3 },
+  targetDown: { files: ['target-down'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.2 },
+  hurt: { files: ['hurt'], bus: 'sfx', volume: 0.7, pitch: 0.06, minGap: 0.15 },
+  hurtFall: { files: ['hurt-fall'], bus: 'sfx', volume: 0.75, pitch: 0.05, minGap: 0.2 },
+  // 主人公の声（効果音ラボ「僧侶見習いの女の子」CV: 藤堂れんげ）。声どうしは重ならないよう VOICE_GAP 秒あける
+  voiceGreeting: { files: ['voice-greeting1'], bus: 'voice', volume: 0.8 },
+  voiceReady: { files: ['voice-start1', 'voice-start2'], bus: 'voice', volume: 0.75, minGap: 40 },
+  voiceAttack: { files: ['voice-attack1', 'voice-attack2', 'voice-attack3'], bus: 'voice', volume: 0.8, pitch: 0.02, minGap: 1.2 },
+  voiceDamage: { files: ['voice-damage1', 'voice-damage2'], bus: 'voice', volume: 0.85, pitch: 0.02, minGap: 0.6 },
+  voiceFaint: { files: ['voice-faint1'], bus: 'voice', volume: 0.8, minGap: 20 },
+  voiceDeath: { files: ['voice-death1'], bus: 'voice', volume: 0.85 },
+  voiceLose: { files: ['voice-lose1'], bus: 'voice', volume: 0.8 },
+  voiceRevive: { files: ['voice-special3'], bus: 'voice', volume: 0.75 },
+  voiceHeal: { files: ['voice-special1'], bus: 'voice', volume: 0.8, minGap: 4 },
+  voiceBlast: { files: ['voice-special2'], bus: 'voice', volume: 0.85, minGap: 3 },
+  voiceScared: { files: ['voice-guard1', 'voice-guard2'], bus: 'voice', volume: 0.75, minGap: 15 },
+  voiceWin: { files: ['voice-win1'], bus: 'voice', volume: 0.8, minGap: 5 },
+  // ループ（環境音）。loopPad: ファイルの前後に付けた「つなぎ」の秒数（MP3の前後の無音で途切れないように）
+  machine: { files: ['machine-loop'], bus: 'ambient', volume: 0.35, loop: true, loopPad: 0.1 },
+  truck: { files: ['truck-loop'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
+  production: { files: ['loop-production'], bus: 'ambient', volume: 0.5, loop: true, loopPad: 0.1 },
+  miner: { files: ['loop-miner'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
+  generator: { files: ['loop-generator'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
+  fluid: { files: ['loop-fluid'], bus: 'ambient', volume: 0.4, loop: true, loopPad: 0.1 },
+  belt: { files: ['loop-belt'], bus: 'ambient', volume: 0.35, loop: true, loopPad: 0.1 },
+};
+
+const DEFAULTS = { master: 0.8, sfx: 0.9, ui: 0.8, ambient: 0.6, voice: 0.85, muted: false };
+const BUS_IDS = ['sfx', 'ui', 'ambient', 'voice'];
+/** 声どうしの最小の間隔（秒）。前の声が終わる前に次の声を重ねない */
+const VOICE_GAP = 0.9;
+
+export const AUDIO_BUSES = [
+  { id: 'master', label: '全体' },
+  { id: 'sfx', label: '効果音' },
+  { id: 'ui', label: 'UI' },
+  { id: 'ambient', label: '機械・環境音' },
+  { id: 'voice', label: '声' },
+];
+
+export class AudioSystem {
+  constructor(basePath = 'sounds/') {
+    this.basePath = basePath;
+    this.settings = { ...DEFAULTS, ...this.readSettings() };
+    this.ctx = null;
+    this.buses = {};
+    /** ファイル名 → AudioBuffer（読み込み中は Promise） */
+    this.buffers = new Map();
+    this.lastPlayed = new Map();
+    /** ループ名 → { source, gain, target } */
+    this.loops = new Map();
+    /** 聞いている位置と、画面の右方向（左右の振り分けに使う） */
+    this.listener = { x: 0, z: 0, rightX: 1, rightZ: 0 };
+    this.unlock = this.unlock.bind(this);
+    for (const type of ['pointerdown', 'keydown', 'touchend', 'click']) window.addEventListener(type, this.unlock, { capture: true, passive: true });
+    // タブを裏に回したら止める（スマホの電池のため）。戻ったら再開
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx) return;
+      if (document.hidden) this.ctx.suspend().catch(() => {});
+      else this.ctx.resume().catch(() => {});
+    });
+  }
+
+  readSettings() {
+    try {
+      return JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}') ?? {};
+    } catch {
+      return {};
+    }
+  }
+
+  saveSettings() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings));
+    } catch {
+      /* 保存できない環境（プライベートウィンドウなど）では、この回だけの設定になる */
+    }
+  }
+
+  /** 最初の操作で音の準備をする（ブラウザの自動再生の決まりのため） */
+  unlock() {
+    const Ctx = window.AudioContext ?? window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!this.ctx) {
+      try {
+        this.ctx = new Ctx();
+      } catch {
+        return;
+      }
+      const master = this.ctx.createGain();
+      master.connect(this.ctx.destination);
+      this.buses.master = master;
+      for (const id of BUS_IDS) {
+        const gain = this.ctx.createGain();
+        gain.connect(master);
+        this.buses[id] = gain;
+      }
+      this.applyVolumes();
+      // よく使う短い音は先に読んでおく（初回の遅れを減らす）
+      // ループ音は鳴らすときに読む（スマホのメモリを使いすぎないように）
+      for (const sound of Object.values(SOUNDS)) if (!sound.loop || sound.fromStart) for (const file of sound.files) this.load(file);
+    }
+    if (this.ctx.state !== 'running') {
+      this.ctx.resume().catch(() => {});
+      // 古い iOS Safari は、操作の中で何か1つ鳴らさないと音が出ないことがある（無音を一瞬だけ鳴らす）
+      try {
+        const silent = this.ctx.createBufferSource();
+        silent.buffer = this.ctx.createBuffer(1, 1, 22050);
+        silent.connect(this.ctx.destination);
+        silent.start(0);
+      } catch {
+        /* 鳴らせなくても続ける */
+      }
+    }
+  }
+
+  applyVolumes() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const s = this.settings;
+    this.buses.master.gain.setTargetAtTime(s.muted ? 0 : s.master, now, 0.03);
+    for (const id of BUS_IDS) this.buses[id].gain.setTargetAtTime(s[id] ?? DEFAULTS[id], now, 0.03);
+  }
+
+  setVolume(bus, value) {
+    this.settings[bus] = Math.max(0, Math.min(1, value));
+    this.applyVolumes();
+    this.saveSettings();
+  }
+
+  setMuted(muted) {
+    this.settings.muted = Boolean(muted);
+    this.applyVolumes();
+    this.saveSettings();
+  }
+
+  toggleMute() {
+    this.setMuted(!this.settings.muted);
+    return this.settings.muted;
+  }
+
+  load(file) {
+    if (this.buffers.has(file)) return this.buffers.get(file);
+    const promise = fetch(`${this.basePath}${file}${file.includes('.') ? '' : '.mp3'}`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`${file}: ${response.status}`);
+        return response.arrayBuffer();
+      })
+      .then((data) => new Promise((resolve, reject) => this.ctx.decodeAudioData(data, resolve, reject)))
+      .then((buffer) => {
+        this.buffers.set(file, buffer);
+        return buffer;
+      })
+      .catch((error) => {
+        console.warn('効果音を読み込めませんでした', error);
+        this.buffers.set(file, null);
+        return null;
+      });
+    this.buffers.set(file, promise);
+    return promise;
+  }
+
+  /** 読み込み済みならその場で返す（まだなら null） */
+  ready(file) {
+    const buffer = this.buffers.get(file);
+    return buffer instanceof AudioBuffer ? buffer : null;
+  }
+
+  /**
+   * 音を1回鳴らす
+   * @param {string} name SOUNDS の名前
+   * @param {{ volume?: number, rate?: number, at?: {x:number,z:number} }} options at を渡すとプレイヤーからの距離で小さくなる
+   */
+  play(name, options = {}) {
+    const sound = SOUNDS[name];
+    if (!sound || !this.ctx || this.ctx.state !== 'running' || this.settings.muted) return;
+    const now = this.ctx.currentTime;
+    const gap = sound.minGap ?? 0.03;
+    if (now - (this.lastPlayed.get(name) ?? -Infinity) < gap) return;
+    // 声は1つずつ（force のときは前の声が鳴っていても鳴らす）
+    if (sound.bus === 'voice' && !options.force && now < (this.voiceUntil ?? 0)) return;
+    let volume = sound.volume * (options.volume ?? 1);
+    if (options.at) {
+      volume *= this.falloff(options.at, options.range ?? 26);
+      if (volume < 0.02) return;
+    }
+    const file = sound.files[Math.floor(Math.random() * sound.files.length)];
+    const buffer = this.ready(file);
+    if (!buffer) {
+      this.load(file);
+      return;
+    }
+    this.lastPlayed.set(name, now);
+    if (sound.bus === 'voice') this.voiceUntil = now + Math.max(VOICE_GAP, buffer.duration * 0.8);
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    const spread = sound.pitch ?? 0;
+    source.playbackRate.value = (options.rate ?? 1) * (1 + (Math.random() * 2 - 1) * spread);
+    const gain = this.ctx.createGain();
+    gain.gain.value = volume * (1 - Math.random() * 0.12);
+    source.connect(gain);
+    const panner = options.at ? this.makePanner(this.panOf(options.at)) : null;
+    if (panner) gain.connect(panner).connect(this.buses[sound.bus]);
+    else gain.connect(this.buses[sound.bus]);
+    source.start();
+  }
+
+  /** 左右の振り分け（-1 = 左、1 = 右）。StereoPanner がない古いブラウザでは使わない */
+  makePanner(pan) {
+    if (!this.ctx.createStereoPanner) return null;
+    const panner = this.ctx.createStereoPanner();
+    panner.pan.value = Math.max(-1, Math.min(1, pan));
+    return panner;
+  }
+
+  /** 音の出どころが画面のどちら側か（-1〜1）。すぐ近くの音はほぼ真ん中 */
+  panOf(at) {
+    const dx = at.x - this.listener.x;
+    const dz = at.z - this.listener.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance < 0.5) return 0;
+    const side = (dx * this.listener.rightX + dz * this.listener.rightZ) / distance;
+    return side * Math.min(1, distance / 6) * 0.8;
+  }
+
+  /** プレイヤーからの距離による音の小ささ（近いほど1） */
+  falloff(at, range) {
+    const distance = Math.hypot(at.x - this.listener.x, at.z - this.listener.z);
+    const t = Math.max(0, 1 - distance / range);
+    return t * t;
+  }
+
+  /**
+   * ループ音の大きさを目標値へなめらかに寄せる（0 で止まる）
+   * @param {number} pan 左右の振り分け（-1〜1）
+   */
+  setLoop(name, level, rate = 1, pan = 0) {
+    const sound = SOUNDS[name];
+    if (!sound || !this.ctx || this.ctx.state !== 'running') return;
+    let loop = this.loops.get(name);
+    if (!loop && level > 0.01) {
+      const buffer = this.ready(sound.files[0]);
+      if (!buffer) {
+        this.load(sound.files[0]);
+        return;
+      }
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const pad = sound.loopPad ?? 0;
+      if (pad > 0 && buffer.duration > pad * 4) {
+        source.loopStart = pad;
+        source.loopEnd = buffer.duration - pad;
+      }
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      const panner = this.makePanner(pan);
+      source.connect(gain);
+      if (panner) gain.connect(panner).connect(this.buses[sound.bus]);
+      else gain.connect(this.buses[sound.bus]);
+      // 毎回ちがう場所から鳴らし始めて、同じ始まり方にならないようにする
+      const start = sound.fromStart ? pad : pad + Math.random() * Math.max(0.01, buffer.duration - pad * 2);
+      source.start(0, start);
+      loop = { source, gain, panner, level: 0 };
+      this.loops.set(name, loop);
+    }
+    if (!loop) return;
+    const now = this.ctx.currentTime;
+    loop.gain.gain.setTargetAtTime(Math.max(0, level) * sound.volume, now, sound.fade ?? 0.25);
+    loop.source.playbackRate.setTargetAtTime(rate, now, 0.3);
+    loop.panner?.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, 0.3);
+    loop.level = level;
+    if (level <= 0.01) {
+      // 十分小さくなったら止める
+      if (!loop.stopTimer) {
+        loop.stopTimer = setTimeout(() => {
+          loop.stopTimer = null;
+          if (this.loops.get(name) === loop && loop.level <= 0.01) {
+            try {
+              loop.source.stop();
+            } catch {
+              /* すでに止まっている */
+            }
+            loop.source.disconnect();
+            this.loops.delete(name);
+          }
+        }, 1500);
+      }
+    } else if (loop.stopTimer) {
+      clearTimeout(loop.stopTimer);
+      loop.stopTimer = null;
+    }
+  }
+}

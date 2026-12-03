@@ -1,0 +1,598 @@
+/**
+ * models.js
+ * 固有モデル（仕様5-3）: プレイヤー・設備・Hub・シャトル・鉱床・木・岩・草。
+ * すべてオリジナルのローポリ形状。modelKit.js の部品を組み合わせ、頂点カラーで塗る。
+ *
+ * デザイン方針（仕様6-3）
+ * - 設備: 無骨・重厚・機能的。生成りの外装パネル＋ガンメタルの骨組み＋黄色の警告帯。
+ *         遠目には形（シルエット）と色で種類が分かり、近づくと配管・手すり・換気口・ランプが見える。
+ * - キャラクター: 主人公は hero/ のアニメ調モデル（buildPlayerModel = buildHeroModel）。
+ *
+ * モデルの規格（仮。仕様27で未確定）
+ * - ルートは占有範囲の中心・地面の高さ。回転0のとき正面は南（-Z）。1ブロック = 1.0。
+ * - 戻り値は { root, animate(deltaSeconds, state) }。animate は描画だけの動き。
+ */
+import { ModelKit, paint } from './modelKit.js';
+import { buildBiomassBurnerModel } from './powerModels.js';
+
+const { TransformNode, MeshBuilder, Color3, StandardMaterial } = BABYLON;
+
+/** 共通パレット（仮） */
+export const PALETTE = {
+  panel: '#ddd7c9', // 外装パネル（生成り）
+  panelShade: '#b8b2a4',
+  frame: '#3a3f47', // 骨組み（ガンメタル）
+  frameLight: '#59616b',
+  steel: '#7f878f',
+  rubber: '#24262b',
+  yellow: '#f2b233',
+  orange: '#e3622c',
+  concrete: '#a49e92',
+  concreteDark: '#857f74',
+  copperPipe: '#b9733f',
+  glowTeal: '#63e3d1',
+  glowOrange: '#ff8a2e',
+  lampRed: '#ff4a3a',
+  suit: '#f07a32',
+  suitDark: '#b8521f',
+  helmet: '#f4f0e6',
+  visor: '#2a3440',
+  leafA: '#5d8650',
+  leafB: '#4d7444',
+  leafC: '#7a9152',
+  pine: '#3f6a4c',
+  pineDark: '#30543f',
+  trunk: '#6d4a33',
+  rock: '#8b877f',
+  rockDark: '#6a665f',
+  moss: '#7a9a4a',
+  oreRock: '#4d4842',
+  ore: '#b8683f',
+  oreBright: '#e0a06a',
+};
+
+/** 発光マテリアル（共有） */
+const glowCache = new WeakMap();
+function glowMaterial(scene, hex) {
+  if (!glowCache.has(scene)) glowCache.set(scene, new Map());
+  const cache = glowCache.get(scene);
+  if (cache.has(hex)) return cache.get(hex);
+  const material = new StandardMaterial(`glow_${hex}`, scene);
+  const color = Color3.FromHexString(hex);
+  material.diffuseColor = color.scale(0.3);
+  material.emissiveColor = color;
+  material.specularColor = Color3.Black();
+  material.disableLighting = true;
+  cache.set(hex, material);
+  return material;
+}
+
+/** 明るさを後から変えられる発光部品（ランプ・炉口） */
+function dynamicGlow(scene, name, hex) {
+  const material = new StandardMaterial(name, scene);
+  material.diffuseColor = Color3.Black();
+  material.specularColor = Color3.Black();
+  material.emissiveColor = Color3.FromHexString(hex);
+  material.disableLighting = true;
+  return material;
+}
+
+function glowBox(scene, material, width, height, depth, x, y, z, parent) {
+  const mesh = MeshBuilder.CreateBox('glow', { width, height, depth }, scene);
+  mesh.material = material;
+  mesh.position.set(x, y + height / 2, z);
+  mesh.parent = parent;
+  return mesh;
+}
+
+/** 設備共通の土台: 45°に面取りした2段のコンクリート床＋四隅の区画マーク */
+function foundation(kit, width, depth) {
+  kit.chamferBox(PALETTE.concreteDark, width, 0.08, depth, 0.22, 0, 0, 0);
+  kit.chamferBox(PALETTE.concrete, width - 0.12, 0.06, depth - 0.12, 0.18, 0, 0.08, 0);
+  // 四隅のL字の区画線（床の塗装）
+  const mark = '#d9a536';
+  const insetX = width / 2 - 0.2;
+  const insetZ = depth / 2 - 0.2;
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    kit.box(mark, 0.28, 0.012, 0.05, sx * (insetX - 0.1), 0.14, sz * insetZ);
+    kit.box(mark, 0.05, 0.012, 0.28, sx * insetX, 0.14, sz * (insetZ - 0.1));
+  }
+}
+
+/**
+ * 発光する細いアクセントライン（Death Stranding の「線」のモチーフ。控えめに使う）
+ * axis 方向に length の線を置く。y は線の中心の高さ
+ */
+const ACCENT = '#7fd6ff';
+function accentLine(scene, parent, length, x, y, z, axis = 'x', hex = ACCENT, thickness = 0.035) {
+  const width = axis === 'x' ? length : thickness;
+  const depth = axis === 'z' ? length : thickness;
+  const height = axis === 'y' ? length : thickness;
+  const mesh = MeshBuilder.CreateBox('accent', { width, height, depth }, scene);
+  mesh.material = glowMaterial(scene, hex);
+  mesh.position.set(x, y, z);
+  mesh.parent = parent;
+  mesh.metadata = { noShadow: true };
+  return mesh;
+}
+
+/* ================================================================== */
+/* プレイヤーキャラクター                                               */
+/* ================================================================== */
+/*
+ * 主人公は hero/ にまとめた（2026-11-28 作り直し）。skills/anime-character の造形手順
+ * （パラメトリックな頭部・毛束の髪・断面ロフトの体と衣装・アニメ塗りと輪郭線）と、
+ * skills/anime-3d-motion の動き（キーポーズ・接地/沈み/通過/伸び上がり・溜めと打ち込み・ばねの揺れ物）。
+ */
+export { buildHeroModel as buildPlayerModel } from './hero/heroGlb.js';
+
+/* ================================================================== */
+/* 採掘機 Mk.1（2×2）                                                   */
+/* ================================================================== */
+export function buildMinerModel(scene) {
+  const root = new TransformNode('miner_root', scene);
+  const kit = new ModelKit(scene, 'miner');
+  foundation(kit, 1.96, 1.96);
+
+  // 鉱床をまたぐ4本脚の架台
+  for (const [x, z] of [[-0.72, -0.72], [0.72, -0.72], [-0.72, 0.72], [0.72, 0.72]]) {
+    kit.box(PALETTE.frame, 0.2, 1.25, 0.2, x, 0.14, z);
+    kit.box(PALETTE.frameLight, 0.3, 0.1, 0.3, x, 0.14, z); // 脚の足元
+  }
+  kit.box(PALETTE.frame, 1.6, 0.12, 0.14, 0, 0.75, -0.72); // 補強の梁
+  kit.box(PALETTE.frame, 1.6, 0.12, 0.14, 0, 0.75, 0.72);
+  // 上部の作業床
+  kit.box(PALETTE.frame, 1.78, 0.12, 1.78, 0, 1.38, 0);
+  kit.hazardStripe(1.78, 0.08, 0.06, 0, 1.4, -0.9, 'x', 8);
+  kit.railing(PALETTE.yellow, 1.7, 0, 1.5, 0.84, 'x', 4);
+  kit.railing(PALETTE.yellow, 1.6, 0.84, 1.5, 0, 'z', 3);
+  // 駆動部の外装
+  kit.chamferBox(PALETTE.panel, 1.0, 0.75, 1.0, 0.2, -0.15, 1.5, -0.05);
+  kit.chamferBox(PALETTE.panelShade, 1.06, 0.1, 1.06, 0.22, -0.15, 1.5, -0.05);
+  kit.chamferBox(PALETTE.orange, 1.04, 0.12, 1.04, 0.21, -0.15, 2.1, -0.05);
+  kit.vent(PALETTE.frame, 0.6, 0.3, -0.15, 1.65, -0.57, 3);
+  kit.cylinder(PALETTE.frameLight, 0.35, 0.55, 0.45, -0.15, 2.22, -0.05, { tessellation: 8 }); // モーター
+  kit.cylinder(PALETTE.panel, 0.08, 0.6, 0.6, -0.15, 2.57, -0.05, { tessellation: 8 });
+  // 排気筒
+  kit.cylinder(PALETTE.frame, 0.7, 0.16, 0.14, 0.55, 1.5, 0.45, { tessellation: 6 });
+  kit.cylinder(PALETTE.rubber, 0.08, 0.2, 0.2, 0.55, 2.2, 0.45, { tessellation: 6 });
+  // 鉱石を運ぶ配管と正面の排出口
+  kit.pipe(PALETTE.steel, 0.9, 0.16, 0.45, 1.05, -0.4, 'z');
+  kit.box(PALETTE.panel, 0.6, 0.45, 0.42, 0.45, 0.14, -0.95);
+  kit.hazardStripe(0.6, 0.08, 0.44, 0.45, 0.59, -0.95, 'x', 4);
+  kit.box(PALETTE.rubber, 0.4, 0.2, 0.05, 0.45, 0.22, -1.17);
+  kit.build(root);
+
+  // ドリル（回転）
+  const drill = new TransformNode('miner_drill', scene);
+  drill.parent = root;
+  drill.position.set(-0.15, 0, -0.05);
+  const drillKit = new ModelKit(scene, 'miner_drill_mesh');
+  drillKit.cylinder(PALETTE.steel, 1.0, 0.18, 0.18, 0, 0.45, 0, { tessellation: 6 });
+  drillKit.cylinder(PALETTE.yellow, 0.5, 0.06, 0.5, 0, 0.05, 0, { tessellation: 6 });
+  drillKit.box(PALETTE.rubber, 0.62, 0.08, 0.1, 0, 0.35, 0);
+  drillKit.box(PALETTE.rubber, 0.1, 0.08, 0.62, 0, 0.25, 0);
+  drillKit.build(drill);
+
+  accentLine(scene, root, 0.6, -0.15, 1.95, -0.565, 'x');
+  accentLine(scene, root, 0.35, 0.36, 1.78, -0.55, 'y');
+  // 回転灯
+  const lamp = dynamicGlow(scene, 'miner_lamp', PALETTE.glowOrange);
+  glowBox(scene, lamp, 0.14, 0.14, 0.14, 0.55, 1.5 + 0.0, -0.3, root).position.y = 1.72;
+
+  let time = 0;
+  return {
+    root,
+    animate(deltaSeconds, state) {
+      time += deltaSeconds;
+      if (state.running) {
+        drill.rotation.y += deltaSeconds * 9;
+        drill.position.y = Math.sin(time * 14) * 0.02;
+        lamp.emissiveColor.set(1, 0.55 + Math.sin(time * 8) * 0.3, 0.15);
+      } else {
+        lamp.emissiveColor.set(0.25, 0.12, 0.05);
+      }
+    },
+  };
+}
+
+/* ================================================================== */
+/* 製錬炉（2×2）                                                        */
+/* ================================================================== */
+export function buildSmelterModel(scene) {
+  const root = new TransformNode('smelter_root', scene);
+  const kit = new ModelKit(scene, 'smelter');
+  foundation(kit, 1.96, 1.96);
+
+  // 炉の下部（耐火の八角胴）
+  kit.cylinder(PALETTE.frame, 0.9, 1.5, 1.45, 0, 0.14, 0.05, { tessellation: 8 });
+  kit.cylinder(PALETTE.frameLight, 0.1, 1.56, 1.56, 0, 1.0, 0.05, { tessellation: 8 });
+  // 上部の外装
+  kit.cylinder(PALETTE.panel, 0.55, 1.3, 1.0, 0, 1.1, 0.05, { tessellation: 8 });
+  kit.cylinder(PALETTE.orange, 0.1, 1.04, 1.04, 0, 1.6, 0.05, { tessellation: 8 });
+  // 投入ホッパー（逆円錐）
+  kit.cylinder(PALETTE.steel, 0.4, 0.3, 0.8, 0, 1.7, 0.05, { tessellation: 6 });
+  kit.cylinder(PALETTE.frame, 0.06, 0.84, 0.84, 0, 2.1, 0.05, { tessellation: 6 });
+  // 煙突
+  kit.cylinder(PALETTE.panelShade, 1.6, 0.36, 0.32, 0.6, 0.9, 0.55, { tessellation: 8 });
+  kit.cylinder(PALETTE.rubber, 0.12, 0.4, 0.4, 0.6, 2.5, 0.55, { tessellation: 8 });
+  kit.cylinder(PALETTE.orange, 0.08, 0.38, 0.38, 0.6, 1.8, 0.55, { tessellation: 8 });
+  kit.cylinder(PALETTE.orange, 0.08, 0.38, 0.38, 0.6, 2.15, 0.55, { tessellation: 8 });
+  // 炉口の枠（正面）
+  kit.box(PALETTE.frame, 0.8, 0.7, 0.2, 0, 0.14, -0.7);
+  kit.hazardStripe(0.8, 0.1, 0.22, 0, 0.84, -0.7, 'x', 5);
+  // 側面の配管（エルボつき）
+  kit.pipe(PALETTE.copperPipe, 0.9, 0.14, -0.85, 0.55, 0.1, 'z');
+  kit.cylinder(PALETTE.copperPipe, 0.8, 0.14, 0.14, -0.85, 0.55, 0.55, { tessellation: 6 });
+  kit.pipe(PALETTE.copperPipe, 0.35, 0.14, -0.7, 1.35, 0.55, 'x');
+  kit.box(PALETTE.frameLight, 0.2, 0.2, 0.2, -0.85, 0.45, -0.35);
+  // 制御盤
+  kit.box(PALETTE.panel, 0.38, 0.6, 0.28, 0.72, 0.14, -0.55);
+  kit.box(PALETTE.frame, 0.3, 0.2, 0.03, 0.72, 0.48, -0.7);
+  kit.build(root);
+
+  accentLine(scene, root, 0.5, -0.49, 1.35, -0.45, 'y', ACCENT, 0.03).rotation.y = Math.PI / 4;
+  accentLine(scene, root, 0.5, 0.49, 1.35, -0.45, 'y', ACCENT, 0.03).rotation.y = Math.PI / 4;
+  // 炉口の火（明るさが変わる）
+  const fire = dynamicGlow(scene, 'smelter_fire', '#3a1408');
+  glowBox(scene, fire, 0.55, 0.42, 0.05, 0, 0.22, -0.81, root);
+  glowBox(scene, glowMaterial(scene, PALETTE.glowTeal), 0.24, 0.12, 0.02, 0.72, 0.52, -0.715, root);
+
+  // 煙（小さな多面体を上昇させる、ローポリの煙）
+  const smokeMaterial = new StandardMaterial('smoke_mat', scene);
+  smokeMaterial.diffuseColor = Color3.FromHexString('#d6d3cc');
+  smokeMaterial.specularColor = Color3.Black();
+  smokeMaterial.emissiveColor = new Color3(0.35, 0.35, 0.35);
+  const puffs = [];
+  for (let i = 0; i < 5; i += 1) {
+    const puff = MeshBuilder.CreateIcoSphere('smoke', { radius: 0.18, subdivisions: 1, flat: true }, scene);
+    puff.material = smokeMaterial;
+    puff.parent = root;
+    puff.isPickable = false;
+    puff.metadata = { noShadow: true };
+    puffs.push({ mesh: puff, age: i / 5 });
+  }
+
+  let flicker = 0;
+  return {
+    root,
+    animate(deltaSeconds, state) {
+      flicker += deltaSeconds * 10;
+      const target = state.running ? 0.85 + Math.sin(flicker) * 0.12 : 0.12;
+      const current = fire.emissiveColor.r + (target - fire.emissiveColor.r) * Math.min(1, deltaSeconds * 5);
+      fire.emissiveColor.set(current, current * 0.42, current * 0.1);
+
+      for (const puff of puffs) {
+        puff.age += deltaSeconds * 0.45;
+        if (puff.age >= 1) puff.age -= 1;
+        const visible = state.running;
+        puff.mesh.isVisible = visible;
+        if (!visible) continue;
+        const t = puff.age;
+        puff.mesh.position.set(0.6 + Math.sin(t * 6 + flicker * 0.05) * 0.1, 2.65 + t * 1.6, 0.55 + t * 0.3);
+        puff.mesh.scaling.setAll(0.6 + t * 1.4 * (1 - t * 0.6));
+        puff.mesh.rotation.y = t * 3;
+      }
+    },
+  };
+}
+
+/* ================================================================== */
+/* 製作機（2×3）                                                        */
+/* ================================================================== */
+export function buildConstructorModel(scene) {
+  const root = new TransformNode('constructor_root', scene);
+  const kit = new ModelKit(scene, 'constructor');
+  foundation(kit, 1.96, 2.96);
+
+  // 作業台の本体
+  kit.chamferBox(PALETTE.frame, 1.7, 0.5, 2.7, 0.25, 0, 0.14, 0);
+  kit.chamferBox(PALETTE.panel, 1.78, 0.22, 2.5, 0.3, 0, 0.3, 0);
+  kit.vent(PALETTE.frameLight, 0.9, 0.2, -0.2, 0.18, -1.36, 2);
+  // ローラーの並んだ搬送面
+  kit.box(PALETTE.rubber, 1.1, 0.06, 2.6, 0, 0.64, 0);
+  for (let i = 0; i < 9; i += 1) {
+    kit.pipe(PALETTE.steel, 1.0, 0.07, 0, 0.7, -1.15 + i * 0.29, 'x', { tessellation: 5 });
+  }
+  // 側面の手すりとケーブル管
+  kit.railing(PALETTE.yellow, 2.5, -0.82, 0.64, 0, 'z', 4);
+  kit.pipe(PALETTE.orange, 2.4, 0.1, 0.82, 0.55, 0, 'z');
+  // 正面の警告帯
+  kit.hazardStripe(1.7, 0.12, 0.08, 0, 0.14, -1.37, 'x', 8);
+  // 後方の制御キャビン
+  kit.chamferBox(PALETTE.panel, 1.2, 0.9, 0.6, 0.15, 0.15, 0.64, 1.1);
+  kit.chamferBox(PALETTE.orange, 1.24, 0.1, 0.64, 0.16, 0.15, 1.54, 1.1);
+  kit.box(PALETTE.frame, 0.4, 0.25, 0.4, -0.15, 1.64, 1.1);
+  kit.cylinder(PALETTE.frame, 0.5, 0.05, 0.05, 0.5, 1.64, 1.25, { tessellation: 4 });
+  kit.build(root);
+  glowBox(scene, glowMaterial(scene, PALETTE.glowTeal), 0.7, 0.3, 0.03, 0.15, 1.05, 0.79, root);
+  accentLine(scene, root, 2.3, -0.9, 0.42, -0.05, 'z');
+  accentLine(scene, root, 2.3, 0.9, 0.42, -0.05, 'z');
+
+  // 門型のプレス（往復する）
+  const gantry = new TransformNode('constructor_gantry', scene);
+  gantry.parent = root;
+  const gantryKit = new ModelKit(scene, 'constructor_gantry_mesh');
+  gantryKit.box(PALETTE.yellow, 0.16, 1.15, 0.3, -0.78, 0.64, 0);
+  gantryKit.box(PALETTE.yellow, 0.16, 1.15, 0.3, 0.78, 0.64, 0);
+  gantryKit.box(PALETTE.yellow, 1.72, 0.24, 0.36, 0, 1.75, 0);
+  gantryKit.hazardStripe(1.72, 0.06, 0.37, 0, 1.73, 0, 'x', 8);
+  gantryKit.box(PALETTE.frame, 0.5, 0.25, 0.4, 0, 1.55, 0);
+  gantryKit.build(gantry);
+  const press = new TransformNode('constructor_press', scene);
+  press.parent = gantry;
+  const pressKit = new ModelKit(scene, 'constructor_press_mesh');
+  pressKit.cylinder(PALETTE.steel, 0.5, 0.1, 0.1, 0, 1.05, 0, { tessellation: 6 });
+  pressKit.box(PALETTE.frame, 0.42, 0.18, 0.32, 0, 0.88, 0);
+  pressKit.build(press);
+
+  let phase = 0;
+  return {
+    root,
+    animate(deltaSeconds, state) {
+      if (!state.running) return;
+      phase += deltaSeconds * 1.8;
+      gantry.position.z = Math.sin(phase) * 0.85;
+      press.position.y = -Math.max(0, Math.sin(phase * 5)) * 0.16;
+    },
+  };
+}
+
+/* ================================================================== */
+/* Hub（5×5）とシャトル                                                 */
+/* ================================================================== */
+export function buildShuttleModel(scene) {
+  const root = new TransformNode('shuttle_root', scene);
+  const kit = new ModelKit(scene, 'shuttle');
+  kit.cylinder(PALETTE.helmet, 1.0, 0.56, 0.6, 0, 0.15, 0, { tessellation: 8 });
+  kit.cylinder(PALETTE.panelShade, 0.12, 0.62, 0.62, 0, 0.45, 0, { tessellation: 8 });
+  kit.cylinder(PALETTE.orange, 0.55, 0.56, 0.05, 0, 1.15, 0, { tessellation: 8 });
+  kit.box(PALETTE.visor, 0.2, 0.14, 0.06, 0, 0.85, -0.28);
+  for (let i = 0; i < 4; i += 1) {
+    const angle = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    kit.box(PALETTE.frame, 0.06, 0.5, 0.3, Math.cos(angle) * 0.33, 0.0, Math.sin(angle) * 0.33, { ry: -angle });
+  }
+  kit.cylinder(PALETTE.rubber, 0.18, 0.34, 0.44, 0, -0.03, 0, { tessellation: 8 });
+  kit.build(root);
+
+  const flame = MeshBuilder.CreateCylinder('shuttle_flame', { height: 0.9, diameterTop: 0.38, diameterBottom: 0, tessellation: 6 }, scene);
+  flame.convertToFlatShadedMesh();
+  flame.material = glowMaterial(scene, '#ffb040');
+  flame.position.y = -0.5;
+  flame.parent = root;
+  flame.isVisible = false;
+  flame.metadata = { noShadow: true };
+  return { root, flameMesh: flame };
+}
+
+export function buildHubModel(scene) {
+  const root = new TransformNode('hub_root', scene);
+  const kit = new ModelKit(scene, 'hub');
+
+  // 基礎スラブ（2段）と縁の警告帯
+  kit.box(PALETTE.concreteDark, 4.96, 0.2, 4.96, 0, 0, 0);
+  kit.box(PALETTE.concrete, 4.8, 0.12, 4.8, 0, 0.2, 0);
+  kit.hazardStripe(4.8, 0.03, 0.14, 0, 0.32, -2.33, 'x', 16);
+  kit.hazardStripe(4.8, 0.03, 0.14, 0, 0.32, 2.33, 'x', 16);
+  kit.hazardStripe(4.5, 0.03, 0.14, -2.33, 0.32, 0, 'z', 15);
+  kit.hazardStripe(4.5, 0.03, 0.14, 2.33, 0.32, 0, 'z', 15);
+  // 正面の階段
+  kit.box(PALETTE.concrete, 1.2, 0.11, 0.25, 0.4, 0, -2.6);
+
+  // 本棟（後方）: 2段の外装ブロック
+  kit.box(PALETTE.frame, 3.9, 0.25, 1.7, 0.1, 0.32, 1.35);
+  kit.chamferBox(PALETTE.panel, 3.7, 1.3, 1.5, 0.3, 0.1, 0.57, 1.4);
+  kit.box(PALETTE.frame, 3.72, 0.35, 0.05, 0.1, 1.2, 0.64); // 窓帯の枠
+  kit.chamferBox(PALETTE.panel, 2.2, 0.8, 1.2, 0.25, -0.45, 1.87, 1.5);
+  kit.chamferBox(PALETTE.orange, 2.26, 0.12, 1.26, 0.26, -0.45, 2.67, 1.5);
+  kit.vent(PALETTE.frameLight, 1.0, 0.5, 1.2, 0.7, 0.63, 4);
+  // 屋上設備
+  kit.box(PALETTE.steel, 0.5, 0.3, 0.5, 1.2, 1.87, 1.6);
+  kit.box(PALETTE.steel, 0.5, 0.3, 0.5, 1.2, 1.87, 1.0);
+  kit.cylinder(PALETTE.frame, 1.3, 0.08, 0.06, -1.3, 2.67, 1.8, { tessellation: 4 }); // アンテナ柱
+  kit.box(PALETTE.frame, 0.5, 0.04, 0.04, -1.3, 3.5, 1.8);
+  // レーダー台
+  kit.cylinder(PALETTE.frameLight, 0.25, 0.3, 0.3, 0.3, 2.67, 1.6, { tessellation: 6 });
+
+  // 発射台（左前）: 円形パッドと鉄塔
+  kit.cylinder(PALETTE.rubber, 0.12, 1.7, 1.7, -1.3, 0.32, -0.75, { tessellation: 8 });
+  kit.cylinder(PALETTE.yellow, 0.02, 1.2, 1.2, -1.3, 0.44, -0.75, { tessellation: 8 });
+  kit.cylinder(PALETTE.rubber, 0.03, 1.0, 1.0, -1.3, 0.445, -0.75, { tessellation: 8 });
+  for (let level = 0; level < 4; level += 1) {
+    kit.box(PALETTE.orange, 0.5, 0.06, 0.06, -2.05, 0.6 + level * 0.55, -0.75);
+  }
+  kit.box(PALETTE.frame, 0.1, 2.4, 0.1, -2.25, 0.32, -0.95);
+  kit.box(PALETTE.frame, 0.1, 2.4, 0.1, -2.25, 0.32, -0.55);
+  kit.box(PALETTE.frame, 0.1, 2.4, 0.1, -1.95, 0.32, -0.95);
+  kit.box(PALETTE.frame, 0.1, 2.4, 0.1, -1.95, 0.32, -0.55);
+  kit.box(PALETTE.orange, 0.45, 0.1, 0.55, -2.1, 2.72, -0.75);
+
+  // 発電所（右前）: バイオマス発電機と同じもの（モデルは下で組み込む）と、本棟への送電管
+  kit.pipe(PALETTE.copperPipe, 0.6, 0.1, 1.65, 0.75, -0.05, 'z');
+
+  // 納品端末（正面中央）
+  kit.box(PALETTE.frame, 0.95, 0.16, 0.6, 0.4, 0.32, -1.9);
+  kit.chamferBox(PALETTE.panel, 0.85, 0.95, 0.45, 0.12, 0.4, 0.48, -1.85);
+  kit.chamferBox(PALETTE.orange, 0.88, 0.12, 0.48, 0.13, 0.4, 1.43, -1.85);
+  kit.box(PALETTE.frame, 0.6, 0.08, 0.16, 0.4, 0.82, -2.1); // 投入口
+  kit.hazardStripe(0.85, 0.08, 0.47, 0.4, 0.48, -1.85, 'x', 5);
+  kit.build(root);
+
+  const teal = glowMaterial(scene, PALETTE.glowTeal);
+  glowBox(scene, teal, 3.4, 0.22, 0.03, 0.1, 1.26, 0.62, root); // 本棟の窓帯
+  glowBox(scene, teal, 0.6, 0.3, 0.03, 0.4, 1.0, -2.09, root); // 端末の画面
+  // 基礎の縁と本棟を走る細い光の線
+  accentLine(scene, root, 4.4, 0, 0.36, -2.2, 'x');
+  accentLine(scene, root, 3.2, 0.1, 1.82, 0.64, 'x');
+  accentLine(scene, root, 1.0, -2.2, 0.85, 1.4, 'y');
+  const beacon = dynamicGlow(scene, 'hub_beacon', PALETTE.lampRed);
+  glowBox(scene, beacon, 0.12, 0.12, 0.12, -1.3, 3.97, 1.8, root);
+
+  // 回るレーダー皿
+  const radar = new TransformNode('hub_radar', scene);
+  radar.parent = root;
+  radar.position.set(0.3, 2.92, 1.6);
+  const radarKit = new ModelKit(scene, 'hub_radar_mesh');
+  radarKit.box(PALETTE.panel, 0.9, 0.35, 0.08, 0, 0.05, 0, { rx: -0.35 });
+  radarKit.box(PALETTE.frame, 0.08, 0.3, 0.08, 0, 0, 0.1);
+  radarKit.build(radar);
+
+  // 内蔵発電所 = バイオマス発電機（同じ見た目・同じ火の演出）
+  const burner = buildBiomassBurnerModel(scene);
+  burner.root.parent = root;
+  burner.root.position.set(1.65, 0.32, -0.75);
+  burner.root.scaling.setAll(0.7);
+
+  const shuttle = buildShuttleModel(scene);
+  shuttle.root.parent = root;
+  const pad = { x: -1.3, y: 0.62, z: -0.75 };
+  shuttle.root.position.set(pad.x, pad.y, pad.z);
+
+  let time = 0;
+  return {
+    root,
+    shuttle,
+    /** シャトル演出。progress: 0=発射台、0.5=宇宙、1=帰還。null=待機 */
+    animate(deltaSeconds, state) {
+      time += deltaSeconds;
+      radar.rotation.y += deltaSeconds * 0.8;
+      beacon.emissiveColor.set(Math.sin(time * 3) > 0 ? 1 : 0.25, 0.2, 0.15);
+      burner.animate(deltaSeconds, { generating: state.generating ?? 0 });
+
+      const progress = state.shuttleProgress;
+      if (progress === null) {
+        shuttle.root.position.y = pad.y;
+        shuttle.flameMesh.isVisible = false;
+        return;
+      }
+      const height = progress < 0.5 ? Math.pow(progress * 2, 2) * 45 : Math.pow((1 - progress) * 2, 2) * 45;
+      shuttle.root.position.y = pad.y + height;
+      shuttle.flameMesh.isVisible = height > 0.05;
+      shuttle.flameMesh.scaling.y = 0.7 + Math.random() * 0.6;
+    },
+  };
+}
+
+/* ================================================================== */
+/* 資源鉱床（2×2）                                                      */
+/* ================================================================== */
+/** 鉱石ごとの結晶の色 [暗, 明, 岩盤]（鉄=灰、銅=濃茶、石灰岩=砂色。遠目でも見分けられるよう岩盤の色も変える） */
+const ORE_COLORS = {
+  iron_ore: ['#8f949b', '#c8cdd2', '#62666c'],
+  copper_ore: ['#5c3720', '#86532f', '#3a2c22'],
+  coal: ['#2a2b2e', '#4a4c52'],
+  limestone: ['#cdb27e', '#e8d6a8', '#8a7b60'],
+  sulfur: ['#c9b232', '#f0dc5a'],
+  bauxite: ['#a4533a', '#cf7c5a'],
+};
+
+export function buildOreNodeModel(scene, purity, random, resource = 'iron_ore') {
+  const colors = ORE_COLORS[resource] ?? [PALETTE.ore, PALETTE.oreBright];
+  const ore = colors[0];
+  const oreBright = colors[1];
+  const oreRock = colors[2] ?? PALETTE.oreRock;
+  const root = new TransformNode('ore_root', scene);
+  const kit = new ModelKit(scene, 'ore');
+
+  // 地面に食い込んだ暗い岩盤
+  kit.cylinder(oreRock, 0.05, 1.9, 1.7, 0, 0, 0, { tessellation: 7, shade: 0.85, ry: random() });
+  for (let i = 0; i < 4; i += 1) {
+    const angle = (i / 4) * Math.PI * 2 + random();
+    kit.blob(oreRock, 0.38 + random() * 0.15, Math.cos(angle) * 0.6, 0.12, Math.sin(angle) * 0.6, {
+      sx: 1.2, sy: 0.55, sz: 1.0, ry: random() * 3,
+    });
+  }
+
+  // 鉱石の結晶（純度が高いほど多く、高く、明るい）
+  const crystalCount = { low: 4, normal: 6, high: 9 }[purity] ?? 5;
+  const heightScale = { low: 0.75, normal: 1.0, high: 1.25 }[purity] ?? 1;
+  for (let i = 0; i < crystalCount; i += 1) {
+    const angle = random() * Math.PI * 2;
+    const distance = i === 0 ? 0 : 0.2 + random() * 0.5;
+    const height = (0.45 + random() * 0.45) * heightScale * (i === 0 ? 1.4 : 1);
+    const width = 0.16 + random() * 0.12;
+    const hex = i % 3 === 0 ? oreBright : ore;
+    kit.cylinder(hex, height, width * 1.6, width * 0.4, Math.cos(angle) * distance, 0.04, Math.sin(angle) * distance, {
+      tessellation: 4,
+      rx: (random() - 0.5) * 0.6,
+      rz: (random() - 0.5) * 0.6,
+      ry: random() * 3,
+    });
+  }
+  // 小石
+  for (let i = 0; i < 5; i += 1) {
+    kit.blob(i % 2 ? ore : oreRock, 0.08 + random() * 0.06, (random() - 0.5) * 1.7, 0.05, (random() - 0.5) * 1.7);
+  }
+  kit.build(root, { textured: false });
+  return { root };
+}
+
+/* ================================================================== */
+/* 木・岩・草（インスタンス用の元メッシュ）                                */
+/* ================================================================== */
+export function buildDecorationPrototypes(scene) {
+  const hide = (mesh) => {
+    mesh.isVisible = false;
+    mesh.isPickable = false;
+    return mesh;
+  };
+
+  // 針葉樹（2色）
+  const conifer = (name, leaf, leafDark) => {
+    const kit = new ModelKit(scene, name);
+    kit.cylinder(PALETTE.trunk, 0.6, 0.26, 0.18, 0, 0, 0, { tessellation: 5 });
+    kit.cylinder(leafDark, 0.9, 1.35, 0.25, 0, 0.45, 0, { tessellation: 6 });
+    kit.cylinder(leaf, 0.8, 1.05, 0.15, 0, 1.0, 0, { tessellation: 6, ry: 0.4 });
+    kit.cylinder(leaf, 0.7, 0.7, 0, 0, 1.5, 0, { tessellation: 6, ry: 0.8, shade: 1.08 });
+    return hide(kit.build(undefined, { textured: false }));
+  };
+  // 広葉樹（丸い葉のかたまり）
+  const broadleaf = (name, leaf) => {
+    const kit = new ModelKit(scene, name);
+    kit.cylinder(PALETTE.trunk, 0.9, 0.24, 0.16, 0, 0, 0, { tessellation: 5 });
+    kit.box(PALETTE.trunk, 0.08, 0.35, 0.08, 0.15, 0.6, 0, { rz: -0.6 });
+    kit.blob(leaf, 0.6, 0, 1.25, 0, { sy: 0.85 });
+    kit.blob(leaf, 0.42, 0.42, 1.05, 0.1, { shade: 0.9 });
+    kit.blob(leaf, 0.4, -0.35, 1.1, -0.2, { shade: 1.08 });
+    return hide(kit.build(undefined, { textured: false }));
+  };
+  // 岩（苔つき）
+  const rock = (name) => {
+    const kit = new ModelKit(scene, name);
+    kit.blob(PALETTE.rock, 0.45, 0, 0.15, 0, { sx: 1.1, sy: 0.7, sz: 0.95 });
+    kit.blob(PALETTE.rockDark, 0.28, 0.35, 0.08, 0.15, { sy: 0.7 });
+    kit.blob(PALETTE.moss, 0.3, -0.05, 0.37, 0.05, { sy: 0.25 });
+    return hide(kit.build(undefined, { textured: false }));
+  };
+  // 草むら・花（小さいので大量に置く）
+  const grass = (name, hex) => {
+    const kit = new ModelKit(scene, name);
+    kit.cylinder(hex, 0.28, 0.1, 0, -0.08, 0, 0, { tessellation: 3, rz: 0.3 });
+    kit.cylinder(hex, 0.34, 0.1, 0, 0.04, 0, 0.05, { tessellation: 3, rz: -0.2, shade: 1.1 });
+    kit.cylinder(hex, 0.24, 0.1, 0, 0.1, 0, -0.06, { tessellation: 3, rx: 0.3, shade: 0.9 });
+    return hide(kit.build(undefined, { textured: false }));
+  };
+  const flower = (name, petal) => {
+    const kit = new ModelKit(scene, name);
+    kit.cylinder(PALETTE.leafB, 0.22, 0.03, 0.03, 0, 0, 0, { tessellation: 3 });
+    kit.box(petal, 0.12, 0.06, 0.12, 0, 0.22, 0);
+    return hide(kit.build(undefined, { textured: false }));
+  };
+
+  return {
+    tree: [conifer('tree_pine_a', PALETTE.pine, PALETTE.pineDark), conifer('tree_pine_b', '#4c7550', '#3a5e44'), broadleaf('tree_round_a', PALETTE.leafA), broadleaf('tree_round_b', PALETTE.leafC)],
+    rock: [rock('rock_a')],
+    grass: [grass('grass_a', '#6c8752'), grass('grass_b', '#839a5c')],
+    flower: [flower('flower_white', '#f3efe2'), flower('flower_yellow', '#f2c94c'), flower('flower_pink', '#e98aa0')],
+  };
+}
+
+/** モデル名 → 生成関数（buildings.json の model から参照） */
+export const BUILDING_MODEL_FACTORIES = {
+  miner: buildMinerModel,
+  smelter: buildSmelterModel,
+  constructor: buildConstructorModel,
+  hub: buildHubModel,
+};
+
+export { paint };

@@ -1,0 +1,674 @@
+/**
+ * gamepad.js
+ * Xbox 系（XInput）コントローラーの操作（2026-12-02 ユーザー指示: iOS / Android / Windows / Mac で Xbox コントローラーが動けば良い）。
+ * Gamepad API の「standard」配置を基準に読み、ゲームの行動（InputManager のアクション）に変換する。
+ * - standard 以外（Mac / Linux の Firefox などで出る生の XInput 配置）は、よくある並びに読み替える
+ * - Safari（iOS / Mac）は Xbox コントローラーを standard 配置で返す。どのブラウザもボタンを一度押すまで見えない
+ *
+ * 割り当て（場面ごと）:
+ *   探索   左スティック 移動 / 右スティック カメラ / A ジャンプ / B スライド / X 調べる・乗る / Y 建築
+ *          RT 使う（選択中の道具・武器）/ LT・左スティック押し込み ダッシュ / LB・RB ホットバー
+ *          十字 ←→ カメラ90°回転・↑↓ ズーム / ビュー 持ち物 / メニュー オプション
+ *          右スティック押し込み ターゲット（調べる対象・↓）の切り替え
+ *          （探索のボタンはオプション画面で変えられる。2026-12-03 ユーザー指示。gameSettings.js の PAD_ACTIONS）
+ *   建築   画面中央の照準に置く。左スティック 視点移動 / 右スティック 回転 / A 設置（押したまま動かすとなぞって敷く）
+ *          B 取消・終了 / X 回す / Y 撤去モード / LB・RB 分類 / 十字 ←→ 設備・↑↓ 高さ / LT・RT ズーム / 左押し込み 上下の方式
+ *   運転   RT アクセル / LT ブレーキ（止まると後退）/ 左スティック ハンドル / A 強ブレーキ / X・B 降りる
+ *   採掘   A・X・RT 叩く / B やめる
+ *   作業台 X・RT 長押しで押している間だけ製作・短押しで連続製作の切り替え（A でも切り替え）
+ *   画面   十字・左スティック 選ぶ / A 決定 / B 閉じる / LB・RB タブ / 右スティック スクロール
+ */
+
+/** standard 配置のボタン番号 */
+export const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const BUTTON_COUNT = 16;
+const STICK_DEADZONE = 0.2; // 仮値: スティックの遊び
+const TRIGGER_ON = 0.35; // 仮値: トリガーを「押した」とみなす深さ
+const NAV_DELAY = 0.38; // 仮値: 画面の選択を押しっぱなしで連続して動かすまでの秒数
+const NAV_REPEAT = 0.11;
+const CAMERA_YAW_SPEED = 2.6; // 仮値: ラジアン/秒
+const CAMERA_PITCH_SPEED = 75; // 仮値: 度/秒
+/** ボタン名 → standard 配置の番号の逆引き */
+const PAD_NAME_OF = Object.fromEntries(Object.entries(PAD).map(([name, index]) => [index, name]));
+const FOCUSABLE = 'button, [role="tab"], a[href], input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/** スティックの遊びを除いて 0〜1 に伸ばす（円形の遊び） */
+function deadzone(x, y) {
+  const length = Math.hypot(x, y);
+  if (length < STICK_DEADZONE) return { x: 0, y: 0 };
+  const scale = Math.min(1, (length - STICK_DEADZONE) / (1 - STICK_DEADZONE)) / length;
+  return { x: x * scale, y: y * scale };
+}
+
+/**
+ * 1台のコントローラーを standard 配置に正規化する。
+ * @returns {{ buttons:number[], lx:number, ly:number, rx:number, ry:number }}
+ */
+export function readPad(pad) {
+  const value = (button) => (typeof button === 'object' ? (button.pressed ? Math.max(button.value, 1) : button.value) : button) || 0;
+  const buttons = new Array(BUTTON_COUNT).fill(0);
+  const axes = pad.axes ?? [];
+  if (pad.mapping === 'standard' || pad.buttons.length >= 17 && axes.length === 4) {
+    for (let i = 0; i < BUTTON_COUNT; i++) buttons[i] = pad.buttons[i] ? value(pad.buttons[i]) : 0;
+    return { buttons, lx: axes[0] ?? 0, ly: axes[1] ?? 0, rx: axes[2] ?? 0, ry: axes[3] ?? 0 };
+  }
+  // 生の XInput 配置（Firefox の Mac / Linux など）: 軸 0,1 左 / 2 LT / 3,4 右 / 5 RT / 6,7 十字
+  const raw = pad.buttons.map(value);
+  const order = [PAD.A, PAD.B, PAD.X, PAD.Y, PAD.LB, PAD.RB, PAD.VIEW, PAD.MENU, -1, PAD.L3, PAD.R3];
+  order.forEach((target, index) => { if (target >= 0) buttons[target] = raw[index] ?? 0; });
+  const trigger = (axis) => (axis === undefined ? 0 : Math.max(0, (axis + 1) / 2));
+  buttons[PAD.LT] = axes.length >= 6 ? trigger(axes[2]) : raw[6] ?? 0;
+  buttons[PAD.RT] = axes.length >= 6 ? trigger(axes[5]) : raw[7] ?? 0;
+  if (axes.length >= 8) {
+    buttons[PAD.LEFT] = axes[6] < -0.5 ? 1 : 0;
+    buttons[PAD.RIGHT] = axes[6] > 0.5 ? 1 : 0;
+    buttons[PAD.UP] = axes[7] < -0.5 ? 1 : 0;
+    buttons[PAD.DOWN] = axes[7] > 0.5 ? 1 : 0;
+  } else {
+    for (const [index, target] of [[11, PAD.UP], [12, PAD.DOWN], [13, PAD.LEFT], [14, PAD.RIGHT]]) buttons[target] = Math.max(buttons[target], raw[index] ?? 0);
+  }
+  const sixAxis = axes.length >= 6;
+  return { buttons, lx: axes[0] ?? 0, ly: axes[1] ?? 0, rx: axes[sixAxis ? 3 : 2] ?? 0, ry: axes[sixAxis ? 4 : 3] ?? 0 };
+}
+
+export class GamepadControls {
+  constructor(game, root) {
+    this.game = game;
+    this.input = game.input;
+    this.supported = typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function';
+    this.prev = new Array(BUTTON_COUNT).fill(false);
+    this.state = null;
+    this.activeIndex = null;
+    this.usingPad = false;
+    this.menuFocus = false;
+    this.focused = null;
+    this.focusIndex = 0;
+    this.nav = { dir: null, timer: 0 };
+    this.useDown = false;
+    this.buildPress = null;
+    this.drive = { throttle: 0, steer: 0 };
+    this.reticle = document.createElement('div');
+    this.reticle.className = 'pad-reticle';
+    this.reticle.hidden = true;
+    this.reticle.setAttribute('aria-hidden', 'true');
+    root.append(this.reticle);
+    // 画面で選んでいるボタンを囲む枠（2026-12-03 ユーザー指示）。ボタンは角を切り落としている（clip-path）ので
+    // ボタン自身の outline は見えない。body 直下の別の要素を、選んでいる要素の位置に毎フレーム重ねる
+    this.focusRing = document.createElement('div');
+    this.focusRing.className = 'pad-focus-ring';
+    this.focusRing.hidden = true;
+    this.focusRing.setAttribute('aria-hidden', 'true');
+    for (const corner of ['tl', 'tr', 'bl', 'br']) {
+      const mark = document.createElement('span');
+      mark.className = `pad-focus-ring__corner pad-focus-ring__corner--${corner}`;
+      this.focusRing.append(mark);
+    }
+    document.body.append(this.focusRing);
+    if (!this.supported) return;
+
+    window.addEventListener('gamepadconnected', (event) => {
+      if (this.activeIndex === null) this.activeIndex = event.gamepad.index;
+      this.setUsingPad(true); // つないだら、すぐ画面の表示をコントローラーのボタンにする
+      game.hud?.toast('コントローラーを接続しました（操作は右上の「操作」で確認できます）', 'good');
+    });
+    window.addEventListener('gamepaddisconnected', (event) => {
+      if (this.activeIndex !== event.gamepad.index) return;
+      this.activeIndex = null;
+      this.releaseAll();
+      this.setUsingPad(false);
+      game.hud?.toast('コントローラーが外れました', 'warn');
+    });
+    // タッチ・マウス・キーボードを使ったら、コントローラー用の表示をやめて画面のボタンに戻す
+    const back = () => this.setUsingPad(false);
+    window.addEventListener('pointerdown', (event) => { if (event.isTrusted) back(); }, { capture: true });
+    window.addEventListener('keydown', (event) => { if (event.isTrusted) back(); }, { capture: true });
+  }
+
+  /** 何か操作されているコントローラーを選ぶ（複数つないでいても、最後に触った1台を使う） */
+  pickPad() {
+    let pads;
+    try {
+      pads = navigator.getGamepads();
+    } catch {
+      return null; // iframe の権限などで読めない
+    }
+    if (!pads) return null;
+    const current = this.activeIndex !== null ? pads[this.activeIndex] : null;
+    for (const pad of pads) {
+      if (!pad || !pad.connected || pad === current) continue;
+      const touched = pad.buttons.some((button) => button.pressed) || pad.axes.some((axis, index) => Math.abs(axis) > 0.6 && !(pad.mapping !== 'standard' && (index === 2 || index === 5)));
+      if (touched || !current) {
+        this.activeIndex = pad.index;
+        return pad;
+      }
+    }
+    return current?.connected ? current : null;
+  }
+
+  setUsingPad(on) {
+    if (this.usingPad === on) return;
+    this.usingPad = on;
+    document.body.classList.toggle('is-pad', on);
+    if (!on) {
+      this.clearFocus();
+      this.menuFocus = false;
+    }
+    this.game.hud?.renderBuildPalette?.();
+  }
+
+  releaseAll() {
+    const input = this.input;
+    input.padHeld.clear();
+    input.padMove.x = 0;
+    input.padMove.y = 0;
+    this.drive = { throttle: 0, steer: 0 };
+    if (this.useDown) {
+      this.useDown = false;
+      this.game.useButtonUp();
+    }
+    this.finishBuildPress();
+    this.prev.fill(false);
+  }
+
+  /** 毎フレーム、入力の処理より先に呼ぶ */
+  update(deltaSeconds) {
+    if (!this.supported) return;
+    const pad = this.pickPad();
+    if (!pad) {
+      if (this.state) this.releaseAll();
+      this.state = null;
+      this.reticle.hidden = true;
+      return;
+    }
+    const s = readPad(pad);
+    const left = deadzone(s.lx, s.ly);
+    const right = deadzone(s.rx, s.ry);
+    const down = s.buttons.map((value, index) => (index === PAD.LT || index === PAD.RT ? value > TRIGGER_ON : value > 0.5));
+    const pressed = (button) => down[button] && !this.prev[button];
+    const released = (button) => !down[button] && this.prev[button];
+    const anyInput = down.some(Boolean) || left.x || left.y || right.x || right.y;
+    if (anyInput) this.setUsingPad(true);
+    this.state = { s, left, right, down, pressed, released, deltaSeconds };
+
+    const game = this.game;
+    const input = this.input;
+    input.padHeld.clear();
+    input.padMove.x = 0;
+    input.padMove.y = 0;
+    this.drive = { throttle: 0, steer: 0 };
+
+    // オプション画面でボタンの割り当てを待っている: 次に押したボタンを渡す（≡ でやめる）
+    if (this.capture) {
+      this.reticle.hidden = true;
+      const index = down.findIndex((isDown, button) => isDown && !this.prev[button]);
+      if (index >= 0) {
+        const capture = this.capture;
+        this.capture = null;
+        capture(index === PAD.MENU ? null : PAD_NAME_OF[index] ?? null, index === PAD.MENU);
+      }
+      this.placeFocusRing();
+      this.prev = down;
+      return;
+    }
+
+    const scope = this.uiScope();
+    if (scope) {
+      this.finishBuildPress();
+      if (this.useDown) {
+        this.useDown = false;
+        game.useButtonUp();
+      }
+      this.reticle.hidden = true;
+      this.handleUi(scope);
+      this.placeFocusRing();
+    } else {
+      this.clearFocus();
+      if (game.mining.active) this.handleMining();
+      else if (game.driving) this.handleDriving();
+      else if (game.buildMode.active) this.handleBuild();
+      else this.handlePlay();
+      if (!game.buildMode.active) this.reticle.hidden = true;
+    }
+    this.prev = down;
+  }
+
+  /** 画面（パネル・ダイアログ・右上メニュー）を操作中なら、その要素 */
+  uiScope() {
+    const game = this.game;
+    const guard = game.loadGuardDialog?.backdrop;
+    if (guard && !guard.hidden) return guard;
+    const layout = document.querySelector('.fps-editor:not([hidden])');
+    if (layout && layout.getClientRects().length) return layout;
+    if (game.panels.isOpen) {
+      this.menuFocus = false;
+      return game.panels.panel;
+    }
+    if (this.menuFocus) {
+      const menu = game.hud.topRight?.querySelector('.hud-menu');
+      if (menu && !game.mining.active && !game.loadGuard.paused) return menu;
+      this.menuFocus = false;
+    }
+    return null;
+  }
+
+  /**
+   * オプション画面で割り当てを変えるとき: 次に押したボタンを callback(ボタン名, やめたか) に渡す。
+   * 押している間のボタン（決定に使った A など）は離してから押し直したものだけ数える
+   */
+  captureButton(callback) {
+    this.capture = callback;
+  }
+
+  cancelCapture() {
+    this.capture = null;
+  }
+
+  /** 探索の操作に割り当てたボタン番号（オプションで変えられる。gameSettings.js） */
+  boundButtons(action) {
+    const names = this.game.settings?.pad[action] ?? [];
+    return names.map((name) => PAD[name]).filter((index) => index !== undefined);
+  }
+
+  actionPressed(action) {
+    return this.boundButtons(action).some((button) => this.state.pressed(button));
+  }
+
+  actionDown(action) {
+    return this.boundButtons(action).some((button) => this.state.down[button]);
+  }
+
+  /* ------------------------------------------------------------ */
+  /* 探索                                                          */
+  /* ------------------------------------------------------------ */
+  handlePlay() {
+    const { left, right, pressed, deltaSeconds } = this.state;
+    const game = this.game;
+    const input = this.input;
+    input.padMove.x = left.x;
+    input.padMove.y = -left.y;
+    this.orbitCamera(right, deltaSeconds);
+    if (this.actionPressed('jump')) input.pressTouchAction('jump');
+    if (this.actionPressed('slide')) input.pressTouchAction('slide');
+    // 銃を持っている間は（初期は X が）リロード。それ以外は調べる・乗り降り
+    if (this.actionPressed('reload') && game.canReload?.()) input.pressTouchAction('reload');
+    else if (this.actionPressed('interact')) { input.pressTouchAction('interact'); input.pressTouchAction('vehicle'); }
+    if (this.actionPressed('build')) input.pressTouchAction('build');
+    if (this.actionPressed('dash')) input.pressTouchAction('dash');
+    if (this.actionPressed('inventory')) input.pressTouchAction('inventory');
+    if (this.actionPressed('hotbarPrev')) game.hud.selectSlot(game.hotbar.selected - 1);
+    if (this.actionPressed('hotbarNext')) game.hud.selectSlot(game.hotbar.selected + 1);
+    if (this.actionPressed('targetSwitch')) input.pressTouchAction('targetSwitch');
+    if (this.repeatPressed(PAD.LEFT)) input.pressTouchAction('cameraLeft');
+    if (this.repeatPressed(PAD.RIGHT)) input.pressTouchAction('cameraRight');
+    if (this.repeatPressed(PAD.UP)) input.pressTouchAction('zoomIn');
+    if (this.repeatPressed(PAD.DOWN)) input.pressTouchAction('zoomOut');
+    // ≡（メニュー）: オプションを開く（2026-12-03 ユーザー指示）
+    if (pressed(PAD.MENU)) {
+      game.panels.open('options');
+      return;
+    }
+    // 使う（初期は RT）: 選んでいる道具を使う（スマホの「使う」ボタンと同じ。武器は自動で狙う）
+    if (this.actionPressed('use') && !this.useDown) {
+      this.useDown = true;
+      game.useButtonDown();
+    }
+    if (!this.actionDown('use') && this.useDown) {
+      this.useDown = false;
+      game.useButtonUp();
+    }
+  }
+
+  /** 右スティックでカメラを回す（オプションの感度・反転を掛ける） */
+  orbitCamera(right, deltaSeconds, pitch = true) {
+    if (!right.x && !right.y) return;
+    const settings = this.game.settings;
+    const sensitivity = settings?.get('padCameraSensitivity') ?? 1;
+    const flipX = settings?.get('invertX') ? -1 : 1;
+    const flipY = settings?.get('invertY') ? -1 : 1;
+    this.game.cameraRig.orbit(right.x * CAMERA_YAW_SPEED * deltaSeconds * sensitivity * flipX, pitch ? right.y * CAMERA_PITCH_SPEED * deltaSeconds * sensitivity * flipY : 0);
+  }
+
+  /** 十字キーの押しっぱなしで繰り返す */
+  repeatPressed(button) {
+    const { down, pressed, deltaSeconds } = this.state;
+    this.repeat ??= {};
+    if (pressed(button)) {
+      this.repeat[button] = NAV_DELAY;
+      return true;
+    }
+    if (!down[button]) return false;
+    this.repeat[button] -= deltaSeconds;
+    if (this.repeat[button] > 0) return false;
+    this.repeat[button] = NAV_REPEAT;
+    return true;
+  }
+
+  /* ------------------------------------------------------------ */
+  /* 採掘・運転                                                     */
+  /* ------------------------------------------------------------ */
+  handleMining() {
+    const { pressed } = this.state;
+    if (pressed(PAD.A) || pressed(PAD.X) || pressed(PAD.RT)) this.input.pressTouchAction('jump');
+    if (pressed(PAD.B)) this.input.pressTouchAction('cancel');
+  }
+
+  handleDriving() {
+    const { s, left, right, pressed, down, deltaSeconds } = this.state;
+    this.drive = { throttle: s.buttons[PAD.RT] - s.buttons[PAD.LT], steer: left.x };
+    if (down[PAD.A]) this.input.padHeld.add('jump');
+    if (this.actionPressed('interact') || pressed(PAD.B)) this.input.pressTouchAction('vehicle');
+    if (this.actionPressed('inventory')) this.input.pressTouchAction('inventory');
+    if (pressed(PAD.MENU)) this.game.panels.open('options');
+    this.orbitCamera(right, deltaSeconds);
+    if (this.repeatPressed(PAD.UP)) this.input.pressTouchAction('zoomIn');
+    if (this.repeatPressed(PAD.DOWN)) this.input.pressTouchAction('zoomOut');
+  }
+
+  /* ------------------------------------------------------------ */
+  /* 建築: 画面中央の照準に置く                                       */
+  /* ------------------------------------------------------------ */
+  /** 照準の位置（キャンバス基準）。建築メニューに隠れていない部分の中央 */
+  buildCenter() {
+    const canvas = this.game.canvas;
+    const rect = canvas.getBoundingClientRect();
+    let right = rect.right;
+    let bottom = rect.bottom;
+    const palette = this.game.hud.buildPalette;
+    if (palette && !palette.hidden) {
+      const p = palette.getBoundingClientRect();
+      if (p.width > 0) {
+        // 右側の縦長パネル（スマホ横）なら左の残り、下側のパネル（PC・スマホ縦）なら上の残りの中央に照準を置く
+        const midX = rect.left + rect.width / 2;
+        if (p.left > rect.left + rect.width * 0.45 && p.height > rect.height * 0.5) right = Math.min(right, p.left);
+        else if (p.top > rect.top + rect.height * 0.25 && p.left < midX && p.right > midX) bottom = Math.min(bottom, p.top);
+      }
+    }
+    return { x: (right - rect.left) / 2, y: (bottom - rect.top) / 2, pageX: rect.left + (right - rect.left) / 2, pageY: rect.top + (bottom - rect.top) / 2 };
+  }
+
+  handleBuild() {
+    const { s, left, right, pressed, released, deltaSeconds } = this.state;
+    const game = this.game;
+    const input = this.input;
+    const buildMode = game.buildMode;
+    input.padMove.x = left.x;
+    input.padMove.y = -left.y;
+    if (right.x) this.orbitCamera({ x: right.x, y: 0 }, deltaSeconds, false);
+    const zoom = s.buttons[PAD.LT] - s.buttons[PAD.RT];
+    if (Math.abs(zoom) > 0.05) game.cameraRig.zoomBy(zoom * 22 * deltaSeconds);
+
+    const center = this.buildCenter();
+    this.reticle.hidden = !this.usingPad;
+    this.reticle.style.left = `${center.pageX}px`;
+    this.reticle.style.top = `${center.pageY}px`;
+    this.reticle.classList.toggle('is-remove', buildMode.removeMode);
+    const moved = left.x || left.y || right.x || Math.abs(zoom) > 0.05;
+    const centerChanged = !this.lastCenter || Math.abs(this.lastCenter.x - center.x) > 1 || Math.abs(this.lastCenter.y - center.y) > 1;
+    if (this.usingPad && (moved || centerChanged || this.buildPress || buildMode.lastPointer?.x !== center.x || buildMode.lastPointer?.y !== center.y)) {
+      buildMode.onPointerMove({ x: center.x, y: center.y });
+    }
+    this.lastCenter = center;
+
+    if (pressed(PAD.A)) {
+      this.buildPress = { pointerType: 'mouse', button: 0, pointerId: 'gamepad' };
+      buildMode.onPointerMove({ x: center.x, y: center.y });
+      buildMode.onPointerDown({ x: center.x, y: center.y }, this.buildPress);
+    }
+    if (released(PAD.A)) this.finishBuildPress();
+    if (pressed(PAD.B)) input.pressTouchAction('cancel');
+    if (pressed(PAD.X)) input.pressTouchAction('rotate');
+    if (pressed(PAD.Y)) input.pressTouchAction('remove');
+    if (pressed(PAD.L3)) input.pressTouchAction('liftMode');
+    if (pressed(PAD.MENU)) game.panels.open('options'); // ≡: オプション（建築の終了は B）
+    if (this.repeatPressed(PAD.UP)) input.pressTouchAction('levelUp');
+    if (this.repeatPressed(PAD.DOWN)) input.pressTouchAction('levelDown');
+    if (this.repeatPressed(PAD.LEFT)) this.cycleBuilding(-1);
+    if (this.repeatPressed(PAD.RIGHT)) this.cycleBuilding(1);
+    if (pressed(PAD.LB)) this.cycleCategory(-1);
+    if (pressed(PAD.RB)) this.cycleCategory(1);
+  }
+
+  finishBuildPress() {
+    if (!this.buildPress) return;
+    const event = this.buildPress;
+    this.buildPress = null;
+    const buildMode = this.game.buildMode;
+    if (!buildMode.active) return;
+    const center = this.buildCenter();
+    buildMode.onPointerUp({ x: center.x, y: center.y }, event);
+  }
+
+  cycleBuilding(step) {
+    const buildMode = this.game.buildMode;
+    const types = buildMode.typesInCategory().filter((def) => this.game.factory.isUnlocked(def.id));
+    if (!types.length) return;
+    const index = types.findIndex((def) => def.id === buildMode.selectedTypeId);
+    const next = types[((index < 0 ? (step > 0 ? -1 : 0) : index) + step + types.length) % types.length];
+    buildMode.select(next.id);
+  }
+
+  cycleCategory(step) {
+    const tabs = [...this.game.hud.buildPalette.querySelectorAll('.palette-tabs [role="tab"]')];
+    if (tabs.length < 2) return;
+    const index = Math.max(0, tabs.findIndex((tab) => tab.getAttribute('aria-selected') === 'true'));
+    tabs[(index + step + tabs.length) % tabs.length].click();
+  }
+
+  /* ------------------------------------------------------------ */
+  /* 画面の操作（フォーカス移動）                                      */
+  /* ------------------------------------------------------------ */
+  focusables(scope) {
+    return [...scope.querySelectorAll(FOCUSABLE)].filter((element) => {
+      if (element.disabled || element.closest('[hidden]') || !element.getClientRects().length) return false;
+      const style = getComputedStyle(element);
+      return style.visibility !== 'hidden' && style.pointerEvents !== 'none';
+    });
+  }
+
+  clearFocus() {
+    if (this.focused) this.focused.classList.remove('pad-focus');
+    this.focused = null;
+    if (this.focusRing) this.focusRing.hidden = true;
+  }
+
+  /** 選んでいる要素に枠を重ねる。スクロールで見えない部分は枠も切る */
+  placeFocusRing() {
+    const ring = this.focusRing;
+    const element = this.focused;
+    if (!ring || !element || !this.usingPad || !element.isConnected) {
+      if (ring) ring.hidden = true;
+      return;
+    }
+    const rect = element.getBoundingClientRect();
+    let left = rect.left;
+    let top = rect.top;
+    let right = rect.right;
+    let bottom = rect.bottom;
+    for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
+      if (node.scrollHeight <= node.clientHeight + 2 && node.scrollWidth <= node.clientWidth + 2) continue;
+      const style = getComputedStyle(node);
+      if (!/(auto|scroll|hidden)/.test(style.overflowY + style.overflowX)) continue;
+      const box = node.getBoundingClientRect();
+      left = Math.max(left, box.left);
+      top = Math.max(top, box.top);
+      right = Math.min(right, box.right);
+      bottom = Math.min(bottom, box.bottom);
+    }
+    if (right - left < 4 || bottom - top < 4) {
+      ring.hidden = true;
+      return;
+    }
+    const pad = 3; // ボタンの少し外側を囲む
+    // 出した直後は動かさずにその場へ置く（左上から飛んでこないように）
+    const appearing = ring.hidden;
+    ring.style.transition = appearing ? 'none' : '';
+    ring.hidden = false;
+    ring.style.transform = `translate(${left - pad}px, ${top - pad}px)`;
+    ring.style.width = `${right - left + pad * 2}px`;
+    ring.style.height = `${bottom - top + pad * 2}px`;
+  }
+
+  setFocus(element, list) {
+    if (this.focused === element) return;
+    this.clearFocus();
+    this.focused = element;
+    this.focusIndex = list.indexOf(element);
+    this.focusKey = keyOf(element);
+    element.classList.add('pad-focus');
+    try {
+      element.focus({ preventScroll: true });
+    } catch { /* 何もしない */ }
+    element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+
+  handleUi(scope) {
+    const { left, right, pressed, deltaSeconds } = this.state;
+    const game = this.game;
+    const list = this.focusables(scope);
+    // 画面が作り直されたら、同じ物（無ければ同じ順番の物）を選び直す
+    if (!this.focused || !this.focused.isConnected || !list.includes(this.focused)) {
+      const previous = this.focused;
+      this.focused = null;
+      if (list.length) {
+        const sameKey = previous && list.find((element) => keyOf(element) === this.focusKey);
+        const fallback = previous ? list[Math.min(this.focusIndex, list.length - 1)] : list.find((element) => !isCloseButton(element) && element.tagName !== 'CANVAS') ?? list[0];
+        if (this.usingPad) this.setFocus(sameKey ?? fallback, list);
+      }
+    }
+
+    const dir = this.navDirection(left);
+    if (dir && this.focused) {
+      const element = this.focused;
+      const handled = this.adjustValue(element, dir);
+      if (!handled) {
+        const next = spatialNext(element, list, dir);
+        if (next) {
+          this.setFocus(next, list);
+        }
+      }
+    } else if (dir && list.length && this.usingPad) {
+      this.setFocus(list[0], list);
+    }
+    if (right.y) {
+      const scroller = scrollParent(this.focused ?? scope, scope);
+      scroller?.scrollBy(0, right.y * 900 * deltaSeconds);
+    }
+
+    // 作業台: X（または RT）を押している間だけ製作（Satisfactory の長押し）。短く押すと連続製作の切り替え
+    const bench = game.panels.benchCraft;
+    if (bench && scope === game.panels.panel) {
+      const held = this.state.down[PAD.X] || this.state.down[PAD.RT];
+      if (held && !this.benchHeld) bench.pressStart();
+      if (!held && this.benchHeld) bench.pressEnd();
+      this.benchHeld = Boolean(held);
+    } else this.benchHeld = false;
+
+    if (pressed(PAD.A) && this.focused) {
+      const element = this.focused;
+      const fromMenu = this.menuFocus;
+      if (element.matches('input[type="text"], input:not([type]), textarea, input[type="number"]')) element.focus();
+      else element.click();
+      if (fromMenu) this.menuFocus = false;
+    }
+    if (pressed(PAD.B) || pressed(PAD.MENU)) {
+      if (this.menuFocus && !game.panels.isOpen) this.menuFocus = false;
+      else if (game.panels.isOpen) game.panels.close();
+    }
+    if (this.actionPressed('inventory') && game.panels.current?.kind === 'inventory') game.panels.close();
+    if (pressed(PAD.LB) || pressed(PAD.RB)) {
+      const tabs = [...scope.querySelectorAll('[role="tab"]')].filter((tab) => tab.getClientRects().length);
+      if (tabs.length > 1) {
+        const index = Math.max(0, tabs.findIndex((tab) => tab.getAttribute('aria-selected') === 'true' || tab.classList.contains('is-active')));
+        tabs[(index + (pressed(PAD.RB) ? 1 : -1) + tabs.length) % tabs.length].click();
+        this.focused = null;
+      }
+    }
+  }
+
+  /** 十字キー・左スティックの向き（押しっぱなしで繰り返す） */
+  navDirection(left) {
+    const { down, deltaSeconds } = this.state;
+    let dir = null;
+    if (down[PAD.UP]) dir = 'up';
+    else if (down[PAD.DOWN]) dir = 'down';
+    else if (down[PAD.LEFT]) dir = 'left';
+    else if (down[PAD.RIGHT]) dir = 'right';
+    else if (Math.hypot(left.x, left.y) > 0.5) dir = Math.abs(left.x) > Math.abs(left.y) ? (left.x > 0 ? 'right' : 'left') : (left.y > 0 ? 'down' : 'up');
+    if (!dir) {
+      this.nav.dir = null;
+      return null;
+    }
+    if (dir !== this.nav.dir) {
+      this.nav = { dir, timer: NAV_DELAY };
+      return dir;
+    }
+    this.nav.timer -= deltaSeconds;
+    if (this.nav.timer > 0) return null;
+    this.nav.timer = NAV_REPEAT;
+    return dir;
+  }
+
+  /** スライダー・選択肢は左右で値を変える */
+  adjustValue(element, dir) {
+    if (dir !== 'left' && dir !== 'right') return false;
+    const step = dir === 'right' ? 1 : -1;
+    if (element.matches('input[type="range"]')) {
+      if (step > 0) element.stepUp();
+      else element.stepDown();
+    } else if (element.tagName === 'SELECT') {
+      const count = element.options.length;
+      if (!count) return false;
+      element.selectedIndex = Math.min(count - 1, Math.max(0, element.selectedIndex + step));
+    } else return false;
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+}
+
+function keyOf(element) {
+  return `${element.tagName}|${element.className.replace(/\bpad-focus\b/, '').trim()}|${element.getAttribute('aria-label') ?? ''}|${element.textContent.trim().slice(0, 40)}`;
+}
+
+function isCloseButton(element) {
+  return element.getAttribute('aria-label') === '閉じる';
+}
+
+/** 向きの先にある一番近い要素（主方向の距離＋横ずれを重く見る） */
+function spatialNext(current, list, dir) {
+  const from = current.getBoundingClientRect();
+  const fx = from.left + from.width / 2;
+  const fy = from.top + from.height / 2;
+  let best = null;
+  let bestScore = Infinity;
+  for (const element of list) {
+    if (element === current) continue;
+    const r = element.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    let primary;
+    let secondary;
+    if (dir === 'right') { primary = r.left - from.right; secondary = Math.max(0, Math.max(r.top - from.bottom, from.top - r.bottom)); if (cx <= fx + 1) continue; }
+    else if (dir === 'left') { primary = from.left - r.right; secondary = Math.max(0, Math.max(r.top - from.bottom, from.top - r.bottom)); if (cx >= fx - 1) continue; }
+    else if (dir === 'down') { primary = r.top - from.bottom; secondary = Math.max(0, Math.max(r.left - from.right, from.left - r.right)); if (cy <= fy + 1) continue; }
+    else { primary = from.top - r.bottom; secondary = Math.max(0, Math.max(r.left - from.right, from.left - r.right)); if (cy >= fy - 1) continue; }
+    const centerOffset = dir === 'left' || dir === 'right' ? Math.abs(cy - fy) : Math.abs(cx - fx);
+    const score = Math.max(primary, -8) + secondary * 3 + centerOffset * 0.25;
+    if (score < bestScore) {
+      bestScore = score;
+      best = element;
+    }
+  }
+  return best;
+}
+
+function scrollParent(element, scope) {
+  for (let node = element; node && node !== document.body; node = node.parentElement) {
+    if (node.scrollHeight > node.clientHeight + 2) {
+      const overflow = getComputedStyle(node).overflowY;
+      if (overflow === 'auto' || overflow === 'scroll') return node;
+    }
+    if (node === scope.parentElement) break;
+  }
+  return scope;
+}

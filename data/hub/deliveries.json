@@ -1,0 +1,111 @@
+{
+  "_comment": "Hubのチュートリアル（フェーズ0）。6段階の一本道・個別納品。構成・納品数・解放はユーザー指定（2026-11-27）。分岐機・合流機・倉庫（ベルト接続可）は0-4（バイオマス発電）完了で解放（2026-12-02ユーザー指定）。0-6 は軌道エレベーターを建ててから納品できる（requiresBuilding）。チュートリアル後のフェーズの納品は data/phases/phases.json。",
+  "shuttleRoundTripSeconds": 12,
+  "tutorial": [
+    {
+      "id": "phase0_1",
+      "stage": "0-1",
+      "title": "手動加工",
+      "description": "鉄鉱石を手で掘り、Hubの作業台で鉄インゴット、鉄板の順に手作りして納品する。",
+      "hint": "鉄鉱石に近づいて F（スマホはタップ）で採掘。Hub → 作業台タブで作ります。",
+      "requirements": [
+        {
+          "item": "iron_plate",
+          "amount": 10
+        }
+      ],
+      "unlocks": [
+        "constructor"
+      ]
+    },
+    {
+      "id": "phase0_2",
+      "stage": "0-2",
+      "title": "製作機を使ってみよう",
+      "description": "製作機を置いて、インゴットから鉄板を作る。電気はHubから電柱と電線で引いてくる。",
+      "hint": "Hub → 発電所タブで木材を入れると発電します。電柱を立て、電線で「Hubの接続口 → 電柱 → 製作機の接続口」とつなぐと送電されます（電線1本にワイヤー1個。ワイヤーは銅インゴットから作業台で作れます）。",
+      "requirements": [
+        {
+          "item": "iron_plate",
+          "amount": 20
+        }
+      ],
+      "unlocks": [
+        "miner",
+        "smelter",
+        "belt_mk1"
+      ]
+    },
+    {
+      "id": "phase0_3",
+      "stage": "0-3",
+      "title": "自動化をしてみよう",
+      "description": "採掘機・製錬炉・製作機をベルトコンベアでつなぎ、手を使わずに鉄板を作る。",
+      "hint": "採掘機は鉱床に近づけると吸着します。搬出口（橙）から搬入口（青緑）へベルトをなぞって敷きます。",
+      "requirements": [
+        {
+          "item": "iron_plate",
+          "amount": 30
+        }
+      ],
+      "unlocks": [
+        "biomass_burner"
+      ]
+    },
+    {
+      "id": "phase0_4",
+      "stage": "0-4",
+      "title": "発電機を使おう",
+      "description": "バイオマス発電機を置いて木材で発電し、電柱と電線で設備につなぐ。Hubから電気を引かなくても工場が動くようにする。",
+      "hint": "木に近づいて F で木材を採取。発電機に木材を入れるか、ベルトで送ります。",
+      "requirements": [
+        {
+          "item": "iron_plate",
+          "amount": 30
+        }
+      ],
+      "unlocks": [
+        "equipment_workshop",
+        "splitter",
+        "merger",
+        "storage"
+      ]
+    },
+    {
+      "id": "phase0_5",
+      "stage": "0-5",
+      "title": "装備を作ろう",
+      "description": "装備作業場を置いて、鉄筋ガンを手で作って納品する。",
+      "hint": "建築 → Hub・特殊 → 装備作業場。開いて作りたい装備を選びます（画面を開いている間だけ進みます）。鉄筋ガンにはネジが要ります。",
+      "requirements": [
+        {
+          "item": "pistol",
+          "amount": 1
+        }
+      ],
+      "unlocks": [
+        "space_elevator"
+      ]
+    },
+    {
+      "id": "phase0_6",
+      "stage": "0-6",
+      "title": "軌道エレベーター",
+      "description": "軌道エレベーターを建てて、鉄の棒を10個納品する。これでチュートリアルは終わり。次からはフェーズごとの納品で技術を解放する。",
+      "hint": "建築 → Hub・特殊 → 軌道エレベーター。エレベーターを開くか、Hubの納品タブから納品できます。",
+      "requirements": [
+        {
+          "item": "iron_rod",
+          "amount": 10
+        }
+      ],
+      "requiresBuilding": "space_elevator",
+      "unlocks": [
+        "splitter_priority",
+        "merger_priority",
+        "battery",
+        "storage_small"
+      ]
+    }
+  ]
+}

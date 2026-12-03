@@ -1,0 +1,210 @@
+---
+version: alpha
+name: Field Console
+description: 工場を組み立てる人が、現場で手に持つ測量・運搬の操作盤。暗い鋼板に細い計測線、操作は安全色の橙だけ。
+colors:
+  primary: "#f08a2c"
+  on-primary: "#160c03"
+  primary-dim: "#a8701f"
+  line: "#7fd6ff"
+  line-dim: "#3f6b7f"
+  teal: "#63e3d1"
+  surface: "#151b20"
+  surface-raised: "#1f272e"
+  well: "#11161a"
+  edge: "#3f454b"
+  edge-strong: "#575c62"
+  ink: "#e3e6e8"
+  ink-dim: "#a7adb2"
+  ink-faint: "#8c9297"
+  good: "#8fd4a0"
+  warn: "#f2876a"
+  hazard: "#e2a23b"
+typography:
+  title:
+    fontFamily: M PLUS 1
+    fontSize: 18px
+    fontWeight: 700
+    lineHeight: 1.3
+  body:
+    fontFamily: M PLUS 1
+    fontSize: 14px
+    fontWeight: 400
+    lineHeight: 1.6
+  label:
+    fontFamily: M PLUS 1
+    fontSize: 13px
+    fontWeight: 500
+    lineHeight: 1.4
+  note:
+    fontFamily: M PLUS 1
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 1.5
+  readout:
+    fontFamily: Share Tech Mono
+    fontSize: 13px
+    fontWeight: 400
+    letterSpacing: 0.04em
+rounded:
+  none: 0px
+  cut: 10px
+spacing:
+  xs: 4px
+  sm: 8px
+  md: 12px
+  lg: 16px
+  touch: 44px
+components:
+  button:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.cut}"
+    padding: 8px 12px
+    height: 36px
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.cut}"
+    padding: 8px 14px
+    height: 36px
+  button-icon:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.ink}"
+    size: 36px
+  button-touch:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.ink}"
+    size: "{spacing.touch}"
+  panel:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.cut}"
+    padding: 16px
+  panel-note:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink-dim}"
+  panel-help:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.ink-faint}"
+  well:
+    backgroundColor: "{colors.well}"
+    textColor: "{colors.ink}"
+  selected-outline:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.line}"
+  fluid-readout:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.teal}"
+  status-good:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.good}"
+  status-warn:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.warn}"
+  hazard-stripe:
+    backgroundColor: "{colors.hazard}"
+    textColor: "{colors.on-primary}"
+---
+
+# DESIGN.md — 工場自動化ゲーム プロトタイプ
+
+このファイルは、画面（HUD・パネル・建築メニュー）を作り直すときのルールです。上の YAML が正しい値で、`styles/game.css` の `:root` の変数はこの値と一致させます。
+形式は Google の DESIGN.md（alpha）。`npx @google/design.md lint DESIGN.md` で確かめられます。
+
+## Overview
+
+ゲームのコンセプトは「スマートフォンでも動く高クオリティな自動化ゲーム」です。物量で押し切るのではなく、配線や物流（ベルト・電線・トラック・鉄道の引き回し）を改善しながら進めます。設備そのもののアップグレードで解決するゲームではありません。UIもこれに合わせて、スマホ横画面で操作しやすいことと、流れの状態（どこが詰まっているか・足りないか・余っているか）が読み取りやすいことを優先します。
+
+主題は「現場で使う操作盤」です。プレイヤーは荒れた土地に工場を組み立てる作業員で、UIはその人が手に持つ測量・運搬の端末として振る舞います。
+見た目の手がかりは、配送と測量の道具に共通する要素です。暗い鋼板、角を斜めに切った板、細い計測線、目盛り、安全色の橙を使います。
+
+- 3D画面が主役です。UIは四隅と下端に寄せ、画面の中央は空けておきます。
+- 大胆にするのは1か所だけにします。それは「切り欠いた板と、上辺を走る水色の計測線」です。ほかは静かに、規則どおりに作ります。
+- 装飾のための線は描きません。線や目盛りは、区切り・進み具合・選択中を示すときだけ使います。
+
+## Colors
+
+配色は Adobe Leonardo（@adobe/leonardo-contrast-colors 1.1.0）で、地色 `surface` に対するコントラスト比を先に決めて作っています。比はすべて WCAG の式で確かめています。
+
+- **surface (#151b20)**: パネルの地。3D画面の上では 92% の不透明度で重ねます。
+- **surface-raised (#1f272e)**: ボタンや、パネルの中で一段上がった板。
+- **well (#11161a)**: 入力欄やスロットのように、一段へこんだ所。
+- **edge / edge-strong (#3f454b / #575c62)**: 枠線。文字には使いません。
+- **ink (#e3e6e8, 13.9:1)**: 本文と見出し。
+- **ink-dim (#a7adb2, 7.7:1)**: 補足、ラベル。
+- **ink-faint (#8c9297, 5.1:1。raised の上で 4.6:1)**: 一番弱い文字です。これより暗い文字は使いません。半透明（opacity）で文字を弱めるのも禁止です。
+- **primary / amber (#f08a2c, 6.9:1)**: 押す操作の色です。1画面に主ボタンは1つだけにします。主ボタンの文字は on-primary（7.7:1）を使います。
+- **line (#7fd6ff, 10.7:1)**: 選択中、進み具合、計測線、情報の強調に使います。
+- **line-dim (#3f6b7f)**: 区切りの細線。
+- **teal (#63e3d1)**: 液体と電気の読み値。
+- **good / warn (#8fd4a0 / #f2876a)**: 結果と注意。色だけに頼らず、必ず言葉かアイコンも添えます。
+- **hazard (#e2a23b)**: 黄黒の警告帯だけに使います。
+
+## Typography
+
+- **M PLUS 1**: 本文、ラベル、見出しのすべてに使います。角のあるゴシックで、操作盤の刻印に近い書体です。
+- **Share Tech Mono**: 数値の読み値（個数、毎分、MW、座標）にだけ使います。ラベルには使いません。
+- 見出しは 18px/700、本文は 14px、ラベルは 13px、補足は 12px です。12px より小さい文字は作りません。
+- 英字を大文字だけで並べるラベルは作りません（日本語のUIなので、そもそも不要です）。
+
+## Layout
+
+- 四隅に寄せます。左上は課題、右上は方角とメニュー、下端の中央はホットバーと体力、右下は負荷表示です。
+- パネルは画面中央に1枚だけ開きます。PCでは最大幅 520px です。スマホ横画面では高さに合わせ、右側に寄せたシートにして、左の仮想スティックを隠しません。
+- 余白は 4/8/12/16px の段階だけを使います。
+- タッチの押せる所は 44px 以上にします。スマホでは、メニューの文字を隠してアイコンだけにし、名前は aria-label で読めるようにします。
+- 端末のセーフエリア（ノッチ）を避けます。
+- スマホ縦画面（幅600px以下）: 上端にメニューをアイコンだけで1列に並べ、その下の左に課題、その下に通知を出します。下端は左にスティック、右に丸ボタンの弧、中央にホットバーです。建築メニューは画面の下半分（46vh）のシートにし、操作の列は常に下端に見せます。
+- スマホの操作（2026-11-30、Call of Duty: Mobile などスマホFPSの配置を参考）: 左は浮動スティック（左の移動ゾーンのどこでも触った所に出る。オートラン・ダッシュ固定は2026-11-30に廃止）。右下は一番大きい「使う」（射撃ボタンの位置、橙の輪）を中心に、ジャンプ・スライド・ダッシュを丸ボタンで弧に並べます。ボタンは半透明の地に細い線の輪と目盛り。位置・大きさ・透明度は操作説明の「ボタン配置を編集」で変えられ、縦横の画面ごとに保存します（styles/mobile-hud.css、src/ui/touchControls.js）。
+- 車両に乗っている間は、歩き用のスティックとボタン、ホットバーを隠し、左下にハンドル（← →）、右下にブレーキとアクセルを出します。
+
+## Elevation & Depth
+
+影で浮かせるのではなく、明るさの段で重なりを表します。段は well、surface、surface-raised の3段です。
+3D画面の上に重ねる板だけは、背景を少し透かします（surface を 92% にします）。ぼかしは使いません。重いからです。
+
+## Shapes
+
+- 角は丸めません。板とボタンの右下（大きな板は左上も）を 10px 斜めに切り落とします。
+- 選択中は、上辺または左辺に 2〜3px の line の帯を付けます。
+- アイコンは Lucide（ISC）を使います。24 の格子の上で線の太さは 2、線の端は square、角は miter にして、文字と同じ硬さにそろえます。アイコンの代わりに記号の文字（⟲ ♪ ▲ など）を使うのは禁止です。
+
+## Motion & Micro-interaction
+
+動きは、操作に答えるときだけに使います。
+
+- 押す: 90ms で 1px 沈みます。
+- パネル: 開くときは 180ms で下から 8px 上がり、閉じるときは 140ms で消えます。
+- 通知: 220ms で横から入ります。
+- 自分から動くものは、注意を引く必要があるもの（課題の完了、危険）だけにします。
+- `prefers-reduced-motion` のときは、移動をなくして色の変化だけにします。
+- 音も同じ考え方です。操作した結果に必ず短い音を付けます（効果音ラボ、`src/core/audio.js`）。
+
+## Voice & Content Strategy
+
+- ボタンは、押すと何が起きるかを動詞で書きます（「設置する」「納品する」）。通知も同じ言葉で書きます（「納品しました」）。
+- できない理由は、何が足りないか・どうすればよいかで書きます（「素材が足りません（鉄板×2）」）。謝る言葉や、あいまいな言い方は使いません。
+- キーボードの割り当ては、ボタンの名前の後ろに小さく添えます（「回転 R」）。
+
+## Components
+
+- **ボタン** → `@styles/game.css#.btn`: button、button-primary、button-icon、button-touch
+- **パネル** → `@src/ui/panels.js`: panel、panel-note、well
+- **アイコン** → `@src/ui/icons.js`: `icon(name)` で SVG を作ります。
+- **ホットバー** → `@src/ui/hud.js`: スロットは well です。選択中は line の帯を付けます。道具はアイコンで、アイテムは色の札で示します。
+
+- **状態ランプ** → `@src/render/statusLamps.js`: 設備の正面の右の角の信号塔。緑 #5fe08a=動作、橙 #f0a33a=待ち、赤 #ff4a3d=停止（赤だけ明滅）。
+- **搬入出口** → `@src/render/transportModels.js#portMarker`: ベルトの出入り口（ベルト幅の開口＋のれん）。縁の色で搬入 #4fd1b8・搬出 #f08a2c、燃料口は庇が黄黒の縞。
+- **停車位置** → `@src/render/statusLamps.js#StopMarkings`: 白い枠と斜線の地面の模様。
+
+## Do's and Don'ts
+
+- Do: 文字は ink、ink-dim、ink-faint の3段だけで弱めます。
+- Do: 新しい色が要るときは、Leonardo で surface に対する比を決めてから足します。
+- Do: PC、スマホ横画面（844×390）、スマホ縦画面（390×664）で、Playwright のスクリーンショットを撮って確かめます（tests/ui-ops.js）。
+- Don't: opacity で文字を薄くしない。押せない項目は ink-faint と点線の枠で示します。
+- Don't: 未解放の設備を建築メニューに出さない（解放されたら現れる）。
+- Don't: カードに影や角丸を付けない。グラデーションで飾らない。
+- Don't: 主ボタン（橙）を1画面に2つ以上置かない。
+- Don't: 記号の文字をアイコンの代わりにしない。

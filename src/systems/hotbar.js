@@ -1,0 +1,131 @@
+/**
+ * hotbar.js
+ * ホットバー（仕様8-5）の中身。9スロット。
+ *
+ * - 1・2番は採掘ツールとソナーで固定（仕様10: ソナーは開始時から使える）。
+ * - 3〜9番には装備（武器・回復用の食事）を登録できる。登録できる範囲は仕様で未確定のため、
+ *   items.json で equip を持つアイテムだけを対象にする（仮）。
+ * - 装備を初めて手に入れたら空きスロットへ自動で入れる。プレイヤーが外したものは自動では戻さない。
+ * - スロットはアイテムの「種類」を指す。持っていない間はスロットを暗く表示し、使えない。
+ */
+export const HOTBAR_SIZE = 9;
+
+export const TOOLS = {
+  hand_tool: { name: '採掘ツール', short: '採', description: '鉱床・木・設備をクリック（タップ）して採掘・操作' },
+  sonar: { name: 'ソナー', short: 'ソ', description: 'クリック（タップ）で資源を調査。遠い資源ほど時間がかかる' },
+};
+
+export class Hotbar {
+  constructor(gameData, inventory, events) {
+    this.data = gameData;
+    this.inventory = inventory;
+    this.events = events;
+    this.fixed = gameData.config.hotbar?.fixed ?? ['hand_tool', 'sonar'];
+    this.reset();
+    inventory.onChange(() => this.autoAssign());
+  }
+
+  reset() {
+    this.slots = Array.from({ length: HOTBAR_SIZE }, (_, index) => (this.fixed[index] ? { tool: this.fixed[index] } : null));
+    this.dismissed = new Set();
+    this.selected = 0;
+  }
+
+  /** 装備として登録できるアイテムか */
+  isEquipItem(itemId) {
+    return Boolean(this.data.items.get(itemId)?.equip);
+  }
+
+  isFixed(index) {
+    return index < this.fixed.length;
+  }
+
+  entry(index) {
+    return this.slots[index] ?? null;
+  }
+
+  get selectedEntry() {
+    return this.entry(this.selected);
+  }
+
+  /** スロットの装備の性能（items.json の equip）。道具なら null */
+  equipOf(entry) {
+    return entry?.item ? this.data.items.get(entry.item)?.equip ?? null : null;
+  }
+
+  /** 使える状態か（装備は持っている間だけ） */
+  isAvailable(entry) {
+    if (!entry) return false;
+    if (entry.tool) return true;
+    return this.inventory.count(entry.item) > 0;
+  }
+
+  nameOf(entry) {
+    if (!entry) return '空きスロット';
+    return entry.tool ? TOOLS[entry.tool]?.name ?? entry.tool : this.data.itemName(entry.item);
+  }
+
+  shortOf(entry) {
+    if (!entry) return '';
+    return entry.tool ? TOOLS[entry.tool]?.short ?? '?' : this.data.itemName(entry.item).slice(0, 1);
+  }
+
+  slotOfItem(itemId) {
+    return this.slots.findIndex((entry) => entry?.item === itemId);
+  }
+
+  select(index) {
+    this.selected = (index + HOTBAR_SIZE) % HOTBAR_SIZE;
+    this.events.emit('hotbar:changed', null);
+  }
+
+  /** 新しく手に入れた装備を空きスロットへ入れる */
+  autoAssign() {
+    let changed = false;
+    for (const [itemId, amount] of this.inventory.counts) {
+      if (amount <= 0 || !this.isEquipItem(itemId) || this.dismissed.has(itemId) || this.slotOfItem(itemId) >= 0) continue;
+      const free = this.slots.findIndex((entry, index) => !entry && !this.isFixed(index));
+      if (free < 0) break;
+      this.slots[free] = { item: itemId };
+      changed = true;
+    }
+    if (changed) this.events.emit('hotbar:changed', null);
+  }
+
+  /** スロットへ登録する（同じアイテムが他のスロットにあれば移す） */
+  assign(index, itemId) {
+    if (this.isFixed(index) || index < 0 || index >= HOTBAR_SIZE || !this.isEquipItem(itemId)) return false;
+    const previous = this.slotOfItem(itemId);
+    if (previous >= 0) this.slots[previous] = null;
+    this.slots[index] = { item: itemId };
+    this.dismissed.delete(itemId);
+    this.events.emit('hotbar:changed', null);
+    return true;
+  }
+
+  clear(index) {
+    const entry = this.slots[index];
+    if (!entry || this.isFixed(index)) return;
+    if (entry.item) this.dismissed.add(entry.item);
+    this.slots[index] = null;
+    this.events.emit('hotbar:changed', null);
+  }
+
+  toJSON() {
+    return { slots: this.slots, dismissed: [...this.dismissed], selected: this.selected };
+  }
+
+  loadFrom(saved) {
+    this.reset();
+    if (saved?.slots) {
+      saved.slots.slice(0, HOTBAR_SIZE).forEach((entry, index) => {
+        if (this.isFixed(index)) return;
+        this.slots[index] = entry?.item && this.isEquipItem(entry.item) ? { item: entry.item } : null;
+      });
+    }
+    this.dismissed = new Set(saved?.dismissed ?? []);
+    this.selected = Number.isInteger(saved?.selected) ? saved.selected : 0;
+    this.autoAssign();
+    this.events.emit('hotbar:changed', null);
+  }
+}

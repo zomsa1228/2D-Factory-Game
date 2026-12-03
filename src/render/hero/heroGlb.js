@@ -1,0 +1,724 @@
+/**
+ * heroGlb.js — 主人公（Blender で作った GLB）を読み込み、トゥーン塗りと動きを付ける（2026-11-28）。
+ *
+ * - モデル: assets/hero.glb（Blender 5.3 でスクリプト生成。骨29本・4影響・まばたきモーフ・クリップ9本）
+ *   作り方は character-pipeline の build_model.py → rig.py → motion2.py → bake.py → export.py。
+ * - 見た目 v2（2026-12-03、参考画像＝白シャツ袖まくり・赤スカーフ＋ゴーグル・革ハーネス・オリーブのカーゴパンツ・編み上げブーツ）:
+ *   胴・腕・脚・ブーツは継ぎ目のない1枚の曲面（HERO_body、色はテクスチャ）。骨・動きは以前と同じ。
+ *   作り方は character-pipeline/v2/make_v2.sh（build2.py → export.py → splice_anims.py で旧GLBの動きを移植）。
+ * - 動き（2026-11-28 改訂）: CMU モーションキャプチャを自分の骨格へ再ターゲットしたもの。
+ *   歩き 35_01、走り・全力疾走 09_11（ゲームの速さ 4.5 / 7.5 m/s に合わせて歩幅を広げ、前傾を足す）、
+ *   待機 82_08（立ち止まり）、つるはし 80_71（上から地面へ振り下ろす1打）、
+ *   斧 124_07（両手の横振りを、伐採の形＝横向きに立ち右肩の上から幹へ約45°で打ち込み刃を引き抜く、に直したもの）、
+ *   ジャンプ・落下 75_01（走り跳びの空中姿勢）、着地 16_01。スライディングだけはキーで作ったもの。
+ *   どの歩容ループも左足の接地から始まるので、位相を共通にして混ぜられる。
+ * - 道具: 右手の骨に付いた剛体。毎フレーム手首を回して、振りの間は柄を腕の延長に・刃を振る向きに、
+ *   持ち歩くときは柄を斜め下へ向ける（手首の向きはモーキャプでは粗いため）。
+ *   AnimationGroup の再生は使わず、キーを取り出して毎フレーム自前で混ぜる（重み・上半身だけの重ね・位相合わせ）。
+ * - 揺れ物: 髪（後ろ・左右・前髪）と腰の布は骨をばねで動かす。
+ * - 塗り: 骨対応のトゥーン ShaderMaterial（toon.js と同じ陰影）＋骨対応の輪郭線。目は unlit。
+ *
+ * API は以前と同じ: { root, animate(dt, state), setTool(name), swing(hit) }。
+ * 読み込みは非同期。読み込み前は何も表示しない。読み込み後に onReady(meshes) を呼ぶ（影の登録用）。
+ */
+import { HERO_LIGHT } from './toon.js';
+import { Spring2 } from './heroMotion.js';
+import { createWeaponRig } from './heroWeapons.js';
+
+const { TransformNode, Vector3, Quaternion, Matrix } = BABYLON;
+const S = () => BABYLON.Effect.ShadersStore;
+
+/** 歩容ループの速さ（接地した足から測った m/s）。周期の長さはクリップから取る。motion2.py の report.json の値 */
+const GAIT = { walk: 1.066, run: 3.763, sprint: 4.039 };
+/** 足の回転の上限（周期/秒）。これより速く走るときは少し滑らせる（毎分240歩。人の全力疾走は毎分190〜220歩ほど） */
+const MAX_CYCLE_RATE = 2.0;
+/** 振り: 振り上げが終わる時刻・当たる時刻（秒）。連続で振るときは振り上げた姿勢から始める */
+const SWING = { lift: { pickaxe: 0.233, axe: 0.2 }, hit: { pickaxe: 0.433, axe: 0.4 }, hold: 0.9, fade: 0.35 };
+const UPPER = new Set(['spine', 'chest', 'upper_chest', 'neck', 'head', 'shoulder.L', 'shoulder.R', 'upper_arm.L', 'upper_arm.R',
+  'forearm.L', 'forearm.R', 'hand.L', 'hand.R']);
+
+function registerShaders() {
+  if (S().heroSkinToonVertexShader) return;
+  S().heroSkinToonVertexShader = `
+precision highp float;
+attribute vec3 position;
+attribute vec3 normal;
+#ifdef VERTEXCOLOR
+attribute vec4 color;
+#endif
+#ifdef UV1
+attribute vec2 uv;
+#endif
+#include<bonesDeclaration>
+#include<morphTargetsVertexGlobalDeclaration>
+#include<morphTargetsVertexDeclaration>[0..maxSimultaneousMorphTargets]
+uniform mat4 world;
+uniform mat4 viewProjection;
+varying vec3 vNormalW;
+varying vec3 vPosW;
+varying vec4 vColor;
+varying vec2 vUV;
+void main() {
+  vec3 positionUpdated = position;
+  vec3 normalUpdated = normal;
+#include<morphTargetsVertexGlobal>
+#include<morphTargetsVertex>[0..maxSimultaneousMorphTargets]
+  mat4 finalWorld = world;
+#include<bonesVertex>
+  vec4 p = finalWorld * vec4(positionUpdated, 1.0);
+  vPosW = p.xyz;
+  vNormalW = normalize(mat3(finalWorld) * normalUpdated);
+#ifdef VERTEXCOLOR
+  // glTF の頂点色は linear。陰影の式は sRGB の値で調整してあるので戻す（A は影のなりやすさ）
+  vColor = vec4(pow(max(color.rgb, vec3(0.0)), vec3(1.0 / 2.2)), color.a);
+#else
+  vColor = vec4(1.0, 1.0, 1.0, 0.5);
+#endif
+#ifdef UV1
+  vUV = uv;
+#else
+  vUV = vec2(0.0);
+#endif
+  gl_Position = viewProjection * p;
+}`;
+  S().heroSkinToonFragmentShader = `
+precision highp float;
+varying vec3 vNormalW;
+varying vec3 vPosW;
+varying vec4 vColor;
+varying vec2 vUV;
+uniform vec3 uLightDir;
+uniform vec3 uCameraPos;
+uniform float uThreshold;
+uniform float uSoftness;
+uniform float uExposure;
+uniform float uKind;
+uniform float uUseTex;
+uniform float uTexBias;
+uniform float uTexSrgb;
+#ifdef UV1
+uniform sampler2D uTex;
+#endif
+void main() {
+  vec3 v = normalize(uCameraPos - vPosW);
+  // GLB は左右反転（glTF→左手系）で巻き順が逆になるので gl_FrontFacing ではなく視線で表裏を決める
+  vec3 n = normalize(vNormalW);
+  if (dot(n, v) < 0.0) n = -n;
+  float k = uKind;
+  vec4 c = vColor;
+#ifdef UV1
+  if (uUseTex > 0.5) { vec4 t = texture2D(uTex, vUV); c = vec4(uTexSrgb > 0.5 ? pow(max(t.rgb, vec3(0.0)), vec3(1.0 / 2.2)) : t.rgb, uTexBias > 0.5 ? 0.5 : 0.85); }
+#endif
+  vec3 tint = vec3(0.78, 0.74, 0.84);
+  float ambient = 0.24;
+  float rimStrength = 0.22;
+  if (k == 1.0) { tint = vec3(0.97, 0.84, 0.83); ambient = 0.32; rimStrength = 0.2; }
+  else if (k == 2.0) { tint = vec3(0.82, 0.72, 0.72); ambient = 0.26; rimStrength = 0.28; }
+  else if (k == 3.0) { tint = vec3(0.62, 0.58, 0.7); ambient = 0.3; rimStrength = 0.45; }
+  float ndl = dot(n, uLightDir);
+  float th = uThreshold + (0.5 - c.a) * 2.2;
+  float lit = smoothstep(th - uSoftness, th + uSoftness, ndl);
+  vec3 base = c.rgb;
+  vec3 col = mix(base * tint, base, lit);
+  col = max(col, base * ambient);
+  float rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
+  col += vec3(1.0, 0.95, 0.92) * rim * rimStrength * (0.35 + 0.65 * lit);
+  if (k == 2.0) {
+    float ny = dot(n, normalize(vec3(0.0, 1.0, 0.0) + v * 0.35));
+    float band = smoothstep(0.56, 0.62, ny) * (1.0 - smoothstep(0.71, 0.78, ny));
+    col += base * 0.38 * band * (0.4 + 0.6 * lit);
+  } else if (k == 3.0) {
+    vec3 h = normalize(uLightDir + v);
+    col += vec3(1.0, 0.94, 0.8) * smoothstep(0.86, 0.9, dot(n, h)) * 0.55;
+  }
+  col = (col - 0.5) * 1.08 + 0.5;
+  gl_FragColor = vec4(col * uExposure, 1.0);
+}`;
+  S().heroSkinLineVertexShader = `
+precision highp float;
+attribute vec3 position;
+attribute vec3 normal;
+#ifdef VERTEXCOLOR
+attribute vec4 color;
+#endif
+#include<bonesDeclaration>
+#include<morphTargetsVertexGlobalDeclaration>
+#include<morphTargetsVertexDeclaration>[0..maxSimultaneousMorphTargets]
+uniform mat4 world;
+uniform mat4 view;
+uniform mat4 projection;
+uniform vec2 uResolution;
+uniform float uWidthPx;
+uniform float uMaxWorld;
+varying vec3 vColor;
+void main() {
+  vec3 positionUpdated = position;
+  vec3 normalUpdated = normal;
+#include<morphTargetsVertexGlobal>
+#include<morphTargetsVertex>[0..maxSimultaneousMorphTargets]
+  mat4 finalWorld = world;
+#include<bonesVertex>
+  vec4 viewPos = view * finalWorld * vec4(positionUpdated, 1.0);
+  vec3 nView = normalize(mat3(view) * mat3(finalWorld) * normalUpdated);
+  vec4 clip = projection * viewPos;
+  vec2 dir = (projection * vec4(nView, 0.0)).xy * uResolution;
+  float dl = length(dir);
+  dir = dl > 1e-5 ? dir / dl : vec2(0.0);
+  vec2 offset = dir * (uWidthPx * 2.0) / uResolution * clip.w;
+  float maxOff = uMaxWorld * projection[1][1];
+  offset = clamp(offset, -vec2(maxOff), vec2(maxOff));
+  clip.xy += offset;
+  clip.z += 0.0004 * clip.w;
+  gl_Position = clip;
+#ifdef VERTEXCOLOR
+  vColor = pow(max(color.rgb, vec3(0.0)), vec3(1.0 / 2.2));
+#else
+  vColor = vec3(0.8, 0.7, 0.65);
+#endif
+}`;
+  S().heroSkinLineFragmentShader = `
+precision highp float;
+uniform vec3 uLineColor;
+varying vec3 vColor;
+void main() { gl_FragColor = vec4(mix(uLineColor, vColor * 0.35, 0.3), 1.0); }`;
+}
+
+const BONE_UNIFORMS = ['mBones', 'boneTextureWidth', 'morphTargetInfluences', 'morphTargetTextureInfo', 'morphTargetTextureIndices',
+  'morphTargetCount'];
+const BONE_SAMPLERS = ['boneSampler', 'morphTargets'];
+
+function toonMaterial(scene, name, kind, texture, hasColor, texBias = false) {
+  const defines = [];
+  if (hasColor) defines.push('#define VERTEXCOLOR');
+  if (texture) defines.push('#define UV1');
+  const mat = new BABYLON.ShaderMaterial(name, scene, { vertex: 'heroSkinToon', fragment: 'heroSkinToon' }, {
+    attributes: ['position', 'normal', 'color', 'uv'],
+    uniforms: ['world', 'viewProjection', 'uLightDir', 'uCameraPos', 'uThreshold', 'uSoftness', 'uExposure', 'uKind', 'uUseTex', 'uTexBias', 'uTexSrgb', ...BONE_UNIFORMS],
+    samplers: texture ? ['uTex', ...BONE_SAMPLERS] : BONE_SAMPLERS,
+    defines,
+  });
+  mat.setVector3('uLightDir', HERO_LIGHT);
+  mat.setFloat('uThreshold', 0.05);
+  mat.setFloat('uSoftness', 0.03);
+  mat.setFloat('uExposure', 1.04);
+  mat.setFloat('uKind', kind);
+  mat.setFloat('uUseTex', texture ? 1 : 0);
+  mat.setFloat('uTexBias', texBias ? 1 : 0);
+  // glTF の色テクスチャは sRGB バッファで読まれると読み出しが linear になる。体の色は sRGB の値で決めてあるので戻す
+  mat.setFloat('uTexSrgb', texBias && texture && (texture._useSRGBBuffer || texture.getInternalTexture?.()?._useSRGBBuffer) ? 1 : 0);
+  if (texture) mat.setTexture('uTex', texture);
+  mat.backFaceCulling = false;
+  mat.onBindObservable.add(() => {
+    const cam = scene.activeCamera;
+    if (cam) mat.getEffect().setVector3('uCameraPos', cam.globalPosition);
+  });
+  return mat;
+}
+
+function lineMaterial(scene, name, widthPx, color, hasColor) {
+  const mat = new BABYLON.ShaderMaterial(name, scene, { vertex: 'heroSkinLine', fragment: 'heroSkinLine' }, {
+    attributes: ['position', 'normal', 'color'],
+    uniforms: ['world', 'view', 'projection', 'uResolution', 'uWidthPx', 'uMaxWorld', 'uLineColor', ...BONE_UNIFORMS],
+    samplers: BONE_SAMPLERS,
+    defines: hasColor ? ['#define VERTEXCOLOR'] : [],
+  });
+  // 表を消して裏だけ描く（背面法線押し出し）。GLB は左右反転の下にあり巻き順が逆なので、
+  // ここでは cullBackFaces = true が「表を消す」になる
+  mat.backFaceCulling = true;
+  mat.cullBackFaces = true;
+  mat.setFloat('uWidthPx', widthPx);
+  mat.setFloat('uMaxWorld', 0.006);
+  mat.setColor3('uLineColor', color);
+  mat.onBindObservable.add(() => {
+    const engine = scene.getEngine();
+    mat.getEffect().setFloat2('uResolution', engine.getRenderWidth(), engine.getRenderHeight());
+  });
+  return mat;
+}
+
+/** AnimationGroup からキーを取り出す（30fps で一様に焼いてある） */
+function extractClip(group) {
+  const tracks = new Map();
+  let frames = 0;
+  let fps = 30;
+  for (const ta of group.targetedAnimations) {
+    const node = ta.target;
+    const anim = ta.animation;
+    const keys = anim.getKeys();
+    fps = anim.framePerSecond;
+    const name = node.name;
+    if (!tracks.has(name)) tracks.set(name, { node, rot: null, pos: null });
+    const tr = tracks.get(name);
+    if (ta.animation.targetProperty === 'rotationQuaternion') {
+      const arr = new Float32Array(keys.length * 4);
+      keys.forEach((k, i) => { arr[i * 4] = k.value.x; arr[i * 4 + 1] = k.value.y; arr[i * 4 + 2] = k.value.z; arr[i * 4 + 3] = k.value.w; });
+      tr.rot = arr;
+      tr.t0 = keys[0].frame / fps;
+      tr.dt = keys.length > 1 ? (keys[keys.length - 1].frame - keys[0].frame) / fps / (keys.length - 1) : 1 / 30;
+      frames = Math.max(frames, keys.length);
+    } else if (ta.animation.targetProperty === 'position') {
+      const arr = new Float32Array(keys.length * 3);
+      keys.forEach((k, i) => { arr[i * 3] = k.value.x; arr[i * 3 + 1] = k.value.y; arr[i * 3 + 2] = k.value.z; });
+      tr.pos = arr;
+      frames = Math.max(frames, keys.length);
+    }
+  }
+  const duration = Math.max(1, frames - 1) / 30;
+  return { name: group.name, tracks, frames, duration };
+}
+
+/** node とその親を上から順に計算し直す（骨を書き換えた直後に世界の位置・向きを読むため） */
+function updateChain(node) {
+  const chain = [];
+  for (let n = node; n; n = n.parent) chain.push(n);
+  for (let i = chain.length - 1; i >= 0; i -= 1) chain[i].computeWorldMatrix(true);
+}
+
+/** 位置 t 秒のキー（ループ/一回）を q・p に書き出す */
+function sampleTrack(arr, comps, frames, t, loop, out) {
+  const n = arr.length / comps;
+  let f = t * 30;
+  if (loop) { f %= (n - 1); if (f < 0) f += n - 1; } else f = Math.min(Math.max(f, 0), n - 1);
+  const i0 = Math.floor(f);
+  const i1 = Math.min(i0 + 1, n - 1);
+  const u = f - i0;
+  if (comps === 4) {
+    let bx = arr[i1 * 4]; let by = arr[i1 * 4 + 1]; let bz = arr[i1 * 4 + 2]; let bw = arr[i1 * 4 + 3];
+    const ax = arr[i0 * 4]; const ay = arr[i0 * 4 + 1]; const az = arr[i0 * 4 + 2]; const aw = arr[i0 * 4 + 3];
+    if (ax * bx + ay * by + az * bz + aw * bw < 0) { bx = -bx; by = -by; bz = -bz; bw = -bw; }
+    out[0] = ax + (bx - ax) * u; out[1] = ay + (by - ay) * u; out[2] = az + (bz - az) * u; out[3] = aw + (bw - aw) * u;
+  } else {
+    for (let c = 0; c < 3; c += 1) out[c] = arr[i0 * 3 + c] + (arr[i1 * 3 + c] - arr[i0 * 3 + c]) * u;
+  }
+  return out;
+}
+
+const smooth = (x) => x * x * (3 - 2 * x);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+export function buildHeroModel(scene, options = {}) {
+  registerShaders();
+  const root = new TransformNode('player_root', scene);
+  // glTF は +Z が正面、ゲームのモデルは -Z が正面（rotation.y = facingAngle）
+  const holder = new TransformNode('player_glb_holder', scene);
+  holder.parent = root;
+  holder.rotation.y = Math.PI;
+
+  const st = {
+    ready: false, clips: {}, nodes: {}, rest: {}, meshes: [], tools: {}, toolName: null,
+    phase: 0, time: 0, swingAge: 10, swingCount: 0, swingHit: true, air: 0, landAge: 10, landStrength: 0,
+    wasGround: true, lean: 0, yaw: null, yawRate: 0, headLead: 0, stepIndex: undefined, blinkT: 2.5, blink: 0,
+    trackPos: null, trackVel: new Vector3(0, 0, 0),
+  };
+  const springs = {
+    back: new Spring2(80, 7.5, 0.5), side: new Spring2(130, 11, 0.4), bangs: new Spring2(220, 16, 0.18), cloth: new Spring2(55, 5.5, 0.7),
+  };
+
+  // 既定は assets/heroGlbData.js（hero.glb のデータURL。.glb を配れない公開先でも読めるように）
+  const source = options.url ? Promise.resolve(options.url) : import('../../../assets/heroGlbData.js').then((m) => m.default);
+  const load = source.then((url) => (BABYLON.LoadAssetContainerAsync
+    ? BABYLON.LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' })
+    : BABYLON.SceneLoader.LoadAssetContainerAsync('', url, scene, null, '.glb')));
+  load.then((container) => {
+    container.addAllToScene();
+    for (const g of container.animationGroups) g.stop();
+    const glbRoot = container.rootNodes[0];
+    glbRoot.parent = holder;
+    // クリップを取り出して AnimationGroup は捨てる（自前で混ぜる）
+    // dispose で配列から消えるので、写しを回す
+    for (const g of [...container.animationGroups]) {
+      st.clips[g.name] = extractClip(g);
+      g.dispose();
+    }
+    for (const tn of container.transformNodes) {
+      st.nodes[tn.name] = tn;
+      if (!tn.rotationQuaternion) tn.rotationQuaternion = tn.rotation.toQuaternion();
+      st.rest[tn.name] = { q: tn.rotationQuaternion.clone(), p: tn.position.clone() };
+    }
+    // 道具の柄と刃の向きを手の骨の座標で覚える（GLB の中では柄 = +Z、刃の向き = -Y、休みの姿勢で）
+    const hand = st.nodes['hand.R'];
+    if (hand) {
+      updateChain(hand);
+      const inv = Matrix.Invert(hand.getWorldMatrix());
+      const m = glbRoot.getWorldMatrix();
+      st.toolAxis = Vector3.TransformNormal(Vector3.TransformNormal(new Vector3(0, 0, 1), m), inv).normalize();
+      st.toolEdge = Vector3.TransformNormal(Vector3.TransformNormal(new Vector3(0, -1, 0), m), inv).normalize();
+    }
+    const line = new BABYLON.Color3(0.2, 0.12, 0.12);
+    const lineSkin = new BABYLON.Color3(0.36, 0.2, 0.2);
+    for (const mesh of container.meshes) {
+      if (!mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
+      mesh.isPickable = false;
+      mesh.alwaysSelectAsActiveMesh = true; // 骨で動くので境界箱で消えないように
+      const hasColor = mesh.isVerticesDataPresent(BABYLON.VertexBuffer.ColorKind);
+      // 頂点色の A は「影のなりやすさ」で透明度ではない（true のままだと半透明扱いで深度が書かれない）
+      mesh.hasVertexAlpha = false;
+      const name = mesh.name;
+      if (name.startsWith('HERO_eyes')) {
+        const m = mesh.material;
+        m.unlit = true;
+        m.transparencyMode = BABYLON.PBRMaterial.PBRMATERIAL_ALPHATEST;
+        m.alphaCutOff = 0.5;
+        m.zOffset = -2;
+        mesh.metadata = { noShadow: true };
+        st.eyes = mesh;
+        continue;
+      }
+      let kind = 0;
+      let tex = null;
+      if (name.startsWith('HERO_hair')) kind = 2;
+      else if (name.startsWith('HERO_metal')) kind = 3;
+      else if (name.startsWith('HERO_face')) { kind = 1; tex = mesh.material?.albedoTexture ?? null; }
+      // 体（胴・腕・脚・ブーツを一体にした曲面）は色をテクスチャで持つ（影のなりやすさは標準の 0.5）
+      let texBias = false;
+      if (name.startsWith('HERO_body')) { tex = mesh.material?.albedoTexture ?? null; texBias = true; }
+      const old = mesh.material;
+      mesh.material = toonMaterial(scene, `hero_toon_${name}`, kind, tex, hasColor && !tex, texBias);
+      old?.dispose(false, false);
+      const hull = mesh.clone(`${name}_outline`, mesh.parent, true, false);
+      hull.material = lineMaterial(scene, `hero_line_${name}`, kind === 1 ? 1.1 : 1.3, kind === 1 ? lineSkin : line, hasColor && !tex);
+      hull.isPickable = false;
+      hull.alwaysSelectAsActiveMesh = true;
+      hull.metadata = { noShadow: true };
+      if (name.startsWith('TOOL_')) {
+        const key = name.includes('pickaxe') ? 'pickaxe' : 'axe';
+        st.tools[key] = [mesh, hull];
+        mesh.setEnabled(false); hull.setEnabled(false);
+      }
+      st.meshes.push(mesh);
+    }
+    st.weapons = createWeaponRig(scene, { root, nodes: st.nodes, updateChain, turnToward, addRot: (bone, axis, ang) => addRotRoot(bone, axis, ang), cue: (name) => api.onCue?.(name) });
+    if (st.pendingWeapon) { api.setWeapon(...st.pendingWeapon); st.pendingWeapon = null; }
+    st.ready = true;
+    if (st.toolName) api.setTool(st.toolName);
+    options.onReady?.(st.meshes.filter((m) => !m.metadata?.noShadow));
+  }).catch((err) => {
+    console.error('hero.glb の読み込みに失敗', err);
+  });
+
+  /* ---------------- 毎フレームの姿勢 ---------------- */
+  const acc = new Map(); // node name -> {q:[4], p:[3], w, pw}
+  const tmp4 = [0, 0, 0, 0];
+  const tmp3 = [0, 0, 0];
+  const addClip = (name, t, w, loop, filter) => {
+    if (w <= 1e-4) return;
+    const clip = st.clips[name];
+    if (!clip) return;
+    for (const [bone, tr] of clip.tracks) {
+      if (filter && !filter(bone)) continue;
+      let a = acc.get(bone);
+      if (!a) { a = { q: [0, 0, 0, 0], p: [0, 0, 0], w: 0, pw: 0 }; acc.set(bone, a); }
+      if (tr.rot) {
+        sampleTrack(tr.rot, 4, clip.frames, t, loop, tmp4);
+        const s = a.w > 0 && (a.q[0] * tmp4[0] + a.q[1] * tmp4[1] + a.q[2] * tmp4[2] + a.q[3] * tmp4[3]) < 0 ? -w : w;
+        for (let c = 0; c < 4; c += 1) a.q[c] += tmp4[c] * s;
+        a.w += w;
+      }
+      if (tr.pos) {
+        sampleTrack(tr.pos, 3, clip.frames, t, loop, tmp3);
+        for (let c = 0; c < 3; c += 1) a.p[c] += tmp3[c] * w;
+        a.pw += w;
+      }
+    }
+  };
+  /** 上半身を別のクリップで上書き（重み w で既存の結果から寄せる） */
+  const overlay = (name, t, w, filter) => {
+    if (w <= 1e-4) return;
+    const saved = new Map();
+    for (const [bone, a] of acc) if (filter(bone)) saved.set(bone, { q: a.q.slice(), p: a.p.slice(), w: a.w, pw: a.pw });
+    for (const bone of saved.keys()) acc.delete(bone);
+    addClip(name, t, 1, false, filter);
+    for (const [bone, s] of saved) {
+      const a = acc.get(bone);
+      if (!a || a.w === 0 || s.w === 0) { if (!a) acc.set(bone, s); continue; }
+      const n0 = Math.hypot(...s.q); const n1 = Math.hypot(...a.q);
+      const q0 = s.q.map((v) => v / n0); let q1 = a.q.map((v) => v / n1);
+      if (q0[0] * q1[0] + q0[1] * q1[1] + q0[2] * q1[2] + q0[3] * q1[3] < 0) q1 = q1.map((v) => -v);
+      a.q = q0.map((v, i) => v + (q1[i] - v) * w); a.w = 1;
+      if (s.pw > 0 && a.pw > 0) { const p0 = s.p.map((v) => v / s.pw); const p1 = a.p.map((v) => v / a.pw); a.p = p0.map((v, i) => v + (p1[i] - v) * w); a.pw = 1; }
+    }
+  };
+
+  const qTmp = new Quaternion();
+  /** 世界の軸 axis 回りに ang だけ骨を回す（親の座標へ直して掛ける） */
+  const rotWorld = (node, axis, ang) => {
+    const parent = node.parent;
+    const axisLocal = Vector3.TransformNormal(axis, Matrix.Invert(parent.getWorldMatrix())).normalize();
+    Quaternion.RotationAxisToRef(axisLocal, ang, qTmp);
+    qTmp.multiplyToRef(node.rotationQuaternion, node.rotationQuaternion);
+    node.computeWorldMatrix(true);
+  };
+  /** 骨の中の向き local（世界での向き）を target へ回す。鏡像の座標でも回る向きを確かめて合わせる */
+  const turnToward = (node, local, target, w = 1) => {
+    const get = () => Vector3.TransformNormal(local, node.getWorldMatrix()).normalize();
+    const cur = get();
+    const axis = Vector3.Cross(cur, target);
+    const sn = axis.length(); const cs = Vector3.Dot(cur, target);
+    if (sn < 1e-5) return;
+    const ang = Math.atan2(sn, cs) * w;
+    axis.scaleInPlace(1 / sn);
+    rotWorld(node, axis, ang);
+    const after = Vector3.Dot(get(), target);
+    if (after < Math.cos(Math.atan2(sn, cs) * (1 - w)) - 1e-3) rotWorld(node, axis, -2 * ang);
+  };
+  /** 体の座標（root）の軸 axis 回りに骨を回す */
+  const addRotRoot = (bone, axis, ang) => {
+    const node = st.nodes[bone];
+    if (!node || Math.abs(ang) < 1e-5) return;
+    const parent = node.parent;
+    parent.computeWorldMatrix(true);
+    const axisWorld = Vector3.TransformNormal(axis, root.getWorldMatrix()).normalize();
+    const axisLocal = Vector3.TransformNormal(axisWorld, Matrix.Invert(parent.getWorldMatrix())).normalize();
+    Quaternion.RotationAxisToRef(axisLocal, ang, qTmp);
+    qTmp.multiplyToRef(node.rotationQuaternion, node.rotationQuaternion);
+    node.computeWorldMatrix(true);
+  };
+  const handPrev = new Vector3(); const handVel = new Vector3(0, -1, 0);
+  /** 手首を回して道具を向ける: 振りの間は柄 = 肩の中点→手（腕の延長）、刃 = 手の動く向き。持ち歩きは柄を斜め下へ */
+  const alignTool = (dt) => {
+    const hand = st.nodes['hand.R'];
+    const ua = st.nodes['upper_arm.R']; const ul = st.nodes['upper_arm.L'];
+    if (!hand || !ua || !ul) return;
+    updateChain(hand); ul.computeWorldMatrix(true);
+    const hp = hand.getAbsolutePosition().clone();
+    const sh = ua.getAbsolutePosition().add(ul.getAbsolutePosition()).scale(0.5);
+    const arm = hp.subtract(sh).normalize();
+    if (dt > 0) {
+      const v = hp.subtract(handPrev).scale(1 / dt);
+      if (v.length() > 0.6) handVel.addInPlace(v.normalize().subtract(handVel).scale(1 - Math.exp(-14 * dt))).normalize();
+    }
+    handPrev.copyFrom(hp);
+    const rm = root.getWorldMatrix();
+    // 持ち歩き: キャラの右・下・前（root の座標: -Z が前、+X がキャラの左）
+    // 止まっているときは柄を前下へ、走るときは刃先を後ろへ流して足に掛からないようにする
+    const mv = clamp((st.speed ?? 0) / 3, 0, 1);
+    const carry = Vector3.TransformNormal(new Vector3(-0.22 - mv * 0.2, -0.82, -0.5 + mv * 0.62), rm).normalize();
+    const carryEdge = Vector3.TransformNormal(new Vector3(0, 0, -1), rm).normalize();
+    const w = clamp(st.swingW ?? 0, 0, 1);
+    // 手首の返し: 振り上げでは頭が後ろへ倒れ、打ち下ろしでは柄が前へ出て刃先が体の前の地面へ届く
+    const fwdW = Vector3.TransformNormal(new Vector3(0, 0, -1), rm).normalize();
+    let swingDir = arm.add(fwdW.scale(-arm.y * 0.75)).normalize();
+    if (st.toolName === 'axe') {
+      // 斧: 打ち込む瞬間は柄をほぼ水平に幹へ向ける（刃が腰の高さで幹に斜めに入る）。振りかぶりでは頭が右肩の後ろ
+      const hit = clamp(1 - Math.abs(st.swingAge - SWING.hit.axe) / 0.14, 0, 1);
+      const level = fwdW.add(new Vector3(0, -0.35, 0)).normalize();
+      swingDir = arm.add(fwdW.scale(-Math.max(arm.y, 0) * 0.9)).normalize().scale(1 - hit).add(level.scale(hit)).normalize();
+    }
+    const target = carry.scale(1 - w).add(swingDir.scale(w)).normalize();
+    turnToward(hand, st.toolAxis, target, 1);
+    // 刃の向き: 柄に直交する成分どうしで合わせる（柄の軸回り）
+    const axisW = Vector3.TransformNormal(st.toolAxis, hand.getWorldMatrix()).normalize();
+    let want = carryEdge.scale(1 - w).add(handVel.scale(w));
+    want = want.subtract(axisW.scale(Vector3.Dot(want, axisW)));
+    if (want.length() < 1e-3) return;
+    want.normalize();
+    const edgeLocalNow = () => {
+      const e = Vector3.TransformNormal(st.toolEdge, hand.getWorldMatrix());
+      return e.subtract(axisW.scale(Vector3.Dot(e, axisW))).normalize();
+    };
+    const e = edgeLocalNow();
+    const ang = Math.atan2(Vector3.Dot(Vector3.Cross(e, want), axisW), Vector3.Dot(e, want));
+    rotWorld(hand, axisW, ang);
+    if (Vector3.Dot(edgeLocalNow(), want) < 0.98) rotWorld(hand, axisW, -2 * ang);
+  };
+  const api = {
+    root,
+    get toolName() { return st.toolName; },
+    /** 顔の向き（ラジアン。yaw = 右が正、pitch = 上が正）。インベントリーのプレビューでカーソルを目で追うのに使う */
+    setLook(yaw, pitch) { st.look = { yaw: clamp(yaw, -0.9, 0.9), pitch: clamp(pitch, -0.5, 0.5) }; },
+    /** 武器を持つ（id = アイテムID、mesh = そのモデル。null で手放す）。道具（つるはし・斧）とは同時に持たない */
+    setWeapon(id, mesh = null) {
+      if (!st.weapons) { st.pendingWeapon = [id, mesh]; return; }
+      st.weapons.set(id, mesh);
+      if (st.weapons.id) api.setTool(null);
+    },
+    get weaponId() { return st.weapons?.id ?? st.pendingWeapon?.[0] ?? null; },
+    /** 武器を振る。当たる瞬間までの秒数を返す */
+    slash() { return st.weapons?.slash() ?? 0; },
+    /** 銃を構える（押している間 true） */
+    setAiming(on) { st.weapons?.setAiming(on); },
+    /** チェーンソーを構える（押している間）・回す */
+    setSawing(held, running) { st.weapons?.setSawing(held, running); },
+    get aimWeight() { return st.weapons ? st.weapons.aimWeight : 1; },
+    /** 撃った（反動） */
+    fire() { st.weapons?.fire(); },
+    /** 単発銃のコッキング・ライフルのリロードの動き。音の瞬間は api.onCue(name) で知らせる */
+    cock() { st.weapons?.cock(); },
+    reload(seconds) { st.weapons?.reload(seconds); },
+    onCue: null,
+    /** 銃口の世界座標 */
+    muzzle() { return st.weapons?.muzzle() ?? null; },
+    setTool(name) {
+      st.toolName = name === 'pickaxe' || name === 'axe' ? name : null;
+      if (st.toolName && st.weapons?.id) st.weapons.set(null, null);
+      for (const [key, pair] of Object.entries(st.tools)) for (const m of pair) m.setEnabled(key === st.toolName);
+      st.swingAge = 10;
+    },
+    swing(hit = true) {
+      // 振り上げた姿勢が残っていれば、そこから打ち下ろす（続けて振るときに遅れない）
+      const tool = st.toolName === 'axe' ? 'axe' : 'pickaxe';
+      const clipEnd = st.clips[`swing_${tool}`]?.duration ?? 0.667;
+      const lift = SWING.lift[tool];
+      const raised = st.swingAge >= lift && st.swingAge < clipEnd + SWING.hold;
+      st.swingAge = raised ? lift : 0;
+      st.swingFromTop = raised;
+      st.swingHit = hit;
+      st.swingCount += 1;
+    },
+    animate(deltaSeconds, state) {
+      const dt = Math.min(0.1, Math.max(0, deltaSeconds));
+      st.time += dt;
+      // 向き（root.rotation.y）: 実際の向きへ素早く回る
+      if (state.facing !== undefined) {
+        if (st.yaw === null) st.yaw = state.facing;
+        const diff = Math.atan2(Math.sin(state.facing - st.yaw), Math.cos(state.facing - st.yaw));
+        const step = diff * (1 - Math.exp(-16 * dt));
+        st.yaw += step;
+        st.yawRate += ((dt > 0 ? step / dt : 0) - st.yawRate) * (1 - Math.exp(-10 * dt));
+        root.rotation.y = st.yaw;
+        st.headLead = clamp(diff * 0.6, -0.5, 0.5);
+      }
+      if (!st.ready) return;
+      const speed = state.horizontalSpeed ?? 0;
+      st.speed = speed;
+      const grounded = state.onGround !== false;
+      const vy = state.verticalSpeed ?? 0;
+      // 空中・着地
+      st.air += ((grounded ? 0 : 1) - st.air) * (1 - Math.exp(-(grounded ? 18 : 10) * dt));
+      if (grounded && !st.wasGround) {
+        st.landAge = 0;
+        st.landStrength = clamp(-vy / 8, 0.25, 1);
+        state.onLand?.(st.landStrength);
+      }
+      st.wasGround = grounded;
+      st.landAge += dt;
+      // 歩き→走り→全力疾走: ゲームの歩き 4.5m/s・ダッシュ 7.5m/s。足の回転は「速さ ÷ 1周期の距離」で決め、
+      // 接地した足が地面に対して止まって見えるようにする（全力疾走だけは回転の上限で少し滑る）
+      const move = smooth(clamp(speed / 1.2, 0, 1));
+      const run = smooth(clamp((speed - 1.4) / 1.8, 0, 1));
+      const sprint = smooth(clamp((speed - 4.7) / 1.8, 0, 1));
+      const durW = st.clips.walk.duration; const durR = st.clips.run.duration; const durS = (st.clips.sprint ?? st.clips.run).duration;
+      const strideRun = GAIT.run * durR + (GAIT.sprint * durS - GAIT.run * durR) * sprint;
+      const stride = GAIT.walk * durW + (strideRun - GAIT.walk * durW) * run;
+      const rate = speed > 0.05 ? Math.min(speed / stride, MAX_CYCLE_RATE) : 0;
+      if (grounded) st.phase = (st.phase + dt * rate) % 1;
+      const stepIndex = Math.floor(st.phase * 2);
+      if (stepIndex !== st.stepIndex) {
+        if (st.stepIndex !== undefined && grounded && move > 0.35) state.onStep?.(run > 0.5);
+        st.stepIndex = stepIndex;
+      }
+      acc.clear();
+      const slide = state.isSliding ? 1 : 0;
+      const ground = (1 - st.air) * (1 - slide);
+      addClip('idle', st.time, ground * (1 - move), true);
+      addClip('walk', st.phase * durW, ground * move * (1 - run), true);
+      addClip('run', st.phase * durR, ground * move * run * (1 - sprint), true);
+      addClip('sprint', st.phase * durS, ground * move * run * sprint, true);
+      const falling = clamp(-vy / 6, 0, 1);
+      addClip('jump', 0, st.air * (1 - slide) * (1 - falling), true);
+      addClip('fall', 0, st.air * (1 - slide) * falling, true);
+      addClip('slide', 0, slide, true);
+      // 着地の沈み込み（一回）
+      const landDur = st.clips.land?.duration ?? 0.6;
+      if (st.landAge < landDur && !slide) {
+        const fade = clamp((landDur - st.landAge) / 0.15, 0, 1);
+        overlay('land', st.landAge, st.landStrength * fade * (1 - move * 0.6), () => true);
+      }
+      // 振り（道具あり）: 振り上げ→打ち下ろし→跳ね上げて構えた姿勢で少し待つ→下ろす。
+      // 止まっていれば全身、動いていれば上半身だけ
+      st.swingW = 0;
+      const swingClip = st.toolName === 'axe' ? 'swing_axe' : 'swing_pickaxe';
+      const swingEnd = st.clips[swingClip]?.duration ?? 0.667;
+      if (st.toolName && st.swingAge < swingEnd + SWING.hold + SWING.fade) {
+        st.swingAge += dt;
+        const wIn = st.swingFromTop ? 1 : clamp(st.swingAge / 0.08, 0, 1);
+        const wOut = clamp((swingEnd + SWING.hold + SWING.fade - st.swingAge) / SWING.fade, 0, 1);
+        st.swingW = smooth(wIn * wOut) * (st.swingHit ? 1 : 0.85) * (1 - slide);
+        overlay(swingClip, Math.min(st.swingAge, swingEnd), st.swingW, (b) => UPPER.has(b) || move < 0.3);
+      } else st.swingAge += dt;
+      // 書き込み
+      for (const [bone, a] of acc) {
+        const node = st.nodes[bone];
+        if (!node) continue;
+        if (a.w > 0) {
+          const n = Math.hypot(a.q[0], a.q[1], a.q[2], a.q[3]) || 1;
+          node.rotationQuaternion.set(a.q[0] / n, a.q[1] / n, a.q[2] / n, a.q[3] / n);
+        }
+        if (a.pw > 0) node.position.set(a.p[0] / a.pw, a.p[1] / a.pw, a.p[2] / a.pw);
+      }
+      // 曲がるときは内側へ傾け、振り向きは頭が先に向く（キャラの座標の軸で足す）
+      st.lean += (clamp(st.yawRate * clamp(speed / 5, 0, 1) * 0.06, -0.26, 0.26) - st.lean) * (1 - Math.exp(-8 * dt));
+      const addRot = (bone, axis, ang) => {
+        const node = st.nodes[bone];
+        if (!node || Math.abs(ang) < 1e-4) return;
+        const parent = node.parent;
+        parent.computeWorldMatrix(true);
+        const axisWorld = Vector3.TransformNormal(axis, root.getWorldMatrix()).normalize();
+        const axisLocal = Vector3.TransformNormal(axisWorld, Matrix.Invert(parent.getWorldMatrix())).normalize();
+        Quaternion.RotationAxisToRef(axisLocal, ang, qTmp);
+        qTmp.multiplyToRef(node.rotationQuaternion, node.rotationQuaternion);
+      };
+      // root の座標: -Z が正面、+X がキャラの左（ゲームの向き）
+      addRot('spine', new Vector3(0, 0, 1), -st.lean);
+      addRot('hips', new Vector3(0, 0, 1), -st.lean * 0.4);
+      addRot('neck', new Vector3(0, 1, 0), st.headLead * 0.4);
+      addRot('head', new Vector3(0, 1, 0), st.headLead * 0.6);
+      if (st.look) {
+        // 首・頭で向き、胸も少しだけ付いていく（root の座標: +Y 上、+X がキャラの左）
+        st.lookS = st.lookS ?? { yaw: 0, pitch: 0 };
+        const k = 1 - Math.exp(-10 * dt);
+        st.lookS.yaw += (st.look.yaw - st.lookS.yaw) * k; st.lookS.pitch += (st.look.pitch - st.lookS.pitch) * k;
+        addRot('upper_chest', new Vector3(0, 1, 0), -st.lookS.yaw * 0.15);
+        addRot('neck', new Vector3(0, 1, 0), -st.lookS.yaw * 0.35);
+        addRot('head', new Vector3(0, 1, 0), -st.lookS.yaw * 0.5);
+        addRot('neck', new Vector3(1, 0, 0), -st.lookS.pitch * 0.4);
+        addRot('head', new Vector3(1, 0, 0), -st.lookS.pitch * 0.6);
+      }
+      if (st.toolName && st.toolAxis) alignTool(dt);
+      st.weapons?.update(dt, move * (1 - slide));
+
+      // 揺れ物: 体の速度・加速度（キャラの向きの座標）
+      const pos = root.position;
+      if (!st.trackPos) st.trackPos = pos.clone();
+      const vel = dt > 0 ? pos.subtract(st.trackPos).scale(1 / dt) : Vector3.Zero();
+      const accl = dt > 0 ? vel.subtract(st.trackVel).scale(1 / dt) : Vector3.Zero();
+      st.trackPos.copyFrom(pos);
+      st.trackVel.copyFrom(vel);
+      const yaw = root.rotation.y;
+      const toLocal = (v) => [v.x * Math.cos(yaw) - v.z * Math.sin(yaw), v.y, v.x * Math.sin(yaw) + v.z * Math.cos(yaw)];
+      const [, , vz] = toLocal(vel);
+      const [ax, ay, az] = toLocal(accl);
+      const fwd = -vz;
+      const turn = st.yawRate;
+      const hipsY = st.nodes.hips ? st.nodes.hips.position.y - st.rest.hips.p.y : 0;
+      // ばねの出力 = [横, 上下, 前後] の傾き（ラジアン）。前進すると後ろへなびく
+      const back = springs.back.step([-ax * 0.01 - turn * 0.1, -ay * 0.008 - hipsY * 3, fwd * 0.07 - az * 0.02], dt);
+      const side = springs.side.step([-ax * 0.01 - turn * 0.12, -ay * 0.008 - hipsY * 2, fwd * 0.05 - az * 0.015], dt);
+      const bangs = springs.bangs.step([-ax * 0.005 - turn * 0.05, -ay * 0.004, fwd * 0.02], dt);
+      const cloth = springs.cloth.step([-ax * 0.02 - turn * 0.15 + Math.abs(fwd) * 0.02, -ay * 0.01, fwd * 0.09 - az * 0.03], dt);
+      const right = new Vector3(1, 0, 0);
+      const fwdAxis = new Vector3(0, 0, 1);
+      const sway = (bone, s, k = 1) => {
+        const node = st.nodes[bone];
+        if (!node) return;
+        node.rotationQuaternion.copyFrom(st.rest[bone].q);
+        // 後ろへなびく = 骨の先が +Z（キャラの後ろ）へ → X 軸回り。横 = Z 軸回り
+        addRot(bone, right, -(s[2] + s[1] * 0.5) * k);
+        addRot(bone, fwdAxis, s[0] * k);
+      };
+      sway('hair_back', back); sway('hair.L', side); sway('hair.R', side); sway('bangs', bangs);
+      sway('cloth.1', cloth, 0.6); sway('cloth.2', cloth, 0.5);
+
+      // まばたき（3〜5秒おき、0.12秒）
+      if (st.eyes?.morphTargetManager) {
+        st.blinkT -= dt;
+        if (st.blinkT <= 0) { st.blink = 0.14; st.blinkT = 2.8 + Math.random() * 2.4; }
+        let w = 0;
+        if (st.blink > 0) { st.blink -= dt; const u = 1 - st.blink / 0.14; w = Math.sin(Math.PI * clamp(u, 0, 1)); }
+        st.eyes.morphTargetManager.getTarget(0).influence = w;
+      }
+    },
+  };
+  api._debug = st; // 検査・ビューア用（読み込んだクリップと骨）
+  return api;
+}

@@ -1,0 +1,455 @@
+/**
+ * touchControls.js
+ * スマートフォン用の操作（仕様8-1・23-1）。2026-11-30 ユーザー指示でスマホFPS（Call of Duty: Mobile 等）の配置に再設計。
+ * - 左側: 浮動スティック。左の移動ゾーンのどこを触っても、その場所にスティックが出る（離すと元の位置へ戻る）
+ *   オートラン（ダッシュ固定）は 2026-11-30 ユーザー指示で廃止。指を離せば必ず止まる
+ * - 右下: 「使う」（射撃ボタンに相当・一番大きい）を中心に、ジャンプ・スライド・ダッシュを弧に並べる
+ * - ボタン配置の編集: 位置（ドラッグ）・大きさ・透明度を変えられ、縦横の画面ごとに localStorage へ保存する
+ * - 車両に乗っている間は、上の2つを隠して運転用の操作に切り替える
+ *   （左下: ハンドル ← →、右下: ブレーキ・アクセル。2026-11-27 ユーザー指定）
+ * タッチ端末を検出したとき、または最初のタッチ操作で表示する。
+ */
+import { el } from './dom.js';
+import { icon } from './icons.js';
+
+const LAYOUT_KEY = 'factory-proto-touch-layout';
+/** 「使う」ボタンの文字 → アイコン */
+const USE_ICONS = { 調べる: 'pickaxe', ソナー: 'radar', 攻撃: 'swords', 射撃: 'crosshair', 連射: 'target', 食べる: 'utensils' };
+
+export class TouchControls {
+  constructor(game, root) {
+    this.game = game;
+    this.input = game.input;
+    this.enabled = false;
+    this.editing = false;
+    this.controls = new Map(); // id → { el, label }
+    this.layout = this.loadLayout();
+
+    /* ---------- 左: 移動ゾーンと浮動スティック ---------- */
+    this.knob = el('div', { class: 'fps-stick__knob' });
+    this.joystick = el('div', { class: 'fps-stick fps-ctl', 'aria-label': '移動スティック' }, [
+      el('div', { class: 'fps-stick__ring' }),
+      this.knob,
+    ]);
+    this.moveZone = el('div', { class: 'fps-zone', 'aria-hidden': 'true' });
+    this.register('stick', this.joystick, '移動スティック');
+
+    /* ---------- 右: アクションボタン ---------- */
+    const fpsButton = (id, iconName, label, extraClass = '') => {
+      const button = el('button', { class: `touch-btn fps-btn fps-ctl ${extraClass}`, type: 'button', 'aria-label': label }, [
+        el('span', { class: 'fps-btn__icon' }, [icon(iconName, { size: 22 })]),
+        el('span', { class: 'fps-btn__label', text: label }),
+      ]);
+      this.register(id, button, label);
+      return button;
+    };
+    const press = (button, action) => {
+      button.addEventListener('pointerdown', (event) => {
+        if (this.editing) return;
+        event.preventDefault();
+        this.input.pressTouchAction(action);
+        this.flash(button);
+      });
+      return button;
+    };
+
+    // ホットバーで選んでいる道具を使うボタン（採掘ツール=調べる、ソナー=対象を選んで調査、武器=攻撃、食事=食べる）
+    this.useButton = fpsButton('use', 'pickaxe', '調べる', 'fps-btn--use');
+    this.useLabel = this.useButton.querySelector('.fps-btn__label');
+    this.useIcon = this.useButton.querySelector('.fps-btn__icon');
+    this.useButton.addEventListener('pointerdown', (event) => {
+      if (this.editing) return;
+      event.preventDefault();
+      this.useButton.setPointerCapture(event.pointerId);
+      this.usePointer = event.pointerId;
+      this.useButton.classList.add('is-pressed');
+      game.useButtonDown();
+    });
+    const releaseUse = (event) => {
+      if (event?.pointerId !== undefined && this.usePointer !== undefined && event.pointerId !== this.usePointer) return;
+      if (!this.useButton.classList.contains('is-pressed')) return;
+      this.usePointer = undefined;
+      this.useButton.classList.remove('is-pressed');
+      game.useButtonUp();
+    };
+    this.releaseUseButton = () => {
+      this.usePointer = undefined;
+      releaseUse();
+    };
+    this.useButton.addEventListener('pointerup', releaseUse);
+    this.useButton.addEventListener('pointercancel', releaseUse);
+    // 採掘・画面を開くとボタンが隠れて指離しが届かないことがある。押した表示（不透明）が残らないよう、
+    // 指の捕捉が外れたときにも離した扱いにする（2026-12-03 ユーザー報告）
+    this.useButton.addEventListener('lostpointercapture', releaseUse);
+    window.addEventListener('pointerup', releaseUse, true);
+    window.addEventListener('pointercancel', releaseUse, true);
+
+    this.jumpButton = press(fpsButton('jump', 'arrow-up', 'ジャンプ', 'fps-btn--jump'), 'jump');
+    this.slideButton = press(fpsButton('slide', 'arrow-down-to-line', 'スライド', 'fps-btn--slide'), 'slide');
+    this.dashButton = press(fpsButton('dash', 'chevrons-up', 'ダッシュ', 'fps-btn--dash touch-btn--toggle'), 'dash');
+
+    // 調べる対象（↓）の切り替え（2026-12-03 ユーザー指示）。タップで次、左右にスワイプすると画面の左右の隣へ。
+    // 探索中は常に出す（2026-12-03 ユーザー指示）。最初に押すと一番近い対象を選ぶ
+    this.targetButton = fpsButton('target', 'scan-search', '切替', 'fps-btn--target');
+    let swipeFrom = null;
+    this.targetButton.addEventListener('pointerdown', (event) => {
+      if (this.editing) return;
+      event.preventDefault();
+      this.targetButton.setPointerCapture(event.pointerId);
+      swipeFrom = { x: event.clientX, id: event.pointerId };
+      this.targetButton.classList.add('is-pressed');
+    });
+    const releaseTarget = (event, cancelled = false) => {
+      if (!swipeFrom || event.pointerId !== swipeFrom.id) return;
+      const dx = event.clientX - swipeFrom.x;
+      swipeFrom = null;
+      this.targetButton.classList.remove('is-pressed');
+      if (cancelled) return;
+      this.input.pressTouchAction(Math.abs(dx) < 24 ? 'targetSwitch' : dx > 0 ? 'targetRight' : 'targetLeft');
+    };
+    this.targetButton.addEventListener('pointerup', (event) => releaseTarget(event));
+    this.targetButton.addEventListener('pointercancel', (event) => releaseTarget(event, true));
+    this.targetButton.addEventListener('lostpointercapture', (event) => releaseTarget(event, true));
+
+    // リロード（弾倉のある銃を持っている間だけ出す。2026-12-03）
+    this.reloadButton = fpsButton('reload', 'rotate-ccw', 'リロード', 'fps-btn--reload');
+    this.reloadButton.addEventListener('pointerdown', (event) => {
+      if (this.editing) return;
+      event.preventDefault();
+      game.reloadWeapon();
+      this.flash(this.reloadButton);
+    });
+    this.reloadButton.style.display = 'none';
+    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.useButton, this.targetButton, this.reloadButton]);
+
+    /* ---------- 運転用の操作（押している間だけ効く）。値は main.js の運転処理が drive から読む ---------- */
+    this.drive = { accel: false, brake: false, left: false, right: false };
+    const driveButton = (key, content, className, label) => {
+      const button = el('button', { class: `touch-btn drive-pad__btn ${className}`, type: 'button', 'aria-label': label }, content);
+      button.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        this.drive[key] = true;
+        button.classList.add('is-pressed');
+      });
+      const release = () => {
+        this.drive[key] = false;
+        button.classList.remove('is-pressed');
+      };
+      button.addEventListener('pointerup', release);
+      button.addEventListener('pointercancel', release);
+      button.addEventListener('lostpointercapture', release);
+      return button;
+    };
+    this.steerPad = el('div', { class: 'drive-pad drive-pad--steer', role: 'group', 'aria-label': 'ハンドル' }, [
+      driveButton('left', [icon('arrow-left', { size: 26 })], 'drive-pad__btn--steer', 'ハンドル 左'),
+      driveButton('right', [icon('arrow-right', { size: 26 })], 'drive-pad__btn--steer', 'ハンドル 右'),
+    ]);
+    this.pedalPad = el('div', { class: 'drive-pad drive-pad--pedals', role: 'group', 'aria-label': 'ペダル' }, [
+      driveButton('brake', [el('span', { text: 'ブレーキ' }), el('small', { text: '止まると後退' })], 'drive-pad__btn--brake', 'ブレーキ'),
+      driveButton('accel', [el('span', { text: 'アクセル' })], 'drive-pad__btn--accel', 'アクセル'),
+    ]);
+
+    this.container = el('div', { class: 'touch-controls', hidden: true }, [this.moveZone, this.joystick, this.actions, this.steerPad, this.pedalPad]);
+    root.append(this.container);
+
+    this.buildEditor(root);
+    this.bindJoystick();
+    this.applyLayout();
+    window.addEventListener('resize', () => this.applyLayout());
+
+    if (window.matchMedia?.('(pointer: coarse)').matches) this.enable();
+    window.addEventListener('touchstart', () => this.enable(), { once: true, passive: true });
+  }
+
+  register(id, element, label) {
+    element.dataset.ctl = id;
+    this.controls.set(id, { el: element, label });
+    // 編集中はドラッグで動かす（通常の操作より先に受け取る）
+    element.addEventListener('pointerdown', (event) => {
+      if (!this.editing) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.startDrag(id, event);
+    }, true);
+  }
+
+  flash(button) {
+    button.classList.add('is-pressed');
+    clearTimeout(button._flashTimer);
+    button._flashTimer = setTimeout(() => button.classList.remove('is-pressed'), 120);
+  }
+
+  /** リロードボタンを出す・隠す（弾倉のある銃を選んでいる間だけ） */
+  setReloadVisible(visible) {
+    if (!this.reloadButton) return;
+    const want = visible || this.editing ? '' : 'none';
+    if (this.reloadButton.style.display !== want) this.reloadButton.style.display = want;
+  }
+
+  /** 選んでいる道具に合わせてボタンの文字とアイコンを変える */
+  setUseLabel(text) {
+    if (this.useLabel.textContent === text) return;
+    this.useLabel.textContent = text;
+    this.useButton.setAttribute('aria-label', text);
+    this.useIcon.replaceChildren(icon(USE_ICONS[text] ?? 'hand', { size: 22 }));
+  }
+
+  /** 運転用の入力（-1〜1）。押していないときは 0 */
+  driveInput() {
+    const d = this.drive;
+    return { throttle: (d.accel ? 1 : 0) - (d.brake ? 1 : 0), steer: (d.right ? 1 : 0) - (d.left ? 1 : 0) };
+  }
+
+  /** 乗り降りのとき、押しっぱなしの状態を残さない */
+  resetDrive() {
+    for (const key of Object.keys(this.drive)) this.drive[key] = false;
+    for (const button of this.container.querySelectorAll('.drive-pad__btn')) button.classList.remove('is-pressed');
+    this.resetStick();
+  }
+
+  enable() {
+    if (this.enabled) return;
+    this.enabled = true;
+    this.container.hidden = false;
+    document.body.classList.add('is-touch');
+    this.game.hud?.renderBuildPalette();
+  }
+
+  /* ------------------------------------------------------------ */
+  /* 浮動スティック                                                  */
+  /* ------------------------------------------------------------ */
+  bindJoystick() {
+    let activePointer = null;
+    let center = { x: 0, y: 0 };
+    const radius = 46;
+
+    const update = (event) => {
+      let dx = event.clientX - center.x;
+      let dy = event.clientY - center.y;
+      const length = Math.hypot(dx, dy);
+      if (length > radius) {
+        dx = (dx / length) * radius;
+        dy = (dy / length) * radius;
+      }
+      this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      // 画面の上方向が y+（奥）になるように反転
+      const deadZone = 0.15;
+      let x = dx / radius;
+      let y = -dy / radius;
+      if (Math.hypot(x, y) < deadZone) {
+        x = 0;
+        y = 0;
+      }
+      this.input.setJoystick(x, y);
+    };
+
+    const begin = (event, floating) => {
+      if (this.editing || activePointer !== null) return;
+      event.preventDefault();
+      activePointer = event.pointerId;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      const rect = this.joystick.getBoundingClientRect();
+      const rest = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      if (floating) {
+        // 触った場所にスティックを移す（CoD Mobile の「浮動スティック」）
+        this.joystick.style.setProperty('--float-x', `${event.clientX - rest.x}px`);
+        this.joystick.style.setProperty('--float-y', `${event.clientY - rest.y}px`);
+        center = { x: event.clientX, y: event.clientY };
+      } else {
+        center = rest;
+      }
+      this.joystick.classList.add('is-active');
+      update(event);
+    };
+    const move = (event) => {
+      if (event.pointerId === activePointer) update(event);
+    };
+    const release = (event) => {
+      if (event.pointerId !== activePointer) return;
+      activePointer = null;
+      this.resetStick();
+    };
+    for (const [target, floating] of [[this.moveZone, true], [this.joystick, false]]) {
+      target.addEventListener('pointerdown', (event) => begin(event, floating));
+      target.addEventListener('pointermove', move);
+      target.addEventListener('pointerup', release);
+      target.addEventListener('pointercancel', release);
+    }
+  }
+
+  resetStick() {
+    this.knob.style.transform = '';
+    this.joystick.classList.remove('is-active');
+    this.joystick.style.removeProperty('--float-x');
+    this.joystick.style.removeProperty('--float-y');
+    this.input.setJoystick(0, 0);
+  }
+
+  /** ダッシュの切り替え状態をボタンに出す */
+  setDashActive(active) {
+    if (!this.dashButton || this.dashActive === active) return;
+    this.dashActive = active;
+    this.dashButton.classList.toggle('is-active', active);
+    this.dashButton.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+
+  /* ------------------------------------------------------------ */
+  /* ボタン配置（縦・横の画面ごと）                                    */
+  /* ------------------------------------------------------------ */
+  get orientation() {
+    return window.innerWidth > window.innerHeight ? 'land' : 'port';
+  }
+
+  loadLayout() {
+    try {
+      const data = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null');
+      if (data && typeof data === 'object') return { land: data.land ?? {}, port: data.port ?? {}, opacity: data.opacity ?? 0.85 };
+    } catch {
+      /* 保存できない環境では初期配置 */
+    }
+    return { land: {}, port: {}, opacity: 0.85 };
+  }
+
+  saveLayout() {
+    try {
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify(this.layout));
+    } catch {
+      /* 保存できなくても今回の配置は使える */
+    }
+  }
+
+  /** 保存した位置（画面に対する割合）・大きさ・透明度を各ボタンに当てる */
+  applyLayout() {
+    const place = this.layout[this.orientation] ?? {};
+    this.container.style.setProperty('--fps-alpha', this.layout.opacity);
+    for (const [id, { el: element }] of this.controls) {
+      const entry = place[id];
+      element.style.setProperty('--fps-scale', entry?.s ?? 1);
+      const placed = Boolean(entry && entry.x != null);
+      element.classList.toggle('is-placed', placed);
+      if (placed) {
+        element.style.setProperty('--fps-x', `${(entry.x * 100).toFixed(2)}%`);
+        element.style.setProperty('--fps-y', `${(entry.y * 100).toFixed(2)}%`);
+      } else {
+        element.style.removeProperty('--fps-x');
+        element.style.removeProperty('--fps-y');
+      }
+    }
+    if (this.editing) this.refreshEditor();
+  }
+
+  buildEditor(root) {
+    const slider = (min, max, step, oninput) => {
+      const input = el('input', { type: 'range', min, max, step });
+      input.addEventListener('input', () => oninput(Number(input.value)));
+      return input;
+    };
+    this.sizeSlider = slider(60, 150, 5, (value) => {
+      this.entryOf(this.selectedId).s = value / 100;
+      this.applyLayout();
+    });
+    this.alphaSlider = slider(30, 100, 5, (value) => {
+      this.layout.opacity = value / 100;
+      this.applyLayout();
+    });
+    this.sizeValue = el('span', { class: 'fps-editor__value' });
+    this.alphaValue = el('span', { class: 'fps-editor__value' });
+    this.selectedName = el('strong', { class: 'fps-editor__selected' });
+    const button = (label, iconName, onclick, extra = '') => el('button', { class: `btn btn--labeled ${extra}`, type: 'button', 'aria-label': label, onclick }, [icon(iconName), el('span', { class: 'btn__label', text: label })]);
+
+    // 方眼の背景（ボタンより奥）と操作バー（ボタンより手前）は別の層に置く
+    this.editor = el('div', { class: 'fps-editor', hidden: true, 'aria-hidden': 'true' });
+    this.editorBar = el('div', { class: 'fps-editor__bar', hidden: true, role: 'dialog', 'aria-label': 'ボタン配置の編集' }, [
+        el('div', { class: 'fps-editor__head' }, [
+          el('span', { class: 'fps-editor__eyebrow', text: 'HUD LAYOUT' }),
+          el('span', { class: 'fps-editor__title', text: 'ボタン配置' }),
+          el('span', { class: 'fps-editor__hint', text: 'ドラッグで移動・選んで大きさを変更（縦と横で別々に保存）' }),
+        ]),
+        el('div', { class: 'fps-editor__sliders' }, [
+          el('label', { class: 'fps-editor__row' }, [this.selectedName, el('span', { class: 'fps-editor__name', text: '大きさ' }), this.sizeSlider, this.sizeValue]),
+          el('label', { class: 'fps-editor__row' }, [el('span', { class: 'fps-editor__name', text: '透明度（全体）' }), this.alphaSlider, this.alphaValue]),
+        ]),
+        el('div', { class: 'fps-editor__buttons' }, [
+          button('初期配置', 'undo-2', () => this.resetLayout()),
+          button('やめる', 'x', () => this.closeEditor(false)),
+          button('保存', 'check', () => this.closeEditor(true), 'btn--primary'),
+        ]),
+    ]);
+    root.append(this.editor, this.editorBar);
+  }
+
+  entryOf(id) {
+    const place = (this.layout[this.orientation] ??= {});
+    return (place[id] ??= {});
+  }
+
+  openLayoutEditor() {
+    this.enable();
+    this.game.panels?.close?.();
+    this.backup = JSON.stringify(this.layout);
+    this.editing = true;
+    this.resetStick();
+    document.body.classList.add('is-editing-hud');
+    this.editor.hidden = false;
+    this.editorBar.hidden = false;
+    this.select('use');
+  }
+
+  closeEditor(save) {
+    this.editing = false;
+    document.body.classList.remove('is-editing-hud');
+    this.editor.hidden = true;
+    this.editorBar.hidden = true;
+    for (const { el: element } of this.controls.values()) element.classList.remove('is-selected');
+    if (save) this.saveLayout();
+    else this.layout = JSON.parse(this.backup);
+    this.applyLayout();
+  }
+
+  resetLayout() {
+    this.layout[this.orientation] = {};
+    this.layout.opacity = 0.85;
+    this.applyLayout();
+  }
+
+  select(id) {
+    this.selectedId = id;
+    for (const [key, { el: element }] of this.controls) element.classList.toggle('is-selected', key === id);
+    this.refreshEditor();
+  }
+
+  refreshEditor() {
+    const id = this.selectedId;
+    const scale = Math.round((this.layout[this.orientation]?.[id]?.s ?? 1) * 100);
+    this.selectedName.textContent = this.controls.get(id)?.label ?? '';
+    this.sizeSlider.value = scale;
+    this.sizeValue.textContent = `${scale}%`;
+    const alpha = Math.round(this.layout.opacity * 100);
+    this.alphaSlider.value = alpha;
+    this.alphaValue.textContent = `${alpha}%`;
+  }
+
+  startDrag(id, event) {
+    this.select(id);
+    const element = this.controls.get(id).el;
+    const bounds = this.container.getBoundingClientRect();
+    const rect = element.getBoundingClientRect();
+    const offset = { x: event.clientX - (rect.left + rect.width / 2), y: event.clientY - (rect.top + rect.height / 2) };
+    const half = { x: rect.width / 2 / bounds.width, y: rect.height / 2 / bounds.height };
+    const move = (e) => {
+      const entry = this.entryOf(id);
+      entry.x = Math.min(1 - half.x, Math.max(half.x, (e.clientX - offset.x - bounds.left) / bounds.width));
+      entry.y = Math.min(1 - half.y, Math.max(half.y, (e.clientY - offset.y - bounds.top) / bounds.height));
+      this.applyLayout();
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  }
+}

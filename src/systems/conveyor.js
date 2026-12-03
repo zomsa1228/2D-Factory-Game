@@ -1,0 +1,322 @@
+/**
+ * conveyor.js
+ * ベルトコンベア・コンベアリフト・分岐機・合流機によるアイテム輸送（仕様12）。CPU側・Tick単位。
+ *
+ * - ベルトの中では「アイテムの種類」と「ベルト上の位置（入口からの距離, ブロック）」を管理する（12-1）。
+ * - 搬送量はベルト速度だけで決まる（12-3）。アイテムは最小間隔 itemSpacing を空けて流れ、
+ *   流れる速さ(ブロック/秒) = 毎分の搬送量 / 60 × itemSpacing。独立した最大積載量は持たない。
+ * - 搬送先が満杯なら先頭のアイテムが止まり、後続も詰まる。空きができれば再開する（12-4）。
+ * - 通常分岐機は均等分配（順番に配る）、優先分岐機は設定した優先順位の高い出口から埋める（12-2）。
+ * - 通常合流機は順番に取り込み、優先合流機は設定した優先順位の高い入口から取り込む（12-2）。
+ * - 階段式（3ブロックで1段）と垂直式（リフト）で上下に運べる（12-5・3-4）。
+ * - 画面外でも毎Tick同じように動く（仕様2-5）。描画はこの状態を読むだけ。
+ */
+import { itemEnds, exitTargetCell, shapeKind } from './shapes.js';
+import { DIRS } from '../world/directions.js';
+
+const BELT_HEIGHT = 0.3; // 描画用: ベルト面の高さ（セル底面から）
+
+function endKey(x, y, z, dir) {
+  return `${x},${y},${z},${dir}`;
+}
+
+export class ConveyorSystem {
+  constructor(factory) {
+    this.factory = factory;
+    this.data = factory.data;
+    this.tps = factory.tps;
+    this.spacing = this.data.config.conveyor.itemSpacing;
+    this.dirty = true;
+    /** 設備ID → 出口slotごとの { target: building, slot } */
+    this.outLinks = new Map();
+    /** 設備ID → 入口slotごとの送り元 building（合流機の取り込み用） */
+    this.inLinks = new Map();
+    /** 毎Tickの処理順（下流から） */
+    this.order = [];
+  }
+
+  markDirty() {
+    this.dirty = true;
+  }
+
+  isTransport(def) {
+    return def.kind === 'belt' || def.kind === 'splitter' || def.kind === 'merger';
+  }
+
+  /** ベルトの長さ（経路の実際の長さ。表示速度と輸送速度を一致させるため） */
+  lengthOf(building) {
+    const kind = shapeKind(building);
+    if (kind === 'ramp') return Math.hypot(3, 1);
+    if (kind === 'lift') return Math.abs(building.shape.lift) + 1;
+    return 1;
+  }
+
+  /** ベルトの流れる速さ（ブロック/秒） */
+  speedOf(def) {
+    return ((def.itemsPerMinute ?? 60) / 60) * this.spacing;
+  }
+
+  /* ---------------- 接続の作り直し ---------------- */
+  rebuild() {
+    const { buildings } = this.factory;
+    const inputsByKey = new Map();
+    for (const building of buildings.values()) {
+      const def = this.data.buildings.get(building.typeId);
+      for (const input of itemEnds(def, building).inputs) {
+        inputsByKey.set(endKey(input.x, input.y, input.z, input.dir), { building, slot: input.slot });
+      }
+    }
+    this.outLinks.clear();
+    this.inLinks.clear();
+    for (const building of buildings.values()) {
+      const def = this.data.buildings.get(building.typeId);
+      const links = [];
+      for (const output of itemEnds(def, building).outputs) {
+        const cell = exitTargetCell(output);
+        const target = inputsByKey.get(endKey(cell.x, cell.y, cell.z, output.dir));
+        if (target && target.building !== building) {
+          links[output.slot] = target;
+          if (!this.inLinks.has(target.building.id)) this.inLinks.set(target.building.id, []);
+          this.inLinks.get(target.building.id)[target.slot] = building;
+        } else {
+          links[output.slot] = null;
+        }
+      }
+      this.outLinks.set(building.id, links);
+    }
+
+    // 角のベルト: 平らなベルトで、背面からは入らず片方の側面だけから入るものはカーブとして描く（見た目だけ）
+    const curveChanged = [];
+    for (const building of buildings.values()) {
+      const def = this.data.buildings.get(building.typeId);
+      if (def.kind !== 'belt') continue;
+      let curve = 0;
+      if (building.shape?.curve) curve = building.shape.curve; // 角に固定したベルト
+      else if (shapeKind(building) === 'flat') {
+        const sources = this.inLinks.get(building.id) ?? [];
+        if (!sources[0] && Boolean(sources[1]) !== Boolean(sources[2])) curve = sources[1] ? 1 : 2;
+      }
+      if ((building.curve ?? 0) !== curve) {
+        building.curve = curve;
+        curveChanged.push(building);
+      }
+    }
+    if (curveChanged.length) this.factory.events?.emit('conveyor:curveChanged', curveChanged);
+
+    // 下流から処理する順番（後ろのアイテムが前のアイテムの位置を正しく見られる）
+    const transport = [...buildings.values()].filter((building) => this.isTransport(this.data.buildings.get(building.typeId)));
+    const upstreamCount = new Map(transport.map((building) => [building.id, 0]));
+    const downstream = new Map();
+    for (const building of transport) {
+      for (const link of this.outLinks.get(building.id) ?? []) {
+        if (!link || !upstreamCount.has(link.building.id)) continue;
+        if (!downstream.has(link.building.id)) downstream.set(link.building.id, []);
+        downstream.get(link.building.id).push(building);
+      }
+    }
+    // 出口の先が輸送設備でないもの（末端）から逆にたどる
+    const outDegree = new Map(transport.map((building) => [building.id, (this.outLinks.get(building.id) ?? []).filter((link) => link && upstreamCount.has(link.building.id)).length]));
+    const queue = transport.filter((building) => outDegree.get(building.id) === 0);
+    const order = [];
+    const seen = new Set();
+    while (queue.length) {
+      const building = queue.shift();
+      if (seen.has(building.id)) continue;
+      seen.add(building.id);
+      order.push(building);
+      for (const upstream of downstream.get(building.id) ?? []) {
+        outDegree.set(upstream.id, outDegree.get(upstream.id) - 1);
+        if (outDegree.get(upstream.id) <= 0) queue.push(upstream);
+      }
+    }
+    for (const building of transport) if (!seen.has(building.id)) order.push(building); // 輪になったベルト
+    this.order = order;
+    this.dirty = false;
+  }
+
+  /* ---------------- 受け渡し ---------------- */
+  canAccept(target, slot, item) {
+    const def = this.data.buildings.get(target.typeId);
+    if (def.kind === 'belt') {
+      const items = target.items;
+      return items.length === 0 || items[items.length - 1].pos >= this.spacing;
+    }
+    if (def.kind === 'splitter' || def.kind === 'merger') return !target.buffer;
+    return this.factory.canInsertItem(target, item, slot);
+  }
+
+  accept(target, slot, item) {
+    const def = this.data.buildings.get(target.typeId);
+    if (def.kind === 'belt') target.items.push({ item, pos: 0 });
+    else if (def.kind === 'splitter' || def.kind === 'merger') target.buffer = item;
+    else this.factory.insertItem(target, item, slot);
+  }
+
+  /** 設備の搬出口から1個送り出せるか試す（factory から呼ぶ） */
+  pushFromMachine(building, item) {
+    const links = this.outLinks.get(building.id) ?? [];
+    for (let attempt = 0; attempt < links.length; attempt += 1) {
+      const index = ((building.outputCursor ?? 0) + attempt) % links.length;
+      const link = links[index];
+      if (!link || !this.canAccept(link.building, link.slot, item)) continue;
+      this.accept(link.building, link.slot, item);
+      building.outputCursor = index + 1;
+      return true;
+    }
+    return false;
+  }
+
+  hasOutputLink(building) {
+    return (this.outLinks.get(building.id) ?? []).some(Boolean);
+  }
+
+  /* ---------------- 1Tick ---------------- */
+  tick() {
+    if (this.dirty) this.rebuild();
+    const dt = 1 / this.tps;
+    for (const building of this.order) {
+      const def = this.data.buildings.get(building.typeId);
+      if (def.kind === 'belt') this.tickBelt(building, def, dt);
+      else if (def.kind === 'splitter') this.tickSplitter(building, def);
+      else if (def.kind === 'merger') this.tickMerger(building, def);
+    }
+  }
+
+  tickBelt(building, def, dt) {
+    const items = building.items;
+    if (items.length === 0) {
+      building.moving = false;
+      return;
+    }
+    const length = this.lengthOf(building);
+    const advance = this.speedOf(def) * dt;
+    const link = (this.outLinks.get(building.id) ?? [])[0];
+    const nextDef = link ? this.data.buildings.get(link.building.typeId) : null;
+    const nextIsBelt = nextDef?.kind === 'belt';
+    let moved = false;
+
+    for (let index = 0; index < items.length; index += 1) {
+      const entry = items[index];
+      let limit;
+      if (index > 0) {
+        limit = items[index - 1].pos - this.spacing;
+      } else if (nextIsBelt) {
+        const nextItems = link.building.items;
+        limit = nextItems.length ? length + nextItems[nextItems.length - 1].pos - this.spacing : Infinity;
+      } else {
+        limit = length;
+      }
+      const target = Math.min(entry.pos + advance, limit);
+      if (target > entry.pos + 1e-9) {
+        entry.pos = target;
+        moved = true;
+      }
+    }
+
+    // 先頭が端に着いたら次へ渡す（合流機は自分で取り込むので渡さない）
+    const front = items[0];
+    if (front && front.pos >= length - 1e-9 && link) {
+      if (nextIsBelt) {
+        if (front.pos >= length) {
+          items.shift();
+          link.building.items.push({ item: front.item, pos: Math.max(0, front.pos - length) });
+          moved = true;
+        }
+      } else if (nextDef.kind !== 'merger' && this.canAccept(link.building, link.slot, front.item)) {
+        items.shift();
+        this.accept(link.building, link.slot, front.item);
+        moved = true;
+      }
+    }
+    building.moving = moved;
+  }
+
+  /** 出口・入口の並び順（優先型は優先順位、通常型は順番に） */
+  slotOrder(building, def, count) {
+    const slots = [...Array(count).keys()];
+    if (def.priority) {
+      const priorities = building.priorities ?? [1, 2, 3];
+      return slots.filter((slot) => (priorities[slot] ?? 0) > 0).sort((a, b) => priorities[a] - priorities[b] || a - b);
+    }
+    const start = building.cursor ?? 0;
+    return slots.map((offset) => (start + offset) % count);
+  }
+
+  tickSplitter(building, def) {
+    if (!building.buffer) return;
+    const links = this.outLinks.get(building.id) ?? [];
+    for (const slot of this.slotOrder(building, def, 3)) {
+      const link = links[slot];
+      if (!link || !this.canAccept(link.building, link.slot, building.buffer)) continue;
+      this.accept(link.building, link.slot, building.buffer);
+      building.buffer = null;
+      building.cursor = (slot + 1) % 3;
+      return;
+    }
+  }
+
+  tickMerger(building, def) {
+    const out = (this.outLinks.get(building.id) ?? [])[0];
+    if (building.buffer && out && this.canAccept(out.building, out.slot, building.buffer)) {
+      this.accept(out.building, out.slot, building.buffer);
+      building.buffer = null;
+    }
+    if (building.buffer) return;
+    const sources = this.inLinks.get(building.id) ?? [];
+    for (const slot of this.slotOrder(building, def, 3)) {
+      const source = sources[slot];
+      if (!source || !source.items?.length) continue;
+      const front = source.items[0];
+      if (front.pos < this.lengthOf(source) - 1e-9) continue;
+      source.items.shift();
+      building.buffer = front.item;
+      building.cursor = (slot + 1) % 3;
+      return;
+    }
+  }
+
+  /* ---------------- 描画・UI用 ---------------- */
+  /** ベルト上の位置 → ワールド座標（描画用。シミュレーションは位置の数値だけを使う） */
+  pointOnBelt(building, pos) {
+    const y = building.y ?? 0;
+    const d = DIRS[building.rotation];
+    const cx = building.x + 0.5;
+    const cz = building.z + 0.5;
+    const kind = shapeKind(building);
+    if (kind === 'ramp') {
+      const t = pos / this.lengthOf(building);
+      return { x: cx + d.x * (-0.5 + 3 * t), y: y + building.shape.ramp * t + BELT_HEIGHT, z: cz + d.z * (-0.5 + 3 * t) };
+    }
+    if (kind === 'lift') {
+      const h = building.shape.lift;
+      if (pos <= 0.5) return { x: cx + d.x * (pos - 0.5), y: y + BELT_HEIGHT, z: cz + d.z * (pos - 0.5) };
+      if (pos <= 0.5 + Math.abs(h)) return { x: cx, y: y + Math.sign(h) * (pos - 0.5) + BELT_HEIGHT, z: cz };
+      const after = pos - 0.5 - Math.abs(h);
+      return { x: cx + d.x * after, y: y + h + BELT_HEIGHT, z: cz + d.z * after };
+    }
+    if (building.curve) {
+      // カーブ: 側面の中央から入り、セルの角を中心とする半径0.5の円弧で正面の中央へ出る
+      const e = DIRS[(building.rotation + (building.curve === 1 ? 1 : 3)) % 4]; // 入ってくる向き
+      const px = cx - e.x * 0.5 + d.x * 0.5;
+      const pz = cz - e.z * 0.5 + d.z * 0.5;
+      const angle = (Math.min(1, Math.max(0, pos)) * Math.PI) / 2;
+      const c = Math.cos(angle) * 0.5;
+      const sn = Math.sin(angle) * 0.5;
+      return { x: px - d.x * c + e.x * sn, y: y + BELT_HEIGHT, z: pz - d.z * c + e.z * sn };
+    }
+    return { x: cx + d.x * (pos - 0.5), y: y + BELT_HEIGHT, z: cz + d.z * (pos - 0.5) };
+  }
+
+  /** ベルト上・分岐機内のアイテムを列挙（描画用）。callback(item, point, building, pos)。分岐機内は pos = null */
+  forEachItem(callback) {
+    for (const building of this.factory.buildings.values()) {
+      if (building.items) {
+        for (const entry of building.items) callback(entry.item, this.pointOnBelt(building, entry.pos), building, entry.pos);
+      } else if (building.buffer && (building.typeId.startsWith('splitter') || building.typeId.startsWith('merger'))) {
+        callback(building.buffer, { x: building.x + 0.5, y: (building.y ?? 0) + 0.55, z: building.z + 0.5 }, building, null);
+      }
+    }
+  }
+}
+
+export { BELT_HEIGHT };

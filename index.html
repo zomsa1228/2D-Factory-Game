@@ -1,0 +1,48 @@
+<title>【工場自動化ゲーム】</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<!-- サイトアイコン（ファビコン・ホーム画面）。元画像はユーザー提供のキャラ顔イラスト -->
+<link rel="icon" href="icons/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#151b20">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="工場自動化">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@400;500;700&family=Share+Tech+Mono&display=swap">
+<link rel="stylesheet" href="styles/game.css">
+<link rel="stylesheet" href="styles/mobile-hud.css">
+
+<!--
+  工場自動化ゲーム プロトタイプ（仕様26-2）
+  - 3D描画: Babylon.js（WebGL 2）
+  - ゲーム内容: data/ 以下のJSON
+  - 処理: src/ 以下に機能ごとに分けたJavaScript（ES Modules）
+-->
+
+<canvas id="game-canvas" aria-label="ゲーム画面"></canvas>
+<div id="ui-root"></div>
+
+<div id="loading" class="loading">
+  <div class="loading__box">
+    <div class="loading__title">工場自動化プロトタイプ</div>
+    <div class="loading__bar" role="progressbar" aria-label="読み込み" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-bar>
+      <div class="loading__fill" data-fill></div>
+    </div>
+    <div class="loading__status">
+      <p class="loading__message" data-message>データを読み込んでいます…</p>
+      <span class="loading__percent" data-percent>0%</span>
+    </div>
+  </div>
+</div>
+
+<!-- Babylon.js 本体（UMD版。グローバル変数 BABYLON を定義する） -->
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.40.0/babylon.js"></script>
+<!-- glTF/GLB 読み込み（主人公 assets/hero.glb） -->
+<script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@8.40.0/babylonjs.loaders.min.js"></script>
+<script type="module" src="src/main.js"></script>

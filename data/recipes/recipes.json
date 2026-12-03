@@ -1,0 +1,754 @@
+{
+  "_comment": "レシピ定義。数量・時間は Satisfactory の同名レシピに合わせた仮値（鉄インゴット 1→1・2秒、鉄板 3→2・6秒、鉄のロッド 1→1・4秒）。handcraftHammers があるレシピは Hub 内蔵の作業台でも手作りできる。手作りの所要時間 = ハンマー数 × 0.25秒（Satisfactory の Craft Bench と同じ式。config.json の handcraft.secondsPerHammer）。 2026-11-27: 組立機・製造機・混合機を追加。材料が2種以上のレシピは、すべての材料が揃うと動く。精製機はベルト（固体）と液体を同時に出す。燃料はこのゲームでは固体（ベルトで運ぶ）なので、混合機のターボ燃料は燃料をベルトで入れる。 2026-12-03: バイオマス（木材4→20・4秒）・固形バイオ燃料（バイオマス8→4・4秒）・チェーンソー（強化鉄板5・ロッド25・ネジ160・ケーブル15）を Satisfactory と同じ数で追加。",
+  "recipes": [
+    {
+      "id": "iron_ingot",
+      "name": "鉄インゴット",
+      "building": "smelter",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "iron_ore",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "iron_ingot",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 3
+    },
+    {
+      "id": "iron_plate",
+      "name": "鉄板",
+      "building": "constructor",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "iron_ingot",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "handcraftHammers": 3
+    },
+    {
+      "id": "copper_ingot",
+      "name": "銅インゴット",
+      "building": "smelter",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "copper_ore",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "copper_ingot",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 3
+    },
+    {
+      "id": "wire",
+      "name": "ワイヤー",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "copper_ingot",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "wire",
+          "amount": 2
+        }
+      ],
+      "handcraftHammers": 1
+    },
+    {
+      "id": "cable",
+      "name": "ケーブル",
+      "building": "constructor",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "wire",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cable",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 2
+    },
+    {
+      "id": "screw",
+      "name": "ネジ",
+      "building": "constructor",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "screw",
+          "amount": 4
+        }
+      ],
+      "handcraftHammers": 1
+    },
+    {
+      "id": "iron_rod",
+      "name": "鉄のロッド",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "iron_ingot",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 1
+    },
+    {
+      "id": "biomass_wood",
+      "name": "バイオマス（木材）",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "wood",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "biomass",
+          "amount": 20
+        }
+      ],
+      "handcraftHammers": 2
+    },
+    {
+      "id": "solid_biofuel",
+      "name": "固形バイオ燃料",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "biomass",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "solid_biofuel",
+          "amount": 4
+        }
+      ],
+      "handcraftHammers": 2
+    },
+    {
+      "id": "refine_fuel",
+      "name": "燃料",
+      "building": "refinery",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "crude_oil",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fuel",
+          "amount": 4
+        }
+      ]
+    },
+    {
+      "id": "refine_plastic",
+      "name": "プラスチック",
+      "building": "refinery",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "crude_oil",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "plastic",
+          "amount": 2
+        },
+        {
+          "item": "heavy_oil_residue",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "refine_rubber",
+      "name": "ゴム",
+      "building": "refinery",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "crude_oil",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "rubber",
+          "amount": 2
+        },
+        {
+          "item": "heavy_oil_residue",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "refine_residue",
+      "name": "廃重油",
+      "building": "refinery",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "crude_oil",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "synthetic_resin",
+          "amount": 2
+        },
+        {
+          "item": "heavy_oil_residue",
+          "amount": 4
+        }
+      ]
+    },
+    {
+      "id": "refine_coke",
+      "name": "石油コークス",
+      "building": "refinery",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "heavy_oil_residue",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "petroleum_coke",
+          "amount": 12
+        }
+      ]
+    },
+    {
+      "id": "pack_water",
+      "name": "水を充填",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "water",
+          "amount": 2
+        },
+        {
+          "item": "empty_canister",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "packaged_water",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "pack_oil",
+      "name": "原油を充填",
+      "building": "filler",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "crude_oil",
+          "amount": 2
+        },
+        {
+          "item": "empty_canister",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "packaged_oil",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "pack_heavy",
+      "name": "廃重油を充填",
+      "building": "filler",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "heavy_oil_residue",
+          "amount": 2
+        },
+        {
+          "item": "empty_canister",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "packaged_heavy_oil",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "copper_sheet",
+      "name": "銅板",
+      "building": "constructor",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "copper_ingot",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "copper_sheet",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "empty_canister",
+      "name": "空き容器",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "plastic",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "empty_canister",
+          "amount": 4
+        }
+      ]
+    },
+    {
+      "id": "reinforced_iron_plate",
+      "name": "強化鉄板",
+      "building": "assembler",
+      "seconds": 12,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 6
+        },
+        {
+          "item": "screw",
+          "amount": 12
+        }
+      ],
+      "outputs": [
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "rotor",
+      "name": "ローター",
+      "building": "assembler",
+      "seconds": 15,
+      "inputs": [
+        {
+          "item": "iron_rod",
+          "amount": 5
+        },
+        {
+          "item": "screw",
+          "amount": 25
+        }
+      ],
+      "outputs": [
+        {
+          "item": "rotor",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "modular_frame",
+      "name": "モジュラーフレーム",
+      "building": "assembler",
+      "seconds": 60,
+      "inputs": [
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 12
+        }
+      ],
+      "outputs": [
+        {
+          "item": "modular_frame",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "circuit_board",
+      "name": "回路基板",
+      "building": "assembler",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "copper_sheet",
+          "amount": 2
+        },
+        {
+          "item": "plastic",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "computer",
+      "name": "コンピューター",
+      "building": "manufacturer",
+      "seconds": 24,
+      "inputs": [
+        {
+          "item": "circuit_board",
+          "amount": 4
+        },
+        {
+          "item": "cable",
+          "amount": 8
+        },
+        {
+          "item": "plastic",
+          "amount": 16
+        }
+      ],
+      "outputs": [
+        {
+          "item": "computer",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "diluted_fuel",
+      "name": "希釈燃料",
+      "building": "blender",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "heavy_oil_residue",
+          "amount": 5
+        },
+        {
+          "item": "water",
+          "amount": 10
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fuel",
+          "amount": 10
+        }
+      ]
+    },
+    {
+      "id": "turbo_blend_fuel",
+      "name": "ターボ燃料（混合）",
+      "building": "blender",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "heavy_oil_residue",
+          "amount": 4
+        },
+        {
+          "item": "fuel",
+          "amount": 2
+        },
+        {
+          "item": "sulfur",
+          "amount": 3
+        },
+        {
+          "item": "petroleum_coke",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "turbo_fuel",
+          "amount": 6
+        }
+      ]
+    },
+    {
+      "id": "craft_dagger",
+      "name": "短剣",
+      "building": "equipment_workshop",
+      "seconds": 2.0,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "dagger",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 8
+    },
+    {
+      "id": "craft_sword",
+      "name": "剣",
+      "building": "equipment_workshop",
+      "seconds": 3.0,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 5
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "sword",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12
+    },
+    {
+      "id": "craft_pistol",
+      "name": "鉄筋ガン",
+      "building": "equipment_workshop",
+      "seconds": 4.0,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 6
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 12
+        }
+      ],
+      "outputs": [
+        {
+          "item": "pistol",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 16
+    },
+    {
+      "id": "craft_rifle",
+      "name": "ライフル",
+      "building": "equipment_workshop",
+      "seconds": 6.0,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 10
+        },
+        {
+          "item": "screw",
+          "amount": 40
+        },
+        {
+          "item": "wire",
+          "amount": 10
+        }
+      ],
+      "outputs": [
+        {
+          "item": "rifle",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 24
+    },
+    {
+      "id": "craft_object_scanner",
+      "name": "オブジェクトスキャナー",
+      "building": "equipment_workshop",
+      "seconds": 4.0,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 4
+        },
+        {
+          "item": "iron_rod",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 10
+        }
+      ],
+      "outputs": [
+        {
+          "item": "object_scanner",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12
+    },
+    {
+      "id": "craft_detonator",
+      "name": "起爆装置",
+      "building": "equipment_workshop",
+      "seconds": 5.0,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 6
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 20
+        },
+        {
+          "item": "wire",
+          "amount": 5
+        }
+      ],
+      "outputs": [
+        {
+          "item": "detonator",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 20
+    },
+    {
+      "id": "craft_chainsaw",
+      "name": "チェーンソー",
+      "building": "equipment_workshop",
+      "seconds": 6.0,
+      "inputs": [
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 5
+        },
+        {
+          "item": "iron_rod",
+          "amount": 25
+        },
+        {
+          "item": "screw",
+          "amount": 160
+        },
+        {
+          "item": "cable",
+          "amount": 15
+        }
+      ],
+      "outputs": [
+        {
+          "item": "chainsaw",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 24
+    },
+    {
+      "id": "craft_ration",
+      "name": "携帯食",
+      "building": "workbench",
+      "seconds": 0.5,
+      "inputs": [
+        {
+          "item": "wood",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ration",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 2
+    }
+  ]
+}
