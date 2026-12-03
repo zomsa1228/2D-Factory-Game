@@ -261,7 +261,8 @@ export class Factory {
       const clearance = info.refId === 'lake' ? 0.5 : this.buildConfig.obstacleHeight ?? 2;
       if (feet + step < this.terrainLevel(cx, cz) + clearance) return true;
     }
-    return this.solidInSpan(cx, cz, feet + step, feet + height);
+    // 少し余裕をみる（坂を上って次の坂に入るとき、体の端が先に触れて足元がまだ低いので、下の箱の上面ぎりぎりになる）
+    return this.solidInSpan(cx, cz, feet + step + 0.1, feet + height);
   }
 
   /** セルが坂（地形の斜面か斜面土台）なら上る向き、そうでなければ -1 */
@@ -392,6 +393,7 @@ export class Factory {
     const def = this.data.buildings.get(typeId);
     if (!def) return { ok: false, reason: '未定義の設備です' };
     if (!this.isUnlocked(typeId)) return { ok: false, reason: 'まだ解放されていません' };
+    if (def.lift && !shape?.lift) return { ok: false, reason: '上げる（下げる）高さを1段以上にしてください' };
     // 上書き設置（ロード時は置き換えない）
     if (!restoring && this.overlayKindOf(def)) {
       const target = this.overlayTargetAt(def, x, z, y);
@@ -442,6 +444,13 @@ export class Factory {
         return { ok: false, reason: def.nodeResources ? `${def.nodeResources.map((item) => this.data.itemName(item)).join('・')}の源の上に置いてください` : '液体の源には抽出機を置いてください' };
       }
       nodeId = first.refId;
+    } else if (def.placement === 'water_surface') {
+      // 揚水ポンプ: 池・湖の水面（地面の高さ）に置く。占有する地面のセルがすべて水面である必要がある
+      const isWater = (cell) => {
+        const info = this.grid.get(cell.x, cell.z);
+        return info?.type === CellType.OBSTACLE && info.refId === 'lake';
+      };
+      if (ground.length !== groundCells(def, { x, y, z, rotation, shape }).length || !ground.every(isWater)) return { ok: false, reason: '池・湖の水面に置いてください' };
     } else if (def.kind === 'vehicle' ? ground.some((cell) => this.grid.get(cell.x, cell.z) && this.grid.get(cell.x, cell.z).type !== CellType.TRANSPORT) : ground.some((cell) => this.grid.get(cell.x, cell.z) && cell.y <= this.terrainTop(cell.x, cell.z))) {
       // 地面の高さでは2次元の占有で重なりを見る。浮かせた土台の上は、下の物とは space（3次元）で見る
       // 車両は道やベルトの上にも置ける
@@ -531,7 +540,7 @@ export class Factory {
    */
   checkVertexPlacement(def, x, z, path, ignoreCost) {
     const border = this.buildConfig.border ?? 2;
-    const inside = (vx, vz) => vx >= border && vz >= border && vx <= this.grid.sizeX - border && vz <= this.grid.sizeZ - border;
+    const inside = (vx, vz) => this.grid.endless || (vx >= border && vz >= border && vx <= this.grid.sizeX - border && vz <= this.grid.sizeZ - border);
     const ownerAt = (cx, cz) => {
       const id = this.space.get(cx, this.groundLevel(cx, cz), cz);
       if (!id) return null;
@@ -607,7 +616,20 @@ export class Factory {
   }
 
   /** 建設コスト。ベルト・パイプは占有セル数ぶん（階段・リフトは長さに比例。仮）。電線は1本ごと（ワイヤー×1） */
+  /**
+   * コンベアリフト（2026-12-03 ユーザー「コンベアリフトを実装、Mk1などはベルトと同じ速度」）。
+   * ベルトの垂直式（shape.lift）の部分は、同じ段階のコンベアリフト（def.lift、beltId で対応）として置く。
+   * @returns {object|null} ベルトの def に対応するリフトの def
+   */
+  liftDefFor(def) {
+    if (def?.kind !== 'belt' || def.lift) return null;
+    for (const other of this.data.buildings.values()) if (other.lift && other.beltId === def.id) return other;
+    return null;
+  }
+
   placementCost(def, building) {
+    // ベルトの垂直式の部分はコンベアリフトの素材
+    if (building?.shape?.lift && this.liftDefFor(def)) def = this.liftDefFor(def);
     const base = def.cost ?? [];
     if (def.kind !== 'belt' && def.kind !== 'pipe') return base;
     const count = buildingCells(def, { x: 0, y: 0, z: 0, rotation: 0, shape: building.shape }).length;
@@ -619,6 +641,9 @@ export class Factory {
    * @param {object} [restore] ロード時に復元する状態（このときはコストを消費しない）
    */
   place(typeId, x, z, rotation, restore = null, options = {}) {
+    // ベルトの垂直式の部分は、同じ段階のコンベアリフトとして置く（古いセーブのリフト付きベルトも読み込み時にリフトへ）
+    const liftDef = (restore?.shape ?? options.shape)?.lift ? this.liftDefFor(this.data.buildings.get(typeId)) : null;
+    if (liftDef) typeId = liftDef.id;
     const kind = this.data.buildings.get(typeId)?.kind;
     let y = restore?.y ?? options.y;
     // 電柱はいつも頂点の地面の上に立てる（古いセーブで埋まっていた電柱も持ち上げる）
@@ -744,6 +769,8 @@ export class Factory {
       const current = this.grid.get(cell.x, cell.z);
       if (current?.type === CellType.NODE && def.placement === 'resource_node') {
         this.grid.set(cell.x, cell.z, CellType.BUILDING, id);
+      } else if (current?.type === CellType.OBSTACLE && current.refId === 'lake' && def.placement === 'water_surface') {
+        this.grid.set(cell.x, cell.z, CellType.BUILDING, id); // 撤去すると水面に戻す（releaseCells）
       } else if (current && current.type !== CellType.NODE && this.buildings.has(current.refId)) {
         continue;
       } else {
@@ -770,7 +797,9 @@ export class Factory {
 
   /** 解放済みか（クリエイティブでは全設備） */
   isUnlocked(typeId) {
-    return this.creative || this.unlocked.has(typeId);
+    // コンベアリフトは同じ段階のベルトと一緒に使えるようになる（古いセーブでも）
+    const beltId = this.data.buildings.get(typeId)?.beltId;
+    return this.creative || this.unlocked.has(typeId) || (Boolean(beltId) && this.unlocked.has(beltId));
   }
 
   /** Hubなど撤去できない設備は false */
@@ -870,6 +899,7 @@ export class Factory {
     for (const cell of building.gridCells ?? groundCells(def, building)) {
       if (this.grid.get(cell.x, cell.z)?.refId !== building.id) continue;
       if (building.nodeId) this.grid.set(cell.x, cell.z, CellType.NODE, building.nodeId);
+      else if (def.placement === 'water_surface') this.grid.set(cell.x, cell.z, CellType.OBSTACLE, 'lake');
       else this.grid.clear(cell.x, cell.z);
     }
     this.space.release(buildingCells(def, building), building.id);
@@ -1129,9 +1159,15 @@ export class Factory {
     }
   }
 
-  /** 水抽出機・原油抽出機: 源の純度 × クロック × 基本量（m³/分）で排出口に貯める */
+  /** 抽出機・原油抽出機・揚水ポンプ: 源の純度 × クロック × 基本量（m³/分）で排出口に貯める */
+  /** 抽出機がくみ上げる源（資源の源、または揚水ポンプの水面 = 決まった液体・純度） */
+  extractorSource(building, def = this.data.buildings.get(building.typeId)) {
+    if (def?.fixedResource) return { resource: def.fixedResource, purity: def.fixedPurity ?? 'normal' };
+    return this.resourceNodes.get(building.nodeId) ?? null;
+  }
+
   tickFluidExtractor(building, def) {
-    const node = this.resourceNodes.get(building.nodeId);
+    const node = this.extractorSource(building, def);
     if (!node) return;
     const capacity = def.fluidCapacity ?? 50;
     const current = building.fluidOut?.amount ?? 0;
@@ -1148,14 +1184,19 @@ export class Factory {
       return;
     }
     building.running = true;
-    const perSecond = (def.purityMultiplier[node.purity] ?? 1) * building.clockSpeed * def.baseFluidPerMinute / 60;
+    const perSecond = (def.purityMultiplier[node.purity] ?? 1) * building.clockSpeed * this.extractorBaseRate(def, node.resource) / 60;
     building.fluidOut = { item: node.resource, amount: Math.min(capacity, current + perSecond / this.tps) };
   }
 
   extractorFluidPerMinute(building) {
     const def = this.data.buildings.get(building.typeId);
-    const node = this.resourceNodes.get(building.nodeId);
-    return (def.purityMultiplier?.[node?.purity ?? 'normal'] ?? 1) * building.clockSpeed * (def.baseFluidPerMinute ?? 0);
+    const node = this.extractorSource(building, def);
+    return (def.purityMultiplier?.[node?.purity ?? 'normal'] ?? 1) * building.clockSpeed * this.extractorBaseRate(def, node?.resource);
+  }
+
+  /** 抽出機の基本量（m³/分）。抽出機は源の種類ごとに決められる（fluidPerMinuteByResource） */
+  extractorBaseRate(def, resource) {
+    return def.fluidPerMinuteByResource?.[resource] ?? def.baseFluidPerMinute ?? 0;
   }
 
   tickProcessor(building, def) {

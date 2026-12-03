@@ -310,14 +310,14 @@ export class PipeRenderer {
       });
       const vertical = cell.links.includes(UP) || cell.links.includes(DOWN);
       const opposite = cell.links.length === 2 && Math.abs(cell.links[0] - cell.links[1]) === 2 && !vertical;
-      if (!def.junction && opposite && (cell.x + cell.z) % 2 === 0) {
+      if (!def.junction && opposite && ((cell.x + cell.z) & 1) === 0) {
         add(this.bandMesh(tier, def.color ?? (tier === 'mk2' ? '#e3622c' : '#4fb3c9')), at(linkRotation(cell.links[0]), center), id);
       }
       // 支え: 1つおき＋曲がり・端・設備との接続部には必ず
       if (def.junction) continue;
       const hasBelow = cell.links.includes(DOWN);
       if (hasBelow) continue;
-      const needs = (cell.x + cell.z) % 2 === 0 || !opposite || targets.some((target) => target !== 'pipe');
+      const needs = ((cell.x + cell.z) & 1) === 0 || !opposite || targets.some((target) => target !== 'pipe');
       if (!needs || vertical) continue;
       const ground = groundLevelAt(cell.x, cell.z);
       if (cell.y <= ground) {

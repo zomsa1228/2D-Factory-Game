@@ -5,7 +5,7 @@
     "maxTicksPerFrame": 240
   },
   "world": {
-    "_comment": "ワールド生成（仮値。仕様27「ワールド生成アルゴリズム」は未確定）。sizes の値は1辺のブロック数。infinite は本来チャンク読み込みで無限に広がる想定だが、プロトタイプでは大きな有限ワールドで代用する。",
+    "_comment": "ワールド生成（仮値。仕様27「ワールド生成アルゴリズム」は未確定）。sizes の値は1辺のブロック数。id infinite は古いセーブとの互換のため残しているが、中身は320×320の有限ワールドなので表示名は「特大」（2026-12-03 ユーザー指示「無限は嘘なので変える」）。本当の無限は id endless。",
     "seed": 20261125,
     "size": "giant",
     "sizeX": 128,
@@ -24,9 +24,8 @@
         "side": 192
       },
       "infinite": {
-        "name": "無限",
-        "side": 320,
-        "warning": true
+        "name": "特大",
+        "side": 320
       },
       "huge": {
         "name": "巨大",
@@ -37,6 +36,12 @@
         "name": "超巨大",
         "side": 5120,
         "chunked": true
+      },
+      "endless": {
+        "_comment": "本当の無限ワールド（2026-12-03 ユーザー指示）。端が無く、プレイヤーの周りのチャンクを移動に合わせて作り続け、遠くは捨てる。Hub は原点。作る前に危険の確認画面を出す（src/ui/endlessWorldDialog.js）。id は旧「無限」(infinite = 320×320) と別にしている",
+        "name": "無限",
+        "chunked": true,
+        "endless": true
       }
     },
     "chunked": {

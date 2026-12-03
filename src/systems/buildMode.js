@@ -24,6 +24,7 @@
  *   オブジェクト … 採掘機は近くの鉱床に吸着する
  */
 import { rotatedSize } from '../world/buildGrid.js';
+import { slopeHeight, foundationSlopeCode } from '../world/slopeShape.js';
 import { DIRS, dirBetween, opposite, turn } from '../world/directions.js';
 import { itemEnds, exitTargetCell, localToWorldCell, portOutsideCell, worldPorts, buildingCells } from './shapes.js';
 import { connectorPoint, isWireAnchorDef, isPowerDef } from './power.js';
@@ -99,7 +100,7 @@ export class BuildMode {
 
   /** カーブを選べる設備か（平らなベルトだけ） */
   get canCurve() {
-    return this.selectedDef?.kind === 'belt' && !this.removeMode;
+    return this.selectedDef?.kind === 'belt' && !this.selectedDef.lift && !this.removeMode;
   }
 
   /** カーブ: なし → 左 → 右 */
@@ -137,7 +138,7 @@ export class BuildMode {
   /** 高さを指定して置く設備か（輸送設備） */
   get usesLevel() {
     const def = this.selectedDef;
-    return Boolean(def) && !this.removeMode && def.kind !== 'rail' && def.kind !== 'truck_route' && (def.placement === 'line' || def.placement === 'transport' || def.kind === 'foundation');
+    return Boolean(def) && !this.removeMode && def.kind !== 'rail' && def.kind !== 'truck_route' && (def.placement === 'line' || def.placement === 'transport' || def.placement === 'lift' || def.kind === 'foundation');
   }
 
   enter() {
@@ -327,6 +328,12 @@ export class BuildMode {
       const x = snap(groundPoint.x);
       const z = snap(groundPoint.z);
       return { x, z, y: groundOf(x, z), raw: groundPoint };
+    }
+    if (def.placement === 'lift') {
+      // コンベアリフト: 1回目で底の高さ、2回目で上の高さ（どちらも 地面+N）。2回目は場所を1回目のセルに固定する
+      const x = this.lineStart ? this.lineStart.x : snap(groundPoint.x);
+      const z = this.lineStart ? this.lineStart.z : snap(groundPoint.z);
+      return { x, z, y: this.lineFloor(def, x, z) + level, raw: groundPoint };
     }
     if (def.placement === 'line' || def.placement === 'transport') {
       const x = snap(groundPoint.x);
@@ -854,6 +861,10 @@ export class BuildMode {
       this.confirmWire(def);
       return;
     }
+    if (def.placement === 'lift') {
+      this.confirmLift(def);
+      return;
+    }
     if (def.placement === 'area' || def.placement === 'paint') {
       this.confirmArea(def);
       return;
@@ -871,6 +882,18 @@ export class BuildMode {
     if (!result.ok) this.game.hud.toast(result.reason, 'warn');
     else this.game.hud.toast(`${def.name}を設置しました`);
     this.refreshPreview();
+  }
+
+  /**
+   * 斜面土台の上る向き {x, z}（各成分 -1・0・1）。坂の形の高さの差から求める（角の斜面は斜めに上る）。
+   * この向きに1マス進むごとに1段上げると、隣の坂の高い端と次の坂の低い端がそろう
+   */
+  rampRise(def) {
+    const code = foundationSlopeCode(def, this.rotation);
+    const h = (u, v) => slopeHeight(code, u, v);
+    const gx = h(1, 0.5) - h(0, 0.5);
+    const gz = h(0.5, 1) - h(0.5, 0);
+    return { x: Math.abs(gx) > 0.2 ? Math.sign(gx) : 0, z: Math.abs(gz) > 0.2 ? Math.sign(gz) : 0 };
   }
 
   /** 長方形の範囲（1回目で角、2回目で反対の角）。大きすぎる範囲は切り詰める */
@@ -906,12 +929,21 @@ export class BuildMode {
     // 範囲がすべて同じ高さの土台で埋まっていれば、その上に1段積む（ブロックを積む感覚。2026-12-03 ユーザー指定）。
     // 空いた所があれば、始点の高さで横に広げる
     let layer = planeY;
-    if (def.kind === 'foundation') {
+    if (def.kind === 'foundation' && !def.ramp) {
       while (cellsInArea.every((cell) => filled(cell.x, cell.z, layer))) layer += 1;
+    }
+    // 斜面土台を並べたときは、上る向きに1枚ごとに1段ずつ上げて、つながった1本の坂にする（2026-12-03 ユーザー指定）。
+    // 上る向きと直角の方向は同じ高さ（幅の広い坂）。坂全体が地形に埋まらないよう、まとめて持ち上げる
+    const rampStep = def.kind === 'foundation' && def.ramp ? this.rampRise(def) : null;
+    const rise = (cell) => (rampStep ? Math.round(((cell.x - start.x) * rampStep.x + (cell.z - start.z) * rampStep.z) / tile) : 0);
+    if (rampStep) {
+      let lift = 0;
+      for (const cell of cellsInArea) lift = Math.max(lift, topOf(cell.x, cell.z, (x, z) => factory.terrainTop(x, z)) - (layer + rise(cell)));
+      layer += lift;
     }
     return cellsInArea.map((cell) => {
       const terrain = topOf(cell.x, cell.z, (x, z) => factory.terrainTop(x, z));
-      const y = def.kind === 'foundation' ? Math.max(layer, terrain) : factory.groundLevel(cell.x, cell.z);
+      const y = def.kind === 'foundation' ? Math.max(layer + rise(cell), terrain) : factory.groundLevel(cell.x, cell.z);
       // 塗装は区画（tile×tile）のどこかに平らな土台があれば塗れる
       const paintable = (x, z) => {
         const foundation = factory.foundationAtCell(x, z);
@@ -1020,6 +1052,56 @@ export class BuildMode {
     this.game.hud.toast(`${def.name}をつなぎました`);
     // 続けて引けるように、つないだ先を次の始点にする
     this.lineStart = { x: this.cursor.x, z: this.cursor.z, y: 0, anchorId };
+    this.refreshPreview();
+    this.game.events.emit('build:changed', null);
+  }
+
+  /**
+   * コンベアリフトの設置計画（2026-12-03 ユーザー「底部の高さと上部の高さを指定しておく」）。
+   * 1回目で底（入口）の高さ、2回目で上（出口）の高さを決める。2回目を底より低くすると下りのリフト（1回目が入口）。
+   * 背面から入り、正面へ出る（R で向き）。
+   */
+  liftPlan(def) {
+    const start = this.lineStart;
+    if (!start) {
+      // 底を決める前: 底の高さに1段のリフトを仮に表示する
+      const piece = { x: this.cursor.x, z: this.cursor.z, y: this.cursor.y ?? 0, rotation: this.rotation, shape: { lift: 1 } };
+      const plan = this.checkPieces(def, [piece]);
+      return { ...plan, pieces: plan.pieces.map((entry) => ({ ...entry, cells: entry.cells.slice(0, 1) })) };
+    }
+    const h = (this.cursor.y ?? 0) - start.y;
+    const piece = { x: start.x, z: start.z, y: start.y, rotation: this.rotation, shape: { lift: h || 1 } };
+    const plan = this.checkPieces(def, [piece]);
+    if (!h) return { ...plan, ok: false, reason: '上の高さを底と違う高さにしてください（高さ ▲▼ で選ぶ）' };
+    return plan;
+  }
+
+  confirmLift(def) {
+    if (!this.lineStart) {
+      const plan = this.liftPlan(def);
+      if (!plan.ok && !plan.reason?.startsWith('素材')) {
+        this.game.hud.toast(plan.reason ?? 'ここには置けません', 'warn');
+        return;
+      }
+      this.lineStart = { x: this.cursor.x, z: this.cursor.z, y: this.cursor.y ?? 0 };
+      this.game.hud.toast(`底の高さを 地面+${this.level} に決めました。高さを上の段に変えてもう一度決定してください`);
+      this.refreshPreview();
+      this.game.events.emit('build:changed', null);
+      return;
+    }
+    const plan = this.liftPlan(def);
+    if (!plan.ok) {
+      this.game.hud.toast(plan.reason ?? '置けません', 'warn');
+      return;
+    }
+    const [piece] = plan.pieces;
+    const result = this.game.factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
+    if (!result.ok) {
+      this.game.hud.toast(result.reason, 'warn');
+      return;
+    }
+    this.game.hud.toast(`${def.name}（${piece.shape.lift > 0 ? '上り' : '下り'}${Math.abs(piece.shape.lift)}段）を設置しました`);
+    this.lineStart = null;
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
   }
@@ -1181,6 +1263,12 @@ export class BuildMode {
       renderer.showLineGhost(pieces, true, Boolean(this.lineStart), { arrows: (def.placement === 'paint' || def.ramp) && pieces.length <= 64, flat: true, corner: def.ramp === 'outer' || def.ramp === 'inner' });
       return;
     }
+    if (def.placement === 'lift') {
+      this.plan = this.liftPlan(def);
+      renderer.showLineGhost(this.plan.pieces, this.plan.ok, Boolean(this.lineStart), { arrows: true });
+      this.lastCheck = this.plan;
+      return;
+    }
     if (def.placement === 'line') {
       this.plan = this.trace?.cells.length >= 2 ? this.tracePlan() : this.computeLinePlan();
       renderer.showLineGhost(this.plan?.pieces ?? [], this.plan?.ok ?? false, Boolean(this.lineStart), { arrows: !def?.tile });
@@ -1210,8 +1298,10 @@ export class BuildMode {
     this.focus.x += (forward.x * moveVector.y + right.x * moveVector.x) * speed * deltaSeconds;
     this.focus.z += (forward.z * moveVector.y + right.z * moveVector.x) * speed * deltaSeconds;
     const world = this.game.worldConfig;
-    this.focus.x = Math.min(world.sizeX, Math.max(0, this.focus.x));
-    this.focus.z = Math.min(world.sizeZ, Math.max(0, this.focus.z));
+    if (!world.endless) { // 無限ワールドには端が無い
+      this.focus.x = Math.min(world.sizeX, Math.max(0, this.focus.x));
+      this.focus.z = Math.min(world.sizeZ, Math.max(0, this.focus.z));
+    }
     this.focus.y = this.game.factory.groundLevel(Math.floor(this.focus.x), Math.floor(this.focus.z));
     rig.follow(this.focus);
 

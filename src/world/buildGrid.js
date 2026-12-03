@@ -51,6 +51,8 @@ export class BuildGrid {
   constructor(sizeX, sizeZ) {
     this.sizeX = sizeX;
     this.sizeZ = sizeZ;
+    /** 無限ワールド（大きさ Infinity）。どこでもワールドの中（負の座標も） */
+    this.endless = !Number.isFinite(sizeX) || !Number.isFinite(sizeZ);
     /** "x,z" -> { type, refId }（プレイヤーが置いた物。小さいワールドでは生成時の木・岩・鉱床もここ） */
     this.cells = new Map();
     /**
@@ -65,6 +67,7 @@ export class BuildGrid {
   }
 
   isInside(x, z) {
+    if (this.endless) return true;
     return x >= 0 && z >= 0 && x < this.sizeX && z < this.sizeZ;
   }
 

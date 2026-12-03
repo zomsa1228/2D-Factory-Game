@@ -419,7 +419,10 @@ class Game {
   /** セーブデータを適用する（saveSystem から呼ばれる） */
   applySave(saved, text = null) {
     const world = saved.world ?? {};
-    const sameWorld = world.seed === this.worldConfig.seed && (world.sizeX ?? 64) === this.worldConfig.sizeX;
+    // 大きさは id で比べる（無限ワールドの大きさ Infinity は JSON では null になる）。id の無い古いセーブは1辺の長さで
+    const sameWorld = world.seed === this.worldConfig.seed && (world.size
+      ? world.size === this.worldConfig.size
+      : (world.sizeX ?? 64) === this.worldConfig.sizeX);
     const cut = new Set(world.cutTrees ?? []);
     const regrow = !this.layout.chunked && [...this.cutTrees].some((id) => !cut.has(id));
     if ((!sameWorld || regrow) && !this.pendingWorld?.saveText) {
@@ -1444,7 +1447,7 @@ class Game {
       const node = this.factory.resourceNodes.get(picked.nodeId);
       if (!node || this.factory.minerOnNode(node.id)) return null;
       if (this.data.items.get(node.resource)?.category === 'fluid') {
-        this.hud.toast(`${this.data.itemName(node.resource)}の源です（${node.purity === 'high' ? '高' : node.purity === 'low' ? '低' : '通常'}純度）。${node.resource === 'water' ? '水抽出機' : '原油抽出機'}を置いてくみ上げます`);
+        this.hud.toast(`${this.data.itemName(node.resource)}の源です（${node.purity === 'high' ? '高' : node.purity === 'low' ? '低' : '通常'}純度）。${node.resource === 'water' ? '抽出機' : '抽出機か原油抽出機'}を置いてくみ上げます`);
         return null;
       }
       return { kind: 'node', node, distance: Math.hypot(node.x + 1 - position.x, node.z + 1 - position.z) - 0.6, range: this.data.config.manualMining.range };

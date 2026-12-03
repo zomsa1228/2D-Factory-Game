@@ -265,7 +265,7 @@
           "amount": 1
         }
       ],
-      "description": "毎分60個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（リフト）で上下する。"
+      "description": "毎分60個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（その部分は同じMkのコンベアリフトになる）で上下する。"
     },
     {
       "id": "belt_mk2",
@@ -288,7 +288,7 @@
           "amount": 1
         }
       ],
-      "description": "毎分120個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（リフト）で上下する。"
+      "description": "毎分120個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（その部分は同じMkのコンベアリフトになる）で上下する。"
     },
     {
       "id": "belt_mk3",
@@ -311,7 +311,7 @@
           "amount": 1
         }
       ],
-      "description": "毎分270個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（リフト）で上下する。"
+      "description": "毎分270個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（その部分は同じMkのコンベアリフトになる）で上下する。"
     },
     {
       "id": "belt_mk4",
@@ -338,7 +338,7 @@
           "amount": 1
         }
       ],
-      "description": "毎分480個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（リフト）で上下する。"
+      "description": "毎分480個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（その部分は同じMkのコンベアリフトになる）で上下する。"
     },
     {
       "id": "belt_mk5",
@@ -365,7 +365,140 @@
           "amount": 1
         }
       ],
-      "description": "毎分780個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（リフト）で上下する。"
+      "description": "毎分780個を運ぶ。2点をクリック（タップ→設置）で引く。高さを変えると階段式（3ブロックで1段）か垂直式（その部分は同じMkのコンベアリフトになる）で上下する。"
+    },
+    {
+      "id": "conveyor_lift_mk1",
+      "name": "コンベアリフト Mk.1",
+      "kind": "belt",
+      "lift": true,
+      "beltId": "belt_mk1",
+      "category": "logistics",
+      "model": "belt",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "lift",
+      "tier": 1,
+      "itemsPerMinute": 60,
+      "color": "#d9a536",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 1
+        }
+      ],
+      "description": "ベルトを真上（真下）へ運ぶ。毎分60個（ベルトコンベア Mk.1と同じ）。高さ（地面+N）を選んで置くと、背面の下から入り正面の上へ出る。ベルトを垂直式で引いたときの上下の部分もこのリフトになる。素材は1段ごと（仮値）。"
+    },
+    {
+      "id": "conveyor_lift_mk2",
+      "name": "コンベアリフト Mk.2",
+      "kind": "belt",
+      "lift": true,
+      "beltId": "belt_mk2",
+      "category": "logistics",
+      "model": "belt",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "lift",
+      "tier": 2,
+      "itemsPerMinute": 120,
+      "color": "#58b4d6",
+      "cost": [
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 1
+        }
+      ],
+      "description": "ベルトを真上（真下）へ運ぶ。毎分120個（ベルトコンベア Mk.2と同じ）。高さ（地面+N）を選んで置くと、背面の下から入り正面の上へ出る。ベルトを垂直式で引いたときの上下の部分もこのリフトになる。素材は1段ごと（仮値）。"
+    },
+    {
+      "id": "conveyor_lift_mk3",
+      "name": "コンベアリフト Mk.3",
+      "kind": "belt",
+      "lift": true,
+      "beltId": "belt_mk3",
+      "category": "logistics",
+      "model": "belt",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "lift",
+      "tier": 3,
+      "itemsPerMinute": 270,
+      "color": "#e0603a",
+      "cost": [
+        {
+          "item": "steel_beam",
+          "amount": 1
+        }
+      ],
+      "description": "ベルトを真上（真下）へ運ぶ。毎分270個（ベルトコンベア Mk.3と同じ）。高さ（地面+N）を選んで置くと、背面の下から入り正面の上へ出る。ベルトを垂直式で引いたときの上下の部分もこのリフトになる。素材は1段ごと（仮値）。"
+    },
+    {
+      "id": "conveyor_lift_mk4",
+      "name": "コンベアリフト Mk.4",
+      "kind": "belt",
+      "lift": true,
+      "beltId": "belt_mk4",
+      "category": "logistics",
+      "model": "belt",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "lift",
+      "tier": 4,
+      "itemsPerMinute": 480,
+      "color": "#9b7be0",
+      "cost": [
+        {
+          "item": "steel_beam",
+          "amount": 1
+        },
+        {
+          "item": "plastic",
+          "amount": 1
+        }
+      ],
+      "description": "ベルトを真上（真下）へ運ぶ。毎分480個（ベルトコンベア Mk.4と同じ）。高さ（地面+N）を選んで置くと、背面の下から入り正面の上へ出る。ベルトを垂直式で引いたときの上下の部分もこのリフトになる。素材は1段ごと（仮値）。"
+    },
+    {
+      "id": "conveyor_lift_mk5",
+      "name": "コンベアリフト Mk.5",
+      "kind": "belt",
+      "lift": true,
+      "beltId": "belt_mk5",
+      "category": "logistics",
+      "model": "belt",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "lift",
+      "tier": 5,
+      "itemsPerMinute": 780,
+      "color": "#e8e3d8",
+      "cost": [
+        {
+          "item": "steel_beam",
+          "amount": 1
+        },
+        {
+          "item": "rubber",
+          "amount": 1
+        }
+      ],
+      "description": "ベルトを真上（真下）へ運ぶ。毎分780個（ベルトコンベア Mk.5と同じ）。高さ（地面+N）を選んで置くと、背面の下から入り正面の上へ出る。ベルトを垂直式で引いたときの上下の部分もこのリフトになる。素材は1段ごと（仮値）。"
     },
     {
       "id": "splitter",
@@ -1792,20 +1925,19 @@
       "description": "液体を2400m³まで貯める。前後の液体口のどちらからでも出し入れする。"
     },
     {
-      "id": "water_extractor",
-      "name": "水抽出機",
+      "id": "water_pump",
+      "name": "揚水ポンプ",
       "kind": "fluid_extractor",
       "category": "production",
-      "model": "water_extractor",
+      "model": "water_pump",
       "size": {
-        "width": 2,
-        "depth": 2,
+        "width": 1,
+        "depth": 1,
         "height": 2
       },
-      "placement": "resource_node",
-      "nodeResources": [
-        "water"
-      ],
+      "placement": "water_surface",
+      "fixedResource": "water",
+      "fixedPurity": "normal",
       "baseFluidPerMinute": 120,
       "purityMultiplier": {
         "low": 0.5,
@@ -1834,7 +1966,57 @@
           "amount": 20
         }
       ],
-      "description": "地下水源の上に置き、水をくみ上げる。"
+      "description": "池・湖の水面に置き、水をくみ上げる（中純度・毎分120m³）。正面の液体口からパイプで送る。地下水源などの湧き出る源には抽出機を使う。"
+    },
+    {
+      "id": "water_extractor",
+      "name": "抽出機",
+      "kind": "fluid_extractor",
+      "category": "production",
+      "model": "water_extractor",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "resource_node",
+      "nodeResources": [
+        "water",
+        "crude_oil"
+      ],
+      "fluidPerMinuteByResource": {
+        "water": 60,
+        "crude_oil": 60
+      },
+      "baseFluidPerMinute": 120,
+      "purityMultiplier": {
+        "low": 0.5,
+        "normal": 1,
+        "high": 2
+      },
+      "fluidCapacity": 50,
+      "powerMW": 20,
+      "defaultClockSpeed": 1.0,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 20
+        },
+        {
+          "item": "iron_rod",
+          "amount": 20
+        }
+      ],
+      "description": "液体（将来はガスも）の湧き出る源の上に置いて抽出する。今は地下水源・原油源に対応（通常純度で水・原油とも毎分60m³。低純度は半分、高純度は2倍）。池・湖の水は揚水ポンプでくむ。"
     },
     {
       "id": "oil_extractor",

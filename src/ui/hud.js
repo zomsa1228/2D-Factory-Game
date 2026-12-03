@@ -301,14 +301,14 @@ export class Hud {
       const unlocked = game.factory.isUnlocked(def.id);
       const affordable = game.creative || game.inventory.hasAll(def.cost ?? []);
       const selected = !buildMode.removeMode && buildMode.selectedTypeId === def.id;
-      const unit = def.placement === 'line' ? '/区間' : def.placement === 'area' ? '/マス' : '';
+      const unit = def.placement === 'line' ? '/区間' : def.placement === 'lift' ? '/段' : def.placement === 'area' ? '/マス' : '';
       const cost = game.creative
         ? '無料（クリエイティブ）'
         : (def.cost ?? []).length
           ? def.cost.map((entry) => `${game.data.itemName(entry.item)}×${entry.amount}`).join(' ') + unit
           : '素材なし';
       let size = `${def.size.width}×${def.size.depth}`;
-      if (def.placement === 'line') size = def.itemsPerMinute ? `毎分${def.itemsPerMinute}` : '1区間';
+      if (def.placement === 'line' || def.placement === 'lift') size = def.itemsPerMinute ? `毎分${def.itemsPerMinute}` : '1区間';
       if (def.placement === 'wire') size = '電柱間';
       if (def.placement === 'vertex') size = '頂点';
       if (def.placement === 'area') size = '範囲';
@@ -341,6 +341,7 @@ export class Hud {
     let confirmText = buildMode.removeMode ? '撤去する' : '設置する';
     if (isLine) confirmText = buildMode.lineStart ? '終点を決定' : buildMode.curveMode && buildMode.canCurve ? '設置する' : '始点を決定';
     if (isArea) confirmText = buildMode.lineStart ? '反対の角を決定' : '角を決定';
+    if (def?.placement === 'lift' && !buildMode.removeMode) confirmText = buildMode.lineStart ? '上の高さを決定' : '底の高さを決定';
     const levelTools = buildMode.usesLevel
       ? [
         el('div', { class: 'palette-level' }, [
@@ -379,6 +380,10 @@ export class Hud {
       hintText = `${isTouch ? '指でなぞると、その道筋に敷きます' : 'ドラッグでなぞると、その道筋に敷きます'}。または${buildMode.lineStart ? '終点をクリック' : '始点をクリック'}してL字に敷きます。隣の${def.kind === 'rail' ? '線路' : '道'}と自動でつながります（向きなし・分岐も可）。`;
     } else if (def?.placement === 'vehicle') {
       hintText = 'クリック（タップ→設置）で車両を置きます。R で向きを回します。置いたら近づいて F で運転。';
+    } else if (def?.placement === 'lift' && !buildMode.removeMode) {
+      hintText = buildMode.lineStart
+        ? `上の高さ（出口）を選んで決定（今は 地面+${buildMode.level}。底は 地面+${buildMode.lineStart.y - game.factory.groundTop(buildMode.lineStart.x, buildMode.lineStart.z)}）。底より低くすると下りのリフトになります。右クリック／Escで取り消し。`
+        : `底の高さ（入口、地面+N。今は+${buildMode.level}）を選んで置く場所を決定し、次に上の高さを選んでもう一度決定します。背面から入り正面から出ます（R で向き）。ベルトを垂直式で引いても、上下の部分はこのリフトになります。`;
     } else if (def?.placement === 'vertex') {
       hintText = 'セルの角（頂点）をクリックして電柱を立てます。';
     } else if (isLine) {

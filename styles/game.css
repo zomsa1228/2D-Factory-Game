@@ -2150,6 +2150,50 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
   margin-top: 3px;
 }
 
+/* ---------------- 無限ワールドを作る前の確認（2026-12-03） ---------------- */
+.endless-dialog__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.endless-risks {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: risk;
+}
+
+.endless-risks li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  row-gap: 2px;
+  padding: 6px 8px;
+  margin-bottom: 4px;
+  border-left: 3px solid #e05a4f;
+  background: rgba(224, 90, 79, 0.1);
+  counter-increment: risk;
+}
+
+.endless-risks li::before {
+  content: counter(risk, decimal-leading-zero);
+  grid-row: span 2;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.8rem;
+  color: #f08a2c;
+}
+
+.endless-risks__title {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.endless-risks__text {
+  font-size: 0.78rem;
+  color: var(--ink-dim, inherit);
+}
+
 /* ---------------- ソナーの対象選択・使うボタン ---------------- */
 .sonar-choices {
   display: grid;

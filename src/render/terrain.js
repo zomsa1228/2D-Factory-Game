@@ -309,8 +309,8 @@ export class TerrainStreamer {
     /** 近くのチャンクが見える／見えなくなったとき（木・岩・鉱床の出し入れ） */
     this.onNearChanged = null;
 
-    // ワールドの外側に1チャンク（丘）まで描く
-    this.minChunk = -1;
+    // ワールドの外側に1チャンク（丘）まで描く。無限ワールド（大きさ Infinity）は負の方向にもどこまでも描く
+    this.minChunk = Number.isFinite(source.sizeX) && Number.isFinite(source.sizeZ) ? -1 : -Infinity;
     this.maxChunkX = Math.ceil(source.sizeX / CHUNK_CELLS);
     this.maxChunkZ = Math.ceil(source.sizeZ / CHUNK_CELLS);
   }

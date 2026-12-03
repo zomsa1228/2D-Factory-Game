@@ -16,6 +16,10 @@
  *   向きは RAIL_DIRS と同じ（0=-Z, 1=-X, 2=+Z, 3=+X）。坂のセルの段（level）は低い方のまま、見た目と人・車の高さだけ坂になる。
  *   斜面の多い地域と段々の多い地域ができるよう、広いノイズで分ける。
  *
+ * - 無限ワールド（2026-12-03 ユーザー指示、sizeX/sizeZ が Infinity）: 端（外周の壁）が無く、チャンクの番号に上限も下限も無い。
+ *   Hub は原点（0, 0）の周りに置き、そこから東西南北どこまでも同じ式で地形が続く（負の座標も同じ式）。
+ *   作るのはプレイヤーの周りのチャンクだけで、遠くのチャンクは LRU で捨てる（作り直せば同じ内容）。
+ *
  * 数値はすべて仮値（仕様27「ワールド生成アルゴリズム」は未確定）。config.json の world.chunked で変えられる。
  */
 import { createSeededRandom } from '../core/random.js';
@@ -106,13 +110,19 @@ export class ChunkedWorld {
     this.sizeX = worldConfig.sizeX;
     this.sizeZ = worldConfig.sizeZ;
     this.biomes = biomes;
-    this.borderWidth = 2;
+    /** 無限ワールド（端なし・負の座標あり） */
+    this.endless = !Number.isFinite(this.sizeX) || !Number.isFinite(this.sizeZ);
+    // 無限ワールドには外周の壁が無い（-Infinity にしておくと、外周・ワールド外の判定がどこでも「中」になる）
+    this.borderWidth = this.endless ? -Infinity : 2;
     this.chunksX = Math.ceil(this.sizeX / CHUNK);
     this.chunksZ = Math.ceil(this.sizeZ / CHUNK);
 
+    // Hub はワールドの中央（無限ワールドは原点。遠いほど表示の精度が落ちるので、始まりは原点の近くにする）
+    const centerX = this.endless ? 0 : this.sizeX / 2;
+    const centerZ = this.endless ? 0 : this.sizeZ / 2;
     this.hub = {
-      x: Math.floor(this.sizeX / 2 - hubSize.width / 2),
-      z: Math.floor(this.sizeZ / 2 - hubSize.depth / 2),
+      x: Math.floor(centerX - hubSize.width / 2),
+      z: Math.floor(centerZ - hubSize.depth / 2),
     };
     this.hubSize = hubSize;
     this.hubCenter = { x: this.hub.x + hubSize.width / 2, z: this.hub.z + hubSize.depth / 2 };
@@ -292,7 +302,7 @@ export class ChunkedWorld {
   slopeResolver(localLevel = () => null, localLake = () => null) {
     const out = { level: 0, biome: 0, lake: 0, height: 0 };
     const cells = new Map();
-    const key = (x, z) => x * 16384 + z;
+    const key = (x, z) => x * 67108864 + z; // 負の座標でも重ならない
     const cell = (x, z) => {
       const k = key(x, z);
       let entry = cells.get(k);
@@ -353,6 +363,7 @@ export class ChunkedWorld {
   }
 
   inside(x, z) {
+    if (this.endless) return true;
     return x >= 0 && z >= 0 && x < this.sizeX && z < this.sizeZ;
   }
 
@@ -363,13 +374,19 @@ export class ChunkedWorld {
 
   /* ---------------- チャンク ---------------- */
 
+  /** チャンク番号の組 → 1つの数（負の番号でも重ならない。|cz| < 2^25 まで） */
   chunkKey(cx, cz) {
-    return cx * 4096 + cz;
+    return cx * 67108864 + cz;
+  }
+
+  /** チャンク番号がワールドの中か（無限ワールドはどれでも中） */
+  chunkInWorld(cx, cz) {
+    return this.endless || (cx >= 0 && cz >= 0 && cx < this.chunksX && cz < this.chunksZ);
   }
 
   /** チャンク（無ければ作る）。ワールド外は null */
   chunk(cx, cz) {
-    if (cx < 0 || cz < 0 || cx >= this.chunksX || cz >= this.chunksZ) return null;
+    if (!this.chunkInWorld(cx, cz)) return null;
     const key = this.chunkKey(cx, cz);
     let chunk = this.chunks.get(key);
     if (!chunk) {
@@ -572,7 +589,7 @@ export class ChunkedWorld {
 
   /** チャンクの鉱床（作って Factory 用の Map に登録する。地形のチャンクを作らずに求められる） */
   nodesOfChunk(cx, cz) {
-    if (cx < 0 || cz < 0 || cx >= this.chunksX || cz >= this.chunksZ) return [];
+    if (!this.chunkInWorld(cx, cz)) return [];
     const key = this.chunkKey(cx, cz);
     const cached = this.chunkNodes.get(key);
     if (cached) return cached;

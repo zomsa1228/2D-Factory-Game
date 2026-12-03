@@ -66,10 +66,13 @@ export function browserSaveWorld(storageKey) {
  */
 export function makeWorldConfig(base, settings = {}) {
   const size = base.sizes?.[settings.size] ? settings.size : base.size ?? 'small';
-  const side = base.sizes?.[size]?.side ?? base.sizeX ?? 64;
+  const entry = base.sizes?.[size];
+  // endless: 本当の無限ワールド（2026-12-03）。端が無いので大きさは Infinity（座標は原点を中心に負の方向にも続く）
+  const endless = Boolean(entry?.endless);
+  const side = endless ? Infinity : entry?.side ?? base.sizeX ?? 64;
   const seed = Number.isFinite(Number(settings.seed)) ? Number(settings.seed) >>> 0 : base.seed;
   // chunked: 巨大ワールド（チャンクごとに必要な所だけ作る。chunkWorld.js）
-  return { ...base, size, seed, sizeX: side, sizeZ: side, chunkedWorld: Boolean(base.sizes?.[size]?.chunked) };
+  return { ...base, size, seed, sizeX: side, sizeZ: side, endless, chunkedWorld: endless || Boolean(entry?.chunked) };
 }
 
 /** 文字列のシード（数字以外も可）を32bitの数にする */
