@@ -1,7 +1,7 @@
 /**
  * fluidModels.js
  * 液体設備のモデル: パイプ（隣のパイプ・液体口に合わせて形が変わる）、ポンプ、液体タンク、
- * 水抽出機、原油抽出機、精製機、充填機、燃料発電機、地下水源・原油源。
+ * 抽出機（旧 水抽出機）、揚水ポンプ、原油抽出機、精製機、充填機、燃料発電機、地下水源・原油源。
  * パイプ本体は pipeModels.js（口のつながりに合わせて直管・曲がりを描く）。
  * 規格: 設備のルートは占有範囲の中心・地面。正面は -Z。
  */
@@ -111,7 +111,7 @@ function extractorBase(kit, accent) {
   kit.hazardStripe(1.3, 0.08, 0.05, 0, 0.3, -0.76, 'x', 6);
 }
 
-/** 水抽出機（2×2）。吸い上げ管と水色の帯 */
+/** 抽出機（旧 水抽出機、2×2）。吸い上げ管と水色の帯 */
 export function buildWaterExtractorModel(scene) {
   const root = new TransformNode('water_ext_root', scene);
   const kit = new ModelKit(scene, 'water_ext');
@@ -123,6 +123,36 @@ export function buildWaterExtractorModel(scene) {
   const lamp = glow(scene, 'water_ext_lamp', '#7fd6ff');
   glowBox(scene, lamp, 0.6, 0.05, 0.02, 0.1, 1.2, -0.27, root);
   return { root };
+}
+
+/** 揚水ポンプ（1×1、池・湖の水面に置く）。浮き台の上のポンプ筐体と、水へ下ろした吸い込み管 */
+export function buildWaterPumpModel(scene) {
+  const root = new TransformNode('water_pump_root', scene);
+  const kit = new ModelKit(scene, 'water_pump');
+  // 浮き台（黄黒の縁）と吸い込み管
+  kit.chamferBox(PALETTE.frame, 0.94, 0.12, 0.94, 0.12, 0, 0, 0);
+  kit.hazardStripe(0.86, 0.06, 0.04, 0, 0.03, -0.46, 'x', 5);
+  kit.cylinder(PIPE_COLOR, 0.5, 0.2, 0.2, 0.26, -0.38, 0.26, { tessellation: 8 });
+  kit.cylinder(PALETTE.frameLight, 0.06, 0.3, 0.3, 0.26, -0.42, 0.26, { tessellation: 8 });
+  // ポンプ筐体（水色の帯）とモーター
+  kit.chamferBox(PALETTE.panel, 0.62, 0.62, 0.62, 0.1, 0, 0.12, 0.06);
+  kit.box('#4a8fd0', 0.64, 0.08, 0.64, 0, 0.56, 0.06);
+  kit.cylinder(PALETTE.frame, 0.34, 0.3, 0.3, 0, 0.74, 0.1, { tessellation: 10 });
+  kit.cylinder(PALETTE.orange, 0.06, 0.32, 0.32, 0, 1.06, 0.1, { tessellation: 10 });
+  // 吸い込み管から筐体へ、筐体から正面の液体口へ
+  kit.pipe(PIPE_COLOR, 0.4, 0.16, 0.26, 0.3, 0.26, 'y');
+  kit.pipe(PIPE_COLOR, 0.34, 0.26, 0, PIPE_Y, -0.36, 'z');
+  kit.build(root);
+  const lamp = glow(scene, 'water_pump_lamp', '#7fd6ff');
+  const light = glowBox(scene, lamp, 0.4, 0.05, 0.02, 0, 0.4, -0.26, root);
+  let t = 0;
+  return {
+    root,
+    animate(dt, state) {
+      t += dt;
+      light.scaling.x = state.running ? 0.7 + Math.sin(t * 6) * 0.3 : 0.3;
+    },
+  };
 }
 
 /** 原油抽出機（2×2、高さ3）。上下するポンプの腕 */
@@ -261,6 +291,7 @@ export const FLUID_MODEL_FACTORIES = {
   pump: buildPumpModel,
   fluid_tank: buildFluidTankModel,
   water_extractor: buildWaterExtractorModel,
+  water_pump: buildWaterPumpModel,
   oil_extractor: buildOilExtractorModel,
   refinery: buildRefineryModel,
   filler: buildFillerModel,

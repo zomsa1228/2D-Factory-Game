@@ -40,6 +40,7 @@
       ],
       "unlocks": [
         "belt_mk2",
+        "conveyor_lift_mk2",
         "coal_generator",
         "storage_filter",
         "container",
@@ -110,10 +111,12 @@
         "pump",
         "fluid_tank",
         "water_extractor",
+        "water_pump",
         "oil_extractor",
         "refinery",
         "filler",
         "belt_mk3",
+        "conveyor_lift_mk3",
         "storage_large"
       ]
     },
@@ -165,6 +168,7 @@
       "unlocks": [
         "fuel_generator",
         "belt_mk4",
+        "conveyor_lift_mk4",
         "manufacturer",
         "blender"
       ],
@@ -215,6 +219,7 @@
       ],
       "unlocks": [
         "belt_mk5",
+        "conveyor_lift_mk5",
         "cloud_uploader",
         "cloud_downloader"
       ]

@@ -203,8 +203,13 @@ export class WorldRenderer {
     this.setupFog(this.terrainStreamer.farDistance, rendering);
 
     // 建築用の不可視の地面（ポインター位置からセルを求めるための当たり判定）
-    this.pickGround = MeshBuilder.CreateGround('pick_ground', { width: sizeX + 400, height: sizeZ + 400 }, scene);
-    this.pickGround.position.set(sizeX / 2, 0, sizeZ / 2);
+    // 無限ワールド（大きさ Infinity）は、見ている所に付いて動く広い板にする（updateStreaming で動かす）
+    this.pickGroundFollows = !Number.isFinite(sizeX) || !Number.isFinite(sizeZ);
+    const pickWidth = this.pickGroundFollows ? 4000 : sizeX + 400;
+    const pickDepth = this.pickGroundFollows ? 4000 : sizeZ + 400;
+    this.pickGround = MeshBuilder.CreateGround('pick_ground', { width: pickWidth, height: pickDepth }, scene);
+    if (this.pickGroundFollows) this.pickGround.position.set(hubCenter.x, 0, hubCenter.z);
+    else this.pickGround.position.set(sizeX / 2, 0, sizeZ / 2);
     this.pickGround.isVisible = false;
     this.pickGround.isPickable = true;
 
@@ -324,6 +329,11 @@ export class WorldRenderer {
     const cz = target.z + (length > 0.01 ? (fz / length) * ahead : 0);
     this.streamCenter.x = cx;
     this.streamCenter.z = cz;
+    if (this.pickGroundFollows) {
+      // 板の端に近づいたら付け直す（毎フレーム動かすと当たり判定の作り直しが増える）
+      const ground = this.pickGround.position;
+      if (Math.abs(ground.x - cx) > 800 || Math.abs(ground.z - cz) > 800) ground.set(Math.round(cx), 0, Math.round(cz));
+    }
     this.terrainStreamer.update(cx, cz, this.streamBudgetMs ?? 4);
     this.decorationTimer = (this.decorationTimer ?? 0) - deltaSeconds;
     if (this.decorationTimer <= 0) {
@@ -361,10 +371,11 @@ export class WorldRenderer {
 
   /** ワールドの中のチャンクのうち、中心から distance 以内のもの */
   worldChunksWithin(distance) {
+    const list = this.terrainStreamer.chunksWithin(this.streamCenter.x, this.streamCenter.z, distance);
+    if (this.chunkedWorld?.endless) return list; // 無限ワールドは負の番号のチャンクも中
     const maxX = Math.ceil(this.gridSize.x / CHUNK_CELLS);
     const maxZ = Math.ceil(this.gridSize.z / CHUNK_CELLS);
-    return this.terrainStreamer.chunksWithin(this.streamCenter.x, this.streamCenter.z, distance)
-      .filter((c) => c.cx >= 0 && c.cz >= 0 && c.cx < maxX && c.cz < maxZ);
+    return list.filter((c) => c.cx >= 0 && c.cz >= 0 && c.cx < maxX && c.cz < maxZ);
   }
 
   chunkContent(cx, cz) {
@@ -403,7 +414,7 @@ export class WorldRenderer {
       for (const decoration of content.decorations) {
         if (decoration.kind === 'tree' && this.isTreeCut(decoration.id)) continue;
         const variants = prototypes[decoration.kind];
-        const variant = variants[(decoration.x * 7 + decoration.z * 13) % variants.length];
+        const variant = variants[(((decoration.x * 7 + decoration.z * 13) % variants.length) + variants.length) % variants.length]; // 負の座標でも 0 以上
         const index = push(variant, decoration.x + 0.5, decoration.y ?? 0, decoration.z + 0.5, decoration.scale, decoration.angle, decoration.kind === 'tree' ? decoration.id : null);
         if (decoration.kind === 'tree') this.treeInstances.set(decoration.id, { mesh: variant, index });
       }
@@ -427,8 +438,16 @@ export class WorldRenderer {
       mesh.isVisible = count > 0;
     }
     this.lastCullMatrix = null; // 次のフレームで選び直す
-    // 鉱床のモデル: 遠くのものは隠す（作ったモデルは使い回す）
-    for (const [id, model] of this.nodeModels) model.root.setEnabled(shownNodes.has(id));
+    // 鉱床のモデル: 遠くのものは隠す（作ったモデルは使い回す）。
+    // 無限ワールドではどこまでも増えていくので、隠したモデルが多くなったら捨てる（近づけばまた作る）
+    const pruneHidden = this.chunkedWorld?.endless && this.nodeModels.size > shownNodes.size + 160;
+    for (const [id, model] of this.nodeModels) {
+      if (shownNodes.has(id)) model.root.setEnabled(true);
+      else if (pruneHidden) {
+        model.root.dispose(false, false); // 材質は他の鉱床と共有なので残す
+        this.nodeModels.delete(id);
+      } else model.root.setEnabled(false);
+    }
     this.refreshGroundCover();
   }
 

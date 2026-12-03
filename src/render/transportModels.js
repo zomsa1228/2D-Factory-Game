@@ -228,28 +228,50 @@ export class TransportModels {
     });
   }
 
-  /** 垂直式（コンベアリフト）: 背面から入り、h 段上（下）の正面へ出る */
+  /**
+   * コンベアリフト（垂直式）: 背面の下から入り、h 段上（下）の正面へ出る。
+   * 四隅の柱で囲んだ塔。左右は生成りのパネル（段ごとの継ぎ目・ティア色の縦帯）、中は昇降する桟付きの帯。
+   * 入口・出口は開口（のれん）とベルト面で、つながるベルトと高さをそろえる。
+   */
   liftBelt(def, h) {
     return this.prototype(`belt_lift_${def.id}_${h}`, () => {
       const kit = new ModelKit(this.scene, `lift_${def.id}`);
       const bottom = Math.min(0, h);
+      const top = Math.max(0, h);
       const height = Math.abs(h) + 1;
-      // 四隅の柱と、1段ごとの枠
+      const inY = 0; // 入口の段（置いた高さ）。出口は h 段上（下りは下）
+      const outY = h;
+      // 足元の台座と四隅の柱
+      kit.chamferBox(PALETTE.concreteDark, 0.98, 0.06, 0.98, 0.16, 0, bottom, 0);
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        kit.box(PALETTE.frame, 0.1, height, 0.1, sx * 0.4, bottom, sz * 0.4);
+        kit.box(PALETTE.frame, 0.12, height - 0.04, 0.12, sx * 0.42, bottom + 0.04, sz * 0.42);
       }
-      for (let level = 0; level <= Math.abs(h); level += 1) {
-        const y = bottom + level;
-        kit.box(PALETTE.frameLight, 0.9, 0.06, 0.08, 0, y + 0.02, -0.4);
-        kit.box(PALETTE.frameLight, 0.9, 0.06, 0.08, 0, y + 0.02, 0.4);
-        kit.box(def.color, 0.04, 0.05, 0.7, -0.45, y + 0.5, 0);
+      // 左右のパネル（段ごとに継ぎ目の横桟、ティア色の縦帯）
+      for (const side of [-1, 1]) {
+        kit.box(PALETTE.panel, 0.05, height - 0.2, 0.74, side * 0.44, bottom + 0.1, 0);
+        kit.box(def.color, 0.02, height - 0.5, 0.06, side * 0.47, bottom + 0.25, 0.22);
+        for (let level = 0; level <= Math.abs(h) + 1; level += 1) kit.box(PALETTE.frameLight, 0.07, 0.05, 0.86, side * 0.44, bottom + Math.min(level, height - 0.05), 0);
       }
-      // 中央の昇降帯（ゴム）と、入口・出口のフード
-      kit.box(PALETTE.rubber, 0.6, height - 0.2, 0.2, 0, bottom + 0.1, 0.05);
-      kit.box(PALETTE.panel, 0.86, 0.12, 0.86, 0, bottom + height - 0.12, 0);
-      kit.hazardStripe(0.86, 0.06, 0.06, 0, h > 0 ? 0.1 : h + 0.1, 0.43, 'x', 5);
-      kit.box(PALETTE.rubber, 0.74, 0.08, 0.5, 0, 0.16, 0.25);
-      kit.box(PALETTE.rubber, 0.74, 0.08, 0.5, 0, h + 0.16, -0.25);
+      // 背面（入口の上）と正面（出口の下）を塞ぐパネル
+      const backFrom = inY + 0.55;
+      if (top + 1 - backFrom > 0.1) kit.box(PALETTE.panelShade, 0.8, top + 1 - backFrom - 0.12, 0.05, 0, backFrom, 0.44);
+      const frontTo = outY;
+      if (frontTo - bottom > 0.1) kit.box(PALETTE.panelShade, 0.8, frontTo - bottom - 0.02, 0.05, 0, bottom + 0.06, -0.44);
+      // 入口・出口の開口: 上の庇（青緑=入口、橙=出口）と黒いのれん
+      kit.box(PALETTE.frame, 0.84, 0.1, 0.1, 0, inY + 0.5, 0.44);
+      kit.box('#4fd1b8', 0.6, 0.05, 0.03, 0, inY + 0.52, 0.5);
+      kit.box(PALETTE.frame, 0.84, 0.1, 0.1, 0, outY + 0.5, -0.44);
+      kit.box('#f08a2c', 0.6, 0.05, 0.03, 0, outY + 0.52, -0.5);
+      // 中の昇降帯（ゴム）と桟
+      kit.box(PALETTE.rubber, 0.62, height - 0.3, 0.12, 0, bottom + 0.15, 0.05);
+      for (let y = bottom + 0.3; y < top + 0.8; y += 0.25) kit.box('#3b3e45', 0.6, 0.03, 0.16, 0, y, 0.05);
+      // 天井と警告帯
+      kit.chamferBox(PALETTE.panel, 0.96, 0.1, 0.96, 0.14, 0, bottom + height - 0.1, 0);
+      kit.box(PALETTE.frame, 0.98, 0.04, 0.98, 0, bottom + height - 0.14, 0);
+      kit.hazardStripe(0.8, 0.06, 0.04, 0, inY + 0.06, 0.465, 'x', 5);
+      // 入口・出口のベルト面（つながるベルトと同じ高さ）
+      kit.box(PALETTE.rubber, 0.74, 0.08, 0.45, 0, inY + 0.16, 0.25);
+      kit.box(PALETTE.rubber, 0.74, 0.08, 0.45, 0, outY + 0.16, -0.25);
       return [kit.build(null)];
     });
   }

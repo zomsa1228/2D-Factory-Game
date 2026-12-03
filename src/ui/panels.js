@@ -12,6 +12,7 @@ import { GATE_ROLES, formatTime } from '../systems/timing.js';
 import { isFluidItem } from '../systems/fluids.js';
 import { AUTOSAVE_CHOICES, CompatibilityError, describeCompatibility } from '../systems/saveSystem.js';
 import { qrTransferSection } from './qrTransfer.js';
+import { showEndlessWorldDialog } from './endlessWorldDialog.js';
 import { LINE_KINDS } from '../systems/lines.js';
 import { insertWagon } from '../systems/rail.js';
 import { AUDIO_BUSES } from '../core/audio.js';
@@ -1247,9 +1248,9 @@ export class Panels {
 
   renderFluidExtractor(building, def) {
     const { data, factory } = this.game;
-    const node = factory.resourceNodes.get(building.nodeId);
+    const node = factory.extractorSource(building, def);
     return [
-      this.header(def.name, `${data.itemName(node?.resource)}の源・${PURITY_NAMES[node?.purity ?? 'normal']}`),
+      this.header(def.name, `${def.placement === 'water_surface' ? '池・湖の水面' : `${data.itemName(node?.resource)}の源`}・${PURITY_NAMES[node?.purity ?? 'normal']}`),
       el('div', { class: 'machine-flow' }, [
         this.statBlock('くみ上げ量', `毎分 ${formatNumber(factory.extractorFluidPerMinute(building), 0)} m³`),
         this.statBlock('クロック・電力', `${Math.round(building.clockSpeed * 100)}%・${formatNumber(factory.powerUsageMW(building), 1)}MW`),
@@ -2370,21 +2371,35 @@ export class Panels {
     const game = this.game;
     const world = game.worldConfig;
     const sizes = Object.entries(world.sizes ?? {});
-    const select = el('select', { class: 'input', id: 'new-world-size' }, sizes.map(([id, entry]) => el('option', { value: id, text: `${entry.name}（${entry.side}×${entry.side}）`, selected: id === world.size ? 'selected' : null })));
+    // 無限ワールド（endless）は1辺の長さが無いので「どこまでも続く」と書く
+    const sizeLabel = (entry) => (entry?.endless ? `${entry.name}（どこまでも続く・不安定）` : `${entry?.name ?? ''}（${entry?.side}×${entry?.side}）`);
+    const select = el('select', { class: 'input', id: 'new-world-size' }, sizes.map(([id, entry]) => el('option', { value: id, text: sizeLabel(entry), selected: id === world.size ? 'selected' : null })));
     const seedInput = el('input', { class: 'input', id: 'new-world-seed', type: 'text', placeholder: '空欄でランダム（数字・文字どちらも可）' });
     const warning = el('p', { class: 'save-note save-note--warn' });
     const updateWarning = () => {
       const entry = world.sizes?.[select.value];
-      warning.textContent = entry?.warning
-        ? '注意: マップが非常に広大になります。設備が増えるほど負荷が大きくなり、セーブデータも大きくなる可能性があります。（プロトタイプでは「無限」は320×320の大きなワールドで代用しています）'
-        : '';
-      warning.hidden = !entry?.warning;
+      warning.textContent = entry?.endless
+        ? '注意: 無限ワールドは重く、端末によっては不安定です。作る前に確認画面が出ます。'
+        : entry?.warning
+          ? '注意: マップが非常に広大になります。設備が増えるほど負荷が大きくなり、セーブデータも大きくなる可能性があります。'
+          : '';
+      warning.hidden = !entry?.endless && !entry?.warning;
+      button.dataset.armed = 'false';
+      button.textContent = '新しいワールドを作る';
     };
     select.addEventListener('change', updateWarning);
-    updateWarning();
     const button = el('button', { class: 'btn btn--primary', type: 'button', onclick: (event) => {
       const target = event.currentTarget;
       const entry = world.sizes?.[select.value];
+      if (entry?.endless) {
+        // 無限ワールドは危険を並べた確認画面で同意してから作る（2026-12-03 ユーザー指示）
+        showEndlessWorldDialog(game, this.overlay.parentElement ?? document.body, () => {
+          const seed = seedFromText(seedInput.value);
+          setStatus('無限ワールドを作っています…', 'info');
+          game.switchWorld({ size: select.value, seed });
+        });
+        return;
+      }
       if (target.dataset.armed !== 'true') {
         target.dataset.armed = 'true';
         target.textContent = entry?.warning ? '警告を確認しました。もう一度押すと作成します' : 'もう一度押すと今のワールドを閉じて作成します';
@@ -2394,9 +2409,10 @@ export class Panels {
       setStatus('新しいワールドを作っています…', 'info');
       game.switchWorld({ size: select.value, seed });
     }, text: '新しいワールドを作る' });
+    updateWarning();
     return el('div', { class: 'save-section' }, [
       el('h3', { class: 'save-section__title', text: '新しいワールド' }),
-      el('p', { class: 'save-note', text: `今のワールド: ${world.sizes?.[world.size]?.name ?? ''}（${world.sizeX}×${world.sizeZ}）・シード ${world.seed}。今のワールドは先に保存（JSON書き出し）しておいてください。` }),
+      el('p', { class: 'save-note', text: `今のワールド: ${sizeLabel(world.sizes?.[world.size])}・シード ${world.seed}。今のワールドは先に保存（JSON書き出し）しておいてください。` }),
       el('label', { class: 'field' }, [el('span', { text: '大きさ' }), select]),
       el('label', { class: 'field' }, [el('span', { text: 'シード値' }), seedInput]),
       warning,
