@@ -1176,6 +1176,35 @@
       "description": "運転できる車両。燃料（石炭・木材・石油コークス）で走り、燃料が無いと動かない。コンテナを1個積める。土台（道路）の上では速く走れる。近づいて F で運転。"
     },
     {
+      "id": "explorer",
+      "name": "探索車",
+      "kind": "vehicle",
+      "category": "transport",
+      "model": "explorer",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1.4
+      },
+      "placement": "vehicle",
+      "vehicle": "explorer",
+      "cost": [
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 5
+        },
+        {
+          "item": "iron_rod",
+          "amount": 20
+        },
+        {
+          "item": "screw",
+          "amount": 50
+        }
+      ],
+      "description": "人が移動するための速い車。積み荷（コンテナ）は積めず、自動運転もしない。燃料（木材・バイオマス・固形バイオ燃料・石炭など）で走り、燃料が無いと動かない。未舗装の地面でも速く、段差に強い。近づいて E で運転。"
+    },
+    {
       "id": "timing_gate",
       "name": "計測ゲート",
       "kind": "gate",
@@ -1247,6 +1276,41 @@
       ],
       "description": "線路の横に置く。隣の線路が停車位置になる。列車の時刻表・路線に登録して使う。駅を電線で電力網につなぐと、駅につながる線路全体に電気が届く（電気が無い線路では列車は走らない）。",
       "railPower": true
+    },
+    {
+      "id": "passenger_station",
+      "name": "旅客駅",
+      "kind": "station",
+      "category": "transport",
+      "model": "passenger_station",
+      "size": {
+        "width": 2,
+        "depth": 4,
+        "height": 2.4
+      },
+      "placement": "ground",
+      "fuelSlots": 2,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 30
+        },
+        {
+          "item": "iron_rod",
+          "amount": 20
+        }
+      ],
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 1,
+          "z": 3,
+          "side": "back",
+          "role": "fuel"
+        }
+      ],
+      "description": "線路の横に置く旅客用のホーム。隣の線路が停車位置になる。燃料置き場に燃料を入れておくと、止まった旅客列車に自動で給油する（後ろの黄色い燃料専用口からベルトでも入る）。貨物駅と同じく路線に登録して使う。線路への送電はしない。"
     },
     {
       "id": "cargo_platform",
@@ -1385,6 +1449,35 @@
       "description": "線路の上に置く。貨車2両つき（1〜4両に変更可）。時刻表の駅を自動で回り、コンテナ単位で運ぶ。"
     },
     {
+      "id": "passenger_train",
+      "name": "旅客列車",
+      "kind": "train",
+      "category": "transport",
+      "model": "passenger_train",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.8
+      },
+      "placement": "rail_vehicle",
+      "trainKind": "passenger",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 50
+        },
+        {
+          "item": "iron_rod",
+          "amount": 30
+        },
+        {
+          "item": "screw",
+          "amount": 60
+        }
+      ],
+      "description": "人が乗って移動する列車（先頭車＋客車1両、客車は1〜3両に変更可）。貨物は積めない。線路の電気ではなく燃料で走る（燃料が無いと発車しない）。路線・時刻表の駅を自動で回る。駅に止まっている間に近づいて E で乗り、もう一度 E で降りる。"
+    },
+    {
       "id": "pipe_mk1",
       "name": "パイプ Mk1",
       "kind": "pipe",
@@ -1403,7 +1496,7 @@
           "amount": 1
         }
       ],
-      "description": "液体を運ぶ。最大 毎分300m³。上下左右・上下方向の隣のパイプとつながる。設備の液体口（水色）の前に置くと接続する。"
+      "description": "液体を運ぶ。最大 毎分300m³。ベルトと同じく引いた道筋どおりにつながり、曲がり角はなめらかに曲がる（隣に置いただけのパイプとはつながらない。分けるときは十字分岐を使う）。設備の液体口（水色）やパイプの端から引くとつながる。"
     },
     {
       "id": "pipe_mk2",
@@ -1466,7 +1559,30 @@
           "amount": 4
         }
       ],
-      "description": "後ろのパイプから前のパイプへ液体を送り、高い所まで押し上げる。電力が必要。"
+      "description": "敷いたパイプの上に重ねて置く（そのセルのパイプと置き換わる）。後ろのパイプから前のパイプへ液体を送り、高い所まで押し上げる。電力が必要。"
+    },
+    {
+      "id": "pipe_junction",
+      "name": "パイプの十字分岐",
+      "kind": "pipe",
+      "junction": true,
+      "overlay": "pipe",
+      "category": "fluid",
+      "model": "pipe_junction",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "transport",
+      "fluidPerMinute": 600,
+      "cost": [
+        {
+          "item": "copper_sheet",
+          "amount": 4
+        }
+      ],
+      "description": "前後左右の4方向のパイプをつなぐ。空いている所にも、敷いたパイプの上にも置ける（パイプの上ならそのセルと置き換わる）。"
     },
     {
       "id": "fluid_tank",
@@ -1801,8 +1917,8 @@
       },
       "placement": "ground",
       "generatorMW": 150,
-      "fuelSlots": 1,
-      "fuels": [
+      "fluidCapacity": 50,
+      "fluidFuels": [
         {
           "item": "fuel",
           "energyMJ": 750
@@ -1818,7 +1934,7 @@
       ],
       "ports": [
         {
-          "kind": "item",
+          "kind": "fluid",
           "io": "in",
           "x": 0,
           "z": 0,
@@ -1835,7 +1951,7 @@
           "amount": 40
         }
       ],
-      "description": "燃料（精製機で作る）を燃やして最大150MW。固形燃料よりずっと効率が良い。",
+      "description": "液体の燃料（精製機・混合機で作る）をパイプで受け取って燃やし、最大150MW。後ろの液体口にパイプをつなぐ。固形燃料よりずっと効率が良い。",
       "modelSize": {
         "width": 2,
         "depth": 3,
@@ -1888,7 +2004,7 @@
           "amount": 60
         }
       ],
-      "description": "宇宙へ物資を送る塔。チュートリアルの最後（0-6）はここに納品する。その後のフェーズ納品にも必要（納品はここか Hub で行う）。ワールドに1つだけ。"
+      "description": "宇宙へ物資を送る塔。全フェーズを終えると解放されるやり込み要素。便ごとに納品物と数量がランダムで決まる納品をここで行う。ワールドに1つだけ。"
     },
     {
       "id": "cloud_uploader",

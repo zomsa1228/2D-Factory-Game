@@ -69,6 +69,7 @@ export async function loadGameData() {
     building.generatorMW = source.generatorMW;
     building.fuelSlots = source.fuelSlots;
     building.fuels = (source.fuels ?? []).map((fuel) => ({ ...fuel }));
+    if (source.fluidFuels) building.fluidFuels = source.fluidFuels.map((fuel) => ({ ...fuel }));
   }
 
   validateReferences(items, recipes, buildings, deliveries, phasesFile);
@@ -130,8 +131,10 @@ function validateReferences(items, recipes, buildings, deliveries, phases) {
       if (!buildings.has(id)) console.warn(`[data] 納品課題 ${task.id} の解放設備 "${id}" が未定義です`);
     });
   }
+  for (const entry of phases?.spaceElevator?.pool ?? []) warnMissingItem(entry.item, '軌道エレベーターのランダム納品');
   for (const phase of phases?.phases ?? []) {
-    phase.pool.forEach((entry) => warnMissingItem(entry.item, `フェーズ ${phase.id}`));
+    (phase.pool ?? []).forEach((entry) => warnMissingItem(entry.item, `フェーズ ${phase.id}`));
+    (Array.isArray(phase.tasks) ? phase.tasks : []).forEach((task) => (task.requirements ?? []).forEach((entry) => warnMissingItem(entry.item, `フェーズ ${phase.id}`)));
     (phase.unlocks ?? []).forEach((id) => {
       if (!buildings.has(id)) console.warn(`[data] フェーズ ${phase.id} の解放設備 "${id}" が未定義です`);
     });

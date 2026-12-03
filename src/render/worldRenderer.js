@@ -25,12 +25,14 @@ import { STORAGE_MODEL_FACTORIES } from './storageModels.js';
 import { slopeArrow, slopeCode, slopeHeight } from '../world/slopeShape.js';
 import { FoundationRenderer, STRUCTURE_MODEL_FACTORIES, buildGenericModel } from './structureModels.js';
 import { VEHICLE_MODEL_FACTORIES } from './vehicleModels.js';
-import { RailRenderer, createRoadRenderer, RAIL_MODEL_FACTORIES, buildLocomotiveModel, buildWagonModel } from './railModels.js';
-import { PipeRenderer, FLUID_MODEL_FACTORIES, buildFluidSourceModel } from './fluidModels.js';
+import { RailRenderer, createRoadRenderer, RAIL_MODEL_FACTORIES, buildLocomotiveModel, buildWagonModel, buildPassengerLocoModel, buildCoachModel } from './railModels.js';
+import { FLUID_MODEL_FACTORIES, buildFluidSourceModel } from './fluidModels.js';
+import { PipeRenderer } from './pipeModels.js';
 import { PRODUCTION_MODEL_FACTORIES } from './productionModels.js';
 import { shapeKind, worldPorts, groundCells, buildingCells, portOutsideCell, itemEnds } from '../systems/shapes.js';
 import { DIRS } from '../world/directions.js';
 import { StatusLamps, StopMarkings } from './statusLamps.js';
+import { VehicleDockArrows, dockArrowsAround } from './vehicleDockArrows.js';
 
 const { Color3, Color4, Vector3, HemisphericLight, DirectionalLight, ShadowGenerator, MeshBuilder, Matrix, Quaternion, StandardMaterial, ColorCurves, TransformNode, Mesh } = BABYLON;
 
@@ -100,6 +102,7 @@ export class WorldRenderer {
     this.noPowerMarker.thinInstanceCount = 0;
     this.statusLamps = new StatusLamps(scene, gameData);
     this.stopMarkings = new StopMarkings(scene);
+    this.vehicleDockArrows = new VehicleDockArrows(scene);
   }
 
   /* ---------------- 環境（空・光・影・色調） ---------------- */
@@ -921,7 +924,8 @@ export class WorldRenderer {
 
   /* ---------------- 列車 ---------------- */
   addTrain(train) {
-    const cars = [buildLocomotiveModel(this.scene), ...train.wagons.map(() => buildWagonModel(this.scene))];
+    const passenger = train.kind === 'passenger'; // 旅客列車は先頭車＋客車
+    const cars = [(passenger ? buildPassengerLocoModel : buildLocomotiveModel)(this.scene), ...train.wagons.map(() => (passenger ? buildCoachModel : buildWagonModel)(this.scene))];
     for (const car of cars) {
       for (const mesh of car.root.getChildMeshes()) {
         mesh.metadata = { ...(mesh.metadata ?? {}), pickType: 'train', trainId: train.id };
@@ -1069,6 +1073,11 @@ export class WorldRenderer {
         ...ends.outputs.map((end) => ({ kind: 'item', io: 'out', x: end.x, y: end.y, z: end.z, side: end.dir })),
       ];
     }
+    // 乗り物の出入口（紫の二重矢印）: トラックターミナル・駅・貨物プラットフォームはどの面でも受け付ける
+    if (VEHICLE_DOCK_KINDS.has(def.kind)) {
+      const size = rotatedSize(def.size, rotation);
+      this.vehicleDockArrows.showGhost(dockArrowsAround({ x, z, width: size.width, depth: size.depth, y: y ?? 0 }));
+    }
     ports.forEach((port, index) => {
       let mesh = this.ghostPortPool[index];
       if (!mesh) {
@@ -1101,6 +1110,7 @@ export class WorldRenderer {
 
   hideGhostPorts() {
     for (const mesh of this.ghostPortPool ?? []) mesh.isVisible = false;
+    this.vehicleDockArrows?.hideGhost();
   }
 
   /** 線を引く設備のプレビュー（セルごとの半透明の箱と進行方向の矢印） */
@@ -1217,8 +1227,8 @@ export class WorldRenderer {
     const def = this.data.buildings.get(building.typeId);
     // 占有セルを囲む箱（電柱・電線はその位置に細い箱）
     let cells = buildingCells(def, building);
-    if (def.kind === 'pole') cells = [{ x: building.x - 0.5, y: 0, z: building.z - 0.5 }];
-    if (def.kind === 'foundation') cells = [{ x: building.x, y: -0.85, z: building.z }];
+    if (def.kind === 'pole') cells = [{ x: building.x - 0.5, y: building.y ?? 0, z: building.z - 0.5 }];
+    if (def.kind === 'foundation') cells = [{ x: building.x, y: (building.y ?? 0) - 0.85, z: building.z }];
     if (def.kind === 'wire') {
       // 両端の接続位置を囲む細い箱（たるみの分だけ下に広げる）
       const xs = building.path.map((p) => p.x);
@@ -1404,6 +1414,9 @@ function buildTurnArrow(scene, side) {
 }
 
 /** 地面に置く平たい矢印（先端がローカル -Z）。設置プレビューの搬入出口の表示用 */
+/** 乗り物が出入りする設備の kind（出入口の紫の矢印を出す） */
+export const VEHICLE_DOCK_KINDS = new Set(['truck_terminal', 'station', 'cargo_platform']);
+
 function buildFlatArrow(scene) {
   const positions = [
     // 先端の三角形

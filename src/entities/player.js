@@ -9,7 +9,8 @@
  *   → 通常移動・ダッシュより若干速く移動できる
  *
  * - 地形の段・土台の上に立つ。段差が stepHeight 以下なら上れる。1段（1ブロック）はジャンプで上れる
- * - 落下ダメージ（仕様8-4）: 安全高度（safeFallHeight）を超えて落ちると、超えた分に応じてダメージ
+ * - 落下ダメージ（仕様8-4、Minecraft式）: 3ブロックを超えた分を切り上げ、1ブロックにつき
+ *   マイクラの1ポイント（HP20中の1）＝体力100換算で5ダメージ
  *
  * 数値は data/systems/config.json の player（すべて仮値。安全高度・計算式は仕様27で未確定）。
  */
@@ -186,12 +187,17 @@ export class Player {
     }
   }
 
-  /** 着地。安全高度を超えた落下はダメージ */
+  /**
+   * 着地。Minecraft と同じ計算: ceil(落下距離 − 3) ポイント（マイクラのHP20基準）。
+   * このゲームの体力100に合わせ、1ポイント = fallDamagePerBlock(5)。4ブロックで5、23ブロックで100（即死）。
+   * 浮動小数の誤差で「ちょうど4ブロック」が2ポイントにならないよう、わずかに差し引いてから切り上げる。
+   */
   landed(fall) {
-    const safe = this.config.safeFallHeight ?? 3.2;
-    if (fall <= safe) return;
-    const damage = Math.round((fall - safe) * (this.config.fallDamagePerBlock ?? 18));
-    if (damage > 0) this.damage(damage, 'fall');
+    const safe = this.config.safeFallHeight ?? 3;
+    const points = Math.ceil(fall - safe - 1e-3);
+    if (points <= 0) return;
+    const damage = points * (this.config.fallDamagePerBlock ?? 5);
+    this.damage(damage, 'fall');
   }
 
   damage(amount, reason) {

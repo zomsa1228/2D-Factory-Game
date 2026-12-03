@@ -17,10 +17,7 @@
  */
 import { buildingCells, worldPorts, portOutsideCell } from './shapes.js';
 import { cellKey3 } from '../world/directions.js';
-
-const NEIGHBORS6 = [
-  [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
-];
+import { pipeCellLinks, linkNeighbor, oppositeLink } from './pipeLinks.js';
 
 export function isFluidItem(data, item) {
   return data.items.get(item)?.category === 'fluid';
@@ -84,16 +81,18 @@ export class FluidSystem {
     for (const building of factory.buildings.values()) {
       const def = this.data.buildings.get(building.typeId);
       if (def.kind !== 'pipe') continue;
-      for (const cell of buildingCells(def, building)) {
+      for (const cell of pipeCellLinks(def, building)) {
         const key = cellKey3(cell.x, cell.y, cell.z);
-        cells.set(key, { buildingId: building.id, x: cell.x, y: cell.y, z: cell.z, rate: this.pipeCapacityOf(def) });
+        cells.set(key, { buildingId: building.id, x: cell.x, y: cell.y, z: cell.z, links: cell.links, rate: this.pipeCapacityOf(def) });
         uf.find(key);
       }
     }
+    // パイプは口どうしが向かい合うときだけつながる（ベルトと同じく、隣にあるだけではつながらない。pipeLinks.js）
     for (const [key, cell] of cells) {
-      for (const [dx, dy, dz] of NEIGHBORS6) {
-        const other = cellKey3(cell.x + dx, cell.y + dy, cell.z + dz);
-        if (cells.has(other)) uf.union(key, other);
+      for (const dir of cell.links) {
+        const n = linkNeighbor(cell, dir);
+        const other = cells.get(cellKey3(n.x, n.y, n.z));
+        if (other?.links.includes(oppositeLink(dir))) uf.union(key, cellKey3(n.x, n.y, n.z));
       }
     }
 
@@ -131,7 +130,8 @@ export class FluidSystem {
         if (port.kind !== 'fluid') continue;
         const outside = portOutsideCell(port);
         const cell = cells.get(cellKey3(outside.x, outside.y ?? port.y ?? 0, outside.z));
-        if (!cell) continue;
+        // パイプの口が液体口を向いているときだけつながる
+        if (!cell || !cell.links.includes(oppositeLink(port.side))) continue;
         list.push({ port, network: cell.network });
         const entry = { building, def, port };
         if (def.kind === 'pump') {
@@ -308,7 +308,10 @@ export class FluidSystem {
     if (!cell) return null;
     const network = cell.network;
     const fill = network.capacity > 0 ? network.amount / network.capacity : 0;
-    const connections = NEIGHBORS6.filter(([dx, dy, dz]) => this.cells.has(cellKey3(cell.x + dx, cell.y + dy, cell.z + dz))).length;
+    const connections = cell.links.filter((dir) => {
+      const n = linkNeighbor(cell, dir);
+      return this.cells.get(cellKey3(n.x, n.y, n.z))?.links.includes(oppositeLink(dir));
+    }).length;
     const machines = [...this.attachments.values()].flat().filter((entry) => entry.network === network).length;
     return {
       fluid: network.fluid,

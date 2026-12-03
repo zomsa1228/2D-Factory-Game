@@ -7,7 +7,7 @@
  *
  * 割り当て（場面ごと）:
  *   探索   左スティック 移動 / 右スティック カメラ / A ジャンプ / B スライド / X 調べる・乗る / Y 建築
- *          RT 使う（選択中の道具・武器）/ LT・左スティック押し込み ダッシュ / LB・RB ホットバー
+ *          RT 使う（選択中の道具・武器。鉱石・木の近くでは採取。チェーンソーは除く）/ LT ダッシュ / 左スティック押し込み ソナー / LB・RB ホットバー
  *          十字 ←→ カメラ90°回転・↑↓ ズーム / ビュー 持ち物 / メニュー オプション
  *          右スティック押し込み ターゲット（調べる対象・↓）の切り替え
  *          （探索のボタンはオプション画面で変えられる。2026-12-03 ユーザー指示。gameSettings.js の PAD_ACTIONS）
@@ -292,6 +292,10 @@ export class GamepadControls {
     // 銃を持っている間は（初期は X が）リロード。それ以外は調べる・乗り降り
     if (this.actionPressed('reload') && game.canReload?.()) input.pressTouchAction('reload');
     else if (this.actionPressed('interact')) { input.pressTouchAction('interact'); input.pressTouchAction('vehicle'); }
+    // 押している間（チェーンソーを持って木の近くで調べると、押している間だけ回す）
+    if (this.actionDown('interact')) input.padHeld.add('interact');
+    // ソナー（初期は左スティック押し込み。2026-12-03 ユーザー指示: アイテムではなくいつでも使える）
+    if (this.actionPressed('sonar')) input.pressTouchAction('sonar');
     if (this.actionPressed('build')) input.pressTouchAction('build');
     if (this.actionPressed('dash')) input.pressTouchAction('dash');
     if (this.actionPressed('inventory')) input.pressTouchAction('inventory');

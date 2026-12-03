@@ -14,7 +14,7 @@ import { icon } from './icons.js';
 
 const LAYOUT_KEY = 'factory-proto-touch-layout';
 /** 「使う」ボタンの文字 → アイコン */
-const USE_ICONS = { 調べる: 'pickaxe', ソナー: 'radar', 攻撃: 'swords', 射撃: 'crosshair', 連射: 'target', 食べる: 'utensils' };
+const USE_ICONS = { 調べる: 'hand', 採掘: 'pickaxe', 伐採: 'axe', 切る: 'axe', 攻撃: 'swords', 射撃: 'crosshair', 連射: 'target', 食べる: 'utensils' };
 
 export class TouchControls {
   constructor(game, root) {
@@ -53,7 +53,8 @@ export class TouchControls {
       return button;
     };
 
-    // ホットバーで選んでいる道具を使うボタン（採掘ツール=調べる、ソナー=対象を選んで調査、武器=攻撃、食事=食べる）
+    // 使うボタン: 鉱石・木の近くでは何を持っていても採掘・伐採（チェーンソーを除く。2026-12-03）。
+    // それ以外はホットバーで選んでいる物を使う（素手=調べる、武器=攻撃、食事=食べる）
     this.useButton = fpsButton('use', 'pickaxe', '調べる', 'fps-btn--use');
     this.useLabel = this.useButton.querySelector('.fps-btn__label');
     this.useIcon = this.useButton.querySelector('.fps-btn__icon');
@@ -120,7 +121,9 @@ export class TouchControls {
       this.flash(this.reloadButton);
     });
     this.reloadButton.style.display = 'none';
-    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.useButton, this.targetButton, this.reloadButton]);
+    // ソナー（2026-12-03 ユーザー指示: アイテムではなくいつでも使える。PC の V にあたる）
+    this.sonarButton = press(fpsButton('sonar', 'radar', 'ソナー', 'fps-btn--sonar'), 'sonar');
+    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.useButton, this.targetButton, this.reloadButton, this.sonarButton]);
 
     /* ---------- 運転用の操作（押している間だけ効く）。値は main.js の運転処理が drive から読む ---------- */
     this.drive = { accel: false, brake: false, left: false, right: false };

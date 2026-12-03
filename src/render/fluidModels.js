@@ -2,7 +2,7 @@
  * fluidModels.js
  * 液体設備のモデル: パイプ（隣のパイプ・液体口に合わせて形が変わる）、ポンプ、液体タンク、
  * 水抽出機、原油抽出機、精製機、充填機、燃料発電機、地下水源・原油源。
- * パイプは大量に置かれるので thin instance でまとめて描く。
+ * パイプ本体は pipeModels.js（口のつながりに合わせて直管・曲がりを描く）。
  * 規格: 設備のルートは占有範囲の中心・地面。正面は -Z。
  */
 import { ModelKit } from './modelKit.js';
@@ -50,85 +50,6 @@ function fill(mesh, matrices) {
   mesh.thinInstanceCount = matrices.length;
   mesh.isVisible = matrices.length > 0;
   mesh.thinInstanceRefreshBoundingInfo(false);
-}
-
-/** パイプをまとめて描く */
-export class PipeRenderer {
-  constructor(scene, data) {
-    this.scene = scene;
-    this.data = data;
-    this.dirty = true;
-    // 継ぎ手（フランジ付きの八角の箱）
-    const joint = new ModelKit(scene, 'pipe_joint');
-    joint.chamferBox(PALETTE.frameLight, 0.36, 0.36, 0.36, 0.1, 0, -0.18, 0);
-    joint.box(PALETTE.glowTeal, 0.38, 0.04, 0.38, 0, 0.06, 0);
-    this.joint = prepareThin(joint.build(null));
-    // 継ぎ手はクリックで選べる（パネルを開く）
-    this.joint.isPickable = true;
-    this.joint.thinInstanceEnablePicking = true;
-    this.joint.metadata = { pickType: 'pipe', instanceIds: [] };
-    // 中心から -Z へ半分のびる管
-    const half = new ModelKit(scene, 'pipe_half');
-    half.pipe(PIPE_COLOR, 0.5, 0.24, 0, 0, -0.25, 'z', { tessellation: 8 });
-    half.pipe(PALETTE.frame, 0.06, 0.3, 0, 0, -0.44, 'z', { tessellation: 8 });
-    this.half = prepareThin(half.build(null));
-    // 高い所のパイプの支柱
-    const post = new ModelKit(scene, 'pipe_post');
-    post.box(PALETTE.frame, 0.12, 1, 0.12, 0, 0, 0);
-    this.post = prepareThin(post.build(null));
-  }
-
-  markDirty() {
-    this.dirty = true;
-  }
-
-  rebuild(buildings) {
-    if (!this.dirty) return;
-    this.dirty = false;
-    const cells = new Map();
-    const ports = new Map();
-    for (const building of buildings) {
-      const def = this.data.buildings.get(building.typeId);
-      if (def.kind === 'pipe') {
-        for (const cell of buildingCells(def, building)) cells.set(`${cell.x},${cell.y},${cell.z}`, { ...cell, id: building.id });
-      } else if (def.ports?.some((port) => port.kind === 'fluid')) {
-        for (const port of worldPorts(def, building)) {
-          if (port.kind !== 'fluid') continue;
-          const outside = portOutsideCell(port);
-          // パイプから見た設備の方向
-          ports.set(`${outside.x},${outside.y},${outside.z}`, (port.side + 2) % 4);
-        }
-      }
-    }
-    const joints = [];
-    const ids = [];
-    const halves = [];
-    const posts = [];
-    const horizontal = [[0, 0, -1, 0], [-1, 0, 0, 1], [0, 0, 1, 2], [1, 0, 0, 3]];
-    for (const cell of cells.values()) {
-      const center = new Vector3(cell.x + 0.5, cell.y + PIPE_Y, cell.z + 0.5);
-      joints.push(Matrix.Translation(center.x, center.y, center.z));
-      ids.push(cell.id);
-      for (const [dx, dy, dz, index] of horizontal) {
-        const neighbor = cells.has(`${cell.x + dx},${cell.y + dy},${cell.z + dz}`);
-        const toPort = ports.get(`${cell.x},${cell.y},${cell.z}`) === index;
-        if (neighbor || toPort) halves.push(Matrix.Compose(Vector3.One(), Quaternion.RotationYawPitchRoll((index * Math.PI) / 2, 0, 0), center));
-      }
-      // 上下のつながり（-Z の管を上・下へ向ける）
-      // X軸まわりに +90° で -Z → +Y（上）、-90° で -Y（下）
-      if (cells.has(`${cell.x},${cell.y + 1},${cell.z}`)) halves.push(Matrix.Compose(Vector3.One(), Quaternion.RotationYawPitchRoll(0, Math.PI / 2, 0), center));
-      if (cells.has(`${cell.x},${cell.y - 1},${cell.z}`)) halves.push(Matrix.Compose(Vector3.One(), Quaternion.RotationYawPitchRoll(0, -Math.PI / 2, 0), center));
-      // 高い所で下にパイプがなければ支柱
-      if (cell.y > 0 && !cells.has(`${cell.x},${cell.y - 1},${cell.z}`)) {
-        const height = cell.y + PIPE_Y - 0.18;
-        posts.push(Matrix.Compose(new Vector3(1, height, 1), Quaternion.Identity(), new Vector3(center.x, 0, center.z)));
-      }
-    }
-    fill(this.joint, joints);
-    this.joint.metadata.instanceIds = ids;
-    fill(this.half, halves);
-    fill(this.post, posts);
-  }
 }
 
 /** ポンプ（1×1）。インペラの筐体と矢印 */

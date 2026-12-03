@@ -322,23 +322,26 @@
     {
       "id": "fuel",
       "name": "燃料",
-      "category": "fuel",
+      "category": "fluid",
       "color": "#d9a33a",
-      "stackSize": 64
+      "stackSize": 0,
+      "note": "液体（2026-12-03 ユーザー指定）。パイプで運び、燃料発電機にパイプでつなぐ。充填機で空き容器に詰めると品物（パック）になる"
     },
     {
       "id": "turbo_fuel",
       "name": "ターボ燃料",
-      "category": "fuel",
+      "category": "fluid",
       "color": "#d35a2a",
-      "stackSize": 64
+      "stackSize": 0,
+      "note": "液体（2026-12-03 ユーザー指定）。パイプで運び、燃料発電機にパイプでつなぐ。充填機で空き容器に詰めると品物（パック）になる"
     },
     {
       "id": "rocket_fuel",
       "name": "ロケット燃料",
-      "category": "fuel",
+      "category": "fluid",
       "color": "#c43a6a",
-      "stackSize": 64
+      "stackSize": 0,
+      "note": "液体（2026-12-03 ユーザー指定）。パイプで運び、燃料発電機にパイプでつなぐ。充填機で空き容器に詰めると品物（パック）になる"
     },
     {
       "id": "packaged_water",
@@ -363,6 +366,48 @@
       "color": "#6b4a6e",
       "stackSize": 64,
       "note": "充填機で液体を空き容器に詰めた品。ベルト・トラック・列車で運べる"
+    },
+    {
+      "id": "pickaxe",
+      "name": "ピッケル",
+      "category": "equipment",
+      "color": "#9aa4ad",
+      "stackSize": 1,
+      "gearSlot": "pickaxe",
+      "note": "持ち物画面の装備枠（ピッケル）に入れておくと、何を持っていても鉱石の近くで採掘できる。使っていない間は背中に背負う"
+    },
+    {
+      "id": "axe",
+      "name": "斧",
+      "category": "equipment",
+      "color": "#b0472f",
+      "stackSize": 1,
+      "gearSlot": "axe",
+      "note": "持ち物画面の装備枠（斧）に入れておくと、何を持っていても木の近くで伐採できる"
+    },
+    {
+      "id": "packaged_fuel",
+      "name": "パック燃料",
+      "category": "packaged",
+      "color": "#e0b456",
+      "stackSize": 64,
+      "note": "充填機で液体の燃料を空き容器に詰めた品。ベルト・トラック・列車で運べ、車両の燃料になる"
+    },
+    {
+      "id": "packaged_turbofuel",
+      "name": "パックターボ燃料",
+      "category": "packaged",
+      "color": "#e07a4a",
+      "stackSize": 64,
+      "note": "充填機で液体の燃料を空き容器に詰めた品。ベルト・トラック・列車で運べ、車両の燃料になる"
+    },
+    {
+      "id": "packaged_rocket_fuel",
+      "name": "パックロケット燃料",
+      "category": "packaged",
+      "color": "#d0628a",
+      "stackSize": 64,
+      "note": "充填機で液体の燃料を空き容器に詰めた品。ベルト・トラック・列車で運べ、車両の燃料になる"
     },
     {
       "id": "dagger",

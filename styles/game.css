@@ -1780,6 +1780,17 @@ body.is-driving .joystick {
   display: none;
 }
 
+/* 旅客列車に乗っている間（2026-12-03）: 歩き用の操作を隠し、運転バー（速さ・次の駅・降りる）だけ出す */
+body.is-riding .touch-actions,
+body.is-riding .joystick,
+body.is-riding .touch-controls .fps-stick,
+body.is-riding .touch-controls .fps-zone,
+body.is-riding .touch-controls .fps-btn,
+body.is-touch.is-riding .hud-bottom,
+.drive-bar.is-riding .drive-bar__keys {
+  display: none;
+}
+
 .drive-pad {
   position: absolute;
   bottom: calc(24px + var(--safe-bottom));
@@ -3594,3 +3605,32 @@ body:has(.hud-hotbar-label:not([hidden])) .hud-prompt {
 .qr-prog i { width: 12px; height: 12px; border: 1px solid var(--plate-edge-strong); background: var(--well); }
 .qr-prog i.on { background: var(--good); border-color: var(--good); }
 @media (pointer: coarse) { .qr-seg .btn, .qr-ctl .btn { min-height: 44px; } }
+
+/* ---------- 装備枠: ピッケル・斧（2026-12-03 ユーザー指示「インベントリーから装備して使う」） ---------- */
+button.gear-slot {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.gear-slot--tool .gear-slot__box { border-style: solid; }
+.gear-slot--tool.is-filled .gear-slot__box { border-color: var(--line); color: var(--ink); }
+.gear-slot--tool.is-filled .gear-slot__label { color: var(--ink); }
+.gear-slot--tool.is-drop .gear-slot__box { border-color: var(--line); box-shadow: inset 0 0 0 2px var(--line); }
+.gear-slot--tool:active .gear-slot__box { transform: scale(0.94); }
+.gear-slot--tool:focus-visible { outline: 2px solid var(--line); outline-offset: 2px; }
+.gear-slot--pickaxe { left: calc(50% - 120px); top: 66%; }
+.gear-slot--axe { right: calc(50% - 120px); top: 12%; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .gear-slot--pickaxe { left: 6px; }
+  .gear-slot--axe { right: 6px; }
+}
+/* 右列は 斧（上）・手・足 の3つ。手と足の文字が重ならないよう間を空ける */
+.gear-slot--hand { top: 40%; }
+.gear-slot--foot { top: 69%; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .gear-slot--hand { top: 37%; }
+  .gear-slot--foot { top: 63%; }
+}

@@ -18,6 +18,7 @@ import { icon } from './icons.js';
 import { padHint, padText, padGlyph } from './padGlyphs.js';
 import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey } from '../systems/gameSettings.js';
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
+import { GEAR_SLOTS } from '../systems/gear.js';
 import { readInstalledMods, writeInstalledMods, parseModText, SAMPLE_MOD } from '../core/modLoader.js';
 
 const PURITY_NAMES = { low: '低純度', normal: '通常純度', high: '高純度' };
@@ -36,7 +37,7 @@ function padHelpRows(settings) {
   const b = (action) => (settings?.pad[action] ?? []).map((name) => PAD_WORDS[name] ?? name).join('・') || '（なし）';
   return [
     ['探索', `左スティック 移動 / 右スティック カメラ / ${b('jump')} ジャンプ / ${b('slide')} スライド / ${b('interact')} 調べる・乗る（銃を持っている間はリロード） / ${b('build')} 建築`],
-    ['探索', `${b('use')} 使う（道具・武器）/ ${b('dash')} ダッシュ / ${b('hotbarPrev')}・${b('hotbarNext')} ホットバー / 十字←→ カメラ90° / 十字↑↓ ズーム`],
+    ['探索', `${b('use')} 使う（道具・武器。鉱石・木の近くでは装備中のピッケル・斧で採取）/ ${b('sonar')} ソナー / ${b('dash')} ダッシュ / ${b('hotbarPrev')}・${b('hotbarNext')} ホットバー / 十字←→ カメラ90° / 十字↑↓ ズーム`],
     ['調べる対象', `↓ の付いた設備などを ${b('interact')} で調べる / ${b('targetSwitch')} 近くの別の対象に切り替え`],
     ['メニュー', `${b('inventory')} 持ち物 / メニュー(≡) オプション（設定・操作の割り当て・Mod）`],
     ...PAD_HELP,
@@ -195,8 +196,9 @@ export class Panels {
     // 持ち物: 9×3 の枠にアイコンを置く。枠を押して選び、別の枠を押すと移動（同じ物は重ね、違う物は入れ替え）
     const pick = this.inventoryPick ?? null;
     const picked = pick !== null ? stacks[pick] : null;
+    const pickedGear = picked ? this.game.gear.slotFor(picked.itemId) : null;
     const detail = el('p', { class: 'inventory-detail', 'aria-live': 'polite', text: picked
-      ? `${data.itemName(picked.itemId)} ×${picked.amount}（全部で ${inventory.count(picked.itemId)}）。動かす先の枠を押してください`
+      ? `${data.itemName(picked.itemId)} ×${picked.amount}（全部で ${inventory.count(picked.itemId)}）。${pickedGear ? `左の「${data.itemName(picked.itemId)}」の装備枠を押すと装備します。` : ''}動かす先の枠を押してください`
       : stacks.some(Boolean) ? '枠を押すと名前と個数を表示します。続けて別の枠を押すと移動できます' : 'まだ何も持っていません。鉄鉱石の鉱床に近づいて採掘しましょう。' });
     const grid = el('div', { class: 'slot-grid slot-grid--inventory', role: 'grid', 'aria-label': `持ち物（${inventory.maxStacks}枠）` });
     stacks.forEach((stack, index) => {
@@ -230,14 +232,49 @@ export class Panels {
   }
 
   /**
-   * 装備ウィンドウ: キャラの全身の周りに 頭・胴・手・足 の枠。いまは入れられる物がないので枠だけ
-   * （武器・道具はホットバーで持つ）
+   * 装備ウィンドウ: キャラの全身の周りに 頭・胴・手・足 の枠（まだ入れられる物はない）と、
+   * ピッケル・斧の道具枠（2026-12-03 ユーザー指示: インベントリーから装備して使う）。
+   * 道具枠: 持ち物の枠でピッケル・斧を選んでから押すと装備、装備中に押すと外して持ち物へ戻す
+   * （武器・チェーンソー・食事はホットバーで持つ）
    */
   renderGearWindow() {
     const slot = (part, label, iconName) => el('div', { class: `gear-slot gear-slot--${part}`, title: `${label}（まだ装備できる物はありません）` }, [
       el('span', { class: 'gear-slot__box' }, [icon(iconName, { size: 18 })]),
       el('span', { class: 'gear-slot__label', text: label }),
     ]);
+    const { gear, data, inventory } = this.game;
+    const toolSlot = (def) => {
+      const itemId = gear.itemIn(def.id);
+      const pickStack = this.inventoryPick != null ? inventory.toStacks()[this.inventoryPick] : null;
+      const canDrop = pickStack && gear.fits(def.id, pickStack.itemId);
+      const title = itemId
+        ? `${data.itemName(itemId)}を装備中（${def.use}）。押すと外して持ち物へ戻します`
+        : `${def.label}の枠（空き）。持ち物の${def.label}を選んでから押すと装備します。装備していないと${def.use}ができません`;
+      return el('button', {
+        class: `gear-slot gear-slot--${def.id} gear-slot--tool${itemId ? ' is-filled' : ''}${canDrop ? ' is-drop' : ''}`,
+        type: 'button',
+        title,
+        'aria-label': title,
+        onclick: () => {
+          let result;
+          if (canDrop) {
+            result = gear.equip(pickStack.itemId);
+            this.inventoryPick = null;
+          } else if (itemId) result = gear.unequip(def.id);
+          else {
+            // 枠だけ押したら、持ち物にあればそのまま装備する
+            const owned = [...inventory.counts.keys()].find((id) => inventory.count(id) > 0 && gear.fits(def.id, id));
+            result = owned ? gear.equip(owned) : { ok: false, reason: `${def.label}を持っていません` };
+          }
+          if (result.ok) this.game.hud.toast(result.slotId ? `${data.itemName(gear.itemIn(result.slotId))}を装備しました` : `${data.itemName(result.itemId)}を外しました`);
+          else this.game.hud.toast(result.reason, 'warn');
+          this.render();
+        },
+      }, [
+        el('span', { class: 'gear-slot__box' }, [itemId ? itemIcon(data, itemId) : icon(def.icon, { size: 18 })]),
+        el('span', { class: 'gear-slot__label', text: def.label }),
+      ]);
+    };
     // 2026-12-03 ユーザー指示: 持ち物画面のキャラは3Dではなくキャラの全身画像にする（参考画像を切り抜いたもの）
     const section = el('section', { class: 'gear-window', 'aria-label': '装備' }, [
       el('img', { class: 'gear-window__figure', src: 'images/character-fullbody-v2.webp', alt: 'キャラクターの全身', draggable: 'false' }),
@@ -245,6 +282,7 @@ export class Panels {
       slot('body', '胴', 'shirt'),
       slot('hand', '手', 'hand'),
       slot('foot', '足', 'footprints'),
+      ...GEAR_SLOTS.map(toolSlot),
     ]);
     return section;
   }
@@ -289,7 +327,7 @@ export class Panels {
       el('h3', { class: 'save-section__title', text: '武器・道具（ホットバーに登録）' }),
       rows.length
         ? el('ul', { class: 'craft-list' }, rows)
-        : el('p', { class: 'panel__empty', text: '1番は採掘ツール、2番はソナーで固定です。武器と道具は装備作業場、携帯食は Hub の作業台で作れます（手に入れると空きスロットへ自動で入ります）。' }),
+        : el('p', { class: 'panel__empty', text: '武器と道具は装備作業場、携帯食は Hub の作業台で作れます（手に入れると空きスロットへ自動で入ります）。ピッケルと斧はホットバーではなく、上の装備枠に入れておくと、何を持っていても鉱石・木の近くで採取できます。ソナーは V キー（スマホはソナーボタン）でいつでも使えます。' }),
     ];
   }
 
@@ -327,16 +365,7 @@ export class Panels {
     if (def.kind === 'workshop') {
       return [this.header(def.name, '装備を手で作ります。レシピを選び、製作ボタンを押している間だけ進みます。短く押すと押しっぱなし（連続製作）、もう一度押すと止まります（1ハンマー＝0.25秒）。電気は要りません。'), this.renderCraftBench(this.game.equipCraft), ...this.renderWorkbench(this.game.equipCraft)];
     }
-    if (def.kind === 'space_elevator') {
-      const hub = this.game.hub;
-      // チュートリアルの最後（0-6）のように、エレベーターでの納品を求める課題はここからも納品できる
-      if (hub.currentTask?.requiresBuilding === 'space_elevator' || hub.currentTask?.phase) {
-        return [this.header(def.name, def.description), ...this.renderDelivery()];
-      }
-      const task = hub.currentTask;
-      const status = hub.state === HubState.SHUTTLE ? `シャトル往復中（残り${hub.shuttleSecondsLeft}秒）` : hub.state === HubState.ALL_DONE ? 'すべての納品が完了しました' : hub.state === HubState.AWAITING_SELECTION ? '次の課題の選択待ち（Hub の納品タブで開始）' : task?.phase ? `受付中: ${task.title}` : hub.inTutorial ? 'チュートリアル中（フェーズの納品はチュートリアルの後）' : '待機中';
-      return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: status }), el('p', { class: 'panel__subtitle', text: '納品は Hub の「納品」タブから行います。' })];
-    }
+    if (def.kind === 'space_elevator') return [this.header(def.name, def.description), ...this.renderElevator()];
     if (def.kind === 'foundation') return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: building.paint ? `塗装: ${this.game.data.buildings.get(`paint_${building.paint.pattern}`)?.name ?? building.paint.pattern}` : '塗装なし' })];
 
     if (def.kind === 'miner') {
@@ -436,6 +465,7 @@ export class Panels {
     if (!building) return [];
     const { factory, data, inventory } = this.game;
     const def = data.buildings.get(building.typeId);
+    if (def.fluidFuels) return this.renderFluidGenerator(building, def);
     const fuels = def.fuels ?? [];
     const fuelText = fuels.map((fuel) => `${data.itemName(fuel.item)}（${fuel.energyMJ}MJ・最大出力で毎分${formatNumber((def.generatorMW * 60) / fuel.energyMJ, 1)}個）`).join('、');
     const current = building.fuel;
@@ -459,6 +489,22 @@ export class Panels {
       el('p', { class: 'panel__subtitle', text: `使える燃料: ${fuelText}。負荷に応じて燃料を使います。` }),
       this.powerSummary(building),
       el('div', { class: 'panel__actions' }, buttons),
+    ];
+  }
+
+  /** 液体燃料の発電機（燃料発電機）: 燃料はパイプでだけ受け取る（手やベルトでは入れられない） */
+  renderFluidGenerator(building, def) {
+    const { data } = this.game;
+    const tank = building.fluidIn;
+    const fuelText = def.fluidFuels.map((fuel) => `${data.itemName(fuel.item)}（1m³で${fuel.energyMJ}MJ・最大出力で毎分${formatNumber((def.generatorMW * 60) / fuel.energyMJ, 1)}m³）`).join('、');
+    return [
+      el('div', { class: 'machine-flow' }, [
+        this.statBlock('燃料タンク', `${tank ? data.itemName(tank.item) : '空'} ${formatNumber(tank?.amount ?? 0, 1)} / ${def.fluidCapacity ?? 50} m³`),
+        this.statBlock('出力', `${formatNumber(building.generating ?? 0, 1)} / ${def.generatorMW} MW`),
+      ]),
+      el('p', { class: 'panel__subtitle', text: `使える燃料（液体）: ${fuelText}。後ろの液体口（青）にパイプをつなぐと燃料が流れ込み、負荷に応じて燃やします。パック燃料は発電には使えません（車両の燃料になります）。` }),
+      this.fluidSummary(building),
+      this.powerSummary(building),
     ];
   }
 
@@ -525,7 +571,8 @@ export class Panels {
     const { data } = game;
     const def = data.buildings.get(vehicle.typeId);
     const driving = game.driving === vehicle.id;
-    const nearby = vehicle.cargo ? null : game.vehicles.nearbyContainer(vehicle);
+    const carry = game.vehicles.canCarry(vehicle); // 探索車（移動用）は積み荷なし
+    const nearby = vehicle.cargo || !carry ? null : game.vehicles.nearbyContainer(vehicle);
     const cargoItems = vehicle.cargo ? Object.entries(vehicle.cargo.storage) : [];
     const content = [
       this.header(vehicle.name, def.description),
@@ -535,15 +582,15 @@ export class Panels {
         this.statBlock('走行距離', `${formatNumber(vehicle.odometer / 1000, 2)} km`),
       ]),
       ...this.vehicleFuelSection(vehicle),
-      ...this.vehicleLineSection(vehicle),
-      el('h3', { class: 'panel__section', text: '積み荷' }),
-      vehicle.cargo
+      ...(game.vehicles.canAutoDrive(vehicle) ? this.vehicleLineSection(vehicle) : []),
+      carry ? el('h3', { class: 'panel__section', text: '積み荷' }) : null,
+      !carry ? null : vehicle.cargo
         ? (cargoItems.length
           ? el('ul', { class: 'item-summary' }, cargoItems.map(([item, amount]) => el('li', {}, [itemIcon(data, item, 'sm'), el('span', { text: data.itemName(item) }), el('span', { class: 'num', text: amount })])))
           : el('p', { class: 'panel__empty', text: '空のコンテナを積んでいます。' }))
         : el('p', { class: 'panel__empty', text: nearby ? '後ろ（または横）にコンテナがあります。積み込めます。' : 'コンテナは積んでいません。積むには車両の後ろか横にコンテナを置いてください。' }),
       el('div', { class: 'panel__actions' }, [
-        vehicle.cargo
+        !carry ? null : vehicle.cargo
           ? el('button', { class: 'btn', type: 'button', onclick: () => {
             const result = game.vehicles.unloadContainer(vehicle);
             game.hud.toast(result.ok ? 'コンテナを降ろしました（そのまま倉庫として使えます）' : result.reason, result.ok ? 'info' : 'warn');
@@ -554,7 +601,7 @@ export class Panels {
             game.hud.toast(result.ok ? 'コンテナを積みました' : result.reason, result.ok ? 'info' : 'warn');
             this.render();
           }, text: 'コンテナを積む' }),
-        ...this.truckPlatformButtons(vehicle),
+        ...(carry ? this.truckPlatformButtons(vehicle) : []),
         driving ? null : el('button', { class: 'btn btn--primary', type: 'button', onclick: () => game.enterVehicle(vehicle), text: '運転する' }),
         driving ? null : el('button', { class: 'btn', type: 'button', onclick: () => {
           game.vehicles.collect(vehicle.id);
@@ -681,7 +728,8 @@ export class Panels {
         el('span', { class: 'num', text: wagon.cargo ? `${total}個` : '' }),
       ]);
     });
-    const maxWagons = data.config.rail.maxWagons;
+    const passenger = train.kind === 'passenger';
+    const maxWagons = passenger ? data.config.rail.passenger?.maxCoaches ?? 3 : data.config.rail.maxWagons;
     const line = game.lines.get(train.lineId);
     const lineStops = game.lines.liveStops(line);
     const linePicker = el('select', { class: 'select', 'aria-label': '走る路線', onchange: () => {
@@ -697,9 +745,17 @@ export class Panels {
         this.statBlock('速さ', `${Math.round(train.speed * 3.6)} km/h`),
         this.statBlock('自動運転', train.auto ? '入' : '切'),
         this.statBlock('次の駅', rail.targetStation(train)?.stationName ?? '—'),
-        this.statBlock('電力', train.powerState === 'on' ? `${formatNumber(train.powerMW ?? 0, 0)} MW` : train.powerState === 'shortage' ? '電力不足' : '電気が来ていない'),
+        passenger
+          ? this.statBlock('燃料', rail.hasFuel(train) ? `約${Math.max(1, Math.round(rail.fuelSeconds(train) / 60))}分走れる` : '燃料切れ')
+          : this.statBlock('電力', train.powerState === 'on' ? `${formatNumber(train.powerMW ?? 0, 0)} MW` : train.powerState === 'shortage' ? '電力不足' : '電気が来ていない'),
       ]),
       train.powerState === 'on' ? null : el('p', { class: 'panel__subtitle is-warn', text: rail.noPowerText(train) }),
+      ...(passenger ? this.trainFuelSection(train) : []),
+      passenger ? el('div', { class: 'panel__actions' }, [
+        game.riding === train.id
+          ? el('button', { class: 'btn btn--primary', type: 'button', onclick: () => { game.exitTrain(); this.close(); }, text: '降りる' })
+          : el('button', { class: 'btn btn--primary', type: 'button', disabled: !game.canBoardTrain(train), onclick: () => game.boardTrain(train), text: game.canBoardTrain(train) ? '乗る' : '乗る（近くで停車中のとき）' }),
+      ]) : null,
       el('h3', { class: 'panel__section', text: '路線' }),
       el('div', { class: 'panel__actions' }, [linePicker]),
       line
@@ -715,17 +771,17 @@ export class Panels {
           this.render();
         }, text: '時刻表に追加' }),
       ]),
-      el('h3', { class: 'panel__section', text: `貨車（コンテナ1個ずつ・最大${maxWagons}両）` }),
-      el('ul', { class: 'item-summary wagon-list' }, wagons),
+      el('h3', { class: 'panel__section', text: passenger ? `客車（${train.wagons.length}両・最大${maxWagons}両。貨物は積めません）` : `貨車（コンテナ1個ずつ・最大${maxWagons}両）` }),
+      passenger ? null : el('ul', { class: 'item-summary wagon-list' }, wagons),
       el('div', { class: 'panel__actions' }, [
         el('button', { class: 'btn', type: 'button', disabled: train.wagons.length >= maxWagons, onclick: () => {
-          train.wagons.push({ cargo: null });
+          train.wagons.push(passenger ? { passenger: true, cargo: null } : { cargo: null });
           this.render();
-        }, text: '貨車を増やす' }),
+        }, text: passenger ? '客車を増やす' : '貨車を増やす' }),
         el('button', { class: 'btn', type: 'button', disabled: train.wagons.length <= 1 || Boolean(train.wagons[train.wagons.length - 1].cargo), onclick: () => {
           train.wagons.pop();
           this.render();
-        }, text: '貨車を減らす' }),
+        }, text: passenger ? '客車を減らす' : '貨車を減らす' }),
         el('button', { class: `btn${train.auto ? ' is-active' : ''}`, type: 'button', onclick: () => {
           train.auto = !train.auto;
           train.route = null;
@@ -734,6 +790,32 @@ export class Panels {
         }, text: train.auto ? '自動運転: 入' : '自動運転: 切' }),
       ]),
       el('p', { class: 'panel__subtitle', text: '信号・列車どうしの衝突は仕様が未確定のため、まだありません。列車は前に進めないとき折り返します（推進運転）。撤去は建築モードの撤去（X）で列車をクリック。' }),
+    ];
+  }
+
+  /** 旅客列車の燃料: 残り・手持ちから入れる（2026-12-03） */
+  trainFuelSection(train) {
+    const { rail, data, inventory } = this.game;
+    const spec = data.config.rail.passenger ?? {};
+    const fuels = spec.fuels ?? [];
+    const shown = train.fuel?.item ?? fuels[0]?.item;
+    const perMinute = fuels.map((fuel) => `${data.itemName(fuel.item)} 毎分${formatNumber(((spec.fuelMW ?? 0) * 60) / fuel.energyMJ, 1)}個`).join('・');
+    return [
+      el('h3', { class: 'panel__section', text: '燃料' }),
+      el('div', { class: 'machine-flow' }, [this.bufferBlock('燃料タンク', train.fuel, rail.fuelCapacity(shown), shown)]),
+      el('div', { class: 'panel__actions' }, fuels.map((fuel) => el('button', {
+        class: 'btn',
+        type: 'button',
+        disabled: inventory.count(fuel.item) === 0 || rail.fuelSpaceFor(train, fuel.item) === 0,
+        onclick: () => {
+          const put = rail.addFuel(train, fuel.item, inventory.count(fuel.item));
+          inventory.remove(fuel.item, put);
+          this.game.hud.toast(put ? `${data.itemName(fuel.item)}を${put}個入れました` : '入れられる燃料がありません', put ? 'info' : 'warn');
+          this.render();
+        },
+        text: `${data.itemName(fuel.item)}を入れる（所持 ${inventory.count(fuel.item)}）`,
+      }))),
+      el('p', { class: `panel__subtitle${rail.hasFuel(train) ? '' : ' is-warn'}`, text: `旅客列車は線路の電気ではなく燃料で走ります（走行中 ${spec.fuelMW}MW: ${perMinute}）。旅客駅の燃料置き場に燃料を入れておくと、止まるたびに自動で給油します。違う種類の燃料は、タンクが空になってから入れられます。` }),
     ];
   }
 
@@ -771,10 +853,20 @@ export class Panels {
     ]);
   }
 
-  renderStationSettings(building) {
+  renderStationSettings(building, def) {
     const rail = this.game.rail;
     const stops = rail.stopCells(building).length;
     const trains = [...rail.trains.values()].filter((train) => rail.stopsOf(train).includes(building.id));
+    if (def?.fuelSlots) {
+      // 旅客駅: 送電はせず、止まった旅客列車へ給油する（2026-12-03）
+      return [
+        this.renameRow(building, '駅名'),
+        el('p', { class: 'panel__subtitle', text: stops ? `隣の線路 ${stops} マスが停車位置です。` : '隣に線路がありません。駅の長い辺に沿って線路を敷いてください。' }),
+        el('p', { class: 'panel__subtitle', text: trains.length ? `この駅に止まる列車: ${trains.map((train) => train.name).join('、')}` : 'この駅に止まる列車はまだありません。「路線」タブで路線を作り、列車の画面でその路線を選びます。' }),
+        ...this.terminalFuelSection(building, def, 'passenger'),
+        el('p', { class: 'panel__subtitle', text: '旅客駅は線路に電気を送りません。貨物列車を走らせる線路には、電力網につないだ貨物駅も必要です。旅客列車は燃料で走るので電気は要りません。' }),
+      ];
+    }
     return [
       this.renameRow(building, '駅名'),
       el('p', { class: 'panel__subtitle', text: stops ? `隣の線路 ${stops} マスが停車位置です。` : '隣に線路がありません。駅の長い辺に沿って線路を敷いてください。' }),
@@ -801,14 +893,15 @@ export class Panels {
   }
 
   /** ターミナルの燃料置き場（横に止まったトラックへ自動で給油する） */
-  terminalFuelSection(building, def) {
+  terminalFuelSection(building, def, who = 'truck') {
     const { data, inventory } = this.game;
+    const target = who === 'passenger' ? '旅客列車' : 'トラック';
     const fuels = data.config.vehicles.truck.fuels ?? [];
     const capacityOf = (item) => data.stackSize(item) * (def.fuelSlots ?? 1);
     const spaceFor = (item) => (building.fuel && building.fuel.item !== item ? 0 : capacityOf(item) - (building.fuel?.amount ?? 0));
     const shown = building.fuel?.item ?? fuels[0]?.item;
     return [
-      el('h3', { class: 'panel__section', text: '燃料置き場（トラックへ給油）' }),
+      el('h3', { class: 'panel__section', text: `燃料置き場（${target}へ給油）` }),
       el('div', { class: 'machine-flow' }, [this.bufferBlock('燃料', building.fuel, capacityOf(shown), shown)]),
       el('div', { class: 'panel__actions' }, fuels.map((fuel) => el('button', {
         class: 'btn',
@@ -825,7 +918,7 @@ export class Panels {
         },
         text: `${data.itemName(fuel.item)}を入れる（所持 ${inventory.count(fuel.item)}）`,
       }))),
-      el('p', { class: 'panel__subtitle', text: `横に止まったトラックに、ここから自動で給油します（トラックのタンクと同じ種類の燃料のとき）。使える燃料: ${fuels.map((fuel) => data.itemName(fuel.item)).join('・')}。黄色い矢印の燃料専用口にベルトをつなぐと、燃料置き場へ自動で入ります（燃料以外は入りません。違う種類の燃料は置き場が空になってから）。` }),
+      el('p', { class: 'panel__subtitle', text: `横に止まった${target}に、ここから自動で給油します（${target}のタンクと同じ種類の燃料のとき）。使える燃料: ${fuels.map((fuel) => data.itemName(fuel.item)).join('・')}。黄色い矢印の燃料専用口にベルトをつなぐと、燃料置き場へ自動で入ります（燃料以外は入りません。違う種類の燃料は置き場が空になってから）。` }),
     ];
   }
 
@@ -1535,7 +1628,8 @@ export class Panels {
       const unlockNames = (task.unlocks ?? []).map((id) => data.buildings.get(id)?.name).filter(Boolean);
 
       const tutorialCount = hub.tutorial.length;
-      const indexText = hub.taskIndex < tutorialCount ? `フェーズ0（チュートリアル） ${task.stage ?? hub.taskIndex + 1}` : 'フェーズ納品';
+      const progress = hub.phaseProgress;
+      const indexText = hub.taskIndex < tutorialCount ? `フェーズ0（チュートリアル） ${task.stage ?? hub.taskIndex + 1}` : `フェーズ${task.phase} 納品${progress && progress.phase === task.phase ? `（完了 ${progress.done} / ${progress.total}）` : ''}`;
       const featureNames = (task.features ?? []).map((id) => FEATURE_NAMES[id] ?? id);
       content.push(
         el('div', { class: 'task-head' }, [
@@ -1546,7 +1640,7 @@ export class Panels {
         task.hint ? el('p', { class: 'task-hint', text: `ヒント: ${task.hint}` }) : null,
         el('ul', { class: 'req-list' }, rows),
         unlockNames.length || featureNames.length ? el('p', { class: 'unlock-line', text: `解放: ${[...unlockNames, ...featureNames].join('、')}` }) : null,
-        hub.blockedByElevator && hub.state === HubState.ACTIVE ? el('p', { class: 'task-warn', text: `この納品は${data.buildings.get(task.requiresBuilding ?? data.phases?.requiresBuilding ?? 'space_elevator')?.name ?? '軌道エレベーター'}を建ててから受け付けます（建築 → Hub・特殊）。` }) : null,
+        hub.blockedByElevator && hub.state === HubState.ACTIVE ? el('p', { class: 'task-warn', text: `この納品は${data.buildings.get(task.requiresBuilding)?.name ?? task.requiresBuilding}を建ててから受け付けます。` }) : null,
       );
 
       const actions = el('div', { class: 'panel__actions' });
@@ -1576,8 +1670,13 @@ export class Panels {
             button.textContent = `もう一度押すと、フェーズ0の${hub.tutorial.length}段階を完了扱いにして一括解放します`;
             return;
           }
-          hub.skipTutorial();
-          this.game.hud.toast('チュートリアルをスキップしました（設備を一括解放）', 'good');
+          const result = hub.skipTutorial();
+          const list = (counts) => Object.entries(counts ?? {}).map(([item, amount]) => `${data.itemName(item)}×${amount}`).join('・');
+          let text = 'チュートリアルをスキップしました（設備を一括解放）';
+          if (result && Object.keys(result.granted).length) text += `。建設用に ${list(result.granted)} を受け取りました`;
+          if (result && Object.keys(result.toCloud).length) text += `。持ち物に入りきらない ${list(result.toCloud)} はHubの保管へ`;
+          if (result && Object.keys(result.lost).length) text += `。入りきらず ${list(result.lost)} は受け取れませんでした`;
+          this.game.hud.toast(text, 'good');
           this.game.hud.renderBuildPalette();
           this.render();
         }, text: 'チュートリアルをスキップ' })]));
@@ -1588,6 +1687,55 @@ export class Panels {
       const items = hub.history.map((taskId) => hub.tasks.find((entry) => entry.id === taskId)?.title ?? taskId);
       content.push(el('details', { class: 'history' }, [el('summary', { text: `完了した課題（${items.length}）` }), el('ul', {}, items.map((title) => el('li', { text: title })))]));
     }
+    return content;
+  }
+
+  /* ---------------- 軌道エレベーター（ランダム納品のエンドコンテンツ） ---------------- */
+  renderElevator() {
+    const { hub, data, inventory } = this.game;
+    const elevator = hub.elevator;
+    const order = elevator.currentOrder;
+    const content = [];
+    if (!order) return [...content, el('p', { class: 'panel__empty', text: '納品の候補がありません。' })];
+    const shipping = elevator.state === 'shuttle';
+    const rows = order.requirements.map((requirement) => {
+      const delivered = shipping ? requirement.amount : elevator.delivered[requirement.item] ?? 0;
+      return el('li', { class: delivered >= requirement.amount ? 'is-done' : '' }, [
+        itemIcon(data, requirement.item),
+        el('span', { class: 'req__name', text: data.itemName(requirement.item) }),
+        el('span', { class: 'req__count', text: `納品 ${delivered} / ${requirement.amount}` }),
+        el('span', { class: 'req__have', text: `所持 ${inventory.count(requirement.item)}` }),
+      ]);
+    });
+    const canDeliver = !shipping && order.requirements.some((req) => elevator.remainingFor(req) > 0 && inventory.count(req.item) > 0);
+    const actions = el('div', { class: 'panel__actions' });
+    if (shipping) {
+      actions.append(el('p', { class: 'shuttle-line', text: `シャトル往復中… 残り${elevator.shuttleSecondsLeft}秒（帰還すると次の便の要求が出ます）` }));
+    } else {
+      actions.append(el('button', {
+        class: 'btn btn--primary',
+        type: 'button',
+        disabled: !canDeliver,
+        onclick: () => {
+          const moved = elevator.deliver();
+          if (moved.length) this.game.hud.toast(moved.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join('、') + ' を納品しました', 'good');
+        },
+        text: canDeliver ? '持ち物から納品する' : '納品できるアイテムがありません',
+      }));
+    }
+    const totals = Object.entries(elevator.totals);
+    content.push(
+      el('div', { class: 'task-head' }, [
+        el('span', { class: 'task-head__index', text: 'ランダム納品' }),
+        el('h3', { class: 'task-head__title', text: `第${order.number}便` }),
+      ]),
+      el('ul', { class: 'req-list' }, rows),
+      actions,
+      totals.length ? el('details', { class: 'history' }, [
+        el('summary', { text: `これまでに送った便: ${elevator.shipped}` }),
+        el('ul', {}, totals.map(([item, amount]) => el('li', { text: `${data.itemName(item)} ${amount}` }))),
+      ]) : null,
+    );
     return content;
   }
 
@@ -2271,7 +2419,8 @@ export class Panels {
       ['上下の方式（階段/垂直）', k('liftMode'), '上下ボタン'],
       ['持ち物', k('inventory'), '持ち物'],
       ['ホットバー', '1〜9', 'スロットをタップ'],
-      ['ソナー（2番）', 'クリック', '画面をタップ / スロットをもう一度タップ'],
+      ['ソナー', k('sonar'), 'ソナーボタン'],
+      ['採取（ピッケル・斧）', `鉱石・木の近くで ${k('interact')} / 対象をクリック（何を持っていても。チェーンソーを持っていると木はチェーンソーで切る）`, '鉱石・木の近くで「採掘」「伐採」ボタン / 対象をタップ'],
       ['攻撃（武器を選択中）', 'カーソルで狙ってクリック（単発は離すと発射・連射は押し続ける）', '攻撃したい方向をタップ'],
       ['食事（携帯食を選択中）', 'クリック', 'スロットをもう一度タップ'],
       ['カメラ距離', `ホイール / ${k1('zoomIn')} / ${k1('zoomOut')}`, '2本指でピンチ'],

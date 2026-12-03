@@ -81,9 +81,20 @@ export function buildTruckModel(scene) {
   cargo.root.scaling.set(1.32, 1, 0.96);
   cargo.root.setEnabled(false);
 
+  // 排気筒の先（排気の煙を出す位置。systems/vehicleFx.js が使う）
+  const exhaust = new TransformNode('truck_exhaust', scene);
+  exhaust.parent = body;
+  exhaust.position.set(0.68, 1.08, -0.36);
+  const headOn = Color3.FromHexString('#fff2c4');
+  const headOff = Color3.FromHexString('#4a4536');
+
   let spin = 0;
+  /** 演出（systems/vehicleFx.js が書き換える）: shake = エンジンの振動の強さ、lights = ヘッドライト 0〜1（null なら常に点灯） */
+  const fx = { shake: 0, lights: null };
   return {
     root,
+    exhaust,
+    fx,
     animate(dt, state) {
       spin += (state.speed ?? 0) * dt * 4;
       for (const wheel of wheels) wheel.rotation.x = spin;
@@ -91,6 +102,13 @@ export function buildTruckModel(scene) {
       // 加減速とぶつかったときの車体の揺れ
       body.rotation.x = Math.max(-0.05, Math.min(0.05, (state.accel ?? 0) * -0.006));
       body.position.y = state.bumped ? Math.sin(performance.now() / 30) * 0.03 : 0;
+      // エンジンの振動（始動中は強く、アイドリング中は細かく）
+      if (fx.shake > 0) {
+        const t = performance.now();
+        body.position.y += Math.sin(t / 19) * 0.012 * fx.shake;
+        body.rotation.z = Math.sin(t / 27) * 0.008 * fx.shake;
+      } else body.rotation.z = 0;
+      if (fx.lights !== null) head.emissiveColor = Color3.Lerp(headOff, headOn, fx.lights);
       cargo.root.setEnabled(Boolean(state.cargo));
       if (state.cargo) cargo.animate(dt, { fillRatio: state.cargoFill ?? 0 });
       tail.emissiveColor = state.braking ? Color3.FromHexString('#ff5040') : Color3.FromHexString('#7a1a14');
@@ -98,6 +116,115 @@ export function buildTruckModel(scene) {
   };
 }
 
+/**
+ * 探索車（移動用の速い車。全長約2.5・全幅約1.6、modelScale で縮める）。
+ * 低い車体に太いオフロードタイヤ、パイプのロールケージ、屋根のライトバー。荷台はない（2026-12-03）
+ */
+export function buildExplorerModel(scene) {
+  const root = new TransformNode('explorer_root', scene);
+  const body = new TransformNode('explorer_body', scene);
+  body.parent = root;
+  const kit = new ModelKit(scene, 'explorer');
+  // シャシーと床
+  kit.box(PALETTE.frame, 1.1, 0.16, 2.4, 0, 0.34, 0);
+  kit.hazardStripe(1.12, 0.07, 0.04, 0, 0.38, 1.21, 'x', 6);
+  // 車体（前のボンネットは低く、後ろはエンジン）
+  kit.chamferBox(PALETTE.orange, 1.26, 0.3, 0.9, 0.16, 0, 0.48, -0.72);
+  kit.box(PALETTE.orange, 1.24, 0.06, 0.7, 0, 0.78, -0.82, { rx: 0.12 });
+  kit.chamferBox(PALETTE.panel, 1.2, 0.36, 0.7, 0.12, 0, 0.48, 0.78);
+  kit.vent(PALETTE.rubber, 0.8, 0.24, 0, 0.54, 1.14, 3);
+  // 座席（2人乗り）
+  for (const sx of [-0.28, 0.28]) {
+    kit.box(PALETTE.rubber, 0.4, 0.12, 0.4, sx, 0.5, 0.08);
+    kit.box(PALETTE.rubber, 0.4, 0.42, 0.1, sx, 0.5, 0.3, { rx: -0.15 });
+  }
+  // ロールケージ（ガンメタルのパイプ）
+  for (const sx of [-0.55, 0.55]) {
+    kit.box(PALETTE.frameLight, 0.07, 0.86, 0.07, sx, 0.48, 0.42);
+    kit.box(PALETTE.frameLight, 0.07, 0.78, 0.07, sx, 0.62, -0.28, { rx: -0.42 });
+    kit.box(PALETTE.frameLight, 0.07, 0.07, 0.72, sx, 1.32, 0.06);
+  }
+  kit.box(PALETTE.frameLight, 1.17, 0.07, 0.07, 0, 1.32, 0.42);
+  kit.box(PALETTE.frameLight, 1.17, 0.07, 0.07, 0, 1.32, -0.3);
+  kit.box(PALETTE.yellow, 1.0, 0.03, 0.62, 0, 1.36, 0.06);
+  // 屋根のライトバーと前のバンパー（ブルバー）
+  kit.box(PALETTE.frame, 0.9, 0.1, 0.1, 0, 1.39, -0.28);
+  kit.box(PALETTE.frame, 1.0, 0.1, 0.08, 0, 0.4, -1.2);
+  for (const sx of [-0.32, 0.32]) kit.box(PALETTE.frame, 0.08, 0.34, 0.08, sx, 0.4, -1.2);
+  kit.box(PALETTE.frame, 0.72, 0.07, 0.07, 0, 0.7, -1.2);
+  // 後ろのマフラー（2本）とスペアタイヤ
+  for (const sx of [-0.3, 0.3]) kit.pipe(PALETTE.steel, 0.3, 0.1, sx, 0.46, 1.28, 'z', { tessellation: 8 });
+  kit.pipe(PALETTE.rubber, 0.18, 0.5, 0, 1.02, 0.98, 'z', { tessellation: 10 });
+  kit.build(body);
+
+  // 太いタイヤ（4本、外に張り出す）
+  const wheels = [];
+  const front = [];
+  const wheelKit = new ModelKit(scene, 'explorer_wheel');
+  wheelKit.pipe(PALETTE.rubber, 0.3, 0.62, 0, 0, 0, 'x', { tessellation: 10 });
+  wheelKit.pipe(PALETTE.yellow, 0.32, 0.26, 0, 0, 0, 'x', { tessellation: 6 });
+  const wheelProto = wheelKit.build(null);
+  wheelProto.setEnabled(false);
+  for (const [x, z] of [[-0.72, -0.78], [0.72, -0.78], [-0.72, 0.8], [0.72, 0.8]]) {
+    const pivot = new TransformNode('wheel_pivot', scene);
+    pivot.parent = root;
+    pivot.position.set(x, 0.31, z);
+    const wheel = wheelProto.clone('wheel', pivot);
+    wheel.setEnabled(true);
+    wheels.push(wheel);
+    if (z < 0) front.push(pivot);
+  }
+
+  const head = glow(scene, 'explorer_head', '#fff2c4');
+  const tail = glow(scene, 'explorer_tail', '#ff4a3a');
+  for (const sx of [-0.45, 0.45]) {
+    const light = MeshBuilder.CreateBox('head', { width: 0.2, height: 0.1, depth: 0.03 }, scene);
+    light.material = head;
+    light.parent = body;
+    light.position.set(sx, 0.66, -1.18);
+    const back = MeshBuilder.CreateBox('tail', { width: 0.16, height: 0.08, depth: 0.03 }, scene);
+    back.material = tail;
+    back.parent = body;
+    back.position.set(sx * 1.2, 0.62, 1.14);
+  }
+  // 屋根のライトバー（4灯）
+  for (const sx of [-0.3, -0.1, 0.1, 0.3]) {
+    const light = MeshBuilder.CreateBox('roof_light', { width: 0.14, height: 0.07, depth: 0.03 }, scene);
+    light.material = head;
+    light.parent = body;
+    light.position.set(sx, 1.44, -0.34);
+  }
+
+  const exhaust = new TransformNode('explorer_exhaust', scene);
+  exhaust.parent = body;
+  exhaust.position.set(0.3, 0.46, 1.42);
+  const headOn = Color3.FromHexString('#fff2c4');
+  const headOff = Color3.FromHexString('#4a4536');
+  let spin = 0;
+  const fx = { shake: 0, lights: null };
+  return {
+    root,
+    exhaust,
+    fx,
+    animate(dt, state) {
+      spin += (state.speed ?? 0) * dt * 3.4;
+      for (const wheel of wheels) wheel.rotation.x = spin;
+      for (const pivot of front) pivot.rotation.y = -(state.steer ?? 0) * 0.5;
+      // サスペンションが柔らかいので、加減速で大きめに前後へ傾く
+      body.rotation.x = Math.max(-0.08, Math.min(0.08, (state.accel ?? 0) * -0.008));
+      body.position.y = state.bumped ? Math.sin(performance.now() / 30) * 0.04 : 0;
+      if (fx.shake > 0) {
+        const t = performance.now();
+        body.position.y += Math.sin(t / 17) * 0.014 * fx.shake;
+        body.rotation.z = Math.sin(t / 23) * 0.01 * fx.shake;
+      } else body.rotation.z = (state.steer ?? 0) * Math.min(1, Math.abs(state.speed ?? 0) / 20) * 0.05; // 曲がるとき外へ傾く
+      if (fx.lights !== null) head.emissiveColor = Color3.Lerp(headOff, headOn, fx.lights);
+      tail.emissiveColor = state.braking ? Color3.FromHexString('#ff5040') : Color3.FromHexString('#7a1a14');
+    },
+  };
+}
+
 export const VEHICLE_MODEL_FACTORIES = {
   truck: buildTruckModel,
+  explorer: buildExplorerModel,
 };

@@ -171,13 +171,16 @@ export function applyMods(base, order) {
       accept('recipes', recipe, base.recipes);
     }
     for (const phase of mod.phases ?? []) {
-      const missing = (phase.pool ?? []).map((entry) => entry.item).filter((itemId) => !owners.items.has(itemId));
+      // 課題は固定の tasks: [{ requirements }] か、ランダムの pool（tasks は課題数）のどちらかで書く
+      const fixedTasks = Array.isArray(phase.tasks) ? phase.tasks : [];
+      const used = [...(phase.pool ?? []), ...fixedTasks.flatMap((task) => task.requirements ?? [])];
+      const missing = used.map((entry) => entry.item).filter((itemId) => !owners.items.has(itemId));
       const missingBuildings = (phase.unlocks ?? []).filter((id) => !owners.buildings.has(id));
-      if (missing.length || missingBuildings.length || !(phase.pool ?? []).length) {
-        reject('phases', phase.id, missing.length || missingBuildings.length ? `未定義の内容を使っています: ${[...missing, ...missingBuildings].join('、')}` : '納品候補（pool）がありません');
+      if (missing.length || missingBuildings.length || !used.length) {
+        reject('phases', phase.id, missing.length || missingBuildings.length ? `未定義の内容を使っています: ${[...missing, ...missingBuildings].join('、')}` : '納品課題（tasks か pool）がありません');
         continue;
       }
-      accept('phases', { tasks: 2, itemsPerTask: [1, 2], ...phase }, base.phases);
+      accept('phases', Array.isArray(phase.tasks) ? phase : { tasks: 2, itemsPerTask: [1, 2], ...phase }, base.phases);
     }
     reports.push(report);
   }

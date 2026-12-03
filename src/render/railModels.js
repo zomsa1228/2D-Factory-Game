@@ -268,8 +268,94 @@ export function buildWagonModel(scene) {
   };
 }
 
+/** 旅客駅（2×4）。低いホームに屋根・ベンチ・発光する案内板。奥の端に燃料置き場のタンク（2026-12-03） */
+export function buildPassengerStationModel(scene) {
+  const root = new TransformNode('pstation_root', scene);
+  const kit = new ModelKit(scene, 'pstation');
+  kit.chamferBox(PALETTE.concreteDark, 1.96, 0.36, 3.96, 0.12, 0, 0, 0);
+  kit.box(PALETTE.panel, 1.9, 0.06, 3.9, 0, 0.36, 0);
+  // ホームの縁（線路側 = -X の点字ブロック風の黄色帯）
+  kit.box(PALETTE.yellow, 0.14, 0.03, 3.86, -0.86, 0.42, 0);
+  kit.hazardStripe(0.04, 0.06, 3.8, -0.96, 0.3, 0, 'z', 14);
+  // 片持ちの屋根（柱は奥側）
+  for (const z of [-1.5, -0.3, 0.9]) {
+    kit.box(PALETTE.frame, 0.12, 1.86, 0.12, 0.7, 0.42, z);
+    kit.box(PALETTE.frame, 1.3, 0.08, 0.1, 0.1, 2.2, z, { rz: 0.08 });
+  }
+  kit.box(PALETTE.panelShade, 1.6, 0.08, 3.4, 0.1, 2.28, -0.3);
+  kit.box(PALETTE.orange, 0.06, 0.14, 3.44, -0.72, 2.24, -0.3);
+  // ベンチ
+  for (const z of [-1.0, 0.3]) {
+    kit.box(PALETTE.frameLight, 0.36, 0.06, 0.8, 0.45, 0.66, z);
+    kit.box(PALETTE.frameLight, 0.06, 0.3, 0.8, 0.62, 0.72, z);
+    for (const dz of [-0.32, 0.32]) kit.box(PALETTE.frame, 0.3, 0.24, 0.05, 0.45, 0.42, z + dz);
+  }
+  // 案内板の支柱
+  kit.box(PALETTE.frame, 0.08, 1.2, 0.08, -0.3, 0.42, -0.3);
+  kit.box(PALETTE.frame, 0.12, 0.34, 1.0, -0.3, 1.62, -0.3);
+  // 燃料置き場（奥の端、黄黒のタンク）
+  kit.cylinder(PALETTE.yellow, 0.8, 0.62, 0.62, 0.35, 0.42, 1.55, { tessellation: 10 });
+  kit.hazardStripe(0.64, 0.1, 0.04, 0.35, 0.9, 1.24, 'x', 4);
+  kit.cylinder(PALETTE.steel, 0.12, 0.2, 0.2, 0.35, 1.22, 1.55, { tessellation: 8 });
+  kit.pipe(PALETTE.frame, 0.6, 0.08, -0.1, 0.6, 1.55, 'x');
+  kit.build(root);
+  const sign = glow(scene, 'pstation_sign', '#63e3d1');
+  glowBox(scene, sign, 0.02, 0.18, 0.86, -0.37, 1.7, -0.3, root);
+  glowBox(scene, sign, 0.02, 0.18, 0.86, -0.23, 1.7, -0.3, root);
+  const lamp = glow(scene, 'pstation_lamp', '#fff2c4');
+  glowBox(scene, lamp, 0.06, 0.03, 3.2, -0.62, 2.2, -0.3, root);
+  return { root };
+}
+
+/** 旅客列車の先頭車（流線形の運転台。長さ約2） */
+export function buildPassengerLocoModel(scene) {
+  const root = new TransformNode('ploco_root', scene);
+  const kit = new ModelKit(scene, 'ploco');
+  kit.box(PALETTE.frame, 0.86, 0.18, 1.9, 0, 0.16, 0);
+  for (const z of [-0.6, 0.6]) for (const x of [-0.36, 0.36]) kit.pipe(PALETTE.rubber, 0.1, 0.32, x, 0.16, z, 'x', { tessellation: 8 });
+  // 車体（白）と窓帯（濃い色）、裾の橙の帯
+  kit.chamferBox(PALETTE.panel, 0.9, 0.9, 1.5, 0.16, 0, 0.34, 0.2);
+  kit.box(PALETTE.orange, 0.92, 0.1, 1.5, 0, 0.4, 0.2);
+  kit.box(PALETTE.visor, 0.92, 0.24, 1.2, 0, 0.82, 0.32);
+  // 斜めに傾いた運転台の鼻（前 = -Z）
+  kit.chamferBox(PALETTE.panel, 0.86, 0.5, 0.42, 0.14, 0, 0.34, -0.72);
+  kit.box(PALETTE.panel, 0.84, 0.08, 0.5, 0, 0.84, -0.66, { rx: -0.55 });
+  kit.box(PALETTE.visor, 0.7, 0.3, 0.04, 0, 0.86, -0.5, { rx: -0.55 });
+  kit.hazardStripe(0.86, 0.1, 0.04, 0, 0.36, -0.94, 'x', 6);
+  // 屋根の機器（燃料で走るエンジンの排気・ラジエーター）
+  kit.box(PALETTE.frameLight, 0.6, 0.06, 1.3, 0, 1.24, 0.25);
+  kit.vent(PALETTE.rubber, 0.5, 0.12, 0, 1.3, 0.75, 2);
+  kit.cylinder(PALETTE.steel, 0.2, 0.12, 0.1, 0.24, 1.24, 0.6, { tessellation: 6 });
+  kit.build(root);
+  const light = glow(scene, 'ploco_light', '#fff2c4');
+  glowBox(scene, light, 0.16, 0.06, 0.02, -0.26, 0.6, -0.95, root);
+  glowBox(scene, light, 0.16, 0.06, 0.02, 0.26, 0.6, -0.95, root);
+  const sign = glow(scene, 'ploco_sign', '#63e3d1');
+  glowBox(scene, sign, 0.4, 0.06, 0.02, 0, 1.06, -0.55, root);
+  return { root };
+}
+
+/** 客車（窓が並ぶ。夜は窓が光る） */
+export function buildCoachModel(scene) {
+  const root = new TransformNode('coach_root', scene);
+  const kit = new ModelKit(scene, 'coach');
+  kit.box(PALETTE.frame, 0.86, 0.18, 1.94, 0, 0.16, 0);
+  for (const z of [-0.6, 0.6]) for (const x of [-0.36, 0.36]) kit.pipe(PALETTE.rubber, 0.1, 0.32, x, 0.16, z, 'x', { tessellation: 8 });
+  kit.chamferBox(PALETTE.panel, 0.9, 0.9, 1.9, 0.14, 0, 0.34, 0);
+  kit.box(PALETTE.orange, 0.92, 0.1, 1.9, 0, 0.4, 0);
+  // 扉（両側の中央）
+  for (const sx of [-0.455, 0.455]) kit.box(PALETTE.panelShade, 0.02, 0.62, 0.34, sx, 0.52, 0);
+  kit.box(PALETTE.frameLight, 0.7, 0.06, 1.8, 0, 1.24, 0);
+  kit.box(PALETTE.steel, 0.12, 0.08, 0.2, 0, 0.2, -1.04);
+  kit.build(root);
+  const windows = glow(scene, 'coach_window', '#ffe2a6');
+  for (const sx of [-0.456, 0.456]) for (const z of [-0.62, 0.62]) glowBox(scene, windows, 0.02, 0.22, 0.5, sx, 0.82, z, root);
+  return { root };
+}
+
 export const RAIL_MODEL_FACTORIES = {
   train_station: buildStationModel,
+  passenger_station: buildPassengerStationModel,
   cargo_platform: buildPlatformModel,
   truck_terminal: buildTerminalModel,
 };

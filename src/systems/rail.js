@@ -16,6 +16,9 @@
  *     トラックは近くのプラットフォームとコンテナをやり取りできる。
  *   - 電力（2026-11-27 ユーザー指定）: 電力網につないだ駅から、その駅につながる線路全体に電気が届く。
  *     電気が届いていない線路（または電力不足）では列車は走らない。消費は config.rail.powerMW*。
+ *   - 旅客列車（2026-12-03 ユーザー要望）: 人の移動用。貨物は積めず、線路の電気ではなく燃料（トラックと同じ表）で走る。
+ *     train.kind = 'passenger'。客車は wagons（{ passenger: true }）。止まった駅の燃料置き場（旅客駅）から自動で給油する。
+ *     性能は config.rail.passenger。プレイヤーは停車中に乗り降りできる（main.js の boardTrain / exitTrain）。
  */
 import { exchangeContainer } from './containerSwap.js';
 import { footprintCenter, rotatedSize } from '../world/buildGrid.js';
@@ -83,7 +86,8 @@ export class RailSystem {
   }
 
   stations() {
-    return [...this.factory.buildings.values()].filter((building) => building.typeId === 'train_station');
+    // 貨物駅と旅客駅（どちらの列車も止まれる）
+    return [...this.factory.buildings.values()].filter((building) => this.data.buildings.get(building.typeId)?.kind === 'station');
   }
 
   /** 幅優先探索で、from から goals のどれかまでの経路（from を含まない）。avoid のセルには最初の一歩で入らない */
@@ -170,6 +174,12 @@ export class RailSystem {
 
   /** 列車の電力: 使う量を駅に割り振り、走れるかを返す */
   updateTrainPower(train) {
+    if (train.kind === 'passenger') {
+      // 旅客列車は燃料で走る（線路の電気は使わない）
+      train.powerMW = 0;
+      train.powerState = this.hasFuel(train) ? 'on' : 'nofuel';
+      return train.powerState === 'on';
+    }
     const feeders = this.feedersAt(train.trail[0]);
     const moving = train.state === 'run' && (train.route?.length ?? 0) > 0;
     const demand = !train.auto ? 0 : moving ? this.config.powerMWRunning : this.config.powerMWIdle;
@@ -179,19 +189,97 @@ export class RailSystem {
     return train.powerState === 'on';
   }
 
+  /* ---------------- 旅客列車の燃料（トラックと同じきまり） ---------------- */
+  get passengerSpec() {
+    return this.config.passenger ?? {};
+  }
+
+  /** 走りの性能（旅客列車は config.rail.passenger で上書き） */
+  motionOf(train) {
+    if (train.kind !== 'passenger') return this.config;
+    return { ...this.config, ...this.passengerSpec };
+  }
+
+  fuelEnergyOf(item) {
+    return (this.passengerSpec.fuels ?? []).find((entry) => entry.item === item)?.energyMJ ?? 0;
+  }
+
+  fuelCapacity(item) {
+    return this.data.stackSize(item) * (this.passengerSpec.fuelSlots ?? 1);
+  }
+
+  hasFuel(train) {
+    return (train.fuelEnergy ?? 0) > 0 || (train.fuel?.amount ?? 0) > 0;
+  }
+
+  fuelSpaceFor(train, item) {
+    if (!this.fuelEnergyOf(item)) return 0;
+    if (train.fuel && train.fuel.item !== item) return 0;
+    return Math.max(0, this.fuelCapacity(item) - (train.fuel?.amount ?? 0));
+  }
+
+  addFuel(train, item, amount) {
+    const put = Math.min(amount, this.fuelSpaceFor(train, item));
+    if (put <= 0) return 0;
+    train.fuel = { item, amount: (train.fuel?.amount ?? 0) + put };
+    return put;
+  }
+
+  burnFuel(train, energy) {
+    let need = energy;
+    while (need > 1e-9) {
+      if ((train.fuelEnergy ?? 0) <= 0) {
+        const fuel = train.fuel;
+        if (!fuel || fuel.amount <= 0) break;
+        train.fuelEnergy = this.fuelEnergyOf(fuel.item);
+        fuel.amount -= 1;
+        if (fuel.amount <= 0) train.fuel = null;
+      }
+      const used = Math.min(need, train.fuelEnergy);
+      train.fuelEnergy -= used;
+      need -= used;
+    }
+  }
+
+  /** 満タンで走れるおよその時間（秒） */
+  fuelSeconds(train) {
+    const mw = this.passengerSpec.fuelMW ?? 0;
+    if (!mw) return Infinity;
+    return ((train.fuelEnergy ?? 0) + (train.fuel ? train.fuel.amount * this.fuelEnergyOf(train.fuel.item) : 0)) / mw;
+  }
+
+  /** 停車した駅の燃料置き場から給油する */
+  refuelFromStation(train, station) {
+    const fuel = station?.fuel;
+    if (!fuel || fuel.amount <= 0) return 0;
+    const put = this.addFuel(train, fuel.item, fuel.amount);
+    if (put > 0) {
+      fuel.amount -= put;
+      if (fuel.amount <= 0) station.fuel = null;
+      this.game.events.emit('vehicle:refueled', { vehicle: this.carPose(train, 0), terminal: station, amount: put });
+    }
+    return put;
+  }
+
   /* ---------------- 列車 ---------------- */
-  spawn(x, z, restore = null) {
+  spawn(x, z, restore = null, kind = 'freight') {
     const id = restore?.id ?? `t${this.nextId}`;
     const numeric = Number(String(id).slice(1));
     if (Number.isFinite(numeric)) this.nextId = Math.max(this.nextId, numeric + 1);
+    const trainKind = restore?.kind ?? kind;
+    const passenger = trainKind === 'passenger';
+    const coaches = this.passengerSpec.coaches ?? 1;
     const train = {
       id,
-      name: restore?.name ?? `列車 ${id.slice(1)}`,
+      kind: trainKind,
+      name: restore?.name ?? `${passenger ? '旅客列車' : '列車'} ${id.slice(1)}`,
       trail: restore?.trail ?? this.initialTrail(x, z),
       progress: 0,
       route: null,
       speed: 0,
-      wagons: restore?.wagons ?? [{ cargo: null }, { cargo: null }],
+      fuel: restore?.fuel ?? null,
+      fuelEnergy: restore?.fuelEnergy ?? 0,
+      wagons: restore?.wagons ?? (passenger ? Array.from({ length: coaches }, () => ({ passenger: true, cargo: null })) : [{ cargo: null }, { cargo: null }]),
       schedule: restore?.schedule ?? [],
       lineId: restore?.lineId ?? null,
       scheduleIndex: restore?.scheduleIndex ?? 0,
@@ -268,13 +356,14 @@ export class RailSystem {
 
   /** 電気が来ていないときの説明 */
   noPowerText(train) {
+    if (train.kind === 'passenger') return '燃料切れで止まっています（旅客駅の燃料置き場か、列車の画面で燃料を入れてください）';
     return train.powerState === 'shortage'
       ? '電力不足で止まっています（駅がつながっている電力網の発電を増やしてください）'
       : '線路に電気が来ていません（この線路につながる駅を電線で電力網につないでください）';
   }
 
   tickTrain(train, dt) {
-    const config = this.config;
+    const config = this.motionOf(train);
     const powered = this.updateTrainPower(train);
     if (!train.auto) {
       train.speed = Math.max(0, train.speed - config.brake * dt);
@@ -296,6 +385,10 @@ export class RailSystem {
         train.dwell = Math.max(train.dwell, config.transferSeconds);
         train.status = `${target.stationName ?? '駅'}で詰まり: 受け取る側にコンテナがあって受け渡せません`;
         return;
+      }
+      if (train.kind === 'passenger' && !train.refueled) {
+        train.refueled = true;
+        this.refuelFromStation(train, this.stationAtHead(train) ?? target);
       }
       train.dwell -= dt;
       train.status = `${target.stationName ?? '駅'}に停車中（あと${Math.ceil(Math.max(0, train.dwell))}秒）`;
@@ -351,6 +444,7 @@ export class RailSystem {
       train.progress = 0;
       train.state = 'dwell';
       train.dwell = config.dwellSeconds;
+      train.refueled = false;
       this.game.events.emit('train:arrived', train);
       train.transferTimer = 0;
       train.doneWagons = [];
@@ -371,6 +465,7 @@ export class RailSystem {
       return;
     }
     train.progress += train.speed * dt;
+    if (train.kind === 'passenger' && powered) this.burnFuel(train, (config.fuelMW ?? 0) * dt);
     while (train.progress >= 1 && train.route.length) {
       train.progress -= 1;
       const next = train.route.shift();
@@ -456,6 +551,7 @@ export class RailSystem {
    * @returns {boolean} 詰まっているか
    */
   transferAtStation(train, dt) {
+    if (train.kind === 'passenger') return false; // 旅客列車は貨物を積まない
     train.transferTimer = (train.transferTimer ?? 0) - dt;
     if (train.transferTimer > 0) return Boolean(train.jammed);
     train.transferTimer = this.config.transferSeconds;
@@ -506,6 +602,9 @@ export class RailSystem {
   toJSON() {
     return [...this.trains.values()].map((train) => ({
       id: train.id,
+      kind: train.kind,
+      fuel: train.fuel,
+      fuelEnergy: train.fuelEnergy,
       name: train.name,
       trail: train.trail,
       wagons: train.wagons,

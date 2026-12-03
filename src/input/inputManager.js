@@ -51,9 +51,14 @@ export class InputManager {
   /** キーの割り当てを差し替える（{ 行動: [KeyboardEvent.code, ...] }） */
   setKeyBindings(bindings) {
     this.keyBindings = bindings;
+    // 1つのキーが場面の違う複数の操作に割り当てられることがある（R = 探索のリロード / 建築の回転、V = ソナー / 上下の方式）。
+    // 押したら全部の操作を「押された」にして、各場面が自分の操作だけを見る
     this.keyToAction = new Map();
     for (const [action, keys] of Object.entries(bindings)) {
-      for (const key of keys) if (!this.keyToAction.has(key)) this.keyToAction.set(key, action);
+      for (const key of keys) {
+        if (!this.keyToAction.has(key)) this.keyToAction.set(key, []);
+        if (!this.keyToAction.get(key).includes(action)) this.keyToAction.get(key).push(action);
+      }
     }
   }
 
@@ -70,9 +75,9 @@ export class InputManager {
         return;
       }
       if (this.isTypingInForm(event)) return;
-      const action = this.keyToAction.get(event.code);
-      if (action || event.code === 'Tab' || event.code === 'Space') event.preventDefault();
-      if (!event.repeat && action) this.pressedActions.add(action);
+      const actions = this.keyToAction.get(event.code);
+      if (actions || event.code === 'Tab' || event.code === 'Space') event.preventDefault();
+      if (!event.repeat && actions) for (const action of actions) this.pressedActions.add(action);
       if (!event.repeat && /^Digit[1-9]$/.test(event.code)) this.digitPressed = Number(event.code.slice(5));
       this.heldKeys.add(event.code);
     });

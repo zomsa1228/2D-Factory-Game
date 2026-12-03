@@ -27,6 +27,7 @@ import { rotatedSize } from '../world/buildGrid.js';
 import { DIRS, dirBetween, opposite, turn } from '../world/directions.js';
 import { itemEnds, exitTargetCell, localToWorldCell, portOutsideCell, worldPorts, buildingCells } from './shapes.js';
 import { connectorPoint, isWireAnchorDef, isPowerDef } from './power.js';
+import { collectPipeNetwork, findEndConnection, continueFromPipe } from './pipeLinks.js';
 
 /** 建築メニューの分類（表示順） */
 export const BUILD_CATEGORIES = [
@@ -315,7 +316,9 @@ export class BuildMode {
     if (def.placement === 'wire') return this.wireCursor(groundPoint);
     if (def.placement === 'vertex') {
       // 電柱はグリッドの頂点（セルの角）に吸着する
-      return { x: Math.round(groundPoint.x), z: Math.round(groundPoint.z), y: 0, raw: groundPoint, vertex: true };
+      const vx = Math.round(groundPoint.x);
+      const vz = Math.round(groundPoint.z);
+      return { x: vx, z: vz, y: factory.vertexLevel(vx, vz), raw: groundPoint, vertex: true };
     }
     // 2×2単位の設備（土台・塗装・トラック用の道）は偶数の格子にそろえる
     const tile = def.tile ?? 1;
@@ -328,9 +331,14 @@ export class BuildMode {
     if (def.placement === 'line' || def.placement === 'transport') {
       const x = snap(groundPoint.x);
       const z = snap(groundPoint.z);
-      const cell = { x, z, y: groundOf(x, z) + level, raw: groundPoint };
+      const cell = { x, z, y: this.lineFloor(def, x, z) + level, raw: groundPoint };
       // ベルトは設備の搬入出口に吸着しない（なぞった・タップした所にそのまま置く。2026-12-02 ユーザー指定）
-      if (def.kind === 'pipe') return this.snapToItemPort(cell, groundPoint, 'fluid');
+      if (def.kind === 'pipe' && !def.junction) return this.snapToItemPort(cell, groundPoint, 'fluid');
+      // 上書き設置（ポンプ・十字分岐・分配器・合流機）: 列の中の敷いたパイプ・ベルトの高さに合わせる
+      if (factory.overlayKindOf(def)) {
+        const target = factory.overlayTargetAt(def, x, z, cell.y, { anyLevel: true });
+        if (target) return { ...cell, y: target.y ?? 0, snapped: 'overlay' };
+      }
       return cell;
     }
 
@@ -389,6 +397,8 @@ export class BuildMode {
         const isInput = port.io === 'in' || port.io === 'both';
         if (kind === 'item' && (wantOutput ? !isOutput : !isInput)) continue;
         const outside = portOutsideCell(port);
+        // パイプ: もう何か置いてある口の前には吸着しない（そこのパイプの端から引けるように）
+        if (kind === 'fluid' && factory.space.get(outside.x, port.y, outside.z)) continue;
         const distance = Math.hypot(outside.x + 0.5 - raw.x, outside.z + 0.5 - raw.z);
         const score = distance + (port.y === cell.y ? 0 : 0.3);
         if (distance < 1.6 && (!best || score < best.distance)) best = { outside, port, distance: score };
@@ -495,16 +505,12 @@ export class BuildMode {
     });
     if (cells.length === 1 && start.dir !== undefined && start.dir !== null) dirs[0] = start.dir;
 
-    if (dy === 0) {
-      cells.forEach((cell, index) => pieces.push({ x: cell.x, z: cell.z, y: y0, rotation: dirs[index], shape: null }));
-      return { pieces };
-    }
+    if (dy === 0) return { pieces: this.piecesOnGround(cells, dirs, cells.map(() => y0)) };
 
-    if (this.liftMode === 'vertical' || cells.length === 1) {
-      // 垂直式: 始点で上下し、その高さで水平に進む
-      pieces.push({ x: cells[0].x, z: cells[0].z, y: y0, rotation: dirs[0], shape: { lift: dy } });
-      cells.slice(1).forEach((cell, index) => pieces.push({ x: cell.x, z: cell.z, y: y1, rotation: dirs[index + 1], shape: null }));
-      return { pieces };
+    // パイプは垂直式だけ（階段式はベルト用）
+    if (this.liftMode === 'vertical' || cells.length === 1 || this.selectedDef?.kind === 'pipe') {
+      // 垂直式: 始点で上下し、その高さで水平に進む（地形に当たる所は地面の上まで上げる）
+      return { pieces: this.piecesOnGround(cells, dirs, cells.map(() => y1), y0) };
     }
 
     // 階段式: 1段につき水平3ブロック。最初のまっすぐな区間で上下する
@@ -520,7 +526,40 @@ export class BuildMode {
       pieces.push({ x: cell.x, z: cell.z, y: y0 + sign * stepIndex, rotation: dirs[0], shape: { ramp: sign } });
     }
     cells.slice(needed).forEach((cell, index) => pieces.push({ x: cell.x, z: cell.z, y: y1, rotation: dirs[index + needed], shape: null }));
+    // 階段が地形に当たるときは、垂直式に切り替えて地面の上を通す
+    const def = this.selectedDef;
+    if (def && pieces.some((piece) => buildingCells(def, piece).some((cell) => cell.y < this.lineFloor(def, cell.x, cell.z)))) {
+      return { pieces: this.piecesOnGround(cells, dirs, cells.map(() => y1), y0) };
+    }
     return { pieces };
+  }
+
+  /** 線の設備を置く床の高さ。線路・トラック用の道は坂に沿う（段の高さ）、ベルト・パイプは坂の上の端・土台の上 */
+  lineFloor(def, x, z) {
+    const factory = this.game.factory;
+    if (def?.kind === 'rail' || def?.kind === 'truck_route') return factory.groundLevel(x, z);
+    return factory.groundTop(x, z);
+  }
+
+  /**
+   * 道筋のセルと、各セルで通したい高さから部品を作る（2026-12-03 ユーザー指定: 地形に当たる所は自動で地面の上に乗せる）。
+   * 高さは各セルの床より下にならないよう持ち上げ、高さの変わる所は垂直式で上り下りする。
+   * 上りは低い側（手前）のセル、下りは低い側（先）のセルで上下するので、上下の部分も地面に埋まらない。
+   * @param {number} [startIn] 始点のセルに入ってくる高さ（垂直式で始点から上下するとき）
+   */
+  piecesOnGround(cells, dirs, heights, startIn) {
+    const def = this.selectedDef;
+    const fixed = def?.kind === 'rail' || def?.kind === 'truck_route'; // 高さを変えられない（土台で調整する）
+    const h = heights.map((value, index) => (fixed ? value : Math.max(value, this.lineFloor(def, cells[index].x, cells[index].z))));
+    const n = cells.length;
+    const pieces = [];
+    for (let i = 0; i < n; i += 1) {
+      let input = i > 0 && h[i - 1] > h[i] ? h[i - 1] : h[i];
+      if (i === 0 && startIn !== undefined) input = fixed ? startIn : Math.max(startIn, this.lineFloor(def, cells[0].x, cells[0].z));
+      const output = i < n - 1 && h[i + 1] > h[i] ? h[i + 1] : h[i];
+      pieces.push({ x: cells[i].x, z: cells[i].z, y: input, rotation: dirs[i], shape: output !== input ? { lift: output - input } : null });
+    }
+    return pieces;
   }
 
   /** 線の設置計画を作り、置けるか調べる */
@@ -533,7 +572,8 @@ export class BuildMode {
     const { pieces, error } = this.planLine(start, end);
     if (error) return { pieces: [], ok: false, reason: error };
     this.markCorners(def, pieces);
-    return this.checkPieces(def, pieces);
+    const rewires = this.assignPipeLinks(def, pieces);
+    return { ...this.checkPieces(def, pieces), rewires };
   }
 
   /**
@@ -556,6 +596,90 @@ export class BuildMode {
       piece.turn = side;
       if (this.curveMode) piece.shape = { curve: side };
     });
+  }
+
+  /**
+   * パイプの口（pipeLinks.js）を決める。道筋の前のセルの側を from、次のセルの側を rotation にする。
+   * 両端は、隣の液体口・こちらを向いたパイプの端・十字分岐へ向ける。
+   * 既存のパイプの開いた端のセルから（へ）引いたときは、そのセルには置かず、その端を曲げてつなぐ（rewires）。
+   * pieces は書き換える（端のセルを除くことがある）。
+   * @returns {Array<{buildingId, link, dir}>} 置いたあとに向きを変える既存のパイプ
+   */
+  assignPipeLinks(def, pieces) {
+    if (def?.kind !== 'pipe' || def.junction || !pieces.length) return [];
+    const network = collectPipeNetwork(this.game.factory.buildings.values(), this.game.data);
+    const rewires = [];
+    let continued = null; // 延ばし始めた既存のパイプのセル
+    // 端のセルが既存のパイプの端なら、そこから延ばす
+    if (pieces.length >= 2 && !pieces[0].shape) {
+      const next = pieces[1];
+      const result = continueFromPipe(network, pieces[0], dirBetween(pieces[0], next));
+      if (result?.skip && next.y === pieces[0].y) {
+        if (result.rewire) rewires.push(result.rewire);
+        continued = pieces.shift();
+      }
+    }
+    if (pieces.length >= 2) {
+      const last = pieces[pieces.length - 1];
+      const prev = pieces[pieces.length - 2];
+      const result = !prev.shape?.lift ? continueFromPipe(network, last, dirBetween(last, prev)) : null;
+      if (result?.skip && prev.y === last.y) {
+        if (result.rewire && result.rewire.buildingId !== rewires[0]?.buildingId) rewires.push(result.rewire);
+        pieces.pop();
+        // 1つ前が新しい終点。既存のパイプの方へ向ける
+        prev.rotation = dirBetween(prev, last);
+        prev.toExisting = true;
+      }
+    }
+    pieces.forEach((piece, index) => {
+      const prev = pieces[index - 1];
+      let from = prev ? dirBetween(piece, prev) : -1;
+      if (from < 0 || from === piece.rotation) from = opposite(piece.rotation);
+      piece.shape = { ...(piece.shape ?? {}), from };
+    });
+    const first = pieces[0];
+    const last = pieces[pieces.length - 1];
+    const startCell = { x: first.x, y: first.y, z: first.z };
+    const endCell = { x: last.x, y: last.y + (last.shape?.lift ?? 0), z: last.z };
+    // 既存の端から延ばした始点は、その端の方を from にする
+    if (continued) {
+      const toward = dirBetween(first, continued);
+      if (toward >= 0 && toward !== first.rotation) first.shape.from = toward;
+    }
+    if (pieces.length === 1 && !first.shape?.lift && !continued && !last.toExisting) {
+      // 1マスだけ: 両側のつながる相手を探す（見つからなければ選んだ向きの直管）
+      const a = findEndConnection(network, startCell, [], opposite(first.rotation));
+      const b = a ? findEndConnection(network, startCell, [a.dir], opposite(a.dir)) : null;
+      if (a) {
+        first.shape.from = a.dir;
+        first.rotation = b ? b.dir : opposite(a.dir);
+      }
+      return rewires;
+    }
+    if (!continued) {
+      const start = findEndConnection(network, startCell, first.shape?.lift ? [] : [first.rotation], first.shape.from);
+      if (start) first.shape.from = start.dir;
+    }
+    if (!last.toExisting) {
+      const end = findEndConnection(network, endCell, last.shape?.lift || pieces.length === 1 ? [] : [last.shape.from], last.rotation);
+      if (end && !(pieces.length === 1 && !last.shape?.lift && end.dir === first.shape.from)) last.rotation = end.dir;
+    }
+    delete last.toExisting;
+    return rewires;
+  }
+
+  /** 開いた端のパイプの向きを変えて、新しく置いたパイプとつなぐ */
+  applyPipeRewires(rewires) {
+    if (!rewires?.length) return;
+    const factory = this.game.factory;
+    for (const { buildingId, link, dir } of rewires) {
+      const building = factory.buildings.get(buildingId);
+      if (!building) continue;
+      if (link === 'rotation') building.rotation = dir;
+      else building.shape = { ...(building.shape ?? {}), from: dir };
+    }
+    factory.fluids.markDirty();
+    this.game.renderer.pipes.markDirty();
   }
 
   /** 部品の並びが置けるか（1つずつの判定と、まとめて払えるか） */
@@ -624,7 +748,7 @@ export class BuildMode {
       if (Math.abs(cursor.x - x) >= Math.abs(cursor.z - z)) x += Math.sign(cursor.x - x) * Math.min(tile, Math.abs(cursor.x - x));
       else z += Math.sign(cursor.z - z) * Math.min(tile, Math.abs(cursor.z - z));
       if (x === cursor.x && z === cursor.z) cells.push(cursor);
-      else cells.push({ x, z, y: factory.groundLevel(x, z) + this.level });
+      else cells.push({ x, z, y: this.lineFloor(this.selectedDef, x, z) + this.level });
     }
   }
 
@@ -633,17 +757,12 @@ export class BuildMode {
     const def = this.selectedDef;
     const cells = this.trace.cells;
     if ((def.kind === 'rail' || def.kind === 'truck_route') && cells.some((cell) => cell.y !== cells[0].y)) return { pieces: [], ok: false, reason: `${def.kind === 'rail' ? '線路' : 'トラック用の道'}は高さの違う所をつなげません（土台で高さをそろえてください）` };
-    const pieces = cells.map((cell, index) => {
-      let rotation;
-      if (index < cells.length - 1) rotation = dirBetween(cell, cells[index + 1]);
-      else rotation = cell.dir ?? dirBetween(cells[index - 1], cell);
-      const next = cells[index + 1];
-      const shape = next && next.y !== cell.y ? { lift: next.y - cell.y } : null;
-      return { x: cell.x, z: cell.z, y: cell.y, rotation, shape };
-    });
+    const dirs = cells.map((cell, index) => (index < cells.length - 1 ? dirBetween(cell, cells[index + 1]) : cell.dir ?? dirBetween(cells[index - 1], cell)));
+    const pieces = this.piecesOnGround(cells, dirs, cells.map((cell) => cell.y));
     this.markCorners(def, pieces);
+    const rewires = this.assignPipeLinks(def, pieces);
     // 始点が搬出口に吸着していれば、その向きから出る（1区間目の向きは道筋で決まるので、そのまま）
-    return this.checkPieces(def, pieces);
+    return { ...this.checkPieces(def, pieces), rewires };
   }
 
   /** なぞり終わり。2セル以上なぞっていれば敷いて true */
@@ -662,6 +781,7 @@ export class BuildMode {
     }
     const factory = this.game.factory;
     for (const piece of plan.pieces) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
+    this.applyPipeRewires(plan.rewires);
     this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました`);
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
@@ -771,11 +891,19 @@ export class BuildMode {
   /** 範囲の各セルについて、置ける（塗れる）か */
   areaPlan(def) {
     const factory = this.game.factory;
+    const tile = def.tile ?? 1;
+    const topOf = (x, z, fn) => {
+      let top = -Infinity;
+      for (let dx = 0; dx < tile; dx += 1) for (let dz = 0; dz < tile; dz += 1) top = Math.max(top, fn(x + dx, z + dz));
+      return top;
+    };
+    // 土台の高さ（2026-12-03 ユーザー指定）: 始点の地面（土台があればその上面）＋高さ。
+    // 範囲の中で地形がそれより高い所は、自動で地面の上に乗せる（地面に埋めない）
+    const start = this.lineStart ?? this.cursor;
+    const planeY = topOf(start.x, start.z, (x, z) => factory.groundTop(x, z)) + this.level;
     return this.areaCells().map((cell) => {
-      const tile = def.tile ?? 1;
-      let terrain = -Infinity;
-      for (let dx = 0; dx < tile; dx += 1) for (let dz = 0; dz < tile; dz += 1) terrain = Math.max(terrain, factory.terrainTop(cell.x + dx, cell.z + dz));
-      const y = def.kind === 'foundation' ? terrain + this.level : factory.groundLevel(cell.x, cell.z);
+      const terrain = topOf(cell.x, cell.z, (x, z) => factory.terrainTop(x, z));
+      const y = def.kind === 'foundation' ? Math.max(planeY, terrain) : factory.groundLevel(cell.x, cell.z);
       // 塗装は区画（tile×tile）のどこかに平らな土台があれば塗れる
       const paintable = (x, z) => {
         const foundation = factory.foundationAtCell(x, z);
@@ -841,8 +969,8 @@ export class BuildMode {
       return;
     }
     if (!game.creative) for (const entry of def.cost ?? []) game.inventory.remove(entry.item, entry.amount);
-    const train = game.rail.spawn(this.cursor.x, this.cursor.z);
-    game.hud.toast(`${train.name}を置きました（クリックして時刻表に駅を登録）`);
+    const train = game.rail.spawn(this.cursor.x, this.cursor.z, null, def.trainKind ?? 'freight');
+    game.hud.toast(`${train.name}を置きました（クリックして路線か時刻表に駅を登録${train.kind === 'passenger' ? '・燃料を入れる' : ''}）`);
     this.refreshPreview();
   }
 
@@ -915,6 +1043,7 @@ export class BuildMode {
     }
     const factory = this.game.factory;
     for (const piece of plan.pieces) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
+    this.applyPipeRewires(plan.rewires);
     this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました`);
     this.lineStart = null;
     this.refreshPreview();
@@ -927,7 +1056,8 @@ export class BuildMode {
     if (picked?.pickType === 'train') {
       const train = this.game.rail.trains.get(picked.trainId);
       if (train) {
-        const def = this.game.data.buildings.get('locomotive');
+        const def = this.game.data.buildings.get(train.kind === 'passenger' ? 'passenger_train' : 'locomotive');
+        if (this.game.riding === train.id) this.game.exitTrain?.(true);
         this.game.rail.remove(train.id);
         if (!this.game.creative) for (const entry of def.cost ?? []) this.game.inventory.add(entry.item, entry.amount);
         this.game.hud.toast(`${train.name}を回収しました（積んでいたコンテナは持ち運びに回しました）`);
@@ -971,8 +1101,19 @@ export class BuildMode {
       if (picked) return picked;
     }
     if (!this.cursor?.raw) return null;
-    const id = this.game.factory.space.get(Math.floor(this.cursor.raw.x), 0, Math.floor(this.cursor.raw.z));
-    return id ? this.game.factory.buildings.get(id) ?? null : null;
+    // 線路・トラック用の道など画面から直接選べない物は、セルから探す。
+    // 高さ0だけを見ると、段の上（地形・土台の上）に置いた物が見つからない（2026-12-03 道・線路が撤去できない不具合）
+    const factory = this.game.factory;
+    const x = Math.floor(this.cursor.raw.x);
+    const z = Math.floor(this.cursor.raw.z);
+    const levels = new Set([factory.groundLevel(x, z), factory.terrainLevel(x, z), this.cursor.y ?? 0, 0]);
+    for (const y of levels) {
+      const id = factory.space.get(x, y, z);
+      if (id && factory.buildings.has(id)) return factory.buildings.get(id);
+    }
+    const refId = factory.grid.get(x, z)?.refId;
+    const onGrid = refId ? factory.buildings.get(refId) : null;
+    return onGrid && this.game.data.buildings.get(onGrid.typeId)?.kind !== 'foundation' ? onGrid : null;
   }
 
   refreshPreview() {
@@ -1014,7 +1155,7 @@ export class BuildMode {
       const from = pointOf(this.lineStart?.anchorId);
       const hover = pointOf(this.cursor.anchorId);
       const raw = this.cursor.raw;
-      const ground = raw ? { x: raw.x, y: factory.groundLevel(Math.floor(raw.x), Math.floor(raw.z)) + 0.1, z: raw.z } : null;
+      const ground = raw ? { x: raw.x, y: factory.surfaceHeight(raw.x, raw.z) + 0.1, z: raw.z } : null;
       let check;
       if (!this.lineStart) {
         check = hover ? { ok: true } : { ok: false, reason: '電柱か設備の接続口（矢印）から引いてください' };
@@ -1047,7 +1188,8 @@ export class BuildMode {
     const y = this.cursor.y ?? 0;
     const check = this.game.factory.checkPlacement(def.id, this.cursor.x, this.cursor.z, this.rotation, { y });
     this.lastCheck = check;
-    renderer.showGhost(def, this.cursor.x, this.cursor.z, this.rotation, check.ok, y);
+    // 上書き設置はパイプ・ベルトの向きにそろえて表示する
+    renderer.showGhost(def, this.cursor.x, this.cursor.z, check.rotation ?? this.rotation, check.ok, check.y ?? y);
   }
 
   /** 毎フレーム: カメラの移動（建築中はプレイヤーではなく視点を動かす） */

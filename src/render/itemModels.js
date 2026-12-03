@@ -344,9 +344,10 @@ const BUILDERS = {
   packaged_water: (k, c) => canister(k, '#9aa3ab', c, '#3a7fc0'),
   packaged_oil: (k, c) => canister(k, '#9aa3ab', c, DARK),
   packaged_heavy_oil: (k, c) => canister(k, '#9aa3ab', c, '#4b2f4d'),
-  fuel: (k, c) => canister(k, c, DARK, DARK),
-  turbo_fuel: (k, c) => canister(k, c, DARK, '#e2a23b'),
-  rocket_fuel: (k, c) => canister(k, c, '#f2f2f2', DARK),
+  // 燃料・ターボ燃料・ロケット燃料は液体（2026-12-03）。品物になるのは充填機で詰めたパックだけ
+  packaged_fuel: (k, c) => canister(k, c, DARK, DARK),
+  packaged_turbofuel: (k, c) => canister(k, c, DARK, '#e2a23b'),
+  packaged_rocket_fuel: (k, c) => canister(k, c, '#f2f2f2', DARK),
   water: (k, c) => droplet(k, c),
   crude_oil: (k, c) => droplet(k, '#2b2622'),
   heavy_oil_residue: (k, c) => droplet(k, c),
@@ -484,6 +485,26 @@ const BUILDERS = {
     k.slab(GUNMETAL, 0.06, 0.044, 0.05, 0.01, 0, -0.007, 0.125);
     k.box(ORANGE, 0.062, 0.01, 0.02, 0, 0.03, 0.125);
   },
+  // ピッケル（装備枠の道具。2026-12-03）: 採掘ツールと同じ形
+  pickaxe: (k) => BUILDERS.tool_hand_tool(k),
+  axe: (k) => {
+    // 斧（装備枠の道具。2026-12-03）: 平らに置いた形。+Z が頭。刃は +X 側へ張り出し、反対側は短い峰
+    k.box('#6b4a2e', 0.028, 0.03, 0.34, 0, 0, -0.03);
+    for (const z of [-0.18, -0.16, -0.14, -0.12]) k.box('#3a2416', 0.034, 0.034, 0.008, 0, -0.002, z);
+    k.box(DARK, 0.03, 0.034, 0.012, 0, -0.002, -0.2);
+    // 頭の芯（柄を通す鉄の箱）と峰
+    k.slab(GUNMETAL, 0.05, 0.04, 0.06, 0.008, 0, -0.004, 0.13);
+    k.box(GUNMETAL, 0.04, 0.034, 0.05, -0.04, -0.004, 0.13);
+    // 刃: 根元は細く、先へ行くほど広がる板を重ねる（先端は明るい鋼）
+    const steps = 6;
+    for (let i = 0; i < steps; i += 1) {
+      const t = i / (steps - 1);
+      const width = 0.06 + t * 0.08;
+      k.box(shade(STEEL, 0.9 + t * 0.25), 0.022, 0.02 - t * 0.008, width, 0.04 + t * 0.08, -0.004, 0.13);
+    }
+    k.box('#eef2f5', 0.008, 0.008, 0.15, 0.124, -0.004, 0.13);
+    k.box(ORANGE, 0.052, 0.01, 0.02, 0, 0.022, 0.13);
+  },
   tool_sonar: (k) => {
     // ソナー: 手持ちの探知機。画面に同心円、上に送受信の皿
     k.slab(GUNMETAL, 0.16, 0.05, 0.2, 0.03, 0, 0, 0);
@@ -527,6 +548,8 @@ export const ICON_VIEWS = {
   dagger: TOP_DIAGONAL,
   sword: TOP_DIAGONAL,
   tool_hand_tool: TOP_DIAGONAL,
+  pickaxe: TOP_DIAGONAL,
+  axe: TOP_DIAGONAL,
   pistol: SIDE,
   rifle: SIDE,
   object_scanner: SIDE,

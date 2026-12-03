@@ -9,6 +9,7 @@
  * - 鳴っているループは最大でも種類の数（7本）なので、設備が何台あっても再生の負荷は増えない
  */
 import { rotatedSize } from '../world/buildGrid.js';
+import { VehicleFx } from './vehicleFx.js';
 
 const MACHINE_RANGE = 18; // 設備の音が聞こえる距離（マス）
 const BELT_RANGE = 10; // ベルトの音が聞こえる距離
@@ -82,8 +83,8 @@ export class SoundHooks {
       if ((def?.size?.width ?? 1) * (def?.size?.depth ?? 1) >= 4 && def.kind !== 'foundation' && def.kind !== 'paint') audio.play('placeHeavy', { at, range: 40 });
       if (LOOP_OF_KIND[def?.kind] && def.kind !== 'belt') this.pendingStart.add(building);
     });
-    events.on('building:removed', ({ building }) => {
-      if (game.buildMode?.active) audio.play('remove', { at: this.centerOf(building), range: 40 });
+    events.on('building:removed', ({ building, replaced }) => {
+      if (game.buildMode?.active && !replaced) audio.play('remove', { at: this.centerOf(building), range: 40 });
     });
 
     // 建築モードの中の操作: 回す・選ぶ・撤去モードの切り替え・高さ
@@ -130,20 +131,21 @@ export class SoundHooks {
 
     // 車両
     events.on('container:exchanged', (at) => audio.play('container', { at }));
+    // 列車: 着いたらブレーキ → 「プシュー」→ ドア。出るときは警笛 → 走り出す音
     events.on('train:arrived', (train) => {
       const at = this.trainPos(train);
       audio.play('trainBrake', { at, range: 34 });
-      setTimeout(() => audio.play('trainDoor', { at, range: 30 }), 1400);
+      setTimeout(() => audio.play('trainSteam', { at, range: 30 }), 1100);
+      setTimeout(() => audio.play('trainDoor', { at, range: 30 }), 1700);
     });
-    events.on('train:departed', (train) => audio.play('trainHorn', { at: this.trainPos(train), range: 40 }));
+    events.on('train:departed', (train) => {
+      const at = this.trainPos(train);
+      audio.play('trainHorn', { at, range: 40 });
+      setTimeout(() => audio.play('trainStart', { at, range: 36 }), 500);
+    });
     events.on('vehicle:refueled', ({ vehicle }) => audio.play('refuel', { at: vehicle, range: 20 }));
-    this.wasDriving = false;
-    events.on('drive:changed', () => {
-      audio.play('carDoor');
-      if (game.driving) audio.play('truckStart');
-      else if (this.wasDriving) audio.play('truckStop', { volume: 0.8 });
-      this.wasDriving = Boolean(game.driving);
-    });
+    // 運転する車の乗り降り・エンジン・ブレーキなどの音と演出は vehicleFx.js
+    this.vehicleFx = new VehicleFx(game);
 
     // UI: タブを切り替えたときだけ鳴らす。メニューを開く・閉じる音は panels.js / buildMode.js が鳴らす。
     // ふつうのボタン（ダッシュ切り替え・項目の選択など）は鳴らさない（UI音を出しすぎない）
@@ -300,6 +302,8 @@ export class SoundHooks {
     // ジャンプの瞬間は鳴らさない（プラットフォーマーではないので、着地音だけにする）
 
     if (!this.detonatorWrapped) this.wrapDetonator();
+    this.vehicleFx.update(deltaSeconds);
+    this.updateChainsaw(deltaSeconds);
     // 音が使えるようになった最初の1回だけ「よ、よろしくお願いします」
     if (!this.greeted && audio.ctx?.state === 'running' && audio.ready('voice-greeting1')) {
       this.greeted = true;
@@ -359,8 +363,11 @@ export class SoundHooks {
     // 遠くの工場のざわめき: 動いている設備が多いほど少しずつ大きく（最大でも控えめ）
     this.machineLevel = Math.min(0.8, Math.sqrt(factoryCount) * 0.12);
     audio.setLoop('machine', this.machineLevel);
-    // 電力不足になった瞬間に警告
-    if (shortage && !this.shortage) audio.play('alarm');
+    // 電力不足になった瞬間に警告と電源が落ちる音、戻ったら電源が入る音
+    if (shortage && !this.shortage) {
+      audio.play('alarm');
+      audio.play('powerDown');
+    } else if (!shortage && this.shortage) audio.play('powerUp');
     this.shortage = shortage;
   }
 
@@ -373,16 +380,18 @@ export class SoundHooks {
     let pan = 0;
     for (const vehicle of game.vehicles.vehicles.values()) {
       const speed = Math.abs(vehicle.speed ?? Math.hypot(vehicle.vx ?? 0, vehicle.vz ?? 0));
-      const driven = game.driving === vehicle.id;
-      if (!driven && speed < 0.3) continue;
-      const near = driven ? 1 : audio.falloff(vehicle, VEHICLE_RANGE);
-      const level = near * (driven ? 0.55 + Math.min(0.45, speed / 20) : 0.7);
+      // 運転している車は vehicleFx がアイドリング・走行の音を鳴らす
+      if (game.driving === vehicle.id || speed < 0.3) continue;
+      const level = audio.falloff(vehicle, VEHICLE_RANGE) * 0.7;
       if (level > vehicleLevel) {
         vehicleLevel = level;
         rate = 0.85 + Math.min(0.45, speed / 25);
-        pan = driven ? 0 : audio.panOf(vehicle);
+        pan = audio.panOf(vehicle);
       }
     }
+    audio.setLoop('truck', vehicleLevel, rate, pan);
+    // 列車は列車の走行音（一番近い1編成）
+    vehicleLevel = 0;
     for (const train of game.rail.trains?.values?.() ?? []) {
       if (train.state !== 'run' || (train.speed ?? 0) < 0.3) continue;
       const pos = this.trainPos(train);
@@ -394,6 +403,35 @@ export class SoundHooks {
         pan = audio.panOf(pos);
       }
     }
-    audio.setLoop('truck', vehicleLevel, rate, pan);
+    audio.setLoop('train', vehicleLevel, rate, pan);
+  }
+
+  /**
+   * チェーンソー: 回し始めは回転が上がっていく（ループの再生速度 0.7 → 1）。切っている間は負荷で少し揺れる。
+   * 木を切り倒す瞬間に「バリッ」、止めたら回転が落ちる音
+   */
+  updateChainsaw(dt) {
+    const saw = this.game.chainsaw;
+    if (!saw) return;
+    const audio = this.game.audio;
+    if (!this.sawWrapped && saw.cut) {
+      this.sawWrapped = true;
+      const cut = saw.cut.bind(saw);
+      saw.cut = (...args) => {
+        const result = cut(...args);
+        if (result?.trees) audio.play('chainsawBite');
+        return result;
+      };
+    }
+    if (saw.running) {
+      this.sawTime = this.sawRunning ? (this.sawTime ?? 0) + dt : 0;
+      const rev = Math.min(1, this.sawTime / 0.45);
+      const load = Math.sin(this.sawTime * 7) * 0.025 + Math.sin(this.sawTime * 2.3) * 0.02;
+      saw.loopRate = 0.7 + 0.3 * rev * rev + load;
+    } else if (this.sawRunning) {
+      audio.play('chainsawStop');
+      saw.loopRate = 1;
+    }
+    this.sawRunning = saw.running;
   }
 }

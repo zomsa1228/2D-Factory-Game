@@ -368,6 +368,8 @@ export class PowerSystem {
   /** 燃料が残っているか（燃焼中の燃料、または投入口の燃料） */
   hasFuel(building, def) {
     if ((building.fuelEnergy ?? 0) > 0) return true;
+    // 液体燃料の発電機（燃料発電機）: パイプで受け取った燃料タンクの中身
+    if (def.fluidFuels) return (building.fluidIn?.amount ?? 0) > 1e-6 && this.fluidFuelEnergyOf(def, building.fluidIn.item) > 0;
     const fuel = building.fuel;
     return Boolean(fuel && fuel.amount > 0 && this.fuelEnergyOf(def, fuel.item) > 0);
   }
@@ -376,9 +378,25 @@ export class PowerSystem {
     return (def.fuels ?? []).find((entry) => entry.item === item)?.energyMJ ?? 0;
   }
 
+  /** 液体燃料 1m³ あたりのエネルギー（MJ） */
+  fluidFuelEnergyOf(def, item) {
+    return (def.fluidFuels ?? []).find((entry) => entry.item === item)?.energyMJ ?? 0;
+  }
+
   /** energy MJ 分の燃料を燃やす */
   burn(building, def, energy) {
     let need = energy;
+    if (def.fluidFuels) {
+      // 液体燃料は少しずつ連続で燃やす（1m³ = energyMJ）
+      const tank = building.fluidIn;
+      const per = tank ? this.fluidFuelEnergyOf(def, tank.item) : 0;
+      if (!tank || per <= 0) return;
+      const used = Math.min(tank.amount, need / per);
+      tank.amount -= used;
+      building.burning = tank.item;
+      if (tank.amount <= 1e-6) building.fluidIn = null;
+      return;
+    }
     while (need > 1e-9) {
       if ((building.fuelEnergy ?? 0) <= 0) {
         const fuel = building.fuel;

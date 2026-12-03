@@ -285,6 +285,7 @@ export class VehicleSystem {
 
   /** 自動運転を入れる・切る */
   setAuto(vehicle, on) {
+    if (on && !this.canAutoDrive(vehicle)) on = false;
     vehicle.auto = on;
     vehicle.path = null;
     vehicle.autoState = 'run';
@@ -526,7 +527,12 @@ export class VehicleSystem {
     const steerTarget = Math.max(-1, Math.min(1, input.steer));
     vehicle.steer += (steerTarget - vehicle.steer) * Math.min(1, dt * 10);
     const steerFactor = Math.min(1, Math.abs(vF) / spec.steerFullSpeed);
+    const oldHeading = vehicle.heading;
     vehicle.heading += vehicle.steer * spec.steerRate * steerFactor * Math.sign(vF) * dt;
+    // 向きを変えると車体が壁・木・崖にめり込む場合は向きを変えない（めり込むと抜け出せなくなっていた。2026-12-03）
+    if (vehicle.heading !== oldHeading && this.overlap(vehicle, vehicle.x, vehicle.z, vehicle.heading) > this.overlap(vehicle, vehicle.x, vehicle.z, oldHeading)) {
+      vehicle.heading = oldHeading;
+    }
 
     const newFwd = this.forward(vehicle);
     vehicle.vx = newFwd.x * vF + lx;
@@ -535,14 +541,35 @@ export class VehicleSystem {
     // 移動と衝突
     const nx = vehicle.x + vehicle.vx * dt;
     const nz = vehicle.z + vehicle.vz * dt;
-    if (this.collides(vehicle, nx, nz, vehicle.heading)) {
-      vehicle.vx *= -spec.bounce;
-      vehicle.vz *= -spec.bounce;
-      vehicle.bumped = 0.25;
+    // 引っかかり対策（2026-12-03）: ぶつかったら壁に沿って滑る。すでにめり込んでいるときは、めり込みが増えない向きへは動ける
+    const here = this.overlap(vehicle, vehicle.x, vehicle.z, vehicle.heading);
+    const there = this.overlap(vehicle, nx, nz, vehicle.heading);
+    let moved = false;
+    if (there === 0 || (here > 0 && there <= here)) {
+      moved = true;
     } else {
-      vehicle.odometer += Math.hypot(nx - vehicle.x, nz - vehicle.z);
-      vehicle.x = nx;
-      vehicle.z = nz;
+      const slideX = this.overlap(vehicle, nx, vehicle.z, vehicle.heading) === 0;
+      const slideZ = !slideX && this.overlap(vehicle, vehicle.x, nz, vehicle.heading) === 0;
+      if ((slideX || slideZ) && Math.hypot(slideX ? vehicle.vx : vehicle.vz, 0) > 0.3) {
+        // 斜めに当たったときは当たっていない方向の成分だけ進む（少し減速）
+        if (slideX) { vehicle.vz *= -spec.bounce; vehicle.vx *= 0.8; }
+        else { vehicle.vx *= -spec.bounce; vehicle.vz *= 0.8; }
+        vehicle.bumped = 0.25;
+        this.moveTo(vehicle, slideX ? nx : vehicle.x, slideX ? vehicle.z : nz);
+      } else {
+        vehicle.vx *= -spec.bounce;
+        vehicle.vz *= -spec.bounce;
+        vehicle.bumped = 0.25;
+      }
+    }
+    if (moved) this.moveTo(vehicle, nx, nz);
+    // それでも動けない（めり込んだまま・アクセルを踏んでも進まない）状態が続いたら、近くの空いている場所へ押し出す
+    const pushing = Math.abs(input.throttle ?? 0) > 0.1 && !input.brake;
+    if (pushing && (here > 0 || !moved) && Math.abs(vF) < 0.6) vehicle.stuckTime = (vehicle.stuckTime ?? 0) + dt;
+    else vehicle.stuckTime = 0;
+    if (vehicle.stuckTime > (here > 0 ? 0.8 : 2.0)) {
+      vehicle.stuckTime = 0;
+      this.unstick(vehicle, input.throttle < 0 ? -1 : 1);
     }
     const previousY = vehicle.y ?? 0;
     vehicle.y = this.factory.surfaceHeight(vehicle.x, vehicle.z);
@@ -570,8 +597,14 @@ export class VehicleSystem {
     }
   }
 
-  /** 車体の四隅と辺の中点がぶつかるセルにあるか */
-  collides(vehicle, x, z, heading) {
+  moveTo(vehicle, x, z) {
+    vehicle.odometer += Math.hypot(x - vehicle.x, z - vehicle.z);
+    vehicle.x = x;
+    vehicle.z = z;
+  }
+
+  /** 車体の点のうち、ぶつかるセル・越えられない段差にある数（0 = どこにも当たっていない） */
+  overlap(vehicle, x, z, heading) {
     const spec = this.specOf(vehicle);
     const fx = Math.sin(heading);
     const fz = Math.cos(heading);
@@ -579,12 +612,45 @@ export class VehicleSystem {
     const rz = -fx;
     const hl = spec.length / 2;
     const hw = spec.width / 2;
+    // 段差は車体中心の地面の高さ（=その場所に来たときの車の高さ）と比べる
+    const baseY = this.factory.surfaceHeight(x, z);
+    let count = 0;
     for (const [a, b] of [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw], [hl, 0], [-hl, 0], [0, hw], [0, -hw]]) {
       const px = x + fx * a + rx * b;
       const pz = z + fz * a + rz * b;
-      if (this.blocked(Math.floor(px), Math.floor(pz))) return true;
-      // 1段（1ブロック）までの段差は斜面として上り下りできる（2026-11-30 ユーザー指定「車は斜面は移動できる」）。2段以上の崖は越えられない
-      if (Math.abs(this.factory.surfaceHeight(px, pz) - (vehicle.y ?? 0)) > MAX_STEP + 0.01) return true;
+      if (this.blocked(Math.floor(px), Math.floor(pz))) count += 1;
+      else if (Math.abs(this.factory.surfaceHeight(px, pz) - baseY) > MAX_STEP + 0.01) count += 1;
+    }
+    if (this.blocked(Math.floor(x), Math.floor(z))) count += 2;
+    // 2段以上の崖は越えられない（中心の高さが今の高さから1段を超えて変わる場所）
+    if (Math.abs(baseY - (vehicle.y ?? baseY)) > MAX_STEP + 0.01) count += 2;
+    return count;
+  }
+
+  /** めり込んで動けなくなった車を、進みたい向き（dir = 1 前 / -1 後ろ）を優先して近くの空いた場所へ出す */
+  unstick(vehicle, dir = 1) {
+    const fwd = this.forward(vehicle);
+    const base = Math.atan2(fwd.x * dir, fwd.z * dir);
+    for (let r = 0.25; r <= 3.01; r += 0.25) {
+      for (let i = 0; i < 16; i += 1) {
+        // 進みたい向き → その左右 → 横 → 反対 の順に試す
+        const k = Math.ceil(i / 2) * (i % 2 ? 1 : -1);
+        const a = base + (k * Math.PI) / 8;
+        const x = vehicle.x + Math.sin(a) * r;
+        const z = vehicle.z + Math.cos(a) * r;
+        for (const turn of [0, Math.PI / 8, -Math.PI / 8, Math.PI / 4, -Math.PI / 4, Math.PI / 2]) {
+          const heading = vehicle.heading + turn;
+          if (this.overlap(vehicle, x, z, heading) === 0 && Math.abs(this.factory.surfaceHeight(x, z) - (vehicle.y ?? 0)) <= MAX_STEP + 0.01) {
+            vehicle.x = x;
+            vehicle.z = z;
+            vehicle.heading = heading;
+            vehicle.vx = 0;
+            vehicle.vz = 0;
+            vehicle.bumped = 0.25;
+            return true;
+          }
+        }
+      }
     }
     return false;
   }
@@ -614,7 +680,18 @@ export class VehicleSystem {
     return best?.building ?? null;
   }
 
+  /** 積み荷（コンテナ）を積める車か。移動用の探索車は積めない（2026-12-03） */
+  canCarry(vehicle) {
+    return this.specOf(vehicle).cargo !== false;
+  }
+
+  /** 路線の自動運転ができる車か（探索車はできない） */
+  canAutoDrive(vehicle) {
+    return this.specOf(vehicle).autoDrive !== false;
+  }
+
   loadContainer(vehicle) {
+    if (!this.canCarry(vehicle)) return { ok: false, reason: 'この車はコンテナを積めません' };
     if (vehicle.cargo) return { ok: false, reason: 'もうコンテナを積んでいます' };
     const container = this.nearbyContainer(vehicle);
     if (!container) return { ok: false, reason: '近くにコンテナがありません（車両の後ろか横に置いてください）' };
