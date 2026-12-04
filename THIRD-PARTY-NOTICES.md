@@ -7,7 +7,7 @@
 ## Babylon.js 8.40.0 / babylonjs-loaders 8.40.0
 
 - 配布元: https://www.babylonjs.com/ ・ https://github.com/BabylonJS/Babylon.js
-- 読み込み: CDN（jsDelivr）から読み込み、このリポジトリには同梱していません
+- 読み込み: `vendor/babylonjs/` に同梱（npm の babylonjs 8.40.0 の babylon.js、babylonjs-loaders 8.40.0 の babylonjs.loaders.min.js。ライセンス本文の写しは vendor/babylonjs/LICENSE.md）
 - ライセンス: Apache License 2.0（本文は下の「Apache License 2.0」）
 
 NOTICE（babylonjs パッケージの NOTICE.md）:
@@ -115,12 +115,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 
 ---
 
-## フォント（Google Fonts から読み込み、同梱していません）
+## フォント（`vendor/fonts/` に同梱）
 
-- **M PLUS 1** — Copyright 2021 The M+ FONTS Project Authors (https://github.com/coz-m/MPLUS_FONTS)。SIL Open Font License 1.1
-- **Share Tech Mono** — Copyright (c) 2012, Carrois Type Design, Ralph du Carrois (post@carrois.com www.carrois.com), with Reserved Font Name 'Share'。SIL Open Font License 1.1
+- **M PLUS 1**（可変ウェイト、npm `@fontsource-variable/m-plus-1` 5.3.1 の woff2 を同梱）— Copyright 2021 The M+ FONTS Project Authors (https://github.com/coz-m/MPLUS_FONTS)。SIL Open Font License 1.1
+- **Share Tech Mono**（npm `@fontsource/share-tech-mono` 5.3.0 の woff2 を同梱）— Copyright (c) 2012, Carrois Type Design, Ralph du Carrois (post@carrois.com www.carrois.com), with Reserved Font Name 'Share'。SIL Open Font License 1.1
 
-SIL Open Font License 1.1 の本文: https://openfontlicense.org/open-font-license-official-text/
+OFL 1.1 はフォントと一緒に著作権表示とライセンス本文を配ることを求めています。本文は各フォルダの `vendor/fonts/m-plus-1/OFL.txt`・`vendor/fonts/share-tech-mono/OFL.txt` にあります（公式: https://openfontlicense.org/open-font-license-official-text/ ）。フォントは変更せず、配布元の分割（文字範囲ごとの woff2）のまま使っています。
 
 ---
 

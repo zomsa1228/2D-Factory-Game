@@ -12,9 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="工場自動化">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@400;500;700&family=Share+Tech+Mono&display=swap">
+<!-- フォントは同梱（vendor/fonts。ネットなしでも表示できる） -->
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
 <link rel="stylesheet" href="styles/game.css">
 <link rel="stylesheet" href="styles/mobile-hud.css">
 
@@ -41,8 +40,17 @@
   </div>
 </div>
 
-<!-- Babylon.js 本体（UMD版。グローバル変数 BABYLON を定義する） -->
-<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.40.0/babylon.js"></script>
+<!-- Babylon.js 8.40.0 本体（UMD版。グローバル変数 BABYLON を定義する）。同梱版を読む -->
+<script src="vendor/babylonjs/babylon.js"></script>
 <!-- glTF/GLB 読み込み（主人公 assets/hero.glb） -->
-<script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@8.40.0/babylonjs.loaders.min.js"></script>
+<script src="vendor/babylonjs/babylonjs.loaders.min.js"></script>
 <script type="module" src="src/main.js"></script>
+<!-- オフライン用のサービスワーカー（sw.js）。初回に全ファイルをキャッシュし、以後はネットなしでも起動できる。
+     ほかのページに埋め込まれて表示されているとき（公開版のプレビューなど）は登録しない -->
+<script>
+  if ('serviceWorker' in navigator && window.isSecureContext && window.top === window.self) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch((err) => console.warn('サービスワーカーの登録に失敗', err));
+    });
+  }
+</script>

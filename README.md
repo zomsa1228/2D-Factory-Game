@@ -15,7 +15,14 @@ python3 -m http.server 8000
 # ブラウザで http://localhost:8000/index.html を開く
 ```
 
-Babylon.js は CDN（jsDelivr の `babylonjs@8.40.0`）から読み込みます。URL に `?seed=好きな文字` を付けるとそのシードでワールドを作り、`?creative=1` を付けるとクリエイティブモードで始まります。
+Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）は同梱しているので、ネットにつながっていなくても動きます。URL に `?seed=好きな文字` を付けるとそのシードでワールドを作り、`?creative=1` を付けるとクリエイティブモードで始まります。
+
+### オフラインで遊ぶ・ホーム画面に追加する
+
+`sw.js`（サービスワーカー）が、最初に開いたときにゲームのファイルを全部キャッシュします。2回目からはネットなしでも起動します（ネットがあるときは最新版を取りに行きます）。`https://` で公開したページか `http://localhost` で開いたときだけ働きます。
+
+- iPhone・iPad: Safari で一度開き、共有ボタン →「ホーム画面に追加」。以後はホーム画面のアイコンからオフラインでも起動します。ホーム画面版のセーブは Safari とは別の保存場所になるので、引き継ぐときはセーブ画面のQR転送を使ってください。
+- ファイルを足したり変えたりしたら、公開前に `python3 tools/make-sw.py` で `sw.js` を作り直します（初回にキャッシュする一覧と版番号）。
 
 ## 遊び方
 
@@ -193,6 +200,8 @@ Babylon.js は CDN（jsDelivr の `babylonjs@8.40.0`）から読み込みます�
 
 ```
 index.html            画面の骨組み
+sw.js                 オフライン用のサービスワーカー（tools/make-sw.py が生成）
+vendor/               同梱ライブラリ（Babylon.js）とフォント
 manifest.webmanifest  ホーム画面に追加したときの設定
 icons/                サイトのアイコン
 images/               持ち物画面のキャラクター全身イラスト
@@ -217,7 +226,7 @@ src/
   systems/              生産・電力・ベルト・液体・乗り物・Hub・戦闘・セーブ・設定など
   ui/                   HUD・パネル・アイコン・QR転送
   lib/                  QRコードの生成・読み取り（qrcode.js、jsQR）
-tools/                主人公モデルの確認用ページ
+tools/                主人公モデルの確認用ページ、sw.js の生成（make-sw.py）
 tests/ui-ops.js       UI 操作の確認（Playwright）
 DESIGN.md             UI のデザインルール（色・文字・形・動き）
 ```
@@ -297,7 +306,7 @@ DESIGN.md             UI のデザインルール（色・文字・形・動き�
 
 ### フォント
 
-Google Fonts から読み込んでいます（ファイルは同梱していません）。
+`vendor/fonts/` に同梱しています（npm の `@fontsource-variable/m-plus-1` 5.3.1・`@fontsource/share-tech-mono` 5.3.0 の woff2。ライセンス本文は各フォルダの OFL.txt）。
 
 | フォント | 著作権者 | ライセンス |
 |---|---|---|
@@ -308,8 +317,8 @@ Google Fonts から読み込んでいます（ファイルは同梱していま�
 
 | ライブラリ | 用途 | 著作権者 | ライセンス | 入れ方 |
 |---|---|---|---|---|
-| Babylon.js 8.40.0（https://www.babylonjs.com/ ） | 3D描画 | Copyright 2023 The Babylon.js team | Apache License 2.0 | CDN（jsDelivr）から読み込み |
-| babylonjs-loaders 8.40.0 | 主人公の GLB の読み込み | Copyright 2023 The Babylon.js team | Apache License 2.0 | CDN（jsDelivr）から読み込み |
+| Babylon.js 8.40.0（https://www.babylonjs.com/ ） | 3D描画 | Copyright 2023 The Babylon.js team | Apache License 2.0 | `vendor/babylonjs/` に同梱 |
+| babylonjs-loaders 8.40.0 | 主人公の GLB の読み込み | Copyright 2023 The Babylon.js team | Apache License 2.0 | `vendor/babylonjs/` に同梱 |
 | jsQR 1.4.0（https://github.com/cozmo/jsQR ） | セーブ転送の QR コード読み取り | Copyright (c) Cosmo Wolfe | Apache License 2.0 | `src/lib/jsqr.min.js`（改変なし） |
 | qrcode-generator 1.4.4（https://github.com/kazuhikoarase/qrcode-generator ） | セーブ転送の QR コード表示 | Copyright (c) 2009 Kazuhiko Arase | MIT License | `src/lib/qrcode.min.js`（改変なし） |
 
