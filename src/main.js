@@ -266,9 +266,29 @@ class Game {
     const rendering = this.data.config.rendering;
     const isMobile = window.matchMedia?.('(pointer: coarse)').matches;
     const maxRatio = isMobile ? rendering.maxPixelRatioMobile : rendering.maxPixelRatio;
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, maxRatio);
-    engine.setHardwareScalingLevel(1 / pixelRatio);
-    window.addEventListener('resize', () => engine.resize());
+    // 画面サイズ・向き・画素密度が変わったら描画サイズを合わせ直す（2026-12-04 不具合修正: 画面回転や比率変更でゲーム全体が歪む）。
+    // iOS などは回転直後の resize イベントの時点でまだ古い大きさを返すことがあるため、
+    // 次のフレームと少し後にもう一度合わせ、キャンバス自体の大きさの変化（ResizeObserver）も見る。
+    const fitCanvas = () => {
+      const scale = 1 / Math.min(window.devicePixelRatio || 1, maxRatio);
+      if (Math.abs(engine.getHardwareScalingLevel() - scale) > 1e-6) engine.setHardwareScalingLevel(scale);
+      engine.resize();
+    };
+    let fitFrame = 0;
+    const fitTimers = [];
+    const scheduleFit = () => {
+      cancelAnimationFrame(fitFrame);
+      fitTimers.splice(0).forEach(clearTimeout);
+      fitFrame = requestAnimationFrame(fitCanvas);
+      fitTimers.push(setTimeout(fitCanvas, 250), setTimeout(fitCanvas, 700));
+    };
+    fitCanvas();
+    window.addEventListener('resize', scheduleFit);
+    window.addEventListener('orientationchange', scheduleFit);
+    window.visualViewport?.addEventListener('resize', scheduleFit);
+    screen.orientation?.addEventListener?.('change', scheduleFit);
+    if (window.ResizeObserver) new ResizeObserver(scheduleFit).observe(this.canvas);
+    this.fitCanvas = fitCanvas;
 
     const scene = new BABYLON.Scene(engine);
     scene.skipPointerMovePicking = true; // 毎フレームの自動ピッキングを省略（負荷削減）
@@ -1713,6 +1733,13 @@ class Game {
 
   frame() {
     const frameStart = performance.now();
+    // 念のため: 描画サイズが画面の大きさとずれていたら合わせる（イベントを取りこぼした端末向け。30フレームに1回だけ見る）
+    if ((this.sizeCheckFrame = ((this.sizeCheckFrame ?? 0) + 1) % 30) === 0) {
+      const scale = this.engine.getHardwareScalingLevel();
+      const w = Math.floor(this.canvas.clientWidth / scale);
+      const h = Math.floor(this.canvas.clientHeight / scale);
+      if (w > 0 && h > 0 && (Math.abs(this.canvas.width - w) > 1 || Math.abs(this.canvas.height - h) > 1)) this.fitCanvas?.();
+    }
     // タブが裏に回って戻ったときなどの極端な値を抑える
     const deltaMs = Math.min(this.engine.getDeltaTime(), 1000);
     const deltaSeconds = deltaMs / 1000;
