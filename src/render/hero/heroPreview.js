@@ -31,6 +31,12 @@ export class HeroPreview {
   start() {
     const engine = new BABYLON.Engine(this.canvas, true, { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: false, stencil: false }, true);
     engine.setHardwareScalingLevel(1 / Math.min(2, window.devicePixelRatio || 1));
+    // 枠の大きさが変わったら（画面回転など）描画サイズを合わせる。合わせないと絵が縦横に伸びる
+    if (window.ResizeObserver) new ResizeObserver(() => {
+      if (this.canvas.clientWidth === 0) return;
+      engine.setHardwareScalingLevel(1 / Math.min(2, window.devicePixelRatio || 1));
+      engine.resize();
+    }).observe(this.canvas);
     const scene = new BABYLON.Scene(engine);
     scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
     scene.skipPointerMovePicking = true;

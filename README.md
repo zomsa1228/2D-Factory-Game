@@ -111,7 +111,7 @@ Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）
 
 運転中: W・↑ アクセル / S・↓ ブレーキ（止まると後退）/ A D・← → ハンドル / Space 強いブレーキ / F 降りる
 
-作業台: 製作ボタンを長押しすると押している間だけ作り、短く押すと連続製作のオン・オフを切り替えます
+作業台: レシピはアイコンの一覧（左上＝1回で作れる個数、右上＝あと何回作れるか）から選びます。製作ボタンを長押しすると押している間だけ作り、短く押すと連続製作のオン・オフを切り替えます
 
 ### スマホ
 
@@ -207,7 +207,7 @@ icons/                サイトのアイコン
 images/               持ち物画面のキャラクター全身イラスト
 assets/               主人公の3Dモデル（hero.glb と、それをJSにした heroGlbData.js）
 sounds/               効果音（下のクレジット）
-styles/               UI の見た目（game.css、スマホ用 mobile-hud.css）
+styles/               UI の見た目（game.css、スマホ用 mobile-hud.css、詰めた表示の上書き compact.css）
 data/                 ゲームの中身（JSON）
   items/                アイテム
   buildings/            設備（大きさ・コスト・速度・電力）

@@ -365,7 +365,7 @@ export class Panels {
       return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: down ? '倒れています（まもなく起き上がります）' : `体力 ${building.hp ?? def.hp} / ${def.hp}` })];
     }
     if (def.kind === 'workshop') {
-      return [this.header(def.name, '装備を手で作ります。レシピを選び、製作ボタンを押している間だけ進みます。短く押すと押しっぱなし（連続製作）、もう一度押すと止まります（1ハンマー＝0.25秒）。電気は要りません。'), this.renderCraftBench(this.game.equipCraft), ...this.renderWorkbench(this.game.equipCraft)];
+      return [this.header(def.name, '装備の手作り。製作ボタンを押している間だけ進む（短押しで連続製作・電気不要）。'), this.renderCraftBench(this.game.equipCraft), ...this.renderWorkbench(this.game.equipCraft)];
     }
     if (def.kind === 'space_elevator') return [this.header(def.name, def.description), ...this.renderElevator()];
     if (def.kind === 'foundation') return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: building.paint ? `塗装: ${this.game.data.buildings.get(`paint_${building.paint.pattern}`)?.name ?? building.paint.pattern}` : '塗装なし' })];
@@ -1495,7 +1495,7 @@ export class Panels {
     const subtitles = {
       deliver: '納品・技術解放',
       cloud: 'Hub のアイテム保管（クラウドストレージ）。Hub を移設しても中身は失われません。',
-      workbench: '設備がなくても手作りできます。レシピを選び、製作ボタンを押している間だけ進みます。短く押すと押しっぱなし（連続製作）、もう一度押すと止まります（1ハンマー＝0.25秒）。',
+      workbench: '手作り。製作ボタンを押している間だけ進む（短押しで連続製作・1ハンマー＝0.25秒）。',
       power: 'Hub 内蔵の発電所（バイオマス発電機と同じ。木材で最大30MW）。背面の接続口に電柱から電線をつなぐと、通常の電力ネットワークに送電します。',
     };
     const header = this.header('Hub', subtitles[this.hubTab]);
@@ -1586,7 +1586,7 @@ export class Panels {
           el('span', { class: 'craft-bench__meta', text: `${recipe.inputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')}・あと${craftable}回分` }),
         ]),
       ])
-      : el('div', { class: 'craft-bench__item' }, [el('span', { class: 'craft-bench__meta', text: '下の一覧から作るものを選んでください。' })]);
+      : el('div', { class: 'craft-bench__item' }, [el('span', { class: 'craft-bench__meta', text: '下から作るものを選んでください。' })]);
 
     const segments = Array.from({ length: hammers }, () => el('span', { class: 'craft-bench__seg' }, [el('span', { class: 'craft-bench__seg-fill' })]));
     const bar = el('div', { class: 'craft-bench__bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(hammers) }, [
@@ -1653,30 +1653,35 @@ export class Panels {
     if (button.disabled === handcraft.canCraft) button.disabled = !handcraft.canCraft;
   }
 
-  /** 作業台のレシピ一覧（タップで選ぶ） */
+  /**
+   * 作業台のレシピ一覧（タップで選ぶ）。2026-12-04 ユーザー「作業台なんてリストである理由ないし」→
+   * アイコンの並ぶグリッドに変更。材料・ハンマー数は選んだあと上の製作欄に出る（長押し・ホバーでも見える）。
+   */
   renderWorkbench(handcraft = this.game.handcraft) {
     const { data } = this.game;
-    const rows = handcraft.recipes().map((recipe) => {
+    const tiles = handcraft.recipes().map((recipe) => {
       const craftable = handcraft.craftableCount(recipe);
       const inputs = recipe.inputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ');
       const output = recipe.outputs[0];
       const selected = handcraft.selectedId === recipe.id;
+      const name = data.itemName(output.item);
       return el('li', {}, [el('button', {
-        class: `craft-row craft-row--select${selected ? ' is-selected' : ''}${craftable < 1 ? ' is-short' : ''}`,
+        class: `craft-tile${selected ? ' is-selected' : ''}${craftable < 1 ? ' is-short' : ''}`,
         type: 'button',
+        title: `${name}×${output.amount}\n${inputs}\nハンマー${recipe.handcraftHammers}・あと${craftable}回分`,
+        'aria-label': `${name}×${output.amount}（${inputs}・あと${craftable}回分）`,
         'aria-pressed': selected ? 'true' : 'false',
         onclick: () => {
           handcraft.select(recipe.id);
         },
       }, [
         itemIcon(data, output.item),
-        el('div', { class: 'craft-row__text' }, [
-          el('span', { class: 'craft-row__name', text: `${data.itemName(output.item)}×${output.amount}` }),
-          el('span', { class: 'craft-row__meta', text: `${inputs}・ハンマー${recipe.handcraftHammers}・あと${craftable}回分` }),
-        ]),
+        output.amount > 1 ? el('span', { class: 'craft-tile__amount', text: `×${output.amount}` }) : null,
+        el('span', { class: 'craft-tile__count', text: craftable > 999 ? '999+' : String(craftable) }),
+        el('span', { class: 'craft-tile__name', text: name }),
       ])]);
     });
-    return [el('ul', { class: 'craft-list' }, rows)];
+    return [el('ul', { class: 'craft-grid' }, tiles)];
   }
 
   /* ---------------- Hub: 納品 ---------------- */

@@ -1,0 +1,222 @@
+/*
+  compact.css — UIを小さく、一度に多くの項目が見える形にする上書き（2026-12-04）
+  ユーザー: 「全体的にUIがでかいので多くの項目を表示しやすいUIに」「作業台なんてリストである理由ないし」
+  game.css / mobile-hud.css の後に読み込む。線・幾何学模様の見た目は変えず、余白と文字・枠の大きさだけ詰める。
+*/
+
+/* スマホ（特に iOS の横画面・Android）がブラウザ側で文字を勝手に拡大するのを止める。
+   これが「一部のUIの文字だけ極端に大きくなる」不具合の原因（画面を回したときに起きやすい） */
+html {
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  font-size: 13px;
+}
+
+/* ---------- パネル共通 ---------- */
+.panel {
+  width: min(560px, 100%);
+  padding: 8px 12px 10px;
+  gap: 8px;
+}
+.panel__title { font-size: 16px; }
+.panel__subtitle { font-size: 11px; line-height: 1.45; }
+.panel__header { padding-bottom: 6px; }
+
+.tabs { gap: 2px; }
+.tab { padding: 4px 10px; font-size: 13px; }
+
+.btn { padding: 4px 8px; }
+
+/* 一覧の行（保管・倉庫など）を詰める */
+.craft-list { gap: 3px; }
+.craft-row {
+  gap: 2px 8px;
+  padding: 4px 6px;
+}
+.craft-row .item-icon { width: 22px; height: 22px; }
+.craft-row__name { font-size: 12px; }
+.craft-row__meta { font-size: 10px; }
+.craft-row__buttons .btn { padding: 2px 8px; font-size: 11px; }
+
+/* 保管の一覧は2列（横が広いときは3列）に並べる */
+.craft-list:has(> .craft-row) {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+.craft-list > .craft-row {
+  grid-template-columns: auto 1fr auto;
+}
+.craft-list > .craft-row .craft-row__buttons {
+  grid-column: auto;
+}
+
+/* ---------- 作業台・装備作業場: レシピのグリッド ---------- */
+.craft-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  gap: 3px;
+}
+.craft-grid > li { min-width: 0; }
+
+.craft-tile {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1.08;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 3px 3px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--well);
+  border: 1px solid var(--plate-edge);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.craft-tile .item-icon {
+  width: 32px;
+  height: 32px;
+}
+.craft-tile:hover { border-color: var(--line-dim); }
+.craft-tile.is-selected {
+  border-color: var(--amber);
+  background: var(--plate-raised);
+  box-shadow: inset 0 -2px 0 var(--amber);
+}
+.craft-tile__name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  line-height: 1.2;
+}
+/* 右上: あと何回作れるか（等幅） */
+.craft-tile__count {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--ink-dim);
+}
+/* 左上: 1回で何個できるか */
+.craft-tile__amount {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--line);
+}
+.craft-tile.is-short .item-icon { opacity: 0.45; }
+.craft-tile.is-short .craft-tile__name,
+.craft-tile.is-short .craft-tile__count { color: var(--ink-faint); }
+.craft-tile.is-short .craft-tile__count { color: var(--warn); }
+.craft-tile:focus-visible { outline: 2px solid var(--line); outline-offset: -2px; }
+
+/* 製作欄（タブの上）も低く */
+.craft-bench {
+  top: -8px;
+  margin: 0 -12px;
+  padding: 6px 12px;
+  gap: 4px 8px;
+}
+.craft-bench__item .item-icon { width: 26px; height: 26px; }
+.craft-bench__name { font-size: 13px; }
+.craft-bench__meta { font-size: 10px; }
+.craft-bench__bar { height: 16px; }
+.craft-bench__label { font-size: 10px; }
+.craft-bench__button {
+  width: 76px;
+  min-height: 50px;
+  padding: 4px;
+}
+.craft-bench__button .icon { width: 18px; height: 18px; }
+.craft-bench__hint { font-size: 9px; }
+
+/* ---------- 持ち物などの枠 ---------- */
+.slot-grid { gap: 2px; }
+
+
+/* ---------- 建築メニュー: 項目を小さくして一度に多く並べる ---------- */
+.palette-items {
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 3px;
+}
+.palette-item {
+  border-width: 1px;
+  padding: 3px 6px 3px 20px;
+  gap: 0;
+  font-size: 12px;
+}
+.palette-item__key { left: 6px; top: 4px; font-size: 11px; }
+.palette-item__meta { font-size: 10px; line-height: 1.3; }
+.palette-tabs { gap: 2px; margin-bottom: 4px; }
+.palette-tabs .tab { min-height: 26px; padding: 2px 8px; font-size: 12px; }
+.palette-tools { gap: 4px; }
+.palette-tools .btn { padding: 3px 8px; font-size: 12px; min-height: 30px; }
+.build-palette { padding: 6px; gap: 4px; }
+
+/* ---------- スマホ横（高さが低い） ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  body { font-size: 12px; }
+  .panel {
+    width: min(720px, 100%);
+    padding: 6px 10px 8px;
+    gap: 6px;
+  }
+  .panel__title { font-size: 14px; }
+  .panel__subtitle { font-size: 10px; }
+  .panel__header { padding-bottom: 4px; }
+  .tab { padding: 3px 9px; font-size: 12px; }
+  .craft-bench { top: -6px; margin: 0 -10px; padding: 4px 10px; }
+  .craft-bench__button { min-height: 44px; width: 70px; }
+  .craft-grid { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
+  .craft-tile .item-icon { width: 28px; height: 28px; }
+  .craft-list:has(> .craft-row) { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  /* 持ち物の枠は横幅いっぱいに伸ばさず、高さに収まる大きさに */
+  .slot-grid--inventory { max-width: 420px; }
+  .hud-menu .btn { width: 32px; height: 32px; }
+  .hud-menu .icon { width: 17px; height: 17px; }
+  .palette-items { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+}
+
+/* ---------- スマホ縦（幅が狭い） ---------- */
+@media (orientation: portrait) and (max-width: 600px) {
+  body { font-size: 12px; }
+  .panel {
+    padding: 6px 10px 8px;
+    gap: 6px;
+  }
+  .panel__title { font-size: 15px; }
+  .panel__subtitle { font-size: 10px; }
+  .tab { padding: 3px 8px; font-size: 12px; }
+  .craft-bench { top: -6px; margin: 0 -10px; padding: 4px 10px; }
+  .craft-bench__button { min-height: 46px; width: 70px; }
+  .craft-grid { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
+  .craft-tile .item-icon { width: 28px; height: 28px; }
+  .craft-list:has(> .craft-row) { grid-template-columns: 1fr; }
+
+  /* 上のメニューは1列に収める */
+  .hud-menu { gap: 3px; }
+  .hud-menu .btn { width: 34px; height: 34px; }
+  .hud-menu .icon { width: 18px; height: 18px; }
+  .hud-task { top: calc(46px + var(--safe-top)); }
+  /* 建築: タブは1行で横に流す */
+  .palette-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .palette-tabs .tab { flex: none; }
+  .palette-items { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  .palette-tools .btn { min-height: 34px; }
+}
