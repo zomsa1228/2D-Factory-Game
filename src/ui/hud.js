@@ -55,8 +55,8 @@ export class Hud {
     this.biomeKey = null;
     const menuButtons = el('div', { class: 'hud-menu' }, [
       padHint('MENU', 'オプション', 'hud-menu__pad'),
-      iconButton('rotate-ccw', 'カメラを左に回転', { key: 'Q', pad: 'DPAD_LEFT', iconOnly: true, onclick: () => game.cameraRig.rotate(-1) }),
-      iconButton('rotate-cw', 'カメラを右に回転', { key: 'E', pad: 'DPAD_RIGHT', iconOnly: true, onclick: () => game.cameraRig.rotate(1) }),
+      iconButton('rotate-ccw', 'カメラを左に回転', { key: 'Q', iconOnly: true, onclick: () => game.cameraRig.rotate(-1) }),
+      iconButton('rotate-cw', 'カメラを右に回転', { key: 'E', iconOnly: true, onclick: () => game.cameraRig.rotate(1) }),
       this.muteButton = iconButton('volume-2', '音を消す', { iconOnly: true, className: 'btn--sound', onclick: () => this.refreshMute(game.audio.toggleMute()) }),
       iconButton('hammer', '建築', { key: '@build', pad: '@build', onclick: () => game.toggleBuildMode() }),
       iconButton('backpack', '持ち物', { key: '@inventory', pad: '@inventory', onclick: () => game.panels.toggle('inventory') }),
