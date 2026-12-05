@@ -24,7 +24,8 @@ export const KEY_ACTIONS = [
   { id: 'sonar', label: 'ソナー（探す資源を選んで調査）', group: '行動' },
   { id: 'reload', label: 'リロード（銃）', group: '行動' },
   { id: 'inventory', label: '持ち物', group: '行動' },
-  { id: 'targetSwitch', label: '調べる対象（↓）の切り替え（マウスは合わせるだけ）', group: '行動' },
+  { id: 'targetLeft', label: '調べる対象（↓）を左の隣へ（マウスは合わせる・クリックでも選べる）', group: '行動' },
+  { id: 'targetRight', label: '調べる対象（↓）を右の隣へ', group: '行動' },
   { id: 'build', label: '建築モード', group: '行動' },
   { id: 'zoomIn', label: 'カメラを近づける', group: 'カメラ' },
   { id: 'zoomOut', label: 'カメラを遠ざける', group: 'カメラ' },
@@ -50,7 +51,9 @@ export const DEFAULT_KEYS = {
   // V は建築中の「上下の方式」と同じだが、場面が違うので両方に効く
   sonar: ['KeyV'],
   reload: ['KeyR'],
-  targetSwitch: ['KeyZ'],
+  // 調べる対象の左右切り替え（2026-12-05 ユーザー: パッドと同じ左右を全端末に）。X は建築中の撤去と同じだが場面が違う
+  targetLeft: ['KeyZ'],
+  targetRight: ['KeyX'],
   build: ['KeyQ'],
   // カメラの 90° 回転はキーに割り当てない（画面右上のボタンだけ。2026-12-03 ユーザー指示）
   rotate: ['KeyR'],
@@ -80,7 +83,6 @@ export const PAD_ACTIONS = [
   { id: 'dash', label: 'ダッシュ' },
   { id: 'use', label: '使う（道具・武器。鉱石・木の近くでは採取）' },
   { id: 'sonar', label: 'ソナー' },
-  { id: 'targetSwitch', label: '調べる対象（↓）の切り替え' },
   { id: 'inventory', label: '持ち物' },
   { id: 'hotbarPrev', label: 'ホットバー 前' },
   { id: 'hotbarNext', label: 'ホットバー 次' },
@@ -96,7 +98,6 @@ export const DEFAULT_PAD = {
   dash: ['LT'],
   use: ['RT'],
   sonar: ['L3'], // 2026-12-03: ダッシュの2つ目（左スティック押し込み）をソナーへ
-  targetSwitch: ['R3'],
   inventory: ['VIEW'],
   hotbarPrev: ['LB'],
   hotbarNext: ['RB'],
@@ -109,7 +110,12 @@ const DEFAULTS = {
   padCameraSensitivity: 1, // コントローラーの右スティック
   invertX: false,
   invertY: false,
+  // 2026-12-04 ユーザー「車に乗ってる時はカメラ追従してくれた方が楽」: 運転中はカメラが車の後ろへ回る
+  driveCameraFollow: true,
   showPerf: true,
+  // 描画（2026-12-04 ユーザー指示）。オンかつ 240 は従来どおり＝画面のリフレッシュレートに合わせる
+  vsync: true,
+  fpsLimit: 240, // 60 / 120 / 240（frameScheduler.FPS_LIMITS）
 };
 
 const KEY_NAMES = {
@@ -164,6 +170,7 @@ export class GameSettings {
     for (const key of Object.keys(DEFAULTS)) {
       if (typeof stored[key] === typeof DEFAULTS[key]) this.values[key] = stored[key];
     }
+    if (![60, 120, 240].includes(this.values.fpsLimit)) this.values.fpsLimit = DEFAULTS.fpsLimit;
     this.keys = cloneBindings(DEFAULT_KEYS);
     if (stored.keysVersion !== KEYS_VERSION) delete stored.keys; // 初期割り当てが変わったので保存済みを使わない
     for (const [action, list] of Object.entries(stored.keys ?? {})) {
@@ -280,7 +287,7 @@ export class GameSettings {
   }
 
   resetCamera() {
-    for (const key of ['cameraSensitivity', 'padCameraSensitivity', 'invertX', 'invertY']) this.values[key] = DEFAULTS[key];
+    for (const key of ['cameraSensitivity', 'padCameraSensitivity', 'invertX', 'invertY', 'driveCameraFollow']) this.values[key] = DEFAULTS[key];
     this.changed();
   }
 }

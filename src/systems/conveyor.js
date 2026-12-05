@@ -8,6 +8,7 @@
  * - 搬送先が満杯なら先頭のアイテムが止まり、後続も詰まる。空きができれば再開する（12-4）。
  * - 通常分岐機は均等分配（順番に配る）、優先分岐機は設定した優先順位の高い出口から埋める（12-2）。
  * - 通常合流機は順番に取り込み、優先合流機は設定した優先順位の高い入口から取り込む（12-2）。
+ * - ベルトは後ろからだけ受け取る。横から突き当てる合流は合流機が要る。後ろが空で片側だけから入るときは角として受け取る（2026-12-05）。
  * - 階段式（3ブロックで1段）と垂直式（リフト）で上下に運べる（12-5・3-4）。
  * - 画面外でも毎Tick同じように動く（仕様2-5）。描画はこの状態を読むだけ。
  */
@@ -96,6 +97,9 @@ export class ConveyorSystem {
         const sources = this.inLinks.get(building.id) ?? [];
         if (!sources[0] && Boolean(sources[1]) !== Boolean(sources[2])) curve = sources[1] ? 1 : 2;
       }
+      // 横からの合流（サイドロード）は不可（2026-12-05 ユーザー）。後ろが空で片側だけのとき（角）だけ横から入る
+      const sources = this.inLinks.get(building.id) ?? [];
+      building.sideLocked = !(shapeKind(building) === 'flat' && !sources[0] && Boolean(sources[1]) !== Boolean(sources[2]));
       if ((building.curve ?? 0) !== curve) {
         building.curve = curve;
         curveChanged.push(building);
@@ -138,6 +142,7 @@ export class ConveyorSystem {
   canAccept(target, slot, item) {
     const def = this.data.buildings.get(target.typeId);
     if (def.kind === 'belt') {
+      if (slot > 0 && target.sideLocked !== false) return false; // 横から入れるのは角（カーブ）のときだけ
       const items = target.items;
       return items.length === 0 || items[items.length - 1].pos >= this.spacing;
     }

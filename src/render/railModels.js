@@ -72,7 +72,11 @@ export class RailRenderer {
     this.tile = options.tile ?? 1;
     this.half = (options.half ?? buildHalfRail)(scene);
     this.hub = (options.hub ?? buildRailHub)(scene);
-    const electric = (options.typeId ?? 'rail') === 'rail';
+    const rail = (options.typeId ?? 'rail') === 'rail';
+    /** 電化線路の種類（架線を張る）と、線路一体型の駅の線路の持ち方（幅1は trackCells、幅2は trackBlocks） */
+    this.electricType = options.electricType ?? (rail ? 'electric_rail' : null);
+    this.trackKey = options.trackKey ?? (rail ? 'trackCells' : null);
+    const electric = Boolean(this.electricType);
     this.wire = electric ? buildHalfCatenary(scene) : null;
     this.pole = electric ? buildCatenaryPole(scene) : null;
     for (const mesh of [this.half, this.hub, this.wire, this.pole].filter(Boolean)) {
@@ -100,7 +104,7 @@ export class RailRenderer {
     const electric = new Set();
     for (const building of buildings) {
       // 電化線路（2026-12-03）はふつうの線路と同じに描き、上に架線を張る
-      if (this.typeId === 'rail' && building.typeId === 'electric_rail') {
+      if (this.electricType && building.typeId === this.electricType) {
         cells.set(`${building.x},${building.z}`, building.y ?? 0);
         plain.add(`${building.x},${building.z}`);
         electric.add(`${building.x},${building.z}`);
@@ -109,8 +113,8 @@ export class RailRenderer {
       }
       if (building.typeId !== this.typeId) {
         // 線路一体型のターミナルの線路（2026-12-03）: ふつうの線路と同じように描き、隣の線路ともつなげる
-        if (this.typeId === 'rail' && building.trackCells) {
-          for (const cell of building.trackCells) {
+        if (this.trackKey && building[this.trackKey]) {
+          for (const cell of building[this.trackKey]) {
             cells.set(`${cell.x},${cell.z}`, building.y ?? 0);
             list.push({ x: cell.x, z: cell.z, y: building.y ?? 0, rotation: building.rotation });
           }
@@ -193,7 +197,7 @@ export class RailRenderer {
       const alongX = connected[1] || connected[3];
       const alongZ = connected[0] || connected[2];
       const mod3 = (v) => ((v % 3) + 3) % 3;
-      if (wired && alongX !== alongZ && mod3(alongX ? rail.x : rail.z) === 0) {
+      if (wired && alongX !== alongZ && mod3((alongX ? rail.x : rail.z) / t) === 0) {
         poles.push(Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(alongX ? Math.PI / 2 : 0, 0, 0), center));
       }
       hubs.push(Matrix.Compose(scale, Quaternion.Identity(), center));
@@ -524,7 +528,152 @@ export function buildPassengerTerminalModel(scene) {
   return { root };
 }
 
+
+/* ---------------- 幅2の鉄道（2026-12-05） ---------------- */
+
+/**
+ * 幅2の線路が一体になった駅（4×8）。ローカルの西2列（x -2〜0）が線路（RailRenderer が描く）、東2列がホーム。
+ * 旧ターミナル（3×6、線路1列）のモデルを東へずらし、長さを8に伸ばして使う
+ */
+function wideStation(base, name) {
+  return (scene) => {
+    const root = new TransformNode(`${name}_root`, scene);
+    const inner = base(scene);
+    inner.root.parent = root;
+    inner.root.position.x = 0.5;
+    inner.root.scaling.z = 8 / 6;
+    // 線路の下の土台と、奥の端の燃料口（黄黒の柱）
+    const kit = new ModelKit(scene, name);
+    kit.box(PALETTE.concrete, 2.0, 0.02, 7.96, -1.0, 0, 0);
+    kit.box(PALETTE.yellow, 0.5, 1.2, 0.5, 1.3, 0.42, 3.5);
+    kit.hazardStripe(0.52, 0.1, 0.04, 1.3, 1.3, 3.24, 'x', 4);
+    kit.build(root);
+    return { root, animate: inner.animate };
+  };
+}
+
+const WIDE = 2;
+
+/** 台車（車輪4組）。長さ4の車両の下回り */
+function wideUnderframe(kit, color = PALETTE.frame) {
+  kit.box(color, 1.76, 0.3, 3.86, 0, 0.3, 0);
+  for (const z of [-1.3, -0.8, 0.8, 1.3]) for (const x of [-0.72, 0.72]) kit.pipe(PALETTE.rubber, 0.12, 0.6, x, 0.3, z, 'x', { tessellation: 10 });
+  kit.box(PALETTE.steel, 0.24, 0.16, 0.3, 0, 0.36, -2.06);
+  kit.box(PALETTE.steel, 0.24, 0.16, 0.3, 0, 0.36, 2.06);
+}
+
+/** 蒸気機関車（幅2・長さ4）: 黒いボイラーと煙突、後ろの運転室、前の黄色い排障器 */
+export function buildSteamLocoModel(scene) {
+  const root = new TransformNode('steam_root', scene);
+  const kit = new ModelKit(scene, 'steam');
+  wideUnderframe(kit);
+  kit.pipe('#2b2a2a', 2.4, 1.2, 0, 1.25, -0.5, 'z', { tessellation: 14 });
+  kit.cylinder('#1c1b1b', 0.8, 0.36, 0.3, 0, 1.75, -1.3, { tessellation: 10 });
+  kit.cylinder(PALETTE.steel, 0.3, 0.3, 0.3, 0, 1.75, -0.3, { tessellation: 8 });
+  kit.chamferBox(PALETTE.orange, 1.8, 1.6, 1.2, 0.16, 0, 0.6, 1.3);
+  kit.box('#2a3440', 1.82, 0.4, 0.6, 0, 1.4, 1.3);
+  kit.box(PALETTE.frame, 1.9, 0.12, 1.3, 0, 2.2, 1.3);
+  kit.hazardStripe(1.6, 0.24, 0.08, 0, 0.32, -1.98, 'x', 8);
+  kit.build(root);
+  const light = glow(scene, 'steam_light', '#fff2c4');
+  glowBox(scene, light, 0.3, 0.3, 0.02, 0, 1.15, -1.52, root);
+  return { root };
+}
+
+/** ディーゼル機関車（幅2・長さ4）: 箱形の車体、前の運転台、屋根のラジエーター */
+export function buildDieselLocoModel(scene) {
+  const root = new TransformNode('diesel_root', scene);
+  const kit = new ModelKit(scene, 'diesel');
+  wideUnderframe(kit);
+  kit.chamferBox(PALETTE.yellow, 1.6, 1.3, 2.6, 0.2, 0, 0.6, 0.55);
+  kit.chamferBox(PALETTE.panel, 1.8, 1.8, 1.2, 0.2, 0, 0.6, -1.3);
+  kit.box('#2a3440', 1.6, 0.5, 0.06, 0, 1.8, -1.92);
+  kit.vent(PALETTE.rubber, 1.2, 0.7, 0, 1.9, 0.6, 4);
+  kit.cylinder(PALETTE.steel, 0.4, 0.14, 0.12, 0.4, 1.9, 1.4, { tessellation: 6 });
+  kit.hazardStripe(1.76, 0.22, 0.08, 0, 0.62, -1.96, 'x', 10);
+  kit.build(root);
+  const light = glow(scene, 'diesel_light', '#fff2c4');
+  glowBox(scene, light, 1.0, 0.12, 0.02, 0, 1.2, -1.94, root);
+  return { root };
+}
+
+/** 電気機関車（幅2・長さ4）: 流線形の車体と屋根のパンタグラフ */
+export function buildElectricLocoModel(scene) {
+  const root = new TransformNode('electric_root', scene);
+  const inner = buildPassengerLocoModel(scene);
+  inner.root.parent = root;
+  inner.root.scaling.setAll(WIDE);
+  const kit = new ModelKit(scene, 'electric');
+  kit.box('#2b4a6a', 1.84, 0.16, 3.0, 0, 0.98, 0.4);
+  // パンタグラフ（ひし形の枠）
+  kit.box(PALETTE.frame, 0.5, 0.1, 0.5, 0, 2.6, 0.5);
+  kit.box(PALETTE.steel, 0.06, 0.7, 0.06, 0, 2.7, 0.3, { rx: 0.6 });
+  kit.box(PALETTE.steel, 0.06, 0.7, 0.06, 0, 2.7, 0.7, { rx: -0.6 });
+  kit.box(PALETTE.steel, 1.0, 0.05, 0.08, 0, 3.25, 0.5);
+  kit.build(root);
+  return { root };
+}
+
+/** コンテナ車（幅2・長さ4）: コンテナを2個（前と後ろに）載せる */
+export function buildWideContainerWagonModel(scene) {
+  const root = new TransformNode('wcar_root', scene);
+  const kit = new ModelKit(scene, 'wcar');
+  wideUnderframe(kit);
+  kit.box(PALETTE.frameLight, 1.86, 0.08, 3.9, 0, 0.6, 0);
+  for (const z of [-1.92, 0, 1.92]) kit.box(PALETTE.yellow, 1.86, 0.14, 0.08, 0, 0.66, z);
+  kit.build(root);
+  const boxes = [-0.98, 0.98].map((z) => {
+    const container = buildContainerModel(scene);
+    container.root.parent = root;
+    container.root.position.set(0, 0.68, z);
+    container.root.scaling.set(1.9, 1.5, 0.96);
+    container.root.setEnabled(false);
+    return container;
+  });
+  return {
+    root,
+    animate(dt, state) {
+      boxes[0].root.setEnabled(Boolean(state.wagon?.cargo));
+      boxes[1].root.setEnabled(Boolean(state.wagon?.cargo2));
+    },
+  };
+}
+
+/** タンク車（幅2・長さ4）: 横倒しの円筒タンク */
+export function buildTankWagonModel(scene) {
+  const root = new TransformNode('tank_root', scene);
+  const kit = new ModelKit(scene, 'tank');
+  wideUnderframe(kit);
+  kit.pipe('#9aa3a8', 3.6, 1.5, 0, 1.4, 0, 'z', { tessellation: 16 });
+  kit.box(PALETTE.frame, 0.5, 0.2, 0.5, 0, 2.15, 0);
+  kit.pipe(PALETTE.yellow, 0.1, 1.56, 0, 1.4, -1.2, 'z', { tessellation: 16 });
+  kit.pipe(PALETTE.yellow, 0.1, 1.56, 0, 1.4, 1.2, 'z', { tessellation: 16 });
+  kit.build(root);
+  return { root };
+}
+
+/** 客車（幅2・長さ4） */
+export function buildWideCoachModel(scene) {
+  const root = new TransformNode('wcoach_root', scene);
+  const inner = buildCoachModel(scene);
+  inner.root.parent = root;
+  inner.root.scaling.setAll(WIDE);
+  return { root };
+}
+
+export const WIDE_TRAIN_MODELS = {
+  steam: buildSteamLocoModel,
+  diesel: buildDieselLocoModel,
+  electric: buildElectricLocoModel,
+  container: buildWideContainerWagonModel,
+  tank: buildTankWagonModel,
+  coach: buildWideCoachModel,
+};
+
 export const RAIL_MODEL_FACTORIES = {
+  passenger_station_w: wideStation(buildPassengerTerminalModel, 'wpst'),
+  freight_station: wideStation(buildFreightTerminalModel, 'wfst'),
+  container_terminal: wideStation(buildFreightTerminalModel, 'wct'),
   freight_terminal: buildFreightTerminalModel,
   passenger_terminal: buildPassengerTerminalModel,
   train_station: buildStationModel,

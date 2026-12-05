@@ -515,10 +515,10 @@ export class Hud {
       const usingPad = Boolean(game.gamepad?.usingPad);
       const touch = game.touch.enabled && !usingPad;
       const actionButton = padButtonFor('interact') ?? 'X';
-      const switchButton = padButtonFor('targetSwitch');
+      const switchButton = 'DPAD_LR';
       // 車両は乗り降りのキー（E）、それ以外は調べるキー（F）
       const key = touch ? '' : (game.settings?.keyName(['vehicle', 'train', 'trainDrive'].includes(target.kind) ? 'vehicle' : 'interact') ?? 'F');
-      const switchKey = game.settings?.keyName('targetSwitch');
+      const switchKey = `${game.settings?.keyName('targetLeft') ?? 'Z'}/${game.settings?.keyName('targetRight') ?? 'X'}`;
       const text = `${usingPad}|${touch}|${target.label}|${many}|${actionButton}|${switchButton}|${key}|${switchKey}`;
       if (this.promptText !== text) {
         this.promptText = text;

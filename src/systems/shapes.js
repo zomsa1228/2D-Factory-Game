@@ -36,6 +36,7 @@ export function localToWorldCell(def, building, lx, lz) {
  */
 export function terminalTrack(def, building) {
   if (!def?.track) return null;
+  if (def.gauge === 2) return terminalTrack2(def, building);
   const cells = [];
   for (let z = 0; z < def.size.depth; z += 1) cells.push(localToWorldCell(def, building, 0, z));
   const first = cells[0];
@@ -44,6 +45,33 @@ export function terminalTrack(def, building) {
   const dz = Math.sign(last.z - first.z);
   return {
     cells,
+    ends: [
+      { x: first.x - dx, z: first.z - dz, inward: { x: dx, z: dz } },
+      { x: last.x + dx, z: last.z + dz, inward: { x: -dx, z: -dz } },
+    ],
+  };
+}
+
+/**
+ * 幅2の線路が一体になった駅（2026-12-05）: ローカルの x 0〜1 の2列が線路。2×2の区画ごとに、
+ * 粗い格子の座標（左下の世界座標 / 2）を返す。cells は世界座標の区画の左下（描画用）、coarse は線路の網の座標
+ */
+function terminalTrack2(def, building) {
+  const blocks = [];
+  for (let z = 0; z < def.size.depth; z += 2) {
+    const a = localToWorldCell(def, building, 0, z);
+    const b = localToWorldCell(def, building, 1, z + 1);
+    blocks.push({ x: Math.min(a.x, b.x), z: Math.min(a.z, b.z) });
+  }
+  const coarse = blocks.map((cell) => ({ x: Math.floor(cell.x / 2), z: Math.floor(cell.z / 2) }));
+  const first = coarse[0];
+  const last = coarse[coarse.length - 1];
+  const dx = Math.sign(last.x - first.x);
+  const dz = Math.sign(last.z - first.z);
+  return {
+    gauge: 2,
+    cells: blocks,
+    coarse,
     ends: [
       { x: first.x - dx, z: first.z - dz, inward: { x: dx, z: dz } },
       { x: last.x + dx, z: last.z + dz, inward: { x: -dx, z: -dz } },
@@ -61,7 +89,7 @@ export function shapeKind(building) {
 /** 占有する3Dセル一覧 */
 export function buildingCells(def, building) {
   const y = building.y ?? 0;
-  if (def.kind === 'pole' || def.kind === 'wire') return []; // 頂点・境界線に置く（セルを占有しない）
+  if (def.kind === 'pole' || def.kind === 'wire' || def.kind === 'wall') return []; // 頂点・境界線に置く（セルを占有しない。壁はグリッドの縁）
   if (def.kind === 'foundation') return []; // 土台は床。上に設備を置ける（占有は factory.foundationAt で管理）
   if (def.kind === 'belt' || def.kind === 'pipe') {
     const kind = shapeKind(building);

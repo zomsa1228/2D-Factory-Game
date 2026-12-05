@@ -12,10 +12,13 @@
  * 見た目（仕様6）: 暖かい日差しと青みの環境光、硬めの影、軽いコントラストと周辺減光。
  * ライティング・影の方式は仕様27で未確定のため、ここでの設定はすべて仮。
  */
+import { FARM_MODEL_FACTORIES } from './farmModels.js';
+import { wallBox } from '../systems/walls.js';
 import { MaterialLibrary } from './primitives.js';
 import { BUILDING_MODEL_FACTORIES, buildDecorationPrototypes, buildOreNodeModel, buildPlayerModel } from './models.js';
 import { vertexColorMaterial } from './modelKit.js';
 import { TerrainStreamer, createHeightFunction, createNoise, CHUNK_CELLS, LAKE_DEPTH } from './terrain.js';
+import { CHUNK as CHUNK_SIZE } from '../world/chunkWorld.js';
 import { createSeededRandom } from '../core/random.js';
 import { footprintCells, footprintCenter, rotatedSize, BuildGrid } from '../world/buildGrid.js';
 import { TransportModels, BeltItemRenderer } from './transportModels.js';
@@ -25,7 +28,7 @@ import { STORAGE_MODEL_FACTORIES } from './storageModels.js';
 import { slopeArrow, slopeCode, slopeHeight } from '../world/slopeShape.js';
 import { FoundationRenderer, STRUCTURE_MODEL_FACTORIES, buildGenericModel } from './structureModels.js';
 import { VEHICLE_MODEL_FACTORIES } from './vehicleModels.js';
-import { RailRenderer, createRoadRenderer, RAIL_MODEL_FACTORIES, buildLocomotiveModel, buildWagonModel, buildPassengerLocoModel, buildCoachModel } from './railModels.js';
+import { RailRenderer, createRoadRenderer, RAIL_MODEL_FACTORIES, buildLocomotiveModel, buildWagonModel, buildPassengerLocoModel, buildCoachModel, WIDE_TRAIN_MODELS } from './railModels.js';
 import { FLUID_MODEL_FACTORIES, buildFluidSourceModel } from './fluidModels.js';
 import { PipeRenderer } from './pipeModels.js';
 import { PRODUCTION_MODEL_FACTORIES } from './productionModels.js';
@@ -34,6 +37,7 @@ import { DIRS } from '../world/directions.js';
 import { StatusLamps, StopMarkings } from './statusLamps.js';
 import { VehicleDockArrows, dockArrowsAround, trackTerminalArrows } from './vehicleDockArrows.js';
 import { ModelInstancer, freezeStatic, unfreezeStatic, CulledThinInstances } from './modelInstancing.js';
+import { ImpostorSystem } from './impostors.js';
 
 const { Color3, Color4, Vector3, HemisphericLight, DirectionalLight, ShadowGenerator, MeshBuilder, Matrix, Quaternion, StandardMaterial, ColorCurves, TransformNode, Mesh } = BABYLON;
 
@@ -81,6 +85,8 @@ export class WorldRenderer {
     this.foundations = new FoundationRenderer(scene);
     this.foundations.defOf = (typeId) => gameData.buildings.get(typeId);
     this.rails = new RailRenderer(scene);
+    // 幅2の線路（2026-12-05）: 2×2単位で同じ仕組みで描く
+    this.wideRails = new RailRenderer(scene, { typeId: 'wide_rail', tile: 2, electricType: 'electric_wide_rail', trackKey: 'trackBlocks' });
     this.roads = createRoadRenderer(scene);
     this.pipes = new PipeRenderer(scene, gameData);
     /** 列車ID → { cars: [model], train } */
@@ -251,6 +257,7 @@ export class WorldRenderer {
     for (const [meshes, radius] of cullRadius) for (const mesh of meshes) this.culledDecorations.set(mesh, new CulledThinInstances(mesh, radius));
     this.cullFrame = 0;
     this.lastCullMatrix = null;
+    this.setupImpostors(rendering);
 
     this.streamCenter = { x: hubCenter.x, z: hubCenter.z };
     // 起動時の地形づくりは main の prepareWorld で少しずつ行う（読み込みバーを進めるため）。ここでは計画だけ
@@ -365,8 +372,163 @@ export class WorldRenderer {
     if (!dirty && (!moved || (this.lastCullMatrix && this.cullFrame % 3 !== 0))) return;
     this.lastCullMatrix = Float32Array.from(m);
     const planes = BABYLON.Frustum.GetPlanes(transform);
+    // 遠いもの（見ている点から impostorNearDistance より先）はインポスターへ
+    const impostors = this.impostors?.ready ? this.impostors : null;
+    const camera = this.scene.activeCamera;
+    const target = camera?.target ?? this.streamCenter;
+    // 地形の陰に隠れた遠くの物は描かない（影の範囲の外＝インポスターになる物だけ。近くは影や選択に関わるので対象外）
+    const occluded = camera ? (this.buildHorizon(camera.globalPosition), this.horizonTest ?? (this.horizonTest = (x, top, z) => this.isHiddenByTerrain(x, top, z))) : null;
+    if (impostors) impostors.begin();
+    else if (this.impostors) this.impostors.mesh.isVisible = false;
     // 余裕: 3フレーム分のカメラの動きと、画面のすぐ外から落ちる影
-    for (const culled of this.culledDecorations.values()) culled.cull(planes, 6);
+    for (const [mesh, culled] of this.culledDecorations) {
+      const proto = impostors ? (this.decorationProtoIndex.get(mesh) ?? -1) : -1;
+      culled.cull(planes, 6, proto >= 0 ? { sink: impostors, proto, x: target.x, z: target.z, near2: this.impostorNear2, occluded } : null);
+    }
+    // 鉱床: 遠いものは3Dモデルを止めて板で描く（採掘などの計算はモデルと関係なく続く）
+    for (const entry of this.shownNodeEntries ?? []) {
+      const { model, proto, x, y, z } = entry;
+      let far = false;
+      if (impostors && proto >= 0) {
+        const dx = x - target.x;
+        const dz = z - target.z;
+        far = dx * dx + dz * dz > this.impostorNear2;
+      }
+      if (far) {
+        let inside = true;
+        for (let p = 0; p < 6; p += 1) {
+          const plane = planes[p];
+          if (plane.normal.x * x + plane.normal.y * (y + 0.5) + plane.normal.z * z + plane.d < -2) { inside = false; break; }
+        }
+        if (inside && !(occluded && occluded(x, y + 1.2, z))) impostors.pushAt(proto, x, y, z);
+      }
+      if (entry.far !== far) {
+        entry.far = far;
+        model.root.setEnabled(!far);
+      }
+    }
+    if (impostors) impostors.end();
+  }
+
+  /**
+   * 遠くの資源（木・岩・鉱床・液体の湧き出し口）を八面体インポスターで描く準備（2026-12-04）。
+   * 描画範囲は変えず、見ている点から impostorNearDistance より遠いものを板に差し替える。
+   * 影の範囲（shadowSize の半分）より外だけにして、影の見た目は変えない。設備には使わない（ユーザー指示）。
+   */
+  setupImpostors(rendering) {
+    const isMobile = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    const near = (isMobile ? rendering.impostorNearDistanceMobile : rendering.impostorNearDistance) ?? (isMobile ? 45 : 60);
+    this.impostorNear2 = near * near;
+    this.impostors = null;
+    this.nodeImpostorProto = new Map();
+    // 軽量化は常に有効（オプションで選ばせない：2026-12-04 ユーザー指示）
+    const prototypes = this.decorationPrototypes;
+    const sources = [];
+    for (const mesh of [...prototypes.tree, ...prototypes.rock]) sources.push({ key: mesh.name, mesh });
+    // 鉱床は資源ごとに1つの見本（純度「普通」・決まった乱数）を撮る。遠くでは見本の形で描く
+    const temporary = [];
+    for (const resource of ['iron_ore', 'copper_ore', 'coal', 'limestone', 'sulfur', 'bauxite', 'water', 'crude_oil']) {
+      const random = createSeededRandom(4242);
+      const model = resource === 'water' || resource === 'crude_oil'
+        ? buildFluidSourceModel(this.scene, resource, 'normal', random)
+        : buildOreNodeModel(this.scene, 'normal', random, resource);
+      const mesh = model.root.getChildMeshes().find((m) => m.getTotalVertices() > 0 && !m.metadata?.noShadow);
+      if (mesh) {
+        mesh.setEnabled(false);
+        sources.push({ key: `node:${resource}`, mesh });
+      }
+      temporary.push(model.root);
+    }
+    const frameSize = (isMobile ? rendering.impostorFrameSizeMobile : rendering.impostorFrameSize) ?? 64;
+    this.impostors = new ImpostorSystem(this.scene, sources, { frameSize });
+    this.decorationProtoIndex = new Map();
+    for (const mesh of [...prototypes.tree, ...prototypes.rock]) this.decorationProtoIndex.set(mesh, this.impostors.protoIndex(mesh.name));
+    this.impostors.onReady = () => {
+      for (const root of temporary) root.dispose(false, false); // 材質は共有なので残す
+      this.lastCullMatrix = null; // 撮れたら選び直す
+    };
+  }
+
+  /**
+   * 地形の陰に隠れた遠くの資源を描かないための「地平線の表」（2026-12-04）。
+   * カメラの周りを方位 256 本に分け、各方位で 2 ブロックごとに「そこまでの地形の一番高い見上げ角（傾き）」を記録する。
+   * 物のてっぺんの傾きがその手前の地平線より低ければ、地形に隠れていて見えない。隣の方位も見て、少しでも見える物は残す。
+   * 判定は1本あたり表を1回引くだけ。表はカメラが動いたときだけ作り直す。描画だけを省き、ゲームの計算には関係しない。
+   */
+  buildHorizon(camPos) {
+    const BINS = 256;
+    const STEP = 2;
+    const maxDistance = this.decorationDistance + 60; // カメラは見ている点より手前にあるので余裕を足す
+    const steps = Math.ceil(maxDistance / STEP);
+    if (!this.horizon || this.horizon.steps !== steps) this.horizon = { bins: BINS, step: STEP, steps, table: new Float32Array(BINS * steps), x: NaN, y: NaN, z: NaN };
+    const h = this.horizon;
+    if (Math.abs(h.x - camPos.x) < 0.25 && Math.abs(h.y - camPos.y) < 0.25 && Math.abs(h.z - camPos.z) < 0.25) return h;
+    h.x = camPos.x; h.y = camPos.y; h.z = camPos.z;
+    const sample = this.occlusionSampler ?? (this.occlusionSampler = this.makeOcclusionSampler());
+    const table = h.table;
+    for (let b = 0; b < BINS; b += 1) {
+      const angle = (b / BINS) * Math.PI * 2;
+      const dx = Math.cos(angle);
+      const dz = Math.sin(angle);
+      let best = -Infinity;
+      for (let k = 0; k < steps; k += 1) {
+        const d = (k + 1) * STEP;
+        const ground = sample(camPos.x + dx * d, camPos.z + dz * d);
+        const slope = (ground - camPos.y) / d;
+        if (slope > best) best = slope;
+        table[b * steps + k] = best;
+      }
+    }
+    return h;
+  }
+
+  /** 地形の高さ（地平線の表づくり用）。まだ作られていないチャンクは「隠さない」扱い */
+  makeOcclusionSampler() {
+    const source = this.terrainSource;
+    const world = this.chunkedWorld;
+    if (!world) return (x, z) => source.topAt(Math.floor(x), Math.floor(z));
+    const { border, sizeX, sizeZ } = source;
+    let lastKey = NaN;
+    let lastChunk = null;
+    return (fx, fz) => {
+      const x = Math.floor(fx);
+      const z = Math.floor(fz);
+      if (x < border || z < border || x >= sizeX - border || z >= sizeZ - border) return source.topAt(x, z);
+      const key = world.chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE));
+      if (key !== lastKey) {
+        lastKey = key;
+        lastChunk = world.chunks.get(key) ?? null;
+      }
+      if (!lastChunk) return -Infinity;
+      const index = (z & (CHUNK_SIZE - 1)) * CHUNK_SIZE + (x & (CHUNK_SIZE - 1));
+      return lastChunk.lake[index] === 1 ? -LAKE_DEPTH : lastChunk.levels[index];
+    };
+  }
+
+  /** 地形に隠れているか（top は物のてっぺんの高さ） */
+  isHiddenByTerrain(x, top, z) {
+    const h = this.horizon;
+    const dx = x - h.x;
+    const dz = z - h.z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    // 物の足元の 3 ブロックは見ない（立っている段そのもので隠さない）
+    const k = Math.floor((d - 3) / h.step) - 1;
+    if (k < 0) return false;
+    const kk = Math.min(k, h.steps - 1);
+    let bin = Math.floor(((Math.atan2(dz, dx) / (Math.PI * 2)) + 1) * h.bins) % h.bins;
+    const base = kk;
+    const t = h.table;
+    const n = h.bins;
+    const steps = h.steps;
+    const horizon = Math.min(t[bin * steps + base], t[((bin + 1) % n) * steps + base], t[((bin + n - 1) % n) * steps + base]);
+    return (top + 0.3 - h.y) / d < horizon;
+  }
+
+  /** 鉱床の見本の番号（無い資源は -1 = いつも3D） */
+  nodeProto(resource) {
+    if (!this.impostors) return -1;
+    if (!this.nodeImpostorProto.has(resource)) this.nodeImpostorProto.set(resource, this.impostors.protoIndex(`node:${resource}`));
+    return this.nodeImpostorProto.get(resource);
   }
 
   /** ワールドの中のチャンクのうち、中心から distance 以内のもの */
@@ -441,8 +603,13 @@ export class WorldRenderer {
     // 鉱床のモデル: 遠くのものは隠す（作ったモデルは使い回す）。
     // 無限ワールドではどこまでも増えていくので、隠したモデルが多くなったら捨てる（近づけばまた作る）
     const pruneHidden = this.chunkedWorld?.endless && this.nodeModels.size > shownNodes.size + 160;
+    this.shownNodeEntries = [];
     for (const [id, model] of this.nodeModels) {
-      if (shownNodes.has(id)) model.root.setEnabled(true);
+      if (shownNodes.has(id)) {
+        model.root.setEnabled(true);
+        const p = model.root.position;
+        this.shownNodeEntries.push({ model, proto: this.nodeProto(model.resource), x: p.x, y: p.y, z: p.z, far: false });
+      }
       else if (pruneHidden) {
         model.root.dispose(false, false); // 材質は他の鉱床と共有なので残す
         this.nodeModels.delete(id);
@@ -537,6 +704,7 @@ export class WorldRenderer {
       ? buildFluidSourceModel(this.scene, node.resource, node.purity, random)
       : buildOreNodeModel(this.scene, node.purity, random, node.resource);
     model.root.position.set(node.x + 1, node.y ?? 0, node.z + 1);
+    model.resource = node.resource;
     for (const mesh of model.root.getChildMeshes()) {
       mesh.metadata = { pickType: 'node', nodeId: node.id };
       mesh.isPickable = true;
@@ -610,10 +778,11 @@ export class WorldRenderer {
       return;
     }
     if (def.kind === 'rail') {
-      this.rails.markDirty();
-      const cells = [{ x: building.x, z: building.z }];
+      const rails = def.gauge === 2 ? this.wideRails : this.rails;
+      rails.markDirty();
+      const cells = def.gauge === 2 ? groundCells(def, building) : [{ x: building.x, z: building.z }];
       this.setGroundCoverHidden(cells, true);
-      this.buildingModels.set(building.id, { model: { root: { dispose: () => this.rails.markDirty() } }, def, cells });
+      this.buildingModels.set(building.id, { model: { root: { dispose: () => rails.markDirty() } }, def, cells });
       return;
     }
     if (def.kind === 'truck_route') {
@@ -635,7 +804,9 @@ export class WorldRenderer {
       this.finishVertexModel(model, building);
       return;
     }
-    const factory = BUILDING_MODEL_FACTORIES[def.model] ?? POWER_MODEL_FACTORIES[def.model] ?? STORAGE_MODEL_FACTORIES[def.model] ?? STRUCTURE_MODEL_FACTORIES[def.model] ?? RAIL_MODEL_FACTORIES[def.model] ?? FLUID_MODEL_FACTORIES[def.model] ?? PRODUCTION_MODEL_FACTORIES[def.model];
+    // Object.hasOwn: モデル名 "constructor"（製作機）が Object.prototype.constructor に当たらないように
+    const own = (table) => (Object.hasOwn(table, def.model) ? table[def.model] : undefined);
+    const factory = own(FARM_MODEL_FACTORIES) ?? own(BUILDING_MODEL_FACTORIES) ?? own(POWER_MODEL_FACTORIES) ?? own(STORAGE_MODEL_FACTORIES) ?? own(STRUCTURE_MODEL_FACTORIES) ?? own(RAIL_MODEL_FACTORIES) ?? own(FLUID_MODEL_FACTORIES) ?? own(PRODUCTION_MODEL_FACTORIES);
     const buildModel = () => (factory ? factory(this.scene) : buildGenericModel(this.scene, def));
     const model = buildModel();
     // 動かない部品は種類ごとの原型のインスタンスにして、まとめて描く
@@ -650,6 +821,12 @@ export class WorldRenderer {
     const center = footprintCenter(building.x, building.z, def.size, building.rotation);
     model.root.position.set(center.x, 0, center.z);
     model.root.rotation.y = (building.rotation * Math.PI) / 2;
+    if (def.kind === 'wall') {
+      // 壁はグリッドの縁に沿って置く（X 方向に作ったモデルを縦の線では 90° 回す）
+      const box = wallBox(def, building);
+      model.root.position.set(box.cx, 0, box.cz);
+      model.root.rotation.y = box.axis === 'h' ? 0 : Math.PI / 2;
+    }
     this.fitModelToSize(model, def);
 
     for (const mesh of model.root.getChildMeshes()) {
@@ -664,7 +841,7 @@ export class WorldRenderer {
     this.buildingModels.set(building.id, { model, def, cells });
     this.setGroundCoverHidden(cells, true);
     freezeStatic(model.root);
-    if (def.track) this.rails.markDirty(); // 線路一体型のターミナル: 自分の線路と隣の線路のつながりを描き直す
+    if (def.track) (def.gauge === 2 ? this.wideRails : this.rails).markDirty(); // 線路一体型のターミナル: 自分の線路と隣の線路のつながりを描き直す
   }
 
   /**
@@ -969,7 +1146,7 @@ export class WorldRenderer {
       this.dying.push({ root: entry.model.root, age: 0 });
     } else entry.model.root.dispose(false, false);
     this.buildingModels.delete(buildingId);
-    if (entry.def?.track) this.rails.markDirty();
+    if (entry.def?.track) (entry.def.gauge === 2 ? this.wideRails : this.rails).markDirty();
     if (entry.cells) {
       // 土台が残っているセルの草花は隠したまま
       const cells = entry.floor ? entry.cells : entry.cells.filter((cell) => !this.isFloorCell(cell.x, cell.z));
@@ -979,9 +1156,24 @@ export class WorldRenderer {
 
   /* ---------------- 列車 ---------------- */
   addTrain(train) {
+    if (train.gauge === 2) return this.addWideTrain(train);
     const passenger = train.kind === 'passenger'; // 旅客列車は旅客用の先頭車
     // 編成（2026-12-03）: 車両ごとに貨車（コンテナ）か客車か
     const cars = [(passenger ? buildPassengerLocoModel : buildLocomotiveModel)(this.scene), ...train.wagons.map((wagon) => (wagon.type === 'power' ? (passenger ? buildPassengerLocoModel : buildLocomotiveModel) : wagon.type === 'coach' ? buildCoachModel : buildWagonModel)(this.scene))];
+    for (const car of cars) {
+      for (const mesh of car.root.getChildMeshes()) {
+        mesh.metadata = { ...(mesh.metadata ?? {}), pickType: 'train', trainId: train.id };
+        mesh.receiveShadows = true;
+      }
+      this.addShadowCaster(car.root);
+    }
+    this.trainModels.set(train.id, { cars, train, signature: train.wagons.map((wagon) => wagon.type).join(',') });
+  }
+
+  /** 幅2の列車（2026-12-05）: 先頭車は動力ごと、後ろは車両の種類ごとのモデル */
+  addWideTrain(train) {
+    const lead = WIDE_TRAIN_MODELS[train.power] ?? WIDE_TRAIN_MODELS.diesel;
+    const cars = [lead(this.scene), ...train.wagons.map((wagon) => (WIDE_TRAIN_MODELS[wagon.type] ?? WIDE_TRAIN_MODELS.container)(this.scene))];
     for (const car of cars) {
       for (const mesh of car.root.getChildMeshes()) {
         mesh.metadata = { ...(mesh.metadata ?? {}), pickType: 'train', trainId: train.id };
@@ -1017,7 +1209,7 @@ export class WorldRenderer {
         const flip = index === 0 ? train.reversed : train.wagons[index - 1].type === 'power' && !train.reversed;
         car.root.rotation.y = pose.heading + Math.PI + (flip ? Math.PI : 0);
         car.root.rotation.x = (pose.pitch ?? 0) * (flip ? -1 : 1); // 斜面では前後に傾く
-        car.animate?.(deltaSeconds, { cargo: index > 0 ? train.wagons[index - 1].cargo : null });
+        car.animate?.(deltaSeconds, { cargo: index > 0 ? train.wagons[index - 1].cargo : null, wagon: index > 0 ? train.wagons[index - 1] : null });
       });
     }
   }
@@ -1092,6 +1284,16 @@ export class WorldRenderer {
       this.ghostArrow = MeshBuilder.CreateBox('ghost_front', { size: 1 }, this.scene);
       this.ghostArrow.material = this.materials.get('#ffffff', { emissive: '#ffffff', alpha: 0.85 });
       this.ghostArrow.isPickable = false;
+    }
+    if (def.kind === 'wall') {
+      const box = wallBox(def, { x, z, rotation, y });
+      this.ghost.scaling.set(box.sx, box.height, box.sz);
+      this.ghost.position.set(box.cx, y + box.height / 2, box.cz);
+      this.ghost.material = isValid ? this.ghostValidMat : this.ghostInvalidMat;
+      this.ghost.isVisible = true;
+      this.ghostArrow.isVisible = false;
+      this.showGhostPorts({ ...def, ports: [] }, x, z, rotation, y);
+      return;
     }
     const size = rotatedSize(def.size, rotation);
     const center = footprintCenter(x, z, def.size, rotation);
@@ -1285,8 +1487,17 @@ export class WorldRenderer {
     }
     if (!building) {
       this.removeBox.isVisible = false;
+      this.clearRemoveShape();
       return;
     }
+    // 2026-12-05 ユーザー「電線とか縁にある物を選んだときの赤枠を施設のみに」:
+    // マスを囲む箱ではなく、選んだ設備のモデルそのものに赤い膜と縁取りを重ねる。
+    // モデルの形が取れない物（線路・道・土台＝thin instance でまとめ描き）だけ従来の箱で示す。
+    if (this.showRemoveShape(building)) {
+      this.removeBox.isVisible = false;
+      return;
+    }
+    this.clearRemoveShape();
     const def = this.data.buildings.get(building.typeId);
     // 占有セルを囲む箱（電柱・電線はその位置に細い箱）
     let cells = buildingCells(def, building);
@@ -1309,6 +1520,79 @@ export class WorldRenderer {
     this.removeBox.scaling.set(max.x - min.x + 0.1, height, max.z - min.z + 0.1);
     this.removeBox.position.set((min.x + max.x) / 2, min.y + height / 2, (min.z + max.z) / 2);
     this.removeBox.isVisible = true;
+  }
+
+  /**
+   * 撤去対象のモデルの形だけを赤く示す。部品ごとに同じ形（形状は共有）の写しを同じ位置に重ね、
+   * 半透明の赤と赤い縁取り（renderOutline）で描く。描けたら true。
+   */
+  showRemoveShape(building) {
+    const entry = this.buildingModels.get(building.id);
+    if (!entry) return false;
+    // 同じ設備・同じモデルのままなら作り直さない（毎フレーム呼ばれる）
+    if (this.removeShape && this.removeShape.id === building.id && this.removeShape.model === entry.model) return true;
+    this.clearRemoveShape();
+    const parts = []; // { source: Mesh, matrix: Matrix }
+    const root = entry.model?.root;
+    if (root?.getChildMeshes) {
+      for (const mesh of root.getChildMeshes(false)) {
+        if (!mesh.isEnabled() || !mesh.isVisible || mesh.visibility <= 0) continue;
+        const source = mesh.sourceMesh ?? mesh;
+        if (!source.geometry || !source.getTotalVertices() || source.hasThinInstances) continue;
+        parts.push({ source, matrix: mesh.computeWorldMatrix(true).clone() });
+      }
+    }
+    // パイプは thin instance でまとめ描きしている。何番目かを設備IDから探して、その行列で重ねる
+    if (!parts.length && entry.def?.kind === 'pipe') {
+      for (const mesh of this.scene.meshes) {
+        const ids = mesh.metadata?.pickType === 'pipe' ? mesh.metadata.instanceIds : null;
+        if (!ids?.length || !mesh.geometry) continue;
+        const world = mesh.computeWorldMatrix(true);
+        const matrices = mesh.thinInstanceGetWorldMatrices();
+        ids.forEach((id, index) => {
+          if (id === building.id && matrices[index]) parts.push({ source: mesh, matrix: matrices[index].multiply(world) });
+        });
+      }
+    }
+    if (!parts.length) return false;
+    if (!this.removeShapeMaterial) {
+      const material = new StandardMaterial('remove_shape_mat', this.scene);
+      material.diffuseColor = Color3.FromHexString('#e05a4f');
+      material.emissiveColor = Color3.FromHexString('#a3261f');
+      material.specularColor = Color3.Black();
+      material.alpha = 0.45;
+      material.zOffset = -2; // 元のモデルと同じ面に重ねても、ちらつかず手前に出す
+      material.backFaceCulling = true;
+      this.removeShapeMaterial = material;
+    }
+    const meshes = parts.map(({ source, matrix }, index) => {
+      const mesh = new Mesh(`remove_shape_${index}`, this.scene);
+      source.geometry.applyToMesh(mesh); // 形状は元と共有（コピーしない）
+      mesh.material = this.removeShapeMaterial;
+      mesh.isPickable = false;
+      mesh.metadata = { noShadow: true };
+      mesh.renderingGroupId = 1; // 他の設備や地形に隠れても見えるよう手前に描く
+      mesh.renderOutline = true;
+      mesh.outlineColor = new Color3(1, 0.22, 0.18);
+      mesh.outlineWidth = 0.03;
+      const scaling = new Vector3();
+      const rotation = new Quaternion();
+      const position = new Vector3();
+      matrix.decompose(scaling, rotation, position);
+      mesh.scaling.copyFrom(scaling);
+      mesh.rotationQuaternion = rotation;
+      mesh.position.copyFrom(position);
+      mesh.freezeWorldMatrix();
+      return mesh;
+    });
+    this.removeShape = { id: building.id, model: entry.model, meshes };
+    return true;
+  }
+
+  clearRemoveShape() {
+    if (!this.removeShape) return;
+    for (const mesh of this.removeShape.meshes) mesh.dispose(false, false);
+    this.removeShape = null;
   }
 
   /** 操作対象（近くの設備・鉱床）を示すマーカー */
@@ -1375,6 +1659,7 @@ export class WorldRenderer {
       const list = [...buildings];
       this.foundations.rebuild(list);
       this.rails.rebuild(list);
+      this.wideRails.rebuild(list);
       this.roads.rebuild(list);
       this.pipes.rebuild(list);
     }

@@ -56,13 +56,19 @@ export class SoundHooks {
     events.on('combat:attack', ({ equip, hit }) => {
       const heavy = (equip.damage ?? 0) >= 25;
       if (equip.type === 'melee') audio.play(hit ? (heavy ? 'slashSword' : 'slashDagger') : (heavy ? 'swingSword' : 'swingDagger'));
+      else if (equip.type === 'thrust') audio.play(hit ? 'spearStab' : 'swingSword', hit ? undefined : { rate: 0.85 });
       else if (equip.type === 'single') audio.play('pistol');
+      else if (equip.type === 'shotgun') {
+        audio.play('shotgun');
+        setTimeout(() => audio.play('shotgunPump'), (equip.pumpDelaySeconds ?? 0.35) * 1000);
+      }
       // 連射（ライフル）は撃っている間ループを鳴らす（main.updateActions の rifleLoop）
-      if (equip.type !== 'melee' && !hit && Math.random() < 0.2) audio.play('ricochet');
+      if (equip.type !== 'melee' && equip.type !== 'thrust' && !hit && Math.random() < 0.2) audio.play('ricochet');
     });
     // 標的に当たった音（銃弾の着弾）。倒したときは重い金属音
     events.on('combat:hit', ({ target, killed }) => {
       const at = target.center ?? null;
+      if (target.animal) return; // 家畜は斬る・刺す・撃つ音だけ（金属の標的音は鳴らさない）
       if (killed) audio.play('targetDown', { at });
       else audio.play('hit', { at, volume: 0.8 });
     });
@@ -168,12 +174,12 @@ export class SoundHooks {
     this.lowHealthSaid = false;
     // 攻撃: 「えいっ！」「そこです！」「当たって！」
     events.on('combat:attack', ({ equip }) => {
-      const chance = equip.type === 'auto' ? 0.06 : equip.type === 'melee' || equip.type === 'single' ? 0.35 : 0;
+      const chance = equip.type === 'auto' ? 0.06 : ['melee', 'thrust', 'single', 'shotgun'].includes(equip.type) ? 0.35 : 0;
       if (Math.random() < chance) audio.play('voiceAttack');
     });
     // 標的を倒した: 「やりました！」（ときどき）
-    events.on('combat:hit', ({ killed }) => {
-      if (killed && Math.random() < 0.5) setTimeout(() => audio.play('voiceWin'), 350);
+    events.on('combat:hit', ({ killed, target }) => {
+      if (killed && !target?.animal && Math.random() < 0.5) setTimeout(() => audio.play('voiceWin'), 350);
     });
     // Hub の課題・シャトル: 「やりました！」
     events.on('hub:taskCompleted', () => setTimeout(() => audio.play('voiceWin'), 500));
@@ -182,7 +188,7 @@ export class SoundHooks {
     events.on('hotbar:changed', () => {
       const entry = game.hotbar?.slots?.[game.hotbar.selected];
       const equip = entry && game.hotbar.equipOf?.(entry);
-      const weapon = equip && ['melee', 'single', 'auto'].includes(equip.type);
+      const weapon = equip && ['melee', 'thrust', 'single', 'shotgun', 'auto'].includes(equip.type);
       if (weapon && entry.item !== this.lastWeaponItem && Math.random() < 0.4) audio.play('voiceReady');
       this.lastWeaponItem = weapon ? entry.item : null;
     });

@@ -233,10 +233,13 @@ export class CulledThinInstances {
    * 画面に入るものだけを詰める
    * @param {BABYLON.Plane[]} planes 視錐台の6面
    * @param {number} margin 判定の半径に足す余裕（ブロック。影の分）
+   * @param {object|null} far 遠いものをインポスターに回すとき { sink: ImpostorSystem, proto, x, z（見ている点）, near2（3Dで描く距離の2乗）, occluded(x, top, z)（地形に隠れているか） }
    */
-  cull(planes, margin) {
+  cull(planes, margin, far = null) {
     const mesh = this.mesh;
     let visible = 0;
+    // 遠いものはインポスター（板）へ回す（2026-12-04）。far = { sink, proto, x, z, near2 }
+    const sink = far && far.sink?.ready && far.proto >= 0 ? far.sink : null;
     const visibleIds = this.ids.length ? [] : null;
     for (let i = 0; i < this.count; i += 1) {
       if (this.hidden[i]) continue;
@@ -253,6 +256,15 @@ export class CulledThinInstances {
         }
       }
       if (!inside) continue;
+      if (sink) {
+        const dx = x - far.x;
+        const dz = z - far.z;
+        if (dx * dx + dz * dz > far.near2) {
+          // 地形の陰に隠れているものは描かない（てっぺん = 中心 + 半径）
+          if (!(far.occluded && far.occluded(x, y + this.spheres[i * 4 + 3], z))) sink.push(far.proto, this.matrices, i * 16);
+          continue;
+        }
+      }
       this.buffer.set(this.matrices.subarray(i * 16, i * 16 + 16), visible * 16);
       if (visibleIds) visibleIds.push(this.ids[i]);
       visible += 1;

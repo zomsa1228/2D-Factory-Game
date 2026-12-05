@@ -613,6 +613,10 @@
         {
           "item": "plastic",
           "amount": 16
+        },
+        {
+          "item": "semiconductor",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -881,6 +885,438 @@
         }
       ],
       "handcraftHammers": 2
+    },
+    {
+      "id": "silica",
+      "name": "シリカ",
+      "building": "constructor",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "quartz",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "silica",
+          "amount": 5
+        }
+      ]
+    },
+    {
+      "id": "crystal_oscillator",
+      "name": "水晶振動子",
+      "building": "assembler",
+      "seconds": 20,
+      "inputs": [
+        {
+          "item": "silica",
+          "amount": 6
+        },
+        {
+          "item": "cable",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "crystal_oscillator",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "semiconductor",
+      "name": "半導体",
+      "building": "assembler",
+      "seconds": 12,
+      "inputs": [
+        {
+          "item": "crystal_oscillator",
+          "amount": 1
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "semiconductor",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "black_powder",
+      "name": "黒色火薬",
+      "building": "assembler",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "coal",
+          "amount": 1
+        },
+        {
+          "item": "sulfur",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "black_powder",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "bullet",
+      "name": "銃弾",
+      "building": "assembler",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 1
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "bullet",
+          "amount": 10
+        }
+      ]
+    },
+    {
+      "id": "shell",
+      "name": "散弾シェル",
+      "building": "assembler",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "shell",
+          "amount": 4
+        }
+      ]
+    },
+    {
+      "id": "craft_black_powder",
+      "name": "黒色火薬",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "coal",
+          "amount": 1
+        },
+        {
+          "item": "sulfur",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "black_powder",
+          "amount": 2
+        }
+      ],
+      "handcraftHammers": 4
+    },
+    {
+      "id": "craft_bullet",
+      "name": "銃弾",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 1
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "bullet",
+          "amount": 10
+        }
+      ],
+      "handcraftHammers": 4
+    },
+    {
+      "id": "craft_shell",
+      "name": "散弾シェル",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "shell",
+          "amount": 4
+        }
+      ],
+      "handcraftHammers": 4
+    },
+    {
+      "id": "craft_spear",
+      "name": "槍",
+      "building": "equipment_workshop",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_rod",
+          "amount": 6
+        },
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "spear",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 10
+    },
+    {
+      "id": "craft_shotgun",
+      "name": "散弾銃",
+      "building": "equipment_workshop",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 6
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 10
+        }
+      ],
+      "outputs": [
+        {
+          "item": "shotgun",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 16
+    },
+    {
+      "id": "bread",
+      "name": "パン",
+      "building": "cooker",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "wheat",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "bread",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "cooked_meat",
+      "name": "焼いた肉",
+      "building": "cooker",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "raw_meat",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cooked_meat",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "baked_potato",
+      "name": "焼きジャガイモ",
+      "building": "cooker",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "potato",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "baked_potato",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "egg_ration",
+      "name": "携帯食（卵）",
+      "building": "cooker",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "wheat",
+          "amount": 1
+        },
+        {
+          "item": "egg",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ration",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "fertilizer_seeds",
+      "name": "肥料（種）",
+      "building": "composter",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "seeds",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fertilizer",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "fertilizer_carrot",
+      "name": "肥料（人参）",
+      "building": "composter",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "carrot",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fertilizer",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "fertilizer_potato",
+      "name": "肥料（ジャガイモ）",
+      "building": "composter",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "potato",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fertilizer",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "fertilizer_wheat",
+      "name": "肥料（小麦）",
+      "building": "composter",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "wheat",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fertilizer",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "cloth",
+      "name": "布",
+      "building": "spinner",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "wool",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cloth",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "craft_bread",
+      "name": "パン",
+      "building": "workbench",
+      "seconds": 1,
+      "inputs": [
+        {
+          "item": "wheat",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "bread",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 3
     }
   ]
 }

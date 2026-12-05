@@ -226,7 +226,7 @@ export class VehicleSystem {
   freightTerminalNear(vehicle, reach = 2.2) {
     let best = null;
     for (const building of this.factory.buildings.values()) {
-      if (building.typeId !== 'freight_terminal') continue;
+      if (building.typeId !== 'freight_terminal' && building.typeId !== 'container_terminal') continue;
       const def = this.data.buildings.get(building.typeId);
       const center = footprintCenter(building.x, building.z, def.size, building.rotation);
       const size = rotatedSize(def.size, building.rotation);
@@ -539,7 +539,7 @@ export class VehicleSystem {
       vF -= Math.sign(vF) * Math.min(Math.abs(vF), spec.brake * dt);
     } else if (throttle > 0) {
       if (vF < 0) vF = Math.min(0, vF + spec.brake * throttle * dt);
-      else if (vF < maxSpeed) vF = Math.min(maxSpeed, vF + spec.accel * throttle * dt * (1 - (vF / maxSpeed) * 0.5));
+      else if (vF < maxSpeed) vF = Math.min(maxSpeed, vF + spec.accel * throttle * dt * (1 - (vF / maxSpeed) * (spec.torqueFalloff ?? 0.5))); // torqueFalloff: 速いほど加速が落ちる割合（大きいほど発進が力強く、伸びは穏やか）
     } else if (throttle < 0) {
       if (vF > 0) vF = Math.max(0, vF + spec.brake * throttle * dt);
       else if (vF > -spec.maxReverse) vF = Math.max(-spec.maxReverse, vF + spec.reverseAccel * throttle * dt);

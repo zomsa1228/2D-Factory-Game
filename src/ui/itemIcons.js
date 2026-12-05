@@ -10,7 +10,7 @@ import { buildItemModel, TOOL_MODEL_IDS, ICON_VIEWS } from '../render/itemModels
 
 const SIZE = 96;
 const CACHE_KEY = 'factory-proto-item-icons';
-const CACHE_VERSION = 'v5'; // モデルや撮り方を変えたら上げる
+const CACHE_VERSION = 'v6'; // モデルや撮り方を変えたら上げる
 
 const urls = new Map();
 const DEFAULT_VIEW = { alpha: -Math.PI / 2 - 0.6, beta: 0.95 };

@@ -445,27 +445,60 @@ body:has(.build-palette:not([hidden])) .touch-controls .fps-zone {
   pointer-events: none;
 }
 
-/* ---------- 調べる対象（↓）の切替ボタン（2026-12-03）。探索中は常に出す ---------- */
-.touch-controls .fps-btn--target { right: calc(124px + var(--safe-right)); bottom: calc(176px + var(--safe-bottom)); }
-body.is-touch .touch-controls .fps-btn--target { --d: 48px; }
+/* ---------- 調べる対象（↓）の十字キー（2026-12-05 ユーザー: 切替ボタンを置き換え）。探索中は常に出す ---------- */
+.touch-controls .fps-dpad { display: none; }
+body.is-touch .touch-controls .fps-dpad {
+  --arm: 34px;
+  position: absolute;
+  display: grid;
+  grid-template-columns: var(--arm) var(--arm) var(--arm);
+  grid-template-rows: var(--arm) var(--arm) var(--arm);
+  grid-template-areas: ". up ." "left hub right" ". down .";
+  right: calc(206px + var(--safe-right));
+  bottom: calc(84px + var(--safe-bottom));
+  pointer-events: auto;
+}
+.fps-dpad__btn {
+  display: grid;
+  place-content: center;
+  padding: 0;
+  color: var(--ink);
+  background: rgba(21, 27, 32, 0.62);
+  border: 1px solid rgba(227, 230, 232, 0.5);
+  touch-action: none;
+  transition: transform 90ms ease-out, background-color 90ms ease-out;
+}
+.fps-dpad__btn.is-pressed { transform: scale(0.92); background: rgba(240, 138, 44, 0.55); }
+.fps-dpad__btn--up { grid-area: up; border-radius: 6px 6px 0 0; }
+.fps-dpad__btn--down { grid-area: down; border-radius: 0 0 6px 6px; }
+.fps-dpad__btn--left { grid-area: left; border-radius: 6px 0 0 6px; }
+.fps-dpad__btn--right { grid-area: right; border-radius: 0 6px 6px 0; }
+.fps-dpad__hub {
+  grid-area: hub;
+  display: grid;
+  place-content: center;
+  font: 700 9px/1 var(--font-body);
+  color: var(--ink-dim);
+  background: rgba(21, 27, 32, 0.62);
+  border-top: 1px solid rgba(227, 230, 232, 0.2);
+  border-bottom: 1px solid rgba(227, 230, 232, 0.2);
+}
 @media (orientation: landscape) and (max-height: 520px) {
-  .touch-controls .fps-btn--target { right: calc(108px + var(--safe-right)); bottom: calc(146px + var(--safe-bottom)); }
-  body.is-touch .touch-controls .fps-btn--target { --d: 44px; }
+  body.is-touch .touch-controls .fps-dpad { --arm: 30px; right: calc(182px + var(--safe-right)); bottom: calc(70px + var(--safe-bottom)); }
 }
 @media (orientation: portrait) and (max-width: 600px) {
-  .touch-controls .fps-btn--target { right: calc(100px + var(--safe-right)); bottom: calc(232px + var(--safe-bottom)); }
-  body.is-touch .touch-controls .fps-btn--target { --d: 44px; }
+  body.is-touch .touch-controls .fps-dpad { --arm: 30px; right: calc(172px + var(--safe-right)); bottom: calc(196px + var(--safe-bottom)); }
 }
 
-/* ---------- リロードボタン（2026-12-03）。弾倉のある銃を持っている間だけ。切替ボタンの左 ---------- */
-.touch-controls .fps-btn--reload { right: calc(180px + var(--safe-right)); bottom: calc(176px + var(--safe-bottom)); }
+/* ---------- リロードボタン（2026-12-03）。弾倉のある銃を持っている間だけ。十字キーの上 ---------- */
+.touch-controls .fps-btn--reload { right: calc(214px + var(--safe-right)); bottom: calc(198px + var(--safe-bottom)); }
 body.is-touch .touch-controls .fps-btn--reload { --d: 48px; }
 @media (orientation: landscape) and (max-height: 520px) {
-  .touch-controls .fps-btn--reload { right: calc(160px + var(--safe-right)); bottom: calc(146px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--reload { right: calc(196px + var(--safe-right)); bottom: calc(168px + var(--safe-bottom)); }
   body.is-touch .touch-controls .fps-btn--reload { --d: 44px; }
 }
 @media (orientation: portrait) and (max-width: 600px) {
-  .touch-controls .fps-btn--reload { right: calc(152px + var(--safe-right)); bottom: calc(232px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--reload { right: calc(186px + var(--safe-right)); bottom: calc(298px + var(--safe-bottom)); }
   body.is-touch .touch-controls .fps-btn--reload { --d: 44px; }
 }
 

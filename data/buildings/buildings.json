@@ -130,7 +130,7 @@
       "model": "assembler",
       "size": {
         "width": 2,
-        "depth": 2,
+        "depth": 3,
         "height": 2
       },
       "placement": "ground",
@@ -144,14 +144,14 @@
           "kind": "item",
           "io": "in",
           "x": 0,
-          "z": 1,
+          "z": 2,
           "side": "back"
         },
         {
           "kind": "item",
           "io": "in",
           "x": 1,
-          "z": 1,
+          "z": 2,
           "side": "back"
         },
         {
@@ -172,7 +172,12 @@
           "amount": 20
         }
       ],
-      "description": "2種類の部品を組み合わせる。入口は後ろに2つ、出口は正面の左。"
+      "description": "2種類の部品を組み合わせる。入口は後ろに2つ、出口は正面の左。",
+      "modelSize": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      }
     },
     {
       "id": "manufacturer",
@@ -182,7 +187,7 @@
       "model": "manufacturer",
       "size": {
         "width": 4,
-        "depth": 4,
+        "depth": 5,
         "height": 2.6
       },
       "placement": "ground",
@@ -196,28 +201,28 @@
           "kind": "item",
           "io": "in",
           "x": 0,
-          "z": 3,
+          "z": 4,
           "side": "back"
         },
         {
           "kind": "item",
           "io": "in",
           "x": 1,
-          "z": 3,
+          "z": 4,
           "side": "back"
         },
         {
           "kind": "item",
           "io": "in",
           "x": 2,
-          "z": 3,
+          "z": 4,
           "side": "back"
         },
         {
           "kind": "item",
           "io": "in",
           "x": 3,
-          "z": 3,
+          "z": 4,
           "side": "back"
         },
         {
@@ -242,7 +247,12 @@
           "amount": 50
         }
       ],
-      "description": "最大4種類の部品から高度な製品を作る。入口は後ろに4つ、出口は正面。"
+      "description": "最大4種類の部品から高度な製品を作る。入口は後ろに4つ、出口は正面。",
+      "modelSize": {
+        "width": 4,
+        "depth": 4,
+        "height": 2.6
+      }
     },
     {
       "id": "belt_mk1",
@@ -699,8 +709,8 @@
       "category": "power",
       "model": "coal_generator",
       "size": {
-        "width": 1,
-        "depth": 1,
+        "width": 2,
+        "depth": 3,
         "height": 1.35
       },
       "placement": "ground",
@@ -726,15 +736,15 @@
           "kind": "item",
           "io": "in",
           "x": 0,
-          "z": 0,
+          "z": 2,
           "side": "back"
         },
         {
           "kind": "fluid",
           "io": "in",
-          "x": 0,
-          "z": 0,
-          "side": "left"
+          "x": 1,
+          "z": 2,
+          "side": "back"
         }
       ],
       "cost": [
@@ -747,7 +757,7 @@
           "amount": 20
         }
       ],
-      "description": "石炭・石油コークスと水を両方使って最大75MW。燃料は後ろのベルト、水は左の液体口にパイプでつなぐ（最大出力で毎分45m³）。水が無いと発電しない。",
+      "description": "石炭・石油コークスと水を両方使って最大75MW。後ろの辺の左がベルト（燃料）、右が液体口（水）。最大出力で水を毎分45m³使う。水が無いと発電しない。",
       "modelSize": {
         "width": 3,
         "depth": 4,
@@ -1022,9 +1032,9 @@
     },
     {
       "id": "foundation",
-      "name": "土台",
+      "name": "土台（ハーフ）",
       "kind": "foundation",
-      "category": "structure",
+      "category": "flat",
       "model": "foundation",
       "size": {
         "width": 1,
@@ -1039,15 +1049,15 @@
         }
       ],
       "unlockedAtStart": true,
-      "description": "建築の基本になる床（1×1ブロック）。2点を指定して長方形に敷く。上に設備を置ける。塗装すると道路になる。",
+      "description": "1×1の床（土台のハーフ）。端を埋めるのに使う。2点を指定して長方形に敷く。上に設備を置ける。",
       "tile": 1
     },
     {
       "id": "ramp_foundation_1",
-      "name": "斜面土台",
+      "name": "斜面土台（ハーフ）",
       "kind": "foundation",
       "ramp": true,
-      "category": "structure",
+      "category": "slope",
       "model": "foundation",
       "size": {
         "width": 1,
@@ -1070,7 +1080,7 @@
       "name": "角斜面土台（外角）",
       "kind": "foundation",
       "ramp": "outer",
-      "category": "structure",
+      "category": "slope",
       "model": "foundation",
       "size": {
         "width": 1,
@@ -1093,7 +1103,7 @@
       "name": "角斜面土台（内角）",
       "kind": "foundation",
       "ramp": "inner",
-      "category": "structure",
+      "category": "slope",
       "model": "foundation",
       "size": {
         "width": 1,
@@ -1116,7 +1126,7 @@
       "name": "緩い斜面土台",
       "kind": "foundation",
       "ramp": true,
-      "category": "structure",
+      "category": "slope",
       "model": "foundation",
       "size": {
         "width": 2,
@@ -1139,7 +1149,7 @@
       "name": "舗装",
       "kind": "paint",
       "pattern": "asphalt",
-      "category": "structure",
+      "category": "flat",
       "model": "paint",
       "size": {
         "width": 2,
@@ -1157,7 +1167,7 @@
       "name": "白線",
       "kind": "paint",
       "pattern": "line_white",
-      "category": "structure",
+      "category": "flat",
       "model": "paint",
       "size": {
         "width": 2,
@@ -1175,7 +1185,7 @@
       "name": "黄色線",
       "kind": "paint",
       "pattern": "line_yellow",
-      "category": "structure",
+      "category": "flat",
       "model": "paint",
       "size": {
         "width": 2,
@@ -1193,7 +1203,7 @@
       "name": "車線",
       "kind": "paint",
       "pattern": "lane",
-      "category": "structure",
+      "category": "flat",
       "model": "paint",
       "size": {
         "width": 2,
@@ -1211,7 +1221,7 @@
       "name": "停止線",
       "kind": "paint",
       "pattern": "stop",
-      "category": "structure",
+      "category": "flat",
       "model": "paint",
       "size": {
         "width": 2,
@@ -1229,7 +1239,7 @@
       "name": "矢印",
       "kind": "paint",
       "pattern": "arrow",
-      "category": "structure",
+      "category": "flat",
       "model": "paint",
       "size": {
         "width": 2,
@@ -1247,7 +1257,7 @@
       "name": "スタートライン",
       "kind": "paint",
       "pattern": "start",
-      "category": "structure",
+      "category": "flat",
       "model": "paint",
       "size": {
         "width": 2,
@@ -1265,7 +1275,7 @@
       "name": "ゴールライン",
       "kind": "paint",
       "pattern": "goal",
-      "category": "structure",
+      "category": "flat",
       "model": "paint",
       "size": {
         "width": 2,
@@ -1283,7 +1293,7 @@
       "name": "駐車スペース",
       "kind": "paint",
       "pattern": "parking",
-      "category": "structure",
+      "category": "flat",
       "model": "paint",
       "size": {
         "width": 2,
@@ -1301,7 +1311,7 @@
       "name": "塗装を消す",
       "kind": "paint",
       "pattern": null,
-      "category": "structure",
+      "category": "flat",
       "model": "paint",
       "size": {
         "width": 2,
@@ -1419,7 +1429,7 @@
     },
     {
       "id": "rail",
-      "name": "線路",
+      "name": "線路（旧・幅1）",
       "kind": "rail",
       "category": "transport",
       "model": "rail",
@@ -1439,11 +1449,13 @@
           "amount": 1
         }
       ],
-      "description": "2点を指定して敷く。上下左右の隣の線路と自動でつながる（分岐も可）。人やトラックは上を渡れる。電気は来ない（列車は燃料で走る。電気で走らせるには電化線路）。"
+      "description": "2点を指定して敷く。上下左右の隣の線路と自動でつながる（分岐も可）。人やトラックは上を渡れる。電気は来ない（列車は燃料で走る。電気で走らせるには電化線路）。",
+      "legacy": true,
+      "_legacyNote": "0.7.0（2026-12-05）で線路が幅2になったため建築メニューには出さない。古いセーブの幅1の線路・車両・駅はそのまま動く。"
     },
     {
       "id": "electric_rail",
-      "name": "電化線路",
+      "name": "電化線路（旧・幅1）",
       "kind": "rail",
       "category": "transport",
       "model": "rail",
@@ -1468,11 +1480,458 @@
           "amount": 1
         }
       ],
-      "description": "架線（電線）と架線柱の付いた線路。1マスの素材は 線路（鉄棒1・鉄板1）＋電線（ワイヤー1）＋電柱（鉄棒2・鉄板1）。ふつうの線路の上からも敷ける（置き換えた線路の素材は返る）。つながった電化線路が電化区間になり、電力網につないだ貨物ターミナル・旅客ターミナルから電気が届く。電化区間では列車は電気で走り、電化されていない線路では燃料で走る。"
+      "description": "架線（電線）と架線柱の付いた線路。1マスの素材は 線路（鉄棒1・鉄板1）＋電線（ワイヤー1）＋電柱（鉄棒2・鉄板1）。ふつうの線路の上からも敷ける（置き換えた線路の素材は返る）。つながった電化線路が電化区間になり、電力網につないだ貨物ターミナル・旅客ターミナルから電気が届く。電化区間では列車は電気で走り、電化されていない線路では燃料で走る。",
+      "legacy": true,
+      "_legacyNote": "0.7.0（2026-12-05）で線路が幅2になったため建築メニューには出さない。古いセーブの幅1の線路・車両・駅はそのまま動く。"
+    },
+    {
+      "id": "wide_rail",
+      "name": "線路",
+      "kind": "rail",
+      "gauge": 2,
+      "tile": 2,
+      "category": "transport",
+      "model": "wide_rail",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.3
+      },
+      "placement": "line",
+      "cost": [
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "description": "幅2マスの線路（2×2単位。2026-12-05）。線路と同じように敷き、上下左右の隣の線路と自動でつながる（分岐も可）。電気機関車は走れない（電化線路が要る）。人やトラックは上を渡れる。"
+    },
+    {
+      "id": "electric_wide_rail",
+      "name": "電化線路",
+      "kind": "rail",
+      "gauge": 2,
+      "tile": 2,
+      "category": "transport",
+      "model": "wide_rail",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2.6
+      },
+      "placement": "line",
+      "cost": [
+        {
+          "item": "iron_rod",
+          "amount": 6
+        },
+        {
+          "item": "iron_plate",
+          "amount": 4
+        },
+        {
+          "item": "wire",
+          "amount": 2
+        }
+      ],
+      "description": "架線の付いた幅2マスの線路。ふつうの線路をなぞると置き換わる（元の素材は返る）。つながった電化線路に、電力網につないだ駅から電気が届き、電気機関車が走れる。蒸気・ディーゼル機関車も走れる。"
+    },
+    {
+      "kind": "station",
+      "gauge": 2,
+      "category": "transport",
+      "size": {
+        "width": 4,
+        "depth": 8,
+        "height": 2.6
+      },
+      "placement": "ground",
+      "track": true,
+      "railPower": true,
+      "powerMW": 5,
+      "needsPower": true,
+      "fuelSlots": 2,
+      "fluidCapacity": 200,
+      "id": "passenger_station_w",
+      "name": "旅客駅",
+      "model": "passenger_station_w",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 40
+        },
+        {
+          "item": "iron_rod",
+          "amount": 30
+        },
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 5
+        }
+      ],
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 3,
+          "z": 7,
+          "side": "back",
+          "role": "fuel"
+        },
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 2,
+          "z": 7,
+          "side": "back",
+          "role": "fuel"
+        }
+      ],
+      "description": "幅2の線路が一体になった旅客駅（4×8。2026-12-05）。西側の2列が線路で、両端に線路をつなげる。電気が要る（電線で電力網へ）。止まった列車に燃料を入れる（黄色い燃料口: ベルトで石炭＝蒸気機関車、パイプで液体燃料＝ディーゼル機関車）。電力網につなぐと、駅の線路とつながる電化線路に電気が届く。停車中の旅客列車に E で乗り降りできる。"
+    },
+    {
+      "kind": "station",
+      "gauge": 2,
+      "category": "transport",
+      "size": {
+        "width": 4,
+        "depth": 8,
+        "height": 2.6
+      },
+      "placement": "ground",
+      "track": true,
+      "railPower": true,
+      "powerMW": 5,
+      "needsPower": true,
+      "fuelSlots": 2,
+      "fluidCapacity": 200,
+      "id": "freight_station",
+      "name": "貨物駅",
+      "model": "freight_station",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 50
+        },
+        {
+          "item": "iron_rod",
+          "amount": 40
+        },
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 5
+        }
+      ],
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 3,
+          "z": 7,
+          "side": "back",
+          "role": "fuel"
+        },
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 2,
+          "z": 7,
+          "side": "back",
+          "role": "fuel"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 3,
+          "z": 0,
+          "side": "front"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 2,
+          "z": 0,
+          "side": "front"
+        },
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 3,
+          "z": 3,
+          "side": "right"
+        },
+        {
+          "kind": "fluid",
+          "io": "out",
+          "x": 3,
+          "z": 5,
+          "side": "right"
+        }
+      ],
+      "description": "幅2の線路が一体になった貨物駅（4×8。2026-12-05）。ベルト・パイプで荷物を入れ出しする駅。「積む」ではベルトで届いた品物を止まったコンテナ車のコンテナへ、パイプで届いた液体をタンク車へ詰める。「降ろす」ではコンテナ車・タンク車の中身をベルト・パイプへ出す。コンテナそのものの積み下ろしはコンテナターミナルだけ。電気と燃料口は旅客駅と同じ。"
+    },
+    {
+      "kind": "station",
+      "gauge": 2,
+      "category": "transport",
+      "size": {
+        "width": 4,
+        "depth": 8,
+        "height": 2.6
+      },
+      "placement": "ground",
+      "track": true,
+      "railPower": true,
+      "powerMW": 5,
+      "needsPower": true,
+      "fuelSlots": 2,
+      "fluidCapacity": 200,
+      "id": "container_terminal",
+      "name": "コンテナターミナル",
+      "model": "container_terminal",
+      "containerSlots": 4,
+      "truckBay": true,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 70
+        },
+        {
+          "item": "iron_rod",
+          "amount": 50
+        },
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 7
+        }
+      ],
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 3,
+          "z": 7,
+          "side": "back",
+          "role": "fuel"
+        },
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 2,
+          "z": 7,
+          "side": "back",
+          "role": "fuel"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 3,
+          "z": 0,
+          "side": "front"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 2,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "description": "幅2の線路が一体になったコンテナの駅（4×8。2026-12-05）。止まったコンテナ車とコンテナごと受け渡しする（液体は扱わない）。東側にコンテナトラックが止まると、トラックともコンテナを受け渡しする。「積む」はベルトで届いた物をコンテナに詰めて渡し、「降ろす」は受け取ったコンテナの中身をベルトへ出す。電気と燃料口は旅客駅と同じ。"
+    },
+    {
+      "kind": "train",
+      "gauge": 2,
+      "category": "transport",
+      "size": {
+        "width": 2,
+        "depth": 4,
+        "height": 3
+      },
+      "placement": "rail_vehicle",
+      "tile": 2,
+      "lead": true,
+      "id": "loco_steam",
+      "name": "蒸気機関車",
+      "model": "loco_steam",
+      "power": "steam",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 40
+        },
+        {
+          "item": "iron_rod",
+          "amount": 30
+        }
+      ],
+      "description": "石炭で走る先頭車（遅く、引く力が弱い）。線路の上に置き、後ろにコンテナ車・タンク車（貨物列車）か客車（旅客列車）を1両ずつ建ててつなぐ。石炭は駅の燃料口（ベルト）か列車の画面から入れる。"
+    },
+    {
+      "kind": "train",
+      "gauge": 2,
+      "category": "transport",
+      "size": {
+        "width": 2,
+        "depth": 4,
+        "height": 3
+      },
+      "placement": "rail_vehicle",
+      "tile": 2,
+      "lead": true,
+      "id": "loco_diesel",
+      "name": "ディーゼル機関車",
+      "model": "loco_diesel",
+      "power": "diesel",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 60
+        },
+        {
+          "item": "iron_rod",
+          "amount": 40
+        },
+        {
+          "item": "motor",
+          "amount": 4
+        }
+      ],
+      "description": "液体燃料で走る先頭車（ふつうの速さと力）。燃料は駅の燃料口（パイプ）か、列車の画面で手持ちのパック燃料から入れる。"
+    },
+    {
+      "kind": "train",
+      "gauge": 2,
+      "category": "transport",
+      "size": {
+        "width": 2,
+        "depth": 4,
+        "height": 3
+      },
+      "placement": "rail_vehicle",
+      "tile": 2,
+      "lead": true,
+      "id": "loco_electric",
+      "name": "電気機関車",
+      "model": "loco_electric",
+      "power": "electric",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 60
+        },
+        {
+          "item": "iron_rod",
+          "amount": 40
+        },
+        {
+          "item": "motor",
+          "amount": 6
+        },
+        {
+          "item": "wire",
+          "amount": 40
+        }
+      ],
+      "description": "電気で走る先頭車（いちばん速く力が強い）。電化線路の上で、電力網につないだ駅から電気が届いているときだけ走れる。"
+    },
+    {
+      "kind": "train",
+      "gauge": 2,
+      "category": "transport",
+      "size": {
+        "width": 2,
+        "depth": 4,
+        "height": 2.6
+      },
+      "placement": "rail_wagon",
+      "tile": 2,
+      "id": "wagon_container",
+      "name": "コンテナ車",
+      "model": "wagon_container",
+      "wagonType": "container",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 20
+        },
+        {
+          "item": "iron_rod",
+          "amount": 10
+        }
+      ],
+      "description": "コンテナを2個載せる貨車（2026-12-05）。先頭車か最後尾の車両の後ろの線路をクリックして建てるとつながる。つなぐと貨物列車になる（客車とは混ぜられない）。"
+    },
+    {
+      "kind": "train",
+      "gauge": 2,
+      "category": "transport",
+      "size": {
+        "width": 2,
+        "depth": 4,
+        "height": 2.6
+      },
+      "placement": "rail_wagon",
+      "tile": 2,
+      "id": "wagon_tank",
+      "name": "タンク車",
+      "model": "wagon_tank",
+      "wagonType": "tank",
+      "fluidCapacity": 1600,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 20
+        },
+        {
+          "item": "iron_rod",
+          "amount": 10
+        },
+        {
+          "item": "steel_pipe",
+          "amount": 10
+        }
+      ],
+      "description": "液体を運ぶ貨車（1600 m³、1種類だけ）。貨物駅でパイプから詰め、降ろす。つなぐと貨物列車になる（客車とは混ぜられない）。"
+    },
+    {
+      "kind": "train",
+      "gauge": 2,
+      "category": "transport",
+      "size": {
+        "width": 2,
+        "depth": 4,
+        "height": 2.6
+      },
+      "placement": "rail_wagon",
+      "tile": 2,
+      "id": "wagon_coach",
+      "name": "客車",
+      "model": "wagon_coach",
+      "wagonType": "coach",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 20
+        },
+        {
+          "item": "iron_rod",
+          "amount": 10
+        },
+        {
+          "item": "screw",
+          "amount": 30
+        }
+      ],
+      "description": "人が乗る車両。つなぐと旅客列車になる（コンテナ車・タンク車とは混ぜられない）。停車中に E で乗り降りする。"
     },
     {
       "id": "train_station",
-      "name": "貨物駅（旧型）",
+      "name": "貨物駅（旧型）（旧・幅1）",
       "kind": "station",
       "category": "transport",
       "model": "train_station",
@@ -1494,11 +1953,13 @@
       ],
       "description": "（旧型。新しくは置けません。貨物ターミナル・旅客ターミナルに置きかえてください）線路の横に置く。隣の線路が停車位置になる。列車の時刻表・路線に登録して使う。駅を電線で電力網につなぐと、駅につながる線路全体に電気が届く（電気が無い線路では列車は走らない）。",
       "railPower": true,
-      "buildable": false
+      "buildable": false,
+      "legacy": true,
+      "_legacyNote": "0.7.0（2026-12-05）で線路が幅2になったため建築メニューには出さない。古いセーブの幅1の線路・車両・駅はそのまま動く。"
     },
     {
       "id": "freight_terminal",
-      "name": "貨物ターミナル",
+      "name": "貨物ターミナル（旧・幅1）",
       "kind": "station",
       "category": "transport",
       "model": "freight_terminal",
@@ -1547,11 +2008,13 @@
       ],
       "description": "線路が一体になった貨物駅（2026-12-03）。西側の1列が線路で、両端の紫の矢印のところに線路をつなげる（ベルトの出入口と同じ考え方）。列車はこの線路に入って止まり、貨車とコンテナごと受け渡しする。東側はコンテナトラックの停車場所で、止まると自動でコンテナを受け渡しする。「積む」はベルトで届いた物をコンテナに詰めて貨車・トラックへ、「降ろす」は貨車・トラックのコンテナを受け取ってベルトへ出す（ベルトの口は南北の端）。電線で電力網につなぐと、ターミナルの線路とつながる電化線路（電化区間）に電気が届く。燃料置き場に燃料を入れておくと、止まった列車に自動で給油する（黄色い燃料専用口からベルトでも入る）。",
       "truckBay": true,
-      "fuelSlots": 2
+      "fuelSlots": 2,
+      "legacy": true,
+      "_legacyNote": "0.7.0（2026-12-05）で線路が幅2になったため建築メニューには出さない。古いセーブの幅1の線路・車両・駅はそのまま動く。"
     },
     {
       "id": "passenger_terminal",
-      "name": "旅客ターミナル",
+      "name": "旅客ターミナル（旧・幅1）",
       "kind": "station",
       "category": "transport",
       "model": "passenger_terminal",
@@ -1584,11 +2047,13 @@
         }
       ],
       "description": "線路が一体になった旅客用の駅（2026-12-03）。西側の1列が線路で、両端の紫の矢印のところに線路をつなげる。列車はこの線路に入って止まり、停車中に E で乗り降りできる。燃料置き場に燃料を入れておくと、止まった旅客列車に自動で給油する（黄色い燃料専用口からベルトでも入る）。電線で電力網につなぐと、ターミナルの線路とつながる電化線路（電化区間）に電気が届く。",
-      "railPower": true
+      "railPower": true,
+      "legacy": true,
+      "_legacyNote": "0.7.0（2026-12-05）で線路が幅2になったため建築メニューには出さない。古いセーブの幅1の線路・車両・駅はそのまま動く。"
     },
     {
       "id": "passenger_station",
-      "name": "旅客駅（旧型）",
+      "name": "旅客駅（旧型）（旧・幅1）",
       "kind": "station",
       "category": "transport",
       "model": "passenger_station",
@@ -1620,11 +2085,13 @@
         }
       ],
       "description": "（旧型。新しくは置けません。貨物ターミナル・旅客ターミナルに置きかえてください）線路の横に置く旅客用のホーム。隣の線路が停車位置になる。燃料置き場に燃料を入れておくと、止まった旅客列車に自動で給油する（後ろの黄色い燃料専用口からベルトでも入る）。貨物駅と同じく路線に登録して使う。線路への送電はしない。",
-      "buildable": false
+      "buildable": false,
+      "legacy": true,
+      "_legacyNote": "0.7.0（2026-12-05）で線路が幅2になったため建築メニューには出さない。古いセーブの幅1の線路・車両・駅はそのまま動く。"
     },
     {
       "id": "cargo_platform",
-      "name": "貨物プラットフォーム（旧型）",
+      "name": "貨物プラットフォーム（旧型）（旧・幅1）",
       "kind": "cargo_platform",
       "category": "transport",
       "model": "cargo_platform",
@@ -1662,7 +2129,9 @@
           "side": "back"
         }
       ],
-      "buildable": false
+      "buildable": false,
+      "legacy": true,
+      "_legacyNote": "0.7.0（2026-12-05）で線路が幅2になったため建築メニューには出さない。古いセーブの幅1の線路・車両・駅はそのまま動く。"
     },
     {
       "id": "truck_route",
@@ -1737,7 +2206,7 @@
     },
     {
       "id": "locomotive",
-      "name": "列車（機関車）",
+      "name": "列車（機関車）（旧・幅1）",
       "kind": "train",
       "category": "transport",
       "model": "locomotive",
@@ -1757,11 +2226,13 @@
           "amount": 40
         }
       ],
-      "description": "線路の上に置く。機関車-貨車-貨車-機関車の編成（両端に運転台）。電化区間では電気、それ以外は燃料で走る。時刻表の駅を自動で回り、コンテナ単位で運ぶ。"
+      "description": "線路の上に置く。機関車-貨車-貨車-機関車の編成（両端に運転台）。電化区間では電気、それ以外は燃料で走る。時刻表の駅を自動で回り、コンテナ単位で運ぶ。",
+      "legacy": true,
+      "_legacyNote": "0.7.0（2026-12-05）で線路が幅2になったため建築メニューには出さない。古いセーブの幅1の線路・車両・駅はそのまま動く。"
     },
     {
       "id": "passenger_train",
-      "name": "旅客列車",
+      "name": "旅客列車（旧・幅1）",
       "kind": "train",
       "category": "transport",
       "model": "passenger_train",
@@ -1786,7 +2257,9 @@
           "amount": 60
         }
       ],
-      "description": "人が乗って移動する列車（気動車-客車-客車-気動車、両端に運転台）。貨物は積めない。電化区間では電気、それ以外は燃料で走る。時刻表の駅を自動で回る。駅に止まっている間に近づいて E で乗り、もう一度 E で降りる。"
+      "description": "人が乗って移動する列車（気動車-客車-客車-気動車、両端に運転台）。貨物は積めない。電化区間では電気、それ以外は燃料で走る。時刻表の駅を自動で回る。駅に止まっている間に近づいて E で乗り、もう一度 E で降りる。",
+      "legacy": true,
+      "_legacyNote": "0.7.0（2026-12-05）で線路が幅2になったため建築メニューには出さない。古いセーブの幅1の線路・車両・駅はそのまま動く。"
     },
     {
       "id": "pipe_mk1",
@@ -1897,7 +2370,7 @@
     },
     {
       "id": "fluid_tank",
-      "name": "液体タンク",
+      "name": "液体タンク Mk.2",
       "kind": "fluid_tank",
       "category": "fluid",
       "model": "fluid_tank",
@@ -2083,7 +2556,7 @@
       "model": "refinery",
       "size": {
         "width": 2,
-        "depth": 2,
+        "depth": 3,
         "height": 3
       },
       "placement": "ground",
@@ -2098,7 +2571,7 @@
           "kind": "fluid",
           "io": "in",
           "x": 0,
-          "z": 1,
+          "z": 2,
           "side": "back"
         },
         {
@@ -2126,12 +2599,7 @@
           "amount": 40
         }
       ],
-      "description": "原油から燃料・プラスチック・ゴム・廃重油・石油コークスを作る。液体の入口は後ろ。出口は正面の左がベルト（品物）、右が液体。プラスチックやゴムは廃重油も同時に出る。",
-      "modelSize": {
-        "width": 2,
-        "depth": 3,
-        "height": 3
-      }
+      "description": "原油から燃料・プラスチック・ゴム・廃重油・石油コークスを作る。液体の入口は後ろ。出口は正面の左がベルト（品物）、右が液体。プラスチックやゴムは廃重油も同時に出る。"
     },
     {
       "id": "filler",
@@ -2141,7 +2609,7 @@
       "model": "filler",
       "size": {
         "width": 2,
-        "depth": 2,
+        "depth": 3,
         "height": 2
       },
       "placement": "ground",
@@ -2156,14 +2624,14 @@
           "kind": "fluid",
           "io": "in",
           "x": 0,
-          "z": 1,
+          "z": 2,
           "side": "back"
         },
         {
           "kind": "item",
           "io": "in",
           "x": 1,
-          "z": 1,
+          "z": 2,
           "side": "back"
         },
         {
@@ -2191,7 +2659,12 @@
           "amount": 20
         }
       ],
-      "description": "液体を空き容器に詰めて品物にする（ベルト・車両で運べる）。パック燃料などを液体に戻す（取り出す）こともできる。後ろの左が液体、右がベルトの入口。正面の左がベルト（品物・空き容器）、右が液体の出口。"
+      "description": "液体を空き容器に詰めて品物にする（ベルト・車両で運べる）。パック燃料などを液体に戻す（取り出す）こともできる。後ろの左が液体、右がベルトの入口。正面の左がベルト（品物・空き容器）、右が液体の出口。",
+      "modelSize": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      }
     },
     {
       "id": "blender",
@@ -2201,7 +2674,7 @@
       "model": "blender",
       "size": {
         "width": 4,
-        "depth": 4,
+        "depth": 5,
         "height": 2.6
       },
       "placement": "ground",
@@ -2215,28 +2688,28 @@
           "kind": "fluid",
           "io": "in",
           "x": 0,
-          "z": 3,
+          "z": 4,
           "side": "back"
         },
         {
           "kind": "fluid",
           "io": "in",
           "x": 1,
-          "z": 3,
+          "z": 4,
           "side": "back"
         },
         {
           "kind": "item",
           "io": "in",
           "x": 2,
-          "z": 3,
+          "z": 4,
           "side": "back"
         },
         {
           "kind": "item",
           "io": "in",
           "x": 3,
-          "z": 3,
+          "z": 4,
           "side": "back"
         },
         {
@@ -2269,7 +2742,12 @@
         }
       ],
       "description": "液体2種類とベルトの品物2種類を混ぜる。後ろの左2つが液体、右2つがベルトの入口。正面の左が液体、右がベルトの出口。",
-      "fluidCapacity": 50
+      "fluidCapacity": 50,
+      "modelSize": {
+        "width": 4,
+        "depth": 4,
+        "height": 2.6
+      }
     },
     {
       "id": "fuel_generator",
@@ -2278,8 +2756,8 @@
       "category": "power",
       "model": "fuel_generator",
       "size": {
-        "width": 1,
-        "depth": 1,
+        "width": 3,
+        "depth": 3,
         "height": 1.5
       },
       "placement": "ground",
@@ -2303,8 +2781,8 @@
         {
           "kind": "fluid",
           "io": "in",
-          "x": 0,
-          "z": 0,
+          "x": 1,
+          "z": 2,
           "side": "back"
         }
       ],
@@ -2318,7 +2796,7 @@
           "amount": 40
         }
       ],
-      "description": "液体の燃料（精製機・混合機で作る）をパイプで受け取って燃やし、最大150MW。後ろの液体口にパイプをつなぐ。固形燃料よりずっと効率が良い。",
+      "description": "液体の燃料（精製機・混合機で作る）をパイプで受け取って燃やし、最大150MW。後ろの辺の真ん中の液体口にパイプをつなぐ。",
       "modelSize": {
         "width": 2,
         "depth": 3,
@@ -2333,7 +2811,7 @@
       "model": "equipment_workshop",
       "size": {
         "width": 2,
-        "depth": 2,
+        "depth": 3,
         "height": 2
       },
       "placement": "ground",
@@ -2347,7 +2825,12 @@
           "amount": 10
         }
       ],
-      "description": "装備（短剣・剣・オブジェクトスキャナー・鉄筋ガン・ライフル・起爆装置・チェーンソー）を手で作る台。電気は要らない。画面を開いている間だけ作業が進む。"
+      "description": "装備（短剣・剣・オブジェクトスキャナー・鉄筋ガン・ライフル・起爆装置・チェーンソー）を手で作る台。電気は要らない。画面を開いている間だけ作業が進む。",
+      "modelSize": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      }
     },
     {
       "id": "space_elevator",
@@ -2356,8 +2839,8 @@
       "category": "special",
       "model": "space_elevator",
       "size": {
-        "width": 4,
-        "depth": 4,
+        "width": 5,
+        "depth": 5,
         "height": 6
       },
       "placement": "ground",
@@ -2371,7 +2854,12 @@
           "amount": 60
         }
       ],
-      "description": "宇宙へ物資を送る塔。全フェーズを終えると解放されるやり込み要素。便ごとに納品物と数量がランダムで決まる納品をここで行う。ワールドに1つだけ。"
+      "description": "宇宙へ物資を送る塔。全フェーズを終えると解放されるやり込み要素。便ごとに納品物と数量がランダムで決まる納品をここで行う。ワールドに1つだけ。",
+      "modelSize": {
+        "width": 4,
+        "depth": 4,
+        "height": 6
+      }
     },
     {
       "id": "cloud_uploader",
@@ -2476,7 +2964,655 @@
         }
       ],
       "description": "武器の試し打ち用。体力がなくなると倒れ、5秒で起き上がる（仕様に敵がまだないため、戦闘の確認用に置ける標的）。"
+    },
+    {
+      "id": "fluid_tank_mk1",
+      "name": "液体タンク Mk.1",
+      "kind": "fluid_tank",
+      "category": "fluid",
+      "model": "fluid_tank",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.5
+      },
+      "placement": "ground",
+      "fluidCapacity": 400,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "both",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        },
+        {
+          "kind": "fluid",
+          "io": "both",
+          "x": 0,
+          "z": 0,
+          "side": "back"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 10
+        },
+        {
+          "item": "iron_rod",
+          "amount": 5
+        }
+      ],
+      "description": "液体を400m³まで貯める小さなタンク（1×1）。前後の液体口のどちらからでも出し入れする。",
+      "modelSize": {
+        "width": 2,
+        "depth": 2,
+        "height": 3
+      }
+    },
+    {
+      "id": "fluid_tank_mk3",
+      "name": "液体タンク Mk.3",
+      "kind": "fluid_tank",
+      "category": "fluid",
+      "model": "fluid_tank",
+      "size": {
+        "width": 3,
+        "depth": 3,
+        "height": 4
+      },
+      "placement": "ground",
+      "fluidCapacity": 9600,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "both",
+          "x": 1,
+          "z": 0,
+          "side": "front"
+        },
+        {
+          "kind": "fluid",
+          "io": "both",
+          "x": 1,
+          "z": 2,
+          "side": "back"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 120
+        },
+        {
+          "item": "iron_rod",
+          "amount": 60
+        },
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 10
+        }
+      ],
+      "description": "液体を9600m³まで貯める大きなタンク（3×3）。前後の辺の真ん中の液体口から出し入れする。",
+      "modelSize": {
+        "width": 2,
+        "depth": 2,
+        "height": 3
+      }
+    },
+    {
+      "id": "foundation_2x2",
+      "name": "土台",
+      "kind": "foundation",
+      "category": "flat",
+      "model": "foundation",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.2
+      },
+      "placement": "area",
+      "groupOf": "foundation",
+      "tile": 2,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 4
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "建築の基本になる床（2×2）。2マスごとの目にそろう。置くと土台（ハーフ）4枚になる。上に設備を置ける。"
+    },
+    {
+      "id": "farmland_2x2",
+      "name": "畑土台",
+      "kind": "foundation",
+      "category": "farm",
+      "model": "foundation",
+      "surface": "farm",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.2
+      },
+      "placement": "area",
+      "groupOf": "farmland",
+      "tile": 2,
+      "cost": [
+        {
+          "item": "limestone",
+          "amount": 4
+        }
+      ],
+      "description": "上が土の土台（2×2）。種・人参・ジャガイモを植えられる。置くと畑土台（ハーフ）4枚になる。"
+    },
+    {
+      "id": "farmland",
+      "name": "畑土台（ハーフ）",
+      "kind": "foundation",
+      "category": "farm",
+      "model": "foundation",
+      "surface": "farm",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 0.2
+      },
+      "placement": "area",
+      "tile": 1,
+      "cost": [
+        {
+          "item": "limestone",
+          "amount": 1
+        }
+      ],
+      "description": "上が土の土台（1×1）。種・人参・ジャガイモを植えられる。調べる（F）で植える・刈る。"
+    },
+    {
+      "id": "water_trough",
+      "name": "水槽土台",
+      "kind": "water_trough",
+      "category": "farm",
+      "model": "water_trough",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.3
+      },
+      "placement": "ground",
+      "fluidCapacity": 200,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 0,
+          "z": 1,
+          "side": "back"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 8
+        }
+      ],
+      "description": "パイプで水を入れると水を張る（2×2）。周り4マス以内の畑の作物が普通の速さで育つ（水が無いと2倍かかる）。水は減らない。"
+    },
+    {
+      "id": "water_trough_half",
+      "name": "水槽土台（ハーフ）",
+      "kind": "water_trough",
+      "category": "farm",
+      "model": "water_trough_half",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 0.3
+      },
+      "placement": "ground",
+      "fluidCapacity": 50,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 0,
+          "z": 0,
+          "side": "back"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "description": "1×1の水槽土台。パイプで水を入れると、周り4マス以内の畑が普通の速さで育つ。"
+    },
+    {
+      "id": "wall",
+      "name": "壁",
+      "kind": "wall",
+      "category": "wall",
+      "model": "wall",
+      "size": {
+        "width": 2,
+        "depth": 1,
+        "height": 2
+      },
+      "placement": "edge",
+      "span": 2,
+      "wallHeight": 2,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "グリッドの縁（マスの境目）に付く壁（幅2・高さ2段）。人・家畜・水・落とし物を止める。上に重ねて高くできる。"
+    },
+    {
+      "id": "wall_half",
+      "name": "壁（ハーフ）",
+      "kind": "wall",
+      "category": "wall",
+      "model": "wall_half",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 2
+      },
+      "placement": "edge",
+      "span": 1,
+      "wallHeight": 2,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 1
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "幅1の壁。グリッドの縁に付く。"
+    },
+    {
+      "id": "wall_low",
+      "name": "低い壁",
+      "kind": "wall",
+      "category": "wall",
+      "model": "wall_low",
+      "size": {
+        "width": 2,
+        "depth": 1,
+        "height": 0.5
+      },
+      "placement": "edge",
+      "span": 2,
+      "wallHeight": 0.5,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 1
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "グリッドの縁に付く低い壁（幅2）。水と落とし物を止め、水路の側壁になる。人は乗り越えられる。"
+    },
+    {
+      "id": "wall_low_half",
+      "name": "低い壁（ハーフ）",
+      "kind": "wall",
+      "category": "wall",
+      "model": "wall_low_half",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 0.5
+      },
+      "placement": "edge",
+      "span": 1,
+      "wallHeight": 0.5,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 1
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "幅1の低い壁。水と落とし物を止める。"
+    },
+    {
+      "id": "fence",
+      "name": "柵",
+      "kind": "fence",
+      "category": "farm",
+      "model": "fence",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.5
+      },
+      "placement": "line_free",
+      "cost": [
+        {
+          "item": "wood",
+          "amount": 2
+        }
+      ],
+      "description": "マスを1つ占める柵（高さ1.5）。隣の柵と自動でつながる。家畜・人は越えられず、水と落とし物も通さない。"
+    },
+    {
+      "id": "fence_gate",
+      "name": "柵の扉",
+      "kind": "fence",
+      "gate": true,
+      "category": "farm",
+      "model": "fence_gate",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.5
+      },
+      "placement": "ground",
+      "cost": [
+        {
+          "item": "wood",
+          "amount": 4
+        }
+      ],
+      "description": "柵の扉。調べる（F）・タップで開け閉めする。家畜は開いていても自分からは出ないが、押して出し入れできる。"
+    },
+    {
+      "id": "cooker",
+      "name": "調理機",
+      "kind": "processor",
+      "category": "production",
+      "model": "cooker",
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 1.6
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "defaultRecipe": "bread",
+      "powerMW": 4,
+      "defaultClockSpeed": 1.0,
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 1,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 10
+        },
+        {
+          "item": "wire",
+          "amount": 10
+        }
+      ],
+      "description": "小麦・生肉・ジャガイモ・卵から食べ物を作る。入口は後ろに2つ、出口は正面。"
+    },
+    {
+      "id": "composter",
+      "name": "堆肥機",
+      "kind": "processor",
+      "category": "production",
+      "model": "composter",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.6
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "defaultRecipe": "fertilizer_seeds",
+      "powerMW": 2,
+      "defaultClockSpeed": 1.0,
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 0,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 6
+        },
+        {
+          "item": "wood",
+          "amount": 10
+        }
+      ],
+      "description": "余った作物・種から肥料を作る。"
+    },
+    {
+      "id": "spinner",
+      "name": "紡績機",
+      "kind": "processor",
+      "category": "production",
+      "model": "spinner",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.6
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "defaultRecipe": "cloth",
+      "powerMW": 3,
+      "defaultClockSpeed": 1.0,
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 0,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 6
+        },
+        {
+          "item": "iron_rod",
+          "amount": 6
+        }
+      ],
+      "description": "毛から布を作る。"
+    },
+    {
+      "id": "transformer",
+      "name": "変圧器",
+      "kind": "transformer",
+      "category": "circuit",
+      "model": "transformer",
+      "size": {
+        "width": 1,
+        "depth": 2,
+        "height": 1.4
+      },
+      "placement": "ground",
+      "powerMW": 1,
+      "cost": [
+        {
+          "item": "copper_sheet",
+          "amount": 5
+        },
+        {
+          "item": "wire",
+          "amount": 10
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "description": "電柱から電線をつなぐと、電力網に電気がある間、正面の銅線に強さ15の信号を出す。調べる（F）で「常にオン／オフ／決めた秒数ごとに短くオン」を切り替える。"
+    },
+    {
+      "id": "signal_wire",
+      "name": "銅線",
+      "kind": "signal_wire",
+      "category": "circuit",
+      "model": "signal_wire",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 0.1
+      },
+      "placement": "line_free",
+      "costPer": 4,
+      "cost": [
+        {
+          "item": "wire",
+          "amount": 1
+        },
+        {
+          "item": "silica",
+          "amount": 1
+        }
+      ],
+      "description": "地面・土台の上に敷いて信号を運ぶ。1マス進むごとに強さが1減る。なぞって敷く（4マスでワイヤー1・シリカ1）。"
+    },
+    {
+      "id": "repeater",
+      "name": "中継器",
+      "kind": "repeater",
+      "category": "circuit",
+      "model": "repeater",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 0.2
+      },
+      "placement": "ground",
+      "cost": [
+        {
+          "item": "semiconductor",
+          "amount": 1
+        },
+        {
+          "item": "crystal_oscillator",
+          "amount": 1
+        }
+      ],
+      "description": "後ろから来た信号を強さ15に戻して正面へ出す（一方通行）。調べる（F）で遅れを1〜4ティック（0.1秒単位）に切り替える。"
+    },
+    {
+      "id": "collector",
+      "name": "回収口",
+      "kind": "collector",
+      "category": "circuit",
+      "model": "collector",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 0.2
+      },
+      "placement": "ground",
+      "floorLevel": true,
+      "ports": [
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 4
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "description": "床と同じ高さの口。上に来た落とし物を拾い、正面のベルトへ出す。上を人・水が通れる。信号が入っている間は止まる。"
+    },
+    {
+      "id": "dispenser",
+      "name": "投入機",
+      "kind": "dispenser",
+      "category": "circuit",
+      "model": "dispenser",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "ground",
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 0,
+          "side": "back"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 4
+        },
+        {
+          "item": "rotor",
+          "amount": 1
+        },
+        {
+          "item": "semiconductor",
+          "amount": 1
+        }
+      ],
+      "description": "信号がオンになるたびに中の品物を正面へ使う。水パックなら信号がオンの間だけ水を流し、種・人参・ジャガイモなら畑に植え、肥料なら作物を育て、餌なら家畜にやる。その他は地面に出す。後ろのベルトから補充できる。"
     }
   ],
-  "_sizeRule": "設備の大きさ（2026-11-27 ユーザー指定）: 入口の数（ベルト＋液体）と出口の数の多い方 N に合わせて N×N の最小限にする。入口は後ろの辺、出口は正面の辺に1マスずつ並ぶ（→□→）。入出力1つ=1×1、組立機・精製機・充填機=2×2、製造機・混合機（入口4つ）=4×4。採掘機・抽出機は2×2の鉱床をまたぐので鉱床の大きさのまま。保管庫は容量の違いを大きさで見せるため対象外。modelSize はモデルを作ったときの大きさで、描画はここから縮める。"
+  "_sizeRule": "設備の大きさ（2026-12-05 改定）: 単純な装置ほど小さい段にする。段は 1×1 → 1×2 → 2×3 → 3×3 → 3×4 → 4×5 → 5×5（→ 5×6 → 6×7 → 7×7）。入口は後ろの短い辺に同じ向きでそろえ、出口は正面の短い辺にそろえる（横の辺には置かない）。出入口が辺の長さより少ないときは真ん中寄せ。例外: 蓄電池 2×2、液体タンク Mk.1 1×1 / Mk.2 2×2 / Mk.3 3×3、倉庫・採掘機・抽出機・駅・乗り物。modelSize はモデルを作ったときの大きさで、描画はここから合わせる。"
 }

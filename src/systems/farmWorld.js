@@ -1,0 +1,596 @@
+/**
+ * farmWorld.js
+ * 農場・牧場と信号回路（2026-12-05）。ほかの設備と違い、マス単位の状態を持つ。
+ *
+ * - 作物: 畑土台（foundation の surface: 'farm'）のマスに植える。植えた後は「育った秒数」だけ持ち、1秒ごとに進める。
+ *   近く（4マス以内）に水の入った水槽土台か水の流れがないと、育つ速さが半分。
+ * - 落とし物の山: 1マス1種類、最大1スタック。10分で消える。上限 PC 2,000 マス / スマホ 500 マス（古い順に消す）。
+ * - 水の流れ: 水パック入りの投入機に信号が入っている間、正面へ平らな土台の上をまっすぐ最大8マス。
+ *   壁・柵・設備で止まる。流れの上の山は1秒に1マス流れ、育ちきった作物は刈られて山になる。
+ * - 信号回路: 0.1秒ごとに計算（1回路ティック）。変圧器（電力網に電気がある間 15）→ 銅線（1マスで -1）→ 中継器（15 に戻す・遅れ）。
+ *   投入機は信号がオンになった瞬間に1回動く。回収口は信号が入っている間止まる。工場の設備は信号に反応しない。
+ * - 家畜: animals.js（ここから毎Tick呼ぶ）。
+ * 計算は「変わった所だけ」: 水の流れはつながりが変わったとき・投入機が切り替わったときだけ引き直す。
+ */
+import { localToWorldCell } from './shapes.js';
+import { AnimalSystem } from './animals.js';
+
+const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const cellKey = (x, z) => `${x},${z}`;
+const parseKey = (key) => key.split(',').map(Number);
+
+/** 作物の定義（植える物 → 作物）。時間はすべて仮値 */
+export const CROPS = {
+  wheat: { seed: 'seeds', name: '小麦', drops: [['wheat', 1, 1], ['seeds', 0, 3]] },
+  carrot: { seed: 'carrot', name: '人参', drops: [['carrot', 2, 5]] },
+  potato: { seed: 'potato', name: 'ジャガイモ', drops: [['potato', 2, 5]] },
+};
+export const PLANTABLE = { seeds: 'wheat', carrot: 'carrot', potato: 'potato' };
+
+export class FarmWorld {
+  constructor(game) {
+    this.game = game;
+    this.config = {
+      growSeconds: 300,
+      waterRange: 4,
+      waterLength: 8,
+      pileLifeSeconds: 600,
+      pileCap: matchMediaCoarse() ? 500 : 2000,
+      circuitTickSeconds: 0.1,
+      ...(game.data.config.farm ?? {}),
+    };
+    /** "x,z" → { crop, growth } */
+    this.crops = new Map();
+    /** "x,z" → { item, count, y, born } */
+    this.piles = new Map();
+    /** 水の流れ "x,z" → { dir: [dx, dz], y, from } */
+    this.water = new Map();
+    this.waterDirty = true;
+    /** 銅線の強さ "x,z" → 0..15 */
+    this.wireStrength = new Map();
+    this.animals = new AnimalSystem(game, this);
+    this.tickCounter = 0;
+    this.secondTimer = 0;
+    this.version = 0; // 描画の作り直しの目印
+    this.pileVersion = 0;
+    this.wireVersion = 0;
+    game.events.on('building:placed', () => { this.waterDirty = true; this.version += 1; });
+    game.events.on('building:removed', ({ building }) => {
+      this.waterDirty = true;
+      this.version += 1;
+      // 畑土台を撤去したらそのマスの作物も消える
+      const def = game.data.buildings.get(building.typeId);
+      if (def?.surface === 'farm') this.crops.delete(cellKey(building.x, building.z));
+    });
+  }
+
+  get factory() {
+    return this.game.factory;
+  }
+
+  get data() {
+    return this.game.data;
+  }
+
+  get tps() {
+    return this.data.config.simulation.ticksPerSecond;
+  }
+
+  reset() {
+    this.crops.clear();
+    this.piles.clear();
+    this.water.clear();
+    this.wireStrength.clear();
+    this.animals.reset();
+    this.waterDirty = true;
+    this.version += 1;
+    this.pileVersion += 1;
+  }
+
+  /* ------------------------------------------------------------ */
+  /* マスの様子                                                     */
+  /* ------------------------------------------------------------ */
+  /** そのマスの平らな床（土台・畑土台）。斜面や地面だけなら null */
+  floorAt(x, z) {
+    const foundation = this.factory.foundationAtCell(x, z);
+    if (!foundation) return null;
+    const def = this.data.buildings.get(foundation.typeId);
+    if (def?.ramp) return null;
+    return { y: foundation.y ?? 0, surface: def?.surface ?? 'plain', building: foundation };
+  }
+
+  /** 床の上（高さ y）にある設備（土台を除く） */
+  objectAt(x, z, y) {
+    const id = this.factory.space.get(x, y, z);
+    return id ? this.factory.buildings.get(id) ?? null : null;
+  }
+
+  /** 水・落とし物が通れるマスか（床の上に物がない。回収口・銅線・中継器は床と同じ高さなので通れる） */
+  passable(x, z, y) {
+    const building = this.objectAt(x, z, y);
+    if (!building) return true;
+    const kind = this.data.buildings.get(building.typeId)?.kind;
+    return kind === 'collector' || kind === 'signal_wire' || kind === 'repeater';
+  }
+
+  /** 畑のマスに作物を植えられるか */
+  canPlant(x, z) {
+    const floor = this.floorAt(x, z);
+    return Boolean(floor && floor.surface === 'farm' && !this.crops.has(cellKey(x, z)) && !this.objectAt(x, z, floor.y));
+  }
+
+  plant(x, z, seedItem) {
+    const crop = PLANTABLE[seedItem];
+    if (!crop || !this.canPlant(x, z)) return false;
+    this.crops.set(cellKey(x, z), { crop, growth: 0 });
+    this.version += 1;
+    return true;
+  }
+
+  /** 作物の段階 0〜3（3 = 育ちきった） */
+  stageOf(entry) {
+    return Math.min(3, Math.floor((entry.growth / this.config.growSeconds) * 3 + 1e-6));
+  }
+
+  isMature(entry) {
+    return entry.growth >= this.config.growSeconds;
+  }
+
+  fertilize(x, z) {
+    const entry = this.crops.get(cellKey(x, z));
+    if (!entry || this.isMature(entry)) return false;
+    entry.growth = Math.min(this.config.growSeconds, entry.growth + this.config.growSeconds / 3);
+    this.version += 1;
+    return true;
+  }
+
+  /** 刈る: 育ちきっていれば収穫物、途中なら植えた物1つ。{item: count} を返す */
+  harvest(x, z) {
+    const key = cellKey(x, z);
+    const entry = this.crops.get(key);
+    if (!entry) return null;
+    this.crops.delete(key);
+    this.version += 1;
+    const def = CROPS[entry.crop];
+    if (!this.isMature(entry)) return { [def.seed]: 1 };
+    const out = {};
+    for (const [item, min, max] of def.drops) {
+      const count = min + Math.floor(Math.random() * (max - min + 1));
+      if (count > 0) out[item] = (out[item] ?? 0) + count;
+    }
+    return out;
+  }
+
+  /** 近くに水（水の入った水槽土台・水の流れ）があるか */
+  hydrated(x, z) {
+    const range = this.config.waterRange;
+    for (const building of this.troughs ?? []) {
+      if (!(building.fluidStore?.amount > 0)) continue;
+      const def = this.data.buildings.get(building.typeId);
+      const w = def.size.width;
+      const dx = Math.max(building.x - x, 0, x - (building.x + w - 1));
+      const dz = Math.max(building.z - z, 0, z - (building.z + w - 1));
+      if (Math.max(dx, dz) <= range) return true;
+    }
+    for (const key of this.water.keys()) {
+      const [wx, wz] = parseKey(key);
+      if (Math.max(Math.abs(wx - x), Math.abs(wz - z)) <= range) return true;
+    }
+    return false;
+  }
+
+  /* ------------------------------------------------------------ */
+  /* 落とし物の山                                                   */
+  /* ------------------------------------------------------------ */
+  /** 品物を地面に落とす。同じ品物の山に足し、あふれたら隣の空いたマスへ。落とせなかった数を返す */
+  dropItem(x, z, item, count, y = null) {
+    let left = count;
+    const stack = this.data.stackSize(item) || 64;
+    const baseY = y ?? this.factory.floorBelow(x + 0.5, z + 0.5, this.factory.groundTop(x, z) + 0.5);
+    const order = [[0, 0], ...DIRS4, [1, 1], [-1, 1], [1, -1], [-1, -1]];
+    for (const [dx, dz] of order) {
+      if (left <= 0) break;
+      const cx = x + dx;
+      const cz = z + dz;
+      const key = cellKey(cx, cz);
+      const pile = this.piles.get(key);
+      if (pile && pile.item !== item) continue;
+      if (!pile && (dx || dz) && !this.passable(cx, cz, Math.floor(baseY))) continue;
+      const room = stack - (pile?.count ?? 0);
+      if (room <= 0) continue;
+      const put = Math.min(room, left);
+      if (pile) pile.count += put;
+      else this.piles.set(key, { item, count: put, y: baseY, born: this.game.loop.tickCount });
+      left -= put;
+    }
+    this.trimPiles();
+    this.pileVersion += 1;
+    return left;
+  }
+
+  /** 上限を超えたら古い山から消す */
+  trimPiles() {
+    if (this.piles.size <= this.config.pileCap) return;
+    const sorted = [...this.piles.entries()].sort((a, b) => a[1].born - b[1].born);
+    for (const [key] of sorted.slice(0, this.piles.size - this.config.pileCap)) this.piles.delete(key);
+  }
+
+  /** プレイヤーの近くの山を拾う */
+  pickupNear(position) {
+    const px = Math.floor(position.x);
+    const pz = Math.floor(position.z);
+    let picked = 0;
+    for (let x = px - 1; x <= px + 1; x += 1) {
+      for (let z = pz - 1; z <= pz + 1; z += 1) {
+        const key = cellKey(x, z);
+        const pile = this.piles.get(key);
+        if (!pile) continue;
+        if (Math.hypot(x + 0.5 - position.x, z + 0.5 - position.z) > 1.1) continue;
+        if (Math.abs((pile.y ?? 0) - position.y) > 1.2) continue;
+        const added = this.game.inventory.add(pile.item, pile.count);
+        if (added <= 0) continue;
+        picked += added;
+        pile.count -= added;
+        if (pile.count <= 0) this.piles.delete(key);
+        this.game.events.emit('farm:pickup', { item: pile.item, amount: added });
+      }
+    }
+    if (picked) this.pileVersion += 1;
+    return picked;
+  }
+
+  /* ------------------------------------------------------------ */
+  /* 水の流れ                                                       */
+  /* ------------------------------------------------------------ */
+  rebuildWater() {
+    this.waterDirty = false;
+    this.water.clear();
+    const walls = this.factory.walls;
+    for (const building of this.dispensers ?? []) {
+      if (!building.flowing) continue;
+      const def = this.data.buildings.get(building.typeId);
+      const front = localToWorldCell(def, building, 0, -1);
+      const dir = [front.x - building.x, front.z - building.z];
+      const startFloor = this.floorAt(front.x, front.z);
+      if (!startFloor) continue;
+      const y = startFloor.y;
+      let x = building.x;
+      let z = building.z;
+      for (let step = 0; step < this.config.waterLength; step += 1) {
+        const nx = x + dir[0];
+        const nz = z + dir[1];
+        const floor = this.floorAt(nx, nz);
+        if (!floor || Math.abs(floor.y - y) > 0.01) break;
+        if (walls.blocksFlow(x, z, nx, nz, y)) break;
+        if (!this.passable(nx, nz, y)) break;
+        this.water.set(cellKey(nx, nz), { dir, y, from: building.id, last: step === this.config.waterLength - 1 });
+        x = nx;
+        z = nz;
+      }
+    }
+    this.version += 1;
+  }
+
+  /** 1秒ごと: 流れの上の山を流す。育ちきった作物は刈って山にする */
+  flowStep() {
+    if (!this.water.size) return;
+    let moved = false;
+    for (const [key, flow] of this.water) {
+      const [x, z] = parseKey(key);
+      const crop = this.crops.get(key);
+      if (crop && this.isMature(crop)) {
+        const out = this.harvest(x, z);
+        for (const [item, count] of Object.entries(out ?? {})) this.dropItem(x, z, item, count, flow.y);
+        moved = true;
+      }
+    }
+    // 下流から順に動かす（同じ1秒で何マスも進まないように、動かした山は印を付ける）
+    const movedKeys = new Set();
+    const entries = [...this.water.entries()];
+    for (const [key, flow] of entries) {
+      if (movedKeys.has(key)) continue;
+      const pile = this.piles.get(key);
+      if (!pile) continue;
+      const [x, z] = parseKey(key);
+      const nx = x + flow.dir[0];
+      const nz = z + flow.dir[1];
+      const nextKey = cellKey(nx, nz);
+      // 流れの先が水の流れか、流れの終わりの次のマスの回収口なら進む
+      const next = this.water.get(nextKey);
+      const collector = this.collectorAt(nx, nz);
+      if (!next && !collector) continue;
+      if (this.factory.walls.blocksFlow(x, z, nx, nz, flow.y)) continue;
+      const target = this.piles.get(nextKey);
+      if (target && target.item !== pile.item) continue;
+      const stack = this.data.stackSize(pile.item) || 64;
+      const put = Math.min(pile.count, stack - (target?.count ?? 0));
+      if (put <= 0) continue;
+      if (target) target.count += put;
+      else this.piles.set(nextKey, { item: pile.item, count: put, y: pile.y, born: this.game.loop.tickCount });
+      pile.count -= put;
+      if (pile.count <= 0) this.piles.delete(key);
+      movedKeys.add(nextKey);
+      moved = true;
+    }
+    if (moved) this.pileVersion += 1;
+  }
+
+  collectorAt(x, z) {
+    const floor = this.floorAt(x, z);
+    const building = this.objectAt(x, z, floor?.y ?? this.factory.groundTop(x, z));
+    return building && this.data.buildings.get(building.typeId)?.kind === 'collector' ? building : null;
+  }
+
+  /* ------------------------------------------------------------ */
+  /* 信号回路                                                       */
+  /* ------------------------------------------------------------ */
+  /** 信号の部品をマスに登録し直す（置いた・撤去したときだけ） */
+  indexParts() {
+    this.partsVersion = this.version;
+    const wires = new Map();
+    const transformers = [];
+    const repeaters = [];
+    const dispensers = [];
+    const collectors = [];
+    const troughs = [];
+    for (const building of this.factory.buildings.values()) {
+      const def = this.data.buildings.get(building.typeId);
+      switch (def?.kind) {
+        case 'signal_wire': wires.set(cellKey(building.x, building.z), building); break;
+        case 'transformer': transformers.push(building); break;
+        case 'repeater': repeaters.push(building); break;
+        case 'dispenser': dispensers.push(building); break;
+        case 'collector': collectors.push(building); break;
+        case 'water_trough': troughs.push(building); break;
+        default: break;
+      }
+    }
+    this.wires = wires;
+    this.transformers = transformers;
+    this.repeaters = repeaters;
+    this.dispensers = dispensers;
+    this.collectors = collectors;
+    this.troughs = troughs;
+  }
+
+  frontCell(building) {
+    const def = this.data.buildings.get(building.typeId);
+    return localToWorldCell(def, building, 0, -1);
+  }
+
+  backCell(building) {
+    const def = this.data.buildings.get(building.typeId);
+    return localToWorldCell(def, building, 0, def.size.depth);
+  }
+
+  /** 変圧器の出力（モード: on / off / pulse） */
+  transformerOutput(building) {
+    building.wantsPower = true;
+    if (!building.powered) return 0;
+    const mode = building.mode ?? 'on';
+    if (mode === 'off') return 0;
+    if (mode === 'pulse') {
+      const period = Math.max(1, building.pulseSeconds ?? 60);
+      const t = (this.game.loop.tickCount / this.tps) % period;
+      return t < 0.5 ? 15 : 0;
+    }
+    return 15;
+  }
+
+  circuitStep() {
+    if (this.partsVersion !== this.version) this.indexParts();
+    const wires = this.wires;
+    const strength = new Map();
+    const queue = [];
+    const inject = (x, z, value) => {
+      const key = cellKey(x, z);
+      if (!wires.has(key) || (strength.get(key) ?? 0) >= value) return;
+      strength.set(key, value);
+      queue.push([x, z, value]);
+    };
+    /** 部品から直接信号が入るマス "x,z" → true */
+    const direct = new Set();
+    for (const building of this.transformers) {
+      const out = this.transformerOutput(building);
+      building.signal = out;
+      if (out <= 0) continue;
+      const front = this.frontCell(building);
+      inject(front.x, front.z, out);
+      direct.add(cellKey(front.x, front.z));
+    }
+    for (const building of this.repeaters) {
+      if (building.output) {
+        const front = this.frontCell(building);
+        inject(front.x, front.z, 15);
+        direct.add(cellKey(front.x, front.z));
+      }
+    }
+    while (queue.length) {
+      const [x, z, value] = queue.shift();
+      if (value <= 1) continue;
+      for (const [dx, dz] of DIRS4) inject(x + dx, z + dz, value - 1);
+    }
+    const changed = strength.size !== this.wireStrength.size || [...strength].some(([key, value]) => this.wireStrength.get(key) !== value);
+    this.wireStrength = strength;
+    if (changed) this.wireVersion += 1;
+    for (const building of wires.values()) building.signal = strength.get(cellKey(building.x, building.z)) ?? 0;
+
+    /** マスに信号が入っているか: 隣の銅線が1以上か、部品から直接 */
+    const poweredCell = (x, z) => {
+      if (direct.has(cellKey(x, z))) return true;
+      return DIRS4.some(([dx, dz]) => (strength.get(cellKey(x + dx, z + dz)) ?? 0) > 0);
+    };
+    // 中継器: 後ろのマスに信号があれば、遅れの後に正面へ 15
+    for (const building of this.repeaters) {
+      const back = this.backCell(building);
+      const input = (strength.get(cellKey(back.x, back.z)) ?? 0) > 0 || direct.has(cellKey(back.x, back.z));
+      const delay = building.delay ?? 1;
+      building.history = building.history ?? [];
+      building.history.push(input);
+      while (building.history.length > delay) building.history.shift();
+      const output = building.history.length >= delay ? building.history[0] : false;
+      if (output !== Boolean(building.output)) {
+        building.output = output;
+        this.wireVersion += 1;
+      }
+      building.signal = building.output ? 15 : 0;
+    }
+    for (const building of this.dispensers) {
+      const on = poweredCell(building.x, building.z);
+      building.signal = on ? 15 : 0;
+      if (on && !building.wasOn) this.fireDispenser(building);
+      if (!on && building.flowing) {
+        building.flowing = false;
+        this.waterDirty = true;
+      }
+      building.wasOn = on;
+    }
+    for (const building of this.collectors) building.signal = poweredCell(building.x, building.z) ? 15 : 0;
+  }
+
+  /** 投入機: 信号がオンになった瞬間に中の品物を正面に使う */
+  fireDispenser(building) {
+    const held = building.held;
+    if (!held?.amount) return;
+    const front = this.frontCell(building);
+    const use = () => {
+      held.amount -= 1;
+      if (held.amount <= 0) building.held = null;
+    };
+    const item = held.item;
+    if (item === 'packaged_water') {
+      building.flowing = true;
+      this.waterDirty = true;
+      use();
+      this.game.events.emit('farm:water', { building });
+      return;
+    }
+    if (item === 'fertilizer') {
+      if (this.fertilize(front.x, front.z)) use();
+      return;
+    }
+    if (PLANTABLE[item] && this.plant(front.x, front.z, item)) {
+      use();
+      return;
+    }
+    const animal = this.animals.animalInCell(front.x, front.z);
+    if (animal && this.animals.feed(animal, item)) {
+      use();
+      return;
+    }
+    // その他の品物（植えられない・食べない）は正面に落とす
+    if (this.dropItem(front.x, front.z, item, 1) === 0) use();
+  }
+
+  /** ベルトから投入機へ入れられるか */
+  dispenserCanAccept(building, item) {
+    const stack = this.data.stackSize(item) || 64;
+    if (!building.held) return true;
+    return building.held.item === item && building.held.amount < stack;
+  }
+
+  dispenserInsert(building, item, amount = 1) {
+    if (!building.held) building.held = { item, amount: 0 };
+    building.held.amount += amount;
+  }
+
+  /** 回収口: 上の山を拾って出口の置き場（output）へ。信号が入っている間は止まる */
+  collectStep() {
+    for (const building of this.collectors ?? []) {
+      if (building.signal > 0) continue;
+      const key = cellKey(building.x, building.z);
+      const pile = this.piles.get(key);
+      if (!pile) continue;
+      const out = building.output;
+      if (out && out.item !== pile.item) continue;
+      const stack = this.data.stackSize(pile.item) || 64;
+      const take = Math.min(pile.count, stack - (out?.amount ?? 0));
+      if (take <= 0) continue;
+      building.output = { item: pile.item, amount: (out?.amount ?? 0) + take };
+      pile.count -= take;
+      if (pile.count <= 0) this.piles.delete(key);
+      this.pileVersion += 1;
+    }
+  }
+
+  /* ------------------------------------------------------------ */
+  /* 毎Tick                                                         */
+  /* ------------------------------------------------------------ */
+  tick() {
+    if (this.partsVersion !== this.version) this.indexParts();
+    this.tickCounter += 1;
+    const circuitEvery = Math.max(1, Math.round(this.config.circuitTickSeconds * this.tps));
+    if (this.tickCounter % circuitEvery === 0) {
+      this.circuitStep();
+      this.collectStep();
+    }
+    if (this.waterDirty) this.rebuildWater();
+    this.animals.tick(1 / this.tps);
+    if (this.tickCounter % this.tps !== 0) return;
+    // 1秒ごと
+    this.growStep(1);
+    this.flowStep();
+    const now = this.game.loop.tickCount;
+    const life = this.config.pileLifeSeconds * this.tps;
+    let expired = false;
+    for (const [key, pile] of this.piles) {
+      if (now - pile.born > life) {
+        this.piles.delete(key);
+        expired = true;
+      }
+    }
+    if (expired) this.pileVersion += 1;
+    if (!this.game.driving && !this.game.riding) this.pickupNear(this.game.player.position);
+  }
+
+  growStep(seconds) {
+    if (!this.crops.size) return;
+    let changed = false;
+    for (const [key, entry] of this.crops) {
+      if (this.isMature(entry)) continue;
+      // 水の判定は10秒ごとに覚え直す
+      if (entry.wetCheck === undefined || this.tickCounter - entry.wetCheck > this.tps * 10) {
+        const [x, z] = parseKey(key);
+        entry.wet = this.hydrated(x, z);
+        entry.wetCheck = this.tickCounter;
+      }
+      const before = this.stageOf(entry);
+      entry.growth = Math.min(this.config.growSeconds, entry.growth + seconds * (entry.wet ? 1 : 0.5));
+      if (this.stageOf(entry) !== before || this.isMature(entry)) changed = true;
+    }
+    if (changed) this.version += 1;
+  }
+
+  /* ------------------------------------------------------------ */
+  /* セーブ                                                         */
+  /* ------------------------------------------------------------ */
+  toJSON() {
+    return {
+      crops: [...this.crops].map(([key, entry]) => [key, entry.crop, Math.round(entry.growth)]),
+      piles: [...this.piles].map(([key, pile]) => [key, pile.item, pile.count, pile.y, pile.born]),
+      animals: this.animals.toJSON(),
+    };
+  }
+
+  loadFrom(saved) {
+    this.reset();
+    if (!saved) {
+      // 農場の仕組みより前のセーブ: 近くに家畜の群れを置く
+      this.animals.spawnInitialHerds(this.game.player.position);
+      return;
+    }
+    for (const [key, crop, growth] of saved.crops ?? []) if (CROPS[crop]) this.crops.set(key, { crop, growth });
+    for (const [key, item, count, y, born] of saved.piles ?? []) if (this.data.items.has(item)) this.piles.set(key, { item, count, y, born: born ?? 0 });
+    this.animals.loadFrom(saved.animals ?? []);
+    this.version += 1;
+    this.pileVersion += 1;
+  }
+}
+
+function matchMediaCoarse() {
+  try {
+    return globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
+  } catch {
+    return false;
+  }
+}

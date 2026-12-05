@@ -40,6 +40,14 @@ export class Combat {
       if (def?.kind !== 'target' || this.down.has(building.id)) continue;
       list.push({ id: building.id, building, center: { x: building.x + 0.5, y: (building.y ?? 0) + 1.36, z: building.z + 0.5 }, radius: 0.48 });
     }
+    // 家畜（2026-12-05）。自分で狙って当てる（ロックオンはしない）
+    const animals = this.farm?.animals;
+    if (animals) {
+      for (const animal of animals.list.values()) {
+        const size = animals.sizeOf?.(animal) ?? 1;
+        list.push({ id: `a:${animal.id}`, animal, center: { x: animal.x, y: (animal.y ?? 0) + 0.6 * size, z: animal.z }, radius: 0.45 * size + 0.1 });
+      }
+    }
     return list;
   }
 
@@ -48,6 +56,11 @@ export class Combat {
   }
 
   damage(target, amount, tick) {
+    if (target.animal) {
+      const killed = this.farm.animals.damage(target.animal, amount, this.player.position);
+      this.events.emit('combat:hit', { target, amount, killed });
+      return killed;
+    }
     const building = target.building;
     if (building.hp === undefined) building.hp = this.maxHp(building);
     building.hp = Math.max(0, building.hp - amount);
@@ -58,10 +71,10 @@ export class Combat {
     return killed;
   }
 
-  /** 近接攻撃: 届く距離・振りの角度の中で一番近い相手に当てる */
+  /** 近接攻撃（剣・短剣）: 範囲攻撃。届く距離・振りの角度の中の相手すべてに当てる（2026-12-05 ユーザー「剣は範囲」） */
   melee(origin, angle, equip, tick) {
     const half = ((equip.arcDegrees ?? 90) * Math.PI) / 360;
-    let best = null;
+    const hits = [];
     for (const target of this.targets()) {
       const dx = target.center.x - origin.x;
       const dz = target.center.z - origin.z;
@@ -69,7 +82,26 @@ export class Combat {
       if (distance > equip.range) continue;
       const diff = Math.abs(normalizeAngle(Math.atan2(dx, dz) - angle));
       if (diff > half && distance > 0.3) continue;
-      if (!best || distance < best.distance) best = { target, distance };
+      hits.push(target);
+    }
+    this.setCooldown(tick, equip);
+    for (const target of hits) this.damage(target, equip.damage, tick);
+    return hits[0] ?? null;
+  }
+
+  /** 槍: 向いた方向へ一直線に突き、最初に当たった1体だけ（2026-12-05 ユーザー「槍は単体」） */
+  thrust(origin, angle, equip, tick) {
+    const dirX = Math.sin(angle);
+    const dirZ = Math.cos(angle);
+    let best = null;
+    for (const target of this.targets()) {
+      const dx = target.center.x - origin.x;
+      const dz = target.center.z - origin.z;
+      const along = dx * dirX + dz * dirZ;
+      if (along < -target.radius || along > equip.range + target.radius) continue;
+      const side = Math.abs(dx * dirZ - dz * dirX);
+      if (side > (equip.width ?? 0.4) + target.radius) continue;
+      if (!best || along < best.along) best = { target, along };
     }
     this.setCooldown(tick, equip);
     if (best) this.damage(best.target, equip.damage, tick);

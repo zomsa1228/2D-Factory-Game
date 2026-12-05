@@ -64,7 +64,13 @@ export class TouchControls {
       this.useButton.setPointerCapture(event.pointerId);
       this.usePointer = event.pointerId;
       this.useButton.classList.add('is-pressed');
+      this.useFrom = { x: event.clientX, y: event.clientY };
       game.useButtonDown();
+    });
+    // 単発銃: 押したまま指をずらすと仮想スティックのように撃つ向きが決まる（2026-12-05 ユーザー）
+    this.useButton.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== this.usePointer || !this.useFrom || !game.aimHold) return;
+      game.setAimHoldScreenDir((event.clientX - this.useFrom.x) / 40, (event.clientY - this.useFrom.y) / 40);
     });
     const releaseUse = (event) => {
       if (event?.pointerId !== undefined && this.usePointer !== undefined && event.pointerId !== this.usePointer) return;
@@ -89,28 +95,28 @@ export class TouchControls {
     this.slideButton = press(fpsButton('slide', 'arrow-down-to-line', 'スライド', 'fps-btn--slide'), 'slide');
     this.dashButton = press(fpsButton('dash', 'chevrons-up', 'ダッシュ', 'fps-btn--dash touch-btn--toggle'), 'dash');
 
-    // 調べる対象（↓）の切り替え（2026-12-03 ユーザー指示）。タップで次、左右にスワイプすると画面の左右の隣へ。
-    // 探索中は常に出す（2026-12-03 ユーザー指示）。最初に押すと一番近い対象を選ぶ
-    this.targetButton = fpsButton('target', 'scan-search', '切替', 'fps-btn--target');
-    let swipeFrom = null;
-    this.targetButton.addEventListener('pointerdown', (event) => {
-      if (this.editing) return;
-      event.preventDefault();
-      this.targetButton.setPointerCapture(event.pointerId);
-      swipeFrom = { x: event.clientX, id: event.pointerId };
-      this.targetButton.classList.add('is-pressed');
-    });
-    const releaseTarget = (event, cancelled = false) => {
-      if (!swipeFrom || event.pointerId !== swipeFrom.id) return;
-      const dx = event.clientX - swipeFrom.x;
-      swipeFrom = null;
-      this.targetButton.classList.remove('is-pressed');
-      if (cancelled) return;
-      this.input.pressTouchAction(Math.abs(dx) < 24 ? 'targetSwitch' : dx > 0 ? 'targetRight' : 'targetLeft');
+    // 調べる対象（↓）の切り替え: 十字キー（2026-12-05 ユーザー: 切替ボタン・スワイプを置き換え）。
+    // ← → = 画面の左右の隣へ、↑ = 一番近いものを選ぶ、↓ = 選ぶのをやめる。探索中は常に出す
+    const arm = (dir, iconName, action, label) => {
+      const button = el('button', { class: `fps-dpad__btn fps-dpad__btn--${dir}`, type: 'button', 'aria-label': label }, [icon(iconName, { size: 18 })]);
+      button.addEventListener('pointerdown', (event) => {
+        if (this.editing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.input.pressTouchAction(action);
+        this.flash(button);
+      });
+      return button;
     };
-    this.targetButton.addEventListener('pointerup', (event) => releaseTarget(event));
-    this.targetButton.addEventListener('pointercancel', (event) => releaseTarget(event, true));
-    this.targetButton.addEventListener('lostpointercapture', (event) => releaseTarget(event, true));
+    this.targetPad = el('div', { class: 'fps-dpad fps-ctl', 'aria-label': '調べる対象の切り替え' }, [
+      arm('up', 'chevron-up', 'targetNearest', '一番近い対象'),
+      arm('left', 'chevron-left', 'targetLeft', '左の対象'),
+      arm('right', 'chevron-right', 'targetRight', '右の対象'),
+      arm('down', 'chevron-down', 'targetClear', '選ぶのをやめる'),
+      el('span', { class: 'fps-dpad__hub', text: '対象' }),
+    ]);
+    this.register('target', this.targetPad, '調べる対象の十字キー');
+    this.targetButton = this.targetPad;
 
     // リロード（弾倉のある銃を持っている間だけ出す。2026-12-03）
     this.reloadButton = fpsButton('reload', 'rotate-ccw', 'リロード', 'fps-btn--reload');

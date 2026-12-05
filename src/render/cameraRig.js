@@ -50,11 +50,62 @@ export class CameraRig {
 
     this.followTarget = new Vector3(0, 0, 0);
 
+    // 地形よけ（2026-12-04 ユーザー指摘「カメラが地形の裏に回る」）。
+    // heightAt(x, z) は地面の表面の高さ（main.js が factory.surfaceHeight を渡す）。
+    // 見ている点からカメラまでの間に地形があると、見下ろし角を自動で上げて山・崖の上から見る。
+    // 上げた分は avoidPitch（度）で、プレイヤーの決めた pitchDegrees は変えない（離れれば元の角度に戻る）
+    this.heightAt = null;
+    this.avoidPitch = 0;
+  }
+
+  /** 実際に使う見下ろし角（度）。地形よけで上げた分を含む */
+  effectivePitch() {
+    return Math.max(this.pitchDegrees, this.avoidPitch ?? 0);
+  }
+
+  /**
+   * 地形に隠れない最小の見下ろし角（度）を求める。
+   * 見ている点から後ろ（カメラ側）へ向かって地面の高さを調べ、視線がどの点でも地面＋余白より上を通る角度にする。
+   * 画面の左右の幅も少し見る（near面が崖の角に入らないように）。
+   */
+  requiredPitch(radius, pitchDegrees) {
+    const heightAt = this.heightAt;
+    if (!heightAt) return 0;
+    const target = this.camera.target;
+    const back = this.groundForward().scale(-1); // カメラのいる方向（水平）
+    const side = new Vector3(back.z, 0, -back.x);
+    const margin = this.config.terrainMargin ?? 1.2;
+    const sideOffsets = [-0.7, 0, 0.7];
+    let need = 0;
+    // 2回まわす: 角度が上がるとカメラが手前に寄り、調べる範囲が短くなる
+    let pitch = pitchDegrees;
+    for (let pass = 0; pass < 2; pass++) {
+      const reach = radius * Math.cos((pitch * Math.PI) / 180) + 1;
+      const step = Math.max(0.5, reach / 48);
+      need = 0;
+      for (let h = 0.6; h <= reach; h += step) {
+        let ground = -Infinity;
+        for (const offset of sideOffsets) {
+          const x = target.x + back.x * h + side.x * offset;
+          const z = target.z + back.z * h + side.z * offset;
+          const y = heightAt(x, z);
+          if (Number.isFinite(y) && y > ground) ground = y;
+        }
+        // 視線の起点はキャラの胸の高さ（足元だと1段の段差でも反応しすぎる）。余白はカメラに近いほど大きく
+        const clearance = 0.3 + margin * Math.min(1, h / reach);
+        const rise = ground + clearance - (target.y + 0.9);
+        if (rise <= 0) continue;
+        need = Math.max(need, (Math.atan2(rise, h) * 180) / Math.PI);
+      }
+      if (need <= pitch) break;
+      pitch = need;
+    }
+    return Math.min(this.config.avoidPitchMax ?? 84, need);
   }
 
   playBeta() {
     // pitchDegrees は「水平からの見下ろし角」。ArcRotateCamera の beta は真上からの角度
-    return ((90 - this.pitchDegrees) * Math.PI) / 180;
+    return ((90 - this.effectivePitch()) * Math.PI) / 180;
   }
 
   /** 現在の水平角（ラジアン、カメラの向き。0=北、時計回りに増える） */
@@ -68,6 +119,7 @@ export class CameraRig {
    */
   orbit(deltaYaw, deltaPitch = 0) {
     this.rotation = null;
+    if (deltaYaw) this.manualYawAt = performance.now(); // 運転中の追従は、手で回した直後は待つ
     this.camera.alpha -= deltaYaw;
     if (deltaPitch && this.mode === 'play') {
       const { pitchMin = 25, pitchMax = 70 } = this.config;
@@ -170,6 +222,77 @@ export class CameraRig {
     this.followTarget.copyFrom(position);
   }
 
+  /**
+   * 運転中のカメラ追従（2026-12-04 ユーザー指示）。heading は車の向き（0=北、時計回り。yaw と同じ向き）。
+   * 速いほど早く後ろへ回る。止まっている・後退中は回さない（バックで画面がぐるっと回らないように）。
+   * 手でカメラを回した後は少し待ってから戻す。90°スナップ回転のアニメーション中も待つ。
+   */
+  followHeading(heading, speed, deltaSeconds) {
+    if (this.rotation || this.mode !== 'play') return;
+    if (performance.now() - (this.manualYawAt ?? -1e9) < (this.config.driveFollowDelayMs ?? 1500)) return;
+    if (speed < (this.config.driveFollowMinSpeed ?? 1.5)) return;
+    const strength = Math.min(1, (speed - 1) / 6);
+    const rate = (this.config.driveFollowRate ?? 2.2) * strength;
+    let diff = heading - this.yaw;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    const turn = diff * (1 - Math.exp(-deltaSeconds * rate));
+    this.camera.alpha -= turn;
+    this.directionIndex = Math.round(this.yaw / (Math.PI / 2));
+  }
+
+  /** 半径（透視投影のカメラ距離）の見込み。地形よけの計算に使う */
+  expectedRadius() {
+    if (!this.perspective) return this.config.orthoRadius ?? 60;
+    const aspect = this.engine.getRenderWidth() / Math.max(1, this.engine.getRenderHeight());
+    let halfHeight = this.zoom / 2;
+    if (aspect < 1) halfHeight = (this.zoom * 0.8) / 2 / aspect;
+    return halfHeight / Math.tan(this.camera.fov / 2);
+  }
+
+  /**
+   * 地形よけの見下ろし角を毎フレーム更新する。上げるときは速く（すぐ隠れなくする）、戻すときはゆっくり（ガタつかない）。
+   * 建築モード（真上から）と、見下ろし角の切り替えアニメーション中は角度に手を出さない。
+   */
+  updateTerrainAvoidance(deltaSeconds) {
+    if (this.mode !== 'play' || !this.heightAt) {
+      this.avoidPitch = 0;
+      return;
+    }
+    const want = this.requiredPitch(this.expectedRadius(), this.pitchDegrees);
+    const rate = want > this.avoidPitch ? 14 : 2.5;
+    this.avoidPitch += (want - this.avoidPitch) * (1 - Math.exp(-deltaSeconds * rate));
+    // 急に高い崖の陰へ入ったときは補間を待たずに必要な角度まで上げる（1フレームでも地面の中を映さない）
+    if (want > this.avoidPitch + 12) this.avoidPitch = want - 12;
+    if (!this.betaTransition) this.camera.beta = this.playBeta();
+  }
+
+  /**
+   * 最後の安全装置: 角度を上げきってもカメラ位置が地面より下になるとき（足元が高い壁のすぐ横など）は、
+   * カメラを見ている点の側へ寄せて地面の上に出す。建築モードの真上視点でも、山頂より下にならないようにする。
+   */
+  clampRadiusAboveGround() {
+    const heightAt = this.heightAt;
+    if (!heightAt) return;
+    const camera = this.camera;
+    const margin = (this.config.terrainMargin ?? 1.2) * 0.6;
+    const target = camera.target;
+    const sinB = Math.sin(camera.beta);
+    const cosB = Math.cos(camera.beta);
+    const dirX = Math.cos(camera.alpha) * sinB;
+    const dirZ = Math.sin(camera.alpha) * sinB;
+    let radius = camera.radius;
+    for (let i = 0; i < 12; i++) {
+      const x = target.x + dirX * radius;
+      const z = target.z + dirZ * radius;
+      const y = target.y + cosB * radius;
+      const ground = heightAt(x, z);
+      if (!Number.isFinite(ground) || y >= ground + margin) break;
+      radius *= 0.82;
+      if (radius < 2) break;
+    }
+    camera.radius = radius;
+  }
+
   /** 毎フレーム呼ぶ（描画側の処理） */
   update(deltaSeconds) {
     const camera = this.camera;
@@ -214,6 +337,7 @@ export class CameraRig {
 
     // ズーム
     this.zoom += (this.targetZoom - this.zoom) * (1 - Math.exp(-deltaSeconds * 8));
+    this.updateTerrainAvoidance(deltaSeconds);
     const aspect = this.engine.getRenderWidth() / Math.max(1, this.engine.getRenderHeight());
     // 横長画面: 縦方向に zoom ブロック分を映す。縦長画面（スマホ）: 横方向に zoom×0.8 ブロック分を映す
     let halfHeight = this.zoom / 2;
@@ -221,6 +345,7 @@ export class CameraRig {
     if (this.perspective) {
       // 見ている点で、縦に halfHeight×2 ブロックが映る距離
       camera.radius = halfHeight / Math.tan(camera.fov / 2);
+      this.clampRadiusAboveGround();
     } else {
       camera.orthoTop = halfHeight;
       camera.orthoBottom = -halfHeight;

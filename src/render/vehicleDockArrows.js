@@ -89,6 +89,21 @@ export function dockArrowsAround(rect, isDock = null, yAt = null) {
 export function trackTerminalArrows(def, building, yAt = null) {
   const track = terminalTrack(def, building);
   const baseY = building.y ?? 0;
+  // 幅2の駅（2026-12-05）: 端は粗い格子の座標なので、世界座標の 2×2 区画の中心に描く
+  const g = track?.gauge === 2 ? 2 : 1;
+  if (g === 2) {
+    return {
+      ends: track.ends.map((end) => ({
+        cell: { x: end.x * 2, z: end.z * 2 },
+        gauge: 2,
+        x: end.x * 2 + 1 - end.inward.x * 0.2,
+        y: (yAt ? yAt(end.x * 2, end.z * 2) : baseY) + 0.26,
+        z: end.z * 2 + 1 - end.inward.z * 0.2,
+        angle: Math.atan2(-end.inward.x, -end.inward.z),
+      })),
+      bay: trackBay(def, building, yAt, baseY),
+    };
+  }
   const ends = (track?.ends ?? []).map((end) => ({
     cell: { x: end.x, z: end.z },
     x: end.x + 0.5 - end.inward.x * 0.1,
@@ -96,6 +111,10 @@ export function trackTerminalArrows(def, building, yAt = null) {
     z: end.z + 0.5 - end.inward.z * 0.1,
     angle: Math.atan2(-end.inward.x, -end.inward.z),
   }));
+  return { ends, bay: trackBay(def, building, yAt, baseY) };
+}
+
+function trackBay(def, building, yAt, baseY) {
   const bay = [];
   if (def.truckBay) {
     // 東の辺の外側の中央に、ターミナルへ向かう矢印
@@ -106,7 +125,7 @@ export function trackTerminalArrows(def, building, yAt = null) {
     const dz = inner.z - b.z;
     bay.push({ x: (a.x + b.x) / 2 + 0.5 - dx * 0.1, y: (yAt ? yAt(b.x, b.z) : baseY), z: (a.z + b.z) / 2 + 0.5 - dz * 0.1, angle: Math.atan2(-dx, -dz) });
   }
-  return { ends, bay };
+  return bay;
 }
 
 function range(start, count) {

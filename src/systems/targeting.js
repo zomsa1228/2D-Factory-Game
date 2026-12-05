@@ -4,12 +4,12 @@
  * 攻撃の相手ではなく「今ある施設を選択する」もの（ユーザー訂正）。
  *
  * - 選んでいるターゲットの頭上に ↓ を出す（描画は worldRenderer.showTargetMarker）。
- * - スマホ: 自動では選ばない（2026-12-03 ユーザー指示: 切り替えボタンがあるので自動は外す）。常に出ている
- *   「切替」ボタンを押すと一番近い対象を選び、続けて押すと画面の左右の順に切り替える（左右スワイプで左右の隣）。
- *   選んだ対象は届く範囲の外に出るまで固定。対象を直接タップして調べることもできる。
- * - コントローラー: 近い順に自動で選び、右スティック押し込みで画面の左右の順に切り替える。
- * - キーボード＋マウス: マウスカーソルを合わせた対象に ↓ を出す（届く範囲のものだけ）。
- *   合わせていないときは一番近いもの（F で調べられる）。切り替えキー（初期 Z）でも切り替えられる。
+ * - スマホ: 自動では選ばない。常に出ている十字キー（2026-12-05 ユーザー: 切替ボタン・スワイプを置き換え）で
+ *   ← → 画面の左右の隣、↑ 一番近いもの、↓ 選ぶのをやめる。最初の ← → は一番近いものを選ぶ。
+ *   選んだ対象は届く範囲の外に出るまで固定。対象を直接タップすると、そのまま調べる・実行する。
+ * - コントローラー: 近い順に自動で選び、十字キー ← → で画面の左右の隣へ（2026-12-05: カメラ90°回転の代わり）。
+ * - キーボード＋マウス: マウスカーソルを合わせた対象に ↓ を出す（届く範囲のものだけ）。クリックでそのまま実行。
+ *   合わせていないときは一番近いもの（F で調べられる）。Z = 左の隣・X = 右の隣（2026-12-05）。
  * - 切り替えたときは小さなカチッという音（ui-click）。
  */
 export class TargetSelector {
@@ -70,6 +70,25 @@ export class TargetSelector {
     return this.hoverKey;
   }
 
+  /** 一番近い対象を選ぶ（スマホの十字キー↑） */
+  selectNearest() {
+    const first = this.candidates[0];
+    if (!first) {
+      this.game.hud?.toast('近くに調べられるものがありません');
+      return;
+    }
+    this.lockKey = first.key;
+    this.current = first;
+    this.game.events.emit('target:switch', { target: first });
+    this.game.audio?.play('click');
+  }
+
+  /** 選ぶのをやめる（スマホの十字キー↓） */
+  clear() {
+    this.lockKey = null;
+    if (this.game.touch?.enabled && !this.game.gamepad?.usingPad) this.current = null;
+  }
+
   /**
    * ターゲットを切り替える。dir: 1 = 画面の右隣、-1 = 左隣、0 = 次（右回りで一周）
    * @returns {boolean} 切り替えたか
@@ -106,10 +125,11 @@ export class TargetSelector {
 }
 
 /** pickObject の結果 → 候補のキー */
-function pickKey(picked) {
+export function pickKey(picked) {
   if (picked.pickType === 'building') return `b:${picked.buildingId}`;
   if (picked.pickType === 'node') return `n:${picked.nodeId}`;
   if (picked.pickType === 'tree') return `n:${picked.treeId}`;
   if (picked.pickType === 'vehicle') return `v:${picked.vehicleId}`;
+  if (picked.pickType === 'animal') return `a:${picked.animalId}`;
   return null;
 }
