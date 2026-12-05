@@ -473,6 +473,84 @@ export function buildHeroModel(scene, options = {}) {
     qTmp.multiplyToRef(node.rotationQuaternion, node.rotationQuaternion);
     node.computeWorldMatrix(true);
   };
+  /** 体の座標（root）の軸で回す。親を上から計算し直してから（大きく回すので古い行列を使わない） */
+  const addRotFresh = (bone, axis, ang) => {
+    const node = st.nodes[bone];
+    if (!node || Math.abs(ang) < 1e-5) return;
+    updateChain(node.parent);
+    const axisWorld = Vector3.TransformNormal(axis, root.getWorldMatrix()).normalize();
+    const axisLocal = Vector3.TransformNormal(axisWorld, Matrix.Invert(node.parent.getWorldMatrix())).normalize();
+    Quaternion.RotationAxisToRef(axisLocal, ang, qTmp);
+    qTmp.multiplyToRef(node.rotationQuaternion, node.rotationQuaternion);
+    node.computeWorldMatrix(true);
+  };
+  /** キーの列 [[位置, 値], ...]（位置 0〜1、ループ）をなめらかにつなぐ */
+  const keyed = (keys, p) => {
+    for (let i = 0; i < keys.length; i += 1) {
+      const [p0, v0] = keys[i]; const [p1raw, v1] = keys[(i + 1) % keys.length];
+      const p1 = i + 1 < keys.length ? p1raw : p1raw + 1;
+      const q = p < keys[0][0] ? p + 1 : p;
+      if (q >= p0 && q <= p1) return v0 + (v1 - v0) * smooth((q - p0) / Math.max(1e-6, p1 - p0));
+    }
+    return keys[0][1];
+  };
+  /**
+   * 泳ぐ姿勢（手続き）: 止まっていれば立ち泳ぎ、進めば平泳ぎ、ダッシュ中はクロール。
+   * 手足を立った体の座標で回してから、腰を前へ倒して水平にする（root の座標: -Z が正面、+X がキャラの左）
+   */
+  // Babylon は左手系で、軸回りの正の回転の向きが右手系と逆。下の角度は「前へ倒す・前へ上げる・外へ開く＝正」で書き、X 軸・Z 軸は逆向きの軸で回す
+  const X = new Vector3(-1, 0, 0); const Y = new Vector3(0, 1, 0); const Z = new Vector3(0, 0, -1);
+  const applySwim = (dt, w, move) => {
+    const crawl = st.crawl * move; const breast = move * (1 - st.crawl); const tread = 1 - move;
+    const rate = 0.45 + 0.35 * tread + 0.25 * breast + 0.45 * crawl; // 1秒あたりの周期
+    st.swimPhase = ((st.swimPhase ?? 0) + dt * rate) % 1;
+    const p = st.swimPhase;
+    const arm = (side, flex, abduct, elbow) => {
+      const s = side === 'L' ? 1 : -1;
+      addRotFresh(`upper_arm.${side}`, Z, abduct * s * w);
+      addRotFresh(`upper_arm.${side}`, X, flex * w);
+      addRotFresh(`forearm.${side}`, X, elbow * w);
+    };
+    const leg = (side, flex, abduct, knee) => {
+      const s = side === 'L' ? 1 : -1;
+      addRotFresh(`thigh.${side}`, Z, abduct * s * w);
+      addRotFresh(`thigh.${side}`, X, flex * w);
+      addRotFresh(`shin.${side}`, X, -knee * w);
+    };
+    // 平泳ぎ: 前へ伸ばす→外へかく→胸へ寄せる→前へ突き出す。脚はかき終わりに引いて蹴る
+    const bFlex = keyed([[0, 2.9], [0.35, 2.1], [0.55, 1.4], [0.75, 2.4]], p);
+    const bAbd = keyed([[0, 0.1], [0.35, 1.0], [0.55, 0.35], [0.75, 0.05]], p);
+    const bElb = keyed([[0, 0.05], [0.35, 0.4], [0.55, 1.7], [0.75, 0.5]], p);
+    const lFlex = keyed([[0, 0], [0.45, 0], [0.7, 0.75], [0.85, 0.1]], p);
+    const lAbd = keyed([[0, 0.05], [0.45, 0.05], [0.7, 0.35], [0.85, 0.45]], p);
+    const lKnee = keyed([[0, 0.05], [0.45, 0.1], [0.7, 1.7], [0.85, 0.2]], p);
+    // クロール: 片腕ずつ、頭の先から体の下をかいて腰まで（引き）、肘を上げて横から前へ戻す。脚はばた足
+    const crawlArm = (q) => {
+      if (q < 0.55) return [Math.PI * (1 - q / 0.55) + 0.1, 0.1, 0.35 * Math.sin(Math.PI * q / 0.55)];
+      const u = (q - 0.55) / 0.45;
+      return [Math.PI * u + 0.1, 0.1 + 1.1 * Math.sin(Math.PI * u), 1.6 * Math.sin(Math.PI * u)];
+    };
+    const cL = crawlArm(p); const cR = crawlArm((p + 0.5) % 1);
+    const kick = (off) => Math.sin(2 * Math.PI * (p * 3 + off));
+    // 立ち泳ぎ: 腕を横で前後にかき、脚は自転車をこぐように
+    const sc = Math.sin(2 * Math.PI * p);
+    for (const side of ['L', 'R']) {
+      const c = side === 'L' ? cL : cR;
+      const tAbd = 0.75 + 0.2 * sc; const tFlex = 0.5 + 0.35 * (side === 'L' ? sc : -sc);
+      arm(side, tread * tFlex + breast * bFlex + crawl * c[0], tread * tAbd + breast * bAbd + crawl * c[1], tread * 0.9 + breast * bElb + crawl * c[2]);
+      const k = kick(side === 'L' ? 0 : 0.5);
+      const cyc = Math.sin(2 * Math.PI * p + (side === 'L' ? 0 : Math.PI));
+      leg(side, tread * (0.45 + 0.35 * cyc) + breast * lFlex + crawl * 0.28 * k, tread * 0.1 + breast * lAbd + crawl * 0.05, tread * (0.7 - 0.5 * cyc) + breast * lKnee + crawl * (0.25 + 0.2 * k));
+    }
+    // 体のひねり（クロール）と、頭を上げて前を見る
+    addRotFresh('spine', Y, crawl * 0.35 * Math.sin(2 * Math.PI * p) * w);
+    const pitch = (0.22 * tread + 1.25 * breast + 1.42 * crawl) * w;
+    addRotFresh('neck', X, pitch * (0.45 * (1 - crawl) + 0.2 * crawl));
+    addRotFresh('head', X, pitch * (0.25 * (1 - crawl) + 0.1 * crawl));
+    // 平泳ぎは体が少し上下する
+    addRotFresh('hips', X, -pitch - breast * w * 0.12 * Math.sin(2 * Math.PI * (p - 0.2)));
+    st.swimPitch = pitch;
+  };
   const handPrev = new Vector3(); const handVel = new Vector3(0, -1, 0);
   /** 手首を回して道具を向ける: 振りの間は柄 = 肩の中点→手（腕の延長）、刃 = 手の動く向き。持ち歩きは柄を斜め下へ */
   const alignTool = (dt) => {
@@ -544,14 +622,14 @@ export function buildHeroModel(scene, options = {}) {
     fire() { st.weapons?.fire(); },
     /** 単発銃のコッキング・ライフルのリロードの動き。音の瞬間は api.onCue(name) で知らせる */
     cock() { st.weapons?.cock(); },
-    reload(seconds) { st.weapons?.reload(seconds); },
+    reload(seconds, clips) { st.weapons?.reload(seconds, clips); },
     onCue: null,
     /** 銃口の世界座標 */
     muzzle() { return st.weapons?.muzzle() ?? null; },
     setTool(name) {
       st.toolName = name === 'pickaxe' || name === 'axe' ? name : null;
       if (st.toolName && st.weapons?.id) st.weapons.set(null, null);
-      for (const [key, pair] of Object.entries(st.tools)) for (const m of pair) m.setEnabled(key === st.toolName);
+      for (const [key, pair] of Object.entries(st.tools)) for (const m of pair) m.setEnabled(key === st.toolName && !st.toolHidden);
       st.swingAge = 10;
     },
     swing(hit = true) {
@@ -608,9 +686,13 @@ export function buildHeroModel(scene, options = {}) {
         st.stepIndex = stepIndex;
       }
       acc.clear();
+      // 泳ぎ（2026-12-05 ユーザー）: 地上の歩きの代わりに待機の姿勢を土台にして、下で手足を動かす
+      st.swim = (st.swim ?? 0) + ((state.swimming ? 1 : 0) - (st.swim ?? 0)) * (1 - Math.exp(-6 * dt));
+      st.crawl = (st.crawl ?? 0) + ((state.swimming && state.crawl && speed > 0.5 ? 1 : 0) - (st.crawl ?? 0)) * (1 - Math.exp(-5 * dt));
+      const swimW = st.swim < 0.01 ? 0 : st.swim;
       const slide = state.isSliding ? 1 : 0;
-      const ground = (1 - st.air) * (1 - slide);
-      addClip('idle', st.time, ground * (1 - move), true);
+      const ground = (1 - st.air) * (1 - slide) * (1 - swimW);
+      addClip('idle', st.time, ground * (1 - move) + swimW * (1 - st.air), true);
       addClip('walk', st.phase * durW, ground * move * (1 - run), true);
       addClip('run', st.phase * durR, ground * move * run * (1 - sprint), true);
       addClip('sprint', st.phase * durS, ground * move * run * sprint, true);
@@ -663,6 +745,13 @@ export function buildHeroModel(scene, options = {}) {
       addRot('hips', new Vector3(0, 0, 1), -st.lean * 0.4);
       addRot('neck', new Vector3(0, 1, 0), st.headLead * 0.4);
       addRot('head', new Vector3(0, 1, 0), st.headLead * 0.6);
+      if (swimW > 0) applySwim(dt, swimW, move);
+      // 泳ぐ間は手の道具（つるはし・斧）をしまう
+      const hideTool = swimW > 0.3;
+      if (hideTool !== Boolean(st.toolHidden) && st.toolName && st.tools[st.toolName]) {
+        for (const m of st.tools[st.toolName]) m.setEnabled(!hideTool);
+      }
+      st.toolHidden = hideTool;
       if (st.look) {
         // 首・頭で向き、胸も少しだけ付いていく（root の座標: +Y 上、+X がキャラの左）
         st.lookS = st.lookS ?? { yaw: 0, pitch: 0 };

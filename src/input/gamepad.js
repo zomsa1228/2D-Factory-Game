@@ -24,6 +24,7 @@ export const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8
 const BUTTON_COUNT = 16;
 const STICK_DEADZONE = 0.2; // 仮値: スティックの遊び
 const TRIGGER_ON = 0.35; // 仮値: トリガーを「押した」とみなす深さ
+const TRIGGER_DEADZONE = 0.06; // 仮値: 運転のアクセル・ブレーキの遊び
 const NAV_DELAY = 0.38; // 仮値: 画面の選択を押しっぱなしで連続して動かすまでの秒数
 const NAV_REPEAT = 0.11;
 const CAMERA_YAW_SPEED = 2.6; // 仮値: ラジアン/秒
@@ -45,7 +46,9 @@ function deadzone(x, y) {
  * @returns {{ buttons:number[], lx:number, ly:number, rx:number, ry:number }}
  */
 export function readPad(pad) {
-  const value = (button) => (typeof button === 'object' ? (button.pressed ? Math.max(button.value, 1) : button.value) : button) || 0;
+  // トリガーは value に押し込みの深さ（0〜1）が入る。pressed を見て 1 に切り上げるとアナログが効かなくなるので、
+  // value が 0 のまま pressed だけ立つボタン（一部ブラウザのデジタルボタン）だけ 1 にする（2026-12-04）
+  const value = (button) => (typeof button === 'object' ? (button.value > 0 ? button.value : button.pressed ? 1 : 0) : button) || 0;
   const buttons = new Array(BUTTON_COUNT).fill(0);
   const axes = pad.axes ?? [];
   if (pad.mapping === 'standard' || pad.buttons.length >= 17 && axes.length === 4) {
@@ -286,10 +289,12 @@ export class GamepadControls {
     const input = this.input;
     input.padMove.x = left.x;
     input.padMove.y = -left.y;
-    this.orbitCamera(right, deltaSeconds);
+    // 単発銃（ボルトアクションライフル・ショットガン）を押している間は右スティックで撃つ向きを決める（2026-12-05 ユーザー）
+    if (game.aimHold) game.setAimHoldScreenDir(right.x, right.y);
+    else this.orbitCamera(right, deltaSeconds);
     if (this.actionPressed('jump')) input.pressTouchAction('jump');
     if (this.actionPressed('slide')) input.pressTouchAction('slide');
-    // 銃を持っている間は（初期は X が）リロード。それ以外は調べる・乗り降り
+    // リロード（銃を持っている間。調べると同じボタンに割り当てたときは銃を持っている間だけリロード）
     if (this.actionPressed('reload') && game.canReload?.()) input.pressTouchAction('reload');
     else if (this.actionPressed('interact')) { input.pressTouchAction('interact'); input.pressTouchAction('vehicle'); }
     // 押している間（チェーンソーを持って木の近くで調べると、押している間だけ回す）
@@ -301,9 +306,9 @@ export class GamepadControls {
     if (this.actionPressed('inventory')) input.pressTouchAction('inventory');
     if (this.actionPressed('hotbarPrev')) game.hud.selectSlot(game.hotbar.selected - 1);
     if (this.actionPressed('hotbarNext')) game.hud.selectSlot(game.hotbar.selected + 1);
-    if (this.actionPressed('targetSwitch')) input.pressTouchAction('targetSwitch');
-    if (this.repeatPressed(PAD.LEFT)) input.pressTouchAction('cameraLeft');
-    if (this.repeatPressed(PAD.RIGHT)) input.pressTouchAction('cameraRight');
+    // 十字キー左右 = 調べる対象の左右切り替え（2026-12-05 ユーザー: カメラの90°回転の代わり。カメラは右スティックだけ）
+    if (this.repeatPressed(PAD.LEFT)) input.pressTouchAction('targetLeft');
+    if (this.repeatPressed(PAD.RIGHT)) input.pressTouchAction('targetRight');
     if (this.repeatPressed(PAD.UP)) input.pressTouchAction('zoomIn');
     if (this.repeatPressed(PAD.DOWN)) input.pressTouchAction('zoomOut');
     // ≡（メニュー）: オプションを開く（2026-12-03 ユーザー指示）
@@ -311,15 +316,16 @@ export class GamepadControls {
       game.panels.open('options');
       return;
     }
-    // 使う（初期は RT）: 選んでいる道具を使う（スマホの「使う」ボタンと同じ。武器は自動で狙う）
-    if (this.actionPressed('use') && !this.useDown) {
-      this.useDown = true;
-      game.useButtonDown();
+    // 攻撃・使う（初期は RT）: ホットバーで選んでいる物で変わる（武器=攻撃・自動で狙う、食べ物=食べる、種=蒔く）
+    if (this.actionPressed('attack') && !this.attackDown) {
+      this.attackDown = true;
+      game.actionButtonDown();
     }
-    if (!this.actionDown('use') && this.useDown) {
-      this.useDown = false;
+    if (!this.actionDown('attack') && this.attackDown) {
+      this.attackDown = false;
       game.useButtonUp();
     }
+
   }
 
   /** 右スティックでカメラを回す（オプションの感度・反転を掛ける） */
@@ -358,7 +364,12 @@ export class GamepadControls {
 
   handleDriving() {
     const { s, left, right, pressed, down, deltaSeconds } = this.state;
-    this.drive = { throttle: s.buttons[PAD.RT] - s.buttons[PAD.LT], steer: left.x };
+    // 2026-12-04 ユーザー「パッド利用時はアナログでアクセルブレーキ」: トリガーの深さがそのままアクセル・ブレーキの強さ。
+    // 両方踏んだらブレーキを優先（RT を戻さずに LT で止められる）。浅い遊びを除いて 0〜1 に伸ばす
+    const trigger = (v) => (v <= TRIGGER_DEADZONE ? 0 : Math.min(1, (v - TRIGGER_DEADZONE) / (1 - TRIGGER_DEADZONE - 0.02)));
+    const gas = trigger(s.buttons[PAD.RT]);
+    const brake = trigger(s.buttons[PAD.LT]);
+    this.drive = { throttle: brake > 0 ? -brake : gas, steer: left.x };
     if (down[PAD.A]) this.input.padHeld.add('jump');
     if (this.actionPressed('interact') || pressed(PAD.B)) this.input.pressTouchAction('vehicle');
     if (this.actionPressed('inventory')) this.input.pressTouchAction('inventory');
@@ -631,6 +642,8 @@ export class GamepadControls {
 }
 
 function keyOf(element) {
+  // 出し入れの枠は選ぶと見た目（クラス・個数）が変わるので、枠の名前で同じ枠とみなす
+  if (element.dataset?.xfer) return `xfer|${element.dataset.xfer}`;
   return `${element.tagName}|${element.className.replace(/\bpad-focus\b/, '').trim()}|${element.getAttribute('aria-label') ?? ''}|${element.textContent.trim().slice(0, 40)}`;
 }
 

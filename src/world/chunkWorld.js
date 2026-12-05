@@ -144,7 +144,15 @@ export class ChunkedWorld {
       clump: createValueNoise(s + 505),
       richness: createFbm(s + 606, 2),
       slope: createFbm(s + 707, 2),
+      // 0.7.0 の生成（2026-12-05）: 海・大きい川
+      sea: createFbm(s + 808, 3),
+      river: createFbm(s + 909, 3),
+      riverWidth: createValueNoise(s + 919),
     };
+    /** 生成の版。1 = 0.6 までの生成（古いセーブはこのまま）、2 = 平らで開けた地形・海辺・大きい川（2026-12-05） */
+    this.generator = worldConfig.generator ?? 1;
+    this.seaIndex = biomes.findIndex((biome) => biome.id === 'sea');
+    this.seasideIndex = biomes.findIndex((biome) => biome.id === 'seaside');
     this.plainsIndex = Math.max(0, biomes.findIndex((biome) => biome.id === 'plains'));
     this.mountainsIndex = biomes.findIndex((biome) => biome.id === 'mountains');
     this.maxLevel = this.params.maxLevel ?? 40;
@@ -177,6 +185,7 @@ export class ChunkedWorld {
    * 呼ぶ順番に関係なく同じ値を返す。
    */
   computeCell(x, z, out = this.scratch) {
+    if (this.generator >= 2) return this.computeCellV2(x, z, out);
     const n = this.noise;
     const p = this.params;
     const cx = x + 0.5;
@@ -206,6 +215,7 @@ export class ChunkedWorld {
     else {
       for (let i = 0; i < this.biomes.length; i += 1) {
         const match = this.biomes[i].match;
+        if (this.biomes[i].special) continue; // 海・海辺は 0.7.0 の生成だけ
         if (match?.relief && match.relief[0] > 0.5) continue; // 山岳は高さで決める
         if (inRange(temperature, match?.temperature) && inRange(moisture, match?.moisture)) {
           biome = i;
@@ -223,6 +233,91 @@ export class ChunkedWorld {
       if (n.lake(cx * lakeScale, cz * lakeScale) > lakeThreshold - 0.08) lake = 1;
     }
 
+    out.height = height;
+    out.level = level;
+    out.biome = biome;
+    out.lake = lake;
+    return out;
+  }
+
+  /**
+   * 0.7.0 の地形（2026-12-05 ユーザー「単純なバイオームは平らで開けた地形、大きい川と海辺を足す」）
+   * - 山岳以外はほぼ平ら（低い台地の段が少しあるだけ）。山は山脈のノイズの所だけ
+   * - 海: 大きなノイズの低い所。海岸線に沿って砂の海辺（原油・石英が出る）
+   * - 大きい川: 幅 8〜20 マス。ノイズの等高線（値 0.5）に沿って流れ、岸は低くならす。泳いで渡れる
+   */
+  computeCellV2(x, z, out) {
+    const n = this.noise;
+    const p = this.params;
+    const cx = x + 0.5;
+    const cz = z + 0.5;
+    const startDistance = Math.hypot(cx - this.hubCenter.x, cz - this.hubCenter.z);
+    const startFade = smoothstep(this.clearRadius + 2, this.flatRadius + this.clearRadius, startDistance);
+    const nearStart = 1 - smoothstep(this.clearRadius + 30, this.clearRadius + 90, startDistance); // スタートの近くには海・川を出さない
+
+    const biomeScale = p.biomeScale ?? 1 / 650;
+    const jitter = (n.detail(cx / 37, cz / 37) - 0.5) * 0.12;
+    const temperature = stretch(n.temperature(cx * biomeScale, cz * biomeScale) + jitter, 2.0);
+    const moisture = stretch(n.moisture(cx * biomeScale + 40, cz * biomeScale - 70) - jitter, 2.0) * (0.4 + 0.6 * startFade);
+
+    // 海と海辺
+    const seaScale = p.seaScale ?? 1400;
+    const seaValue = n.sea(cx / seaScale, cz / seaScale) + nearStart * 0.3;
+    const seaLevel = p.seaLevel ?? 0.4;
+    const shore = p.shoreWidth ?? 0.035;
+    const isSea = seaValue < seaLevel;
+    const isShore = !isSea && seaValue < seaLevel + shore;
+    const coast = smoothstep(seaLevel + shore, seaLevel + shore * 3, seaValue); // 海に近いほど低くならす
+
+    // 大きい川: 値 0.5 の等高線からの距離（勾配で割ってマス数に直す）
+    const riverScale = p.riverScale ?? 520;
+    const rv = (px, pz) => n.river(px / riverScale, pz / riverScale);
+    const r0 = rv(cx, cz);
+    const gx = (rv(cx + 1, cz) - rv(cx - 1, cz)) / 2;
+    const gz = (rv(cx, cz + 1) - rv(cx, cz - 1)) / 2;
+    const gradient = Math.max(1e-5, Math.hypot(gx, gz));
+    const riverDistance = Math.abs(r0 - 0.5) / gradient; // マス
+    const halfWidth = (8 + 12 * n.riverWidth(cx / 300, cz / 300)) / 2;
+    const isRiver = nearStart < 0.5 && riverDistance < halfWidth;
+    const bank = smoothstep(halfWidth, halfWidth + 10, riverDistance);
+
+    // 高さ: 低い台地の段（最大2段）＋山脈。川と海の近くは低くならす
+    const continent = n.continent(cx / (p.continentScale ?? 900), cz / (p.continentScale ?? 900));
+    const plateau = smoothstep(0.5, 0.56, continent) + smoothstep(0.62, 0.68, continent);
+    const mountainMask = smoothstep(0.6, 0.7, n.mountainMask(cx / (p.mountainRangeScale ?? 1100), cz / (p.mountainRangeScale ?? 1100)));
+    const ridge = n.ridge(cx / (p.ridgeScale ?? 300), cz / (p.ridgeScale ?? 300));
+    const mountains = mountainMask * Math.pow(ridge, 1.6) * (p.mountainHeight ?? 30);
+    const height = (plateau + mountains) * startFade * bank * coast;
+    let level = Math.max(0, Math.min(this.maxLevel, Math.floor(height)));
+
+    let biome = -1;
+    if (isSea && this.seaIndex >= 0) biome = this.seaIndex;
+    else if (isShore && this.seasideIndex >= 0) biome = this.seasideIndex;
+    else if (mountains > 3.5 && this.mountainsIndex >= 0) biome = this.mountainsIndex;
+    else {
+      for (let i = 0; i < this.biomes.length; i += 1) {
+        const b = this.biomes[i];
+        const match = b.match;
+        if (b.special || (match?.relief && match.relief[0] > 0.5)) continue;
+        if (inRange(temperature, match?.temperature) && inRange(moisture, match?.moisture)) {
+          biome = i;
+          break;
+        }
+      }
+    }
+    if (biome < 0 || startDistance < this.clearRadius + 4) biome = this.plainsIndex;
+
+    let lake = 0;
+    if (isSea || isRiver) {
+      lake = 1;
+      level = 0;
+    } else {
+      const lakeThreshold = this.biomes[biome].lakes;
+      if (lakeThreshold && level === 0 && height < 0.7) {
+        const lakeScale = p.lakeScale ?? 1 / 38;
+        if (n.lake(cx * lakeScale, cz * lakeScale) > lakeThreshold - 0.08) lake = 1;
+      }
+    }
     out.height = height;
     out.level = level;
     out.biome = biome;

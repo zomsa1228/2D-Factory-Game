@@ -44,6 +44,14 @@
     {
       "id": "consumable",
       "name": "消耗品"
+    },
+    {
+      "id": "farm",
+      "name": "農産物"
+    },
+    {
+      "id": "ammo",
+      "name": "弾"
     }
   ],
   "items": [
@@ -439,7 +447,7 @@
     },
     {
       "id": "pistol",
-      "name": "鉄筋ガン",
+      "name": "ボルトアクションライフル",
       "category": "equipment",
       "color": "#6d7884",
       "stackSize": 1,
@@ -448,12 +456,18 @@
         "damage": 45,
         "range": 28,
         "cooldownSeconds": 1.0,
-        "spreadDegrees": 0
-      }
+        "spreadDegrees": 0,
+        "ammo": "bullet",
+        "magazine": 20,
+        "clipSize": 5,
+        "clipSeconds": 0.8,
+        "reloadSeconds": 0.85
+      },
+      "note": "ボルトアクションの単発ライフル。1発ずつボルトを操作する。弾倉20発、リロードは5発のクリップで込める"
     },
     {
       "id": "rifle",
-      "name": "ライフル",
+      "name": "アサルトライフル",
       "category": "equipment",
       "color": "#4f5a64",
       "stackSize": 1,
@@ -462,9 +476,10 @@
         "damage": 8,
         "range": 24,
         "cooldownSeconds": 0.087,
-        "magazine": 30,
+        "magazine": 20,
         "reloadSeconds": 1.8,
-        "spreadDegrees": 4
+        "spreadDegrees": 4,
+        "ammo": "bullet"
       }
     },
     {
@@ -523,6 +538,227 @@
         "type": "food",
         "heal": 35,
         "cooldownSeconds": 1.0
+      }
+    },
+    {
+      "id": "quartz",
+      "name": "石英",
+      "category": "raw",
+      "color": "#e6dff2",
+      "stackSize": 64,
+      "note": "山と海辺の鉱床から掘れる。製作機でシリカにする"
+    },
+    {
+      "id": "silica",
+      "name": "シリカ",
+      "category": "basic_part",
+      "color": "#f1eee6",
+      "stackSize": 64
+    },
+    {
+      "id": "crystal_oscillator",
+      "name": "水晶振動子",
+      "category": "electronic_part",
+      "color": "#b9a7e0",
+      "stackSize": 64
+    },
+    {
+      "id": "semiconductor",
+      "name": "半導体",
+      "category": "electronic_part",
+      "color": "#3d4a5c",
+      "stackSize": 64,
+      "note": "信号回路の部品とコンピューターの材料"
+    },
+    {
+      "id": "seeds",
+      "name": "種",
+      "category": "farm",
+      "color": "#a4b24a",
+      "stackSize": 64,
+      "note": "畑土台に植えると小麦が育つ。鶏の餌にもなる。ホットバーで持って畑土台に使うと蒔く",
+      "equip": {
+        "type": "seed"
+      }
+    },
+    {
+      "id": "wheat",
+      "name": "小麦",
+      "category": "farm",
+      "color": "#e2c25a",
+      "stackSize": 64,
+      "note": "牛と羊の餌。調理機でパンにする"
+    },
+    {
+      "id": "carrot",
+      "name": "人参",
+      "category": "farm",
+      "color": "#ef8a2e",
+      "stackSize": 64,
+      "note": "畑土台にそのまま植えられる。豚の餌",
+      "equip": {
+        "type": "food",
+        "heal": 10,
+        "cooldownSeconds": 0.8
+      }
+    },
+    {
+      "id": "potato",
+      "name": "ジャガイモ",
+      "category": "farm",
+      "color": "#c9a061",
+      "stackSize": 64,
+      "note": "畑土台にそのまま植えられる。豚の餌。調理機で焼きジャガイモにする",
+      "equip": {
+        "type": "seed"
+      }
+    },
+    {
+      "id": "raw_meat",
+      "name": "生肉",
+      "category": "farm",
+      "color": "#d0575a",
+      "stackSize": 64,
+      "note": "家畜を倒すと落とす。調理機で焼く"
+    },
+    {
+      "id": "cooked_meat",
+      "name": "焼いた肉",
+      "category": "consumable",
+      "color": "#9b5a35",
+      "stackSize": 64,
+      "equip": {
+        "type": "food",
+        "heal": 50,
+        "cooldownSeconds": 1.0
+      }
+    },
+    {
+      "id": "bread",
+      "name": "パン",
+      "category": "consumable",
+      "color": "#c98c45",
+      "stackSize": 64,
+      "equip": {
+        "type": "food",
+        "heal": 35,
+        "cooldownSeconds": 1.0
+      }
+    },
+    {
+      "id": "baked_potato",
+      "name": "焼きジャガイモ",
+      "category": "consumable",
+      "color": "#b8803d",
+      "stackSize": 64,
+      "equip": {
+        "type": "food",
+        "heal": 25,
+        "cooldownSeconds": 1.0
+      }
+    },
+    {
+      "id": "egg",
+      "name": "卵",
+      "category": "farm",
+      "color": "#f3ead6",
+      "stackSize": 64,
+      "note": "鶏がときどき落とす"
+    },
+    {
+      "id": "leather",
+      "name": "革",
+      "category": "farm",
+      "color": "#8a5a33",
+      "stackSize": 64,
+      "note": "牛を倒すと落とす。装備の素材（使い道は今後）"
+    },
+    {
+      "id": "wool",
+      "name": "毛",
+      "category": "farm",
+      "color": "#ecebe6",
+      "stackSize": 64,
+      "note": "羊を倒すと落とす。紡績機で布にする"
+    },
+    {
+      "id": "feather",
+      "name": "羽根",
+      "category": "farm",
+      "color": "#f6f6f2",
+      "stackSize": 64,
+      "note": "鶏を倒すと落とす。装備の素材（使い道は今後）"
+    },
+    {
+      "id": "cloth",
+      "name": "布",
+      "category": "basic_part",
+      "color": "#d8d2c2",
+      "stackSize": 64
+    },
+    {
+      "id": "fertilizer",
+      "name": "肥料",
+      "category": "farm",
+      "color": "#6b5a3a",
+      "stackSize": 64,
+      "note": "作物に使うと1段階育つ。投入機でもまける"
+    },
+    {
+      "id": "black_powder",
+      "name": "黒色火薬",
+      "category": "ammo",
+      "color": "#3a3a3f",
+      "stackSize": 100
+    },
+    {
+      "id": "bullet",
+      "name": "銃弾",
+      "category": "ammo",
+      "color": "#d6b04a",
+      "stackSize": 100,
+      "note": "ボルトアクションライフル・アサルトライフルの弾。1発で1個使う"
+    },
+    {
+      "id": "shell",
+      "name": "散弾シェル",
+      "category": "ammo",
+      "color": "#c8463c",
+      "stackSize": 100,
+      "note": "ショットガンの弾。1発で1個使う"
+    },
+    {
+      "id": "spear",
+      "name": "槍",
+      "category": "equipment",
+      "color": "#a9b4bd",
+      "stackSize": 1,
+      "equip": {
+        "type": "thrust",
+        "damage": 28,
+        "range": 3.5,
+        "width": 0.4,
+        "cooldownSeconds": 0.7
+      }
+    },
+    {
+      "id": "shotgun",
+      "name": "ショットガン",
+      "category": "equipment",
+      "color": "#5b4636",
+      "stackSize": 1,
+      "equip": {
+        "type": "shotgun",
+        "damage": 9,
+        "pellets": 8,
+        "range": 12,
+        "falloffRange": 6,
+        "cooldownSeconds": 0.9,
+        "magazine": 6,
+        "reloadPerShellSeconds": 0.5,
+        "pumpSeconds": 0.4,
+        "spreadDegrees": 12,
+        "ammo": "shell"
       }
     }
   ]

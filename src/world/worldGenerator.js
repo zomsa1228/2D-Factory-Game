@@ -121,7 +121,7 @@ export function generateWorld(worldConfig, grid, hubSize, biomes) {
       const temperature = stretch(temperatureNoise(x * biomeScale, z * biomeScale));
       const moisture = stretch(moistureNoise(x * biomeScale, z * biomeScale)) * (0.4 + 0.6 * startFade);
       const relief = stretch(reliefNoise(x * reliefScale, z * reliefScale), 1.7) * startFade;
-      let biomeIndex = biomes.findIndex((biome) => inRange(temperature, biome.match?.temperature) && inRange(moisture, biome.match?.moisture) && inRange(relief, biome.match?.relief));
+      let biomeIndex = biomes.findIndex((biome) => !biome.special && inRange(temperature, biome.match?.temperature) && inRange(moisture, biome.match?.moisture) && inRange(relief, biome.match?.relief));
       if (biomeIndex < 0 || startDistance < clearRadius) biomeIndex = plainsIndex;
       const biome = biomes[biomeIndex];
       terrain.biomeIndex[index] = biomeIndex;

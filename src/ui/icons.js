@@ -29,6 +29,8 @@ const PATHS = {
   "x": "<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>",
   "chevron-up": "<path d=\"m18 15-6-6-6 6\"/>",
   "chevron-down": "<path d=\"m6 9 6 6 6-6\"/>",
+  "chevron-left": "<path d=\"m15 18-6-6 6-6\"/>",
+  "chevron-right": "<path d=\"m9 18 6-6-6-6\"/>",
   "arrow-up": "<path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/>",
   "arrow-down": "<path d=\"M12 5v14\"/><path d=\"m19 12-7 7-7-7\"/>",
   "play": "<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"/>",

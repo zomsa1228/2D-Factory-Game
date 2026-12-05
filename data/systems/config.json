@@ -105,6 +105,11 @@
     "decorationDistanceMobile": 90,
     "groundCoverDistance": 80,
     "groundCoverDistanceMobile": 50,
+    "_impostorComment": "2026-12-04 遠くの資源（木・岩・鉱床・液体の湧き出し口）を八面体インポスター（64方向から撮った写真の板）で描く。常に有効（オプションで切り替えない：ユーザー指示）。見ている点からこの距離（ブロック）より先が板になり、そのうち地形の陰に隠れる物は描かない。描画範囲（decorationDistance）は変えない。影の範囲より外にする。FrameSize は写真1枚の画素数（仮値。スマホはGPUメモリを抑えるため小さく：64で約43MB、48で約24MB）",
+    "impostorNearDistance": 60,
+    "impostorNearDistanceMobile": 45,
+    "impostorFrameSize": 64,
+    "impostorFrameSizeMobile": 48,
     "shadowSize": 110,
     "shadowSizeMobile": 80,
     "_shadowMapComment": "2026-12-03 FPS改善: 影の画像の大きさ（画素）。スマホは軽くするため小さく",
@@ -128,7 +133,14 @@
     "_zoomMinComment": "2026-12-03 ユーザー指示: 既定の距離より近づけない（キャラを寄りで見せず雰囲気で見せる）→ zoomMin = zoomDefault",
     "zoomMin": 17,
     "zoomMax": 44,
-    "buildZoom": 21
+    "buildZoom": 21,
+    "_terrainComment": "2026-12-04 カメラの地形よけ（カメラが地形の裏・地面の中に回る不具合の修正）: 見ている点とカメラの間に地形があると見下ろし角を自動で上げる。terrainMargin=視線と地面の余白（ブロック）、avoidPitchMax=上げる上限（度）。仮値",
+    "terrainMargin": 1.2,
+    "avoidPitchMax": 84,
+    "_driveFollowComment": "2026-12-04 ユーザー「車に乗ってる時はカメラ追従」: 運転中はカメラが車の後ろへ回る。driveFollowRate=回る速さ（1/秒、速度で強まる）、driveFollowMinSpeed=これより遅い・後退中は回さない（m/秒）、driveFollowDelayMs=手で回した後に待つ時間。仮値",
+    "driveFollowRate": 2.2,
+    "driveFollowMinSpeed": 1.5,
+    "driveFollowDelayMs": 1500
   },
   "player": {
     "walkSpeed": 4.5,
@@ -278,9 +290,11 @@
       "_note": "移動用の探索車（2026-12-03 ユーザー要望、仮値）。積み荷なし・自動運転なし。トラックより速く、未舗装でも速くて滑りにくい。燃料はトラックと同じ表",
       "length": 1.7,
       "width": 1.05,
-      "accel": 11,
+      "_accelComment": "2026-12-04 ユーザー「探索車加速性能高すぎる」→ 11→5 にしたが、続けて「もっとトルク高くていい」→ 発進は力強く高速の伸びは穏やかに: accel 10・torqueFalloff 0.65（未舗装で 0→時速36km 1.4秒、54km 3.0秒、65km 5.6秒。元の11は65kmまで3.2秒）。後退の加速 3.5。仮値",
+      "accel": 10,
+      "torqueFalloff": 0.65,
       "brake": 20,
-      "reverseAccel": 5,
+      "reverseAccel": 3.5,
       "maxSpeedRoad": 26,
       "maxSpeedOffroad": 20,
       "maxReverse": 7,
@@ -457,7 +471,81 @@
     },
     "maxCars": 6,
     "_formationNote": "編成（2026-12-03 ユーザー「列車は編成を決めたい」）: 先頭の機関車のうしろに、貨車（コンテナ1個をそのまま載せる）と客車を好きな順に最大 maxCars 両。旅客列車も貨物列車も混ぜられる。機関車の種類で動力が決まる（貨物=電気、旅客=燃料）",
-    "fuelMW": 85
+    "fuelMW": 85,
+    "wide": {
+      "_note": "幅2の線路の列車（2026-12-05、仮値）。座標は 2×2 の区画が1マスの粗い格子。carSpacing・trailCells は粗い格子のマス数（世界では2倍）。速さ・加速は世界のブロック/秒",
+      "carSpacing": 2.2,
+      "trailCells": 24,
+      "maxCars": 8,
+      "dwellSeconds": 10,
+      "transferSeconds": 1,
+      "containerItemsPerSecond": 20,
+      "fluidPerSecond": 40,
+      "steam": {
+        "_note": "蒸気機関車: 石炭などの品物の燃料。遅く、引く力が弱い（車両1両ごとに加速が落ちる）",
+        "maxSpeed": 9,
+        "accel": 1.4,
+        "brake": 3,
+        "perCarAccelLoss": 0.08,
+        "fuelMW": 90,
+        "fuelSlots": 2,
+        "fuels": [
+          {
+            "item": "coal",
+            "energyMJ": 300
+          },
+          {
+            "item": "solid_biofuel",
+            "energyMJ": 450
+          },
+          {
+            "item": "petroleum_coke",
+            "energyMJ": 180
+          },
+          {
+            "item": "wood",
+            "energyMJ": 100
+          }
+        ]
+      },
+      "diesel": {
+        "_note": "ディーゼル機関車: 液体燃料（m³）。パック燃料1つ＝1 m³",
+        "maxSpeed": 15,
+        "accel": 2.6,
+        "brake": 4,
+        "perCarAccelLoss": 0.05,
+        "fuelMW": 110,
+        "tankCapacity": 100,
+        "fluidFuels": [
+          {
+            "item": "fuel",
+            "energyMJ": 750
+          },
+          {
+            "item": "turbo_fuel",
+            "energyMJ": 2000
+          },
+          {
+            "item": "rocket_fuel",
+            "energyMJ": 3600
+          }
+        ],
+        "packs": {
+          "packaged_fuel": "fuel",
+          "packaged_turbofuel": "turbo_fuel",
+          "packaged_rocket_fuel": "rocket_fuel"
+        }
+      },
+      "electric": {
+        "_note": "電気機関車: 電化線路の上で電気が届いているときだけ走る。いちばん速く力が強い",
+        "maxSpeed": 22,
+        "accel": 3.6,
+        "brake": 5,
+        "perCarAccelLoss": 0.02,
+        "powerMWRunning": 110,
+        "powerMWIdle": 20
+      }
+    }
   },
   "fluids": {
     "_note": "液体（仮値。流速・圧力・高低差・ポンプ性能は仕様16-3で未確定）",

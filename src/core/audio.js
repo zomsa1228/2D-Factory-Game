@@ -69,12 +69,19 @@ const SOUNDS = {
   swingDagger: { files: ['sword-gesture3'], bus: 'sfx', volume: 0.5, pitch: 0.08, minGap: 0.08 },
   slashSword: { files: ['sword-slash2'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.1 },
   slashDagger: { files: ['knife-slash-1'], bus: 'sfx', volume: 0.55, pitch: 0.07, minGap: 0.08 },
-  // 銃（「戦闘[2]」の素材そのまま: 鉄筋ガン=狙撃銃発射＋狙撃銃のボルトアクション、リロード=サブマシンガンの弾倉・ボルトリリース）
+  // 銃（「戦闘[2]」の素材そのまま: ボルトアクションライフル=狙撃銃発射＋狙撃銃のボルトアクション、リロード=サブマシンガンの弾倉・ボルトリリース）
   pistol: { files: ['sniperrifle--firing1'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.1 },
   boltAction: { files: ['sniperrifle-boltaction1'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.3 },
   magOut: { files: ['machinegun-magazine-remove1'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.3 },
   magIn: { files: ['machinegun-magazine-set1'], bus: 'sfx', volume: 0.6, pitch: 0.03, minGap: 0.3 },
   boltRelease: { files: ['machinegun-slide1'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.3 },
+  // ショットガン・槍（2026-12-05、「戦闘[1][2]」: ショットガン発射・ポンプアクション1・弾倉に弾を込める（1個分を切り出し）・ナイフで突き刺す3）
+  shotgun: { files: ['shotgun-fire'], bus: 'sfx', volume: 0.6, pitch: 0.03, minGap: 0.1 },
+  shotgunPump: { files: ['shotgun-pump'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.2 },
+  shellLoad: { files: ['shell-load'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.1 },
+  // ボルトアクションライフルのクリップ装填（2026-12-05）: 「弾倉に弾を込める」の頭1.75秒を2倍速にして、5発を一気に押し込む音にしたもの
+  clipLoad: { files: ['clip-load'], bus: 'sfx', volume: 0.65, pitch: 0.03, minGap: 0.2 },
+  spearStab: { files: ['spear-stab'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.1 },
   dryFire: { files: ['handgun-out-bullets1'], bus: 'sfx', volume: 0.5, pitch: 0.04, minGap: 0.25 },
   // ライフルの連射: 「サブマシンガン発射1」の連射部分（1発目の頭から6発分）をループにしたもの（加工はこれだけ）。
   // 撃っている間だけ鳴らす。WAV なのは MP3 の前後の無音でループ位置がずれないように。fade: 鳴り始め・止まりの速さ（秒）

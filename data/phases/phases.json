@@ -49,7 +49,16 @@
         "truck_route",
         "truck_terminal",
         "timing_gate",
-        "assembler"
+        "assembler",
+        "farmland",
+        "farmland_2x2",
+        "water_trough",
+        "water_trough_half",
+        "fence",
+        "fence_gate",
+        "cooker",
+        "composter",
+        "spinner"
       ]
     },
     {
@@ -117,7 +126,20 @@
         "filler",
         "belt_mk3",
         "conveyor_lift_mk3",
-        "storage_large"
+        "storage_large",
+        "fluid_tank_mk1",
+        "fluid_tank_mk3",
+        "wide_rail",
+        "electric_wide_rail",
+        "freight_station",
+        "container_terminal",
+        "passenger_station_w",
+        "loco_steam",
+        "loco_diesel",
+        "loco_electric",
+        "wagon_container",
+        "wagon_tank",
+        "wagon_coach"
       ]
     },
     {
@@ -170,7 +192,12 @@
         "belt_mk4",
         "conveyor_lift_mk4",
         "manufacturer",
-        "blender"
+        "blender",
+        "transformer",
+        "signal_wire",
+        "repeater",
+        "collector",
+        "dispenser"
       ],
       "features": [
         "cloud_storage"

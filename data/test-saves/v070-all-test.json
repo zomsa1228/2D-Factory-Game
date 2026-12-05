@@ -1,0 +1,4426 @@
+{
+  "format": "factory-prototype-world",
+  "version": 1,
+  "savedAt": "2026-12-05T08:56:33.565Z",
+  "world": {
+    "seed": 12345,
+    "size": "giant",
+    "sizeX": 5120,
+    "sizeZ": 5120,
+    "generator": 2,
+    "cutTrees": [
+      "tree_2557_2539",
+      "tree_2559_2541",
+      "tree_2561_2523",
+      "tree_2560_2524",
+      "tree_2562_2524",
+      "tree_2560_2550",
+      "tree_2557_2589",
+      "tree_2558_2589",
+      "tree_2561_2572",
+      "tree_2551_2536",
+      "tree_2555_2548",
+      "tree_2556_2569",
+      "tree_2552_2571",
+      "tree_2551_2572",
+      "tree_2554_2572",
+      "tree_2555_2572",
+      "tree_2553_2573",
+      "tree_2554_2573",
+      "tree_2553_2574",
+      "tree_2555_2577",
+      "tree_2553_2587",
+      "tree_2568_2537",
+      "tree_2565_2551",
+      "tree_2566_2551",
+      "tree_2547_2563",
+      "tree_2548_2565",
+      "tree_2547_2567",
+      "tree_2547_2569",
+      "tree_2548_2569",
+      "tree_2548_2570",
+      "tree_2549_2571",
+      "tree_2547_2572",
+      "tree_2548_2572",
+      "tree_2549_2572",
+      "tree_2547_2573",
+      "tree_2549_2573",
+      "tree_2549_2523",
+      "tree_2545_2525",
+      "tree_2544_2539",
+      "tree_2542_2544",
+      "tree_2544_2545",
+      "tree_2546_2552",
+      "tree_2543_2553",
+      "tree_2545_2557",
+      "tree_2541_2558",
+      "tree_2541_2562",
+      "tree_2544_2562",
+      "tree_2545_2562",
+      "tree_2543_2563",
+      "tree_2545_2563",
+      "tree_2546_2564",
+      "tree_2545_2566",
+      "tree_2546_2566",
+      "tree_2544_2567",
+      "tree_2545_2569",
+      "tree_2546_2569",
+      "tree_2546_2570",
+      "tree_2546_2572",
+      "tree_2542_2573",
+      "tree_2541_2516",
+      "tree_2545_2519",
+      "tree_2545_2581",
+      "tree_2541_2582",
+      "tree_2546_2583",
+      "tree_2544_2586",
+      "tree_2554_2604",
+      "tree_2556_2609",
+      "tree_2540_2528",
+      "tree_2537_2557",
+      "tree_2537_2563",
+      "tree_2543_2595",
+      "tree_2535_2520",
+      "tree_2539_2583",
+      "tree_2538_2587",
+      "tree_2547_2607",
+      "tree_2549_2609",
+      "tree_2533_2524",
+      "tree_2533_2526",
+      "tree_2529_2543",
+      "tree_2529_2551",
+      "tree_2531_2552",
+      "tree_2531_2570",
+      "tree_2530_2571",
+      "tree_2556_2617",
+      "tree_2593_2488",
+      "tree_2589_2489",
+      "tree_2594_2494",
+      "tree_2589_2507",
+      "tree_2589_2510",
+      "tree_2592_2511",
+      "tree_2589_2512",
+      "tree_2592_2523",
+      "tree_2590_2529",
+      "tree_2549_2612",
+      "tree_2550_2618",
+      "tree_2596_2494",
+      "tree_2599_2506",
+      "tree_2600_2522",
+      "tree_2598_2530",
+      "tree_2527_2527",
+      "tree_2526_2535",
+      "tree_2527_2545",
+      "tree_2527_2555",
+      "tree_2525_2561",
+      "tree_2523_2563",
+      "tree_2525_2570",
+      "tree_2528_2570",
+      "tree_2524_2572",
+      "tree_2527_2572",
+      "tree_2523_2574",
+      "tree_2525_2574",
+      "tree_2604_2496",
+      "tree_2602_2505",
+      "tree_2603_2522",
+      "tree_2606_2525",
+      "tree_2606_2531",
+      "tree_2604_2535",
+      "tree_2605_2539",
+      "tree_2583_2476",
+      "tree_2583_2497",
+      "tree_2587_2515",
+      "tree_2588_2515",
+      "tree_2585_2521",
+      "tree_2557_2621",
+      "tree_2590_2476",
+      "tree_2590_2480",
+      "tree_2610_2487",
+      "tree_2611_2502",
+      "tree_2612_2504",
+      "tree_2611_2507",
+      "tree_2611_2512",
+      "tree_2607_2515",
+      "tree_2609_2531",
+      "tree_2610_2535",
+      "tree_2611_2539",
+      "tree_2550_2625",
+      "tree_2618_2510",
+      "tree_2613_2517",
+      "tree_2616_2520",
+      "tree_2617_2520",
+      "tree_2615_2522",
+      "tree_2617_2527",
+      "tree_2618_2537",
+      "tree_2577_2544",
+      "tree_2579_2544",
+      "tree_2577_2554",
+      "tree_2494_2569",
+      "tree_2505_2577",
+      "tree_2503_2579"
+    ],
+    "treeWood": {}
+  },
+  "tick": 1026,
+  "cameraDirection": 0,
+  "cameraYaw": 0,
+  "cameraPitch": 34,
+  "player": {
+    "x": 2562.5,
+    "y": 0.01,
+    "z": 2557,
+    "facingAngle": 0,
+    "health": 100
+  },
+  "inventory": {
+    "seeds": 32,
+    "carrot": 32,
+    "potato": 32,
+    "spear": 1,
+    "sword": 1,
+    "shotgun": 1,
+    "pistol": 1,
+    "rifle": 1,
+    "shell": 24,
+    "bullet": 60
+  },
+  "inventoryLayout": [
+    [
+      "seeds",
+      32
+    ],
+    [
+      "carrot",
+      32
+    ],
+    [
+      "potato",
+      32
+    ],
+    [
+      "spear",
+      1
+    ],
+    [
+      "sword",
+      1
+    ],
+    [
+      "shotgun",
+      1
+    ],
+    [
+      "pistol",
+      1
+    ],
+    [
+      "rifle",
+      1
+    ],
+    [
+      "shell",
+      24
+    ],
+    [
+      "bullet",
+      60
+    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "factory": {
+    "unlocked": [
+      "power_pole",
+      "power_wire",
+      "hub",
+      "foundation",
+      "ramp_foundation_1",
+      "ramp_corner_outer",
+      "ramp_corner_inner",
+      "ramp_foundation",
+      "paint_asphalt",
+      "paint_line_white",
+      "paint_line_yellow",
+      "paint_lane",
+      "paint_stop",
+      "paint_arrow",
+      "paint_start",
+      "paint_goal",
+      "paint_parking",
+      "paint_erase",
+      "target_dummy",
+      "foundation_2x2",
+      "wall",
+      "wall_half",
+      "wall_low",
+      "wall_low_half"
+    ],
+    "carriedContainers": [],
+    "buildings": [
+      {
+        "id": "b1",
+        "typeId": "hub",
+        "x": 2557,
+        "y": 0,
+        "z": 2557,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b46",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2524,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b47",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2526,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b48",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2528,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b49",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2530,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b50",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2532,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b51",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2534,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b52",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2536,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b53",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2538,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b54",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2540,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b55",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2542,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b56",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2544,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b57",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2546,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b58",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2548,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b59",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2550,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b60",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2552,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b61",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2554,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b62",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2556,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b63",
+        "typeId": "wide_rail",
+        "x": 2564,
+        "y": 0,
+        "z": 2558,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b64",
+        "typeId": "freight_station",
+        "x": 2564,
+        "y": 0,
+        "z": 2560,
+        "rotation": 0,
+        "shape": null,
+        "fuel": {
+          "item": "coal",
+          "amount": 29
+        },
+        "fuelEnergy": 0,
+        "fluidIn": null,
+        "stationName": "貨物駅 1",
+        "stationMode": "load",
+        "fuelFluid": null,
+        "cargoIn": {},
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b65",
+        "typeId": "container_terminal",
+        "x": 2564,
+        "y": 0,
+        "z": 2516,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "stationName": "コンテナターミナル 1",
+        "slots": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "platformMode": "unload",
+        "stationMode": "unload",
+        "fuelFluid": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b415",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2584,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b416",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2586,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b417",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2588,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b418",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2590,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b419",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2592,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b420",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2594,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b421",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2596,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b422",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2598,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b423",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2600,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b424",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2602,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b425",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2604,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b426",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2606,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b427",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2608,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b428",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2610,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b429",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2612,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b430",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2614,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b431",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2616,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b432",
+        "typeId": "electric_wide_rail",
+        "x": 2542,
+        "y": 0,
+        "z": 2618,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b433",
+        "typeId": "passenger_station_w",
+        "x": 2542,
+        "y": 0,
+        "z": 2620,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "stationName": "旅客駅 1",
+        "stationMode": "unload",
+        "fuelFluid": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b434",
+        "typeId": "passenger_station_w",
+        "x": 2542,
+        "y": 0,
+        "z": 2576,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "stationName": "旅客駅 2",
+        "stationMode": "unload",
+        "fuelFluid": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b435",
+        "typeId": "biomass_burner",
+        "x": 2548,
+        "y": 0,
+        "z": 2624,
+        "rotation": 0,
+        "shape": null,
+        "fuel": {
+          "item": "solid_biofuel",
+          "amount": 199
+        },
+        "fuelEnergy": 297.71666666667926,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b436",
+        "typeId": "biomass_burner",
+        "x": 2550,
+        "y": 0,
+        "z": 2624,
+        "rotation": 0,
+        "shape": null,
+        "fuel": {
+          "item": "solid_biofuel",
+          "amount": 199
+        },
+        "fuelEnergy": 297.71666666667926,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b437",
+        "typeId": "biomass_burner",
+        "x": 2552,
+        "y": 0,
+        "z": 2624,
+        "rotation": 0,
+        "shape": null,
+        "fuel": {
+          "item": "solid_biofuel",
+          "amount": 199
+        },
+        "fuelEnergy": 297.71666666667926,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b438",
+        "typeId": "biomass_burner",
+        "x": 2548,
+        "y": 0,
+        "z": 2626,
+        "rotation": 0,
+        "shape": null,
+        "fuel": {
+          "item": "solid_biofuel",
+          "amount": 199
+        },
+        "fuelEnergy": 297.71666666667926,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b439",
+        "typeId": "biomass_burner",
+        "x": 2550,
+        "y": 0,
+        "z": 2626,
+        "rotation": 0,
+        "shape": null,
+        "fuel": {
+          "item": "solid_biofuel",
+          "amount": 199
+        },
+        "fuelEnergy": 297.71666666667926,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b440",
+        "typeId": "power_pole",
+        "x": 2547,
+        "y": 0,
+        "z": 2622,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b441",
+        "typeId": "power_wire",
+        "x": 2548,
+        "y": 0,
+        "z": 2624,
+        "rotation": 0,
+        "shape": null,
+        "path": [
+          {
+            "x": 2548.5,
+            "y": 0.7,
+            "z": 2625.12
+          },
+          {
+            "x": 2547,
+            "y": 1.68,
+            "z": 2622
+          }
+        ],
+        "ends": [
+          "b435",
+          "b440"
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b442",
+        "typeId": "power_wire",
+        "x": 2550,
+        "y": 0,
+        "z": 2624,
+        "rotation": 0,
+        "shape": null,
+        "path": [
+          {
+            "x": 2550.5,
+            "y": 0.7,
+            "z": 2625.12
+          },
+          {
+            "x": 2547,
+            "y": 1.68,
+            "z": 2622
+          }
+        ],
+        "ends": [
+          "b436",
+          "b440"
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b443",
+        "typeId": "power_wire",
+        "x": 2552,
+        "y": 0,
+        "z": 2624,
+        "rotation": 0,
+        "shape": null,
+        "path": [
+          {
+            "x": 2552.5,
+            "y": 0.7,
+            "z": 2625.12
+          },
+          {
+            "x": 2547,
+            "y": 1.68,
+            "z": 2622
+          }
+        ],
+        "ends": [
+          "b437",
+          "b440"
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b444",
+        "typeId": "power_wire",
+        "x": 2548,
+        "y": 0,
+        "z": 2626,
+        "rotation": 0,
+        "shape": null,
+        "path": [
+          {
+            "x": 2548.5,
+            "y": 0.7,
+            "z": 2627.12
+          },
+          {
+            "x": 2547,
+            "y": 1.68,
+            "z": 2622
+          }
+        ],
+        "ends": [
+          "b438",
+          "b440"
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b445",
+        "typeId": "power_wire",
+        "x": 2550,
+        "y": 0,
+        "z": 2626,
+        "rotation": 0,
+        "shape": null,
+        "path": [
+          {
+            "x": 2550.5,
+            "y": 0.7,
+            "z": 2627.12
+          },
+          {
+            "x": 2547,
+            "y": 1.68,
+            "z": 2622
+          }
+        ],
+        "ends": [
+          "b439",
+          "b440"
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b446",
+        "typeId": "power_wire",
+        "x": 2547,
+        "y": 0,
+        "z": 2622,
+        "rotation": 0,
+        "shape": null,
+        "path": [
+          {
+            "x": 2547,
+            "y": 1.68,
+            "z": 2622
+          },
+          {
+            "x": 2544,
+            "y": 1.8199999999999998,
+            "z": 2628.12
+          }
+        ],
+        "ends": [
+          "b440",
+          "b433"
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b447",
+        "typeId": "storage",
+        "x": 2573,
+        "y": 0,
+        "z": 2552,
+        "rotation": 0,
+        "shape": null,
+        "storage": {
+          "iron_plate": 1989
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b448",
+        "typeId": "belt_mk1",
+        "x": 2573,
+        "y": 0,
+        "z": 2551,
+        "rotation": 0,
+        "shape": null,
+        "items": [
+          {
+            "item": "iron_plate",
+            "pos": 0.9833333333333305
+          },
+          {
+            "item": "iron_plate",
+            "pos": 0.47500000000000064
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b449",
+        "typeId": "belt_mk1",
+        "x": 2573,
+        "y": 0,
+        "z": 2550,
+        "rotation": 0,
+        "shape": null,
+        "items": [
+          {
+            "item": "iron_plate",
+            "pos": 0.9916666666666627
+          },
+          {
+            "item": "iron_plate",
+            "pos": 0.48333333333333284
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b450",
+        "typeId": "belt_mk1",
+        "x": 2573,
+        "y": 0,
+        "z": 2549,
+        "rotation": 0,
+        "shape": null,
+        "items": [
+          {
+            "item": "iron_plate",
+            "pos": 0.9999999999999949
+          },
+          {
+            "item": "iron_plate",
+            "pos": 0.4916666666666651
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b451",
+        "typeId": "belt_mk1",
+        "x": 2573,
+        "y": 0,
+        "z": 2548,
+        "rotation": 0,
+        "shape": null,
+        "items": [
+          {
+            "item": "iron_plate",
+            "pos": 0.49999999999999734
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b452",
+        "typeId": "belt_mk1",
+        "x": 2573,
+        "y": 0,
+        "z": 2547,
+        "rotation": 0,
+        "shape": null,
+        "items": [
+          {
+            "item": "iron_plate",
+            "pos": 0.5083333333333295
+          },
+          {
+            "item": "iron_plate",
+            "pos": 0.008333333333327086
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b453",
+        "typeId": "belt_mk1",
+        "x": 2573,
+        "y": 0,
+        "z": 2545,
+        "rotation": 0,
+        "shape": null,
+        "items": [
+          {
+            "item": "iron_plate",
+            "pos": 0.5000000000000007
+          },
+          {
+            "item": "iron_plate",
+            "pos": 0
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b454",
+        "typeId": "belt_mk1",
+        "x": 2573,
+        "y": 0,
+        "z": 2544,
+        "rotation": 0,
+        "shape": null,
+        "items": [],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b455",
+        "typeId": "belt_mk1",
+        "x": 2573,
+        "y": 0,
+        "z": 2543,
+        "rotation": 0,
+        "shape": null,
+        "items": [
+          {
+            "item": "iron_rod",
+            "pos": 0.49999999999999734
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b456",
+        "typeId": "belt_mk1",
+        "x": 2573,
+        "y": 0,
+        "z": 2542,
+        "rotation": 0,
+        "shape": null,
+        "items": [
+          {
+            "item": "iron_rod",
+            "pos": 0.5083333333333295
+          },
+          {
+            "item": "iron_rod",
+            "pos": 0.008333333333327086
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b457",
+        "typeId": "belt_mk1",
+        "x": 2573,
+        "y": 0,
+        "z": 2541,
+        "rotation": 0,
+        "shape": null,
+        "items": [
+          {
+            "item": "iron_rod",
+            "pos": 0.5166666666666617
+          },
+          {
+            "item": "iron_rod",
+            "pos": 0.016666666666659308
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b458",
+        "typeId": "merger",
+        "x": 2573,
+        "y": 0,
+        "z": 2546,
+        "rotation": 0,
+        "shape": null,
+        "buffer": null,
+        "priorities": [
+          1,
+          2,
+          3
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b459",
+        "typeId": "storage",
+        "x": 2578,
+        "y": 0,
+        "z": 2550,
+        "rotation": 0,
+        "shape": null,
+        "storage": {
+          "copper_ingot": 1989
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b460",
+        "typeId": "belt_mk1",
+        "x": 2578,
+        "y": 0,
+        "z": 2549,
+        "rotation": 0,
+        "shape": null,
+        "items": [
+          {
+            "item": "copper_ingot",
+            "pos": 0.9833333333333305
+          },
+          {
+            "item": "copper_ingot",
+            "pos": 0.47500000000000064
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b461",
+        "typeId": "belt_mk1",
+        "x": 2578,
+        "y": 0,
+        "z": 2548,
+        "rotation": 0,
+        "shape": null,
+        "items": [
+          {
+            "item": "copper_ingot",
+            "pos": 0.9916666666666627
+          },
+          {
+            "item": "copper_ingot",
+            "pos": 0.48333333333333284
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b462",
+        "typeId": "belt_mk1",
+        "x": 2578,
+        "y": 0,
+        "z": 2547,
+        "rotation": 0,
+        "shape": null,
+        "items": [
+          {
+            "item": "copper_ingot",
+            "pos": 0.9999999999999949
+          },
+          {
+            "item": "copper_ingot",
+            "pos": 0.4916666666666651
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b463",
+        "typeId": "belt_mk1",
+        "x": 2578,
+        "y": 0,
+        "z": 2546,
+        "rotation": 1,
+        "shape": null,
+        "items": [
+          {
+            "item": "copper_ingot",
+            "pos": 0.49999999999999734
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b464",
+        "typeId": "belt_mk1",
+        "x": 2577,
+        "y": 0,
+        "z": 2546,
+        "rotation": 1,
+        "shape": null,
+        "items": [
+          {
+            "item": "copper_ingot",
+            "pos": 0.5083333333333295
+          },
+          {
+            "item": "copper_ingot",
+            "pos": 0.008333333333327086
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b465",
+        "typeId": "belt_mk1",
+        "x": 2576,
+        "y": 0,
+        "z": 2546,
+        "rotation": 1,
+        "shape": null,
+        "items": [
+          {
+            "item": "copper_ingot",
+            "pos": 0.5166666666666617
+          },
+          {
+            "item": "copper_ingot",
+            "pos": 0.016666666666659308
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b466",
+        "typeId": "belt_mk1",
+        "x": 2575,
+        "y": 0,
+        "z": 2546,
+        "rotation": 1,
+        "shape": null,
+        "items": [],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b467",
+        "typeId": "belt_mk1",
+        "x": 2574,
+        "y": 0,
+        "z": 2546,
+        "rotation": 1,
+        "shape": null,
+        "items": [],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b468",
+        "typeId": "storage",
+        "x": 2577,
+        "y": 0,
+        "z": 2543,
+        "rotation": 1,
+        "shape": null,
+        "storage": {
+          "iron_rod": 1989
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b469",
+        "typeId": "belt_mk1",
+        "x": 2576,
+        "y": 0,
+        "z": 2543,
+        "rotation": 1,
+        "shape": null,
+        "items": [
+          {
+            "item": "iron_rod",
+            "pos": 0.9833333333333305
+          },
+          {
+            "item": "iron_rod",
+            "pos": 0.47500000000000064
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b470",
+        "typeId": "belt_mk1",
+        "x": 2575,
+        "y": 0,
+        "z": 2543,
+        "rotation": 1,
+        "shape": null,
+        "items": [
+          {
+            "item": "iron_rod",
+            "pos": 0.9916666666666627
+          },
+          {
+            "item": "iron_rod",
+            "pos": 0.48333333333333284
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b471",
+        "typeId": "belt_mk1",
+        "x": 2574,
+        "y": 0,
+        "z": 2543,
+        "rotation": 1,
+        "shape": null,
+        "items": [
+          {
+            "item": "iron_rod",
+            "pos": 0.9999999999999949
+          },
+          {
+            "item": "iron_rod",
+            "pos": 0.4916666666666651
+          }
+        ],
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b472",
+        "typeId": "storage",
+        "x": 2573,
+        "y": 0,
+        "z": 2539,
+        "rotation": 0,
+        "shape": null,
+        "storage": {},
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b473",
+        "typeId": "farmland",
+        "x": 2494,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b474",
+        "typeId": "farmland",
+        "x": 2494,
+        "y": 1,
+        "z": 2567,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b475",
+        "typeId": "farmland",
+        "x": 2494,
+        "y": 1,
+        "z": 2568,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b476",
+        "typeId": "farmland",
+        "x": 2494,
+        "y": 1,
+        "z": 2569,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b477",
+        "typeId": "farmland",
+        "x": 2494,
+        "y": 1,
+        "z": 2570,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b478",
+        "typeId": "farmland",
+        "x": 2494,
+        "y": 1,
+        "z": 2571,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b479",
+        "typeId": "farmland",
+        "x": 2494,
+        "y": 1,
+        "z": 2572,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b480",
+        "typeId": "farmland",
+        "x": 2494,
+        "y": 1,
+        "z": 2573,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b481",
+        "typeId": "farmland",
+        "x": 2495,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b482",
+        "typeId": "farmland",
+        "x": 2495,
+        "y": 1,
+        "z": 2567,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b483",
+        "typeId": "farmland",
+        "x": 2495,
+        "y": 1,
+        "z": 2568,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b484",
+        "typeId": "farmland",
+        "x": 2495,
+        "y": 1,
+        "z": 2569,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b485",
+        "typeId": "farmland",
+        "x": 2495,
+        "y": 1,
+        "z": 2570,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b486",
+        "typeId": "farmland",
+        "x": 2495,
+        "y": 1,
+        "z": 2571,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b487",
+        "typeId": "farmland",
+        "x": 2495,
+        "y": 1,
+        "z": 2572,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b488",
+        "typeId": "farmland",
+        "x": 2495,
+        "y": 1,
+        "z": 2573,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b489",
+        "typeId": "farmland",
+        "x": 2496,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b490",
+        "typeId": "farmland",
+        "x": 2496,
+        "y": 1,
+        "z": 2567,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b491",
+        "typeId": "farmland",
+        "x": 2496,
+        "y": 1,
+        "z": 2568,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b492",
+        "typeId": "farmland",
+        "x": 2496,
+        "y": 1,
+        "z": 2569,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b493",
+        "typeId": "farmland",
+        "x": 2496,
+        "y": 1,
+        "z": 2570,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b494",
+        "typeId": "farmland",
+        "x": 2496,
+        "y": 1,
+        "z": 2571,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b495",
+        "typeId": "farmland",
+        "x": 2496,
+        "y": 1,
+        "z": 2572,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b496",
+        "typeId": "farmland",
+        "x": 2496,
+        "y": 1,
+        "z": 2573,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b497",
+        "typeId": "farmland",
+        "x": 2497,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b498",
+        "typeId": "farmland",
+        "x": 2497,
+        "y": 1,
+        "z": 2567,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b499",
+        "typeId": "farmland",
+        "x": 2497,
+        "y": 1,
+        "z": 2568,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b500",
+        "typeId": "farmland",
+        "x": 2497,
+        "y": 1,
+        "z": 2569,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b501",
+        "typeId": "farmland",
+        "x": 2497,
+        "y": 1,
+        "z": 2570,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b502",
+        "typeId": "farmland",
+        "x": 2497,
+        "y": 1,
+        "z": 2571,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b503",
+        "typeId": "farmland",
+        "x": 2497,
+        "y": 1,
+        "z": 2572,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b504",
+        "typeId": "farmland",
+        "x": 2497,
+        "y": 1,
+        "z": 2573,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b505",
+        "typeId": "farmland",
+        "x": 2498,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b506",
+        "typeId": "farmland",
+        "x": 2498,
+        "y": 1,
+        "z": 2567,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b507",
+        "typeId": "farmland",
+        "x": 2498,
+        "y": 1,
+        "z": 2568,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b508",
+        "typeId": "farmland",
+        "x": 2498,
+        "y": 1,
+        "z": 2569,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b509",
+        "typeId": "farmland",
+        "x": 2498,
+        "y": 1,
+        "z": 2570,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b510",
+        "typeId": "farmland",
+        "x": 2498,
+        "y": 1,
+        "z": 2571,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b511",
+        "typeId": "farmland",
+        "x": 2498,
+        "y": 1,
+        "z": 2572,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b512",
+        "typeId": "farmland",
+        "x": 2498,
+        "y": 1,
+        "z": 2573,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b513",
+        "typeId": "farmland",
+        "x": 2499,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b514",
+        "typeId": "farmland",
+        "x": 2499,
+        "y": 1,
+        "z": 2567,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b515",
+        "typeId": "farmland",
+        "x": 2499,
+        "y": 1,
+        "z": 2568,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b516",
+        "typeId": "farmland",
+        "x": 2499,
+        "y": 1,
+        "z": 2569,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b517",
+        "typeId": "farmland",
+        "x": 2499,
+        "y": 1,
+        "z": 2570,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b518",
+        "typeId": "farmland",
+        "x": 2499,
+        "y": 1,
+        "z": 2571,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b519",
+        "typeId": "farmland",
+        "x": 2499,
+        "y": 1,
+        "z": 2572,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b520",
+        "typeId": "farmland",
+        "x": 2499,
+        "y": 1,
+        "z": 2573,
+        "rotation": 0,
+        "shape": null,
+        "paint": null,
+        "tile": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b521",
+        "typeId": "water_trough_half",
+        "x": 2500,
+        "y": 1,
+        "z": 2569,
+        "rotation": 0,
+        "shape": null,
+        "fluidStore": {
+          "item": "water",
+          "amount": 50
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b522",
+        "typeId": "dispenser",
+        "x": 2499,
+        "y": 1,
+        "z": 2574,
+        "rotation": 0,
+        "shape": null,
+        "held": {
+          "item": "packaged_water",
+          "amount": 20
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b523",
+        "typeId": "signal_wire",
+        "x": 2499,
+        "y": 1,
+        "z": 2575,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b524",
+        "typeId": "repeater",
+        "x": 2499,
+        "y": 1,
+        "z": 2576,
+        "rotation": 0,
+        "shape": null,
+        "delay": 1,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b525",
+        "typeId": "signal_wire",
+        "x": 2499,
+        "y": 1,
+        "z": 2577,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b526",
+        "typeId": "transformer",
+        "x": 2499,
+        "y": 1,
+        "z": 2578,
+        "rotation": 0,
+        "shape": null,
+        "mode": "off",
+        "pulseSeconds": 60,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b527",
+        "typeId": "collector",
+        "x": 2499,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b528",
+        "typeId": "fence",
+        "x": 2504,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b529",
+        "typeId": "fence",
+        "x": 2504,
+        "y": 1,
+        "z": 2575,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b530",
+        "typeId": "fence",
+        "x": 2505,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b531",
+        "typeId": "fence",
+        "x": 2505,
+        "y": 1,
+        "z": 2575,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b532",
+        "typeId": "fence",
+        "x": 2504,
+        "y": 1,
+        "z": 2567,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b533",
+        "typeId": "fence",
+        "x": 2513,
+        "y": 1,
+        "z": 2567,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b534",
+        "typeId": "fence",
+        "x": 2506,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b535",
+        "typeId": "fence",
+        "x": 2506,
+        "y": 1,
+        "z": 2575,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b536",
+        "typeId": "fence",
+        "x": 2504,
+        "y": 1,
+        "z": 2568,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b537",
+        "typeId": "fence",
+        "x": 2513,
+        "y": 1,
+        "z": 2568,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b538",
+        "typeId": "fence",
+        "x": 2507,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b539",
+        "typeId": "fence",
+        "x": 2507,
+        "y": 1,
+        "z": 2575,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b540",
+        "typeId": "fence",
+        "x": 2504,
+        "y": 1,
+        "z": 2569,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b541",
+        "typeId": "fence",
+        "x": 2513,
+        "y": 1,
+        "z": 2569,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b542",
+        "typeId": "fence",
+        "x": 2508,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b543",
+        "typeId": "fence",
+        "x": 2508,
+        "y": 1,
+        "z": 2575,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b544",
+        "typeId": "fence",
+        "x": 2504,
+        "y": 1,
+        "z": 2570,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b545",
+        "typeId": "fence",
+        "x": 2513,
+        "y": 1,
+        "z": 2570,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b546",
+        "typeId": "fence",
+        "x": 2509,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b547",
+        "typeId": "fence",
+        "x": 2509,
+        "y": 1,
+        "z": 2575,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b548",
+        "typeId": "fence",
+        "x": 2504,
+        "y": 1,
+        "z": 2571,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b549",
+        "typeId": "fence",
+        "x": 2510,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b550",
+        "typeId": "fence",
+        "x": 2510,
+        "y": 1,
+        "z": 2575,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b551",
+        "typeId": "fence",
+        "x": 2504,
+        "y": 1,
+        "z": 2572,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b552",
+        "typeId": "fence",
+        "x": 2513,
+        "y": 1,
+        "z": 2572,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b553",
+        "typeId": "fence",
+        "x": 2511,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b554",
+        "typeId": "fence",
+        "x": 2511,
+        "y": 1,
+        "z": 2575,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b555",
+        "typeId": "fence",
+        "x": 2504,
+        "y": 1,
+        "z": 2573,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b556",
+        "typeId": "fence",
+        "x": 2513,
+        "y": 1,
+        "z": 2573,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b557",
+        "typeId": "fence",
+        "x": 2512,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b558",
+        "typeId": "fence",
+        "x": 2512,
+        "y": 1,
+        "z": 2575,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b559",
+        "typeId": "fence",
+        "x": 2504,
+        "y": 1,
+        "z": 2574,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b560",
+        "typeId": "fence",
+        "x": 2513,
+        "y": 1,
+        "z": 2574,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b561",
+        "typeId": "fence",
+        "x": 2513,
+        "y": 1,
+        "z": 2566,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b562",
+        "typeId": "fence",
+        "x": 2513,
+        "y": 1,
+        "z": 2575,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b563",
+        "typeId": "fence_gate",
+        "x": 2513,
+        "y": 1,
+        "z": 2571,
+        "rotation": 1,
+        "shape": null,
+        "open": false,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b564",
+        "typeId": "water_trough",
+        "x": 2506,
+        "y": 1,
+        "z": 2568,
+        "rotation": 0,
+        "shape": null,
+        "fluidStore": {
+          "item": "water",
+          "amount": 50
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b565",
+        "typeId": "fence",
+        "x": 2506,
+        "y": 1,
+        "z": 2563,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b566",
+        "typeId": "fence",
+        "x": 2507,
+        "y": 1,
+        "z": 2563,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b567",
+        "typeId": "fence",
+        "x": 2508,
+        "y": 1,
+        "z": 2563,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b568",
+        "typeId": "fence",
+        "x": 2509,
+        "y": 1,
+        "z": 2563,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b569",
+        "typeId": "fence",
+        "x": 2510,
+        "y": 1,
+        "z": 2563,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b570",
+        "typeId": "fence",
+        "x": 2511,
+        "y": 1,
+        "z": 2563,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b571",
+        "typeId": "storage_small",
+        "x": 2554,
+        "y": 0,
+        "z": 2552,
+        "rotation": 0,
+        "shape": null,
+        "storage": {
+          "iron_plate": 150,
+          "copper_ingot": 70,
+          "bullet": 100
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      }
+    ]
+  },
+  "lines": [],
+  "vehicles": [],
+  "trains": [
+    {
+      "id": "t1",
+      "gauge": 2,
+      "power": "steam",
+      "fluidFuel": null,
+      "kind": "freight",
+      "fuel": {
+        "item": "coal",
+        "amount": 128
+      },
+      "fuelEnergy": 228,
+      "name": "貨物列車 1",
+      "trail": [
+        {
+          "x": 1282,
+          "z": 1283
+        },
+        {
+          "x": 1282,
+          "z": 1282
+        },
+        {
+          "x": 1282,
+          "z": 1281
+        },
+        {
+          "x": 1282,
+          "z": 1280
+        },
+        {
+          "x": 1282,
+          "z": 1279
+        },
+        {
+          "x": 1282,
+          "z": 1278
+        },
+        {
+          "x": 1282,
+          "z": 1277
+        },
+        {
+          "x": 1282,
+          "z": 1276
+        },
+        {
+          "x": 1282,
+          "z": 1275
+        },
+        {
+          "x": 1282,
+          "z": 1274
+        },
+        {
+          "x": 1282,
+          "z": 1273
+        },
+        {
+          "x": 1282,
+          "z": 1272
+        },
+        {
+          "x": 1282,
+          "z": 1271
+        },
+        {
+          "x": 1282,
+          "z": 1270
+        },
+        {
+          "x": 1282,
+          "z": 1269
+        },
+        {
+          "x": 1282,
+          "z": 1268
+        },
+        {
+          "x": 1282,
+          "z": 1267
+        },
+        {
+          "x": 1282,
+          "z": 1266
+        },
+        {
+          "x": 1282,
+          "z": 1265
+        },
+        {
+          "x": 1282,
+          "z": 1264
+        },
+        {
+          "x": 1282,
+          "z": 1263
+        },
+        {
+          "x": 1282,
+          "z": 1262
+        },
+        {
+          "x": 1282,
+          "z": 1261
+        },
+        {
+          "x": 1282,
+          "z": 1260
+        }
+      ],
+      "wagons": [
+        {
+          "type": "container",
+          "cargo": {
+            "storage": {
+              "iron_plate": 200,
+              "copper_ingot": 100
+            }
+          },
+          "cargo2": null
+        },
+        {
+          "type": "container",
+          "cargo": {
+            "storage": {
+              "iron_plate": 200,
+              "copper_ingot": 100
+            }
+          },
+          "cargo2": null
+        },
+        {
+          "type": "tank",
+          "cargo": null,
+          "fluid": {
+            "item": "water",
+            "amount": 199.99999999999932
+          }
+        },
+        {
+          "type": "power",
+          "cargo": null
+        }
+      ],
+      "schedule": [
+        "b64",
+        "b65"
+      ],
+      "lineId": null,
+      "scheduleIndex": 0,
+      "auto": true,
+      "reversed": false
+    },
+    {
+      "id": "t2",
+      "gauge": 2,
+      "power": "electric",
+      "fluidFuel": null,
+      "kind": "passenger",
+      "fuel": null,
+      "fuelEnergy": 0,
+      "name": "旅客列車 2",
+      "trail": [
+        {
+          "x": 1271,
+          "z": 1313
+        },
+        {
+          "x": 1271,
+          "z": 1312
+        },
+        {
+          "x": 1271,
+          "z": 1311
+        },
+        {
+          "x": 1271,
+          "z": 1310
+        },
+        {
+          "x": 1271,
+          "z": 1309
+        },
+        {
+          "x": 1271,
+          "z": 1308
+        },
+        {
+          "x": 1271,
+          "z": 1307
+        },
+        {
+          "x": 1271,
+          "z": 1306
+        },
+        {
+          "x": 1271,
+          "z": 1305
+        },
+        {
+          "x": 1271,
+          "z": 1304
+        },
+        {
+          "x": 1271,
+          "z": 1303
+        },
+        {
+          "x": 1271,
+          "z": 1302
+        },
+        {
+          "x": 1271,
+          "z": 1301
+        },
+        {
+          "x": 1271,
+          "z": 1300
+        },
+        {
+          "x": 1271,
+          "z": 1299
+        },
+        {
+          "x": 1271,
+          "z": 1298
+        },
+        {
+          "x": 1271,
+          "z": 1297
+        },
+        {
+          "x": 1271,
+          "z": 1296
+        },
+        {
+          "x": 1271,
+          "z": 1295
+        },
+        {
+          "x": 1271,
+          "z": 1294
+        },
+        {
+          "x": 1271,
+          "z": 1293
+        },
+        {
+          "x": 1271,
+          "z": 1292
+        },
+        {
+          "x": 1271,
+          "z": 1291
+        },
+        {
+          "x": 1271,
+          "z": 1290
+        }
+      ],
+      "wagons": [
+        {
+          "type": "coach",
+          "cargo": null
+        },
+        {
+          "type": "coach",
+          "cargo": null
+        },
+        {
+          "type": "power",
+          "cargo": null
+        }
+      ],
+      "schedule": [
+        "b433",
+        "b434"
+      ],
+      "lineId": null,
+      "scheduleIndex": 0,
+      "auto": true,
+      "reversed": false
+    }
+  ],
+  "timing": {},
+  "hub": {
+    "taskIndex": 0,
+    "state": "active",
+    "delivered": {},
+    "shuttleTicks": 0,
+    "history": [],
+    "tutorialSkipped": false,
+    "features": [],
+    "elevator": {
+      "order": null,
+      "delivered": {},
+      "shuttleTicks": 0,
+      "shipping": false,
+      "shipped": 0,
+      "totals": {}
+    }
+  },
+  "cloud": {},
+  "handcraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "equipCraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "hotbar": {
+    "slots": [
+      {
+        "item": "seeds"
+      },
+      {
+        "item": "carrot"
+      },
+      {
+        "item": "potato"
+      },
+      {
+        "item": "spear"
+      },
+      {
+        "item": "sword"
+      },
+      {
+        "item": "shotgun"
+      },
+      {
+        "item": "pistol"
+      },
+      {
+        "item": "rifle"
+      },
+      null
+    ],
+    "dismissed": [],
+    "selected": 0
+  },
+  "gear": {
+    "pickaxe": "pickaxe",
+    "axe": "axe"
+  },
+  "chainsaw": {
+    "fuelMJ": 0
+  },
+  "farm": {
+    "crops": [
+      [
+        "2494,2566",
+        "wheat",
+        4
+      ],
+      [
+        "2494,2567",
+        "wheat",
+        104
+      ],
+      [
+        "2494,2568",
+        "wheat",
+        204
+      ],
+      [
+        "2494,2569",
+        "wheat",
+        300
+      ],
+      [
+        "2494,2570",
+        "wheat",
+        4
+      ],
+      [
+        "2494,2571",
+        "wheat",
+        104
+      ],
+      [
+        "2494,2572",
+        "wheat",
+        204
+      ],
+      [
+        "2494,2573",
+        "wheat",
+        300
+      ],
+      [
+        "2495,2566",
+        "carrot",
+        4
+      ],
+      [
+        "2495,2567",
+        "carrot",
+        104
+      ],
+      [
+        "2495,2568",
+        "carrot",
+        204
+      ],
+      [
+        "2495,2569",
+        "carrot",
+        300
+      ],
+      [
+        "2495,2570",
+        "carrot",
+        4
+      ],
+      [
+        "2495,2571",
+        "carrot",
+        104
+      ],
+      [
+        "2495,2572",
+        "carrot",
+        204
+      ],
+      [
+        "2495,2573",
+        "carrot",
+        300
+      ],
+      [
+        "2496,2566",
+        "potato",
+        7
+      ],
+      [
+        "2496,2567",
+        "potato",
+        107
+      ],
+      [
+        "2496,2568",
+        "potato",
+        207
+      ],
+      [
+        "2496,2569",
+        "potato",
+        300
+      ],
+      [
+        "2496,2570",
+        "potato",
+        7
+      ],
+      [
+        "2496,2571",
+        "potato",
+        107
+      ],
+      [
+        "2496,2572",
+        "potato",
+        207
+      ],
+      [
+        "2496,2573",
+        "potato",
+        300
+      ],
+      [
+        "2497,2566",
+        "wheat",
+        7
+      ],
+      [
+        "2497,2567",
+        "wheat",
+        107
+      ],
+      [
+        "2497,2568",
+        "wheat",
+        207
+      ],
+      [
+        "2497,2569",
+        "wheat",
+        300
+      ],
+      [
+        "2497,2570",
+        "wheat",
+        7
+      ],
+      [
+        "2497,2571",
+        "wheat",
+        107
+      ],
+      [
+        "2497,2572",
+        "wheat",
+        207
+      ],
+      [
+        "2497,2573",
+        "wheat",
+        300
+      ],
+      [
+        "2498,2566",
+        "carrot",
+        7
+      ],
+      [
+        "2498,2567",
+        "carrot",
+        107
+      ],
+      [
+        "2498,2568",
+        "carrot",
+        207
+      ],
+      [
+        "2498,2569",
+        "carrot",
+        300
+      ],
+      [
+        "2498,2570",
+        "carrot",
+        7
+      ],
+      [
+        "2498,2571",
+        "carrot",
+        107
+      ],
+      [
+        "2498,2572",
+        "carrot",
+        207
+      ],
+      [
+        "2498,2573",
+        "carrot",
+        300
+      ],
+      [
+        "2499,2567",
+        "wheat",
+        300
+      ],
+      [
+        "2499,2568",
+        "wheat",
+        300
+      ],
+      [
+        "2499,2569",
+        "wheat",
+        300
+      ],
+      [
+        "2499,2570",
+        "wheat",
+        300
+      ],
+      [
+        "2499,2571",
+        "wheat",
+        300
+      ],
+      [
+        "2499,2572",
+        "wheat",
+        300
+      ],
+      [
+        "2499,2573",
+        "wheat",
+        300
+      ]
+    ],
+    "piles": [],
+    "animals": [
+      {
+        "type": "cow",
+        "x": 2559.92,
+        "z": 2539.45,
+        "y": 0,
+        "hp": 40,
+        "heading": -1.49,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2562.7,
+        "z": 2538.41,
+        "y": 0,
+        "hp": 40,
+        "heading": -0.14,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2561.36,
+        "z": 2538.86,
+        "y": 0,
+        "hp": 40,
+        "heading": -0.23,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2561.79,
+        "z": 2535.47,
+        "y": 0,
+        "hp": 40,
+        "heading": -3.09,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2543.76,
+        "z": 2566.91,
+        "y": 0,
+        "hp": 40,
+        "heading": 2.03,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2537.47,
+        "z": 2564.46,
+        "y": 0,
+        "hp": 40,
+        "heading": -1.56,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2540.08,
+        "z": 2558,
+        "y": 0,
+        "hp": 40,
+        "heading": 2.39,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2581.25,
+        "z": 2558.64,
+        "y": 0,
+        "hp": 40,
+        "heading": -0.85,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2576.53,
+        "z": 2553.81,
+        "y": 0,
+        "hp": 40,
+        "heading": 2.59,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2576.61,
+        "z": 2559.74,
+        "y": 0,
+        "hp": 40,
+        "heading": 0.34,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2577.14,
+        "z": 2557.06,
+        "y": 0,
+        "hp": 40,
+        "heading": 2.42,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "chicken",
+        "x": 2557.6,
+        "z": 2564.32,
+        "y": 0,
+        "hp": 16,
+        "heading": -1.16,
+        "grow": 0,
+        "breed": 0,
+        "egg": 448
+      },
+      {
+        "type": "chicken",
+        "x": 2558.65,
+        "z": 2569.08,
+        "y": 0,
+        "hp": 16,
+        "heading": -1.42,
+        "grow": 0,
+        "breed": 0,
+        "egg": 503
+      },
+      {
+        "type": "chicken",
+        "x": 2553.86,
+        "z": 2568.15,
+        "y": 0,
+        "hp": 16,
+        "heading": -0.02,
+        "grow": 0,
+        "breed": 0,
+        "egg": 447
+      },
+      {
+        "type": "cow",
+        "x": 2506.34,
+        "z": 2570.76,
+        "y": 1,
+        "hp": 40,
+        "heading": 0.15,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2507.53,
+        "z": 2572.73,
+        "y": 1,
+        "hp": 40,
+        "heading": -0.87,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2509.87,
+        "z": 2570.57,
+        "y": 1,
+        "hp": 40,
+        "heading": -2.55,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2511.9,
+        "z": 2569.77,
+        "y": 1,
+        "hp": 40,
+        "heading": 2.44,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2507.61,
+        "z": 2570.07,
+        "y": 1,
+        "hp": 40,
+        "heading": 3.11,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2509.57,
+        "z": 2572.43,
+        "y": 1,
+        "hp": 40,
+        "heading": 2.66,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "chicken",
+        "x": 2508.67,
+        "z": 2573.56,
+        "y": 1,
+        "hp": 16,
+        "heading": -1.54,
+        "grow": 0,
+        "breed": 0,
+        "egg": 381
+      },
+      {
+        "type": "chicken",
+        "x": 2510.7,
+        "z": 2574.95,
+        "y": 1,
+        "hp": 16,
+        "heading": -0.73,
+        "grow": 0,
+        "breed": 0,
+        "egg": 314
+      }
+    ]
+  },
+  "gameVersion": "0.7.0",
+  "creative": true,
+  "mods": [],
+  "loadGuard": {
+    "suppressed": false
+  }
+}

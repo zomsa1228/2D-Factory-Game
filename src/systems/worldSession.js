@@ -54,7 +54,7 @@ export function browserSaveWorld(storageKey) {
     const text = window.localStorage.getItem(storageKey);
     if (!text) return null;
     const saved = JSON.parse(text);
-    return saved?.world ?? null;
+    return saved?.world ? { ...saved.world, generator: saved.world.generator ?? 1 } : null;
   } catch {
     return null;
   }
@@ -72,7 +72,10 @@ export function makeWorldConfig(base, settings = {}) {
   const side = endless ? Infinity : entry?.side ?? base.sizeX ?? 64;
   const seed = Number.isFinite(Number(settings.seed)) ? Number(settings.seed) >>> 0 : base.seed;
   // chunked: 巨大ワールド（チャンクごとに必要な所だけ作る。chunkWorld.js）
-  return { ...base, size, seed, sizeX: side, sizeZ: side, endless, chunkedWorld: endless || Boolean(entry?.chunked) };
+  // generator: 地形の作り方の版（2026-12-05）。新しいワールドは 2（平らで開けた地形・海辺・大きい川）、
+  // 0.7.0 より前のセーブは 1 のまま（同じシードで同じ地形）。版 2 はどの大きさでもチャンク方式で作る
+  const generator = Number(settings.generator ?? 2);
+  return { ...base, size, seed, sizeX: side, sizeZ: side, endless, generator, chunkedWorld: endless || Boolean(entry?.chunked) || generator >= 2 };
 }
 
 /** 文字列のシード（数字以外も可）を32bitの数にする */

@@ -34,6 +34,8 @@ export class Player {
     this.surfaceAt = (x, z) => this.groundLevelAt(Math.floor(x), Math.floor(z));
     /** セルに体（足元 feet から height まで）が入れないか。main から factory.walkBlocked を設定。null なら grid だけで判定 */
     this.walkBlockedAt = null;
+    /** 壁（グリッドの縁）をまたげないか。main から factory.walls.blocksWalker を設定 */
+    this.edgeBlockedAt = null;
     /** 空中で一番高かった位置（落下ダメージ用） */
     this.peakY = 0;
     /** ダメージを受けたとき (amount, reason) */
@@ -73,6 +75,7 @@ export class Player {
    */
   tick(dt, moveDirection, wantsDash) {
     const config = this.config;
+    this.wantsDash = Boolean(wantsDash);
     if (this.movementLocked) {
       moveDirection = { x: 0, z: 0 };
       this.queuedJump = false;
@@ -121,7 +124,7 @@ export class Player {
     }
 
     if (this.moveState === PlayerMoveState.NORMAL) {
-      const targetSpeed = wantsDash ? config.dashSpeed : config.walkSpeed;
+      const targetSpeed = (wantsDash ? config.dashSpeed : config.walkSpeed) * (this.swimming ? 0.5 : 1); // 泳ぐ間は半分の速さ（2026-12-05）
       const targetX = moveDirection.x * targetSpeed;
       const targetZ = moveDirection.z * targetSpeed;
 
@@ -259,7 +262,25 @@ export class Player {
   moveAxis(axis, amount) {
     if (amount === 0) return;
     const radius = this.config.radius;
+    const before = this.position[axis];
     this.position[axis] += amount;
+    // 壁（グリッドの縁）: 体の端が縁の線を越えたら押し戻す（2026-12-05）
+    if (this.edgeBlockedAt) {
+      const lineAxis = axis === 'x' ? 'v' : 'h';
+      const other = axis === 'x' ? this.position.z : this.position.x;
+      const lead = amount > 0 ? radius : -radius;
+      const from = before + lead;
+      const to = this.position[axis] + lead;
+      const line = amount > 0 ? Math.floor(to) : Math.ceil(to);
+      const crosses = amount > 0 ? line > from - 1e-6 && line <= to : line < from + 1e-6 && line >= to;
+      const height = this.config.height ?? 1.7;
+      if (crosses && this.edgeBlockedAt(lineAxis, line, other - radius + 0.02, other + radius - 0.02, this.position.y, this.config.stepHeight ?? 0.35, height)) {
+        this.position[axis] = line - lead - Math.sign(amount) * 0.001;
+        if (axis === 'x') this.velocity.x = 0;
+        else this.velocity.z = 0;
+        return;
+      }
+    }
 
     const minX = Math.floor(this.position.x - radius);
     const maxX = Math.floor(this.position.x + radius);

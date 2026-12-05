@@ -9,6 +9,7 @@
 const STORAGE_KEY = 'factory-proto.settings.v1';
 /** キーボードの初期割り当ての版。上がったら保存済みのキー割り当てを初期値に戻す（2026-12-03 ユーザー指示で Q 建築 / E 乗り降り / R リロードに変更） */
 const KEYS_VERSION = 2;
+const PAD_VERSION = 2; // 2: 調べる A・攻撃/使う RT・ジャンプ X・リロード R3（2026-12-05）
 
 /** キーボードで変えられる操作（Esc は「戻る・オプション」、1〜9 はホットバーに固定） */
 export const KEY_ACTIONS = [
@@ -19,12 +20,13 @@ export const KEY_ACTIONS = [
   { id: 'dash', label: 'ダッシュ', group: '移動' },
   { id: 'jump', label: 'ジャンプ（運転中は強ブレーキ）', group: '移動' },
   { id: 'slide', label: 'スライディング（建築中はベルトのカーブ）', group: '移動' },
-  { id: 'interact', label: '調べる・採掘・実行', group: '行動' },
+  { id: 'interact', label: '調べる・採掘・実行（家畜に餌・扉の開け閉めも）', group: '行動' },
   { id: 'vehicle', label: '乗り降り', group: '行動' },
   { id: 'sonar', label: 'ソナー（探す資源を選んで調査）', group: '行動' },
   { id: 'reload', label: 'リロード（銃）', group: '行動' },
   { id: 'inventory', label: '持ち物', group: '行動' },
-  { id: 'targetSwitch', label: '調べる対象（↓）の切り替え（マウスは合わせるだけ）', group: '行動' },
+  { id: 'targetLeft', label: '調べる対象（↓）を左の隣へ（マウスは合わせる・クリックでも選べる）', group: '行動' },
+  { id: 'targetRight', label: '調べる対象（↓）を右の隣へ', group: '行動' },
   { id: 'build', label: '建築モード', group: '行動' },
   { id: 'zoomIn', label: 'カメラを近づける', group: 'カメラ' },
   { id: 'zoomOut', label: 'カメラを遠ざける', group: 'カメラ' },
@@ -50,7 +52,9 @@ export const DEFAULT_KEYS = {
   // V は建築中の「上下の方式」と同じだが、場面が違うので両方に効く
   sonar: ['KeyV'],
   reload: ['KeyR'],
-  targetSwitch: ['KeyZ'],
+  // 調べる対象の左右切り替え（2026-12-05 ユーザー: パッドと同じ左右を全端末に）。X は建築中の撤去と同じだが場面が違う
+  targetLeft: ['KeyZ'],
+  targetRight: ['KeyX'],
   build: ['KeyQ'],
   // カメラの 90° 回転はキーに割り当てない（画面右上のボタンだけ。2026-12-03 ユーザー指示）
   rotate: ['KeyR'],
@@ -74,13 +78,12 @@ export function isReservedKey(code) {
 export const PAD_ACTIONS = [
   { id: 'jump', label: 'ジャンプ' },
   { id: 'slide', label: 'スライディング' },
-  { id: 'interact', label: '調べる・乗り降り' },
-  { id: 'reload', label: 'リロード（銃を持っている間。調べると同じボタンでよい）' },
+  { id: 'interact', label: '調べる・採掘・乗り降り' },
+  { id: 'reload', label: 'リロード（銃）' },
   { id: 'build', label: '建築モード' },
   { id: 'dash', label: 'ダッシュ' },
-  { id: 'use', label: '使う（道具・武器。鉱石・木の近くでは採取）' },
+  { id: 'attack', label: '攻撃・使う（ホットバーで選んでいる物で変わる。武器=攻撃、食べ物=食べる、種=蒔く）' },
   { id: 'sonar', label: 'ソナー' },
-  { id: 'targetSwitch', label: '調べる対象（↓）の切り替え' },
   { id: 'inventory', label: '持ち物' },
   { id: 'hotbarPrev', label: 'ホットバー 前' },
   { id: 'hotbarNext', label: 'ホットバー 次' },
@@ -88,15 +91,15 @@ export const PAD_ACTIONS = [
 
 /** ボタン名（padGlyphs の名前と同じ） → standard 配置のボタン番号は gamepad.js の PAD */
 export const DEFAULT_PAD = {
-  jump: ['A'],
+  // 2026-12-05 ユーザー「コントローラー 調べる A、攻撃/使う RT」: ジャンプは X、リロードは右スティック押し込みへ
+  jump: ['X'],
   slide: ['B'],
-  interact: ['X'],
-  reload: ['X'], // 銃を持っている間だけ X がリロード（2026-12-03 ユーザー指示）
+  interact: ['A'],
+  reload: ['R3'],
   build: ['Y'],
   dash: ['LT'],
-  use: ['RT'],
-  sonar: ['L3'], // 2026-12-03: ダッシュの2つ目（左スティック押し込み）をソナーへ
-  targetSwitch: ['R3'],
+  attack: ['RT'],
+  sonar: ['L3'],
   inventory: ['VIEW'],
   hotbarPrev: ['LB'],
   hotbarNext: ['RB'],
@@ -109,7 +112,12 @@ const DEFAULTS = {
   padCameraSensitivity: 1, // コントローラーの右スティック
   invertX: false,
   invertY: false,
+  // 2026-12-04 ユーザー「車に乗ってる時はカメラ追従してくれた方が楽」: 運転中はカメラが車の後ろへ回る
+  driveCameraFollow: true,
   showPerf: true,
+  // 描画（2026-12-04 ユーザー指示）。オンかつ 240 は従来どおり＝画面のリフレッシュレートに合わせる
+  vsync: true,
+  fpsLimit: 240, // 60 / 120 / 240（frameScheduler.FPS_LIMITS）
 };
 
 const KEY_NAMES = {
@@ -164,12 +172,14 @@ export class GameSettings {
     for (const key of Object.keys(DEFAULTS)) {
       if (typeof stored[key] === typeof DEFAULTS[key]) this.values[key] = stored[key];
     }
+    if (![60, 120, 240].includes(this.values.fpsLimit)) this.values.fpsLimit = DEFAULTS.fpsLimit;
     this.keys = cloneBindings(DEFAULT_KEYS);
     if (stored.keysVersion !== KEYS_VERSION) delete stored.keys; // 初期割り当てが変わったので保存済みを使わない
     for (const [action, list] of Object.entries(stored.keys ?? {})) {
       if (this.keys[action] && Array.isArray(list)) this.keys[action] = list.filter((code) => typeof code === 'string' && !isReservedKey(code)).slice(0, 2);
     }
     this.pad = cloneBindings(DEFAULT_PAD);
+    if (stored.padVersion !== PAD_VERSION) delete stored.pad; // 初期割り当てが変わったので保存済みを使わない
     for (const [action, list] of Object.entries(stored.pad ?? {})) {
       if (this.pad[action] && Array.isArray(list)) this.pad[action] = list.filter((name) => PAD_BINDABLE.includes(name)).slice(0, 2);
     }
@@ -201,7 +211,7 @@ export class GameSettings {
 
   changed() {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...this.values, keys: this.keys, pad: this.pad, keysVersion: KEYS_VERSION }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...this.values, keys: this.keys, pad: this.pad, keysVersion: KEYS_VERSION, padVersion: PAD_VERSION }));
     } catch { /* 保存できない環境ではその回だけ */ }
     for (const listener of this.listeners) listener(this);
   }
@@ -280,7 +290,7 @@ export class GameSettings {
   }
 
   resetCamera() {
-    for (const key of ['cameraSensitivity', 'padCameraSensitivity', 'invertX', 'invertY']) this.values[key] = DEFAULTS[key];
+    for (const key of ['cameraSensitivity', 'padCameraSensitivity', 'invertX', 'invertY', 'driveCameraFollow']) this.values[key] = DEFAULTS[key];
     this.changed();
   }
 }

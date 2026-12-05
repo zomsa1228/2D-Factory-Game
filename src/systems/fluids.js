@@ -209,9 +209,9 @@ export class FluidSystem {
       const fill = network.capacity > 0 ? network.amount / network.capacity : 0;
       const pressureFactor = Math.min(1, fill / config.fullFlowFill);
       network.reachable = true;
-      for (const { building, def } of network.sinks) {
+      for (const { building, def, port } of network.sinks) {
         if (!network.fluid) break;
-        const want = this.sinkWants(building, def, network.fluid);
+        const want = this.sinkWants(building, def, network.fluid, port);
         if (want <= 0) continue;
         if ((building.y ?? 0) > network.head) {
           network.reachable = false;
@@ -219,7 +219,7 @@ export class FluidSystem {
         }
         const move = Math.min(want, network.amount, (budget - pulled) * pressureFactor);
         if (move <= 0) continue;
-        this.sinkReceive(building, def, network.fluid, move);
+        this.sinkReceive(building, def, network.fluid, move, port);
         network.amount -= move;
         pulled += move;
       }
@@ -275,7 +275,21 @@ export class FluidSystem {
   }
 
   /** 設備がこの液体をあと何 m³ 受け取れるか */
-  sinkWants(building, def, fluid) {
+  sinkWants(building, def, fluid, port = null) {
+    // 幅2の駅（2026-12-05）: 燃料口はディーゼルの液体燃料を、貨物駅の荷物口は「積む」設定のときだけ液体を受け取る
+    if (def.kind === 'station' && def.gauge === 2) {
+      const cap = def.fluidCapacity ?? 200;
+      if (port?.role === 'fuel') {
+        if (!(this.data.config.rail?.wide?.diesel?.fluidFuels ?? []).some((entry) => entry.item === fluid)) return 0;
+        if (building.fuelFluid && building.fuelFluid.item !== fluid) return 0;
+        return Math.max(0, cap - (building.fuelFluid?.amount ?? 0));
+      }
+      if (def.id !== 'freight_station' || building.stationMode !== 'load') return 0;
+      if (building.fluidIn && building.fluidIn.item !== fluid) return 0;
+      return Math.max(0, cap - (building.fluidIn?.amount ?? 0));
+    }
+    // 水槽土台（2026-12-05）: 水だけを入れる。減らない
+    if (def.kind === 'water_trough') return fluid === 'water' ? Math.max(0, (def.fluidCapacity ?? 50) - (building.fluidStore?.amount ?? 0)) : 0;
     if (def.generatorMW && def.coolant) {
       if (fluid !== def.coolant.item) return 0;
       return Math.max(0, (def.fluidCapacity ?? 50) - (building.fluidIn?.item === fluid ? building.fluidIn.amount : 0));
@@ -294,7 +308,15 @@ export class FluidSystem {
     return Math.max(0, (def.fluidCapacity ?? 50) - (building.fluidIn?.amount ?? 0));
   }
 
-  sinkReceive(building, def, fluid, amount) {
+  sinkReceive(building, def, fluid, amount, port = null) {
+    if (def.kind === 'station' && def.gauge === 2 && port?.role === 'fuel') {
+      building.fuelFluid = { item: fluid, amount: (building.fuelFluid?.item === fluid ? building.fuelFluid.amount : 0) + amount };
+      return;
+    }
+    if (def.kind === 'water_trough') {
+      building.fluidStore = { item: fluid, amount: (building.fluidStore?.amount ?? 0) + amount };
+      return;
+    }
     if (building.inputs && !def.generatorMW) {
       building.inputs[fluid] = (building.inputs[fluid] ?? 0) + amount;
       return;

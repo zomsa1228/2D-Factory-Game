@@ -1,16 +1,16 @@
 /**
- * heroWeapons.js — 主人公が武器（短剣・剣・鉄筋ガン・ライフル）を手に持ち、振る・構えて撃つ動き（2026-12-03）。
+ * heroWeapons.js — 主人公が武器（短剣・剣・ボルトアクションライフル・アサルトライフル）を手に持ち、振る・構えて撃つ動き（2026-12-03）。
  *
  * - 武器のモデルはアイテムと同じもの（itemModels.js）を大きくして、右手の位置に毎フレーム置く（骨の子にはしない。
  *   GLB は左右反転の下にあるため、世界の座標で向きを決める）。
  * - 腕は 2 本の骨の IK（肩→ひじ→手首）で、キーポーズ（体の座標）へ寄せる。重み 0 ではモーキャプの腕のまま。
  * - 剣・短剣: 振りかぶり → 打ち込み → 振り抜き → 戻し。続けて振ると袈裟斬り（右上→左下）と逆袈裟（左下→右上）を交互に。
  *   当たる瞬間（contact）は打ち込みの途中。ゲーム側はこの時刻に当たり判定と音を出す。
- * - 銃: 構え（鉄筋ガンは両手で前へ、ライフルは肩付け）へ素早く上げ、撃つと反動で跳ねる。撃ったあと少し構えたまま待って下ろす。
+ * - 銃: 構え（ボルトアクションライフルは両手で前へ、ライフルは肩付け）へ素早く上げ、撃つと反動で跳ねる。撃ったあと少し構えたまま待って下ろす。
  *   ライフルは構えていなくても両手で低く持つ。
  * - 使っていない間は背中に背負う（2026-12-03 ユーザー指示）。重い側（切っ先・銃口・つるはしの頭）を下へ向ける。
  *   剣は振っている間と振り終えて少しの間、銃は構えている間だけ手に持つ。つるはし（採掘ツール）は常に背中で、採掘中だけ GLB の道具を手に持つ。
- * - 鉄筋ガン（単発）は撃つたびに左手でボルトを引いて戻す（コッキング）。ライフルは弾倉を外して入れ替え、ボルトを引くリロード（2026-12-03）。
+ * - ボルトアクションライフル（単発）は撃つたびに左手でボルトを引いて戻す（コッキング）。ライフルは弾倉を外して入れ替え、ボルトを引くリロード（2026-12-03）。
  *   音はこの動きの瞬間に ctx.cue(name) で知らせる（boltAction / magOut / magIn / boltRelease）。
  * - チェーンソー: 押している間だけ両手で腰の前に構え、回っている間はバーを下げて左右にゆっくり振り、細かく震わせる（2026-12-03）。
  * - 刃の軌跡は細く薄い帯を一瞬だけ（攻撃エフェクトは控えめに、というユーザー指示）。
@@ -33,9 +33,15 @@ export const WEAPON_SPECS = {
   axe: { kind: 'tool', scale: 1.7, grip: [0, 0, -0.12], back: { center: [0, 0, 0], dir: [0.38, -0.92, 0] } },
   dagger: { kind: 'blade', scale: 1.5, grip: [0, 0.006, -0.1], base: [0, 0.006, -0.03], tip: [0, 0.006, 0.155], back: { center: [0, 0, 0.03], dir: [0.3, -0.95, 0] } },
   sword: { kind: 'blade', scale: 2.1, grip: [0, 0.006, -0.155], base: [0, 0.006, -0.06], tip: [0, 0.006, 0.21], back: { center: [0, 0, 0.03], dir: [0.38, -0.92, 0] } },
-  pistol: { kind: 'gun', scale: 1.0, grip: [0, 0.03, -0.075], muzzle: [0, 0.115, 0.31], recoil: 1, back: { center: [0, 0.12, 0.1], dir: [0.15, -0.99, 0] } },
+  // ボルトアクションライフル（id は古いセーブのため pistol のまま。2026-12-05 ユーザー「単発銃はピストルではなくライフル」）
+  // bolt = ボルトハンドルの位置（閉じた所）。撃つたび・リロードで左手が引いて戻す
+  pistol: { kind: 'gun', scale: 1.15, grip: [0, 0.02, -0.08], fore: [0, 0.075, 0.14], butt: [0, 0.07, -0.28], muzzle: [0, 0.125, 0.43], bolt: [0.04, 0.14, -0.04], clipGuide: [0, 0.165, -0.0], recoil: 0.9, back: { center: [0, 0.12, 0.06], dir: [-0.4, -0.92, 0] } },
   // チェーンソー: 右手で後ろハンドル、左手で上ハンドル。背負うときは重いエンジンを下（バーを上）へ
   chainsaw: { kind: 'saw', scale: 1.6, grip: [0, 0.125, -0.15], fore: [0.02, 0.17, 0.02], muzzle: [0, 0.054, 0.3], back: { center: [0, 0.08, 0.05], dir: [-0.35, 0.93, 0] } },
+  // 槍（2026-12-05）: 刃物と同じ扱いで、振りの代わりに真っすぐ突く
+  spear: { kind: 'blade', scale: 2.6, grip: [0, 0.012, -0.12], base: [0, 0.012, 0.18], tip: [0, 0.012, 0.32], back: { center: [0, 0, 0], dir: [0.3, 0.95, 0] } },
+  // ショットガン（2026-12-05）: ライフルと同じ肩付けの両手持ち。先台（ポンプ）は fore
+  shotgun: { kind: 'gun', scale: 1.15, grip: [0, 0.02, -0.07], fore: [0, 0.07, 0.12], butt: [0, 0.065, -0.25], muzzle: [0, 0.125, 0.33], recoil: 1.2, back: { center: [0, 0.12, 0.04], dir: [-0.4, -0.92, 0] } },
   rifle: { kind: 'gun', scale: 1.12, grip: [0, 0.02, -0.07], fore: [0, 0.05, 0.05], butt: [0, 0.065, -0.25], muzzle: [0, 0.11, 0.33], recoil: 0.35, back: { center: [0, 0.12, 0.04], dir: [-0.4, -0.92, 0] } },
 };
 
@@ -80,6 +86,16 @@ const SLASHES = {
       contact: 0.09, end: 0.36,
     },
   ],
+  spear: [
+    { // 引いてから真っすぐ前へ突く（単体攻撃）
+      keys: [
+        { t: 0.12, wrist: [0.02, -0.12, 0.08], dir: [0.05, 0.05, -1], twist: 0.35, lean: -0.05, pole: [-1, -0.6, 0.3] },
+        { t: 0.2, wrist: [-0.05, -0.08, -0.5], dir: [0, 0, -1], twist: -0.25, lean: 0.14, pole: [-0.8, -1, 0.2] },
+        { t: 0.34, wrist: [-0.02, -0.1, -0.4], dir: [0, -0.05, -1], twist: -0.15, lean: 0.1, pole: [-0.8, -1, 0.2] },
+      ],
+      contact: 0.17, end: 0.6,
+    },
+  ],
 };
 /** 続けて振ったとみなす間（前の振りの振り抜きからこの秒数以内なら、次の型へ） */
 const COMBO_WINDOW = 0.45;
@@ -94,6 +110,8 @@ const GUN_POSES = {
     aim: { butt: [0.05, 0.01, -0.01], twist: 0.55, pole: [-1, -0.6, 0.2], leftPole: [0.3, -1, 0.1] },
   },
 };
+GUN_POSES.shotgun = GUN_POSES.rifle;
+GUN_POSES.pistol = GUN_POSES.rifle;
 
 const AIM_RAISE = 0.11; // 構えるまでの秒数
 const AIM_LOWER = 0.28;
@@ -330,7 +348,7 @@ export function createWeaponRig(scene, ctx) {
     /** 単発銃のコッキング（撃った直後に呼ぶ） */
     cock() { st.cockAge = 0; st.aimHold = Math.max(st.aimHold, COCK.end + 0.3); },
     /** 弾倉の入れ替え（seconds 秒） */
-    reload(seconds) { st.reloadAge = 0; st.reloadDur = seconds; st.aimHold = 0; st.aiming = false; },
+    reload(seconds, clips = null) { st.reloadAge = 0; st.reloadDur = seconds; st.reloadClips = clips ?? { count: 0, open: 0, seconds: 1 }; st.aimHold = 0; st.aiming = false; },
     get reloading() { return st.reloadAge < st.reloadDur; },
     /** 銃口の世界座標（持っていなければ null） */
     muzzle() {
@@ -464,32 +482,6 @@ export function createWeaponRig(scene, ctx) {
       const shR = nodes['upper_arm.R'].getAbsolutePosition().clone();
       const back = fwd.scale(-0.05 * recoil).add(upW.scale(0.02 * recoil));
 
-      if (st.id === 'pistol') {
-        const aim = poses.aim;
-        const target = shR.add(Vector3.TransformNormal(v3(aim.wrist), rm)).add(back);
-        solveArm('R', target, Vector3.TransformNormal(nrm(aim.pole), rm), aw);
-        // 下げているときは銃口を前下へ（歩くと少し後ろへ）
-        const carry = toWorldN(new Vector3(-0.05, -0.85, -0.5 + mv * 0.5));
-        const dir = Vector3.Lerp(carry, kick(fwd), aw).normalize();
-        const up = Vector3.Lerp(fwd, upW, aw).normalize();
-        placeWeapon(dir, up);
-        // 左手を右手に添える。撃った後はボルトをつまんで引き、戻す（コッキング）
-        const prevCock = st.cockAge;
-        st.cockAge += dt;
-        cues([[COCK.sound, 'boltAction']], prevCock, st.cockAge);
-        if (aw > 0.01) {
-          ctx.updateChain(nodes['hand.R']);
-          const support = () => nodes['hand.R'].getAbsolutePosition().add(Vector3.TransformNormal(v3(aim.leftFromRight), rm));
-          let left = support();
-          if (st.cockAge < COCK.end) {
-            const bolt = (z) => () => weaponPoint([0, 0.16, z]).add(toWorldN(new Vector3(0.05, 0.02, 0)).scale(0.05));
-            left = keyed([[0.2, support], [0.36, bolt(-0.07)], [0.46, bolt(-0.07)], [0.56, bolt(-0.17)], [0.72, bolt(-0.17)], [0.82, bolt(-0.07)], [COCK.end, support]], st.cockAge);
-          }
-          solveArm('L', left, Vector3.TransformNormal(nrm(aim.leftPole), rm), aw);
-        }
-        return;
-      }
-
       // ライフル: 低く構えた姿勢（ready）と肩付け（aim）を混ぜる。どちらも両手
       const ready = poses.ready; const aim = poses.aim;
       const prevReload = st.reloadAge;
@@ -497,8 +489,17 @@ export function createWeaponRig(scene, ctx) {
       st.reloadAge += dt;
       // リロードの時刻（1.8 秒の動きに直した値）
       const ru = reloading ? (st.reloadAge / st.reloadDur) * RELOAD.base : -1;
-      if (reloading) {
-        cues(RELOAD.cues.map(([t, n]) => [t * st.reloadDur / RELOAD.base, n]), prevReload, st.reloadAge);
+      const shotgun = st.id === 'shotgun';
+      const boltRifle = st.id === 'pistol';
+      if (reloading && boltRifle) {
+        // ボルトアクション: ボルトを開ける → 5発のクリップを上から押し込む（クリップの数だけ） → ボルトを閉じる
+        const clips = st.reloadClips;
+        const list = [[0.05, 'boltAction'], ...Array.from({ length: clips.count }, (_, i) => [clips.open + clips.seconds * i + clips.seconds * 0.55, 'clipLoad']), [clips.open + clips.seconds * clips.count + 0.05, 'boltRelease']];
+        cues(list, prevReload, st.reloadAge);
+        st.aimW = Math.max(st.aimW, 0.5);
+      } else if (reloading) {
+        // ショットガンはシェルを込める音をゲーム側で1発ずつ鳴らす（弾倉の音は使わない）
+        if (!shotgun) cues(RELOAD.cues.map(([t, n]) => [t * st.reloadDur / RELOAD.base, n]), prevReload, st.reloadAge);
         st.aimW = Math.max(st.aimW, 0.5);
       }
       const s = spec.scale;
@@ -506,7 +507,7 @@ export function createWeaponRig(scene, ctx) {
       const aimDir = kick(fwd);
       let dir = Vector3.Lerp(readyDir, aimDir, aw).normalize();
       // リロード中は胸の前で銃口を少し上げ、弾倉を見せる
-      const tilt = reloading ? Math.sin(Math.PI * clamp(ru / RELOAD.base, 0, 1)) : 0;
+      const tilt = reloading ? (boltRifle ? 0.7 : Math.sin(Math.PI * clamp(ru / RELOAD.base, 0, 1))) : 0;
       if (tilt > 0) dir = Vector3.Lerp(dir, Vector3.Lerp(readyDir, upW, 0.45).normalize(), tilt * 0.6).normalize();
       const up = upW;
       // 肩付けのときの手首: 床尾を肩に当てた銃の握りの位置から逆算
@@ -526,7 +527,37 @@ export function createWeaponRig(scene, ctx) {
       // 左手は先台へ
       const foreT = () => weaponPoint(spec.fore).subtract(dir.scale(0.06)).subtract(up.scale(0.04));
       let leftT = foreT();
-      if (reloading) {
+      const prevCock = st.cockAge;
+      st.cockAge += dt;
+      const boltAt = (z) => () => weaponPoint([spec.bolt[0], spec.bolt[1], spec.bolt[2] + z]).add(toWorldN(new Vector3(0.05, 0.02, 0)).scale(0.04));
+      if (boltRifle && !reloading) {
+        // 撃ったあと: 左手でボルトを引いて戻す（コッキング）
+        cues([[COCK.sound, 'boltAction']], prevCock, st.cockAge);
+        if (st.cockAge < COCK.end) leftT = keyed([[0.2, foreT], [0.36, boltAt(0)], [0.46, boltAt(0)], [0.56, boltAt(-0.1)], [0.72, boltAt(-0.1)], [0.82, boltAt(0)], [COCK.end, foreT]], st.cockAge);
+      } else if (boltRifle && reloading) {
+        const clips = st.reloadClips;
+        const pouch = () => { ctx.updateChain(nodes.hips); return nodes.hips.getAbsolutePosition().add(Vector3.TransformNormal(new Vector3(0.16, 0.02, -0.12), rm)); };
+        const guide = (lift) => () => weaponPoint(spec.clipGuide).add(up.scale(lift));
+        const t = st.reloadAge;
+        const closeAt = clips.open + clips.seconds * clips.count;
+        if (t < clips.open) leftT = keyed([[0, foreT], [0.15, boltAt(0)], [0.3, boltAt(-0.1)], [clips.open, boltAt(-0.1)]], t);
+        else if (t < closeAt) {
+          const u = (t - clips.open) % clips.seconds;
+          const c = clips.seconds;
+          leftT = keyed([[0, boltAt(-0.1)], [c * 0.3, pouch], [c * 0.5, guide(0.07)], [c * 0.75, guide(0)], [c, guide(0.02)]], u);
+        } else leftT = keyed([[0, guide(0.02)], [0.12, boltAt(-0.1)], [0.25, boltAt(0)], [0.4, foreT]], t - closeAt);
+      } else if (shotgun && !reloading && st.cockAge < 0.7) {
+        // 撃ったあとのポンプ: 先台を後ろへ引いて戻す
+        const pull = Math.sin(Math.PI * clamp((st.cockAge - 0.2) / 0.4, 0, 1));
+        leftT = leftT.subtract(dir.scale(0.09 * pull));
+      } else if (shotgun && reloading) {
+        // シェルを腰から取り、銃の下から1発ずつ込める（0.5 秒ごとに往復）
+        const per = 0.5;
+        const phase = (st.reloadAge % per) / per;
+        const pouch = () => { ctx.updateChain(nodes.hips); return nodes.hips.getAbsolutePosition().add(Vector3.TransformNormal(new Vector3(0.16, 0.02, -0.12), rm)); };
+        const port = () => weaponPoint([0, 0.04, -0.01]).subtract(up.scale(0.05));
+        leftT = Vector3.Lerp(port(), pouch(), Math.sin(Math.PI * phase));
+      } else if (reloading) {
         const mag = (y) => () => weaponPoint([0, y, 0.035]);
         const pouch = () => { ctx.updateChain(nodes.hips); return nodes.hips.getAbsolutePosition().add(Vector3.TransformNormal(new Vector3(0.16, 0.02, -0.12), rm)); };
         const bolt = (z) => () => weaponPoint([0, 0.17, z]).add(toWorldN(new Vector3(0.05, 0, 0)).scale(0.05));

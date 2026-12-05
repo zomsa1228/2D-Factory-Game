@@ -217,9 +217,15 @@ export class FoundationRenderer {
       });
       return cornerKit.build(null);
     };
+    // 畑土台（2026-12-05）: コンクリートの枠に耕した土。畝（うね）の筋
+    const farmKit = new ModelKit(scene, 'foundation_farm');
+    farmKit.box(PALETTE.concreteDark, 1, FOUNDATION_TOP - 0.03, 1, 0, 0, 0);
+    farmKit.box('#5a3d26', 0.92, 0.03, 0.92, 0, FOUNDATION_TOP - 0.03, 0);
+    for (const t of [-0.3, 0, 0.3]) farmKit.box('#6b4a2e', 0.9, 0.02, 0.1, 0, FOUNDATION_TOP, t);
+    this.farm = farmKit.build(null);
     this.cornerOuter = cornerMesh('foundation_corner_outer', slopeCode('outer', 0));
     this.cornerInner = cornerMesh('foundation_corner_inner', slopeCode('inner', 0));
-    for (const mesh of [this.base, this.pillar, this.ramp, this.cornerOuter, this.cornerInner]) {
+    for (const mesh of [this.base, this.farm, this.pillar, this.ramp, this.cornerOuter, this.cornerInner]) {
       mesh.isPickable = false;
       mesh.receiveShadows = true;
       mesh.thinInstanceSetBuffer('matrix', new Float32Array(16), 16, false);
@@ -268,6 +274,7 @@ export class FoundationRenderer {
     if (!this.dirty) return;
     this.dirty = false;
     const bases = [];
+    const farms = [];
     const ramps = [];
     const outers = [];
     const inners = [];
@@ -286,6 +293,7 @@ export class FoundationRenderer {
       if (def.ramp === 'outer') outers.push(matrix(rotation));
       else if (def.ramp === 'inner') inners.push(matrix(rotation));
       else if (def.ramp) ramps.push(matrix(rotation));
+      else if (def.surface === 'farm') farms.push(matrix(Quaternion.Identity()));
       else bases.push(matrix(Quaternion.Identity()));
       let floor = Infinity;
       for (let dx = 0; dx < t; dx += 1) for (let dz = 0; dz < t; dz += 1) floor = Math.min(floor, this.terrainLevelAt(building.x + dx, building.z + dz));
@@ -314,6 +322,7 @@ export class FoundationRenderer {
       }
     }
     fill(this.base, bases);
+    fill(this.farm, farms);
     fill(this.ramp, ramps);
     fill(this.cornerOuter, outers);
     fill(this.cornerInner, inners);

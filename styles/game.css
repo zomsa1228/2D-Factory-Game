@@ -3684,3 +3684,94 @@ button.gear-slot {
   .gear-slot--hand { top: 37%; }
   .gear-slot--foot { top: 63%; }
 }
+
+/* ---------------- スタック単位の出し入れ（src/ui/stackTransfer.js、2026-12-05） ---------------- */
+.xfer-slot {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: grab;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.xfer-slot.slot--empty { cursor: pointer; }
+.xfer-slot .item-icon { pointer-events: none; }
+.xfer-slot.is-placeholder .item-icon { opacity: 0.35; filter: grayscale(1); }
+.xfer-slot.is-picked { border-color: var(--line); box-shadow: inset 0 0 0 2px var(--line); }
+.xfer-slot.is-drop { border-color: var(--line); border-style: dashed; }
+.xfer-slot.is-over { border-color: var(--good, #6fd08c); box-shadow: inset 0 0 0 2px var(--good, #6fd08c); }
+.xfer-slot.is-dragging { opacity: 0.4; }
+.xfer-slot--buffer { width: 44px; height: 44px; flex: none; }
+body.is-xfer-dragging, body.is-xfer-dragging * { cursor: grabbing !important; }
+.xfer-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.xfer-ghost .slot__count { position: absolute; right: 2px; bottom: 0; }
+body.is-touch .xfer-ghost { margin-top: -64px; width: 52px; height: 52px; }
+.xfer-help--touch { display: none; }
+body.is-touch:not(.is-pad) .xfer-help--touch { display: block; }
+body.is-touch .xfer-help--mouse { display: none; }
+.xfer-inv-title { margin-top: 12px; }
+.xfer-split {
+  margin-top: 8px;
+  padding: 8px;
+  display: grid;
+  gap: 6px;
+  background: var(--plate-solid);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 -6px 14px rgba(0, 0, 0, 0.35);
+}
+.xfer-split__head { display: flex; align-items: center; gap: 8px; }
+.xfer-split__name { flex: 1; min-width: 0; font-size: 13px; }
+.xfer-split__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.xfer-split__row .btn { min-width: 44px; min-height: 36px; }
+.xfer-split__num { width: 5em; min-height: 36px; text-align: center; }
+.xfer-split__hint { margin: 0; font-size: 12px; color: var(--ink-dim); }
+.slot-grid--box-small { max-height: 104px; }
+.xfer-box-title { margin: 8px 0 4px; font-size: 13px; color: var(--ink-dim); }
+.xfer-split.is-idle .xfer-split__name { color: var(--ink-dim); }
+.panel > .slot-grid { flex-shrink: 0; }
+.panel > .slot-grid--inventory { min-height: min-content; }
+.panel > .slot-grid--storage { min-height: min(140px, var(--box-rows, 140px)); }
+.panel > .slot-grid--box-small { min-height: 46px; }
+/* 出し入れの画面は行を中身どおりの高さに（枠の列が縮んで分割の帯と重なるのを防ぐ） */
+.panel[data-kind="machine"],
+.panel[data-kind="vehicle"],
+.panel[data-kind="train"],
+.panel[data-kind="inventory"] { grid-auto-rows: max-content; }
+
+/* 体力の左の弾の表示（2026-12-05）。体力ゲージは中央のまま、左にはみ出して並べる */
+.hud-vitals { position: relative; display: flex; justify-content: center; }
+.hud-ammo {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  font: 700 12px/1 var(--font-mono);
+  text-shadow: 0 1px 0 #000, 0 0 3px #000;
+}
+.hud-ammo[hidden] { display: none; }
+.hud-ammo__group { display: inline-flex; align-items: center; gap: 4px; }
+.hud-ammo__group .item-icon { width: 20px; height: 20px; }
+.hud-ammo__group.is-empty .hud-ammo__num { color: var(--warn, #e2694f); }
+.slot-grid--storage { align-content: start; }
