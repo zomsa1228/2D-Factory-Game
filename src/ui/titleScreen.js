@@ -1,0 +1,581 @@
+/**
+ * titleScreen.js
+ * ゲーム開始前のタイトル画面（2026-12-05 ユーザー指示「どでかいタイトルの右下に ニューゲーム／ロード／オプション。背景画像は送ったやつ」
+ * 「とりあえずタイトルだけ出して、ゲーム開始時にロード入る感じで」）。
+ *
+ * - ページを開いたらこの画面だけを出す。ゲーム（Babylon・ワールド）はまだ作らない。
+ *   ニューゲーム・ロードで始めるときに onStart を呼び、main.js が読み込み画面を出してワールドを作る
+ * - 背景はユーザー提供の主人公イラスト（images/title-bg.webp・title-bg-small.webp）。タイトル画面の背景専用
+ * - ニューゲーム: 大きさとシードを選ぶ（ブラウザ内セーブがあれば2回押しで上書きを確かめる）
+ * - ロード: 前回の続き（ブラウザ内セーブ）・JSONファイル・貼り付け・動作テスト用セーブ。どれもワールドを作ってから読み込む
+ * - オプション: ゲームと同じオプション画面（panels 'options'）を、ゲームの代わりの最小限の部品（設定・効果音）で開く。
+ *   Mod はゲームのデータを読み込むときに効くのでタイトルでは出さない
+ * - 操作: マウス・タッチ、キーボード（↑↓/W S で選ぶ・Enter/Space で決定・Esc で戻る）、
+ *   コントローラー（十字・左スティックで選ぶ・A 決定・B 戻る・LB RB タブ。ゲームの gamepad.js はまだ無いのでここで読む）
+ */
+import { el } from './dom.js';
+import { padHint } from './padGlyphs.js';
+import { seedFromText } from '../systems/worldSession.js';
+import { showEndlessWorldDialog } from './endlessWorldDialog.js';
+import { Panels } from './panels.js';
+import { GameSettings } from '../systems/gameSettings.js';
+import { AudioSystem } from '../core/audio.js';
+import { readPad, PAD } from '../input/gamepad.js';
+
+export const GAME_TITLE = 'Logistories';
+const SAVE_FORMAT = 'factory-prototype-world';
+const PAD_NAME_OF = Object.fromEntries(Object.entries(PAD).map(([name, index]) => [index, name]));
+const NAV_DELAY = 0.38;
+const NAV_REPEAT = 0.11;
+
+/** タイトルを飛ばすか（?title=0、?seed= で決まったワールド、ゲーム内の新規作成・別ワールドの読み込みで開き直したとき） */
+export function shouldSkipTitle(pendingWorld) {
+  const params = new URLSearchParams(location.search);
+  return Boolean(pendingWorld) || params.get('title') === '0' || params.has('seed');
+}
+
+const isTouchOnly = () => Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)').matches);
+
+export class TitleScreen {
+  /**
+   * @param {HTMLElement} root
+   * @param {{ onStart: (start: object) => void }} options
+   */
+  constructor(root = document.body, { onStart }) {
+    this.onStart = onStart;
+    this.view = 'menu';
+    this.padMode = false;
+    /** 効果音（ゲームを始めたらそのままゲームが使う） */
+    this.audio = new AudioSystem('sounds/');
+    this.config = null;
+    this.configReady = fetch('data/systems/config.json').then((response) => response.json()).then((config) => { this.config = config; }).catch(() => {});
+
+    const item = (index, label, sub, onclick) => el('button', { class: 'title-menu__item', type: 'button', onclick: () => {
+      this.click();
+      onclick();
+    } }, [
+      el('span', { class: 'title-menu__index', text: index }),
+      el('span', { class: 'title-menu__label', text: label }),
+      el('span', { class: 'title-menu__sub', text: sub }),
+    ]);
+    this.menu = el('nav', { class: 'title-menu', 'aria-label': 'タイトルメニュー' }, [
+      item('01', 'ニューゲーム', 'NEW GAME', () => this.showNewGame()),
+      item('02', 'ロード', 'LOAD', () => this.showLoad()),
+      item('03', 'オプション', 'OPTIONS', () => this.openOptions()),
+    ]);
+    this.sub = el('section', { class: 'title-newgame', hidden: true });
+
+    this.hints = el('div', { class: 'title-hints' }, [
+      el('span', { class: 'kb-only title-hints__kb', text: '↑↓ 選ぶ　Enter 決定　Esc 戻る' }),
+      padHint('A', '決定', 'title-hints__pad'),
+      padHint('B', '戻る', 'title-hints__pad'),
+    ]);
+
+    // 背景: 横長の画面は大きい方、狭い画面は小さい方（srcset でブラウザが選ぶ）
+    const background = el('img', {
+      class: 'title-screen__bg',
+      src: 'images/title-bg.webp',
+      srcset: 'images/title-bg-small.webp 960w, images/title-bg.webp 1672w',
+      sizes: '100vw',
+      alt: '',
+      decoding: 'async',
+      draggable: 'false',
+    });
+
+    this.root = el('div', { class: 'title-screen is-ready', role: 'dialog', 'aria-modal': 'true', 'aria-label': GAME_TITLE }, [
+      background,
+      el('div', { class: 'title-screen__shade', 'aria-hidden': 'true' }),
+      el('div', { class: 'title-screen__frame', 'aria-hidden': 'true' }, [
+        el('span', { class: 'title-corner title-corner--tl' }),
+        el('span', { class: 'title-corner title-corner--tr' }),
+        el('span', { class: 'title-corner title-corner--bl' }),
+        el('span', { class: 'title-corner title-corner--br' }),
+      ]),
+      el('div', { class: 'title-screen__content' }, [
+        el('header', { class: 'title-brand' }, [
+          el('div', { class: 'title-brand__eyebrow' }, [
+            el('span', { class: 'title-brand__tick', 'aria-hidden': 'true' }),
+            el('span', { text: 'LOGISTICS × STORIES' }),
+          ]),
+          el('h1', { class: 'title-brand__name', text: GAME_TITLE }),
+          el('div', { class: 'title-brand__rule', 'aria-hidden': 'true' }, [el('span'), el('span'), el('span')]),
+          el('p', { class: 'title-brand__kana', text: 'ロジストーリーズ' }),
+        ]),
+        el('div', { class: 'title-side' }, [this.menu, this.sub, this.hints]),
+      ]),
+    ]);
+    root.append(this.root);
+    document.body.classList.add('is-title');
+    // スマホ（タッチ）ではキー操作の案内を出さない
+    if (isTouchOnly()) document.body.classList.add('is-touch');
+
+    this.onKey = (event) => this.handleKey(event);
+    document.addEventListener('keydown', this.onKey, true);
+    // コントローラーの表示は、コントローラーを触ったら出し、マウス・タッチを使ったら戻す
+    this.onPointer = () => this.setPadMode(false);
+    window.addEventListener('pointerdown', this.onPointer, true);
+    this.pad = { prev: [], nav: { dir: null, timer: 0 }, last: performance.now(), focused: null, capture: null };
+    this.padLoop = () => {
+      if (!this.root || this.closing) return;
+      this.updatePad();
+      this.padFrame = requestAnimationFrame(this.padLoop);
+    };
+    this.padFrame = requestAnimationFrame(this.padLoop);
+    if (!isTouchOnly()) this.menu.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  get visible() {
+    return Boolean(this.root?.isConnected) && !this.closing;
+  }
+
+  click() {
+    this.audio.unlock?.();
+    this.audio.play?.('click');
+  }
+
+  /** 今キーボード・コントローラーで操作する範囲 */
+  get scope() {
+    if (this.panels?.isOpen) return this.panels.panel;
+    const endless = document.querySelector('.endless-backdrop');
+    if (endless) return endless;
+    return this.view === 'menu' ? this.menu : this.sub;
+  }
+
+  /** 右下の枠を差し替える（menu 以外の画面） */
+  showSub(view, children, focusTarget) {
+    this.view = view;
+    this.root.classList.add('is-newgame');
+    this.sub.replaceChildren(...children);
+    this.sub.dataset.view = view;
+    this.menu.hidden = true;
+    this.sub.hidden = false;
+    this.clearPadFocus();
+    if (!this.padMode && !isTouchOnly()) focusTarget?.focus({ preventScroll: true });
+  }
+
+  /** 戻る（ニューゲーム・ロード → メニュー） */
+  back() {
+    if (this.view === 'menu') return;
+    this.view = 'menu';
+    this.root.classList.remove('is-newgame');
+    this.sub.hidden = true;
+    this.sub.replaceChildren();
+    this.menu.hidden = false;
+    this.clearPadFocus();
+    if (!this.padMode && !isTouchOnly()) this.menu.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  head(index, title) {
+    return el('div', { class: 'title-newgame__head' }, [
+      el('span', { class: 'title-menu__index', text: index }),
+      el('h2', { class: 'title-newgame__title', text: title }),
+    ]);
+  }
+
+  backButton() {
+    return el('button', { class: 'title-newgame__back title-back', type: 'button', onclick: () => { this.click(); this.back(); } }, [el('span', { text: 'もどる' })]);
+  }
+
+  /** ブラウザ内セーブ（前回の続き）。無ければ null */
+  browserSave() {
+    const key = this.config?.save?.storageKey ?? 'factory-proto-world';
+    try {
+      const text = window.localStorage.getItem(key);
+      if (!text) return null;
+      const saved = JSON.parse(text);
+      return saved?.format === SAVE_FORMAT ? saved : null;
+    } catch {
+      return null;
+    }
+  }
+
+  sizeName(world) {
+    const sizes = this.config?.world?.sizes ?? {};
+    const entry = sizes[world?.size] ?? Object.values(sizes).find((size) => size.side === world?.sizeX);
+    return entry?.name ?? '';
+  }
+
+  /** 始める（読み込み画面へ） */
+  start(start) {
+    if (this.closing) return;
+    this.onStart(start);
+  }
+
+  /* ---------------- ニューゲーム ---------------- */
+  async showNewGame() {
+    await this.configReady;
+    const world = this.config?.world ?? { sizes: {} };
+    const sizes = Object.entries(world.sizes ?? {});
+    const hadSave = Boolean(this.browserSave());
+    let selected = sizes.some(([id]) => id === world.size) ? world.size : sizes[0]?.[0];
+    let armed = false;
+    const warning = el('p', { class: 'title-newgame__note title-newgame__note--warn' });
+    const startButton = el('button', { class: 'title-newgame__start', type: 'button' }, [el('span', { text: 'はじめる' })]);
+    const seedInput = el('input', { class: 'title-newgame__seed', type: 'text', id: 'title-seed', autocomplete: 'off', placeholder: '空欄でランダム' });
+    const sizeButtons = sizes.map(([id, entry]) => el('button', {
+      class: 'title-size', type: 'button', 'data-size': id, 'aria-pressed': String(id === selected),
+      onclick: () => { selected = id; update(); },
+    }, [el('span', { class: 'title-size__name', text: entry.name }), el('span', { class: 'title-size__detail', text: entry.endless ? 'どこまでも続く' : `${entry.side}×${entry.side}` })]));
+    const update = () => {
+      armed = false;
+      for (const button of sizeButtons) button.setAttribute('aria-pressed', String(button.dataset.size === selected));
+      const entry = world.sizes?.[selected];
+      const notes = [];
+      if (entry?.endless) notes.push('無限ワールドは重く、端末によっては不安定です。はじめる前に確認画面が出ます。');
+      else if (entry?.warning) notes.push('マップが非常に広大になります。設備が増えるほど重くなり、セーブも大きくなります。');
+      if (hadSave) notes.push('ブラウザ内のセーブ（前回の続き）は新しいワールドで上書きされます。');
+      warning.textContent = notes.join(' ');
+      warning.hidden = notes.length === 0;
+      startButton.firstChild.textContent = 'はじめる';
+    };
+    startButton.addEventListener('click', () => {
+      const entry = world.sizes?.[selected];
+      const settings = () => ({ size: selected, seed: seedFromText(seedInput.value) });
+      if (entry?.endless) {
+        // 無限ワールドは危険を並べた確認画面で同意してから作る（ゲームが無いのでJSON書き出しは出ない）
+        showEndlessWorldDialog(null, document.body, () => this.start({ kind: 'new', settings: settings() }));
+        return;
+      }
+      // 前回のセーブを消してしまうので、2回押しで確かめる
+      if (hadSave && !armed) {
+        armed = true;
+        startButton.firstChild.textContent = 'もう一度押すと上書きしてはじめる';
+        return;
+      }
+      this.click();
+      this.start({ kind: 'new', settings: settings() });
+    });
+    update();
+    this.showSub('newgame', [
+      this.head('01', 'ニューゲーム'),
+      el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': 'ワールドの大きさ' }, [
+        el('span', { class: 'title-newgame__label', text: 'ワールドの大きさ' }),
+        el('div', { class: 'title-newgame__sizes' }, sizeButtons),
+      ]),
+      el('label', { class: 'title-newgame__group', for: 'title-seed' }, [
+        el('span', { class: 'title-newgame__label', text: 'シード値（同じシードなら同じ地形）' }),
+        seedInput,
+      ]),
+      warning,
+      el('div', { class: 'title-newgame__actions' }, [this.backButton(), startButton]),
+    ], startButton);
+  }
+
+  /* ---------------- ロード ---------------- */
+  async showLoad() {
+    await this.configReady;
+    const status = el('p', { class: 'title-newgame__note', 'aria-live': 'polite', hidden: true });
+    const fail = (text) => {
+      status.hidden = false;
+      status.textContent = text;
+      status.classList.add('title-newgame__note--warn');
+    };
+    /** セーブの文字列を確かめてから始める */
+    const loadText = (text) => {
+      let saved;
+      try {
+        saved = JSON.parse(text);
+      } catch {
+        fail('セーブデータ（JSON）として読めませんでした。');
+        return;
+      }
+      if (saved?.format !== SAVE_FORMAT || !saved.world) {
+        fail('このゲームのセーブデータではありません。');
+        return;
+      }
+      this.click();
+      this.start({ kind: 'load', saveText: text });
+    };
+
+    const saved = this.browserSave();
+    const when = saved?.savedAt ? new Date(saved.savedAt) : null;
+    const whenText = when && !Number.isNaN(when.getTime()) ? when.toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    const continueButton = el('button', { class: 'title-load__item title-load__item--main', type: 'button', disabled: !saved, onclick: () => {
+      this.click();
+      this.start({ kind: 'continue' });
+    } }, [
+      el('span', { class: 'title-load__name', text: '前回の続きから' }),
+      el('span', { class: 'title-load__detail', text: saved ? `ブラウザ内のセーブ・${this.sizeName(saved.world)}・シード ${saved.world.seed}${whenText ? `・${whenText}` : ''}` : 'ブラウザ内のセーブはまだありません' }),
+    ]);
+
+    const fileInput = el('input', { type: 'file', accept: 'application/json,.json', class: 'visually-hidden', tabindex: '-1', onchange: async (event) => {
+      const file = event.target.files?.[0];
+      if (file) loadText(await file.text());
+      event.target.value = '';
+    } });
+    const fileButton = el('button', { class: 'title-load__item', type: 'button', onclick: () => fileInput.click() }, [
+      el('span', { class: 'title-load__name', text: 'ファイルから読み込む' }),
+      el('span', { class: 'title-load__detail', text: '書き出したセーブ（JSON）' }),
+    ]);
+
+    const paste = el('textarea', { class: 'title-load__paste', rows: 2, spellcheck: 'false', placeholder: 'セーブデータ（JSON）を貼り付け' });
+    const pasteButton = el('button', { class: 'title-newgame__back', type: 'button', onclick: () => {
+      if (!paste.value.trim()) {
+        fail('貼り付け欄が空です。');
+        return;
+      }
+      loadText(paste.value);
+    } }, [el('span', { text: '貼り付けから読み込む' })]);
+
+    // 動作テスト用セーブ（data/test-saves/index.json）
+    const testList = el('div', { class: 'title-load__tests' });
+    fetch('data/test-saves/index.json').then((response) => response.json()).then((index) => {
+      const saves = index?.saves ?? [];
+      testList.replaceChildren(...saves.map((entry) => el('button', { class: 'title-load__test', type: 'button', title: entry.description ?? '', onclick: async () => {
+        try {
+          const response = await fetch(`data/test-saves/${entry.file}`);
+          loadText(await response.text());
+        } catch {
+          fail('テスト用セーブを読み込めませんでした。');
+        }
+      } }, [el('span', { text: entry.title })])));
+    }).catch(() => {});
+
+    this.showSub('load', [
+      this.head('02', 'ロード'),
+      continueButton,
+      fileButton,
+      fileInput,
+      el('div', { class: 'title-load__paste-row' }, [paste, pasteButton]),
+      el('details', { class: 'title-load__more' }, [
+        el('summary', { text: '動作テスト用セーブ' }),
+        testList,
+      ]),
+      status,
+      el('div', { class: 'title-newgame__actions title-newgame__actions--single' }, [this.backButton()]),
+    ], saved ? continueButton : fileButton);
+  }
+
+  /* ---------------- オプション ---------------- */
+  /** ゲームの代わりにオプション画面へ渡す部品（設定・効果音・キーとボタンの割り当て待ち） */
+  optionsHost() {
+    if (this.host) return this.host;
+    const title = this;
+    this.host = {
+      titleScreen: this,
+      isTitleHost: true,
+      settings: new GameSettings(),
+      audio: this.audio,
+      data: { mods: { active: [] } },
+      inventory: { onChange() {} },
+      events: { on() {} },
+      hud: { showPerf: false, refreshMute() {}, toast() {} },
+      input: { keyCapture: null },
+      // スマホでは文言をタッチ向けにする（ボタン配置の編集はゲームの中だけ）
+      touch: isTouchOnly() ? { enabled: true, openLayoutEditor: null } : null,
+      lastCompatibilityReport: null,
+      gamepad: {
+        get usingPad() { return title.padMode; },
+        captureButton(callback) { title.pad.capture = callback; },
+        cancelCapture() { title.pad.capture = null; },
+      },
+    };
+    return this.host;
+  }
+
+  openOptions() {
+    const host = this.optionsHost();
+    if (!this.panels) this.panels = new Panels(host, this.root);
+    this.panels.open('options');
+    this.clearPadFocus();
+  }
+
+  /* ---------------- キーボード ---------------- */
+  setPadMode(on) {
+    if (this.padMode === on) return;
+    this.padMode = on;
+    document.body.classList.toggle('is-pad', on);
+    if (!on) this.clearPadFocus();
+  }
+
+  handleKey(event) {
+    if (!this.visible) return;
+    this.setPadMode(false);
+    // 割り当ての変更でキーを待っている
+    const capture = this.host?.input.keyCapture;
+    if (capture) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) capture(event);
+      return;
+    }
+    if (document.querySelector('.endless-backdrop')) return;
+    const key = event.key;
+    const typing = event.target?.tagName === 'INPUT' || event.target?.tagName === 'TEXTAREA';
+    // オプション画面: Esc で閉じる。ほかはブラウザの普通の操作（Tab・スライダーの矢印）
+    if (this.panels?.isOpen) {
+      if (key === 'Escape') {
+        event.preventDefault();
+        this.panels.close();
+        this.focusFirst();
+      }
+      return;
+    }
+    if (key === 'Escape') {
+      event.preventDefault();
+      if (typing) event.target.blur();
+      else this.back();
+      return;
+    }
+    if (typing) return;
+    const list = this.focusables(this.scope);
+    if (!list.length) return;
+    const index = list.indexOf(document.activeElement);
+    const code = event.code;
+    let step = 0;
+    if (key === 'ArrowDown' || code === 'KeyS') step = 1;
+    else if (key === 'ArrowUp' || code === 'KeyW') step = -1;
+    else if (this.view !== 'menu' && (key === 'ArrowRight' || code === 'KeyD')) step = 1;
+    else if (this.view !== 'menu' && (key === 'ArrowLeft' || code === 'KeyA')) step = -1;
+    if (step) {
+      event.preventDefault();
+      const next = index < 0 ? (step > 0 ? 0 : list.length - 1) : (index + step + list.length) % list.length;
+      list[next].focus({ preventScroll: false });
+      return;
+    }
+    if (key === 'Enter' || code === 'Space') {
+      event.preventDefault();
+      if (event.repeat) return;
+      const target = index >= 0 ? list[index] : list[0];
+      target.click();
+    }
+  }
+
+  focusables(scope) {
+    return [...scope.querySelectorAll('button, [role="tab"], input:not([type="hidden"]):not([type="file"]), select, textarea, summary')].filter((element) => {
+      if (element.disabled || element.closest('[hidden]') || !element.getClientRects().length) return false;
+      if (element.closest('details:not([open])') && element.tagName !== 'SUMMARY') return false;
+      return getComputedStyle(element).visibility !== 'hidden';
+    });
+  }
+
+  focusFirst() {
+    if (this.padMode || isTouchOnly()) return;
+    this.focusables(this.scope)[0]?.focus({ preventScroll: true });
+  }
+
+  /* ---------------- コントローラー ---------------- */
+  clearPadFocus() {
+    this.pad?.focused?.classList.remove('pad-focus');
+    if (this.pad) this.pad.focused = null;
+  }
+
+  setPadFocus(element) {
+    if (this.pad.focused === element) return;
+    this.clearPadFocus();
+    this.pad.focused = element;
+    element.classList.add('pad-focus');
+    element.focus({ preventScroll: true });
+    element.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  updatePad() {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - this.pad.last) / 1000);
+    this.pad.last = now;
+    if (typeof navigator.getGamepads !== 'function') return;
+    const raw = [...(navigator.getGamepads() ?? [])].find((pad) => pad && pad.connected);
+    if (!raw) return;
+    const state = readPad(raw);
+    const down = state.buttons.map((value, index) => value > (index === PAD.LT || index === PAD.RT ? 0.35 : 0.5));
+    const prev = this.pad.prev;
+    const pressed = (index) => down[index] && !prev[index];
+    this.pad.prev = down;
+    const any = down.some(Boolean) || Math.hypot(state.lx, state.ly) > 0.5;
+    if (any) this.setPadMode(true);
+
+    // 割り当ての変更でボタンを待っている（≡ でやめる）
+    if (this.pad.capture) {
+      const index = down.findIndex((isDown, button) => isDown && !prev[button]);
+      if (index >= 0) {
+        const capture = this.pad.capture;
+        this.pad.capture = null;
+        capture(index === PAD.MENU ? null : PAD_NAME_OF[index] ?? null, index === PAD.MENU);
+      }
+      return;
+    }
+
+    // 十字・左スティックで選ぶ（押しっぱなしで連続）
+    let dir = null;
+    if (down[PAD.UP] || state.ly < -0.6) dir = -1;
+    else if (down[PAD.DOWN] || state.ly > 0.6) dir = 1;
+    else if (down[PAD.LEFT] || state.lx < -0.6) dir = -1;
+    else if (down[PAD.RIGHT] || state.lx > 0.6) dir = 1;
+    const scope = this.scope;
+    const list = this.focusables(scope);
+    if (!list.length) return;
+    if (!this.pad.focused || !list.includes(this.pad.focused)) {
+      // 最初のひと押しは選ぶ枠を出すだけ（動かさない）
+      if (any) {
+        this.setPadFocus(list.find((element) => !element.matches('.btn--icon')) ?? list[0]);
+        this.pad.nav = { dir, timer: NAV_DELAY };
+      }
+      return;
+    }
+    const focused = this.pad.focused;
+    // スライダー: 左右で値を動かす
+    const horizontal = down[PAD.LEFT] || down[PAD.RIGHT] || Math.abs(state.lx) > 0.6;
+    const adjust = focused.matches('input[type="range"]') && horizontal;
+    if (dir !== null && this.pad.nav.dir !== dir) {
+      this.pad.nav = { dir, timer: NAV_DELAY };
+      this.padStep(list, dir, adjust);
+    } else if (dir !== null) {
+      this.pad.nav.timer -= dt;
+      if (this.pad.nav.timer <= 0) {
+        this.pad.nav.timer = NAV_REPEAT;
+        this.padStep(list, dir, adjust);
+      }
+    } else this.pad.nav = { dir: null, timer: 0 };
+
+    if (pressed(PAD.A)) {
+      if (focused.matches('input[type="text"], textarea')) focused.focus();
+      else focused.click();
+    }
+    if (pressed(PAD.B) || pressed(PAD.MENU)) {
+      if (this.panels?.isOpen) {
+        this.panels.close();
+        this.clearPadFocus();
+      } else if (!document.querySelector('.endless-backdrop')) this.back();
+    }
+    if ((pressed(PAD.LB) || pressed(PAD.RB)) && this.panels?.isOpen) {
+      const tabs = [...scope.querySelectorAll('[role="tab"]')].filter((tab) => tab.getClientRects().length);
+      if (tabs.length > 1) {
+        const index = Math.max(0, tabs.findIndex((tab) => tab.getAttribute('aria-selected') === 'true' || tab.classList.contains('is-active')));
+        tabs[(index + (pressed(PAD.RB) ? 1 : -1) + tabs.length) % tabs.length].click();
+        this.clearPadFocus();
+      }
+    }
+    // 右スティックでスクロール
+    if (Math.abs(state.ry) > 0.2 && this.panels?.isOpen) this.panels.panel.scrollTop += state.ry * 900 * dt;
+  }
+
+  padStep(list, dir, adjustRange) {
+    const focused = this.pad.focused;
+    if (adjustRange) {
+      if (dir > 0) focused.stepUp();
+      else focused.stepDown();
+      focused.dispatchEvent(new Event('input', { bubbles: true }));
+      focused.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
+    const index = list.indexOf(focused);
+    this.setPadFocus(list[(index + dir + list.length) % list.length]);
+  }
+
+  /** タイトルを閉じる（ゲームを始めたとき） */
+  close() {
+    if (!this.root || this.closing) return;
+    this.closing = true;
+    this.panels?.close();
+    document.removeEventListener('keydown', this.onKey, true);
+    window.removeEventListener('pointerdown', this.onPointer, true);
+    cancelAnimationFrame(this.padFrame);
+    document.body.classList.remove('is-title');
+    document.activeElement?.blur?.();
+    this.root.classList.add('is-leaving');
+    setTimeout(() => {
+      this.root?.remove();
+      this.root = null;
+    }, 420);
+  }
+}

@@ -456,7 +456,7 @@ export class Hud {
     if (!vehicle) return;
     const kmh = String(Math.round(Math.abs(vehicle.speed ?? 0) * 3.6));
     if (this.driveSpeed.textContent !== kmh) this.driveSpeed.textContent = kmh;
-    const cargo = vehicle.cargo ? `コンテナ ${Object.values(vehicle.cargo.storage).reduce((a, b) => a + b, 0)}個` : '積み荷なし';
+    const cargo = vehicle.storage ? `荷台 ${game.vehicles.cargoCount(vehicle)}個` : vehicle.cargo ? `コンテナ ${game.vehicles.cargoCount(vehicle)}個` : '積み荷なし';
     const fuel = vehicle.fuel ? `燃料 ${game.data.itemName(vehicle.fuel.item)}${vehicle.fuel.amount}` : (vehicle.fuelEnergy ?? 0) > 0 ? '燃料 残りわずか' : '燃料切れ';
     const carry = game.vehicles.canCarry(vehicle); // 探索車は積み荷なし
     const info = `${fuel}・${vehicle.onRoad ? '道路' : '未舗装'}${carry ? `・${cargo}` : ''}`;

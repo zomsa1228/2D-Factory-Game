@@ -107,7 +107,7 @@ components:
     textColor: "{colors.on-primary}"
 ---
 
-# DESIGN.md — 工場自動化ゲーム プロトタイプ
+# DESIGN.md — Logistories（工場自動化ゲーム プロトタイプ）
 
 このファイルは、画面（HUD・パネル・建築メニュー）を作り直すときのルールです。上の YAML が正しい値で、`styles/game.css` の `:root` の変数はこの値と一致させます。
 形式は Google の DESIGN.md（alpha）。`npx @google/design.md lint DESIGN.md` で確かめられます。

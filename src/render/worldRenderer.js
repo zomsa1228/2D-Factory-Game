@@ -842,6 +842,7 @@ export class WorldRenderer {
     this.setGroundCoverHidden(cells, true);
     freezeStatic(model.root);
     if (def.track) (def.gauge === 2 ? this.wideRails : this.rails).markDirty(); // 線路一体型のターミナル: 自分の線路と隣の線路のつながりを描き直す
+    if (def.roadLane) this.roads.markDirty(); // 道が一体になったターミナル（2026-12-05）
   }
 
   /**
@@ -1147,6 +1148,7 @@ export class WorldRenderer {
     } else entry.model.root.dispose(false, false);
     this.buildingModels.delete(buildingId);
     if (entry.def?.track) (entry.def.gauge === 2 ? this.wideRails : this.rails).markDirty();
+    if (entry.def?.roadLane) this.roads.markDirty();
     if (entry.cells) {
       // 土台が残っているセルの草花は隠したまま
       const cells = entry.floor ? entry.cells : entry.cells.filter((cell) => !this.isFloorCell(cell.x, cell.z));
@@ -1263,7 +1265,8 @@ export class WorldRenderer {
         steer: vehicle.steer,
         accel,
         bumped: vehicle.bumped > 0,
-        cargo: Boolean(vehicle.cargo),
+        cargo: Boolean(vehicle.cargo) || Object.keys(vehicle.storage ?? {}).length > 0,
+        cargoFill: vehicle.cargoFillRatio ?? 0,
         braking: vehicle.id === drivenId ? braking : speed === 0,
       });
     }

@@ -1,4 +1,4 @@
-<title>【工場自動化ゲーム】</title>
+<title>Logistories</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <!-- サイトアイコン（ファビコン・ホーム画面）。元画像はユーザー提供のキャラ顔イラスト -->
@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#151b20">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="工場自動化">
+<meta name="apple-mobile-web-app-title" content="Logistories">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- フォントは同梱（vendor/fonts。ネットなしでも表示できる） -->
 <link rel="stylesheet" href="vendor/fonts/fonts.css">
@@ -18,9 +18,11 @@
 <link rel="stylesheet" href="styles/mobile-hud.css">
 <!-- UIを詰めて表示項目を増やす上書き（2026-12-04） -->
 <link rel="stylesheet" href="styles/compact.css">
+<!-- タイトル画面（2026-12-05） -->
+<link rel="stylesheet" href="styles/title.css">
 
 <!--
-  工場自動化ゲーム プロトタイプ（仕様26-2）
+  Logistories（工場自動化ゲーム、仕様26-2のプロトタイプ）
   - 3D描画: Babylon.js（WebGL 2）
   - ゲーム内容: data/ 以下のJSON
   - 処理: src/ 以下に機能ごとに分けたJavaScript（ES Modules）
@@ -31,7 +33,7 @@
 
 <div id="loading" class="loading">
   <div class="loading__box">
-    <div class="loading__title">工場自動化プロトタイプ</div>
+    <div class="loading__title">Logistories</div>
     <div class="loading__bar" role="progressbar" aria-label="読み込み" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-bar>
       <div class="loading__fill" data-fill></div>
     </div>

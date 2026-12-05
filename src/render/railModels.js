@@ -266,12 +266,14 @@ export function buildStationModel(scene) {
 
 /** トラック用の道 */
 export function createRoadRenderer(scene) {
-  return new RailRenderer(scene, { typeId: 'truck_route', half: buildHalfRoad, hub: buildRoadHub, tile: 2 });
+  // 道が一体になったターミナル（roadBlocks、2026-12-05）の中の道も、ふつうの道と同じに描いて隣の道とつなげる
+  return new RailRenderer(scene, { typeId: 'truck_route', half: buildHalfRoad, hub: buildRoadHub, tile: 2, trackKey: 'roadBlocks' });
 }
 
 /** トラックターミナル（2×3）。プラットフォームと同じ台に、屋根付きの荷さばき場と青緑の標識 */
 export function buildTerminalModel(scene) {
-  const model = buildPlatformModel(scene, { crane: false });
+  // 2026-12-05: トラックターミナルはコンテナではなく荷物置き場。木箱の山を埋まり具合に応じて見せる
+  const model = buildPlatformModel(scene, { crane: false, crates: true });
   const kit = new ModelKit(scene, 'terminal');
   for (const z of [-1.35, 1.35]) kit.box(PALETTE.frame, 0.12, 1.9, 0.12, 0.85, 0.36, z);
   kit.box(PALETTE.panel, 1.9, 0.1, 2.96, 0, 2.26, 0);
@@ -304,6 +306,28 @@ export function buildPlatformModel(scene, options = {}) {
     kit.box(PALETTE.frame, 0.5, 0.3, 2.9, -0.4, 2.16, 0);
   }
   kit.build(root);
+  if (options.crates) {
+    const crateKit = new ModelKit(scene, 'terminal_crate');
+    crateKit.chamferBox('#8a6a44', 0.5, 0.4, 0.5, 0.04, 0, 0, 0);
+    crateKit.box('#5a4430', 0.52, 0.05, 0.52, 0, 0.18, 0);
+    const proto = crateKit.build(null);
+    proto.setEnabled(false);
+    const crates = [];
+    for (const [x, y, z] of [[0.2, 0, -0.9], [0.2, 0, -0.3], [0.2, 0, 0.3], [0.2, 0, 0.9], [-0.35, 0, -0.6], [-0.35, 0, 0.6], [0.2, 0.41, -0.6], [0.2, 0.41, 0.6]]) {
+      const crate = proto.clone('crate', root);
+      crate.position.set(x, 0.4 + y, z);
+      crate.setEnabled(false);
+      crates.push(crate);
+    }
+    return {
+      root,
+      animate(dt, state) {
+        const fill = state.fillRatio ?? 0;
+        const shown = fill > 0 ? Math.max(1, Math.ceil(fill * crates.length)) : 0;
+        crates.forEach((crate, index) => crate.setEnabled(index < shown));
+      },
+    };
+  }
   const slots = [];
   for (const z of [-0.72, 0.72]) {
     const container = buildContainerModel(scene);
@@ -566,39 +590,68 @@ function wideUnderframe(kit, color = PALETTE.frame) {
   kit.box(PALETTE.steel, 0.24, 0.16, 0.3, 0, 0.36, 2.06);
 }
 
-/** 蒸気機関車（幅2・長さ4）: 黒いボイラーと煙突、後ろの運転室、前の黄色い排障器 */
-export function buildSteamLocoModel(scene) {
-  const root = new TransformNode('steam_root', scene);
-  const kit = new ModelKit(scene, 'steam');
+/**
+ * 現代のディーゼル機関車風の動力車（幅2・長さ4、2026-12-05 ユーザー「汽車じゃなくて現代のディーゼル風に」）。
+ * 前（-Z）に短いノーズと箱形の運転台、後ろに長いボンネット（側面のグリル・屋根の冷却ファン・排気口）、
+ * 両側の手すりつき通路、床下の燃料タンク。石炭で走る機関車（power 'steam'）とディーゼル機関車は塗り分けだけ変える
+ */
+function buildModernLocoModel(scene, name, colors) {
+  const root = new TransformNode(`${name}_root`, scene);
+  const kit = new ModelKit(scene, name);
+  const body = colors.body;
+  const accent = colors.accent;
+  const glass = '#24303b';
   wideUnderframe(kit);
-  kit.pipe('#2b2a2a', 2.4, 1.2, 0, 1.25, -0.5, 'z', { tessellation: 14 });
-  kit.cylinder('#1c1b1b', 0.8, 0.36, 0.3, 0, 1.75, -1.3, { tessellation: 10 });
-  kit.cylinder(PALETTE.steel, 0.3, 0.3, 0.3, 0, 1.75, -0.3, { tessellation: 8 });
-  kit.chamferBox(PALETTE.orange, 1.8, 1.6, 1.2, 0.16, 0, 0.6, 1.3);
-  kit.box('#2a3440', 1.82, 0.4, 0.6, 0, 1.4, 1.3);
-  kit.box(PALETTE.frame, 1.9, 0.12, 1.3, 0, 2.2, 1.3);
-  kit.hazardStripe(1.6, 0.24, 0.08, 0, 0.32, -1.98, 'x', 8);
+  // 床下の燃料タンクと前後の排障器
+  kit.chamferBox('#2a2d31', 1.3, 0.3, 1.1, 0.12, 0, 0.18, 0);
+  kit.box(PALETTE.frame, 1.7, 0.2, 0.12, 0, 0.38, -2.0);
+  kit.box(PALETTE.frame, 1.7, 0.2, 0.12, 0, 0.38, 2.0);
+  // 通路の床
+  kit.box(PALETTE.frameLight, 1.84, 0.04, 3.9, 0, 0.6, 0);
+  // 短いノーズ（運転台の前）
+  kit.chamferBox(body, 1.5, 0.72, 0.42, 0.12, 0, 0.64, -1.72);
+  kit.box(accent, 1.56, 0.16, 0.46, 0, 0.98, -1.72);
+  // 運転台
+  kit.chamferBox(body, 1.76, 1.55, 0.92, 0.1, 0, 0.64, -1.05);
+  kit.box(accent, 1.82, 0.16, 0.96, 0, 0.98, -1.05);
+  for (const x of [-0.4, 0.4]) kit.box(glass, 0.68, 0.42, 0.04, x, 1.62, -1.52);
+  for (const x of [-0.885, 0.885]) kit.box(glass, 0.04, 0.38, 0.56, x, 1.62, -1.02);
+  kit.box(PALETTE.frame, 1.84, 0.1, 1.0, 0, 2.19, -1.05);
+  kit.cylinder(PALETTE.steel, 0.12, 0.08, 0.06, 0.4, 2.29, -1.2, { tessellation: 6 }); // 警笛
+  // 長いボンネット
+  kit.chamferBox(body, 1.36, 1.25, 2.5, 0.14, 0, 0.64, 0.68);
+  kit.box(accent, 1.42, 0.16, 2.54, 0, 0.98, 0.68);
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 4; i += 1) kit.box(PALETTE.rubber, 0.03, 0.05, 1.0, sx * 0.685, 1.2 + i * 0.13, 0.4);
+    kit.box(PALETTE.frame, 0.03, 0.62, 0.04, sx * 0.685, 1.15, 1.2); // 点検扉の継ぎ目
+  }
+  kit.vent(PALETTE.rubber, 1.0, 0.7, 0, 1.0, 1.94, 5); // 後ろのラジエーター
+  // 屋根: 排気口と冷却ファン2基
+  kit.box('#1c1c1c', 0.2, 0.14, 0.3, 0, 1.89, -0.1);
+  for (const z of [0.95, 1.5]) {
+    kit.cylinder(PALETTE.steel, 0.04, 0.56, 0.56, 0, 1.89, z, { tessellation: 12 });
+    kit.cylinder(PALETTE.rubber, 0.05, 0.48, 0.48, 0, 1.92, z, { tessellation: 12 });
+  }
+  // 手すり（両側の通路と前の端）
+  for (const x of [-0.86, 0.86]) kit.railing(PALETTE.yellow, 2.5, x, 0.64, 0.68, 'z', 4);
+  kit.railing(PALETTE.yellow, 1.5, 0, 0.64, -1.97, 'x', 3);
+  // 前の黄黒の警戒帯
+  kit.hazardStripe(1.5, 0.18, 0.04, 0, 0.66, -1.95, 'x', 8);
   kit.build(root);
-  const light = glow(scene, 'steam_light', '#fff2c4');
-  glowBox(scene, light, 0.3, 0.3, 0.02, 0, 1.15, -1.52, root);
+  const light = glow(scene, `${name}_light`, '#fff2c4');
+  for (const x of [-0.42, 0.42]) glowBox(scene, light, 0.18, 0.12, 0.02, x, 1.18, -1.94, root);
+  glowBox(scene, light, 0.36, 0.08, 0.02, 0, 2.02, -1.52, root);
   return { root };
 }
 
-/** ディーゼル機関車（幅2・長さ4）: 箱形の車体、前の運転台、屋根のラジエーター */
+/** 石炭で走る機関車（power 'steam'）。見た目は現代のディーゼル風（濃い灰色に橙の帯） */
+export function buildSteamLocoModel(scene) {
+  return buildModernLocoModel(scene, 'steam', { body: '#3d4349', accent: PALETTE.orange });
+}
+
+/** ディーゼル機関車（黄色に濃い灰色の帯） */
 export function buildDieselLocoModel(scene) {
-  const root = new TransformNode('diesel_root', scene);
-  const kit = new ModelKit(scene, 'diesel');
-  wideUnderframe(kit);
-  kit.chamferBox(PALETTE.yellow, 1.6, 1.3, 2.6, 0.2, 0, 0.6, 0.55);
-  kit.chamferBox(PALETTE.panel, 1.8, 1.8, 1.2, 0.2, 0, 0.6, -1.3);
-  kit.box('#2a3440', 1.6, 0.5, 0.06, 0, 1.8, -1.92);
-  kit.vent(PALETTE.rubber, 1.2, 0.7, 0, 1.9, 0.6, 4);
-  kit.cylinder(PALETTE.steel, 0.4, 0.14, 0.12, 0.4, 1.9, 1.4, { tessellation: 6 });
-  kit.hazardStripe(1.76, 0.22, 0.08, 0, 0.62, -1.96, 'x', 10);
-  kit.build(root);
-  const light = glow(scene, 'diesel_light', '#fff2c4');
-  glowBox(scene, light, 1.0, 0.12, 0.02, 0, 1.2, -1.94, root);
-  return { root };
+  return buildModernLocoModel(scene, 'diesel', { body: PALETTE.yellow, accent: '#2f3438' });
 }
 
 /** 架線の高さ（幅2の線路の架線。worldRenderer の wideRails と同じ）と、車両を置く高さの上げ幅（updateTrains の +0.12） */
@@ -723,10 +776,33 @@ export const RAIL_MODEL_FACTORIES = {
   passenger_station_w: wideStation(buildPassengerTerminalModel, 'wpst'),
   freight_station: wideStation(buildFreightTerminalModel, 'wfst'),
   container_terminal: wideStation(buildFreightTerminalModel, 'wct'),
+  // 道が一体になったコンテナターミナル（6×8、2026-12-05）: 西から線路2列・コンテナ置き場2列・道2列
+  container_terminal_road: (scene) => {
+    const root = new TransformNode('wctr_root', scene);
+    const inner = wideStation(buildFreightTerminalModel, 'wctr')(scene);
+    inner.root.parent = root;
+    inner.root.position.x = -1;
+    const kit = new ModelKit(scene, 'wctr');
+    kit.box(PALETTE.yellow, 0.06, 0.05, 7.96, 0.97, 0, 0);
+    kit.build(root);
+    return { root, animate: inner.animate };
+  },
   freight_terminal: buildFreightTerminalModel,
   passenger_terminal: buildPassengerTerminalModel,
   train_station: buildStationModel,
   passenger_station: buildPassengerStationModel,
   cargo_platform: buildPlatformModel,
   truck_terminal: buildTerminalModel,
+  // 道が一体になったトラックターミナル（4×4、2026-12-05）: 西の2列は道（道と同じ描き方）、東の2列が荷物置き場
+  road_terminal: (scene) => {
+    const root = new TransformNode('road_terminal_root', scene);
+    const inner = buildTerminalModel(scene);
+    inner.root.parent = root;
+    inner.root.position.x = 1;
+    inner.root.scaling.z = 4 / 3;
+    const kit = new ModelKit(scene, 'road_terminal');
+    kit.box(PALETTE.yellow, 0.06, 0.05, 3.96, -0.03, 0, 0); // 道と荷物置き場の境の縁石
+    kit.build(root);
+    return { root, animate: inner.animate };
+  },
 };
