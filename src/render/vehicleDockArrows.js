@@ -10,7 +10,7 @@
  *
  * 描画負荷: 種類ごとに1メッシュの thin instance。位置は main から 0.5 秒ごとに渡し、揺れだけ毎フレーム。
  */
-import { terminalTrack, localToWorldCell } from '../systems/shapes.js';
+import { terminalTrack, terminalRoad, localToWorldCell } from '../systems/shapes.js';
 
 const { Mesh, StandardMaterial, Color3, VertexData, Matrix, Quaternion, Vector3 } = BABYLON;
 
@@ -114,9 +114,22 @@ export function trackTerminalArrows(def, building, yAt = null) {
   return { ends, bay: trackBay(def, building, yAt, baseY) };
 }
 
+/** 道が一体になったターミナル（2026-12-05）: 道の両端の外側（2×2区画の中心）に、ターミナルへ入る向きの矢印 */
+export function roadTerminalArrows(def, building, yAt) {
+  const road = terminalRoad(def, building);
+  const baseY = building.y ?? 0;
+  return (road?.ends ?? []).map((end) => ({
+    cell: { x: end.x, z: end.z },
+    x: end.x + 1 - end.inward.x * 0.2,
+    y: (yAt ? yAt(end.x, end.z) : baseY) + 0.1,
+    z: end.z + 1 - end.inward.z * 0.2,
+    angle: Math.atan2(-end.inward.x, -end.inward.z),
+  }));
+}
+
 function trackBay(def, building, yAt, baseY) {
   const bay = [];
-  if (def.truckBay) {
+  if (def.truckBay && !def.roadLane) {
     // 東の辺の外側の中央に、ターミナルへ向かう矢印
     const a = localToWorldCell(def, building, def.size.width, Math.floor(def.size.depth / 2) - 1);
     const b = localToWorldCell(def, building, def.size.width, Math.floor(def.size.depth / 2));

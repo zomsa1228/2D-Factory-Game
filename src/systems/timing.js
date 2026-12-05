@@ -49,7 +49,7 @@ export class TimingSystem {
   }
 
   cargoCount(vehicle) {
-    return vehicle.cargo ? Object.values(vehicle.cargo.storage).reduce((sum, amount) => sum + amount, 0) : 0;
+    return Object.values(vehicle.storage ?? vehicle.cargo?.storage ?? {}).reduce((sum, amount) => sum + amount, 0);
   }
 
   /** 車両がゲートをくぐった */

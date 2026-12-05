@@ -15,7 +15,7 @@ const BABYLON_JS = process.env.BABYLON_JS; // ネットワークが無い環境�
     // BABYLON_LOADERS_JS: babylonjs.loaders.min.js のローカルのパス（主人公の GLB 読み込み用）
     if (BABYLON_JS) await page.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ path: r.request().url().includes('loaders') ? process.env.BABYLON_LOADERS_JS : BABYLON_JS, contentType: 'application/javascript' }));
     await page.route('https://fonts.**', r => r.abort());
-    await page.goto((process.env.BASE_URL || 'http://localhost:8765/') + 'index.html?creative=1');
+    await page.goto((process.env.BASE_URL || 'http://localhost:8765/') + 'index.html?creative=1&title=0');
     await page.waitForTimeout(5500);
     // ソフトウェア描画（ヘッドレス）は FPS が 4〜6 しか出ず、負荷の緊急停止が UI 操作を邪魔するため、このテストでは止めない
     await page.evaluate(() => { if (game.loadGuard?.config) game.loadGuard.config.sustainSeconds = 1e9; });

@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = 'c5de0969d27c';
+const VERSION = '6938d7f580b9';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -17,8 +17,11 @@ const PRECACHE = [
   "data/recipes/recipes.json",
   "data/systems/config.json",
   "data/test-saves/car-drive-test.json",
+  "data/test-saves/hub-rocket-test.json",
   "data/test-saves/index.json",
+  "data/test-saves/mining-tap-test.json",
   "data/test-saves/remove-highlight-test.json",
+  "data/test-saves/truck-container-logistics-test.json",
   "data/test-saves/v070-all-test.json",
   "data/world/biomes.json",
   "icons/apple-touch-icon.png",
@@ -30,7 +33,8 @@ const PRECACHE = [
   "icons/icon-maskable-192.png",
   "icons/icon-maskable-512.png",
   "images/character-fullbody-v2.webp",
-  "images/character-fullbody.webp",
+  "images/title-bg-small.webp",
+  "images/title-bg.webp",
   "index.html",
   "manifest.webmanifest",
   "sounds/alarm.mp3",
@@ -249,6 +253,7 @@ const PRECACHE = [
   "src/ui/panels.js",
   "src/ui/qrTransfer.js",
   "src/ui/stackTransfer.js",
+  "src/ui/titleScreen.js",
   "src/ui/touchControls.js",
   "src/ui/worldOverlay.js",
   "src/world/buildGrid.js",
@@ -262,6 +267,7 @@ const PRECACHE = [
   "styles/compact.css",
   "styles/game.css",
   "styles/mobile-hud.css",
+  "styles/title.css",
   "vendor/babylonjs/babylon.js",
   "vendor/babylonjs/babylonjs.loaders.min.js",
   "vendor/fonts/fonts.css",

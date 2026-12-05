@@ -642,8 +642,10 @@ export class Panels {
     const { data } = game;
     const def = data.buildings.get(vehicle.typeId);
     const driving = game.driving === vehicle.id;
-    const carry = game.vehicles.canCarry(vehicle); // 探索車（移動用）は積み荷なし
+    const bed = Boolean(vehicle.storage); // ふつうのトラックは荷台（倉庫と同じ枠数。2026-12-05）
+    const carry = game.vehicles.carriesContainer(vehicle); // コンテナトラックだけ。探索車（移動用）は積み荷なし
     const nearby = vehicle.cargo || !carry ? null : game.vehicles.nearbyContainer(vehicle);
+    const bedStacks = def.stacks ?? 48;
     const content = [
       this.header(vehicle.name, def.description),
       el('div', { class: 'machine-flow' }, [
@@ -653,7 +655,21 @@ export class Panels {
       ]),
       ...this.vehicleFuelSection(vehicle),
       ...(game.vehicles.canAutoDrive(vehicle) ? this.vehicleLineSection(vehicle) : []),
-      carry ? el('h3', { class: 'panel__section', text: '積み荷' }) : null,
+      bed ? el('h3', { class: 'panel__section', text: `荷台（${game.vehicles.storageBoxOf(vehicle).usedStacks()} / ${bedStacks} スタック・合計 ${game.vehicles.cargoCount(vehicle)} 個）` }) : null,
+      bed ? this.boxGrid(`vbed-${vehicle.id}`, vehicle.storage, bedStacks, { label: '荷台', fullReason: () => '荷台がいっぱいです' }) : null,
+      bed ? el('p', { class: 'panel__subtitle', 'data-live': 'vehicle-cargo', text: `持ち物とアイコンをドラッグして出し入れできます。トラックターミナルの横に止まると、ターミナルの「積む／降ろす」設定に合わせて自動で出し入れします。${vehicle.lastTransfer ? `（${vehicle.lastTransfer}）` : ''}` }) : null,
+      bed ? el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', disabled: !game.vehicles.cargoCount(vehicle), onclick: () => {
+        const box = game.vehicles.storageBoxOf(vehicle);
+        let full = false;
+        for (const [item, amount] of Object.entries(vehicle.storage)) {
+          const moved = game.inventory.add(item, amount);
+          box.remove(item, moved);
+          if (moved < amount) full = true;
+        }
+        if (full) game.hud.toast('持ち物に入りきらない分は荷台に残しました', 'warn');
+        this.render();
+      }, text: '荷台から全部取り出す' })]) : null,
+      carry ? el('h3', { class: 'panel__section', text: '積み荷（コンテナ）' }) : null,
       !carry ? null : vehicle.cargo
         ? this.boxGrid(`vcargo-${vehicle.id}`, vehicle.cargo.storage, data.config.storage?.containerStacks ?? 24, { label: '積んでいるコンテナ' })
         : el('p', { class: 'panel__empty', text: nearby ? '後ろ（または横）にコンテナがあります。積み込めます。' : 'コンテナは積んでいません。積むには車両の後ろか横にコンテナを置いてください。' }),
@@ -738,8 +754,54 @@ export class Panels {
           this.render();
         }, text: vehicle.auto ? '自動運転: 入' : '自動運転: 切' }),
       ]),
-      el('p', { class: `panel__subtitle${vehicle.jammed ? ' is-warn' : ''}`, 'data-live': 'vehicle-status', text: vehicle.auto ? vehicle.status || '発車準備中' : all.length ? 'トラック用の道の上で、路線を選んで自動運転を入れると、路線の順にターミナルを回ります。乗ると自動運転は切れます。' : '路線はトラックターミナルの「路線」タブで作ります。' }),
+      el('p', { class: `panel__subtitle${vehicle.jammed ? ' is-warn' : ''}`, 'data-live': 'vehicle-status', text: vehicle.auto ? vehicle.status || '発車準備中' : all.length ? 'トラック用の道の上で、路線を選んで自動運転を入れると、路線の順にターミナルを回ります。乗ると自動運転は切れます。' : '下でターミナルを停車地に追加すると、このトラックの路線ができます（ターミナルの「路線」タブでも作れます）。' }),
       line ? el('p', { class: 'panel__subtitle', text: `停車順: ${stops.map((id, index) => `${index === vehicle.stopIndex % Math.max(1, stops.length) ? '▶' : ''}${game.lines.stopName(id)}`).join(' → ') || '（なし）'}` }) : null,
+      ...this.vehicleRouteEditor(vehicle, line),
+    ];
+  }
+
+  /**
+   * トラックの画面で路線（停車するターミナルの順番）を直接組む（2026-12-05 ユーザー「鉄道と同じように」）。
+   * 列車の時刻表と同じく、停車地を並べ替え・追加・削除できる。路線はターミナルの「路線」タブと共通。
+   */
+  vehicleRouteEditor(vehicle, line) {
+    const game = this.game;
+    const lines = game.lines;
+    const candidates = [...game.factory.buildings.values()].filter((entry) => {
+      const entryDef = game.data.buildings.get(entry.typeId);
+      return entryDef?.kind === 'truck_terminal' || entryDef?.truckBay;
+    });
+    const touch = () => {
+      for (const runner of lines.runners(line)) runner.path = null;
+      this.render();
+    };
+    const add = el('select', { class: 'select', 'aria-label': '追加するターミナル' }, candidates.map((entry) => el('option', { value: entry.id, text: entry.stationName })));
+    const addButton = el('button', { class: 'btn', type: 'button', disabled: !candidates.length, onclick: () => {
+      if (!add.value) return;
+      let target = line;
+      if (!target) {
+        target = lines.create('truck');
+        vehicle.lineId = target.id;
+        vehicle.stopIndex = 0;
+      }
+      target.stops.push(add.value);
+      for (const runner of lines.runners(target)) runner.path = null;
+      this.render();
+    }, text: line ? '停車地に追加' : '新しい路線を作って追加' });
+    const rows = (line?.stops ?? []).map((id, index) => el('li', { class: `schedule-row line-stop${game.factory.buildings.has(id) ? '' : ' is-gone'}` }, [
+      el('span', { class: 'num', text: `${index + 1}` }),
+      el('span', { class: 'line-stop__name', text: lines.stopName(id) }),
+      el('span', { class: 'line-stop__tools' }, [
+        el('button', { class: 'btn btn--sm', type: 'button', 'aria-label': '上へ', disabled: index === 0, onclick: () => { lines.move(line, index, -1); touch(); } }, [icon('arrow-up', { size: 15 })]),
+        el('button', { class: 'btn btn--sm', type: 'button', 'aria-label': '下へ', disabled: index === line.stops.length - 1, onclick: () => { lines.move(line, index, 1); touch(); } }, [icon('arrow-down', { size: 15 })]),
+        el('button', { class: 'btn btn--sm', type: 'button', onclick: () => { line.stops.splice(index, 1); touch(); }, text: '削除' }),
+      ]),
+    ]));
+    return [
+      rows.length ? el('ol', { class: 'item-summary schedule-list' }, rows) : null,
+      candidates.length
+        ? el('div', { class: 'panel__actions' }, [add, addButton])
+        : el('p', { class: 'panel__empty', text: 'トラックターミナル（またはコンテナターミナル）がまだありません。道の横に置き、道でつないでから停車地に追加します。' }),
     ];
   }
 
@@ -861,7 +923,7 @@ export class Panels {
         this.statBlock('自動運転', train.auto ? '入' : '切'),
         this.statBlock('次の駅', rail.targetStation(train)?.stationName ?? '—'),
         // 動力（2026-12-03）: 電化区間は電気、それ以外は燃料
-        wide ? this.statBlock('動力', `${{ steam: '蒸気（石炭など）', diesel: 'ディーゼル（液体燃料）', electric: '電気（電化線路）' }[train.power] ?? '—'}`) : null,
+        wide ? this.statBlock('動力', `${{ steam: '石炭（品物の燃料）', diesel: 'ディーゼル（液体燃料）', electric: '電気（電化線路）' }[train.power] ?? '—'}`) : null,
         wide && train.power === 'electric' ? this.statBlock('電気', train.powerState === 'on' ? `${formatNumber(train.powerMW ?? 0, 0)} MW` : '来ていない') : null,
         wide && train.power === 'electric' ? null : this.statBlock(wide ? '燃料' : '動力', wide ? (rail.hasFuel(train) ? `約${Math.max(1, Math.round(rail.fuelSeconds(train) / 60))}分走れる` : 'なし') : train.powerSource === 'electric' ? `電気 ${formatNumber(train.powerMW ?? 0, 0)} MW` : train.powerSource === 'fuel' ? '燃料' : '止まっている'),
         wide ? null : this.statBlock('燃料', rail.hasFuel(train) ? `約${Math.max(1, Math.round(rail.fuelSeconds(train) / 60))}分走れる` : 'なし'),
@@ -1090,7 +1152,7 @@ export class Panels {
       el('p', { class: 'panel__subtitle', text: def?.track ? 'ターミナルの線路（西側の1列）が停車位置です。両端の紫の矢印のところに線路をつなげます。' : stops ? `隣の線路 ${stops} マスが停車位置です。` : '隣に線路がありません。駅の長い辺に沿って線路を敷いてください。' }),
       el('p', { class: 'panel__subtitle', text: trains.length ? `この駅に止まる列車: ${trains.map((train) => train.name).join('、')}` : 'この駅に止まる列車はまだありません。列車を調べて、時刻表にこの駅を追加します。' }),
       ...(def?.containerSlots ? [
-        ...this.slotSection(building, { load: '積む（ターミナル → 貨車・コンテナトラック）', unload: '降ろす（貨車・コンテナトラック → ターミナル）' }),
+        ...this.slotSection(building, { relay: '載せ替え（列車 ⇔ トラック）', load: '積む（ターミナル → 貨車・コンテナトラック）', unload: '降ろす（貨車・コンテナトラック → ターミナル）' }),
         el('p', { class: 'panel__subtitle', text: '中に止まった列車の貨車と、東側（線路と反対側）に止まったコンテナトラックと、コンテナごと受け渡しします。ベルトの口は南北の端（青緑が搬入・橙が搬出）。' }),
       ] : []),
       ...(def?.fuelSlots ? this.terminalFuelSection(building, def, 'train') : []),
@@ -1146,12 +1208,12 @@ export class Panels {
           : '降ろす: 止まったコンテナ車のコンテナの中身を搬出口（橙）のベルトへ、タンク車の液体を液体の搬出口のパイプへ出します。空になったコンテナは消えます。' }),
       ] : []),
       ...(def.containerSlots ? [
-        ...this.slotSection(building, { load: '積む（ターミナル → コンテナ車・トラック）', unload: '降ろす（コンテナ車・トラック → ターミナル）' }),
-        el('p', { class: 'panel__subtitle', text: '止まったコンテナ車（1両にコンテナ2個）と、東側に止まったコンテナトラックと、コンテナごと受け渡します。液体は扱えません（タンク車は貨物駅で）。' }),
+        ...this.slotSection(building, { relay: '載せ替え（列車 ⇔ トラック）', load: '積む（ターミナル → コンテナ車・トラック）', unload: '降ろす（コンテナ車・トラック → ターミナル）' }),
+        el('p', { class: 'panel__subtitle', text: '止まったコンテナ車（1両にコンテナ2個）と、東側に止まったコンテナトラックと、コンテナごと受け渡します。東側にトラック用の道を敷けば、トラックの路線の停車地にもできます。液体は扱えません（タンク車は貨物駅で）。' }),
       ] : []),
       el('h3', { class: 'panel__section', text: '燃料口（止まった列車へ給油）' }),
       el('div', { class: 'machine-flow' }, [
-        this.bufferBlock('石炭など（蒸気）', building.fuel, capacityOf(building.fuel?.item ?? steamFuels[0]?.item), building.fuel?.item ?? steamFuels[0]?.item, this.fuelXfer(building, (item) => (steamFuels.some((fuel) => fuel.item === item) ? spaceFor(item) : 0))),
+        this.bufferBlock('石炭など（石炭機関車）', building.fuel, capacityOf(building.fuel?.item ?? steamFuels[0]?.item), building.fuel?.item ?? steamFuels[0]?.item, this.fuelXfer(building, (item) => (steamFuels.some((fuel) => fuel.item === item) ? spaceFor(item) : 0))),
         this.statBlock('液体燃料（ディーゼル）', building.fuelFluid ? `${data.itemName(building.fuelFluid.item)} ${formatNumber(building.fuelFluid.amount, 0)} / ${def.fluidCapacity ?? 200} m³` : 'なし'),
       ]),
       el('div', { class: 'panel__actions' }, steamFuels.map((fuel) => el('button', {
@@ -1168,7 +1230,7 @@ export class Panels {
         },
         text: `${data.itemName(fuel.item)}を入れる（所持 ${inventory.count(fuel.item)}）`,
       }))),
-      el('p', { class: 'panel__subtitle', text: '黄色い燃料口のベルトに石炭などを流すと蒸気機関車へ、パイプに液体燃料を流すとディーゼル機関車へ、止まるたびに自動で給油します。' }),
+      el('p', { class: 'panel__subtitle', text: '黄色い燃料口のベルトに石炭などを流すと石炭機関車へ、パイプに液体燃料を流すとディーゼル機関車へ、止まるたびに自動で給油します。' }),
     ];
   }
 
@@ -1177,10 +1239,26 @@ export class Panels {
     const trucks = [...this.game.vehicles.vehicles.values()].filter((vehicle) => this.game.lines.liveStops(this.game.lines.get(vehicle.lineId)).includes(building.id));
     return [
       this.renameRow(building, 'ターミナル名'),
-      ...this.slotSection(building, { load: '積む（ターミナル → トラック）', unload: '降ろす（トラック → ターミナル）' }),
+      ...this.cargoStoreSection(building, def),
       ...this.terminalFuelSection(building, def),
       el('p', { class: 'panel__subtitle', text: stops ? `すぐ横のトラック用の道 ${stops} マスが停車位置です。` : 'すぐ横にトラック用の道がありません。ターミナルの横に道を敷いてください。' }),
       el('p', { class: 'panel__subtitle', text: trucks.length ? `ここに止まるトラック: ${trucks.map((vehicle) => vehicle.name).join('、')}` : 'ここに止まるトラックはまだありません。「路線」タブで路線を作り、トラックの画面でその路線を選びます。' }),
+    ];
+  }
+
+  /** トラックターミナルの荷物置き場と「積む／降ろす」設定（2026-12-05: コンテナではなく品物で出し入れ） */
+  cargoStoreSection(building, def) {
+    const { factory } = this.game;
+    const box = factory.cargoBoxOf(building);
+    const stacks = def.stacks ?? 48;
+    const mode = (value, text) => el('button', { class: `btn${building.platformMode === value ? ' is-active' : ''}`, type: 'button', onclick: () => { building.platformMode = value; this.render(); }, text });
+    return [
+      el('h3', { class: 'panel__section', text: `荷物置き場（${box.usedStacks()} / ${stacks} スタック・合計 ${box.total()} 個）` }),
+      el('div', { class: 'panel__actions' }, [mode('unload', '降ろす（トラック → ターミナル）'), mode('load', '積む（ターミナル → トラック）')]),
+      this.boxGrid(`tstore-${building.id}`, building.cargoStore, stacks, { label: '荷物置き場', fullReason: () => '荷物置き場がいっぱいです' }),
+      el('p', { class: 'panel__subtitle', text: building.platformMode === 'load'
+        ? '積む: 搬入口（青緑）のベルトで届いた品物をここに貯め、横に止まったトラックの荷台へ積みます（コンテナトラックならコンテナに詰めます）。積み込みが続いている間、自動運転のトラックは発車を待ちます。'
+        : '降ろす: 横に止まったトラックの荷台（コンテナトラックならコンテナ）の品物をここへ移し、搬出口（橙）のベルトへ出します。置き場がいっぱいになると、残りはトラックに載せたままです。' }),
     ];
   }
 
@@ -1302,17 +1380,20 @@ export class Panels {
       const total = items.reduce((sum, [, amount]) => sum + amount, 0);
       return el('li', {}, [
         el('span', { text: `置き場${index + 1}` }),
-        el('span', { text: slot ? `コンテナ（${items.map(([item, amount]) => `${data.itemName(item)}${amount}`).join('・')}）` : '空き' }),
+        el('span', { text: slot ? `コンテナ${slot.from ? `（${slot.from === 'train' ? '列車から → トラック待ち' : 'トラックから → 列車待ち'}）` : ''}（${items.map(([item, amount]) => `${data.itemName(item)}${amount}`).join('・')}）` : '空き' }),
         el('span', { class: 'num', text: slot ? `${total}個` : '' }),
       ]);
     });
     return [
       el('div', { class: 'panel__actions' }, [
+        modeLabels.relay ? el('button', { class: `btn${building.platformMode === 'relay' ? ' is-active' : ''}`, type: 'button', onclick: () => { building.platformMode = 'relay'; this.render(); }, text: modeLabels.relay }) : null,
         el('button', { class: `btn${building.platformMode === 'unload' ? ' is-active' : ''}`, type: 'button', onclick: () => { building.platformMode = 'unload'; this.render(); }, text: modeLabels.unload }),
         el('button', { class: `btn${building.platformMode === 'load' ? ' is-active' : ''}`, type: 'button', onclick: () => { building.platformMode = 'load'; this.render(); }, text: modeLabels.load }),
       ]),
       el('ul', { class: 'item-summary wagon-list' }, slots),
-      el('p', { class: 'panel__subtitle', text: building.platformMode === 'load'
+      el('p', { class: 'panel__subtitle', text: building.platformMode === 'relay'
+        ? '載せ替え: 列車が降ろしたコンテナはトラックへ、トラックが降ろしたコンテナは列車へ渡します。相手がまだ来ていないときは、置き場に一旦置いて待ちます。着いた乗り物は、持ってきたコンテナを置き、反対側から来たコンテナがあれば積んでいきます（置き場が埋まっていても入れ替えできます）。ベルトの口は使いません。'
+        : building.platformMode === 'load'
         ? '積む: 搬入口（青緑）のベルトで届いた物を、置き場のコンテナに詰めます。コンテナがなければ自動で用意します。止まった車両が手ぶらなら、いちばん中身の多いコンテナを渡します。車両がすでにコンテナを持っていると受け渡せず、詰まります。'
         : '降ろす: 止まった車両のコンテナを空いた置き場に受け取り、搬出口（橙）のベルトへ中身を出します。空になったコンテナは自動で消えます。置き場が2つとも埋まっていると受け取れず、車両は空くまで待ちます（詰まり）。' }),
     ];
@@ -2053,7 +2134,10 @@ export class Panels {
    */
   renderOptions() {
     const game = this.game;
-    const tabDefs = [['settings', '設定'], ['controls', '操作の割り当て'], ['help', '操作説明'], ['mods', 'Mod']];
+    // タイトル画面から開いたとき（2026-12-05）は Mod を出さない（Mod はゲームのデータを読み込むときに効く）
+    const fromTitle = Boolean(game.isTitleHost);
+    if (fromTitle && this.optionsTab === 'mods') this.optionsTab = 'settings';
+    const tabDefs = [['settings', '設定'], ['controls', '操作の割り当て'], ['help', '操作説明'], ...(fromTitle ? [] : [['mods', 'Mod']])];
     const tabs = el('div', { class: 'tabs options-tabs', role: 'tablist' }, tabDefs.map(([id, label]) => el('button', {
       class: `tab${this.optionsTab === id ? ' is-active' : ''}`,
       type: 'button',
@@ -2074,10 +2158,10 @@ export class Panels {
       mods: () => this.renderOptionsMods(),
     }[this.optionsTab]?.() ?? [];
     return [
-      this.header('オプション', game.touch?.enabled ? '設定・操作の割り当て・Mod。セーブは右上の「セーブ」から。' : '設定・操作の割り当て・Mod（Esc / コントローラーの ≡ で開閉）。セーブは右上の「セーブ」から。'),
+      this.header('オプション', fromTitle ? '設定・操作の割り当て・操作説明（Esc / コントローラーの B で閉じる）。' : game.touch?.enabled ? '設定・操作の割り当て・Mod。セーブは右上の「セーブ」から。' : '設定・操作の割り当て・Mod（Esc / コントローラーの ≡ で開閉）。セーブは右上の「セーブ」から。'),
       el('div', { class: 'panel__actions options-quick' }, [
-        el('button', { class: 'btn btn--primary', type: 'button', onclick: () => this.close(), text: 'ゲームに戻る' }),
-        el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('save') }, [icon('save'), el('span', { class: 'btn__label', text: 'セーブ・ロード' })]),
+        el('button', { class: 'btn btn--primary', type: 'button', onclick: () => this.close(), text: fromTitle ? 'タイトルに戻る' : 'ゲームに戻る' }),
+        fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('save') }, [icon('save'), el('span', { class: 'btn__label', text: 'セーブ・ロード' })]),
       ]),
       tabs,
       el('div', { class: 'options-body' }, body.filter(Boolean)),
@@ -2131,7 +2215,7 @@ export class Panels {
         el('p', { class: 'save-note', text: settings.get('vsync')
           ? '垂直同期オン: 画面のリフレッシュレート（多くの画面は 60Hz）より上の FPS は出ません。上限はそれ以下に抑えるときに効きます。'
           : '垂直同期オフ: 上限まで計算と描画を回します。ブラウザの仕様で画面に映るのはリフレッシュレート分だけですが、操作の反応が少し速くなります（ティアリングは出ません）。発熱・電池の減りが増えます。' }),
-        game.touch?.enabled ? el('button', { class: 'btn btn--labeled help-layout-button', type: 'button', 'aria-label': 'ボタン配置を編集', onclick: () => game.touch.openLayoutEditor() }, [icon('move-vertical'), el('span', { class: 'btn__label', text: 'スマホのボタン配置を編集（位置・大きさ・透明度）' })]) : null,
+        game.touch?.enabled && game.touch.openLayoutEditor ? el('button', { class: 'btn btn--labeled help-layout-button', type: 'button', 'aria-label': 'ボタン配置を編集', onclick: () => game.touch.openLayoutEditor() }, [icon('move-vertical'), el('span', { class: 'btn__label', text: 'スマホのボタン配置を編集（位置・大きさ・透明度）' })]) : null,
       ]),
     ];
   }
@@ -2821,7 +2905,7 @@ export class Panels {
     ];
     return [
       this.header('操作方法', 'スライディング中にジャンプすると、勢いを保ったまま少し速く移動できます。'),
-      this.game.touch?.enabled ? el('button', { class: 'btn btn--labeled help-layout-button', type: 'button', 'aria-label': 'ボタン配置を編集', onclick: () => this.game.touch.openLayoutEditor() }, [icon('move-vertical'), el('span', { class: 'btn__label', text: 'ボタン配置を編集（位置・大きさ・透明度）' })]) : null,
+      this.game.touch?.enabled && this.game.touch.openLayoutEditor ? el('button', { class: 'btn btn--labeled help-layout-button', type: 'button', 'aria-label': 'ボタン配置を編集', onclick: () => this.game.touch.openLayoutEditor() }, [icon('move-vertical'), el('span', { class: 'btn__label', text: 'ボタン配置を編集（位置・大きさ・透明度）' })]) : null,
       el('div', { class: 'help-table-wrap' }, [
         el('table', { class: 'help-table' }, [
           el('thead', {}, [el('tr', {}, [el('th', { text: '操作' }), el('th', { text: 'PC' }), el('th', { text: 'スマホ' })])]),
@@ -2873,7 +2957,7 @@ export class Panels {
     }
     if (this.current.kind === 'vehicle') {
       const vehicle = this.game.vehicles.vehicles.get(this.current.context);
-      const signature = vehicle ? `${Boolean(vehicle.cargo)}|${Boolean(this.game.vehicles.nearbyContainer(vehicle))}|${Math.round(Math.abs(vehicle.speed ?? 0) * 3.6)}|${vehicle.auto}|${vehicle.status}|${vehicle.stopIndex}|${vehicle.lineId}` : 'none';
+      const signature = vehicle ? `${Boolean(vehicle.cargo)}|${this.game.vehicles.cargoCount(vehicle)}|${Boolean(this.game.vehicles.nearbyContainer(vehicle))}|${Math.round(Math.abs(vehicle.speed ?? 0) * 3.6)}|${vehicle.auto}|${vehicle.status}|${vehicle.stopIndex}|${vehicle.lineId}` : 'none';
       if (this.machineSignature !== signature) {
         this.machineSignature = signature;
         this.render();

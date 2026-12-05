@@ -79,6 +79,33 @@ function terminalTrack2(def, building) {
   };
 }
 
+/**
+ * 道が一体になったターミナル（def.roadLane、2026-12-05 ユーザー「ターミナルには道を最初から乗せておき、そこにつなげば使える」）。
+ * ローカルの x = roadLane.x と +1 の2列が幅2のトラック用の道で、奥行き方向に2×2の区画が並ぶ。
+ * cells は区画の左下の世界座標、ends は両端の外側の区画（ここにトラック用の道をつなげる）とターミナルへ入る向き
+ */
+export function terminalRoad(def, building) {
+  if (!def?.roadLane) return null;
+  const lx = def.roadLane.x ?? 0;
+  const cells = [];
+  for (let z = 0; z < def.size.depth; z += 2) {
+    const a = localToWorldCell(def, building, lx, z);
+    const b = localToWorldCell(def, building, lx + 1, z + 1);
+    cells.push({ x: Math.min(a.x, b.x), z: Math.min(a.z, b.z) });
+  }
+  const first = cells[0];
+  const last = cells[cells.length - 1];
+  const dx = Math.sign(last.x - first.x);
+  const dz = Math.sign(last.z - first.z);
+  return {
+    cells,
+    ends: [
+      { x: first.x - dx * 2, z: first.z - dz * 2, inward: { x: dx, z: dz } },
+      { x: last.x + dx * 2, z: last.z + dz * 2, inward: { x: -dx, z: -dz } },
+    ],
+  };
+}
+
 /** 輸送設備の形の種類 */
 export function shapeKind(building) {
   if (building.shape?.ramp) return 'ramp';

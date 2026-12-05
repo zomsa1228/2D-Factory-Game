@@ -54,6 +54,8 @@ body {
   -webkit-user-select: none;
   user-select: none;
   touch-action: none;
+  /* Android Chrome はタップした要素に半透明の色を重ねる。画面全体を覆う採掘レイヤーで画面全体が光っていたので消す（2026-12-05） */
+  -webkit-tap-highlight-color: transparent;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
@@ -866,6 +868,7 @@ body {
   background: radial-gradient(circle at 50% 50%, rgba(10, 12, 14, 0.1) 0, rgba(10, 12, 14, 0.7) 75%);
   cursor: pointer;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .mining {
@@ -2738,6 +2741,9 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
 
 /* タッチ操作ではキーの表示を出さない。スマホ横画面の右上メニューはアイコンだけにする（名前は aria-label） */
 body.is-touch .btn__key { display: none; }
+/* スマホではキーボードのキー名を出さない（採掘の「中断する（Esc）」・製作の「・Space」。2026-12-05 Android確認） */
+body.is-touch .mining__stop .kb-only,
+body.is-touch .craft-bench__key { display: none; }
 
 @media (orientation: landscape) and (max-height: 520px) {
   .hud-menu .btn__label { display: none; }

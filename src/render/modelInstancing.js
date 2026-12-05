@@ -32,6 +32,22 @@ function snapshot(mesh) {
   ].join(',');
 }
 
+/** 部品を束ねる節（メッシュではない TransformNode）。並び順はモデルを作るたびに同じ */
+function plainNodes(root) {
+  return root.getDescendants(false).filter((node) => node instanceof TransformNode && !(node instanceof Mesh));
+}
+
+function nodeSnapshot(node) {
+  const q = node.rotationQuaternion;
+  return [
+    node.position.x, node.position.y, node.position.z,
+    node.rotation.x, node.rotation.y, node.rotation.z,
+    q ? q.x : 0, q ? q.y : 0, q ? q.z : 0, q ? q.w : 1,
+    node.scaling.x, node.scaling.y, node.scaling.z,
+    node.isEnabled(false) ? 1 : 0,
+  ].join(',');
+}
+
 /** インスタンスにできる普通のメッシュか（インスタンス・骨・頂点なしは対象外） */
 function isPlainMesh(mesh) {
   return mesh instanceof Mesh && !(mesh instanceof InstancedMesh) && !mesh.skeleton && !mesh.morphTargetManager
@@ -71,18 +87,27 @@ export class ModelInstancer {
           if (!isPlainMesh(ma) || !isPlainMesh(mb) || ma.getTotalVertices() !== mb.getTotalVertices() || ma.material !== mb.material) dynamic[i] = true;
           if (ma.getChildMeshes(true).length) dynamic[i] = true; // 子を持つ部品（動く部品の親など）は個別のまま
         }
-        // animate で変わる部品を調べる
+        // animate で変わる部品を調べる。部品を束ねる節（Hub のシャトル・レーダーなど）が動くかも調べ、
+        // 動く節は freezeStatic で固定しないよう印を付ける（2026-12-05: 固定されてシャトルが飛ばなかった）
+        const nodesA = plainNodes(a.root);
+        const movingNodes = new Array(nodesA.length).fill(false);
         if (a.animate) {
           const before = listA.map(snapshot);
+          const nodesBefore = nodesA.map(nodeSnapshot);
           for (const state of PROBE_STATES) {
             for (let step = 0; step < 4; step += 1) {
               a.animate(0.07, { ...state });
               listA.forEach((mesh, i) => {
                 if (snapshot(mesh) !== before[i]) dynamic[i] = true;
               });
+              nodesA.forEach((node, i) => {
+                if (nodeSnapshot(node) !== nodesBefore[i]) movingNodes[i] = true;
+              });
             }
           }
         }
+        const animatedNodes = movingNodes.flatMap((moving, i) => (moving ? [i] : []));
+        if (animatedNodes.length) info = { templates: null, animatedNodes, nodeCount: nodesA.length };
         if (dynamic.some((value) => !value)) {
           const templates = listB.map((mesh, i) => {
             if (dynamic[i]) return null;
@@ -99,7 +124,7 @@ export class ModelInstancer {
             template.metadata = { ...(template.metadata ?? {}), template: true };
             return template;
           });
-          info = { templates };
+          info = { ...(info ?? {}), templates };
         }
       }
     } catch (error) {
@@ -119,6 +144,13 @@ export class ModelInstancer {
   apply(key, model) {
     const info = this.kinds.get(key);
     if (!info) return 0;
+    if (info.animatedNodes) {
+      const nodes = plainNodes(model.root);
+      if (nodes.length === info.nodeCount) {
+        for (const i of info.animatedNodes) nodes[i].metadata = { ...(nodes[i].metadata ?? {}), animated: true };
+      }
+    }
+    if (!info.templates) return 0;
     const list = model.root.getChildMeshes(false);
     if (list.length !== info.templates.length) return 0;
     let replaced = 0;

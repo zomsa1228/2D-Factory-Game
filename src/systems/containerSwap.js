@@ -16,10 +16,12 @@ const total = (container) => Object.values(container?.storage ?? {}).reduce((sum
 /**
  * @param {{cargo:object|null}} holder トラックまたは貨車
  * @param {{slots:Array, platformMode:string}} stop ターミナルまたはプラットフォーム
- * @returns {'blocked'|'drop'|'take'|'none'}
+ * @param {'train'|'truck'|null} role 渡す側の種類（コンテナターミナルの「載せ替え」で使う）
+ * @returns {'blocked'|'drop'|'take'|'swap'|'none'}
  */
-export function exchangeContainer(holder, stop) {
+export function exchangeContainer(holder, stop, role = null) {
   if (holder.cargo && total(holder.cargo) === 0) holder.cargo = null; // 空のコンテナは消える
+  if (stop.platformMode === 'relay') return relayContainer(holder, stop, role);
   const slots = stop.slots;
   if (stop.platformMode === 'unload') {
     if (!holder.cargo) return 'none';
@@ -35,14 +37,45 @@ export function exchangeContainer(holder, stop) {
   });
   if (pick < 0) return 'none';
   if (holder.cargo) return 'blocked';
-  holder.cargo = slots[pick];
+  holder.cargo = { storage: slots[pick].storage };
   slots[pick] = null;
+  return 'take';
+}
+
+/**
+ * コンテナターミナルの「載せ替え」（2026-12-05 ユーザー指示）。
+ * 列車とトラックのあいだでコンテナを載せ替える。相手がいないときは置き場に一旦置いておく。
+ * - 置き場のコンテナには降ろした側（from: 'train' / 'truck'）を覚えておき、反対側の乗り物だけが持っていく。
+ * - 着いた乗り物が中身入りのコンテナを持っていれば置き場に降ろし、反対側から来たコンテナがあれば積む。
+ *   置き場が埋まっていても、反対側のコンテナがあれば入れ替え（swap）できる。どちらもできなければ詰まる。
+ */
+function relayContainer(holder, stop, role) {
+  const slots = stop.slots;
+  const side = role === 'train' ? 'train' : 'truck';
+  const waiting = slots.findIndex((slot) => slot && total(slot) > 0 && slot.from && slot.from !== side);
+  if (holder.cargo) {
+    if (waiting >= 0) {
+      const pick = slots[waiting];
+      slots[waiting] = { storage: holder.cargo.storage, from: side };
+      holder.cargo = { storage: pick.storage };
+      return 'swap';
+    }
+    const free = slots.findIndex((slot) => !slot);
+    if (free < 0) return 'blocked';
+    slots[free] = { storage: holder.cargo.storage, from: side };
+    holder.cargo = null;
+    return 'drop';
+  }
+  if (waiting < 0) return 'none';
+  holder.cargo = { storage: slots[waiting].storage };
+  slots[waiting] = null;
   return 'take';
 }
 
 export const EXCHANGE_LABEL = {
   drop: 'コンテナを降ろした',
   take: 'コンテナを積んだ',
+  swap: 'コンテナを入れ替えた',
   none: '受け渡しなし',
   blocked: '受け取る側にコンテナがあって受け渡せない（詰まり）',
 };

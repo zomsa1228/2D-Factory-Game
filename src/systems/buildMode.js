@@ -413,6 +413,11 @@ export class BuildMode {
         snapped = 'belt';
       }
     }
+    // 道が一体になったターミナル（2026-12-05）: 中の道がトラック用の道（2×2単位）とつながるよう、偶数の格子にそろえる
+    if (def.roadLane) {
+      x = Math.floor(x / 2) * 2;
+      z = Math.floor(z / 2) * 2;
+    }
     return { x, z, y: factory.baseLevelFor(def, x, z, this.rotation), raw: groundPoint, snapped };
   }
 

@@ -52,15 +52,16 @@ export function showEndlessWorldDialog(game, root, onConfirm) {
       el('span', { class: 'endless-risks__title', text: title }),
       el('span', { class: 'endless-risks__text', text }),
     ]))),
-    el('p', { class: 'guard-dialog__text', text: '今のワールドは閉じます。続きを遊びたい場合は、先にJSONを書き出しておいてください。' }),
-    el('div', { class: 'panel__actions' }, [
+    // タイトル画面から作るとき（game なし）は、閉じるワールドが無いので書き出しを出さない（2026-12-05）
+    game ? el('p', { class: 'guard-dialog__text', text: '今のワールドは閉じます。続きを遊びたい場合は、先にJSONを書き出しておいてください。' }) : null,
+    game ? el('div', { class: 'panel__actions' }, [
       el('button', { class: 'btn', type: 'button', onclick: () => {
         const text = game.saveSystem.exportText();
         game.saveSystem.tryDownload(text);
         status.textContent = '今のワールドをJSONに書き出しました';
         status.dataset.tone = 'good';
       }, text: '今のワールドをJSONに書き出す' }),
-    ]),
+    ]) : null,
     el('label', { class: 'guard-dialog__agree', for: 'endless-agree' }, [agree, el('span', { text: '上の危険を理解しました。動作が重くなったり、データが消えたりしても自分の責任で遊びます。' })]),
     el('div', { class: 'panel__actions' }, [
       el('button', { class: 'btn', type: 'button', onclick: close, text: 'やめる' }),
