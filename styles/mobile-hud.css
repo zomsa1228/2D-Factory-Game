@@ -454,10 +454,9 @@ body.is-touch .touch-controls .fps-dpad {
   grid-template-columns: var(--arm) var(--arm) var(--arm);
   grid-template-rows: var(--arm) var(--arm) var(--arm);
   grid-template-areas: ". up ." "left hub right" ". down .";
-  /* 既定の位置は画面右上（2026-12-05 ユーザー「デフォルトで十字の選択のやつ右上にして」）。右上のメニューの下 */
-  right: calc(12px + var(--safe-right));
-  top: calc(110px + var(--safe-top));
-  bottom: auto;
+  /* 既定の位置は右下のボタン群の右上＝「調べる」ボタンの上（2026-12-05 ユーザー「既存ボタンの右上」） */
+  right: calc(14px + var(--safe-right));
+  bottom: calc(284px + var(--safe-bottom));
   pointer-events: auto;
 }
 .fps-dpad__btn {
@@ -486,18 +485,18 @@ body.is-touch .touch-controls .fps-dpad {
   border-bottom: 1px solid rgba(227, 230, 232, 0.2);
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  /* 横画面は右端の列（調べる・ダッシュ・ソナー）と重ならないよう、その左の上に */
-  body.is-touch .touch-controls .fps-dpad { --arm: 28px; right: calc(166px + var(--safe-right)); top: calc(52px + var(--safe-top)); bottom: auto; }
+  /* 横画面は高さが足りないので、十字キーを右端の一番上に置き、調べる・ソナーを一つ左の列へずらす */
+  body.is-touch .touch-controls .fps-dpad { --arm: 26px; right: calc(8px + var(--safe-right)); bottom: calc(208px + var(--safe-bottom)); }
 }
 @media (orientation: portrait) and (max-width: 600px) {
-  body.is-touch .touch-controls .fps-dpad { --arm: 30px; right: calc(10px + var(--safe-right)); top: calc(150px + var(--safe-top)); bottom: auto; }
+  body.is-touch .touch-controls .fps-dpad { --arm: 30px; right: calc(8px + var(--safe-right)); bottom: calc(330px + var(--safe-bottom)); }
 }
 
 /* ---------- リロードボタン（2026-12-03）。弾倉のある銃を持っている間だけ。十字キーの上 ---------- */
 .touch-controls .fps-btn--reload { right: calc(214px + var(--safe-right)); bottom: calc(198px + var(--safe-bottom)); }
 body.is-touch .touch-controls .fps-btn--reload { --d: 48px; }
 @media (orientation: landscape) and (max-height: 520px) {
-  .touch-controls .fps-btn--reload { right: calc(196px + var(--safe-right)); bottom: calc(168px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--reload { right: calc(226px + var(--safe-right)); bottom: calc(170px + var(--safe-bottom)); }
   body.is-touch .touch-controls .fps-btn--reload { --d: 44px; }
 }
 @media (orientation: portrait) and (max-width: 600px) {
@@ -509,7 +508,7 @@ body.is-touch .touch-controls .fps-btn--reload { --d: 48px; }
 .touch-controls .fps-btn--sonar { right: calc(124px + var(--safe-right)); bottom: calc(236px + var(--safe-bottom)); }
 body.is-touch .touch-controls .fps-btn--sonar { --d: 48px; }
 @media (orientation: landscape) and (max-height: 520px) {
-  .touch-controls .fps-btn--sonar { right: calc(108px + var(--safe-right)); bottom: calc(200px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--sonar { right: calc(166px + var(--safe-right)); bottom: calc(200px + var(--safe-bottom)); }
   body.is-touch .touch-controls .fps-btn--sonar { --d: 44px; }
 }
 @media (orientation: portrait) and (max-width: 600px) {
@@ -531,7 +530,7 @@ body.is-touch .touch-controls .fps-btn--use.is-idle::after { opacity: 0.4; }
 .touch-controls .fps-btn--interact { right: calc(40px + var(--safe-right)); bottom: calc(214px + var(--safe-bottom)); }
 body.is-touch .touch-controls .fps-btn--interact { --d: 58px; }
 @media (orientation: landscape) and (max-height: 520px) {
-  .touch-controls .fps-btn--interact { right: calc(30px + var(--safe-right)); bottom: calc(184px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--interact { right: calc(100px + var(--safe-right)); bottom: calc(190px + var(--safe-bottom)); }
   body.is-touch .touch-controls .fps-btn--interact { --d: 54px; }
 }
 @media (orientation: portrait) and (max-width: 600px) {

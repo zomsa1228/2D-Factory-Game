@@ -158,7 +158,7 @@ export class SaveSystem {
       gear: game.gear?.toJSON() ?? null,
       chainsaw: game.chainsaw?.toJSON() ?? null,
       farm: game.farm?.toJSON() ?? null,
-      gameVersion: '0.7.0',
+      gameVersion: '0.7.1',
       creative: game.creative,
       mods: game.data.mods.active,
       loadGuard: game.loadGuard?.toJSON() ?? null,

@@ -3775,3 +3775,10 @@ body.is-touch .xfer-help--mouse { display: none; }
 .hud-ammo__group .item-icon { width: 20px; height: 20px; }
 .hud-ammo__group.is-empty .hud-ammo__num { color: var(--warn, #e2694f); }
 .slot-grid--storage { align-content: start; }
+/* 縦画面は左にはみ出すので、弾の表示と体力ゲージを横に並べて中央にそろえる */
+@media (orientation: portrait) and (max-width: 600px) {
+  .hud-vitals { gap: 8px; align-items: center; }
+  .hud-ammo { position: static; transform: none; gap: 6px; font-size: 11px; }
+  .hud-ammo__group .item-icon { width: 18px; height: 18px; }
+  .hud-vitals .hud-health { width: 150px; }
+}
