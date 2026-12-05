@@ -75,6 +75,7 @@ export class Player {
    */
   tick(dt, moveDirection, wantsDash) {
     const config = this.config;
+    this.wantsDash = Boolean(wantsDash);
     if (this.movementLocked) {
       moveDirection = { x: 0, z: 0 };
       this.queuedJump = false;

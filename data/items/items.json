@@ -447,7 +447,7 @@
     },
     {
       "id": "pistol",
-      "name": "鉄筋ガン",
+      "name": "ボルトアクションライフル",
       "category": "equipment",
       "color": "#6d7884",
       "stackSize": 1,
@@ -458,12 +458,16 @@
         "cooldownSeconds": 1.0,
         "spreadDegrees": 0,
         "ammo": "bullet",
-        "magazine": 1
-      }
+        "magazine": 20,
+        "clipSize": 5,
+        "clipSeconds": 0.8,
+        "reloadSeconds": 0.85
+      },
+      "note": "ボルトアクションの単発ライフル。1発ずつボルトを操作する。弾倉20発、リロードは5発のクリップで込める"
     },
     {
       "id": "rifle",
-      "name": "ライフル",
+      "name": "アサルトライフル",
       "category": "equipment",
       "color": "#4f5a64",
       "stackSize": 1,
@@ -472,7 +476,7 @@
         "damage": 8,
         "range": 24,
         "cooldownSeconds": 0.087,
-        "magazine": 30,
+        "magazine": 20,
         "reloadSeconds": 1.8,
         "spreadDegrees": 4,
         "ammo": "bullet"
@@ -572,7 +576,10 @@
       "category": "farm",
       "color": "#a4b24a",
       "stackSize": 64,
-      "note": "畑土台に植えると小麦が育つ。鶏の餌にもなる"
+      "note": "畑土台に植えると小麦が育つ。鶏の餌にもなる。ホットバーで持って畑土台に使うと蒔く",
+      "equip": {
+        "type": "seed"
+      }
     },
     {
       "id": "wheat",
@@ -601,7 +608,10 @@
       "category": "farm",
       "color": "#c9a061",
       "stackSize": 64,
-      "note": "畑土台にそのまま植えられる。豚の餌。調理機で焼きジャガイモにする"
+      "note": "畑土台にそのまま植えられる。豚の餌。調理機で焼きジャガイモにする",
+      "equip": {
+        "type": "seed"
+      }
     },
     {
       "id": "raw_meat",
@@ -707,7 +717,7 @@
       "category": "ammo",
       "color": "#d6b04a",
       "stackSize": 100,
-      "note": "鉄筋ガン・ライフルの弾。1発で1個使う"
+      "note": "ボルトアクションライフル・アサルトライフルの弾。1発で1個使う"
     },
     {
       "id": "shell",
@@ -715,7 +725,7 @@
       "category": "ammo",
       "color": "#c8463c",
       "stackSize": 100,
-      "note": "散弾銃の弾。1発で1個使う"
+      "note": "ショットガンの弾。1発で1個使う"
     },
     {
       "id": "spear",
@@ -733,7 +743,7 @@
     },
     {
       "id": "shotgun",
-      "name": "散弾銃",
+      "name": "ショットガン",
       "category": "equipment",
       "color": "#5b4636",
       "stackSize": 1,

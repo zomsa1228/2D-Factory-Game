@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '1ac38e15e7f4';
+const VERSION = '658eb4c2a700';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -19,10 +19,7 @@ const PRECACHE = [
   "data/test-saves/car-drive-test.json",
   "data/test-saves/index.json",
   "data/test-saves/remove-highlight-test.json",
-  "data/test-saves/v070-belt-test.json",
-  "data/test-saves/v070-farm-circuit-test.json",
-  "data/test-saves/v070-rail-test.json",
-  "data/test-saves/v070-world-test.json",
+  "data/test-saves/v070-all-test.json",
   "data/world/biomes.json",
   "icons/apple-touch-icon.png",
   "icons/favicon-16.png",
@@ -52,6 +49,7 @@ const PRECACHE = [
   "sounds/chainsaw-start.mp3",
   "sounds/chainsaw-stop.mp3",
   "sounds/charge-set.mp3",
+  "sounds/clip-load.mp3",
   "sounds/container.mp3",
   "sounds/craft.mp3",
   "sounds/explosion.mp3",
@@ -250,6 +248,7 @@ const PRECACHE = [
   "src/ui/padGlyphs.js",
   "src/ui/panels.js",
   "src/ui/qrTransfer.js",
+  "src/ui/stackTransfer.js",
   "src/ui/touchControls.js",
   "src/ui/worldOverlay.js",
   "src/world/buildGrid.js",

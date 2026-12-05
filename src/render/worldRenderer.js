@@ -28,7 +28,7 @@ import { STORAGE_MODEL_FACTORIES } from './storageModels.js';
 import { slopeArrow, slopeCode, slopeHeight } from '../world/slopeShape.js';
 import { FoundationRenderer, STRUCTURE_MODEL_FACTORIES, buildGenericModel } from './structureModels.js';
 import { VEHICLE_MODEL_FACTORIES } from './vehicleModels.js';
-import { RailRenderer, createRoadRenderer, RAIL_MODEL_FACTORIES, buildLocomotiveModel, buildWagonModel, buildPassengerLocoModel, buildCoachModel, WIDE_TRAIN_MODELS } from './railModels.js';
+import { RailRenderer, createRoadRenderer, RAIL_MODEL_FACTORIES, buildLocomotiveModel, buildWagonModel, buildPassengerLocoModel, buildCoachModel, WIDE_TRAIN_MODELS, WIDE_WIRE_HEIGHT } from './railModels.js';
 import { FLUID_MODEL_FACTORIES, buildFluidSourceModel } from './fluidModels.js';
 import { PipeRenderer } from './pipeModels.js';
 import { PRODUCTION_MODEL_FACTORIES } from './productionModels.js';
@@ -86,7 +86,7 @@ export class WorldRenderer {
     this.foundations.defOf = (typeId) => gameData.buildings.get(typeId);
     this.rails = new RailRenderer(scene);
     // 幅2の線路（2026-12-05）: 2×2単位で同じ仕組みで描く
-    this.wideRails = new RailRenderer(scene, { typeId: 'wide_rail', tile: 2, electricType: 'electric_wide_rail', trackKey: 'trackBlocks' });
+    this.wideRails = new RailRenderer(scene, { typeId: 'wide_rail', tile: 2, electricType: 'electric_wide_rail', trackKey: 'trackBlocks', wireHeight: WIDE_WIRE_HEIGHT });
     this.roads = createRoadRenderer(scene);
     this.pipes = new PipeRenderer(scene, gameData);
     /** 列車ID → { cars: [model], train } */
@@ -1173,7 +1173,8 @@ export class WorldRenderer {
   /** 幅2の列車（2026-12-05）: 先頭車は動力ごと、後ろは車両の種類ごとのモデル */
   addWideTrain(train) {
     const lead = WIDE_TRAIN_MODELS[train.power] ?? WIDE_TRAIN_MODELS.diesel;
-    const cars = [lead(this.scene), ...train.wagons.map((wagon) => (WIDE_TRAIN_MODELS[wagon.type] ?? WIDE_TRAIN_MODELS.container)(this.scene))];
+    // 最後尾の動力車は先頭車と同じモデル（向きは updateTrains で外向きに回す）
+    const cars = [lead(this.scene), ...train.wagons.map((wagon) => (wagon.type === 'power' ? lead : WIDE_TRAIN_MODELS[wagon.type] ?? WIDE_TRAIN_MODELS.container)(this.scene))];
     for (const car of cars) {
       for (const mesh of car.root.getChildMeshes()) {
         mesh.metadata = { ...(mesh.metadata ?? {}), pickType: 'train', trainId: train.id };
@@ -1209,7 +1210,7 @@ export class WorldRenderer {
         const flip = index === 0 ? train.reversed : train.wagons[index - 1].type === 'power' && !train.reversed;
         car.root.rotation.y = pose.heading + Math.PI + (flip ? Math.PI : 0);
         car.root.rotation.x = (pose.pitch ?? 0) * (flip ? -1 : 1); // 斜面では前後に傾く
-        car.animate?.(deltaSeconds, { cargo: index > 0 ? train.wagons[index - 1].cargo : null, wagon: index > 0 ? train.wagons[index - 1] : null });
+        car.animate?.(deltaSeconds, { cargo: index > 0 ? train.wagons[index - 1].cargo : null, wagon: index > 0 ? train.wagons[index - 1] : null, powered: (index === 0 || train.wagons[index - 1].type === 'power') && train.powerSource === 'electric' });
       });
     }
   }

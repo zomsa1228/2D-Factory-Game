@@ -73,6 +73,9 @@ function sizeNameOf(worldBase, side) {
   return Object.entries(worldBase.sizes ?? {}).find(([, entry]) => entry.side === side)?.[0] ?? 'small';
 }
 
+/** 攻撃ボタンで使う武器の種類（それ以外の装備は「使う」ボタン） */
+const WEAPON_TYPES = new Set(['melee', 'thrust', 'single', 'shotgun', 'auto']);
+
 class Game {
   constructor(data, canvas, uiRoot) {
     this.data = data;
@@ -493,6 +496,8 @@ class Game {
     if (this.driving) this.exitVehicle();
     if (this.riding) this.exitTrain(true);
     this.factory.removeAll();
+    // 切った木を先に消しておく（木の跡に建てた設備が、まだ立っている木と重なって読み込めなくなるのを防ぐ）
+    this.restoreTrees(saved.world?.cutTrees ?? [], saved.world?.treeWood ?? {});
     // 古いセーブにない「最初から解放」の設備も解放しておく
     this.factory.unlocked = new Set([...saved.factory.unlocked, ...[...this.data.buildings.values()].filter((def) => def.unlockedAtStart).map((def) => def.id)]);
     const legacyFoundations = [];
@@ -769,7 +774,9 @@ class Game {
     const reach = this.data.config.player.interactRange * 0.8;
     const px = Math.floor(position.x);
     const pz = Math.floor(position.z);
-    const seed = Object.keys(PLANTABLE).find((item) => this.inventory.count(item) > 0 || this.creative);
+    // 植えるのはホットバーで手に持っている種・人参・ジャガイモ（2026-12-05 ユーザー「ホットバーにあるアイテムを使って」）
+    const held = this.hotbar.selectedEntry?.item;
+    const seed = held && PLANTABLE[held] && (this.inventory.count(held) > 0 || this.creative) ? held : null;
     for (let x = px - 2; x <= px + 2; x += 1) {
       for (let z = pz - 2; z <= pz + 2; z += 1) {
         const distance = Math.max(0, Math.hypot(x + 0.5 - position.x, z + 0.5 - position.z) - 0.5);
@@ -1044,7 +1051,8 @@ class Game {
       if (this.mining.active || this.panels.isOpen) return;
       const isTouch = event.pointerType === 'touch';
       const mouseOrbit = !isTouch && (event.button === 1 || event.button === 2);
-      const touchOrbit = isTouch && !this.buildMode.active && !this.actionEntry();
+      // 2026-12-05 ユーザー: 画面タップで使う動作は廃止したので、道具・武器を持っていても1本指ドラッグは常にカメラ
+      const touchOrbit = isTouch && !this.buildMode.active;
       if (!mouseOrbit && !touchOrbit) return;
       if (event.button === 1) event.preventDefault(); // 中ボタンの自動スクロールを止める
       this.cameraDrag = { id: event.pointerId, start: point, last: point, moved: false };
@@ -1123,19 +1131,7 @@ class Game {
       if (this.mining.active || this.panels.isOpen) return;
       // 画面上で鉱床・設備を直接選ぶ（採掘対象の手動選択・仕様9-4）
       // 2026-12-05 ユーザー: クリック・タップで直接選んだら、そのまま実行（↓もそこへ移す）
-      const picked = this.renderer.pickObject(point.x, point.y);
-      const candidates = this.targeting.candidates ?? [];
-      const pickedKey = picked ? pickKey(picked) : null;
-      let target = pickedKey ? candidates.find((c) => c.key === pickedKey) : null;
-      if (!target) {
-        // 畑のマス・家畜は地面の点から探す
-        const aim = this.aimPointFrom(point);
-        if (aim) {
-          target = candidates.find((c) => c.key === `c:${Math.floor(aim.x)},${Math.floor(aim.z)}`)
-            ?? candidates.find((c) => c.animal && Math.hypot(c.animal.x - aim.x, c.animal.z - aim.z) < 0.9) ?? null;
-        }
-      }
-      if (!target && picked) target = this.targetFromPick(picked);
+      const target = this.targetAtPointer(point);
       if (!target) return;
       if (target.distance > target.range) {
         this.hud.toast('もっと近づいてください');
@@ -1177,18 +1173,23 @@ class Game {
       const entry = this.actionEntry();
       if (!entry) return;
       const isTouch = event.pointerType === 'touch';
-      if (!isTouch && event.button !== 0) return;
+      // 2026-12-05 ユーザー「画面タップで使うは廃止」: スマホのタップは対象を選ぶだけ（攻撃・使うはボタンで）
+      if (isTouch || event.button !== 0) return;
       // 何を持っていても、届く鉱石・木を押したら採取する（チェーンソーは除く。2026-12-03 ユーザー指示）。
       // 指・ボタンを離したときの選択（bindPointer の up）が採掘を始める
       if (!this.selectedChainsaw() && this.nodeAtPointer(point)) return;
+      // 左クリック = 攻撃・使う（2026-12-05 ユーザー「使うと攻撃は統合、選択してるホットバーのアイテムで変える」）
+      const equip = entry.tool ? null : this.hotbar.equipOf(entry);
+      if (!equip) return;
+      // 食べ物・種を持っていても、家畜・畑・設備などを押したらそちらを優先（離したときに実行）。何もない所を押したら食べる
+      if ((equip.type === 'food' || equip.type === 'seed') && this.targetAtPointer(point)) return;
       this.actionConsumedPointer = event.pointerId;
-      if (entry.tool) {
-        this.useSelectedTool();
+      if (!this.hotbar.isAvailable(entry)) {
+        this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
         return;
       }
-      const equip = this.hotbar.equipOf(entry);
-      if (!equip || !this.hotbar.isAvailable(entry)) {
-        this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
+      if (equip.type === 'seed') {
+        this.useItemDown(); // 選んでいる畑か一番近い畑へ
         return;
       }
       if (equip.type === 'food' || equip.type === 'scanner') {
@@ -1278,32 +1279,85 @@ class Game {
     this.startChainsaw(equip);
   }
 
-  /** スマホの「使う」ボタン・コントローラーの使う（選んでいる道具に合わせて動く） */
-  useButtonDown() {
-    if (this.panels.isOpen || this.buildMode.active || this.driving || this.mining.active || this.loadGuard.paused) return;
-    const entry = this.hotbar.selectedEntry;
-    // 鉱石・木の近くなら、何を持っていても採取（チェーンソーを除く）
+  /**
+   * 調べる・攻撃・使うは別のボタン（2026-12-05 ユーザー「調べるボタンと攻撃ボタンと使うボタン分離して欲しい」）。
+   * 調べる = interactButton（鉱石・木の採取、設備・家畜・畑・扉）、攻撃 = attackButtonDown（武器）、使う = useItemDown（食べる・蒔く・道具）
+   */
+  canUseButtons() {
+    return !(this.panels.isOpen || this.buildMode.active || this.driving || this.mining.active || this.loadGuard.paused);
+  }
+
+  /** 攻撃・使うボタン（スマホの大きいボタン・パッドの RT）: 武器なら攻撃、それ以外は使う（2026-12-05 ユーザー「使うと攻撃は統合」） */
+  actionButtonDown() {
+    const equip = this.hotbar.selectedEntry ? this.hotbar.equipOf(this.hotbar.selectedEntry) : null;
+    if (equip && WEAPON_TYPES.has(equip.type)) this.attackButtonDown();
+    else this.useItemDown();
+  }
+
+  /** スマホの「調べる」ボタン（キーボードの F と同じ） */
+  interactButton() {
+    if (!this.canUseButtons()) return;
     const harvest = this.harvestTarget();
     if (harvest) {
       this.interact(harvest);
       return;
     }
-    if (!entry || entry.tool === 'hand_tool') {
-      if (this.interactionTarget) this.interact();
-      else if (this.touch.enabled && this.targeting.candidates.length) this.hud.toast('「切替」ボタンで調べる対象を選んでください');
-      else this.hud.toast('近くに調べられるものがありません');
-      return;
-    }
-    if (entry.tool) {
-      this.useSelectedTool();
-      return;
-    }
-    const equip = this.hotbar.equipOf(entry);
-    if (!equip || !this.hotbar.isAvailable(entry)) {
+    if (this.interactionTarget) this.interact();
+    else if (this.touch.enabled && this.targeting.candidates.length) this.hud.toast('十字キーで調べる対象を選んでください');
+    else this.hud.toast('近くに調べられるものがありません');
+  }
+
+  /** 攻撃ボタン（スマホの「攻撃」・パッドの RT）: 持っている武器で攻撃。武器は近くの標的へ自動で狙う */
+  attackButtonDown() {
+    if (!this.canUseButtons()) return;
+    const entry = this.hotbar.selectedEntry;
+    const equip = entry ? this.hotbar.equipOf(entry) : null;
+    if (!equip || !WEAPON_TYPES.has(equip.type)) return;
+    if (!this.hotbar.isAvailable(entry)) {
       this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
       return;
     }
-    if (equip.type === 'food' || equip.type === 'scanner') {
+    if (equip.type === 'auto') this.useHeld = equip;
+    else if (equip.type === 'single' || equip.type === 'shotgun') this.aimHold = { equip, item: entry.item, dir: null };
+    else this.attackAt(equip, this.autoAimPoint(equip));
+  }
+
+  /** 使うボタン（スマホの「使う」・キーボードの G・パッドの LT）: 食べる・種を蒔く・スキャナー・起爆装置・チェーンソー */
+  useItemDown() {
+    if (!this.canUseButtons()) return;
+    const entry = this.hotbar.selectedEntry;
+    if (entry?.tool) {
+      this.useSelectedTool();
+      return;
+    }
+    const equip = entry ? this.hotbar.equipOf(entry) : null;
+    if (!equip || WEAPON_TYPES.has(equip.type)) {
+      if (!equip) this.hud.toast('ホットバーで武器・食べ物・種などを選んでください（調べるのは「調べる」）');
+      return;
+    }
+    if (!this.hotbar.isAvailable(entry)) {
+      this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
+      return;
+    }
+    // 種: 選んでいる畑（なければ一番近い蒔ける畑）に蒔く
+    if (equip.type === 'seed') {
+      const plantable = (c) => c?.kind === 'farmAction' && c.action === 'plant' && (c.distance ?? 0) <= (c.range ?? Infinity);
+      const target = plantable(this.interactionTarget) ? this.interactionTarget : (this.targeting?.candidates ?? []).find(plantable);
+      if (target) this.interact(target);
+      else this.hud.toast('近くに蒔ける畑土台がありません');
+      return;
+    }
+    // 食べ物: 家畜を選んでいて、その家畜の餌ならあげる。それ以外は食べる
+    if (equip.type === 'food') {
+      const target = this.interactionTarget;
+      if (target?.kind === 'farmAction' && target.action === 'feed' && target.item === entry.item && (target.distance ?? 0) <= (target.range ?? Infinity)) {
+        this.interact(target);
+        return;
+      }
+      this.useSelectedTool();
+      return;
+    }
+    if (equip.type === 'scanner') {
       this.useSelectedTool();
       return;
     }
@@ -1316,11 +1370,7 @@ class Game {
     if (equip.type === 'chainsaw') {
       this.useHeld = equip;
       this.startChainsaw(equip);
-      return;
     }
-    if (equip.type === 'auto') this.useHeld = equip;
-    else if (equip.type === 'single' || equip.type === 'shotgun') this.aimHold = { equip, item: entry.item, dir: null };
-    else this.attackAt(equip, this.autoAimPoint(equip));
   }
 
   /**
@@ -1463,7 +1513,7 @@ class Game {
       if (delay <= 0) this.resolvePendingAttacks();
       return;
     }
-    // 銃: リロード中は撃てない（散弾銃は1発でも込めてあれば、込めるのをやめて撃てる）。弾切れなら引き金のカチッという音だけ
+    // 銃: リロード中は撃てない（ショットガンは1発でも込めてあれば、込めるのをやめて撃てる）。弾切れなら引き金のカチッという音だけ
     if (this.reloadState) {
       if (equip.type === 'shotgun' && this.ammoLeft(this.reloadState.item, equip) > 0) this.stopReload();
       else return;
@@ -1537,7 +1587,7 @@ class Game {
     const item = this.hotbar.selectedEntry?.item;
     if (equip.magazine && item) {
       this.ammo.set(item, this.ammoLeft(item, equip) - 1);
-      // 1発込めの鉄筋ガンは、撃ったあとのコッキングで手持ちの銃弾から次の1発を込める（2026-12-05）
+      // 1発込めのボルトアクションライフルは、撃ったあとのコッキングで手持ちの銃弾から次の1発を込める（2026-12-05）
       if (equip.type === 'single' && equip.magazine === 1 && this.takeAmmo(equip, 1) > 0) this.ammo.set(item, 1);
       this.hud.renderHotbar();
     }
@@ -1546,7 +1596,7 @@ class Game {
     this.renderer.effects.tracer(muzzle, to, Boolean(hit));
   }
 
-  /** 散弾銃: 1発で粒を扇状に撃つ範囲攻撃（2026-12-05 ユーザー「散弾銃は範囲」）。遠いほど威力が落ちる */
+  /** ショットガン: 1発で粒を扇状に撃つ範囲攻撃（2026-12-05 ユーザー「ショットガンは範囲」）。遠いほど威力が落ちる */
   fireShotgun(equip, origin, angle, tick) {
     const pellets = equip.pellets ?? 8;
     const spread = ((equip.spreadDegrees ?? 12) * Math.PI) / 180;
@@ -1637,6 +1687,19 @@ class Game {
       this.hud.renderHotbar();
       return;
     }
+    if (equip.clipSize) {
+      // ボルトアクションライフル（2026-12-05 ユーザー）: ボルトを開け、5発のクリップを足りない分だけ上から押し込んで閉じる
+      const missing = equip.magazine - this.ammoLeft(entry.item, equip);
+      const have = this.creative || !equip.ammo ? missing : Math.min(missing, this.inventory.count(equip.ammo));
+      const count = Math.max(1, Math.ceil(have / equip.clipSize));
+      const clips = { count, open: 0.45, seconds: equip.clipSeconds ?? 0.8 };
+      const seconds = (equip.reloadSeconds ?? 0.85) + clips.seconds * count;
+      this.reloadState = { item: entry.item, equip, until: performance.now() + seconds * 1000 };
+      this.pendingShot = null;
+      this.playerModel.reload?.(seconds, clips);
+      this.hud.renderHotbar();
+      return;
+    }
     const seconds = equip.reloadSeconds ?? 1.8;
     this.reloadState = { item: entry.item, equip, until: performance.now() + seconds * 1000 };
     this.pendingShot = null;
@@ -1648,7 +1711,7 @@ class Game {
   updateActions() {
     const entry = this.actionEntry();
     const equip = entry && this.hotbar.isAvailable(entry) ? this.hotbar.equipOf(entry) : null;
-    const weapon = equip && equip.type !== 'food' && equip.type !== 'scanner' && equip.type !== 'chainsaw' ? equip : null;
+    const weapon = equip && !['food', 'seed', 'scanner', 'chainsaw'].includes(equip.type) ? equip : null;
     if (!weapon) { this.pendingStrike = null; this.pendingShot = null; }
     // リロード: 終われば満タン。別の物に持ち替えたら取りやめ
     if (this.reloadState) {
@@ -1731,6 +1794,24 @@ class Game {
     // 銃を構えている間は狙う方向を向く
     if (this.action && gun) this.player.faceTowards(normalizeAngle(Math.atan2(dx, dz) + Math.PI), this.data.config.combat.facingHoldSeconds);
     if (this.action && weapon.type === 'auto') this.attack(weapon, this.action.point);
+  }
+
+  /** 画面の point にある操作の対象（設備・鉱床・畑のマス・家畜など。なければ null） */
+  targetAtPointer(point) {
+    const picked = this.renderer.pickObject(point.x, point.y);
+    const candidates = this.targeting.candidates ?? [];
+    const pickedKey = picked ? pickKey(picked) : null;
+    let target = pickedKey ? candidates.find((c) => c.key === pickedKey) : null;
+    if (!target) {
+      // 畑のマス・家畜は地面の点から探す
+      const aim = this.aimPointFrom(point);
+      if (aim) {
+        target = candidates.find((c) => c.key === `c:${Math.floor(aim.x)},${Math.floor(aim.z)}`)
+          ?? candidates.find((c) => c.animal && Math.hypot(c.animal.x - aim.x, c.animal.z - aim.z) < 0.9) ?? null;
+      }
+    }
+    if (!target && picked) target = this.targetFromPick(picked);
+    return target;
   }
 
   targetFromPick(picked) {
@@ -1836,6 +1917,7 @@ class Game {
         const steer = (input.isHeld('moveRight') ? 1 : 0) - (input.isHeld('moveLeft') ? 1 : 0) + pad.steer + gamepad.steer;
         if (back && !this.trainBackLatch && (ridingTrain.speed ?? 0) < 0.05) {
           if (this.rail.reverseTrain(ridingTrain)) this.hud.toast('列車の向きを変えました');
+          else if (ridingTrain.gauge === 2 && (ridingTrain.speed ?? 0) < 0.05) this.hud.toast('動力車が先頭だけなので後ろへは走れません（最後尾にも動力車をつなぐと双方向に走れます）', 'warn');
         }
         this.trainBackLatch = back;
         ridingTrain.control = { throttle: Math.min(1, forward), steer: Math.max(-1, Math.min(1, steer)), brake: back || input.isHeld('jump') };
@@ -2043,7 +2125,7 @@ class Game {
         this.playerModel.setWeapon(weaponId, weaponId ? buildItemModel(this.scene, this.data, weaponId) : null);
       }
     }
-    this.playerModel.animate(deltaSeconds, { horizontalSpeed: player.horizontalSpeed, isSliding: player.isSliding, onGround: player.onGround, verticalSpeed: player.velocity.y, facing: player.facingAngle, onStep: this.driving ? null : (run) => this.sounds.footstep(run), onLand: (strength) => this.sounds.land(strength) });
+    this.playerModel.animate(deltaSeconds, { horizontalSpeed: player.horizontalSpeed, isSliding: player.isSliding, onGround: player.onGround, verticalSpeed: player.velocity.y, facing: player.facingAngle, swimming: Boolean(player.swimming), crawl: Boolean(player.swimming && player.wantsDash), onStep: this.driving || player.swimming ? null : (run) => this.sounds.footstep(run), onLand: (strength) => this.sounds.land(strength) });
     this.sounds.update(deltaSeconds);
     this.detonator.update(deltaSeconds);
     this.updateChainsaw(deltaSeconds);
@@ -2116,7 +2198,7 @@ class Game {
     this.overlay.update(deltaSeconds);
 
     // 使うボタンで採掘・画面を開いたら、押した表示を残さない（ボタンが隠れて指離しが届かないため）
-    if ((this.mining.active || this.panels.isOpen || this.buildMode.active || this.driving) && this.touch?.useButton?.classList.contains('is-pressed')) this.touch.releaseUseButton?.();
+    if ((this.mining.active || this.panels.isOpen || this.buildMode.active || this.driving) && this.touch?.attackButton?.classList.contains('is-pressed')) this.touch.releaseUseButton?.();
     // ターゲット（↓）: 調べる・開く対象。マウスは合わせたもの、スマホ・コントローラーは切り替えで選んだもの（2026-12-03）
     this.targeting.update();
     const busy = this.buildMode.active || this.mining.active || this.driving;

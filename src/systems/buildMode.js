@@ -38,9 +38,9 @@ export const BUILD_CATEGORIES = [
   { id: 'storage', name: '倉庫' },
   { id: 'fluid', name: '液体' },
   { id: 'transport', name: '車両・鉄道' },
-  { id: 'flat', name: '平面' },
-  { id: 'slope', name: '斜面' },
-  { id: 'wall', name: '壁' },
+  // 2026-12-05 ユーザー「土台・坂・壁は同じタブ、むしろ土台装飾を別タブで」
+  { id: 'structure', name: '土台・壁' },
+  { id: 'decor', name: '土台の装飾' },
   { id: 'farm', name: '農場' },
   { id: 'circuit', name: '回路' },
   { id: 'special', name: 'Hub・特殊' },
@@ -66,6 +66,7 @@ export const BUILD_GROUPS = [
   { id: 'vehicle', name: 'トラック', kinds: ['vehicle', 'truck_route', 'truck_terminal', 'gate'] },
   { id: 'rail', name: '鉄道', kinds: ['rail', 'station', 'cargo_platform', 'train'] },
   { id: 'foundation', name: '土台', kinds: ['foundation'] },
+  { id: 'slope', name: '斜面', kinds: [] },
   { id: 'wall', name: '壁', kinds: ['wall'] },
   { id: 'fence', name: '柵', kinds: ['fence'] },
   { id: 'trough', name: '水槽', kinds: ['water_trough'] },
@@ -80,7 +81,15 @@ const OTHER_GROUP = { id: 'other', name: 'その他', kinds: [] };
 
 /** 設備の小分類 */
 export function buildGroupOf(def) {
+  if (def.kind === 'foundation' && def.ramp) return BUILD_GROUPS.find((group) => group.id === 'slope');
   return BUILD_GROUPS.find((group) => group.kinds.includes(def.kind)) ?? OTHER_GROUP;
+}
+
+/** 建築メニューのタブ（データの分類 flat/slope/wall は「土台・壁」、塗装は「土台の装飾」にまとめる） */
+export function buildCategoryOf(def) {
+  const category = def.category ?? 'production';
+  if (category === 'flat' || category === 'slope' || category === 'wall') return def.kind === 'paint' ? 'decor' : 'structure';
+  return category;
 }
 
 export class BuildMode {
@@ -134,7 +143,7 @@ export class BuildMode {
       return index < 0 ? BUILD_GROUPS.length : index;
     };
     return this.buildableTypes()
-      .filter((def) => (def.category ?? 'production') === category)
+      .filter((def) => buildCategoryOf(def) === category)
       .map((def, order) => ({ def, order }))
       .sort((a, b) => rank(a.def) - rank(b.def) || a.order - b.order)
       .map((entry) => entry.def);
@@ -197,7 +206,8 @@ export class BuildMode {
 
   select(typeId) {
     this.selectedTypeId = typeId;
-    this.category = this.game.data.buildings.get(typeId)?.category ?? this.category;
+    const def = this.game.data.buildings.get(typeId);
+    this.category = def ? buildCategoryOf(def) : this.category;
     this.removeMode = false;
     this.lineStart = null;
     this.recomputeCursor();
@@ -1049,6 +1059,27 @@ export class BuildMode {
   confirmTrain(def) {
     const game = this.game;
     if (def.gauge === 2) {
+      // 列車の最後尾の近くに先頭車を建てると、後ろ向きの動力車としてつなぐ（双方向に走れるようになる。2026-12-05 ユーザー）
+      const tailTrain = game.rail.trainTailNear(this.cursor.x + 1, this.cursor.z + 1, 5);
+      if (tailTrain && tailTrain.power === def.power) {
+        if (!game.creative && !game.inventory.hasAll(def.cost ?? [])) {
+          game.hud.toast('素材が足りません', 'warn');
+          return;
+        }
+        const result = game.rail.attachWagon(tailTrain, 'power');
+        if (!result.ok) {
+          game.hud.toast(result.reason, 'warn');
+          return;
+        }
+        if (!game.creative) for (const entry of def.cost ?? []) game.inventory.remove(entry.item, entry.amount);
+        game.hud.toast(`${def.name}を最後尾に後ろ向きでつなぎました（${tailTrain.name}は双方向に走れます）`);
+        this.refreshPreview();
+        return;
+      }
+      if (tailTrain && tailTrain.power !== def.power && !this.railVehicleOk(def)) {
+        game.hud.toast('最後尾につなげるのは先頭車と同じ動力の車両だけです', 'warn');
+        return;
+      }
       if (!this.railVehicleOk(def)) {
         game.hud.toast('幅2の線路の上に置いてください', 'warn');
         return;
@@ -1210,7 +1241,7 @@ export class BuildMode {
       const train = this.game.rail.trains.get(picked.trainId);
       if (train) {
         const defs = train.gauge === 2
-          ? [this.game.data.buildings.get(`loco_${train.power}`), ...train.wagons.map((wagon) => this.game.data.buildings.get(`wagon_${wagon.type}`))]
+          ? [this.game.data.buildings.get(`loco_${train.power}`), ...train.wagons.map((wagon) => this.game.data.buildings.get(wagon.type === 'power' ? `loco_${train.power}` : `wagon_${wagon.type}`))]
           : [this.game.data.buildings.get(train.kind === 'passenger' ? 'passenger_train' : 'locomotive')];
         if (this.game.riding === train.id) this.game.exitTrain?.(true);
         this.game.rail.remove(train.id);
@@ -1343,7 +1374,7 @@ export class BuildMode {
     if (def.placement === 'rail_vehicle' || def.placement === 'rail_wagon') {
       const ok = def.placement === 'rail_wagon'
         ? Boolean(this.game.rail.trainTailNear(this.cursor.x + 1, this.cursor.z + 1, 5))
-        : this.railVehicleOk(def);
+        : (def.gauge === 2 && this.game.rail.trainTailNear(this.cursor.x + 1, this.cursor.z + 1, 5)?.power === def.power) || this.railVehicleOk(def);
       this.lastCheck = { ok };
       const gauge = def.gauge ?? 1;
       const level = this.game.rail.railLevelGauge?.(this.cursor.x + gauge / 2, this.cursor.z + gauge / 2, gauge) ?? this.game.rail.railLevel(this.cursor.x + 0.5, this.cursor.z + 0.5);

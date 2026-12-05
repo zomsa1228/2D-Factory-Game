@@ -384,6 +384,14 @@ export class Factory {
 
   /** (x, y, z) にある、def に置き換えられるベルト・リフト・パイプ・線路（同じ種類で段階が違うもの）。なければ null */
   upgradeTargetAt(def, x, z, y) {
+    if (def.kind === 'fence' && def.gate) {
+      // 柵の扉は、今ある柵（扉でないもの）の上に置くとその1マスを扉に置き換える
+      const id = this.space.get(x, y, z);
+      const target = id ? this.buildings.get(id) : null;
+      const targetDef = target ? this.data.buildings.get(target.typeId) : null;
+      if (!target || target.x !== x || target.z !== z || targetDef?.kind !== 'fence' || targetDef.gate) return null;
+      return target;
+    }
     if (!['belt', 'pipe', 'rail'].includes(def.kind) || def.junction) return null;
     const id = this.space.get(x, y, z);
     const target = id ? this.buildings.get(id) : null;
@@ -403,7 +411,7 @@ export class Factory {
     return def.lift ? this.data.buildings.get(def.beltId) : def;
   }
 
-  checkUpgrade(def, target, ignoreCost) {
+  checkUpgrade(def, target, ignoreCost, rotation = null) {
     const newDef = this.upgradeDefFor(def, target);
     if (!ignoreCost && !this.creative) {
       const cost = this.placementCost(newDef, target);
@@ -411,13 +419,14 @@ export class Factory {
       const short = cost.filter((entry) => this.inventory.count(entry.item) + (refund.find((back) => back.item === entry.item)?.amount ?? 0) < entry.amount);
       if (short.length) return { ok: false, reason: `素材が足りません（${cost.map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、')}）` };
     }
-    return { ok: true, cells: [], upgrade: target.id, rotation: target.rotation, y: target.y ?? 0 };
+    const keepRotation = !(def.kind === 'fence' && def.gate) || rotation == null;
+    return { ok: true, cells: [], upgrade: target.id, rotation: keepRotation ? target.rotation : rotation, y: target.y ?? 0 };
   }
 
   /**
    * 置き換え: 品物・液体・向き・形はそのまま、設備の種類だけ変える。元の素材は持ち物へ（入らない分は Hub の保管へ）返す
    */
-  upgradeInPlace(target, def, { free = false } = {}) {
+  upgradeInPlace(target, def, { free = false, rotation = null } = {}) {
     const oldDef = this.data.buildings.get(target.typeId);
     const newDef = this.upgradeDefFor(def, target);
     if (!free && !this.creative) {
@@ -429,6 +438,18 @@ export class Factory {
     }
     this.events.emit('building:removed', { building: target, returned: {}, replaced: true });
     target.typeId = newDef.id;
+    if (newDef.gate && rotation != null) {
+      // 扉の向きは柵の並びに合わせる（z 方向に柵が続くなら 1・3、x 方向なら 0・2）
+      const isFence = (dx, dz) => {
+        const id = this.space.get(target.x + dx, target.y ?? 0, target.z + dz);
+        return id && this.data.buildings.get(this.buildings.get(id)?.typeId)?.kind === 'fence';
+      };
+      const alongZ = isFence(0, 1) || isFence(0, -1), alongX = isFence(1, 0) || isFence(-1, 0);
+      if (alongZ && !alongX && rotation % 2 === 0) rotation = (rotation + 1) % 4;
+      else if (alongX && !alongZ && rotation % 2 === 1) rotation = (rotation + 3) % 4;
+      target.rotation = rotation;
+      target.open = false;
+    }
     this.events.emit('building:placed', target);
     this.conveyor.markDirty();
     this.fluids?.markDirty?.();
@@ -471,7 +492,7 @@ export class Factory {
     // 上位版への置き換え（2026-12-05 ユーザー）: ベルト・リフト・パイプ・線路をなぞると、同じ種類の別の段階に置き換わる
     if (!restoring) {
       const upgrade = this.upgradeTargetAt(def, x, z, y);
-      if (upgrade) return this.checkUpgrade(def, upgrade, ignoreCost);
+      if (upgrade) return this.checkUpgrade(def, upgrade, ignoreCost, rotation);
     }
     if (def.kind === 'wire') return this.checkWireLink(def, ends, ignoreCost);
     if (def.kind === 'pole') return this.checkVertexPlacement(def, x, z, path, ignoreCost);
@@ -781,7 +802,7 @@ export class Factory {
     const check = this.checkPlacement(typeId, x, z, rotation, { ignoreCost: Boolean(restore) || Boolean(options.free), y, shape, path, ends, restoring: Boolean(restore), unlockedBy: options.unlockedBy });
     if (kind === 'wire' && check.ok) path = this.wirePathOf(ends);
     if (!check.ok && !(restore && check.reason === 'まだ解放されていません')) return check;
-    if (check.upgrade) return this.upgradeInPlace(this.buildings.get(check.upgrade), this.data.buildings.get(typeId), { free: Boolean(options.free) });
+    if (check.upgrade) return this.upgradeInPlace(this.buildings.get(check.upgrade), this.data.buildings.get(typeId), { free: Boolean(options.free), rotation: check.rotation });
     if (check.replace) {
       // 上書き設置: そのセルのパイプ・ベルトを外して（素材と中身は返す）、その向き・高さで置く
       const target = this.buildings.get(check.replace);

@@ -73,7 +73,11 @@ export class Hud {
     // 下: 体力・ホットバー
     this.healthFill = el('div', { class: 'hud-health__fill' });
     this.healthText = el('span', { class: 'hud-health__text' });
-    const health = el('div', { class: 'hud-health', title: '体力' }, [this.healthFill, this.healthText]);
+    const healthBar = el('div', { class: 'hud-health', title: '体力' }, [this.healthFill, this.healthText]);
+    // 体力の左: 持っている銃の予備の弾（マガジン換算）と、装填数/マガジン容量（2026-12-05 ユーザー「弾丸 60(3)  銃 10/20  HPゲージ」）
+    this.ammoBox = el('div', { class: 'hud-ammo', hidden: true, 'aria-live': 'off' });
+    this.ammoSignature = '';
+    const health = el('div', { class: 'hud-vitals' }, [this.ammoBox, healthBar]);
 
     this.hotbarSlots = [];
     const hotbar = el('div', { class: 'hud-hotbar', role: 'toolbar', 'aria-label': 'ホットバー' });
@@ -151,7 +155,7 @@ export class Hud {
     const hotbar = this.game.hotbar;
     const entry = hotbar.entry(index);
     if (index === hotbar.selected && hotbar.equipOf(entry)?.type === 'food') {
-      this.game.useButtonDown();
+      this.game.useItemDown();
       return;
     }
     this.selectSlot(index);
@@ -164,14 +168,18 @@ export class Hud {
     const equip = hotbar.equipOf(selected);
     const touch = this.game.touch?.enabled;
     const hints = {
-      melee: touch ? '方向をタップ、または「攻撃」ボタンで近くの標的へ' : 'クリックで振る（カーソルの方向）',
-      single: touch ? '方向を押して離すと発射、または「射撃」ボタンで近くの標的へ' : '押して狙い、離すと発射（カーソルで照準）',
-      auto: touch ? '方向を押し続ける、または「連射」ボタンを押し続ける' : '押している間、連射（カーソルで照準）',
-      food: touch ? '「食べる」ボタンで食べる' : 'クリックで食べる',
+      melee: touch ? '「攻撃」ボタンで近くの標的へ' : 'クリックで振る（カーソルの方向）',
+      thrust: touch ? '「攻撃」ボタンで近くの標的へ' : 'クリックで突く（カーソルの方向）',
+      single: touch ? '「射撃」ボタンを押したまま指をずらして狙い、離すと発射' : '押して狙い、離すと発射（カーソルで照準）',
+      shotgun: touch ? '「射撃」ボタンを押したまま指をずらして狙い、離すと発射' : '押して狙い、離すと発射（カーソルで照準）',
+      auto: touch ? '「連射」ボタンを押し続ける' : '押している間、連射（カーソルで照準）',
+      food: touch ? '「食べる」ボタンで食べる（餌にする家畜を選んでいればあげる）' : 'クリックで食べる（家畜・畑を押せばそちらに使う）',
+      seed: touch ? '畑土台の近くで「蒔く」ボタン' : '畑土台をクリックして蒔く',
       chainsaw: touch ? '「切る」ボタンを押している間、周りの木をまとめて切る' : '押している間、周りの木をまとめて切る（燃料: 固形バイオ燃料）',
     };
+
     const hint = equip ? hints[equip.type] : '';
-    this.game.touch?.setUseLabel(this.useLabelText());
+    this.game.touch?.setButtonLabels(this.buttonLabels());
     // 弾倉のある銃は残り弾数（リロード中はその表示）
     const ammo = this.game.ammoText?.(selected) ?? '';
     const labelText = selected && selected.tool !== 'hand_tool' ? `${hotbar.nameOf(selected)}${ammo ? `［${ammo}］` : ''}${hint ? `：${hint}` : ''}` : '';
@@ -470,28 +478,70 @@ export class Hud {
 
   /* ---------------- 毎フレームの更新 ---------------- */
   /**
-   * 「使う」ボタンの文字。鉱石・木の近くでは何を持っていても採取（チェーンソーを除く。2026-12-03）、
-   * それ以外は選んでいる物に合わせる
+   * 調べると「攻撃・使う」のボタンの文字（2026-12-05 ユーザー）。ready が false のボタンは薄く出す
    */
-  useLabelText() {
+  buttonLabels() {
     const game = this.game;
+    const reach = (c) => c && (c.distance ?? 0) <= (c.range ?? Infinity);
     const harvest = game.harvestTarget?.();
-    if (harvest) return harvest.node.tree ? '伐採' : '採掘';
+    const target = game.interactionTarget;
+    const interact = harvest ? { text: harvest.node.tree ? '伐採' : '採掘', ready: true } : { text: '調べる', ready: Boolean(reach(target)) };
     const selected = game.hotbar.selectedEntry;
-    if (!selected || selected.tool === 'hand_tool') return '調べる';
-    const useLabels = { melee: '攻撃', single: '射撃', auto: '連射', food: '食べる', chainsaw: '切る' };
-    return useLabels[game.hotbar.equipOf(selected)?.type] ?? '使う';
+    const equip = selected ? game.hotbar.equipOf(selected) : null;
+    const type = equip?.type;
+    // 攻撃・使う（1つのボタン。選んでいる物で変わる）
+    const attackLabels = { melee: '攻撃', thrust: '攻撃', single: '射撃', shotgun: '射撃', auto: '連射' };
+    let attack = { text: '使う', ready: false };
+    if (attackLabels[type]) attack = { text: attackLabels[type], ready: true };
+    else if (type === 'food') attack = { text: target?.kind === 'farmAction' && target.action === 'feed' && target.item === selected.item && reach(target) ? 'あげる' : '食べる', ready: true };
+    else if (type === 'seed') attack = { text: '蒔く', ready: (game.targeting?.candidates ?? []).some((c) => c.action === 'plant' && reach(c)) };
+    else if (type === 'scanner') attack = { text: 'スキャン', ready: true };
+    else if (type === 'detonator') attack = { text: '起爆', ready: true };
+    else if (type === 'chainsaw') attack = { text: '切る', ready: true };
+    return { interact, attack };
+  }
+
+  /** 体力の左の弾の表示（銃を持っていないときは出さない） */
+  updateAmmo() {
+    const game = this.game;
+    const entry = game.actionEntry?.();
+    const equip = entry?.item && game.hotbar.isAvailable(entry) ? game.hotbar.equipOf(entry) : null;
+    if (!equip?.magazine || !equip.ammo) {
+      if (!this.ammoBox.hidden) { this.ammoBox.hidden = true; this.ammoSignature = ''; }
+      return;
+    }
+    const loaded = game.ammoLeft(entry.item, equip);
+    const reloading = game.reloadState?.item === entry.item;
+    const spare = game.inventory.count(equip.ammo);
+    // クリエイティブは弾を使わないが、持っている数はそのまま見せる（持っていなければ ∞）
+    const spareText = game.creative && spare <= 0 ? '∞' : `${spare}(${Math.floor(spare / equip.magazine)})`;
+    const signature = `${entry.item}|${loaded}|${spareText}|${reloading}`;
+    if (signature === this.ammoSignature) return;
+    this.ammoSignature = signature;
+    const data = game.data;
+    this.ammoBox.hidden = false;
+    this.ammoBox.title = `${data.itemName(equip.ammo)}: 予備 ${game.creative && spare <= 0 ? '無制限' : `${spare}発（マガジン${Math.floor(spare / equip.magazine)}本分）`}／${data.itemName(entry.item)}: 装填 ${loaded} / ${equip.magazine}`;
+    this.ammoBox.replaceChildren(
+      el('span', { class: `hud-ammo__group${spare <= 0 && !game.creative ? ' is-empty' : ''}` }, [itemIcon(data, equip.ammo, 'sm'), el('span', { class: 'hud-ammo__num', text: spareText })]),
+      el('span', { class: `hud-ammo__group${loaded <= 0 ? ' is-empty' : ''}` }, [itemIcon(data, entry.item, 'sm'), el('span', { class: 'hud-ammo__num', text: reloading ? `装填中 ${loaded}/${equip.magazine}` : `${loaded}/${equip.magazine}` })]),
+    );
+  }
+
+  /** 古い呼び名（使うボタン1つだった頃）。いまは調べるボタンの文字 */
+  useLabelText() {
+    return this.buttonLabels().interact.text;
   }
 
   updateFrame() {
     const game = this.game;
     const player = game.player;
-    this.game.touch?.setUseLabel(this.useLabelText());
+    this.game.touch?.setButtonLabels(this.buttonLabels());
 
     // 体力
     const ratio = player.health / player.maxHealth;
     this.healthFill.style.width = `${ratio * 100}%`;
     this.healthText.textContent = `体力 ${Math.round(player.health)}`;
+    this.updateAmmo();
 
     // 方角とモード
     const compassText = `${game.cameraRig.directionName}向き`;

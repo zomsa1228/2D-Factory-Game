@@ -38,6 +38,14 @@ export const isPower = (wagon) => wagon?.type === 'power';
 /** コンテナを載せる貨車か */
 export const isContainerWagon = (wagon) => !isCoach(wagon) && !isPower(wagon);
 
+/** 機関車から遠い端の車両（最後尾） */
+export const farEndWagon = (train) => (train.reversed ? train.wagons[0] : train.wagons[train.wagons.length - 1]);
+/**
+ * 逆向きにも走れるか（2026-12-05 ユーザー「双方向で動かしたい場合、反対側にも気動車がいる」）。
+ * 幅2の列車は最後尾に後ろ向きの動力車がいるときだけ折り返せる。幅1（古いセーブ）は今までどおり
+ */
+export const canRunBothWays = (train) => train.gauge !== 2 || isPower(farEndWagon(train));
+
 /** 機関車から遠い端の動力車の手前に車両を足す（動力車がなければ最後に） */
 export function insertWagon(train, wagon) {
   const wagons = train.wagons;
@@ -538,15 +546,22 @@ export class RailSystem {
   attachWagon(train, wagonType) {
     if (train.gauge !== 2) return { ok: false, reason: '幅1の列車にはつなげません' };
     const passenger = wagonType === 'coach';
-    if (train.kind === 'passenger' && !passenger) return { ok: false, reason: '旅客列車には貨車をつなげません（貨物と旅客は混ぜられません）' };
+    if (train.kind === 'passenger' && !passenger && wagonType !== 'power') return { ok: false, reason: '旅客列車には貨車をつなげません（貨物と旅客は混ぜられません）' };
     if (train.kind === 'freight' && passenger) return { ok: false, reason: '貨物列車には客車をつなげません（貨物と旅客は混ぜられません）' };
-    if (train.wagons.length >= (this.wide.maxCars ?? 8)) return { ok: false, reason: `つなげるのは${this.wide.maxCars ?? 8}両までです` };
+    if (train.wagons.length >= (this.wide.maxCars ?? 8) + (wagonType === 'power' ? 1 : 0)) return { ok: false, reason: `つなげるのは${this.wide.maxCars ?? 8}両までです` };
     if ((train.speed ?? 0) > 0.05) return { ok: false, reason: '止まっている列車にだけつなげます' };
     const wagon = { type: wagonType, cargo: null };
     if (wagonType === 'container') wagon.cargo2 = null;
     if (wagonType === 'tank') wagon.fluid = null;
-    if (train.reversed) train.wagons.unshift(wagon);
-    else train.wagons.push(wagon);
+    if (wagonType === 'power') {
+      // 最後尾の動力車（後ろ向き＝外向きに自動でつく）。両端に運転台ができ、双方向に走れる
+      if (isPower(farEndWagon(train))) return { ok: false, reason: 'もう最後尾に動力車がついています' };
+      if (train.reversed) train.wagons.unshift(wagon);
+      else train.wagons.push(wagon);
+      this.game.events.emit('train:changed', train);
+      return { ok: true };
+    }
+    insertWagon(train, wagon); // 最後尾に動力車がいれば、その手前に入れる
     const before = this.trainLabel(train);
     train.kind = passenger ? 'passenger' : 'freight';
     if (train.name.startsWith(before)) train.name = train.name.replace(before, this.trainLabel(train));
@@ -559,7 +574,7 @@ export class RailSystem {
     let best = null;
     for (const train of this.trains.values()) {
       if (train.gauge !== 2) continue;
-      const pose = this.carPose(train, train.wagons.length);
+      const pose = this.carPose(train, train.reversed ? 0 : train.wagons.length); // 機関車から遠い端
       const distance = Math.hypot(pose.x - x, pose.z - z);
       if (distance <= reach && (!best || distance < best.distance)) best = { train, distance };
     }
@@ -691,7 +706,7 @@ export class RailSystem {
         const occupied = Math.min(train.trail.length, Math.ceil((train.wagons.length + 1) * this.spacing) + 1);
         const reversed = train.trail.slice(0, occupied).reverse();
         const back = this.findRoute(reversed[0], goals, reversed[1]);
-        if (back && train.speed < 0.5) {
+        if (back && train.speed < 0.5 && canRunBothWays(train)) {
           train.trail = reversed;
           train.progress = 0;
           train.wagons.reverse();
@@ -700,7 +715,9 @@ export class RailSystem {
         }
       }
       if (!route) {
-        train.status = `${target.stationName ?? '駅'}への線路がつながっていません`;
+        train.status = canRunBothWays(train)
+          ? `${target.stationName ?? '駅'}への線路がつながっていません`
+          : `${target.stationName ?? '駅'}へ前向きに進めません（動力車が片側だけなので折り返せません。最後尾にも動力車をつなぐと双方向に走れます）`;
         train.speed = Math.max(0, train.speed - config.brake * dt);
         return;
       }
@@ -841,7 +858,7 @@ export class RailSystem {
 
   /** 止まっている列車の向きを反対にする（先頭と最後尾が入れ替わる） */
   reverseTrain(train) {
-    if ((train.speed ?? 0) > 0.05) return false;
+    if ((train.speed ?? 0) > 0.05 || !canRunBothWays(train)) return false;
     const occupied = Math.min(train.trail.length, Math.ceil((train.wagons.length + 1) * this.spacing) + 1);
     train.trail = train.trail.slice(0, occupied).reverse();
     while (train.trail.length < this.trailLength) train.trail.push({ ...train.trail[train.trail.length - 1] });

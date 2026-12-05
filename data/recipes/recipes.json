@@ -726,7 +726,7 @@
     },
     {
       "id": "craft_pistol",
-      "name": "鉄筋ガン",
+      "name": "ボルトアクションライフル",
       "building": "equipment_workshop",
       "seconds": 4.0,
       "inputs": [
@@ -753,7 +753,7 @@
     },
     {
       "id": "craft_rifle",
-      "name": "ライフル",
+      "name": "アサルトライフル",
       "building": "equipment_workshop",
       "seconds": 6.0,
       "inputs": [
@@ -1108,7 +1108,7 @@
     },
     {
       "id": "craft_shotgun",
-      "name": "散弾銃",
+      "name": "ショットガン",
       "building": "equipment_workshop",
       "seconds": 4,
       "inputs": [

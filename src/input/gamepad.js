@@ -289,12 +289,12 @@ export class GamepadControls {
     const input = this.input;
     input.padMove.x = left.x;
     input.padMove.y = -left.y;
-    // 単発銃（鉄筋ガン・散弾銃）を押している間は右スティックで撃つ向きを決める（2026-12-05 ユーザー）
+    // 単発銃（ボルトアクションライフル・ショットガン）を押している間は右スティックで撃つ向きを決める（2026-12-05 ユーザー）
     if (game.aimHold) game.setAimHoldScreenDir(right.x, right.y);
     else this.orbitCamera(right, deltaSeconds);
     if (this.actionPressed('jump')) input.pressTouchAction('jump');
     if (this.actionPressed('slide')) input.pressTouchAction('slide');
-    // 銃を持っている間は（初期は X が）リロード。それ以外は調べる・乗り降り
+    // リロード（銃を持っている間。調べると同じボタンに割り当てたときは銃を持っている間だけリロード）
     if (this.actionPressed('reload') && game.canReload?.()) input.pressTouchAction('reload');
     else if (this.actionPressed('interact')) { input.pressTouchAction('interact'); input.pressTouchAction('vehicle'); }
     // 押している間（チェーンソーを持って木の近くで調べると、押している間だけ回す）
@@ -316,15 +316,16 @@ export class GamepadControls {
       game.panels.open('options');
       return;
     }
-    // 使う（初期は RT）: 選んでいる道具を使う（スマホの「使う」ボタンと同じ。武器は自動で狙う）
-    if (this.actionPressed('use') && !this.useDown) {
-      this.useDown = true;
-      game.useButtonDown();
+    // 攻撃・使う（初期は RT）: ホットバーで選んでいる物で変わる（武器=攻撃・自動で狙う、食べ物=食べる、種=蒔く）
+    if (this.actionPressed('attack') && !this.attackDown) {
+      this.attackDown = true;
+      game.actionButtonDown();
     }
-    if (!this.actionDown('use') && this.useDown) {
-      this.useDown = false;
+    if (!this.actionDown('attack') && this.attackDown) {
+      this.attackDown = false;
       game.useButtonUp();
     }
+
   }
 
   /** 右スティックでカメラを回す（オプションの感度・反転を掛ける） */
@@ -641,6 +642,8 @@ export class GamepadControls {
 }
 
 function keyOf(element) {
+  // 出し入れの枠は選ぶと見た目（クラス・個数）が変わるので、枠の名前で同じ枠とみなす
+  if (element.dataset?.xfer) return `xfer|${element.dataset.xfer}`;
   return `${element.tagName}|${element.className.replace(/\bpad-focus\b/, '').trim()}|${element.getAttribute('aria-label') ?? ''}|${element.textContent.trim().slice(0, 40)}`;
 }
 

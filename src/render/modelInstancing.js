@@ -151,7 +151,10 @@ export function freezeStatic(root) {
   if (!root?.freezeWorldMatrix) return;
   root.computeWorldMatrix(true);
   root.freezeWorldMatrix();
+  // metadata.animated の節（扉の蝶番など、animate で回す節）とその下は固定しない
+  const moving = (node) => { for (let n = node; n && n !== root; n = n.parent) if (n.metadata?.animated) return true; return false; };
   for (const node of root.getDescendants(false)) {
+    if (moving(node)) continue;
     if (node instanceof InstancedMesh || (node instanceof TransformNode && !(node instanceof Mesh))) {
       node.computeWorldMatrix(true);
       node.freezeWorldMatrix();

@@ -3,7 +3,7 @@
  * スマートフォン用の操作（仕様8-1・23-1）。2026-11-30 ユーザー指示でスマホFPSでよくある配置に再設計。
  * - 左側: 浮動スティック。左の移動ゾーンのどこを触っても、その場所にスティックが出る（離すと元の位置へ戻る）
  *   オートラン（ダッシュ固定）は 2026-11-30 ユーザー指示で廃止。指を離せば必ず止まる
- * - 右下: 「使う」（射撃ボタンに相当・一番大きい）を中心に、ジャンプ・スライド・ダッシュを弧に並べる
+ * - 右下: 「攻撃・使う」（射撃ボタンに相当・一番大きい）を中心に、ジャンプ・スライド・ダッシュを弧に並べ、その上に「調べる」
  * - ボタン配置の編集: 位置（ドラッグ）・大きさ・透明度を変えられ、縦横の画面ごとに localStorage へ保存する
  * - 車両に乗っている間は、上の2つを隠して運転用の操作に切り替える
  *   （左下: ハンドル ← →、右下: ブレーキ・アクセル。2026-11-27 ユーザー指定）
@@ -13,8 +13,8 @@ import { el } from './dom.js';
 import { icon } from './icons.js';
 
 const LAYOUT_KEY = 'factory-proto-touch-layout';
-/** 「使う」ボタンの文字 → アイコン */
-const USE_ICONS = { 調べる: 'hand', 採掘: 'pickaxe', 伐採: 'axe', 切る: 'axe', 攻撃: 'swords', 射撃: 'crosshair', 連射: 'target', 食べる: 'utensils' };
+/** 調べる・攻撃・使うボタンの文字 → アイコン */
+const USE_ICONS = { 調べる: 'scan-search', 採掘: 'pickaxe', 伐採: 'axe', 切る: 'axe', 攻撃: 'swords', 射撃: 'crosshair', 連射: 'target', 食べる: 'utensils', 使う: 'hand', 蒔く: 'hand', あげる: 'hand', 収穫: 'hand', 起爆: 'bomb', スキャン: 'scan-search' };
 
 export class TouchControls {
   constructor(game, root) {
@@ -53,43 +53,59 @@ export class TouchControls {
       return button;
     };
 
-    // 使うボタン: 鉱石・木の近くでは何を持っていても採掘・伐採（チェーンソーを除く。2026-12-03）。
-    // それ以外はホットバーで選んでいる物を使う（素手=調べる、武器=攻撃、食事=食べる）
-    this.useButton = fpsButton('use', 'pickaxe', '調べる', 'fps-btn--use');
-    this.useLabel = this.useButton.querySelector('.fps-btn__label');
-    this.useIcon = this.useButton.querySelector('.fps-btn__icon');
-    this.useButton.addEventListener('pointerdown', (event) => {
+    // 調べると「攻撃・使う」は別のボタン（2026-12-05 ユーザー「調べるボタンと攻撃ボタンと使うボタン分離」「画面タップで使うは廃止」
+    // 「使うと攻撃は統合、選択してるホットバーのアイテムで変える」）。攻撃・使うは押している間を数える（連射・チェーンソー・起爆装置の長押し、単発銃の狙い）
+    const holdButton = (button, onDown) => {
+      let pointer;
+      let from = null;
+      button.addEventListener('pointerdown', (event) => {
+        if (this.editing) return;
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        pointer = event.pointerId;
+        from = { x: event.clientX, y: event.clientY };
+        button.classList.add('is-pressed');
+        onDown();
+      });
+      // 単発銃: 押したまま指をずらすと仮想スティックのように撃つ向きが決まる（2026-12-05 ユーザー）
+      button.addEventListener('pointermove', (event) => {
+        if (event.pointerId !== pointer || !from || !game.aimHold) return;
+        game.setAimHoldScreenDir((event.clientX - from.x) / 40, (event.clientY - from.y) / 40);
+      });
+      const release = (event) => {
+        if (event?.pointerId !== undefined && pointer !== undefined && event.pointerId !== pointer) return;
+        if (!button.classList.contains('is-pressed')) return;
+        pointer = undefined;
+        button.classList.remove('is-pressed');
+        game.useButtonUp();
+      };
+      button.addEventListener('pointerup', release);
+      button.addEventListener('pointercancel', release);
+      // 採掘・画面を開くとボタンが隠れて指離しが届かないことがある。押した表示（不透明）が残らないよう、
+      // 指の捕捉が外れたときにも離した扱いにする（2026-12-03 ユーザー報告）
+      button.addEventListener('lostpointercapture', release);
+      window.addEventListener('pointerup', release, true);
+      window.addEventListener('pointercancel', release, true);
+      return () => { pointer = undefined; release(); };
+    };
+    // 攻撃・使う: 一番大きいボタン（武器=攻撃、食べ物=食べる、種=蒔く…）
+    this.attackButton = fpsButton('attack', 'hand', '使う', 'fps-btn--use fps-btn--attack');
+    this.attackLabel = this.attackButton.querySelector('.fps-btn__label');
+    this.attackIcon = this.attackButton.querySelector('.fps-btn__icon');
+    const releaseAttack = holdButton(this.attackButton, () => game.actionButtonDown());
+    // 調べる: 鉱石・木の採取、設備・家畜・畑・扉
+    this.interactButton = fpsButton('interact', 'scan-search', '調べる', 'fps-btn--interact');
+    this.interactLabel = this.interactButton.querySelector('.fps-btn__label');
+    this.interactIcon = this.interactButton.querySelector('.fps-btn__icon');
+    this.interactButton.addEventListener('pointerdown', (event) => {
       if (this.editing) return;
       event.preventDefault();
-      this.useButton.setPointerCapture(event.pointerId);
-      this.usePointer = event.pointerId;
-      this.useButton.classList.add('is-pressed');
-      this.useFrom = { x: event.clientX, y: event.clientY };
-      game.useButtonDown();
+      this.flash(this.interactButton);
+      game.interactButton();
     });
-    // 単発銃: 押したまま指をずらすと仮想スティックのように撃つ向きが決まる（2026-12-05 ユーザー）
-    this.useButton.addEventListener('pointermove', (event) => {
-      if (event.pointerId !== this.usePointer || !this.useFrom || !game.aimHold) return;
-      game.setAimHoldScreenDir((event.clientX - this.useFrom.x) / 40, (event.clientY - this.useFrom.y) / 40);
-    });
-    const releaseUse = (event) => {
-      if (event?.pointerId !== undefined && this.usePointer !== undefined && event.pointerId !== this.usePointer) return;
-      if (!this.useButton.classList.contains('is-pressed')) return;
-      this.usePointer = undefined;
-      this.useButton.classList.remove('is-pressed');
-      game.useButtonUp();
-    };
-    this.releaseUseButton = () => {
-      this.usePointer = undefined;
-      releaseUse();
-    };
-    this.useButton.addEventListener('pointerup', releaseUse);
-    this.useButton.addEventListener('pointercancel', releaseUse);
-    // 採掘・画面を開くとボタンが隠れて指離しが届かないことがある。押した表示（不透明）が残らないよう、
-    // 指の捕捉が外れたときにも離した扱いにする（2026-12-03 ユーザー報告）
-    this.useButton.addEventListener('lostpointercapture', releaseUse);
-    window.addEventListener('pointerup', releaseUse, true);
-    window.addEventListener('pointercancel', releaseUse, true);
+    this.releaseUseButton = releaseAttack;
+    // 古い名前（ほかのファイルから参照される）
+    this.useButton = this.attackButton;
 
     this.jumpButton = press(fpsButton('jump', 'arrow-up', 'ジャンプ', 'fps-btn--jump'), 'jump');
     this.slideButton = press(fpsButton('slide', 'arrow-down-to-line', 'スライド', 'fps-btn--slide'), 'slide');
@@ -129,7 +145,7 @@ export class TouchControls {
     this.reloadButton.style.display = 'none';
     // ソナー（2026-12-03 ユーザー指示: アイテムではなくいつでも使える。PC の V にあたる）
     this.sonarButton = press(fpsButton('sonar', 'radar', 'ソナー', 'fps-btn--sonar'), 'sonar');
-    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.useButton, this.targetButton, this.reloadButton, this.sonarButton]);
+    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.attackButton, this.interactButton, this.targetButton, this.reloadButton, this.sonarButton]);
 
     /* ---------- 運転用の操作（押している間だけ効く）。値は main.js の運転処理が drive から読む ---------- */
     this.drive = { accel: false, brake: false, left: false, right: false };
@@ -196,12 +212,18 @@ export class TouchControls {
     if (this.reloadButton.style.display !== want) this.reloadButton.style.display = want;
   }
 
-  /** 選んでいる道具に合わせてボタンの文字とアイコンを変える */
-  setUseLabel(text) {
-    if (this.useLabel.textContent === text) return;
-    this.useLabel.textContent = text;
-    this.useButton.setAttribute('aria-label', text);
-    this.useIcon.replaceChildren(icon(USE_ICONS[text] ?? 'hand', { size: 22 }));
+  /** 選んでいる道具・対象に合わせて、調べる・攻撃/使うのボタンの文字とアイコンを変える。使えないボタンは薄くする */
+  setButtonLabels({ interact, attack }) {
+    const apply = (button, labelEl, iconEl, state) => {
+      if (labelEl.textContent !== state.text) {
+        labelEl.textContent = state.text;
+        button.setAttribute('aria-label', state.text);
+        iconEl.replaceChildren(icon(USE_ICONS[state.text] ?? 'hand', { size: 22 }));
+      }
+      button.classList.toggle('is-idle', !state.ready);
+    };
+    apply(this.interactButton, this.interactLabel, this.interactIcon, interact);
+    apply(this.attackButton, this.attackLabel, this.attackIcon, attack);
   }
 
   /** 運転用の入力（-1〜1）。押していないときは 0 */
@@ -402,7 +424,7 @@ export class TouchControls {
     document.body.classList.add('is-editing-hud');
     this.editor.hidden = false;
     this.editorBar.hidden = false;
-    this.select('use');
+    this.select('attack');
   }
 
   closeEditor(save) {

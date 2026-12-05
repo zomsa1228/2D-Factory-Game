@@ -133,6 +133,69 @@ export class Inventory {
     return true;
   }
 
+  /** 枠 index に入れる（空きか同じアイテムなら）。入りきらない分はほかの枠へ。入れた数を返す */
+  putAt(index, itemId, amount) {
+    const stackSize = this.stackSizeOf(itemId);
+    if (stackSize <= 0 || amount <= 0) return 0;
+    const slot = this.slots[index];
+    let put = 0;
+    if (!slot) {
+      put = Math.min(amount, stackSize);
+      this.slots[index] = { itemId, amount: put };
+    } else if (slot.itemId === itemId) {
+      put = Math.min(amount, Math.max(0, stackSize - slot.amount));
+      slot.amount += put;
+    }
+    const rest = amount - put;
+    const more = rest > 0 ? this.add(itemId, rest) : 0;
+    if (put > 0 && more === 0) this.notify();
+    return put + more;
+  }
+
+  /** 枠 index から取り出す（その枠のアイテムだけ）。取り出した数を返す */
+  takeAt(index, itemId, amount) {
+    const slot = this.slots[index];
+    if (!slot || slot.itemId !== itemId || amount <= 0) return 0;
+    const taken = Math.min(amount, slot.amount);
+    slot.amount -= taken;
+    if (slot.amount <= 0) this.slots[index] = null;
+    if (taken > 0) this.notify();
+    return taken;
+  }
+
+  /**
+   * 枠 from から枠 to へ amount 個動かす（スタック分割）。全部なら move と同じ（違うアイテムは入れ替え）。
+   * 一部だけのときは、to が空か同じアイテムのときだけ動かす。動かした数を返す
+   */
+  moveAmount(from, to, amount) {
+    const source = this.slots[from];
+    if (from === to || !source) return 0;
+    if (amount >= source.amount) {
+      const before = source.amount;
+      const target = this.slots[to];
+      if (target && target.itemId === source.itemId) {
+        const room = Math.max(0, this.stackSizeOf(target.itemId) - target.amount);
+        if (room <= 0) return 0;
+      }
+      this.move(from, to);
+      const after = this.slots[from]?.itemId === source.itemId ? this.slots[from].amount : 0;
+      return target && target.itemId !== source.itemId ? before : before - after;
+    }
+    const target = this.slots[to];
+    let put = 0;
+    if (!target) {
+      put = amount;
+      this.slots[to] = { itemId: source.itemId, amount: put };
+    } else if (target.itemId === source.itemId) {
+      put = Math.min(amount, Math.max(0, this.stackSizeOf(target.itemId) - target.amount));
+      target.amount += put;
+    } else return 0;
+    source.amount -= put;
+    if (source.amount <= 0) this.slots[from] = null;
+    if (put > 0) this.notify();
+    return put;
+  }
+
   /** 枠の一覧（UI 表示用。空き枠は null） */
   toStacks() {
     return this.slots.map((slot) => (slot ? { ...slot } : null));

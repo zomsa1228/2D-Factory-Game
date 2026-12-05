@@ -53,6 +53,7 @@ function buildFenceGateModel(scene) {
   const hinge = new TransformNode('fence_gate_hinge', scene);
   hinge.parent = root;
   hinge.position.x = -0.4;
+  hinge.metadata = { animated: true }; // 開け閉めで回すので、動かない設備の固定（freezeStatic）から外す
   const doorKit = new ModelKit(scene, 'fence_gate_door');
   for (const y of [0.35, 0.95]) doorKit.box('#8a6038', 0.8, 0.12, 0.08, 0.4, y, 0);
   doorKit.box('#8a6038', 0.08, 0.8, 0.08, 0.04, 0.25, 0);
