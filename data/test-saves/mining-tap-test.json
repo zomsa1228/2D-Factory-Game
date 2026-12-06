@@ -1,0 +1,342 @@
+{
+  "format": "factory-prototype-world",
+  "version": 1,
+  "savedAt": "2026-12-05T13:21:09.330Z",
+  "world": {
+    "seed": 12345,
+    "size": "giant",
+    "sizeX": 5120,
+    "sizeZ": 5120,
+    "generator": 2,
+    "cutTrees": [],
+    "treeWood": {}
+  },
+  "tick": 279,
+  "cameraDirection": 0,
+  "cameraYaw": 0,
+  "cameraPitch": 34,
+  "player": {
+    "x": 5048,
+    "y": 0,
+    "z": 5000,
+    "facingAngle": 0,
+    "health": 100
+  },
+  "inventory": {
+    "wood": 60,
+    "wire": 10
+  },
+  "inventoryLayout": [
+    [
+      "wood",
+      60
+    ],
+    [
+      "wire",
+      10
+    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "factory": {
+    "unlocked": [
+      "power_pole",
+      "power_wire",
+      "hub",
+      "foundation",
+      "ramp_foundation_1",
+      "ramp_corner_outer",
+      "ramp_corner_inner",
+      "ramp_foundation",
+      "paint_asphalt",
+      "paint_line_white",
+      "paint_line_yellow",
+      "paint_lane",
+      "paint_stop",
+      "paint_arrow",
+      "paint_start",
+      "paint_goal",
+      "paint_parking",
+      "paint_erase",
+      "target_dummy",
+      "foundation_2x2",
+      "wall",
+      "wall_half",
+      "wall_low",
+      "wall_low_half"
+    ],
+    "carriedContainers": [],
+    "buildings": [
+      {
+        "id": "b1",
+        "typeId": "hub",
+        "x": 2557,
+        "y": 0,
+        "z": 2557,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      }
+    ]
+  },
+  "lines": [],
+  "vehicles": [],
+  "trains": [],
+  "timing": {},
+  "hub": {
+    "taskIndex": 0,
+    "state": "active",
+    "delivered": {},
+    "shuttleTicks": 0,
+    "history": [],
+    "tutorialSkipped": false,
+    "features": [],
+    "elevator": {
+      "order": null,
+      "delivered": {},
+      "shuttleTicks": 0,
+      "shipping": false,
+      "shipped": 0,
+      "totals": {}
+    }
+  },
+  "cloud": {},
+  "handcraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "equipCraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "hotbar": {
+    "slots": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "dismissed": [],
+    "selected": 0
+  },
+  "gear": {
+    "pickaxe": "pickaxe",
+    "axe": "axe"
+  },
+  "chainsaw": {
+    "fuelMJ": 0
+  },
+  "farm": {
+    "crops": [],
+    "piles": [],
+    "animals": [
+      {
+        "type": "cow",
+        "x": 2541.89,
+        "z": 2540.59,
+        "y": 0,
+        "hp": 40,
+        "heading": -0.07,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2540.98,
+        "z": 2537.3,
+        "y": 0,
+        "hp": 40,
+        "heading": -2.34,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2541.26,
+        "z": 2534.29,
+        "y": 0,
+        "hp": 40,
+        "heading": -2.95,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2538.81,
+        "z": 2538.16,
+        "y": 0,
+        "hp": 40,
+        "heading": -1.85,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2571.65,
+        "z": 2534.9,
+        "y": 0,
+        "hp": 40,
+        "heading": -2.17,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2573.52,
+        "z": 2535.55,
+        "y": 0,
+        "hp": 40,
+        "heading": -0.11,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2573.57,
+        "z": 2533.7,
+        "y": 0,
+        "hp": 40,
+        "heading": -2.85,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2574.44,
+        "z": 2533.4,
+        "y": 0,
+        "hp": 40,
+        "heading": -3.06,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2566.04,
+        "z": 2538.27,
+        "y": 0,
+        "hp": 40,
+        "heading": -1.8,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2569.19,
+        "z": 2538.32,
+        "y": 0,
+        "hp": 40,
+        "heading": 0.89,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2568.22,
+        "z": 2538.19,
+        "y": 0,
+        "hp": 40,
+        "heading": 2.34,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "chicken",
+        "x": 2596.88,
+        "z": 2552.8,
+        "y": 0,
+        "hp": 16,
+        "heading": 2.21,
+        "grow": 0,
+        "breed": 0,
+        "egg": 403
+      },
+      {
+        "type": "chicken",
+        "x": 2597.61,
+        "z": 2557.36,
+        "y": 0,
+        "hp": 16,
+        "heading": 0.37,
+        "grow": 0,
+        "breed": 0,
+        "egg": 583
+      },
+      {
+        "type": "chicken",
+        "x": 2599.07,
+        "z": 2554.01,
+        "y": 0,
+        "hp": 16,
+        "heading": 1.43,
+        "grow": 0,
+        "breed": 0,
+        "egg": 371
+      },
+      {
+        "type": "chicken",
+        "x": 2594.93,
+        "z": 2551.73,
+        "y": 0,
+        "hp": 16,
+        "heading": -2.92,
+        "grow": 0,
+        "breed": 0,
+        "egg": 504
+      }
+    ]
+  },
+  "gameVersion": "0.7.1",
+  "creative": true,
+  "mods": [],
+  "loadGuard": {
+    "suppressed": false
+  }
+}

@@ -479,7 +479,7 @@ export class RailSystem {
     if (train.gauge !== 2) return train.kind === 'passenger' ? '旅客列車' : '列車';
     if (train.kind === 'passenger') return '旅客列車';
     if (train.kind === 'freight') return '貨物列車';
-    return { steam: '蒸気機関車', diesel: 'ディーゼル機関車', electric: '電気機関車' }[train.power] ?? '列車';
+    return { steam: '石炭機関車', diesel: 'ディーゼル機関車', electric: '電気機関車' }[train.power] ?? '列車';
   }
 
   spawnInner(x, z, restore, kind, options) {
@@ -496,7 +496,7 @@ export class RailSystem {
       power: restore?.power ?? options.power ?? null,
       fluidFuel: restore?.fluidFuel ?? null,
       kind: gauge === 2 ? restore?.kind ?? null : trainKind,
-      name: restore?.name ?? null,
+      name: restore?.name?.replace(/^蒸気機関車/, '石炭機関車') ?? null, // 2026-12-05 見た目を現代のディーゼル風にしたので名前も変えた
       trail: restore?.trail ?? this.initialTrail(x, z),
       progress: 0,
       route: null,
@@ -963,7 +963,7 @@ export class RailSystem {
 
   /* ---------------- コンテナの受け渡し ---------------- */
   platforms() {
-    return [...this.factory.buildings.values()].filter((building) => building.typeId === 'cargo_platform' || building.typeId === 'freight_terminal' || building.typeId === 'container_terminal');
+    return [...this.factory.buildings.values()].filter((building) => building.typeId === 'cargo_platform' || building.typeId === 'freight_terminal' || building.typeId === 'container_terminal' || building.typeId === 'container_terminal_road');
   }
 
   /**
@@ -989,7 +989,7 @@ export class RailSystem {
           if (!isContainerWagon(wagon) || train.doneWagons.includes(index)) return;
           const pose = this.carPose(train, this.wagonSlot(train, index));
           if (!inside.has(key(Math.floor(pose.x), Math.floor(pose.z)))) return;
-          const result = exchangeContainer(wagon, platform);
+          const result = exchangeContainer(wagon, platform, 'train');
           if (result === 'blocked') {
             jammed = true;
             return;
@@ -1011,7 +1011,7 @@ export class RailSystem {
         if (distance <= this.config.platformReach && (!best || distance < best.distance)) best = { wagon, index, distance };
       });
       if (!best || train.doneWagons.includes(best.index)) continue;
-      const result = exchangeContainer(best.wagon, platform);
+      const result = exchangeContainer(best.wagon, platform, 'train');
       if (result === 'blocked') {
         jammed = true;
         continue;
@@ -1054,7 +1054,7 @@ export class RailSystem {
     train.stationNote = null;
     // 駅に止まった編成は、駅からはみ出した車両も含めて全部の車両と受け渡す（駅は4×8で、長い編成は入りきらないため）
     const cars = train.wagons.map((wagon, index) => ({ wagon, index, cell: this.trainCellAt(train, this.wagonSlot(train, index)) }));
-    if (station.typeId === 'container_terminal') {
+    if (station.typeId === 'container_terminal' || station.typeId === 'container_terminal_road') {
       train.transferTimer = (train.transferTimer ?? 0) - dt;
       if (train.transferTimer > 0) return Boolean(train.jammed);
       train.transferTimer = this.wide.transferSeconds ?? 1;
@@ -1063,9 +1063,9 @@ export class RailSystem {
       for (const car of cars) {
         if (car.wagon.type !== 'container' || train.doneWagons.includes(car.index)) continue;
         // 1両に2個: cargo と cargo2 を順に受け渡す
-        const first = exchangeContainer(car.wagon, station);
+        const first = exchangeContainer(car.wagon, station, 'train');
         const proxy = { cargo: car.wagon.cargo2 ?? null };
-        const second = first === 'blocked' ? 'blocked' : exchangeContainer(proxy, station);
+        const second = first === 'blocked' ? 'blocked' : exchangeContainer(proxy, station, 'train');
         car.wagon.cargo2 = proxy.cargo;
         if (first === 'blocked' || second === 'blocked') {
           jammed = true;

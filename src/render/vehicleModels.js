@@ -38,6 +38,17 @@ export function buildTruckModel(scene, options = {}) {
   // 荷台（コンテナの受け）
   kit.box(PALETTE.frameLight, 1.36, 0.08, 1.9, 0, 0.5, 0.42);
   for (const z of [-0.5, 1.34]) kit.box(PALETTE.yellow, 1.36, 0.12, 0.06, 0, 0.58, z);
+  // ふつうのトラック（2026-12-05）: コンテナではなく、あおり（側板）つきの荷台に品物を積む
+  if (options.itemBed) {
+    for (const sx of [-1, 1]) {
+      kit.box(PALETTE.panel, 0.06, 0.34, 1.86, sx * 0.66, 0.58, 0.42);
+      kit.box(PALETTE.frame, 0.07, 0.05, 1.86, sx * 0.66, 0.9, 0.42);
+      for (const z of [-0.2, 0.42, 1.04]) kit.box(PALETTE.frame, 0.08, 0.36, 0.05, sx * 0.67, 0.58, z);
+    }
+    kit.box(PALETTE.panel, 1.3, 0.5, 0.06, 0, 0.58, -0.47);
+    kit.box(PALETTE.panel, 1.3, 0.34, 0.06, 0, 0.58, 1.31);
+    kit.hazardStripe(1.3, 0.06, 0.02, 0, 0.84, 1.345, 'x', 6);
+  }
   // 排気筒
   kit.cylinder(PALETTE.steel, 0.7, 0.08, 0.08, 0.68, 0.7, -0.36, { tessellation: 6 });
   kit.build(body);
@@ -74,12 +85,31 @@ export function buildTruckModel(scene, options = {}) {
     back.position.set(sx * 1.2, 0.46, 1.37);
   }
 
-  // 積み荷のコンテナ（積んだときだけ表示）
-  const cargo = buildContainerModel(scene);
-  cargo.root.parent = body;
-  cargo.root.position.set(0, 0.54, 0.42);
-  cargo.root.scaling.set(1.32, 1, 0.96);
-  cargo.root.setEnabled(false);
+  // 積み荷のコンテナ（積んだときだけ表示）。荷台のトラックは品物の木箱を埋まり具合に応じて並べる
+  const cargo = options.itemBed ? null : buildContainerModel(scene);
+  if (cargo) {
+    cargo.root.parent = body;
+    cargo.root.position.set(0, 0.54, 0.42);
+    cargo.root.scaling.set(1.32, 1, 0.96);
+    cargo.root.setEnabled(false);
+  }
+  const crates = [];
+  if (options.itemBed) {
+    const crateKit = new ModelKit(scene, 'truck_crate');
+    crateKit.chamferBox('#8a6a44', 0.5, 0.36, 0.5, 0.04, 0, 0, 0);
+    crateKit.box('#5a4430', 0.52, 0.05, 0.52, 0, 0.16, 0);
+    crateKit.box('#5a4430', 0.05, 0.37, 0.52, 0, 0, 0);
+    const crateProto = crateKit.build(null);
+    crateProto.setEnabled(false);
+    // 下段6個→上段2個の順に積む
+    const spots = [[-0.3, -0.18], [0.3, -0.18], [-0.3, 0.42], [0.3, 0.42], [-0.3, 1.02], [0.3, 1.02], [-0.3, 0.42, 1], [0.3, 0.72, 1]];
+    for (const [x, z, up] of spots) {
+      const crate = crateProto.clone('crate', body);
+      crate.position.set(x, 0.58 + (up ? 0.37 : 0), z);
+      crate.setEnabled(false);
+      crates.push(crate);
+    }
+  }
 
   // 排気筒の先（排気の煙を出す位置。systems/vehicleFx.js が使う）
   const exhaust = new TransformNode('truck_exhaust', scene);
@@ -109,8 +139,14 @@ export function buildTruckModel(scene, options = {}) {
         body.rotation.z = Math.sin(t / 27) * 0.008 * fx.shake;
       } else body.rotation.z = 0;
       if (fx.lights !== null) head.emissiveColor = Color3.Lerp(headOff, headOn, fx.lights);
-      cargo.root.setEnabled(Boolean(state.cargo));
-      if (state.cargo) cargo.animate(dt, { fillRatio: state.cargoFill ?? 0 });
+      if (cargo) {
+        cargo.root.setEnabled(Boolean(state.cargo));
+        if (state.cargo) cargo.animate(dt, { fillRatio: state.cargoFill ?? 0 });
+      }
+      if (crates.length) {
+        const shown = state.cargo ? Math.max(1, Math.ceil((state.cargoFill ?? 0) * crates.length)) : 0;
+        crates.forEach((crate, index) => crate.setEnabled(index < shown));
+      }
       tail.emissiveColor = state.braking ? Color3.FromHexString('#ff5040') : Color3.FromHexString('#7a1a14');
     },
   };
@@ -225,7 +261,7 @@ export function buildExplorerModel(scene) {
 }
 
 export const VEHICLE_MODEL_FACTORIES = {
-  truck: buildTruckModel,
+  truck: (scene) => buildTruckModel(scene, { itemBed: true }),
   // コンテナトラック（2026-12-03）: 黄色の帯。荷台はコンテナ専用（模型は同じ形で、コンテナを載せると見える）
   container_truck: (scene) => buildTruckModel(scene, { accent: PALETTE.yellow }),
   explorer: buildExplorerModel,

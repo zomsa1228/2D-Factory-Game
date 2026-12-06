@@ -6,7 +6,9 @@
  * - 位置は車体の中心（ワールド座標）。heading は進行方向の角度で、前方ベクトルは (sin h, cos h)。
  * - 土台（道路）の上では最高速度とグリップが上がる。未舗装の地面では遅く、滑りやすい。
  * - 設備・木・岩・ワールド外にぶつかると跳ね返る。ベルトや計測ゲートの上は通れる。
- * - コンテナを1個積める（仕様14-3）。積むと設置されていたコンテナは中身ごと車両に移る。
+ * - ふつうのトラックは倉庫と同じ枠数の荷台（vehicle.storage）を持つ（2026-12-05 ユーザー指示。コンテナ式ではない）。
+ *   出し入れは手動（トラックの画面）か、トラックターミナルの横に止まったときの自動の出し入れ。
+ * - コンテナトラックはコンテナを1個そのまま載せる（仕様14-3）。コンテナの載せ替えはコンテナターミナルで。
  *
  * 自動運転（ユーザー要望で追加。仕様18の未確定部分の仮の作り）:
  * - 「トラック用の道」（なぞって敷く一方通行の道）の上だけを走る。運転操作の物理は使わず、道のマスの中心を順にたどる。
@@ -18,6 +20,7 @@
  * 性能の数値は config.vehicles（仮値）。
  */
 import { exchangeContainer, EXCHANGE_LABEL } from './containerSwap.js';
+import { StorageBox } from './storage.js';
 import { CellType, footprintCenter, rotatedSize } from '../world/buildGrid.js';
 import { DIRS, rotateVector } from '../world/directions.js';
 
@@ -66,7 +69,8 @@ export class VehicleSystem {
       vx: 0,
       vz: 0,
       steer: 0,
-      cargo: restore?.cargo ?? null, // { storage }
+      cargo: def.stacks ? null : restore?.cargo ?? null, // { storage }（コンテナトラックのコンテナ）
+      storage: def.stacks ? { ...(restore?.storage ?? {}) } : null, // ふつうのトラックの荷台 { item: 個数 }
       odometer: restore?.odometer ?? 0,
       lineId: restore?.lineId ?? null,
       auto: restore?.auto ?? false,
@@ -77,6 +81,16 @@ export class VehicleSystem {
       fuel: restore?.fuel ?? null, // { item, amount }（燃料タンク）
       fuelEnergy: restore?.fuelEnergy ?? 0, // 燃やしている燃料の残り（MJ）
     };
+    // 古いセーブ（2026-12-05 より前）: ふつうのトラックが積んでいたコンテナの中身を荷台へ移す。入りきらない分はコンテナのまま持ち運びへ
+    if (def.stacks && restore?.cargo?.storage) {
+      const box = this.storageBoxOf(vehicle);
+      const left = {};
+      for (const [item, amount] of Object.entries(restore.cargo.storage)) {
+        const put = box.add(item, amount);
+        if (amount - put > 0) left[item] = amount - put;
+      }
+      if (Object.keys(left).length) this.factory.carriedContainers.push({ storage: left });
+    }
     this.vehicles.set(id, vehicle);
     this.game.events.emit('vehicle:added', vehicle);
     return vehicle;
@@ -87,6 +101,16 @@ export class VehicleSystem {
     const vehicle = this.vehicles.get(vehicleId);
     if (!vehicle) return false;
     if (vehicle.cargo) this.factory.carriedContainers.push({ storage: { ...vehicle.cargo.storage } });
+    // 荷台の品物は持ち物へ。入りきらない分はコンテナに入れて持ち運ぶ
+    if (vehicle.storage) {
+      const left = {};
+      for (const [item, amount] of Object.entries(vehicle.storage)) {
+        const put = this.game.inventory.add(item, amount);
+        if (amount - put > 0) left[item] = amount - put;
+      }
+      if (Object.keys(left).length) this.factory.carriedContainers.push({ storage: left });
+      vehicle.storage = {};
+    }
     this.vehicles.delete(vehicleId);
     this.game.events.emit('vehicle:removed', vehicle);
     return true;
@@ -97,6 +121,64 @@ export class VehicleSystem {
       this.vehicles.delete(vehicle.id);
       this.game.events.emit('vehicle:removed', vehicle);
     }
+  }
+
+  /* ---------------- 荷台（2026-12-05） ---------------- */
+  /** ふつうのトラックの荷台の箱（荷台がない車は null） */
+  storageBoxOf(vehicle) {
+    if (!vehicle.storage) return null;
+    const stacks = this.data.buildings.get(vehicle.typeId)?.stacks ?? 48;
+    return new StorageBox(vehicle.storage, stacks, (item) => this.data.stackSize(item));
+  }
+
+  /** 品物を出し入れできる箱: 荷台か、コンテナトラックのコンテナ（create なら空のコンテナを用意する） */
+  itemBoxOf(vehicle, create = false) {
+    if (vehicle.storage) return this.storageBoxOf(vehicle);
+    if (!this.specOf(vehicle).containerBay) return null;
+    if (!vehicle.cargo && create) vehicle.cargo = { storage: {} };
+    if (!vehicle.cargo) return null;
+    return new StorageBox(vehicle.cargo.storage, this.data.buildings.get('container')?.stacks ?? 32, (item) => this.data.stackSize(item));
+  }
+
+  /** 積み荷の合計個数 */
+  cargoCount(vehicle) {
+    const counts = vehicle.storage ?? vehicle.cargo?.storage ?? {};
+    return Object.values(counts).reduce((sum, amount) => sum + amount, 0);
+  }
+
+  /** 積み荷の埋まり具合 0〜1（見た目用） */
+  cargoFill(vehicle) {
+    const box = vehicle.storage ? this.storageBoxOf(vehicle) : vehicle.cargo ? this.itemBoxOf(vehicle) : null;
+    return box ? box.usedStacks() / Math.max(1, box.stacks) : 0;
+  }
+
+  /**
+   * トラックターミナルの荷物置き場とのあいだで品物を出し入れする（ターミナルの「積む／降ろす」設定に従う）。
+   * 1回に動かすのは stacks スタック分まで。動かした個数を返す。
+   */
+  transferCargo(vehicle, terminal, stacks) {
+    if (!terminal?.cargoStore) return 0;
+    const load = terminal.platformMode === 'load';
+    const station = this.factory.cargoBoxOf(terminal);
+    const truck = this.itemBoxOf(vehicle, load && Object.keys(terminal.cargoStore).length > 0);
+    if (!truck) return 0;
+    const from = load ? station : truck;
+    const to = load ? truck : station;
+    let budget = stacks;
+    let moved = 0;
+    for (const item of Object.keys(from.counts)) {
+      if (budget <= 0) break;
+      const size = Math.max(1, this.data.stackSize(item));
+      const amount = Math.min(from.count(item), to.spaceFor(item), Math.max(1, Math.floor(budget * size)));
+      if (amount <= 0) continue;
+      from.remove(item, amount);
+      to.add(item, amount);
+      budget -= amount / size;
+      moved += amount;
+    }
+    if (vehicle.cargo && this.cargoCount(vehicle) === 0 && !load) vehicle.cargo = null; // 空になったコンテナは消える
+    if (moved > 0) this.game.events.emit('vehicle:cargoMoved', { vehicle, terminal, moved, load });
+    return moved;
   }
 
   /* ---------------- 燃料（2026-11-27 ユーザー指定: 燃料が無いと走らない） ---------------- */
@@ -162,8 +244,8 @@ export class VehicleSystem {
   terminalNear(vehicle, reach = 2.5) {
     let best = null;
     for (const building of this.factory.buildings.values()) {
-      if (building.typeId !== 'truck_terminal') continue;
       const def = this.data.buildings.get(building.typeId);
+      if (def?.kind !== 'truck_terminal') continue;
       const center = footprintCenter(building.x, building.z, def.size, building.rotation);
       const size = rotatedSize(def.size, building.rotation);
       const distance = Math.hypot(Math.max(0, Math.abs(vehicle.x - center.x) - size.width / 2), Math.max(0, Math.abs(vehicle.z - center.z) - size.depth / 2));
@@ -202,16 +284,26 @@ export class VehicleSystem {
     }
     // 止まっているトラックは、横のターミナルから給油する（0.5秒ごと）
     for (const vehicle of this.vehicles.values()) {
+      vehicle.fillTimer = (vehicle.fillTimer ?? 0) - dt;
+      if (vehicle.fillTimer <= 0) {
+        vehicle.fillTimer = 0.5;
+        vehicle.cargoFillRatio = this.cargoFill(vehicle); // 荷台の荷物の見た目用
+      }
       vehicle.refuelTimer = (vehicle.refuelTimer ?? 0) - dt;
       if (vehicle.refuelTimer > 0 || Math.abs(vehicle.speed ?? 0) > 0.3) continue;
       vehicle.refuelTimer = 0.5;
       const terminal = this.terminalNear(vehicle);
       if (terminal) this.refuelFromTerminal(vehicle, terminal);
+      // 手で止めたトラックも、ターミナルの横では荷物を自動で出し入れする（2026-12-05）
+      if (terminal && !vehicle.auto) {
+        const moved = this.transferCargo(vehicle, terminal, this.autoConfig.cargoStacksPerSecond * 0.5);
+        if (moved > 0) vehicle.lastTransfer = `${terminal.stationName}で${terminal.platformMode === 'load' ? '積み込み' : '荷降ろし'}中`;
+      }
       // コンテナトラック: 貨物ターミナルの横に止まったら、自動でコンテナを受け渡す（1回止まるごとに1回。2026-12-03）
       if (this.specOf(vehicle).containerBay && !vehicle.auto) {
         const bay = this.freightTerminalNear(vehicle);
         if (bay && vehicle.bayDoneId !== bay.id) {
-          const result = this.exchangeAtTerminal(vehicle, bay);
+          const result = this.exchangeAtTerminal(vehicle, bay, 'truck');
           if (result !== 'blocked') vehicle.bayDoneId = bay.id;
           vehicle.lastTransfer = EXCHANGE_LABEL[result];
           if (result === 'drop' || result === 'take') this.game.events.emit('vehicle:containerBay', { vehicle, terminal: bay, result });
@@ -226,8 +318,14 @@ export class VehicleSystem {
   freightTerminalNear(vehicle, reach = 2.2) {
     let best = null;
     for (const building of this.factory.buildings.values()) {
-      if (building.typeId !== 'freight_terminal' && building.typeId !== 'container_terminal') continue;
       const def = this.data.buildings.get(building.typeId);
+      if (!def?.truckBay) continue;
+      // 道が一体になったコンテナターミナル（2026-12-05）: 中の道に止まっていれば受け渡す
+      if (building.roadBlocks) {
+        const inside = building.roadBlocks.some((b) => vehicle.x >= b.x && vehicle.x < b.x + 2 && vehicle.z >= b.z && vehicle.z < b.z + 2);
+        if (inside) return building;
+        continue;
+      }
       const center = footprintCenter(building.x, building.z, def.size, building.rotation);
       const size = rotatedSize(def.size, building.rotation);
       const distance = Math.hypot(Math.max(0, Math.abs(vehicle.x - center.x) - size.width / 2), Math.max(0, Math.abs(vehicle.z - center.z) - size.depth / 2));
@@ -251,7 +349,13 @@ export class VehicleSystem {
     const cell = this.factory.grid.get(x, z);
     if (!cell || cell.type !== CellType.TRANSPORT || !cell.refId) return null;
     const building = this.factory.buildings.get(cell.refId);
-    return building?.typeId === 'truck_route' ? building : null;
+    if (building?.typeId === 'truck_route') return building;
+    // 道が一体になったターミナル（2026-12-05）: 中の道の区画を、トラック用の道の区画として返す
+    if (building?.roadBlocks) {
+      const block = building.roadBlocks.find((b) => x >= b.x && x < b.x + 2 && z >= b.z && z < b.z + 2);
+      if (block) return { x: block.x, z: block.z, y: building.y ?? 0, terminalId: building.id };
+    }
+    return null;
   }
 
   /** 道の区画（2×2）の左下の角。道でなければ null。自動運転の道順はこの区画単位で作る */
@@ -279,6 +383,8 @@ export class VehicleSystem {
 
   /** ターミナルのすぐ横（1マス以内）にかかる道の区画 = 停車位置 */
   terminalStops(terminal) {
+    // 道が一体になったターミナルは、中の道が停車位置
+    if (terminal.roadBlocks) return terminal.roadBlocks.map((b) => ({ x: b.x, z: b.z }));
     const def = this.data.buildings.get(terminal.typeId);
     const size = rotatedSize(def.size, terminal.rotation);
     const found = new Map();
@@ -382,8 +488,34 @@ export class VehicleSystem {
       vehicle.speed = 0;
       vehicle.dwell -= dt;
       const transferAt = config.dwellSeconds - config.transferSeconds;
+      // トラックターミナル（2026-12-05）: 荷台と荷物置き場で品物を出し入れする。動いている間は発車しない
+      if (target.cargoStore) {
+        if (vehicle.dwell <= transferAt) {
+          if (!vehicle.transferred) this.refuelFromTerminal(vehicle, target);
+          vehicle.transferred = true;
+          const moved = this.transferCargo(vehicle, target, config.cargoStacksPerSecond * dt);
+          if (moved > 0) {
+            vehicle.dwell = Math.max(vehicle.dwell, 0.5);
+            vehicle.movedHere = (vehicle.movedHere ?? 0) + moved;
+          }
+          const box = this.itemBoxOf(vehicle);
+          vehicle.lastTransfer = !box && !vehicle.storage
+            ? 'コンテナがなく受け渡しなし'
+            : `${target.platformMode === 'load' ? '積んだ' : '降ろした'}品物 ${vehicle.movedHere ?? 0}個`;
+        }
+        vehicle.jammed = false;
+        vehicle.status = `${target.stationName}に停車中（${vehicle.lastTransfer ?? '受け渡し待ち'}）`;
+        if (vehicle.dwell <= 0) {
+          vehicle.autoState = 'run';
+          vehicle.leftTerminalId = target.id;
+          vehicle.movedHere = 0;
+          this.advanceStop(vehicle);
+        }
+        return;
+      }
       if (!vehicle.transferred && vehicle.dwell <= transferAt) {
-        const result = this.exchangeAtTerminal(vehicle, target);
+        // コンテナの受け渡し（コンテナターミナル）はコンテナトラックだけ
+        const result = this.specOf(vehicle).containerBay ? this.exchangeAtTerminal(vehicle, target, 'truck') : 'none';
         if (result === 'blocked') {
           // 受け取る側が埋まっている → 空くまでここで待つ（詰まり）
           vehicle.dwell = transferAt;
@@ -436,6 +568,8 @@ export class VehicleSystem {
       vehicle.autoState = 'dwell';
       vehicle.dwell = config.dwellSeconds;
       vehicle.transferred = false;
+      vehicle.lastTransfer = null;
+      vehicle.movedHere = 0;
       vehicle.speed = 0;
       vehicle.path = null;
       return;
@@ -500,8 +634,8 @@ export class VehicleSystem {
   }
 
   /** ターミナルでのコンテナの受け渡し（containerSwap.js のきまり）。結果を返す */
-  exchangeAtTerminal(vehicle, terminal) {
-    const result = exchangeContainer(vehicle, terminal);
+  exchangeAtTerminal(vehicle, terminal, role = 'truck') {
+    const result = exchangeContainer(vehicle, terminal, role);
     if (result !== 'blocked' && result !== 'none') {
       this.game.events.emit('platform:changed', terminal);
       this.game.events.emit('container:exchanged', { x: terminal.x, z: terminal.z });
@@ -716,13 +850,18 @@ export class VehicleSystem {
     return this.specOf(vehicle).cargo !== false;
   }
 
+  /** コンテナを載せる車か（コンテナトラックだけ。ふつうのトラックは荷台。2026-12-05） */
+  carriesContainer(vehicle) {
+    return this.canCarry(vehicle) && !vehicle.storage;
+  }
+
   /** 路線の自動運転ができる車か（探索車はできない） */
   canAutoDrive(vehicle) {
     return this.specOf(vehicle).autoDrive !== false;
   }
 
   loadContainer(vehicle) {
-    if (!this.canCarry(vehicle)) return { ok: false, reason: 'この車はコンテナを積めません' };
+    if (!this.carriesContainer(vehicle)) return { ok: false, reason: 'この車はコンテナを積めません（コンテナトラックで運びます）' };
     if (vehicle.cargo) return { ok: false, reason: 'もうコンテナを積んでいます' };
     const container = this.nearbyContainer(vehicle);
     if (!container) return { ok: false, reason: '近くにコンテナがありません（車両の後ろか横に置いてください）' };
@@ -766,6 +905,7 @@ export class VehicleSystem {
       z: vehicle.z,
       heading: vehicle.heading,
       cargo: vehicle.cargo,
+      storage: vehicle.storage ?? undefined,
       odometer: vehicle.odometer,
       lineId: vehicle.lineId,
       auto: vehicle.auto,

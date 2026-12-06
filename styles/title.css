@@ -1,0 +1,561 @@
+/*
+  title.css — タイトル画面（src/ui/titleScreen.js、2026-12-05）
+  背景はユーザー提供の主人公イラスト。上に線・角の印・目盛りを重ねた無骨な操作盤風。
+  大きなタイトルの右下にメニュー（ニューゲーム／ロード／オプション）。
+*/
+.title-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  background: #0d1114;
+  color: var(--ink);
+  font-family: var(--font-body);
+  -webkit-tap-highlight-color: transparent;
+  animation: title-in 600ms ease-out both;
+}
+
+.title-screen.is-leaving {
+  animation: title-out 400ms ease-in both;
+  pointer-events: none;
+}
+
+@keyframes title-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes title-out { from { opacity: 1; } to { opacity: 0; transform: scale(1.02); } }
+
+/* オプション画面（タイトルの中に重ねる）。コントローラーで選んでいる所 */
+.title-screen .panel-overlay { z-index: 5; }
+.title-screen .pad-focus {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+
+.title-screen__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 30% 50%;
+  user-select: none;
+  -webkit-user-drag: none;
+  animation: title-drift 22s ease-out both;
+}
+
+@keyframes title-drift { from { transform: scale(1.06); } to { transform: scale(1); } }
+
+/* 文字を読みやすくする影: 右上（タイトル）と右下（メニュー）を少し暗く */
+.title-screen__shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 55% at 78% 30%, rgba(8, 18, 32, 0.42), transparent 70%),
+    linear-gradient(90deg, transparent 40%, rgba(8, 12, 16, 0.5) 100%),
+    linear-gradient(0deg, rgba(8, 12, 16, 0.55), transparent 30%);
+  pointer-events: none;
+}
+
+/* 四隅の角の印と細い枠線 */
+.title-screen__frame {
+  position: absolute;
+  inset: calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  border: 1px solid rgba(227, 230, 232, 0.16);
+  pointer-events: none;
+}
+
+.title-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 0 solid var(--amber);
+}
+
+.title-corner--tl { top: -1px; left: -1px; border-top-width: 2px; border-left-width: 2px; }
+.title-corner--tr { top: -1px; right: -1px; border-top-width: 2px; border-right-width: 2px; }
+.title-corner--bl { bottom: -1px; left: -1px; border-bottom-width: 2px; border-left-width: 2px; }
+.title-corner--br { bottom: -1px; right: -1px; border-bottom-width: 2px; border-right-width: 2px; }
+
+.title-screen__content {
+  position: absolute;
+  top: calc(9vh + var(--safe-top));
+  right: calc(6vw + var(--safe-right));
+  bottom: calc(5vh + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: calc(100% - 40px);
+}
+
+/* ---------- タイトル ---------- */
+.title-brand {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  text-align: right;
+}
+
+.title-brand__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.32em;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+.title-brand__tick {
+  width: 48px;
+  height: 7px;
+  background: repeating-linear-gradient(90deg, var(--line) 0 2px, transparent 2px 6px);
+}
+
+.title-brand__name {
+  margin: 0;
+  font-family: var(--font-body);
+  font-weight: 900;
+  font-size: clamp(56px, 10.5vw, 168px);
+  line-height: 0.95;
+  letter-spacing: -0.015em;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(10, 18, 28, 0.35), 0 6px 28px rgba(6, 14, 26, 0.45);
+}
+
+/* 目盛り付きの線（長い線・四角・警告色の短い線） */
+.title-brand__rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 560px);
+  margin-top: 6px;
+}
+
+.title-brand__rule span:nth-child(1) {
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85));
+}
+
+.title-brand__rule span:nth-child(2) {
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--amber);
+  transform: rotate(45deg);
+}
+
+.title-brand__rule span:nth-child(3) {
+  width: 64px;
+  height: 6px;
+  background: repeating-linear-gradient(-45deg, var(--hazard) 0 5px, #1a1a1a 5px 10px);
+}
+
+.title-brand__kana {
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  letter-spacing: 0.5em;
+  margin-right: -0.5em;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+/* ---------- 右下（メニュー・読み込み） ---------- */
+.title-side {
+  margin-top: auto;
+  width: min(330px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.title-status {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  background: rgba(13, 17, 21, 0.78);
+  border-left: 2px solid var(--line);
+}
+
+.title-status__bar {
+  height: 3px;
+  background: rgba(127, 214, 255, 0.18);
+  overflow: hidden;
+}
+
+.title-status__fill {
+  display: block;
+  height: 100%;
+  background: var(--line);
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 200ms ease-out;
+}
+
+.title-status__text {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.title-menu {
+  display: grid;
+  gap: 6px;
+}
+
+.title-menu__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 16px 8px 14px;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: rgba(13, 17, 21, 0.76);
+  border: 1px solid rgba(227, 230, 232, 0.14);
+  border-left: 3px solid transparent;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  cursor: pointer;
+  transition: transform 160ms ease-out, background-color 160ms ease-out, border-color 160ms ease-out;
+}
+
+.title-menu__item:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.title-menu__index {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--line);
+}
+
+.title-menu__label {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.title-menu__sub {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: var(--ink-faint);
+}
+
+.title-menu__item:not(:disabled):hover,
+.title-menu__item:focus-visible,
+.title-menu__item.pad-focus,
+.title-screen.is-ready .title-menu__item:focus {
+  outline: none;
+  transform: translateX(-8px);
+  background: rgba(46, 30, 14, 0.86);
+  border-color: rgba(240, 138, 44, 0.55);
+  border-left-color: var(--amber);
+}
+
+.title-menu__item:not(:disabled):hover .title-menu__index,
+.title-menu__item:focus-visible .title-menu__index,
+.title-menu__item.pad-focus .title-menu__index,
+.title-screen.is-ready .title-menu__item:focus .title-menu__index {
+  color: var(--amber);
+}
+
+.title-menu__item:active:not(:disabled) {
+  transform: translateX(-8px) translateY(1px);
+}
+
+/* ---------- ニューゲーム ---------- */
+.title-newgame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  background: rgba(13, 17, 21, 0.88);
+  border: 1px solid rgba(227, 230, 232, 0.16);
+  border-left: 3px solid var(--amber);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+}
+
+.title-newgame__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.title-newgame__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.title-newgame__group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.title-newgame__label {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.title-newgame__sizes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.title-size {
+  display: grid;
+  gap: 1px;
+  padding: 6px 4px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--plate-raised);
+  border: 1px solid var(--plate-edge);
+  cursor: pointer;
+  text-align: center;
+}
+
+.title-size__name { font-size: 14px; font-weight: 700; }
+.title-size__detail { font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); }
+
+.title-size[aria-pressed="true"] {
+  border-color: var(--teal);
+  background: rgba(99, 227, 209, 0.14);
+  box-shadow: inset 0 -2px 0 var(--teal);
+}
+
+.title-size:hover,
+.title-size:focus-visible,
+.title-size.pad-focus,
+.title-size:focus {
+  outline: none;
+  border-color: var(--amber);
+}
+
+.title-newgame__seed {
+  font: inherit;
+  font-size: 16px; /* iOS が勝手に拡大しないよう16px */
+  padding: 7px 10px;
+  color: var(--ink);
+  background: var(--well);
+  border: 1px solid var(--plate-edge);
+  border-radius: 0;
+  user-select: text;
+}
+
+.title-newgame__seed:focus {
+  outline: none;
+  border-color: var(--line);
+}
+
+.title-newgame__note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+.title-newgame__note--warn { color: var(--warn); }
+
+.title-newgame__actions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px;
+}
+
+.title-newgame__back,
+.title-newgame__start {
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--plate-raised);
+  border: 1px solid var(--plate-edge);
+  cursor: pointer;
+}
+
+.title-newgame__start {
+  color: var(--amber-ink);
+  background: var(--amber);
+  border-color: var(--amber);
+}
+
+.title-newgame__start:disabled { opacity: 0.6; cursor: default; }
+
+.title-newgame__back:hover,
+.title-newgame__back:focus,
+.title-newgame__back.pad-focus {
+  outline: none;
+  border-color: var(--amber);
+}
+
+.title-newgame__start:hover,
+.title-newgame__start:focus,
+.title-newgame__start.pad-focus {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ---------- ロード ---------- */
+.title-load__item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 12px;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: var(--plate-raised);
+  border: 1px solid var(--plate-edge);
+  border-left: 3px solid var(--plate-edge-strong);
+  cursor: pointer;
+}
+
+.title-load__item--main { border-left-color: var(--teal); }
+.title-load__item:disabled { opacity: 0.5; cursor: default; }
+.title-load__item:not(:disabled):hover,
+.title-load__item:focus { outline: none; border-color: var(--amber); }
+.title-load__name { font-size: 15px; font-weight: 700; }
+.title-load__detail { font-family: var(--font-mono); font-size: 11px; color: var(--ink-faint); }
+
+.title-load__paste-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.title-load__paste {
+  font: inherit;
+  font-size: 16px;
+  min-height: 44px;
+  padding: 6px 8px;
+  resize: none;
+  color: var(--ink);
+  background: var(--well);
+  border: 1px solid var(--plate-edge);
+  user-select: text;
+}
+
+.title-load__paste:focus { outline: none; border-color: var(--line); }
+.title-load__paste-row .title-newgame__back { font-size: 13px; }
+
+.title-load__more summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--ink-dim);
+  padding: 4px 0;
+}
+
+.title-load__more summary:focus { outline: none; color: var(--amber); }
+
+.title-load__tests {
+  display: grid;
+  gap: 4px;
+  max-height: 150px;
+  overflow-y: auto;
+  margin-top: 4px;
+}
+
+.title-load__test {
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  color: var(--ink);
+  background: var(--plate-raised);
+  border: 1px solid var(--plate-edge);
+  cursor: pointer;
+}
+
+.title-load__test:hover,
+.title-load__test:focus { outline: none; border-color: var(--amber); }
+
+.title-newgame__actions--single { grid-template-columns: auto; justify-content: start; }
+
+/* ---------- 操作の案内 ---------- */
+.title-hints {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  visibility: hidden;
+}
+
+.title-screen.is-ready .title-hints { visibility: visible; }
+body.is-touch:not(.is-pad) .title-hints { display: none; }
+
+/* ---------- 縦長の画面（スマホ縦） ---------- */
+@media (orientation: portrait) {
+  .title-screen__bg { object-position: 24% 50%; }
+  .title-screen__shade {
+    background:
+      linear-gradient(180deg, rgba(8, 16, 28, 0.5), transparent 32%),
+      linear-gradient(0deg, rgba(8, 12, 16, 0.7), transparent 45%);
+  }
+  .title-screen__content {
+    top: calc(8vh + var(--safe-top));
+    left: calc(20px + var(--safe-left));
+    right: calc(20px + var(--safe-right));
+    bottom: calc(24px + var(--safe-bottom));
+    max-width: none;
+  }
+  .title-brand { justify-items: center; text-align: center; width: 100%; }
+  .title-brand__name { font-size: clamp(44px, 14.5vw, 120px); }
+  .title-brand__eyebrow { font-size: 11px; letter-spacing: 0.24em; }
+  .title-brand__kana { margin-right: 0; }
+  .title-side { width: min(310px, 100%); }
+}
+
+/* ---------- 横長で背の低い画面（スマホ横） ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  .title-screen__content {
+    top: calc(14px + var(--safe-top) + 4vh);
+    bottom: calc(18px + var(--safe-bottom));
+    right: calc(28px + var(--safe-right));
+  }
+  .title-brand__name { font-size: clamp(44px, 9vw, 96px); }
+  .title-brand__eyebrow { font-size: 11px; }
+  .title-brand__kana { font-size: 12px; }
+  .title-side { width: min(290px, 100%); gap: 6px; }
+  .title-menu { gap: 4px; }
+  .title-menu__item { min-height: 42px; padding-block: 5px; }
+  .title-menu__label { font-size: 16px; }
+  .title-newgame { gap: 7px; padding: 10px; }
+  .title-newgame__back, .title-newgame__start { min-height: 38px; padding-block: 5px; }
+  .title-hints { display: none; }
+  /* ニューゲームを開いている間はタイトルを小さくして、はじめるボタンまで画面に収める */
+  .title-screen.is-newgame .title-brand__eyebrow,
+  .title-screen.is-newgame .title-brand__rule,
+  .title-screen.is-newgame .title-brand__kana { display: none; }
+  .title-screen.is-newgame .title-brand__name { font-size: clamp(32px, 6vw, 56px); }
+  .title-screen.is-newgame .title-side { width: min(420px, 100%); }
+  .title-newgame__sizes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .title-size { padding: 5px 2px; }
+  .title-size__detail { display: none; }
+  .title-newgame__head { display: none; }
+  .title-newgame { gap: 6px; }
+  .title-newgame__seed { padding: 5px 10px; }
+  .title-load__item { padding: 5px 10px; }
+  .title-load__paste { min-height: 36px; height: 36px; }
+  .title-load__paste-row .title-newgame__back { min-height: 36px; padding-block: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title-screen, .title-screen.is-leaving, .title-screen__bg { animation: none; }
+  .title-menu__item { transition: none; }
+}

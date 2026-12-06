@@ -12,7 +12,7 @@
 import { WallSystem } from './walls.js';
 import { CellType, footprintCells } from '../world/buildGrid.js';
 import { Space3D } from '../world/space3d.js';
-import { buildingCells, groundCells, setGroundLevelFunction, terminalTrack } from './shapes.js';
+import { buildingCells, groundCells, setGroundLevelFunction, terminalTrack, terminalRoad } from './shapes.js';
 export { terminalTrack };
 import { ConveyorSystem } from './conveyor.js';
 import { PowerSystem, vertexKey, connectorPoint, isWireAnchorDef, isPowerDef, wireLength, legacyWireLinks } from './power.js';
@@ -32,7 +32,7 @@ function tileCells(def, x, z) {
 
 const TRANSPORT_KINDS = new Set(['belt', 'splitter', 'merger', 'pipe', 'pump', 'pipe_junction', 'pole', 'gate', 'rail', 'truck_route']);
 /** コンテナ置き場を持つ設備（置き場のコンテナにベルトで詰める・出す） */
-const SLOT_KINDS = new Set(['cargo_platform', 'truck_terminal']);
+const SLOT_KINDS = new Set(['cargo_platform']); // トラックターミナルは 2026-12-05 からコンテナ置き場ではなく荷物置き場（cargoStore）
 /** コンテナ置き場を持つ設備（貨物ターミナルは kind station だが containerSlots を持つ） */
 const hasSlots = (def) => SLOT_KINDS.has(def.kind) || Boolean(def.containerSlots);
 
@@ -230,6 +230,17 @@ export class Factory {
    * 点 (x, z) で、高さ ref 以下にある一番高い床（地形・土台・設備の上面）。
    * 宙に浮いた土台の下を歩けるよう、人や車は自分の高さから見た床に立つ（groundLevel は列の一番上）
    */
+  /**
+   * 設備が3Dで占めるセル。道が一体になったターミナル（2026-12-05）の道の2列は除く
+   * （除かないとトラックがターミナルの屋根の高さに乗って浮いていた）
+   */
+  solidCells(def, building) {
+    const cells = buildingCells(def, building);
+    if (!building.roadBlocks?.length) return cells;
+    const inLane = (x, z) => building.roadBlocks.some((b) => x >= b.x && x < b.x + 2 && z >= b.z && z < b.z + 2);
+    return cells.filter((cell) => !inLane(cell.x, cell.z));
+  }
+
   floorBelow(x, z, ref) {
     const cx = Math.floor(x);
     const cz = Math.floor(z);
@@ -855,7 +866,7 @@ export class Factory {
     if (def.kind === 'cloud_io') building.cloudItem = restore?.cloudItem ?? null;
     if (def.kind === 'station') {
       const count = [...this.buildings.values()].filter((entry) => entry.typeId === typeId).length + 1;
-      const label = { passenger_station: '旅客駅', passenger_terminal: '旅客ターミナル', freight_terminal: '貨物ターミナル', passenger_station_w: '旅客駅', freight_station: '貨物駅', container_terminal: 'コンテナターミナル' }[typeId] ?? '駅';
+      const label = { passenger_station: '旅客駅', passenger_terminal: '旅客ターミナル', freight_terminal: '貨物ターミナル', passenger_station_w: '旅客駅', freight_station: '貨物駅', container_terminal: 'コンテナターミナル', container_terminal_road: 'コンテナターミナル' }[typeId] ?? '駅';
       if (def.gauge === 2) building.stationMode = restore?.stationMode ?? 'unload';
       if (def.gauge === 2) building.fuelFluid = restore?.fuelFluid ?? null;
       if (typeId === 'freight_station') building.cargoIn = restore?.cargoIn ?? {};
@@ -876,9 +887,24 @@ export class Factory {
     if (def.kind === 'fluid_tank') building.fluidStore = restore?.fluidStore ?? { item: null, amount: 0 };
     if (hasSlots(def)) {
       building.slots = restore?.slots ?? Array.from({ length: def.containerSlots ?? 2 }, () => null);
-      building.platformMode = restore?.platformMode ?? 'unload';
+      // コンテナターミナルは新しく置くと「載せ替え」（列車⇔トラック、2026-12-05）
+      building.platformMode = restore?.platformMode ?? (def.id === 'container_terminal_road' && !restore ? 'relay' : 'unload');
     }
     if (def.kind === 'truck_terminal') {
+      // 荷物置き場（倉庫と同じ枠の数え方）。止まったトラックの荷台と品物を出し入れする（2026-12-05）
+      building.cargoStore = { ...(restore?.cargoStore ?? {}) };
+      building.platformMode = restore?.platformMode === 'load' ? 'load' : 'unload';
+      // 古いセーブ: コンテナ置き場のコンテナの中身を荷物置き場へ移す（入りきらない分はコンテナのまま持ち運びへ）
+      for (const slot of restore?.slots ?? []) {
+        if (!slot?.storage) continue;
+        const box = new StorageBox(building.cargoStore, def.stacks ?? 48, (item) => this.data.stackSize(item));
+        const left = {};
+        for (const [item, amount] of Object.entries(slot.storage)) {
+          const put = box.add(item, amount);
+          if (amount - put > 0) left[item] = amount - put;
+        }
+        if (Object.keys(left).length) this.carriedContainers.push({ storage: left });
+      }
       const count = [...this.buildings.values()].filter((entry) => entry.typeId === typeId).length + 1;
       building.stationName = restore?.stationName ?? `ターミナル ${count}`;
     }
@@ -918,6 +944,13 @@ export class Factory {
     }
 
     const cellType = TRANSPORT_KINDS.has(def.kind) ? CellType.TRANSPORT : CellType.BUILDING;
+    // 道が一体になったターミナル（2026-12-05）: 道の2列は車が通れるマス（トラック用の道と同じ扱い）
+    const road = terminalRoad(def, building);
+    const roadCells = new Set();
+    if (road) {
+      building.roadBlocks = road.cells;
+      for (const block of road.cells) for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) roadCells.add(`${block.x + dx},${block.z + dz}`);
+    }
     // 2次元の占有（歩行・車・鉱床・道の判定）。浮いた土台の上下で同じ列に2つあるときは先に置いた方のまま（重なりは space で見る）
     building.gridCells = [];
     for (const cell of groundCells(def, building)) {
@@ -929,11 +962,11 @@ export class Factory {
       } else if (current && current.type !== CellType.NODE && this.buildings.has(current.refId)) {
         continue;
       } else {
-        this.grid.set(cell.x, cell.z, cellType, id);
+        this.grid.set(cell.x, cell.z, roadCells.has(`${cell.x},${cell.z}`) ? CellType.TRANSPORT : cellType, id);
       }
       building.gridCells.push({ x: cell.x, z: cell.z });
     }
-    this.space.occupy(buildingCells(def, building), id);
+    this.space.occupy(this.solidCells(def, building), id);
     // 幅2の線路（2026-12-05）は 2×2 の区画ごとに粗い格子（座標 / 2）の railAt2 に登録する
     if (def.kind === 'rail') {
       if (def.gauge === 2) this.railAt2.set(`${Math.floor(x / 2)},${Math.floor(z / 2)}`, id);
@@ -996,9 +1029,9 @@ export class Factory {
     if (def.kind === 'container') {
       this.carriedContainers.push({ storage: { ...(building.storage ?? {}) } });
       building.storage = {};
-    } else if (def.kind === 'storage') {
-      // 倉庫の中身が持ち物に入りきらないときは撤去しない（中身を失わないため）
-      if (!this.inventoryCanHold(building.storage ?? {})) {
+    } else if (def.kind === 'storage' || building.cargoStore) {
+      // 倉庫・トラックターミナルの中身が持ち物に入りきらないときは撤去しない（中身を失わないため）
+      if (!this.inventoryCanHold(building.storage ?? building.cargoStore ?? {})) {
         this.lastRemoveError = '中身が持ち物に入りきりません。先に取り出してください';
         return false;
       }
@@ -1017,6 +1050,7 @@ export class Factory {
     if (building.buffer) giveBack(building.buffer, 1);
     giveBack(building.fuel?.item, building.fuel?.amount ?? 0);
     for (const [item, amount] of Object.entries(building.storage ?? {})) giveBack(item, amount);
+    for (const [item, amount] of Object.entries(building.cargoStore ?? {})) giveBack(item, amount);
     // プラットフォームに置かれていたコンテナは中身ごと持ち運びに回す
     for (const slot of building.slots ?? []) if (slot) this.carriedContainers.push({ storage: { ...slot.storage } });
     // コンテナ本体は持ち運ぶので建設コストは返さない
@@ -1067,7 +1101,7 @@ export class Factory {
       else if (def.placement === 'water_surface') this.grid.set(cell.x, cell.z, CellType.OBSTACLE, 'lake');
       else this.grid.clear(cell.x, cell.z);
     }
-    this.space.release(buildingCells(def, building), building.id);
+    this.space.release(this.solidCells(def, building), building.id);
     if (def.kind === 'pole' && this.poleAt.get(vertexKey(building.x, building.z)) === building.id) this.poleAt.delete(vertexKey(building.x, building.z));
     if (def.kind === 'foundation') {
       this.removeFoundationFromColumns(def, building);
@@ -1121,6 +1155,10 @@ export class Factory {
       }
       if (building.slots && hasSlots(def)) {
         this.tickSlotOutput(building);
+        continue;
+      }
+      if (building.cargoStore) {
+        this.tickCargoStoreOutput(building);
         continue;
       }
       // 搬出口にベルトがつながっていれば、完成品を1Tickに1個ずつ送り出す
@@ -1180,6 +1218,23 @@ export class Factory {
     }
   }
 
+  /** トラックターミナルの荷物置き場（{ item: 個数 } を倉庫と同じ枠の数え方で扱う箱） */
+  cargoBoxOf(building) {
+    const def = this.data.buildings.get(building.typeId);
+    building.cargoStore ??= {};
+    return new StorageBox(building.cargoStore, def.stacks ?? 48, (item) => this.data.stackSize(item));
+  }
+
+  /** トラックターミナルの「降ろす」設定: 荷物置き場の中身を搬出口のベルトへ1Tickに1個まで出す */
+  tickCargoStoreOutput(building) {
+    if (building.platformMode !== 'unload' || !this.conveyor.hasOutputLink(building)) return;
+    const items = Object.keys(building.cargoStore).filter((item) => building.cargoStore[item] > 0);
+    if (!items.length) return;
+    building.outputCursorItem = ((building.outputCursorItem ?? 0) + 1) % items.length;
+    const item = items[building.outputCursorItem];
+    if (this.conveyor.pushFromMachine(building, item)) this.cargoBoxOf(building).remove(item, 1);
+  }
+
   /** 中身のないコンテナを置き場から消す */
   purgeEmptySlots(building) {
     let changed = false;
@@ -1213,6 +1268,8 @@ export class Factory {
       const stacks = Object.entries(stock).reduce((sum, [id, count]) => sum + Math.ceil(count / this.data.stackSize(id)), 0);
       return stacks < (def.cargoStacks ?? 8) || ((stock[item] ?? 0) % this.data.stackSize(item)) > 0;
     }
+    // トラックターミナルの「積む」設定: 荷物置き場に貯めて、止まったトラックへ積む
+    if (building.cargoStore) return building.platformMode === 'load' && this.cargoBoxOf(building).spaceFor(item) > 0;
     // 「積む」設定の置き場: 置き場のコンテナに詰める
     if (hasSlots(def)) return building.platformMode === 'load' && Boolean(this.slotTargetFor(building, item));
     if (isStorageDef(def)) return storageCanAccept(this, building, def, item);
@@ -1245,6 +1302,10 @@ export class Factory {
     if (def.id === 'freight_station') {
       building.cargoIn ??= {};
       building.cargoIn[item] = (building.cargoIn[item] ?? 0) + 1;
+      return;
+    }
+    if (building.cargoStore) {
+      this.cargoBoxOf(building).add(item, 1);
       return;
     }
     if (hasSlots(def)) {
@@ -1540,6 +1601,7 @@ export class Factory {
         delay: building.delay,
         held: building.held,
         slots: building.slots,
+        cargoStore: building.cargoStore,
         platformMode: building.platformMode,
         stationMode: building.stationMode,
         fuelFluid: building.fuelFluid,

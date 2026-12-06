@@ -18,7 +18,7 @@ import { SoundHooks } from './systems/soundHooks.js';
 import { ObjectScanner, Detonator, Chainsaw } from './systems/equipmentTools.js';
 import { PerfMonitor } from './core/perfMonitor.js';
 import { BuildGrid, footprintCenter, rotatedSize } from './world/buildGrid.js';
-import { dockArrowsAround, trackTerminalArrows } from './render/vehicleDockArrows.js';
+import { dockArrowsAround, trackTerminalArrows, roadTerminalArrows } from './render/vehicleDockArrows.js';
 import { generateWorld } from './world/worldGenerator.js';
 import { generateChunkedWorld } from './world/chunkWorld.js';
 import { WorldRenderer } from './render/worldRenderer.js';
@@ -55,6 +55,7 @@ import { Hud } from './ui/hud.js';
 import { Panels } from './ui/panels.js';
 import { MiningDialog } from './ui/miningDialog.js';
 import { TouchControls } from './ui/touchControls.js';
+import { TitleScreen, shouldSkipTitle } from './ui/titleScreen.js';
 import { readPendingWorld, clearPendingWorld, browserSaveWorld, makeWorldConfig, reloadIntoWorld, seedFromText } from './systems/worldSession.js';
 import { migrateLegacyPipes } from './systems/pipeLinks.js';
 import { migrateFluidFuels } from './systems/fuelMigration.js';
@@ -77,11 +78,14 @@ function sizeNameOf(worldBase, side) {
 const WEAPON_TYPES = new Set(['melee', 'thrust', 'single', 'shotgun', 'auto']);
 
 class Game {
-  constructor(data, canvas, uiRoot) {
+  /**
+   * @param {object} [options] タイトル画面から始めたとき（2026-12-05）: pending = 始めるワールド（{settings, saveText}）、audio = タイトルで作った効果音
+   */
+  constructor(data, canvas, uiRoot, options = {}) {
     this.data = data;
     this.canvas = canvas;
-    // 起動するワールド: 切り替え待ち（新規・別シードの読み込み）> ブラウザ内セーブ > 初期設定
-    this.pendingWorld = readPendingWorld();
+    // 起動するワールド: タイトルで選んだもの > 切り替え待ち（新規・別シードの読み込み）> ブラウザ内セーブ > 初期設定
+    this.pendingWorld = options.pending ?? readPendingWorld();
     clearPendingWorld();
     // 初めて遊ぶとき（セーブも切り替え待ちもない）はシードをランダムに決める（2026-11-30 ユーザー指定「地形生成はランダムでSeed必須」）。
     // URL の ?seed= で決まったシードのワールドも開ける（同じシードなら同じ地形）
@@ -92,7 +96,7 @@ class Game {
     this.worldConfig = makeWorldConfig(data.config.world, settings);
     this.events = new EventBus();
     /** 効果音（素材: 効果音ラボ）。音量・ミュートはセーブ画面から */
-    this.audio = new AudioSystem('sounds/');
+    this.audio = options.audio ?? new AudioSystem('sounds/');
 
     this.setupEngine();
 
@@ -533,7 +537,8 @@ class Game {
         }
       }
     }
-    this.factory.carriedContainers = (saved.factory.carriedContainers ?? []).map((entry) => ({ storage: { ...(entry.storage ?? {}) } }));
+    // 設備の読み込み中に移した分（古いトラックターミナルのコンテナであふれた品物など）は残す
+    this.factory.carriedContainers = [...(saved.factory.carriedContainers ?? []).map((entry) => ({ storage: { ...(entry.storage ?? {}) } })), ...this.factory.carriedContainers];
     this.lines.loadFrom(saved.lines);
     this.vehicles.loadFrom(saved.vehicles);
     this.rail.loadFrom(saved.trains);
@@ -2163,7 +2168,8 @@ class Game {
         running: building?.running ?? false,
         generating: building?.generating ?? 0,
         chargeRatio: def?.capacityMWh ? (building.charge ?? 0) / (def.capacityMWh * 3600) : 0,
-        fillRatio: building?.storage ? storageOf(this.factory, building).usedStacks() / (def.stacks ?? 1) : 0,
+        // トラックターミナルの荷物置き場も fillRatio で渡す（まとめ描きの判定が fillRatio で動く部品を見分けるため）
+        fillRatio: building?.storage ? storageOf(this.factory, building).usedStacks() / (def.stacks ?? 1) : building?.cargoStore ? this.factory.cargoBoxOf(building).usedStacks() / (def.stacks ?? 48) : 0,
         gateRole: building?.gateRole,
         open: building?.open ?? false,
         signal: building?.signal ?? 0,
@@ -2184,7 +2190,7 @@ class Game {
       this.stopMarkTimer = 0.5;
       const tiles = [];
       for (const building of this.factory.buildings.values()) {
-        if (building.typeId !== 'truck_terminal') continue;
+        if (this.data.buildings.get(building.typeId)?.kind !== 'truck_terminal') continue;
         for (const tile of this.vehicles.terminalStops(building)) {
           tiles.push({ x: tile.x, z: tile.z, y: this.factory.groundLevel(tile.x, tile.z) });
         }
@@ -2227,6 +2233,14 @@ class Game {
     for (const building of this.factory.buildings.values()) {
       const def = this.data.buildings.get(building.typeId);
       if (!def || !['truck_terminal', 'station', 'cargo_platform'].includes(def.kind)) continue;
+      // 道が一体になったターミナル（2026-12-05）: 道の両端の外側に、ターミナルへ入る向きの矢印。道がつながっている端は濃く
+      if (def.roadLane) {
+        for (const arrow of roadTerminalArrows(def, building, groundY)) {
+          if (this.vehicles.routeAt(arrow.cell.x, arrow.cell.z)) dock.push(arrow);
+          else if (showHint) hint.push(arrow);
+        }
+        if (!def.track) continue;
+      }
       if (def.track) {
         // 線路一体型のターミナル（2026-12-03）: 線路の両端の外側に、ターミナルへ入る向きの矢印（ベルトの出入口と同じ考え方）。
         // 線路がつながっている端は濃く、まだの端は建築中だけ薄く。貨物ターミナルは東側にコンテナトラックの停車位置の矢印
@@ -2252,7 +2266,33 @@ class Game {
 }
 
 /* ---------------- 起動 ---------------- */
-async function boot() {
+/**
+ * タイトル画面（2026-12-05 ユーザー「とりあえずタイトルだけ出して、ゲーム開始時にロード入る感じで」）。
+ * ページを開いたらタイトルだけを出し、ニューゲーム・ロードで始めたときに読み込み画面を出してワールドを作る。
+ * ゲーム内で新規作成・別ワールドの読み込みをして開き直したとき・?seed=・?title=0 はタイトルを出さずにすぐ読み込む。
+ */
+function launch() {
+  if (shouldSkipTitle(readPendingWorld())) {
+    boot();
+    return;
+  }
+  const loading = document.getElementById('loading');
+  if (loading) loading.hidden = true;
+  const title = new TitleScreen(document.body, {
+    onStart: (start) => {
+      if (loading) loading.hidden = false;
+      title.close();
+      boot(start, title.audio);
+    },
+  });
+}
+
+/**
+ * ゲームを読み込んで始める。
+ * @param {null|{kind:'new', settings:object}|{kind:'continue'}|{kind:'load', saveText:string}} start タイトルで選んだ始め方
+ * @param {AudioSystem} [audio] タイトルで作った効果音（作り直さずに使う）
+ */
+async function boot(start = null, audio = null) {
   const loading = document.getElementById('loading');
   // 読み込みバー: 段階ごとに全体のどこからどこまでかを決めて進める
   const fill = loading?.querySelector('[data-fill]');
@@ -2279,7 +2319,14 @@ async function boot() {
     await generateItemIcons(data);
     setProgress(0.2, 'ワールドを生成しています…');
     await paint();
-    const game = new Game(data, document.getElementById('game-canvas'), document.getElementById('ui-root'));
+    // タイトルで選んだ始め方 → 始めるワールド。ロードはセーブのワールド（大きさ・シード・地形の版）で作ってから読み込む
+    let pending = null;
+    if (start?.kind === 'new') pending = { settings: start.settings };
+    else if (start?.kind === 'load') {
+      const world = JSON.parse(start.saveText)?.world ?? {};
+      pending = { settings: { size: world.size ?? sizeNameOf(data.config.world, world.sizeX), seed: world.seed, generator: world.generator ?? 1 }, saveText: start.saveText };
+    }
+    const game = new Game(data, document.getElementById('game-canvas'), document.getElementById('ui-root'), { pending, audio });
     window.game = game; // デバッグ用（ブラウザのコンソールから参照できる）
     const seedText = `シード ${game.worldConfig.seed}`;
     setProgress(0.35, `地形をつくっています…（${seedText}）`);
@@ -2300,4 +2347,4 @@ async function boot() {
   }
 }
 
-boot();
+launch();
