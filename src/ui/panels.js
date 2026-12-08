@@ -193,6 +193,12 @@ export class Panels {
     if (kind !== 'inventory' && kind !== 'machine' && kind !== 'vehicle' && kind !== 'train' && !hubStorage) transfer.pick = null;
     transfer.finish();
     this.panel.replaceChildren(...children);
+    // どの画面にも右上に✕を置く（見出しを自前で作る画面も含めて）
+    if (!this.panel.querySelector('.panel__close')) {
+      const header = this.panel.querySelector(':scope > .panel__header');
+      if (header) header.append(this.closeButton());
+      else this.panel.prepend(this.closeButton('panel__close--float'));
+    }
     // 分割の帯は持ち物の枠のすぐ下に出す（上の枠の位置が動かないように）
     const grids = this.panel.querySelectorAll('.slot-grid--inventory');
     if (grids.length) grids[grids.length - 1].after(transfer.splitBar());
@@ -212,8 +218,13 @@ export class Panels {
   header(title, subtitle) {
     return el('header', { class: 'panel__header' }, [
       el('div', {}, [el('h2', { class: 'panel__title', text: title }), subtitle ? el('p', { class: 'panel__subtitle', text: subtitle }) : null]),
-      el('button', { class: 'btn btn--icon', type: 'button', 'aria-label': '閉じる', title: '閉じる（Esc）', onclick: () => this.close() }, [icon('x'), padHint('B', null, 'btn__padbadge')]),
+      this.closeButton(),
     ]);
+  }
+
+  /** 右上の✕（2026-12-09 ユーザー「閉じれるUIの右上に❌を実装するのを基礎ルール」） */
+  closeButton(extraClass = '') {
+    return el('button', { class: `btn btn--icon panel__close ${extraClass}`.trim(), type: 'button', 'aria-label': '閉じる', title: '閉じる（Esc）', onclick: () => this.close() }, [icon('x'), padHint('B', null, 'btn__padbadge')]);
   }
 
   /* ---------------- 持ち物 ---------------- */

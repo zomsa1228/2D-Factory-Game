@@ -499,3 +499,20 @@ body.is-aiming::after {
 
 
 .hud-clock--mobile[hidden] { display: none !important; }
+
+/* 右上の✕（全画面の決まり、2026-12-09） */
+.panel__header > .panel__close { margin-left: auto; flex-shrink: 0; }
+.panel { position: relative; }
+.panel__close--float { position: absolute; top: 8px; right: 8px; z-index: 2; }
+
+/* 自前の画面（タイトルの下位画面・確認ダイアログ・採掘）の✕ */
+.title-newgame, .guard-dialog, .mining { position: relative; }
+.ui-close-x {
+  position: absolute; top: 6px; right: 6px; z-index: 3;
+  width: 34px; height: 34px; display: grid; place-items: center;
+  background: rgba(20, 26, 32, 0.9); color: var(--ink, #e3e6e8);
+  border: 1px solid var(--plate-edge, #3a4048); border-radius: var(--radius, 4px);
+  font-size: 18px; line-height: 1; cursor: pointer;
+}
+.ui-close-x:hover { border-color: var(--amber, #f2a33a); color: var(--amber, #f2a33a); }
+.title-newgame .ui-close-x { top: 18px; right: 18px; }

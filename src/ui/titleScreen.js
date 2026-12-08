@@ -146,7 +146,9 @@ export class TitleScreen {
   showSub(view, children, focusTarget) {
     this.view = view;
     this.root.classList.add('is-newgame');
-    this.sub.replaceChildren(...children);
+    // 右上の✕（全画面の決まり、2026-12-09）
+    const closeX = el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じる', title: '閉じる（Esc）', onclick: () => { this.click(); this.back(); } }, ['✕']);
+    this.sub.replaceChildren(closeX, ...children);
     this.sub.dataset.view = view;
     this.menu.hidden = true;
     this.sub.hidden = false;

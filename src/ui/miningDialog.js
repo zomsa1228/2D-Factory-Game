@@ -42,6 +42,7 @@ export class MiningDialog {
     ]);
 
     this.dialog = el('section', { class: 'mining', role: 'dialog', 'aria-label': '採掘' }, [
+      el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じる', title: '中断して閉じる（Esc）', dataset: { noBeat: '' }, onclick: () => game.stopMining() }, ['✕']),
       this.title,
       el('div', { class: 'mining__rhythm' }, [this.target, this.ring, this.judge]),
       this.bonusLabel = el('p', { class: 'mining__bonus' }),

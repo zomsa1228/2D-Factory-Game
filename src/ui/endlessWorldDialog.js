@@ -45,6 +45,7 @@ export function showEndlessWorldDialog(game, root, onConfirm) {
   agree.addEventListener('change', () => { create.disabled = !agree.checked; });
 
   const dialog = el('div', { class: 'guard-dialog endless-dialog' }, [
+    el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じる', title: '閉じる', onclick: () => close() }, [icon('x', { size: 18 })]),
     el('div', { class: 'guard-dialog__eyebrow endless-dialog__eyebrow' }, [icon('triangle-alert', { size: 14 }), el('span', { text: 'WARNING · ENDLESS WORLD' })]),
     el('h2', { class: 'guard-dialog__title', id: 'endless-title', text: '無限ワールドは重く、不安定になることがあります' }),
     el('p', { class: 'guard-dialog__text', id: 'endless-lead', text: '端の無いワールドです。歩いた先の地形をその場で作り続け、離れた所は捨てて、戻ってきたら同じ形に作り直します。次のことを確かめてから作ってください。' }),
