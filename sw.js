@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '27c15a11598e';
+const VERSION = '9a5cc0f60de9';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -12,6 +12,7 @@ const PRECACHE = [
   "assets/heroGlbData.js",
   "data/buildings/buildings.json",
   "data/hub/deliveries.json",
+  "data/hub/shop.json",
   "data/items/items.json",
   "data/phases/phases.json",
   "data/recipes/recipes.json",
@@ -24,6 +25,7 @@ const PRECACHE = [
   "data/test-saves/save-persist-test.json",
   "data/test-saves/truck-container-logistics-test.json",
   "data/test-saves/v070-all-test.json",
+  "data/test-saves/v100-stage1-test.json",
   "data/world/biomes.json",
   "icons/apple-touch-icon.png",
   "icons/favicon-16.png",
@@ -235,6 +237,7 @@ const PRECACHE = [
   "src/systems/rail.js",
   "src/systems/saveSystem.js",
   "src/systems/shapes.js",
+  "src/systems/sink.js",
   "src/systems/sonar.js",
   "src/systems/soundHooks.js",
   "src/systems/spaceElevator.js",
@@ -271,6 +274,7 @@ const PRECACHE = [
   "styles/game.css",
   "styles/mobile-hud.css",
   "styles/title.css",
+  "styles/v100.css",
   "vendor/babylonjs/babylon.js",
   "vendor/babylonjs/babylonjs.loaders.min.js",
   "vendor/fonts/fonts.css",
