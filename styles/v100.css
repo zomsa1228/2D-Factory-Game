@@ -340,7 +340,8 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 }
 
 /* ---------- マップ（1.0.0） ---------- */
-.panel[data-kind='map'] { width: min(760px, calc(100vw - 24px)); }
+.panel[data-kind='map'] { width: min(760px, 100%); }
+.panel__title { white-space: nowrap; flex-shrink: 0; }
 .map-view { display: grid; gap: 8px; }
 .map-view__frame {
   position: relative;
