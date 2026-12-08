@@ -466,7 +466,8 @@
         "magazine": 20,
         "clipSize": 5,
         "clipSeconds": 0.8,
-        "reloadSeconds": 0.85
+        "reloadSeconds": 0.85,
+        "costLimit": 10
       },
       "note": "ボルトアクションの単発ライフル。1発ずつボルトを操作する。弾倉20発、リロードは5発のクリップで込める"
     },
@@ -484,7 +485,8 @@
         "magazine": 20,
         "reloadSeconds": 1.8,
         "spreadDegrees": 4,
-        "ammo": "bullet"
+        "ammo": "bullet",
+        "costLimit": 12
       }
     },
     {
@@ -752,7 +754,8 @@
         "reloadPerShellSeconds": 0.5,
         "pumpSeconds": 0.4,
         "spreadDegrees": 12,
-        "ammo": "shell"
+        "ammo": "shell",
+        "costLimit": 8
       }
     },
     {
@@ -865,9 +868,7 @@
         "minRange": 8,
         "chargeSeconds": 1.2,
         "cooldownSeconds": 0.6,
-        "ammo": "arrow",
-        "magazine": 1,
-        "reloadSeconds": 0.6
+        "ammo": "arrow"
       },
       "note": "押している（引き絞る）時間が長いほど遠くへ飛ぶ。操作はボルトアクションライフルと同じ"
     },

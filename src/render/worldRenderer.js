@@ -122,6 +122,7 @@ export class WorldRenderer {
 
     // 空からの青みのある環境光と、地面からの暖かい照り返し
     const hemi = new HemisphericLight('sky_light', new Vector3(0, 1, 0), scene);
+    this.hemi = hemi;
     hemi.intensity = 0.7;
     hemi.diffuse = Color3.FromHexString('#d8e4ee');
     hemi.groundColor = Color3.FromHexString('#7d6a55');
@@ -307,6 +308,50 @@ export class WorldRenderer {
       fastSlopeAt: world ? (x, z) => (inner(x, z) ? world.slopeDirAt(x, z) : -1) : null,
       patch: (x, z) => patchNoise(x * 0.09, z * 0.09),
     };
+  }
+
+  /**
+   * 昼夜の光（1.0.0 仕様 13.5）。elevation = 太陽の高さ（-1〜1）、fraction = 1日の位置（0〜1）。
+   * 夜は月明かりの青い光にして、真っ暗にはしない（nightLight が明るさの下限）。
+   * 0.5 分ぶん以上変わったときだけ書き換える（毎フレームは計算しない）。
+   */
+  applyDaylight(elevation, fraction, nightLight = 0.32, force = false) {
+    if (!this.hemi || !this.sun) return;
+    if (!force && this.lastDaylight !== undefined && Math.abs(this.lastDaylight - fraction) < 0.5 / 1440) return;
+    this.lastDaylight = fraction;
+    const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const day = smooth(-0.12, 0.22, elevation);
+    const dusk = Math.max(0, 1 - Math.abs(elevation) / 0.28) * 0.85;
+    const hex = (h) => Color3.FromHexString(h);
+    const mix = (a, b, t) => Color3.Lerp(a, b, t);
+    const C = this.daylightColors ??= {
+      skyDay: hex('#b4c6cf'), skyDusk: hex('#d9a288'), skyNight: hex('#1b2436'),
+      hemiDay: hex('#d8e4ee'), hemiNight: hex('#7487b3'),
+      groundDay: hex('#7d6a55'), groundNight: hex('#2a2c38'),
+      sunDay: hex('#fff6e8'), sunDusk: hex('#ffb07a'), moon: hex('#a9bde6'),
+      ambDay: new Color3(0.25, 0.27, 0.3), ambNight: new Color3(0.12, 0.14, 0.2),
+    };
+    const light = nightLight + (1 - nightLight) * day;
+    let sky = mix(C.skyNight, C.skyDay, day);
+    sky = mix(sky, C.skyDusk, dusk * 0.7);
+    this.scene.clearColor = new Color4(sky.r, sky.g, sky.b, 1);
+    if (this.scene.fogMode) this.scene.fogColor = sky.clone();
+    this.hemi.intensity = 0.7 * (0.55 + 0.45 * light);
+    this.hemi.diffuse = mix(C.hemiNight, C.hemiDay, day);
+    this.hemi.groundColor = mix(C.groundNight, C.groundDay, day);
+    this.scene.ambientColor = Color3.Lerp(C.ambNight, C.ambDay, day);
+    // 昼は太陽、夜は月（同じ光を使い回す）。影の向きは空を東から西へゆっくり回る
+    const sunUp = elevation > -0.05;
+    this.sun.intensity = sunUp ? 1.1 * Math.max(0.15, day) : 0.32;
+    this.sun.diffuse = sunUp ? mix(C.sunDay, C.sunDusk, dusk) : C.moon.clone();
+    const arc = ((sunUp ? fraction : (fraction + 0.5) % 1) - 0.5) * Math.PI * 0.9;
+    const bx = 0.45;
+    const bz = 0.7;
+    this.sun.direction.set(bx * Math.cos(arc) - bz * Math.sin(arc), -1, bx * Math.sin(arc) + bz * Math.cos(arc));
+    this.shadowGenerator?.setDarkness(sunUp ? 0.35 + (1 - day) * 0.3 : 0.7);
+    // 主人公のトゥーン材質は独自の光なので、明るさだけ合わせる
+    const toon = this.scene.getMaterialByName?.('hero_toon');
+    if (toon?.setFloat) toon.setFloat('uExposure', 1.04 * (0.5 + 0.5 * light));
   }
 
   /** 遠景を霧で溶かす（遠さが分かり、地形の切れ目も見えない） */
@@ -797,6 +842,37 @@ export class WorldRenderer {
     if (!marker || !marker.isEnabled()) return;
     this.buildMarkerPhase = (this.buildMarkerPhase ?? 0) + deltaSeconds * 2.4;
     marker.position.y = this.buildMarkerBase + 0.9 + Math.sin(this.buildMarkerPhase) * 0.12;
+  }
+
+  /** パラシュートの傘（仕様 4-5）。プレイヤーの頭上に出す */
+  setParachute(open) {
+    const root = this.playerModel?.root;
+    if (!root) return;
+    if (!this.parachuteMesh) {
+      const canopy = BABYLON.MeshBuilder.CreateSphere('parachute_canopy', { diameter: 3.2, segments: 10, slice: 0.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, this.scene);
+      canopy.scaling.y = 0.45;
+      const material = new BABYLON.StandardMaterial('parachute_mat', this.scene);
+      material.diffuseColor = BABYLON.Color3.FromHexString('#d86a3a');
+      material.emissiveColor = BABYLON.Color3.FromHexString('#3a1a0c');
+      material.specularColor = BABYLON.Color3.Black();
+      canopy.material = material;
+      canopy.isPickable = false;
+      const lines = [];
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * Math.PI * 2;
+        lines.push([new BABYLON.Vector3(Math.cos(a) * 1.55, 0, Math.sin(a) * 1.55), new BABYLON.Vector3(0, -1.6, 0)]);
+      }
+      const cords = BABYLON.MeshBuilder.CreateLineSystem('parachute_cords', { lines }, this.scene);
+      cords.color = BABYLON.Color3.FromHexString('#2a2a2a');
+      cords.isPickable = false;
+      const holder = new BABYLON.TransformNode('parachute_root', this.scene);
+      canopy.parent = holder;
+      cords.parent = holder;
+      this.parachuteMesh = holder;
+    }
+    this.parachuteMesh.parent = root;
+    this.parachuteMesh.position.set(0, 3.3, 0);
+    this.parachuteMesh.setEnabled(Boolean(open));
   }
 
   /* ---------------- プレイヤー ---------------- */

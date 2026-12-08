@@ -143,11 +143,20 @@ export class TouchControls {
       this.flash(this.reloadButton);
     });
     this.reloadButton.style.display = 'none';
+    // 構える（サイトを付けた銃を持っている間だけ。1.0.0）
+    this.aimButton = fpsButton('aim', 'eye', '構える', 'fps-btn--aim');
+    this.aimButton.addEventListener('pointerdown', (event) => {
+      if (this.editing) return;
+      event.preventDefault();
+      game.toggleAim();
+      this.flash(this.aimButton);
+    });
+    this.aimButton.style.display = 'none';
     // ソナー（2026-12-03 ユーザー指示: アイテムではなくいつでも使える。PC の V にあたる）
     this.sonarButton = press(fpsButton('sonar', 'radar', 'ソナー', 'fps-btn--sonar'), 'sonar');
     // マップ（1.0.0 仕様 6.6: スマホは調べる対象の十字キーの上）
     this.mapButton = press(fpsButton('map', 'map', 'マップ', 'fps-btn--map'), 'map');
-    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.attackButton, this.interactButton, this.targetButton, this.reloadButton, this.sonarButton, this.mapButton]);
+    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.attackButton, this.interactButton, this.targetButton, this.reloadButton, this.aimButton, this.sonarButton, this.mapButton]);
 
     /* ---------- 運転用の操作（押している間だけ効く）。値は main.js の運転処理が drive から読む ---------- */
     this.drive = { accel: false, brake: false, left: false, right: false };
@@ -212,6 +221,14 @@ export class TouchControls {
     if (!this.reloadButton) return;
     const want = visible || this.editing ? '' : 'none';
     if (this.reloadButton.style.display !== want) this.reloadButton.style.display = want;
+  }
+
+  /** 構えるボタン（サイト付きの銃を持っている間だけ）。構えている間は点灯 */
+  setAimVisible(visible, active) {
+    if (!this.aimButton) return;
+    const want = visible || this.editing ? '' : 'none';
+    if (this.aimButton.style.display !== want) this.aimButton.style.display = want;
+    this.aimButton.classList.toggle('is-active', Boolean(active));
   }
 
   /** 選んでいる道具・対象に合わせて、調べる・攻撃/使うのボタンの文字とアイコンを変える。使えないボタンは薄くする */

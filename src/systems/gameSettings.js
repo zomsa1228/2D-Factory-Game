@@ -24,6 +24,7 @@ export const KEY_ACTIONS = [
   { id: 'vehicle', label: '乗り降り', group: '行動' },
   { id: 'sonar', label: 'ソナー（探す資源を選んで調査）', group: '行動' },
   { id: 'reload', label: 'リロード（銃）', group: '行動' },
+  { id: 'aim', label: '構える（サイトを付けた銃）', group: '行動' },
   { id: 'inventory', label: '持ち物', group: '行動' },
   { id: 'targetLeft', label: '調べる対象（↓）を左の隣へ（マウスは合わせる・クリックでも選べる）', group: '行動' },
   { id: 'targetRight', label: '調べる対象（↓）を右の隣へ', group: '行動' },
@@ -53,6 +54,7 @@ export const DEFAULT_KEYS = {
   // V は建築中の「上下の方式」と同じだが、場面が違うので両方に効く
   sonar: ['KeyV'],
   reload: ['KeyR'],
+  aim: ['KeyB'],
   // 調べる対象の左右切り替え（2026-12-05 ユーザー: パッドと同じ左右を全端末に）。X は建築中の撤去と同じだが場面が違う
   targetLeft: ['KeyZ'],
   targetRight: ['KeyX'],

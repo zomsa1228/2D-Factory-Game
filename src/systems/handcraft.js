@@ -13,6 +13,8 @@
  */
 /** 装備を作る設備の種類。Hub の作業台ではこの設備のレシピを出さない */
 export const EQUIPMENT_STATION = 'equipment_workshop';
+/** 銃作業台（アタッチメントを作る。1.0.0） */
+export const GUN_STATION = 'gun_workbench';
 
 export class Handcraft {
   /**
@@ -41,7 +43,7 @@ export class Handcraft {
 
   recipes() {
     return [...this.data.recipes.values()].filter((recipe) => recipe.handcraftHammers > 0
-      && (this.station ? recipe.building === this.station : recipe.building !== EQUIPMENT_STATION));
+      && (this.station ? recipe.building === this.station : recipe.building !== EQUIPMENT_STATION && recipe.building !== GUN_STATION));
   }
 
   /** 手作り1回の秒数 = ハンマー数 × 1ハンマーの秒数（クリエイティブは0.1秒） */

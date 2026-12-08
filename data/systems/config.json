@@ -158,6 +158,7 @@
     "maxHealth": 100,
     "interactRange": 3.0,
     "safeFallHeight": 3,
+    "parachuteFallSpeed": 2.4,
     "fallDamagePerBlock": 5,
     "stepHeight": 0.35,
     "_fallComment": "（2026-12-03ユーザー指示）。ダメージ = ceil(落下ブロック数 - safeFallHeight) × fallDamagePerBlock。HP20基準の1ポイントを体力100に換算して5。1ブロック=1マス"
@@ -604,5 +605,11 @@
       "gpuFrameMsAbove": 80,
       "gpuMemoryMBAbove": 1536
     }
+  },
+  "dayNight": {
+    "_comment": "1.0.0 仕様 13.5（2026-12-08）: 現実70分でゲーム内1日。6:00日の出・18:00日の入り。nightLight は夜の明るさの下限（0〜1）",
+    "realMinutesPerDay": 70,
+    "startHour": 7,
+    "nightLight": 0.32
   }
 }

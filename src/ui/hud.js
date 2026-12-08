@@ -53,6 +53,8 @@ export class Hud {
     this.modeLabel = el('div', { class: 'hud-mode' });
     // 今いる所のバイオームと、そこで多く採れる資源（2026-11-30 ユーザー指定「バイオーム単位で資源が変わる」）
     this.biomeLabel = el('div', { class: 'hud-biome' });
+    // 時計（仕様 13.5）: ゲーム内の時刻と日数
+    this.clockLabel = el('div', { class: 'hud-clock', title: 'ゲーム内の時刻（現実の70分で1日）' });
     this.biomeKey = null;
     const menuButtons = el('div', { class: 'hud-menu' }, [
       padHint('MENU', 'オプション', 'hud-menu__pad'),
@@ -67,7 +69,7 @@ export class Hud {
       // オプション（設定・操作の割り当て・操作説明・Mod）。PC は Esc、コントローラーは ≡ でも開く（2026-12-03 ユーザー指示）
       iconButton('settings', 'オプション', { key: 'Esc', className: 'btn--options', onclick: () => game.panels.toggle('options') }),
     ]);
-    this.topRight = el('div', { class: 'hud-topright' }, [el('div', { class: 'hud-topright__row' }, [this.biomeLabel, this.modeLabel]), menuButtons]);
+    this.topRight = el('div', { class: 'hud-topright' }, [el('div', { class: 'hud-topright__row' }, [this.clockLabel, this.biomeLabel, this.modeLabel]), menuButtons]);
 
     // 負荷モニター
     this.perf = el('div', { class: 'hud-perf' });
@@ -130,6 +132,9 @@ export class Hud {
     ]);
     // 画面上の帯型コンパス（1.0.0。Hub はいつも出る）
     this.compassBar = new CompassBar(game, this.root);
+    // スマホは右上の列を出さないので、時計だけコンパスの横に出す
+    this.mobileClock = el('div', { class: 'hud-clock hud-clock--mobile' });
+    this.root.append(this.mobileClock);
     this.root.append(this.taskCard, this.topRight, this.perf, this.bottomBar, this.buildPalette, this.buildCamera, this.prompt, this.toastArea, this.driveBar);
     this.renderHotbar();
   }
@@ -187,6 +192,8 @@ export class Hud {
       single: touch ? '「射撃」ボタンを押したまま指をずらして狙い、離すと発射' : '押して狙い、離すと発射（カーソルで照準）',
       shotgun: touch ? '「射撃」ボタンを押したまま指をずらして狙い、離すと発射' : '押して狙い、離すと発射（カーソルで照準）',
       auto: touch ? '「連射」ボタンを押し続ける' : '押している間、連射（カーソルで照準）',
+      bow: touch ? '「射撃」ボタンを長く押すほど遠くへ飛ぶ。指をずらして狙い、離して放つ' : '長く押すほど遠くへ飛ぶ。離して放つ（カーソルで照準）',
+      fishing: touch ? '水辺で「使う」で投げ、浮きが沈んだら「使う」' : '水辺でクリックして投げ、浮きが沈んだらクリック',
       food: touch ? '「食べる」ボタンで食べる（餌にする家畜を選んでいればあげる）' : 'クリックで食べる（家畜・畑を押せばそちらに使う）',
       seed: touch ? '畑土台の近くで「蒔く」ボタン' : '畑土台をクリックして蒔く',
       chainsaw: touch ? '「切る」ボタンを押している間、周りの木をまとめて切る' : '押している間、周りの木をまとめて切る（燃料: 固形バイオ燃料）',
@@ -198,6 +205,7 @@ export class Hud {
     const ammo = this.game.ammoText?.(selected) ?? '';
     const labelText = selected && selected.tool !== 'hand_tool' ? `${hotbar.nameOf(selected)}${ammo ? `［${ammo}］` : ''}${hint ? `：${hint}` : ''}` : '';
     this.game.touch?.setReloadVisible?.(Boolean(this.game.canReload?.()));
+    this.game.touch?.setAimVisible?.(Boolean(this.game.hotbar.equipOf(this.game.hotbar.selectedEntry)?.zoom), Boolean(this.game.aiming));
     this.hotbarLabel.hidden = !labelText;
     this.hotbarLabel.textContent = labelText;
     this.holsterButton?.classList.toggle('is-selected', hotbar.selected < 0);
@@ -494,6 +502,22 @@ export class Hud {
     this.lastPaletteSelection = buildMode.selectedTypeId;
   }
 
+  /** 時計: 分が変わったときだけ書き換える */
+  updateClock() {
+    const clock = this.game.dayClock;
+    if (!clock) return;
+    if (this.mobileClock && this.compassBar) this.mobileClock.hidden = this.compassBar.node.hidden;
+    const text = `${clock.isNight ? '☾' : '☀'} ${clock.label()}`;
+    if (text === this.clockText) return;
+    this.clockText = text;
+    for (const label of [this.clockLabel, this.mobileClock]) {
+      if (!label) continue;
+      label.textContent = text;
+      label.classList.toggle('is-night', clock.isNight);
+    }
+    this.clockLabel.title = `${clock.day + 1}日目 ${clock.label()}（現実の70分で1日）`;
+  }
+
   /** 今いるバイオームの名前と資源（多い順に3つ）。バイオームが変わったときだけ書き換える */
   updateBiomeLabel() {
     const game = this.game;
@@ -570,7 +594,7 @@ export class Hud {
     const equip = selected ? game.hotbar.equipOf(selected) : null;
     const type = equip?.type;
     // 攻撃・使う（1つのボタン。選んでいる物で変わる）
-    const attackLabels = { melee: '攻撃', thrust: '攻撃', single: '射撃', shotgun: '射撃', auto: '連射' };
+    const attackLabels = { melee: '攻撃', thrust: '攻撃', single: '射撃', shotgun: '射撃', auto: '連射', bow: '射撃', fishing: '釣る' };
     let attack = { text: '使う', ready: false };
     if (attackLabels[type]) attack = { text: attackLabels[type], ready: true };
     else if (type === 'food') attack = { text: target?.kind === 'farmAction' && target.action === 'feed' && target.item === selected.item && reach(target) ? 'あげる' : '食べる', ready: true };
@@ -631,6 +655,7 @@ export class Hud {
     this.creativeButton.classList.toggle('is-active', game.creative);
     if (this.modeLabel.textContent !== mode) this.modeLabel.textContent = mode;
     this.updateBiomeLabel();
+    this.updateClock();
 
     this.updateTaskStatus();
 

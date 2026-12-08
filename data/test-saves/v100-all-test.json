@@ -1,7 +1,7 @@
 {
   "format": "factory-prototype-world",
   "version": 1,
-  "savedAt": "2026-12-08T22:35:23.618Z",
+  "savedAt": "2026-12-08T22:55:37.294Z",
   "world": {
     "seed": 24680,
     "size": "giant",
@@ -11,7 +11,7 @@
     "cutTrees": [],
     "treeWood": {}
   },
-  "tick": 115,
+  "tick": 59,
   "cameraDirection": 0,
   "cameraYaw": 0,
   "cameraPitch": 34,
@@ -30,7 +30,23 @@
     "cable": 10,
     "iron_ore": 30,
     "coal": 30,
-    "screw": 100
+    "screw": 100,
+    "pistol": 1,
+    "rifle": 1,
+    "shotgun": 1,
+    "bullet": 200,
+    "shell": 40,
+    "bow": 1,
+    "arrow": 64,
+    "fishing_rod": 1,
+    "att_suppressor": 1,
+    "att_muzzle_brake": 1,
+    "att_long_barrel": 1,
+    "att_short_barrel": 1,
+    "att_red_dot": 1,
+    "att_scope": 1,
+    "att_ext_mag": 1,
+    "att_quick_mag": 1
   },
   "inventoryLayout": [
     [
@@ -69,14 +85,74 @@
       "screw",
       36
     ],
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
+    [
+      "pistol",
+      1
+    ],
+    [
+      "rifle",
+      1
+    ],
+    [
+      "shotgun",
+      1
+    ],
+    [
+      "bullet",
+      100
+    ],
+    [
+      "bullet",
+      100
+    ],
+    [
+      "shell",
+      40
+    ],
+    [
+      "bow",
+      1
+    ],
+    [
+      "arrow",
+      64
+    ],
+    [
+      "fishing_rod",
+      1
+    ],
+    [
+      "att_suppressor",
+      1
+    ],
+    [
+      "att_muzzle_brake",
+      1
+    ],
+    [
+      "att_long_barrel",
+      1
+    ],
+    [
+      "att_short_barrel",
+      1
+    ],
+    [
+      "att_red_dot",
+      1
+    ],
+    [
+      "att_scope",
+      1
+    ],
+    [
+      "att_ext_mag",
+      1
+    ],
+    [
+      "att_quick_mag",
+      1
+    ],
     null,
     null,
     null,
@@ -268,13 +344,30 @@
     "selectedId": null,
     "progress": 0
   },
+  "gunCraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "gunsmith": {
+    "loadouts": {}
+  },
   "hotbar": {
     "slots": [
-      null,
-      null,
-      null,
-      null,
-      null,
+      {
+        "item": "pistol"
+      },
+      {
+        "item": "rifle"
+      },
+      {
+        "item": "shotgun"
+      },
+      {
+        "item": "bow"
+      },
+      {
+        "item": "fishing_rod"
+      },
       null,
       null,
       null,
@@ -285,7 +378,9 @@
   },
   "gear": {
     "pickaxe": "pickaxe",
-    "axe": "axe"
+    "axe": "axe",
+    "back": "backpack",
+    "parachute": "parachute"
   },
   "chainsaw": {
     "fuelMJ": 0
@@ -296,173 +391,209 @@
     "issued": 0
   },
   "mapPoints": {
-    "nextId": 3,
+    "nextId": 4,
     "points": [
       {
         "id": 1,
-        "x": 2590,
-        "z": 2594,
+        "x": 2426,
+        "z": 2688,
         "name": "地点1",
-        "mode": "compass",
+        "mode": "beacon",
         "color": "#63e3d1"
       },
       {
         "id": 2,
+        "x": 2590,
+        "z": 2594,
+        "name": "地点2",
+        "mode": "compass",
+        "color": "#f2b233"
+      },
+      {
+        "id": 3,
         "x": 2542,
         "z": 2566,
-        "name": "地点2",
+        "name": "地点3",
         "mode": "beacon",
-        "color": "#f2b233"
+        "color": "#e3622c"
       }
     ]
   },
-  "ammo": {},
+  "dayClock": {
+    "minutes": 1020,
+    "day": 0
+  },
+  "ammo": {
+    "pistol": 0
+  },
   "farm": {
     "crops": [],
     "piles": [],
     "animals": [
       {
         "type": "cow",
-        "x": 2523.61,
-        "z": 2536.03,
-        "y": 1,
+        "x": 2574.38,
+        "z": 2568.29,
+        "y": 0,
         "hp": 40,
-        "heading": 3.11,
+        "heading": 5.78,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "cow",
-        "x": 2523.71,
-        "z": 2538.36,
-        "y": 1,
+        "x": 2574.35,
+        "z": 2566.87,
+        "y": 0,
         "hp": 40,
-        "heading": 6.16,
+        "heading": 2.19,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "cow",
-        "x": 2524.44,
-        "z": 2538.49,
-        "y": 1,
+        "x": 2574.62,
+        "z": 2567.83,
+        "y": 0,
         "hp": 40,
-        "heading": 1.13,
+        "heading": 0.67,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2574.34,
+        "z": 2567.87,
+        "y": 0,
+        "hp": 40,
+        "heading": 3.17,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "sheep",
-        "x": 2555.74,
-        "z": 2522.03,
-        "y": 1,
+        "x": 2556.14,
+        "z": 2583.99,
+        "y": 0,
         "hp": 40,
-        "heading": 6.1,
+        "heading": 0.88,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "sheep",
-        "x": 2556.45,
-        "z": 2522.28,
-        "y": 1,
+        "x": 2557.35,
+        "z": 2585.78,
+        "y": 0,
         "hp": 40,
-        "heading": 5.5,
+        "heading": 0.8,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "sheep",
-        "x": 2556.71,
-        "z": 2522.26,
-        "y": 1,
+        "x": 2555.72,
+        "z": 2585.04,
+        "y": 0,
         "hp": 40,
-        "heading": 3.55,
+        "heading": 0.3,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "sheep",
-        "x": 2555.95,
-        "z": 2520.73,
-        "y": 1,
+        "x": 2556.49,
+        "z": 2584.91,
+        "y": 0,
         "hp": 40,
-        "heading": -3.06,
+        "heading": 4.65,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "pig",
-        "x": 2562.45,
-        "z": 2569.62,
-        "y": 0,
+        "x": 2577.57,
+        "z": 2520.68,
+        "y": 1,
         "hp": 40,
-        "heading": -0.29,
+        "heading": 5.17,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "pig",
-        "x": 2561.99,
-        "z": 2569.05,
-        "y": 0,
+        "x": 2577.94,
+        "z": 2522.04,
+        "y": 1,
         "hp": 40,
-        "heading": -1.11,
+        "heading": -0.59,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "pig",
-        "x": 2563.83,
-        "z": 2566.42,
-        "y": 0,
+        "x": 2576.57,
+        "z": 2520.75,
+        "y": 1,
         "hp": 40,
-        "heading": 2.58,
+        "heading": 3.77,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2577.55,
+        "z": 2521.02,
+        "y": 1,
+        "hp": 40,
+        "heading": 2.38,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "chicken",
-        "x": 2566.08,
-        "z": 2525.84,
-        "y": 1,
+        "x": 2567.93,
+        "z": 2532.22,
+        "y": 0,
         "hp": 16,
-        "heading": -1.48,
+        "heading": 2.16,
         "grow": 0,
         "breed": 0,
-        "egg": 510
+        "egg": 471
       },
       {
         "type": "chicken",
-        "x": 2567.77,
-        "z": 2524.82,
-        "y": 1,
+        "x": 2568.07,
+        "z": 2533.16,
+        "y": 0,
         "hp": 16,
-        "heading": -2.92,
+        "heading": 2.52,
         "grow": 0,
         "breed": 0,
-        "egg": 369
+        "egg": 403
       },
       {
         "type": "chicken",
-        "x": 2567.99,
-        "z": 2525.66,
-        "y": 1,
+        "x": 2569.48,
+        "z": 2533.3,
+        "y": 0,
         "hp": 16,
-        "heading": 2.87,
+        "heading": 2.79,
         "grow": 0,
         "breed": 0,
-        "egg": 484
+        "egg": 575
       }
     ]
   },

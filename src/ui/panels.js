@@ -7,6 +7,7 @@ import { wireLength } from '../systems/power.js';
 import { seedFromText } from '../systems/worldSession.js';
 import { el, itemIcon, formatNumber } from './dom.js';
 import { MapView } from './mapView.js';
+import { ATTACHMENT_SLOTS } from '../systems/gunsmith.js';
 import { HubState } from '../systems/hub.js';
 import { storageOf, isStorageDef, StorageBox } from '../systems/storage.js';
 import { StackTransfer, inventorySlot, boxStacks, boxSlot, bufferSlot } from './stackTransfer.js';
@@ -435,6 +436,7 @@ export class Panels {
       const down = this.game.combat.down.has(building.id);
       return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: down ? '倒れています（まもなく起き上がります）' : `体力 ${building.hp ?? def.hp} / ${def.hp}` })];
     }
+    if (def.kind === 'gunsmith') return this.renderGunsmith(def);
     if (def.kind === 'workshop') {
       return [this.header(def.name, '装備の手作り。製作ボタンを押している間だけ進む（短押しで連続製作・電気不要）。'), this.renderCraftBench(this.game.equipCraft), ...this.renderWorkbench(this.game.equipCraft)];
     }
@@ -1662,6 +1664,117 @@ export class Panels {
       content.push(el('p', { class: 'panel__subtitle', text: `撤去（建築モードの X）すると中身ごと回収して持ち運びます。持ち運び中: ${factory.carriedContainers.length} 個。トラック・列車への積み込みは輸送機関から行います。` }));
     }
     return content;
+  }
+
+  /* ---------------- 銃作業台（1.0.0 仕様 7.6） ---------------- */
+  /**
+   * 中央に銃、周りにアタッチメントの枠を放射状に並べ、右に性能を出す。
+   * タブ: 「カスタマイズ」（付け替え）と「製作」（アタッチメントの手作り）。
+   */
+  renderGunsmith(def) {
+    const { data, gunsmith, inventory } = this.game;
+    this.gunsmithTab ??= 'custom';
+    const tabs = el('div', { class: 'tabs', role: 'tablist' }, [['custom', 'カスタマイズ'], ['craft', '製作']].map(([id, label]) => el('button', {
+      class: `tab${this.gunsmithTab === id ? ' is-active' : ''}`,
+      type: 'button',
+      role: 'tab',
+      'aria-selected': String(this.gunsmithTab === id),
+      onclick: () => { this.gunsmithTab = id; this.render(); },
+    }, label)));
+    const head = this.header(def.name, 'アタッチメントを作り、銃に付け替えます。良い部品ほどコストが高く、銃ごとの上限に収めます。');
+    if (this.gunsmithTab === 'craft') {
+      return [head, tabs, this.renderCraftBench(this.game.gunCraft), ...this.renderWorkbench(this.game.gunCraft)];
+    }
+    const guns = gunsmith.guns();
+    const owned = guns.filter((gun) => this.game.creative || inventory.count(gun.id) > 0);
+    if (!this.gunsmithGun || !guns.some((gun) => gun.id === this.gunsmithGun)) this.gunsmithGun = (owned[0] ?? guns[0])?.id;
+    const gunId = this.gunsmithGun;
+    const gunPicker = el('div', { class: 'gunsmith__guns' }, guns.map((gun) => el('button', {
+      class: `btn gunsmith__gun${gun.id === gunId ? ' is-active' : ''}`,
+      type: 'button',
+      onclick: () => { this.gunsmithGun = gun.id; this.gunsmithSlot = null; this.render(); },
+    }, [itemIcon(data, gun.id, 'sm'), gun.name, owned.includes(gun) ? null : el('small', { text: '（未所持）' })])));
+    if (!gunId) return [head, tabs, el('p', { class: 'panel__empty', text: '銃がありません。装備作業場で作れます。' })];
+
+    const loadout = gunsmith.loadout(gunId);
+    const limit = gunsmith.costLimit(gunId);
+    const used = gunsmith.costUsed(gunId);
+    const slotNode = (slot) => {
+      const id = loadout[slot.id];
+      return el('button', {
+        class: `gunsmith__slot gunsmith__slot--${slot.id}${this.gunsmithSlot === slot.id ? ' is-selected' : ''}${id ? ' is-filled' : ''}`,
+        type: 'button',
+        onclick: () => { this.gunsmithSlot = this.gunsmithSlot === slot.id ? null : slot.id; this.render(); },
+      }, [
+        el('span', { class: 'gunsmith__slot-name', text: slot.name }),
+        id ? itemIcon(data, id, 'md') : icon('plus', { size: 20 }),
+        el('span', { class: 'gunsmith__slot-item', text: id ? `${data.itemName(id)}（${data.items.get(id).attachment.cost}）` : slot.effect }),
+      ]);
+    };
+    const wheel = el('div', { class: 'gunsmith__wheel' }, [
+      el('div', { class: 'gunsmith__gun-view' }, [itemIcon(data, gunId, 'lg'), el('span', { text: data.itemName(gunId) })]),
+      ...ATTACHMENT_SLOTS.map(slotNode),
+    ]);
+
+    // 性能（元 → 今）
+    const base = data.items.get(gunId).equip;
+    const now = gunsmith.apply(gunId, base);
+    const row = (label, a, b, unit = '', better = 'up', digits = 0) => {
+      const fa = formatNumber(a, digits);
+      const fb = formatNumber(b, digits);
+      const diff = Math.abs(b - a) < 1e-6 ? '' : (b > a) === (better === 'up') ? 'is-better' : 'is-worse';
+      return el('div', { class: 'gunsmith__stat' }, [
+        el('span', { class: 'gunsmith__stat-label', text: label }),
+        el('span', { class: `gunsmith__stat-value ${diff}`, text: fa === fb ? `${fb}${unit}` : `${fa} → ${fb}${unit}` }),
+      ]);
+    };
+    const shots = (e) => (e.pellets ? `×${e.pellets}` : '');
+    const stats = el('div', { class: 'gunsmith__stats' }, [
+      el('h3', { class: 'panel__section-title', text: '性能' }),
+      row(`ダメージ${shots(now)}`, base.damage, now.damage),
+      row('連射速度', 60 / base.cooldownSeconds, 60 / now.cooldownSeconds, '発/分'),
+      row('射程', base.range, now.range, 'm', 'up', 1),
+      row('マガジン', base.magazine, now.magazine, '発'),
+      row('リロード', base.reloadSeconds ?? (base.reloadPerShellSeconds ?? 0) * base.magazine, now.reloadSeconds ?? (now.reloadPerShellSeconds ?? 0) * now.magazine, '秒', 'down', 2),
+      row('ばらつき', base.spreadDegrees ?? 0, now.spreadDegrees ?? 0, '°', 'down', 1),
+      row('見つかりやすさ', 100, Math.round((now.noise ?? 1) * 100), '%', 'down'),
+      el('div', { class: 'gunsmith__stat' }, [el('span', { class: 'gunsmith__stat-label', text: '構える' }), el('span', { class: 'gunsmith__stat-value', text: now.zoom ? `できる（×${now.zoom}）` : 'サイトを付けるとできる' })]),
+      el('div', { class: 'gunsmith__cost' }, [
+        el('span', { text: `コスト ${used} / ${limit}` }),
+        el('span', { class: 'gunsmith__cost-bar' }, [el('span', { class: 'gunsmith__cost-fill', style: `width:${Math.min(100, (used / limit) * 100)}%` })]),
+      ]),
+    ]);
+
+    // 選んだ枠の部品一覧
+    let picker = null;
+    if (this.gunsmithSlot) {
+      const slot = ATTACHMENT_SLOTS.find((entry) => entry.id === this.gunsmithSlot);
+      const current = loadout[slot.id];
+      const rows = gunsmith.attachmentsFor(slot.id).map((item) => {
+        const check = gunsmith.check(gunId, item.id);
+        const isOn = current === item.id;
+        const count = this.game.creative ? '∞' : inventory.count(item.id);
+        const effects = Object.entries(item.attachment).filter(([key]) => !['slot', 'cost'].includes(key)).map(([key, value]) => effectText(key, value)).filter(Boolean).join('・');
+        return el('div', { class: `gunsmith__part${isOn ? ' is-on' : ''}` }, [
+          itemIcon(data, item.id, 'sm'),
+          el('div', { class: 'gunsmith__part-text' }, [
+            el('strong', { text: `${item.name}（コスト${item.attachment.cost}）` }),
+            el('small', { text: `${effects}　所持 ${count}` }),
+          ]),
+          isOn
+            ? el('button', { class: 'btn', type: 'button', onclick: () => this.gunsmithAction(gunsmith.uninstall(gunId, slot.id)) }, '外す')
+            : el('button', { class: 'btn btn--primary', type: 'button', disabled: !check.ok, title: check.ok ? '' : check.reason, onclick: () => this.gunsmithAction(gunsmith.install(gunId, item.id)) }, check.ok ? '付ける' : check.reason),
+        ]);
+      });
+      picker = el('div', { class: 'gunsmith__picker' }, [el('h3', { class: 'panel__section-title', text: `${slot.name}（${slot.effect}）` }), ...rows]);
+    }
+    return [head, tabs, gunPicker, el('div', { class: 'gunsmith' }, [wheel, stats]), picker];
+  }
+
+  gunsmithAction(result) {
+    if (!result.ok) this.game.hud.toast(result.reason, 'warn');
+    else this.game.audio?.play('click');
+    this.render();
   }
 
   /* ---------------- 分岐機・合流機 ---------------- */
@@ -3130,5 +3243,21 @@ export class Panels {
       const waiting = this.panel.querySelector('.launch-button--panel .launch-button__text');
       if (waiting && hub.shuttle && !hub.launch) waiting.textContent = `シャトル帰還待ち（${hub.shuttleSecondsLeft}秒）`;
     }
+  }
+}
+
+/** アタッチメントの効果の書き方（銃作業台） */
+function effectText(key, value) {
+  const pct = `${value > 0 ? '+' : ''}${Math.round(value * 100)}%`;
+  switch (key) {
+    case 'noise': return `見つかりやすさ${pct}`;
+    case 'damage': return `ダメージ${pct}`;
+    case 'range': return `射程${pct}`;
+    case 'fireRate': return `連射${pct}`;
+    case 'spread': return `ばらつき${pct}`;
+    case 'magazine': return value ? `弾数${pct}` : '';
+    case 'reload': return `リロード時間${pct}`;
+    case 'zoom': return `構えて×${value}`;
+    default: return '';
   }
 }

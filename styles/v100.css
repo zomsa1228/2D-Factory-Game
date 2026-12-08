@@ -372,3 +372,129 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 .map-view__item { display: flex; gap: 6px; align-items: center; }
 .map-view__swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 .map-view__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- 銃作業台（1.0.0）: 中央に銃、周りに枠を放射状に、右に性能 ---------- */
+.panel[data-kind='machine'] .gunsmith { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.gunsmith__guns { display: flex; gap: 6px; flex-wrap: wrap; }
+.gunsmith__gun { gap: 6px; }
+.gunsmith__gun.is-active { border-color: var(--amber, #f2b233); color: var(--amber, #f2b233); }
+.gunsmith__gun small { color: var(--ink-faint, #8a939b); }
+.gunsmith__wheel {
+  position: relative;
+  aspect-ratio: 1;
+  max-width: 360px;
+  width: 100%;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(99, 227, 209, 0.12) 0 30%, transparent 31%), repeating-radial-gradient(circle, transparent 0 22%, rgba(227, 230, 232, 0.08) 22% 22.6%);
+}
+.gunsmith__gun-view {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-dim, #b9c0c6);
+  text-align: center;
+}
+.gunsmith__gun-view .item-icon--lg { width: 84px; height: 84px; }
+.gunsmith__slot {
+  position: absolute;
+  width: 30%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--ink, #e8ecef);
+  background: var(--well, rgba(12, 16, 20, 0.6));
+  border: 1px dashed rgba(227, 230, 232, 0.4);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 120ms ease-out, border-color 120ms ease-out;
+}
+.gunsmith__slot:active { transform: translate(-50%, -50%) scale(0.96); }
+.gunsmith__slot.is-filled { border-style: solid; border-color: rgba(99, 227, 209, 0.7); }
+.gunsmith__slot.is-selected { border-color: var(--amber, #f2b233); box-shadow: 0 0 0 2px rgba(242, 178, 51, 0.35); }
+.gunsmith__slot-name { font-weight: 700; color: var(--amber, #f2b233); }
+.gunsmith__slot-item { color: var(--ink-dim, #b9c0c6); line-height: 1.2; }
+.gunsmith__slot--sight { left: 30%; top: 15%; }
+.gunsmith__slot--muzzle { left: 86%; top: 50%; }
+.gunsmith__slot--barrel { left: 72%; top: 15%; }
+.gunsmith__slot--magazine { left: 50%; top: 87%; }
+.gunsmith__stats { display: grid; gap: 4px; }
+.gunsmith__stat { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid rgba(227, 230, 232, 0.08); font-size: 13px; }
+.gunsmith__stat-label { color: var(--ink-dim, #b9c0c6); }
+.gunsmith__stat-value { font-variant-numeric: tabular-nums; }
+.gunsmith__stat-value.is-better { color: #7be38f; }
+.gunsmith__stat-value.is-worse { color: #ff8a7a; }
+.gunsmith__cost { display: grid; gap: 4px; margin-top: 6px; font-weight: 700; }
+.gunsmith__cost-bar { height: 8px; background: rgba(227, 230, 232, 0.12); border-radius: 4px; overflow: hidden; }
+.gunsmith__cost-fill { display: block; height: 100%; background: var(--amber, #f2b233); }
+.gunsmith__picker { display: grid; gap: 6px; }
+.gunsmith__part { display: flex; gap: 8px; align-items: center; padding: 6px; background: var(--well, rgba(12, 16, 20, 0.5)); border-radius: 4px; }
+.gunsmith__part.is-on { outline: 1px solid rgba(99, 227, 209, 0.6); }
+.gunsmith__part-text { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.gunsmith__part-text small { color: var(--ink-dim, #b9c0c6); }
+@media (max-width: 700px), (orientation: landscape) and (max-height: 520px) {
+  .panel[data-kind='machine'] .gunsmith { grid-template-columns: 1fr; }
+}
+
+/* ---------- 構えるボタン（スマホ、1.0.0）: リロードの左 ---------- */
+.touch-controls .fps-btn--aim { right: calc(272px + var(--safe-right)); bottom: calc(198px + var(--safe-bottom)); }
+body.is-touch .touch-controls .fps-btn--aim { --d: 48px; }
+.touch-controls .fps-btn--aim.is-active { background: rgba(240, 138, 44, 0.55); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch-controls .fps-btn--aim { right: calc(280px + var(--safe-right)); bottom: calc(170px + var(--safe-bottom)); }
+  body.is-touch .touch-controls .fps-btn--aim { --d: 44px; }
+}
+/* 構えている間: 画面の端を少し暗くして狙っている感じを出す */
+body.is-aiming::after {
+  z-index: 2;
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.45));
+}
+
+/* 時計（仕様 13.5） */
+.hud-clock {
+  background: var(--plate);
+  border: 1px solid var(--plate-edge);
+  border-left: 2px solid #f2c14e;
+  border-radius: var(--radius);
+  padding: 4px 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  font-weight: 700;
+}
+.hud-clock.is-night {
+  border-left-color: #8fa8e0;
+}
+
+.hud-clock--mobile { display: none; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .hud-clock--mobile {
+    display: block; position: absolute; z-index: 3; pointer-events: none;
+    bottom: calc(var(--safe-bottom) + 136px);
+    right: calc(50% - min(150px, 20vw));
+    padding: 2px 6px; font-size: 12px;
+  }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .hud-clock--mobile {
+    display: block; position: absolute; z-index: 3; pointer-events: none;
+    top: calc(var(--safe-top) + 166px); left: calc(14vw);
+    padding: 2px 6px; font-size: 12px;
+  }
+}
+
+
+.hud-clock--mobile[hidden] { display: none !important; }

@@ -259,7 +259,7 @@ export class CameraRig {
     const aspect = this.engine.getRenderWidth() / Math.max(1, this.engine.getRenderHeight());
     let halfHeight = this.zoom / 2;
     if (aspect < 1) halfHeight = (this.zoom * 0.8) / 2 / aspect;
-    return halfHeight / Math.tan(this.camera.fov / 2);
+    return halfHeight / Math.tan((this.baseFov ?? this.camera.fov) / 2);
   }
 
   /**
@@ -350,6 +350,8 @@ export class CameraRig {
 
     // ズーム
     this.zoom += (this.targetZoom - this.zoom) * (1 - Math.exp(-deltaSeconds * 8));
+    // 構え（1.0.0 銃のサイト）: 倍率ぶん寄せて遠くを大きく見る
+    this.ads = (this.ads ?? 1) + ((this.adsTarget ?? 1) - (this.ads ?? 1)) * (1 - Math.exp(-deltaSeconds * 10));
     this.updateTerrainAvoidance(deltaSeconds);
     const aspect = this.engine.getRenderWidth() / Math.max(1, this.engine.getRenderHeight());
     // 横長画面: 縦方向に zoom ブロック分を映す。縦長画面（スマホ）: 横方向に zoom×0.8 ブロック分を映す
@@ -357,7 +359,10 @@ export class CameraRig {
     if (aspect < 1) halfHeight = (this.zoom * 0.8) / 2 / aspect;
     if (this.perspective) {
       // 見ている点で、縦に halfHeight×2 ブロックが映る距離
-      camera.radius = halfHeight / Math.tan(camera.fov / 2);
+      // 構えは画角を狭めて寄せる（カメラの位置は変えないので、建物の中に入らない）
+      this.baseFov ??= camera.fov;
+      camera.radius = halfHeight / Math.tan(this.baseFov / 2);
+      camera.fov = 2 * Math.atan(Math.tan(this.baseFov / 2) / this.ads);
       this.clampRadiusAboveGround();
     } else {
       camera.orthoTop = halfHeight;
