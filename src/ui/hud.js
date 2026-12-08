@@ -86,6 +86,9 @@ export class Hud {
       this.hotbarSlots.push(slot);
       hotbar.append(slot);
     }
+    // しまうボタン（何も手に持っていない状態へ。キーボードは 0）
+    this.holsterButton = el('button', { class: 'hotbar-slot hotbar-slot--holster', type: 'button', title: 'しまう（素手にする・0）', 'aria-label': 'しまう', onclick: () => game.hotbar.holster() }, [icon('hand', { size: 18 }), el('span', { class: 'hotbar-slot__key kb-only', text: '0' })]);
+    hotbar.append(this.holsterButton);
     this.hotbarLabel = el('div', { class: 'hud-hotbar-label' });
     // コントローラー操作中は、ホットバーの両端に LB / RB を出す
     hotbar.prepend(padActionHint('hotbarPrev', null, 'hotbar-pad'));
@@ -188,6 +191,7 @@ export class Hud {
     this.game.touch?.setReloadVisible?.(Boolean(this.game.canReload?.()));
     this.hotbarLabel.hidden = !labelText;
     this.hotbarLabel.textContent = labelText;
+    this.holsterButton?.classList.toggle('is-selected', hotbar.selected < 0);
     this.hotbarSlots.forEach((slot, index) => {
       const entry = hotbar.entry(index);
       const available = hotbar.isAvailable(entry);

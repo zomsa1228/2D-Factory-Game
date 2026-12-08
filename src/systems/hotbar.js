@@ -77,6 +77,16 @@ export class Hotbar {
     this.events.emit('hotbar:changed', null);
   }
 
+  /** しまう（1.0.0 仕様 6.5）: 何も手に持っていない状態にする（selected = -1）。もう一度でも素手のまま */
+  holster() {
+    this.selected = -1;
+    this.events.emit('hotbar:changed', null);
+  }
+
+  get holstered() {
+    return this.selected < 0;
+  }
+
   /** 新しく手に入れた装備を空きスロットへ入れる */
   autoAssign() {
     let changed = false;

@@ -1791,7 +1791,7 @@ export class Panels {
     const subtitles = {
       deliver: '作業を選んで、ロケットの横の倉庫へ納品。揃ったら打ち上げ。',
       cloud: 'Hub のスタック倉庫（クラウドストレージ）。アイコンをドラッグして出し入れ。Hub を移設しても中身は失われません。',
-      workbench: '手作り。製作ボタンを押している間だけ進む（短押しで連続製作）。作業台は Hub にしかありません。',
+      workbench: '手作り。製作ボタンを押している間だけ進む（短押しで連続製作）。数字は今の素材で出来上がる個数。作業台は Hub にしかありません。',
       power: 'Hub 内蔵の発電所（バイオマス発電機と同じ。木材で最大30MW）。背面の接続口に電柱から電線をつなぐと、通常の電力ネットワークに送電します。',
       shop: `チケットで品物と交換します。チケットは軌道エレベーターの便とシンクでもらえます（所持 ${this.game.hub.tickets}枚）。`,
     };
@@ -1891,7 +1891,7 @@ export class Panels {
         itemIcon(data, output.item),
         el('div', { class: 'craft-bench__text' }, [
           el('span', { class: 'craft-bench__name', text: `${data.itemName(output.item)}×${output.amount}` }),
-          el('span', { class: 'craft-bench__meta', text: `${recipe.inputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')}・あと${craftable}回分` }),
+          el('span', { class: 'craft-bench__meta', text: `${recipe.inputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')}・あと${craftable * output.amount}個できる` }),
         ]),
       ])
       : el('div', { class: 'craft-bench__item' }, [el('span', { class: 'craft-bench__meta', text: '下から作るものを選んでください。' })]);
@@ -1949,11 +1949,11 @@ export class Panels {
     bench.classList.toggle('is-hot', running && handcraft.holdSeconds > this.game.data.config.handcraft.hotSeconds);
     const meta = bench.querySelector('.craft-bench__meta');
     if (recipe && meta) {
-      const metaText = `${recipe.inputs.map((entry) => `${this.game.data.itemName(entry.item)}×${entry.amount}`).join(' + ')}・あと${handcraft.craftableCount(recipe)}回分`;
+      const metaText = `${recipe.inputs.map((entry) => `${this.game.data.itemName(entry.item)}×${entry.amount}`).join(' + ')}・あと${handcraft.craftableCount(recipe) * recipe.outputs[0].amount}個できる`;
       if (meta.textContent !== metaText) meta.textContent = metaText;
     }
     const label = bench.querySelector('.craft-bench__label');
-    const text = !recipe ? '' : handcraft.blockedReason ?? (running ? `ハンマー ${Math.min(hammers, Math.floor(done) + 1)} / ${hammers}` : `${handcraft.durationOf(recipe)}秒（ハンマー${hammers}）`);
+    const text = !recipe ? '' : handcraft.blockedReason ?? (running ? `工程 ${Math.min(hammers, Math.floor(done) + 1)} / ${hammers}` : `${handcraft.durationOf(recipe)}秒（${hammers}工程）`);
     if (label.textContent !== text) label.textContent = text;
     const button = bench.querySelector('.craft-bench__button');
     button.classList.toggle('is-holding', handcraft.holding);
@@ -1966,13 +1966,14 @@ export class Panels {
       const tileRecipe = byId.get(tile.dataset.recipe);
       if (!tileRecipe) continue;
       const craftable = handcraft.craftableCount(tileRecipe);
-      const countText = craftable > 999 ? '999+' : String(craftable);
+      const makes = craftable * tileRecipe.outputs[0].amount;
+      const countText = makes > 999 ? '999+' : String(makes);
       const count = tile.querySelector('.craft-tile__count');
       if (count && count.textContent !== countText) {
         count.textContent = countText;
         tile.classList.toggle('is-short', craftable < 1);
-        tile.setAttribute('aria-label', tile.getAttribute('aria-label').replace(/あと\d+回分/, `あと${craftable}回分`));
-        tile.title = tile.title.replace(/あと\d+回分/, `あと${craftable}回分`);
+        tile.setAttribute('aria-label', tile.getAttribute('aria-label').replace(/あと\d+個できる/, `あと${makes}個できる`));
+        tile.title = tile.title.replace(/あと\d+個できる/, `あと${makes}個できる`);
       }
     }
   }
@@ -1993,8 +1994,8 @@ export class Panels {
         class: `craft-tile${selected ? ' is-selected' : ''}${craftable < 1 ? ' is-short' : ''}`,
         type: 'button',
         dataset: { recipe: recipe.id },
-        title: `${name}×${output.amount}\n${inputs}\nハンマー${recipe.handcraftHammers}・あと${craftable}回分`,
-        'aria-label': `${name}×${output.amount}（${inputs}・あと${craftable}回分）`,
+        title: `${name}×${output.amount}\n${inputs}\n${recipe.handcraftHammers}工程・あと${craftable * output.amount}個できる`,
+        'aria-label': `${name}×${output.amount}（${inputs}・あと${craftable * output.amount}個できる）`,
         'aria-pressed': selected ? 'true' : 'false',
         onclick: () => {
           handcraft.select(recipe.id);
@@ -2002,7 +2003,7 @@ export class Panels {
       }, [
         itemIcon(data, output.item),
         output.amount > 1 ? el('span', { class: 'craft-tile__amount', text: `×${output.amount}` }) : null,
-        el('span', { class: 'craft-tile__count', text: craftable > 999 ? '999+' : String(craftable) }),
+        el('span', { class: 'craft-tile__count', text: craftable * output.amount > 999 ? '999+' : String(craftable * output.amount) }),
         el('span', { class: 'craft-tile__name', text: name }),
       ])]);
     });
@@ -2244,6 +2245,16 @@ export class Panels {
       el('div', { class: 'panel__actions options-quick' }, [
         el('button', { class: 'btn btn--primary', type: 'button', onclick: () => this.close(), text: fromTitle ? 'タイトルに戻る' : 'ゲームに戻る' }),
         fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('save') }, [icon('save'), el('span', { class: 'btn__label', text: 'セーブ・ロード' })]),
+        // タイトルに戻る（1.0.0 仕様 6.5）: 2回押しで、セーブしてからタイトル画面へ
+        fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: (event) => {
+          const button = event.currentTarget;
+          if (button.dataset.armed !== 'true') {
+            button.dataset.armed = 'true';
+            button.querySelector('.btn__label').textContent = 'もう一度押すとセーブしてタイトルへ';
+            return;
+          }
+          game.returnToTitle();
+        } }, [icon('log-out'), el('span', { class: 'btn__label', text: 'タイトルに戻る' })]),
       ]),
       tabs,
       el('div', { class: 'options-body' }, body.filter(Boolean)),

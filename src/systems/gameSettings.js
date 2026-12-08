@@ -71,7 +71,7 @@ export const DEFAULT_KEYS = {
 /** 変えられないキー（Esc: 戻る・オプション / 1〜9: ホットバー） */
 export const FIXED_KEYS = { cancel: ['Escape'] };
 export function isReservedKey(code) {
-  return code === 'Escape' || /^Digit[1-9]$/.test(code);
+  return code === 'Escape' || /^Digit[0-9]$/.test(code);
 }
 
 /** コントローラーで変えられる操作（探索中）。建築・画面の操作とメニュー（≡）は固定 */

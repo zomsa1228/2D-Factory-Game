@@ -1126,7 +1126,7 @@ export class BuildMode {
     this.refreshPreview();
   }
 
-  /** 電線: 1回目で始点（電柱・接続口）、2回目でつなぐ先を選ぶ。つないだ先が次の始点になる */
+  /** 電線: 1回目で始点（電柱・接続口）、2回目でつなぐ先を選ぶ。つないだら始点は解除（1.0.0 仕様 6.5: 終点が次の始点になる連鎖は廃止） */
   confirmWire(def) {
     const anchorId = this.cursor.anchorId;
     if (!this.lineStart) {
@@ -1149,8 +1149,7 @@ export class BuildMode {
       return;
     }
     this.game.hud.toast(`${def.name}をつなぎました`);
-    // 続けて引けるように、つないだ先を次の始点にする
-    this.lineStart = { x: this.cursor.x, z: this.cursor.z, y: 0, anchorId };
+    this.lineStart = null;
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
   }

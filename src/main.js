@@ -563,6 +563,7 @@ class Game {
     this.gear.loadFrom(saved.gear ?? null); // この仕組みより前のセーブは、ピッケル・斧を両方装備した状態にする
     this.loadGuard.loadFrom(saved.loadGuard);
     this.chainsaw.loadFrom(saved.chainsaw);
+    this.ammo = new Map(Object.entries(saved.ammo ?? {}));
     this.setCreative(Boolean(saved.creative), { silent: true });
     this.restoreTrees(saved.world?.cutTrees ?? [], saved.world?.treeWood ?? {});
     this.player.loadFrom(saved.player);
@@ -629,6 +630,23 @@ class Game {
     const rest = fuel.amount - toCloud;
     if (rest > 0) this.inventory.add(fuel.item, rest);
     hub.fuel = null;
+  }
+
+  /** セーブしてタイトル画面へ戻る（ページを開き直す。?title=0・?seed= は外す） */
+  async returnToTitle() {
+    try {
+      this.saveSystem.saveToBrowser();
+      await Promise.race([this.saveSystem.lastWrite?.done, new Promise((resolve) => setTimeout(resolve, 4000))]);
+    } catch (error) {
+      console.warn('[title] セーブに失敗しました', error);
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.delete('title');
+    url.searchParams.delete('seed');
+    try {
+      window.sessionStorage.removeItem('factory-proto-pending-world');
+    } catch {}
+    window.location.replace(url.toString());
   }
 
   /** プレイヤーから Hub の中心までの距離（Hub が無ければ Infinity） */
@@ -1663,7 +1681,8 @@ class Game {
   /** 弾倉の残り（初めて使う銃は満タン） */
   ammoLeft(item, equip) {
     if (!item || !equip?.magazine) return Infinity;
-    if (!this.ammo.has(item)) this.ammo.set(item, equip.magazine);
+    // 作った直後は空（1.0.0 仕様 6.5: 作成後すぐに弾が込められている仕様を廃止。リロードで込める）
+    if (!this.ammo.has(item)) this.ammo.set(item, 0);
     return this.ammo.get(item);
   }
 
@@ -2000,7 +2019,7 @@ class Game {
       if (input.wasPressed('liftMode')) this.buildMode.toggleLiftMode();
       if (input.wasPressed('slide')) this.buildMode.cycleCurveMode(); // C: ベルトのカーブ（建築中はスライドしない）
       const digit = input.consumeDigit();
-      if (digit) {
+      if (digit > 0) {
         const def = this.buildMode.typesInCategory()[digit - 1];
         if (def && this.factory.isUnlocked(def.id)) this.buildMode.select(def.id);
       }
@@ -2049,7 +2068,8 @@ class Game {
     const wheel = input.consumeWheel();
     if (wheel) rig.zoomBy(wheel * 1.5);
     const digit = input.consumeDigit();
-    if (digit) this.hud.selectSlot(digit - 1);
+    if (digit === 0) this.hotbar.holster();
+    else if (digit) this.hud.selectSlot(digit - 1);
 
     // 画面基準の入力 → ワールド方向（カメラの向きに合わせる）
     const forward = rig.groundForward();

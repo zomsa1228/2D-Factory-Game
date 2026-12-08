@@ -67,7 +67,7 @@ export function perimeterVertices(def, building) {
 }
 
 /** 電柱の電線をかける高さ（碍子の位置。powerModels の電柱と合わせる） */
-export const POLE_WIRE_HEIGHT = 1.68;
+export const POLE_WIRE_HEIGHT = 1.84;
 
 /** 電力に関わる設備か（発電・消費・蓄電） */
 export function isPowerDef(def) {
