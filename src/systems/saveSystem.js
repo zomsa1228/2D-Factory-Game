@@ -161,6 +161,7 @@ export class SaveSystem {
       gear: game.gear?.toJSON() ?? null,
       chainsaw: game.chainsaw?.toJSON() ?? null,
       sink: game.sink?.toJSON() ?? null,
+      mapPoints: game.mapPoints?.toJSON() ?? null,
       ammo: Object.fromEntries(game.ammo ?? []),
       farm: game.farm?.toJSON() ?? null,
       gameVersion: '0.7.1',

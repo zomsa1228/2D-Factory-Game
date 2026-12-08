@@ -118,6 +118,8 @@ export class CameraRig {
    * スナップ回転アニメーション中なら中断して、その場から回す。
    */
   orbit(deltaYaw, deltaPitch = 0) {
+    // 建築モードは手で回さない（1.0.0: 開始時に最寄りの90°へそろえ、回転ボタンで90°ずつ回す）
+    if (this.mode === 'build') return;
     this.rotation = null;
     if (deltaYaw) this.manualYawAt = performance.now(); // 運転中の追従は、手で回した直後は待つ
     this.camera.alpha -= deltaYaw;
@@ -176,6 +178,12 @@ export class CameraRig {
 
   setMode(mode) {
     this.mode = mode;
+    if (mode === 'build') {
+      // 最寄りの90°方向へ自動でそろえる
+      const nearest = Math.round(this.yaw / (Math.PI / 2));
+      this.directionIndex = nearest;
+      this.rotation = { fromAlpha: this.camera.alpha, toAlpha: this.alphaForDirection(nearest), elapsed: 0 };
+    }
     const targetBeta = mode === 'build' ? 0.0001 : this.playBeta();
     this.betaTransition = { from: this.camera.beta, to: targetBeta, elapsed: 0 };
     // 探索中のカメラ距離はプレイヤーが変えた値を覚えておき、建築モードから戻ったときに戻す
@@ -184,11 +192,16 @@ export class CameraRig {
 
   /** ズーム（mining 演出などで一時的に変える場合も使う） */
   setZoom(value) {
-    this.targetZoom = Math.min(this.config.zoomMax, Math.max(this.config.zoomMin, value)); // 演出でも既定より近づけない（2026-12-03）
+    this.targetZoom = Math.min(this.config.zoomMax, Math.max(this.zoomMinNow(), value)); // 演出でも既定より近づけない（2026-12-03）
+  }
+
+  /** 近づける限界。建築モードはかなり寄れる（1.0.0、キャラは隠れている） */
+  zoomMinNow() {
+    return this.mode === 'build' ? (this.config.buildZoomMin ?? 8) : this.config.zoomMin;
   }
 
   zoomBy(delta) {
-    this.targetZoom = Math.min(this.config.zoomMax, Math.max(this.config.zoomMin, this.targetZoom + delta));
+    this.targetZoom = Math.min(this.config.zoomMax, Math.max(this.zoomMinNow(), this.targetZoom + delta));
     if (this.mode !== 'build') this.playZoom = this.targetZoom;
   }
 

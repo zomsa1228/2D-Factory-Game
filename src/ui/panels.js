@@ -6,6 +6,7 @@
 import { wireLength } from '../systems/power.js';
 import { seedFromText } from '../systems/worldSession.js';
 import { el, itemIcon, formatNumber } from './dom.js';
+import { MapView } from './mapView.js';
 import { HubState } from '../systems/hub.js';
 import { storageOf, isStorageDef, StorageBox } from '../systems/storage.js';
 import { StackTransfer, inventorySlot, boxStacks, boxSlot, bufferSlot } from './stackTransfer.js';
@@ -176,6 +177,7 @@ export class Panels {
       creative: () => this.renderCreative(),
       vehicle: () => this.renderVehicle(this.current.context),
       train: () => this.renderTrain(this.current.context),
+      map: () => (this.mapView ??= new MapView(this.game)).render(),
     };
     const previousBench = this.benchCraft;
     this.benchCraft = null;
@@ -3076,6 +3078,10 @@ export class Panels {
   /** 毎フレーム: 開いている設備パネルの数値だけ更新（DOMは作り直さない） */
   updateFrame() {
     if (!this.current || this.transfer.dragging) return;
+    if (this.current.kind === 'map') {
+      this.mapView?.update();
+      return;
+    }
     if (this.current.kind === 'machine') {
       const building = this.game.factory.buildings.get(this.current.context);
       if (!building) return;

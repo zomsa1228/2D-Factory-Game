@@ -145,7 +145,9 @@ export class TouchControls {
     this.reloadButton.style.display = 'none';
     // ソナー（2026-12-03 ユーザー指示: アイテムではなくいつでも使える。PC の V にあたる）
     this.sonarButton = press(fpsButton('sonar', 'radar', 'ソナー', 'fps-btn--sonar'), 'sonar');
-    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.attackButton, this.interactButton, this.targetButton, this.reloadButton, this.sonarButton]);
+    // マップ（1.0.0 仕様 6.6: スマホは調べる対象の十字キーの上）
+    this.mapButton = press(fpsButton('map', 'map', 'マップ', 'fps-btn--map'), 'map');
+    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.attackButton, this.interactButton, this.targetButton, this.reloadButton, this.sonarButton, this.mapButton]);
 
     /* ---------- 運転用の操作（押している間だけ効く）。値は main.js の運転処理が drive から読む ---------- */
     this.drive = { accel: false, brake: false, left: false, right: false };

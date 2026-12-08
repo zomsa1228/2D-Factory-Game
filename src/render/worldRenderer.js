@@ -753,6 +753,52 @@ export class WorldRenderer {
     if (this.gridLines) this.gridLines.isVisible = visible;
   }
 
+  /**
+   * 建築モードの見た目（1.0.0）: プレイヤーを隠し、いた場所に光る球のマーカーを出す。
+   * position が null なら元に戻す。
+   */
+  setBuildView(position) {
+    const on = Boolean(position);
+    const root = this.playerModel?.root;
+    if (root) {
+      // 乗り物に乗っていて元から隠れているときは、戻すときも隠したまま
+      if (on && !this.buildViewOn) this.playerWasEnabled = root.isEnabled();
+      root.setEnabled(on ? false : this.playerWasEnabled ?? true);
+    }
+    this.buildViewOn = on;
+    if (!this.buildMarker) {
+      const marker = BABYLON.MeshBuilder.CreateSphere('build_player_marker', { diameter: 0.7, segments: 12 }, this.scene);
+      const material = new BABYLON.StandardMaterial('build_player_marker_mat', this.scene);
+      material.diffuseColor = BABYLON.Color3.FromHexString('#63e3d1');
+      material.emissiveColor = BABYLON.Color3.FromHexString('#3fb8a8');
+      material.specularColor = BABYLON.Color3.Black();
+      material.alpha = 0.85;
+      marker.material = material;
+      marker.isPickable = false;
+      marker.metadata = { noShadow: true };
+      this.buildMarker = marker;
+    }
+    this.buildMarker.setEnabled(on);
+    if (on) {
+      this.buildMarkerBase = position.y;
+      this.buildMarker.position.set(position.x, position.y + 0.9, position.z);
+    }
+  }
+
+  /** 建築モードの縦スライス: y より上を描かない（null で解除）。透視ではなく「その層の全体が見える」切り方 */
+  setSlice(y) {
+    this.sliceY = y;
+    this.scene.clipPlane = y === null || y === undefined ? null : new BABYLON.Plane(0, 1, 0, -y);
+  }
+
+  /** 毎フレーム: マーカーをゆっくり上下させる */
+  animateBuildMarker(deltaSeconds) {
+    const marker = this.buildMarker;
+    if (!marker || !marker.isEnabled()) return;
+    this.buildMarkerPhase = (this.buildMarkerPhase ?? 0) + deltaSeconds * 2.4;
+    marker.position.y = this.buildMarkerBase + 0.9 + Math.sin(this.buildMarkerPhase) * 0.12;
+  }
+
   /* ---------------- プレイヤー ---------------- */
   createPlayer() {
     // 主人公は GLB を非同期で読み込む。読み込み後に影を登録する
@@ -1659,6 +1705,7 @@ export class WorldRenderer {
   update(deltaSeconds, getBuildingVisualState, conveyor, buildings = null) {
     this.updateStreaming(this.scene.activeCamera, deltaSeconds);
     this.updatePopAnims(deltaSeconds);
+    this.animateBuildMarker(deltaSeconds);
     if (buildings) {
       const list = [...buildings];
       this.foundations.rebuild(list);

@@ -167,6 +167,9 @@ export class BuildMode {
     this.focus.copyFrom(this.game.player.position);
     this.game.cameraRig.setMode('build');
     this.game.renderer.setGridVisible(true);
+    const pos = this.game.player.position;
+    this.game.renderer.setBuildView?.({ x: pos.x, y: this.game.playerFloor?.() ?? pos.y, z: pos.z });
+    this.applySlice();
     // いまの分類に出せる設備がなければ、中身のある最初の分類へ
     if (!this.typesInCategory().length) {
       const first = BUILD_CATEGORIES.find((category) => this.typesInCategory(category.id).length);
@@ -189,6 +192,8 @@ export class BuildMode {
     this.lineStart = null;
     this.game.cameraRig.setMode('play');
     this.game.renderer.setGridVisible(false);
+    this.game.renderer.setBuildView?.(null);
+    this.game.renderer.setSlice?.(null);
     this.game.renderer.hideGhost();
     this.game.renderer.showWireAnchors(null);
     this.game.renderer.showRemoveHighlight(null);
@@ -226,9 +231,28 @@ export class BuildMode {
     this.game.events.emit('build:changed', null);
   }
 
+  /** 縦スライス（1.0.0）: 入にすると、いま置く高さの1段上より上を描かない。高さを変えるとスライスも付いてくる */
+  toggleSlice() {
+    this.sliceOn = !this.sliceOn;
+    this.applySlice();
+    this.game.events.emit('build:changed', null);
+  }
+
+  applySlice() {
+    const renderer = this.game.renderer;
+    if (!this.active || !this.sliceOn) {
+      renderer.setSlice?.(null);
+      return;
+    }
+    const f = this.focus;
+    const ground = this.game.factory.groundTop?.(Math.floor(f.x), Math.floor(f.z)) ?? 0;
+    renderer.setSlice?.(ground + this.level + 2.6);
+  }
+
   changeLevel(delta) {
     const max = this.game.data.config.build.maxLevel;
     this.level = Math.min(max, Math.max(0, this.level + delta));
+    this.applySlice();
     this.recomputeCursor();
     this.game.events.emit('build:changed', null);
   }
@@ -753,6 +777,13 @@ export class BuildMode {
   /* なぞって敷く（ベルト・パイプ・線路）                              */
   /* ------------------------------------------------------------ */
   /** 押した所から、なぞった道筋どおりに敷く。動かさずに離したら従来の「始点→終点」のクリック操作になる */
+  /** スマホで1本指のスライドが「見る場所の移動」になるか（なぞって敷く物を選んでいる間は、なぞりに使う） */
+  get touchPans() {
+    if (!this.active) return false;
+    const def = this.selectedDef;
+    return this.removeMode || !def || def.placement !== 'line';
+  }
+
   onPointerDown(point, event) {
     if (!this.active || this.removeMode || this.lineStart) return;
     if (event.pointerType !== 'touch' && event.button !== 0) return;

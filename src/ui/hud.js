@@ -7,6 +7,7 @@
 import { formatTime } from '../systems/timing.js';
 import { el, itemIcon, toolIcon, formatNumber } from './dom.js';
 import { icon } from './icons.js';
+import { CompassBar } from './compassBar.js';
 import { padGlyph, padHint, padText, padActionHint, keyActionText, padButtonFor } from './padGlyphs.js';
 
 /** アイコン付きのボタン（スマホでは名前を隠してアイコンだけにする。名前は aria-label に残す） */
@@ -58,6 +59,7 @@ export class Hud {
       iconButton('rotate-ccw', 'カメラを左に回転', { key: 'Q', iconOnly: true, onclick: () => game.cameraRig.rotate(-1) }),
       iconButton('rotate-cw', 'カメラを右に回転', { key: 'E', iconOnly: true, onclick: () => game.cameraRig.rotate(1) }),
       this.muteButton = iconButton('volume-2', '音を消す', { iconOnly: true, className: 'btn--sound', onclick: () => this.refreshMute(game.audio.toggleMute()) }),
+      iconButton('map', 'マップ', { key: '@map', iconOnly: true, className: 'btn--map', onclick: () => game.panels.toggle('map') }),
       iconButton('hammer', '建築', { key: '@build', pad: '@build', onclick: () => game.toggleBuildMode() }),
       iconButton('backpack', '持ち物', { key: '@inventory', pad: '@inventory', onclick: () => game.panels.toggle('inventory') }),
       iconButton('save', 'セーブ', { onclick: () => game.panels.toggle('save') }),
@@ -65,7 +67,7 @@ export class Hud {
       // オプション（設定・操作の割り当て・操作説明・Mod）。PC は Esc、コントローラーは ≡ でも開く（2026-12-03 ユーザー指示）
       iconButton('settings', 'オプション', { key: 'Esc', className: 'btn--options', onclick: () => game.panels.toggle('options') }),
     ]);
-    this.topRight = el('div', { class: 'hud-topright' }, [el('div', { class: 'hud-topright__row' }, [this.biomeLabel, this.compass, this.modeLabel]), menuButtons]);
+    this.topRight = el('div', { class: 'hud-topright' }, [el('div', { class: 'hud-topright__row' }, [this.biomeLabel, this.modeLabel]), menuButtons]);
 
     // 負荷モニター
     this.perf = el('div', { class: 'hud-perf' });
@@ -97,6 +99,11 @@ export class Hud {
 
     // 建築メニュー（建築モード中だけ表示）
     this.buildPalette = el('div', { class: 'build-palette', hidden: true });
+    // 建築モードのカメラ: 手では回さず、90°回転ボタンで回す（1.0.0。PCは右下、スマホは調べる対象ボタンの上）
+    this.buildCamera = el('div', { class: 'build-camera', hidden: true }, [
+      iconButton('rotate-ccw', 'カメラを左に90°', { iconOnly: true, onclick: () => game.cameraRig.rotate(-1) }),
+      iconButton('rotate-cw', 'カメラを右に90°', { iconOnly: true, onclick: () => game.cameraRig.rotate(1) }),
+    ]);
 
     // 操作対象の案内
     this.prompt = el('button', { class: 'hud-prompt', type: 'button', hidden: true, onclick: () => game.interact() });
@@ -121,7 +128,9 @@ export class Hud {
         el('button', { class: 'btn btn--primary', type: 'button', onclick: () => (game.riding ? game.exitTrain() : game.exitVehicle()) }, ['降りる', keyActionText('vehicle', 'drive-bar__key kb-only', (key) => ` ${key}`), padActionHint('interact', null, 'btn__pad')]),
       ]),
     ]);
-    this.root.append(this.taskCard, this.topRight, this.perf, this.bottomBar, this.buildPalette, this.prompt, this.toastArea, this.driveBar);
+    // 画面上の帯型コンパス（1.0.0。Hub はいつも出る）
+    this.compassBar = new CompassBar(game, this.root);
+    this.root.append(this.taskCard, this.topRight, this.perf, this.bottomBar, this.buildPalette, this.buildCamera, this.prompt, this.toastArea, this.driveBar);
     this.renderHotbar();
   }
 
@@ -347,6 +356,7 @@ export class Hud {
     const game = this.game;
     const buildMode = game.buildMode;
     this.buildPalette.hidden = !buildMode.active;
+    this.buildCamera.hidden = !buildMode.active;
     this.bottomBar.hidden = buildMode.active;
     if (!buildMode.active) return;
 
@@ -436,6 +446,7 @@ export class Hud {
       iconButton('rotate-cw', '回転', { key: 'R', pad: 'X', onclick: () => buildMode.rotate() }),
       iconButton('trash', '撤去', { key: 'X', pad: 'Y', className: buildMode.removeMode ? 'is-active' : '', onclick: () => buildMode.toggleRemoveMode() }),
       ...levelTools,
+      iconButton('layers', buildMode.sliceOn ? 'スライス: 入' : 'スライス: 切', { title: '縦スライス: いま置く高さの1段上より上を隠して、その層の全体を見る（高さ T/G に付いてくる）', className: buildMode.sliceOn ? 'is-active' : '', onclick: () => buildMode.toggleSlice() }),
       isLine && buildMode.lineStart ? iconButton('undo-2', '取消', { key: 'Esc', pad: 'B', onclick: () => buildMode.cancelLine() }) : null,
       isTouch ? iconButton(buildMode.removeMode ? 'trash' : 'check', confirmText, { pad: 'A', className: 'btn--primary', onclick: () => buildMode.confirm() }) : null,
       iconButton('log-out', '終了', { key: 'B', pad: buildMode.lineStart ? 'MENU' : 'B', onclick: () => game.toggleBuildMode() }),
@@ -445,7 +456,7 @@ export class Hud {
     if (buildMode.removeMode) hintText = '撤去する設備をクリック（タップ）。素材と中身は持ち物に戻ります。';
     else if (def?.placement === 'wire') {
       hintText = buildMode.lineStart
-        ? 'つなぐ先の電柱か設備の接続口（矢印）をクリック（タップ→決定）。続けて次の電線を引けます。Esc で終了。設備どうしは直接つなげません。'
+        ? 'つなぐ先の電柱か設備の接続口（矢印）をクリック（タップ→決定）。1本つなぐと終わるので、次の電線はもう一度始点から選びます。設備どうしは直接つなげません。'
         : '電柱か設備の接続口（黄色の矢印）をクリック（タップ→決定）。電線は電柱→電柱、電柱→設備だけで、地面には置けません。1本にワイヤー×1。';
     } else if (isArea) {
       hintText = def.placement === 'paint'
@@ -467,7 +478,7 @@ export class Hud {
       hintText = buildMode.lineStart
         ? `${isTouch ? '終点をタップして「終点を決定」' : '終点をクリック'}。高さを変えると${buildMode.liftMode === 'stair' ? '階段式（3ブロックで1段）' : '垂直式（リフト）'}で上下します。右クリック／Escで取り消し。`
         : `${isTouch ? '指でなぞった向きに敷く（スティックは視点の移動だけ）、または始点をタップして「始点を決定」' : 'ドラッグでなぞった向きに敷く、または始点をクリック'}。${buildMode.canCurve ? (buildMode.curveMode ? `カーブ中: 1マスなら${buildMode.curveMode === 1 ? '左' : '右'}に曲がる角を置き、曲がり角は必ずカーブになります（R で向き）。` : '「カーブ」で角のベルトを置けます。') : ''}${def?.kind === 'pipe' && !def.junction ? '設備の液体口やパイプの端から引くとつながり、曲がり角はなめらかに曲がります（隣に置いただけではつながりません）。' : ''}`;
-    } else if (isTouch) hintText = '置きたい場所をタップしてから「設置する」。スティックは視点の移動だけで、置く場所は動きません。';
+    } else if (isTouch) hintText = '置きたい場所をタップしてから「設置する」。画面を1本指でスライドすると見る場所が動きます（2本指で拡大・縮小）。';
     else hintText = 'クリックで設置、右クリックで撤去。WASDで視点移動、ホイールでズーム。ベルトの端の近くでは搬入出口がそろう位置に吸着します。';
     const hint = el('p', { class: 'palette-hint kb-only', text: hintText });
     // コントローラー操作中の案内（画面中央の照準に置く。gamepad.js の割り当てと合わせる）
@@ -613,8 +624,7 @@ export class Hud {
     this.updateAmmo();
 
     // 方角とモード
-    const compassText = `${game.cameraRig.directionName}向き`;
-    if (this.compass.textContent !== compassText) this.compass.textContent = compassText;
+    this.compassBar?.update();
     const mode = game.mining.active ? '採掘中' : game.buildMode.active ? '建築モード' : game.driving ? '運転中' : game.riding ? '乗車中' : '探索';
     this.updateDriveBar();
     // クリエイティブ中はメニューの「クリエイティブ」ボタンを点灯させて示す

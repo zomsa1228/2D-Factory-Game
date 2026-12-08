@@ -193,3 +193,182 @@
 @media (prefers-reduced-motion: reduce) {
   .shuttle-banner, .launch-button, .launch-button--panel { animation: none; }
 }
+
+/* ---------- 建築モードのカメラ回転ボタン（1.0.0） ---------- */
+.build-camera {
+  position: absolute;
+  right: calc(16px + var(--safe-right, 0px));
+  bottom: calc(16px + var(--safe-bottom));
+  display: flex;
+  gap: 6px;
+  z-index: 5;
+}
+.build-camera[hidden] { display: none; }
+.build-camera .btn { width: 48px; height: 48px; padding: 0; justify-content: center; }
+body.is-touch .build-camera {
+  right: calc(12px + var(--safe-right, 0px));
+  bottom: calc(46vh + 12px + var(--safe-bottom));
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  /* 横画面は右に建築メニューがあるので、課題カードの下（左上）に置く */
+  body.is-touch .build-camera { right: auto; bottom: auto; left: calc(16px + var(--safe-left, 0px)); top: calc(96px + var(--safe-top)); }
+}
+body.is-touch .build-camera .btn { width: 44px; height: 44px; }
+/* ---------- ソナーの札: 画面内は下向きの矢印で地面の鉱床を指す（1.0.0） ---------- */
+.world-overlay .sonar-marker.is-onscreen .sonar-marker__arrow {
+  position: static;
+  order: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 16px;
+  height: 30px;
+  margin: 0;
+  background: none;
+}
+.world-overlay .sonar-marker.is-onscreen .sonar-marker__arrow::before {
+  content: '';
+  width: 2px;
+  flex: 1;
+  background: linear-gradient(transparent, var(--res));
+}
+.world-overlay .sonar-marker.is-onscreen .sonar-marker__arrow svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  transform: rotate(180deg);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7));
+}
+
+/* ---------- スマホのマップボタン: 調べる対象の十字キーの上（1.0.0） ---------- */
+.touch-controls .fps-btn--map { right: calc(37px + var(--safe-right)); bottom: calc(394px + var(--safe-bottom)); }
+body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  /* 横画面は十字キーの上がメニューに当たるので、課題カードの下（左上）に置く */
+  .touch-controls .fps-btn--map { right: auto; left: calc(16px + var(--safe-left, 0px)); bottom: auto; top: calc(96px + var(--safe-top)); }
+  body.is-touch .touch-controls .fps-btn--map { --d: 40px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .touch-controls .fps-btn--map { right: calc(30px + var(--safe-right)); bottom: calc(426px + var(--safe-bottom)); }
+}
+
+/* ---------- 帯型コンパス（1.0.0） ---------- */
+.compass-bar {
+  position: absolute;
+  top: calc(4px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(380px, 42vw);
+  height: 38px;
+  background: linear-gradient(90deg, transparent, rgba(12, 16, 20, 0.72) 18%, rgba(12, 16, 20, 0.72) 82%, transparent);
+  border-top: 1px solid rgba(227, 230, 232, 0.25);
+  border-bottom: 1px solid rgba(227, 230, 232, 0.25);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.compass-bar[hidden] { display: none; }
+.compass-bar__strip, .compass-bar__markers { position: absolute; inset: 0; }
+.compass-bar__tick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 100%;
+}
+.compass-bar__tick::before {
+  content: '';
+  position: absolute;
+  left: -0.5px;
+  top: 0;
+  width: 1px;
+  height: 4px;
+  background: rgba(227, 230, 232, 0.5);
+}
+.compass-bar__tick.is-major::before { height: 6px; background: rgba(227, 230, 232, 0.8); }
+.compass-bar__label {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 600 10px/1 'Share Tech Mono', ui-monospace, monospace;
+  color: var(--ink-dim, #b9c0c6);
+}
+.compass-bar__tick.is-major .compass-bar__label { font: 700 12px/1 var(--font-body, sans-serif); color: var(--ink, #e8ecef); }
+.compass-bar__tick.is-cardinal .compass-bar__label { color: var(--amber, #f2b233); font-size: 13px; top: 5px; }
+.compass-bar__needle {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  margin-left: -1px;
+  background: linear-gradient(var(--teal, #63e3d1), transparent 70%);
+}
+.compass-bar__marker {
+  --pin: #63e3d1;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: row;
+  gap: 1px;
+  align-items: center;
+  width: 0;
+  justify-content: center;
+  color: var(--pin);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+}
+.compass-bar__marker svg { flex: none; }
+.compass-bar__marker--hub { --pin: #f2b233; }
+.compass-bar__marker.is-edge { opacity: 0.55; }
+.compass-bar__dist {
+  font: 600 9px/1 'Share Tech Mono', ui-monospace, monospace;
+  color: #e6f4f1;
+  white-space: nowrap;
+}
+/* スマホ横: 上は課題カードとメニューで埋まるので、体力バーの上に置く */
+@media (orientation: landscape) and (max-height: 520px) {
+  .compass-bar { top: auto; bottom: calc(var(--safe-bottom) + 92px); width: min(300px, 40vw); }
+}
+/* スマホ縦: メニューと課題カードの下 */
+@media (orientation: portrait) and (max-width: 600px) {
+  .compass-bar { top: calc(var(--safe-top) + 124px); width: 72vw; }
+}
+
+/* ---------- マップ（1.0.0） ---------- */
+.panel[data-kind='map'] { width: min(760px, calc(100vw - 24px)); }
+.map-view { display: grid; gap: 8px; }
+.map-view__frame {
+  position: relative;
+  width: min(100%, 62vh);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border: 1px solid var(--plate-edge, #3a4048);
+  border-radius: var(--radius, 4px);
+  overflow: hidden;
+}
+.map-view__canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.map-view__north {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  font: 700 12px/1.4 var(--font-body, sans-serif);
+  color: var(--amber, #f2b233);
+  background: rgba(12, 16, 20, 0.7);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.map-view__tools { display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.map-view__scale { min-width: 72px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink-dim, #b9c0c6); }
+.map-view__pending { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; padding: 6px; background: var(--well, rgba(0, 0, 0, 0.25)); border-radius: var(--radius, 4px); }
+.map-view__pending[hidden] { display: none; }
+.map-view__list { display: grid; gap: 4px; }
+.map-view__item { display: flex; gap: 6px; align-items: center; }
+.map-view__swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.map-view__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,7 +1,7 @@
 {
   "format": "factory-prototype-world",
   "version": 1,
-  "savedAt": "2026-12-08T22:18:19.014Z",
+  "savedAt": "2026-12-08T22:35:23.618Z",
   "world": {
     "seed": 24680,
     "size": "giant",
@@ -11,7 +11,7 @@
     "cutTrees": [],
     "treeWood": {}
   },
-  "tick": 118,
+  "tick": 115,
   "cameraDirection": 0,
   "cameraYaw": 0,
   "cameraPitch": 34,
@@ -295,6 +295,27 @@
     "lifetime": 0,
     "issued": 0
   },
+  "mapPoints": {
+    "nextId": 3,
+    "points": [
+      {
+        "id": 1,
+        "x": 2590,
+        "z": 2594,
+        "name": "地点1",
+        "mode": "compass",
+        "color": "#63e3d1"
+      },
+      {
+        "id": 2,
+        "x": 2542,
+        "z": 2566,
+        "name": "地点2",
+        "mode": "beacon",
+        "color": "#f2b233"
+      }
+    ]
+  },
   "ammo": {},
   "farm": {
     "crops": [],
@@ -302,168 +323,146 @@
     "animals": [
       {
         "type": "cow",
-        "x": 2569.88,
-        "z": 2570.14,
-        "y": 0,
+        "x": 2523.61,
+        "z": 2536.03,
+        "y": 1,
         "hp": 40,
-        "heading": 2.8,
+        "heading": 3.11,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "cow",
-        "x": 2571.27,
-        "z": 2571.27,
-        "y": 0,
+        "x": 2523.71,
+        "z": 2538.36,
+        "y": 1,
         "hp": 40,
-        "heading": 2.8,
+        "heading": 6.16,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "cow",
-        "x": 2570.02,
-        "z": 2570.24,
-        "y": 0,
+        "x": 2524.44,
+        "z": 2538.49,
+        "y": 1,
         "hp": 40,
-        "heading": -2.29,
+        "heading": 1.13,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "sheep",
-        "x": 2586.97,
-        "z": 2578.32,
+        "x": 2555.74,
+        "z": 2522.03,
         "y": 1,
         "hp": 40,
-        "heading": -1.42,
+        "heading": 6.1,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "sheep",
-        "x": 2589.41,
-        "z": 2575.88,
+        "x": 2556.45,
+        "z": 2522.28,
         "y": 1,
         "hp": 40,
-        "heading": 2.05,
+        "heading": 5.5,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "sheep",
-        "x": 2588.45,
-        "z": 2577.34,
+        "x": 2556.71,
+        "z": 2522.26,
         "y": 1,
         "hp": 40,
-        "heading": 2.59,
+        "heading": 3.55,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "sheep",
-        "x": 2587.46,
-        "z": 2577.18,
+        "x": 2555.95,
+        "z": 2520.73,
         "y": 1,
         "hp": 40,
-        "heading": -1.06,
+        "heading": -3.06,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "pig",
-        "x": 2546.13,
-        "z": 2535.14,
+        "x": 2562.45,
+        "z": 2569.62,
         "y": 0,
         "hp": 40,
-        "heading": 0.26,
+        "heading": -0.29,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "pig",
-        "x": 2547.53,
-        "z": 2532.73,
+        "x": 2561.99,
+        "z": 2569.05,
         "y": 0,
         "hp": 40,
-        "heading": 1.96,
+        "heading": -1.11,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "pig",
-        "x": 2546.62,
-        "z": 2533.82,
+        "x": 2563.83,
+        "z": 2566.42,
         "y": 0,
         "hp": 40,
-        "heading": 1.67,
-        "grow": 0,
-        "breed": 0,
-        "egg": 0
-      },
-      {
-        "type": "pig",
-        "x": 2546.6,
-        "z": 2534.17,
-        "y": 0,
-        "hp": 40,
-        "heading": 0.37,
+        "heading": 2.58,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "chicken",
-        "x": 2534.7,
-        "z": 2570.54,
-        "y": 0,
+        "x": 2566.08,
+        "z": 2525.84,
+        "y": 1,
         "hp": 16,
-        "heading": 6.28,
+        "heading": -1.48,
         "grow": 0,
         "breed": 0,
-        "egg": 585
+        "egg": 510
       },
       {
         "type": "chicken",
-        "x": 2535.21,
-        "z": 2569.89,
-        "y": 0,
+        "x": 2567.77,
+        "z": 2524.82,
+        "y": 1,
         "hp": 16,
-        "heading": 1.81,
+        "heading": -2.92,
         "grow": 0,
         "breed": 0,
-        "egg": 417
+        "egg": 369
       },
       {
         "type": "chicken",
-        "x": 2533.66,
-        "z": 2570.11,
-        "y": 0,
+        "x": 2567.99,
+        "z": 2525.66,
+        "y": 1,
         "hp": 16,
-        "heading": -1.88,
+        "heading": 2.87,
         "grow": 0,
         "breed": 0,
-        "egg": 577
-      },
-      {
-        "type": "chicken",
-        "x": 2535.4,
-        "z": 2569.92,
-        "y": 0,
-        "hp": 16,
-        "heading": 1.2,
-        "grow": 0,
-        "breed": 0,
-        "egg": 365
+        "egg": 484
       }
     ]
   },

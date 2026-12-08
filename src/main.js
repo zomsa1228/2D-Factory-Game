@@ -33,6 +33,7 @@ import { Factory } from './systems/factory.js';
 import { ManualMining } from './systems/manualMining.js';
 import { HubSystem } from './systems/hub.js';
 import { SinkSystem } from './systems/sink.js';
+import { MapPoints } from './systems/mapPoints.js';
 import { Handcraft, EQUIPMENT_STATION } from './systems/handcraft.js';
 import { SaveSystem } from './systems/saveSystem.js';
 import { storageOf } from './systems/storage.js';
@@ -129,6 +130,7 @@ class Game {
     this.mining = new ManualMining(data, this.inventory, this.events);
     this.hub = new HubSystem(data, this.inventory, this.factory, this.events, this.worldConfig.seed);
     this.sink = new SinkSystem(data, this.hub, this.events);
+    this.mapPoints = new MapPoints(this.events);
     this.factory.hubDelivery = this.hub;
     this.factory.sink = this.sink;
     this.handcraft = new Handcraft(data, this.inventory, this.events);
@@ -212,6 +214,8 @@ class Game {
     this.renderer.surfaceAt = (x, z) => this.factory.surfaceHeight(x, z);
     // カメラの地形よけ（2026-12-04: カメラが山・崖の裏や地面の中に入る不具合の修正）
     this.cameraRig.heightAt = (x, z) => this.factory.surfaceHeight(x, z);
+    // マップの目印のうち「光の柱」をフィールドに立てる（1.0.0）
+    this.events.on('mapPoints:changed', (points) => this.renderer.effects?.setBeacons(points, (x, z) => this.factory.surfaceHeight(x, z)));
     this.renderer.floorAt = (x, z, ref) => this.factory.floorBelow(x, z, ref);
     this.events.on('tree:depleted', (tree) => this.cutTree(tree.id));
 
@@ -359,6 +363,7 @@ class Game {
     for (const entry of this.data.config.startInventory?.items ?? []) this.inventory.add(entry.item, entry.amount);
     this.hub.loadFrom({});
     this.sink.loadFrom({});
+    this.mapPoints.loadFrom({});
     this.factory.setCloud({});
     this.handcraft.loadFrom({});
     this.equipCraft.loadFrom({});
@@ -554,6 +559,7 @@ class Game {
     migrateSaveVersion(saved, this);
     this.hub.loadFrom(saved.hub);
     this.sink.loadFrom(saved.sink ?? {});
+    this.mapPoints.loadFrom(saved.mapPoints ?? {});
     this.factory.setCloud(saved.cloud ?? {});
     this.returnUnusableHubFuel();
     this.handcraft.loadFrom(saved.handcraft);
@@ -1091,10 +1097,39 @@ class Game {
       const mouseOrbit = !isTouch && (event.button === 1 || event.button === 2);
       // 2026-12-05 ユーザー: 画面タップで使う動作は廃止したので、道具・武器を持っていても1本指ドラッグは常にカメラ
       const touchOrbit = isTouch && !this.buildMode.active;
+      // 建築モードのスマホ: なぞって敷く物以外は、1本指のスライドで見る場所を動かす（1.0.0 仕様 6.2）
+      if (isTouch && this.buildMode.active && this.buildMode.touchPans) {
+        this.buildPan = { id: event.pointerId, start: point, last: point, moved: false };
+        try { this.canvas.setPointerCapture?.(event.pointerId); } catch { /* 指がもう離れている */ }
+        return;
+      }
       if (!mouseOrbit && !touchOrbit) return;
       if (event.button === 1) event.preventDefault(); // 中ボタンの自動スクロールを止める
       this.cameraDrag = { id: event.pointerId, start: point, last: point, moved: false };
       this.canvas.setPointerCapture?.(event.pointerId);
+    });
+    this.input.onPointer('move', (point, event) => {
+      const pan = this.buildPan;
+      if (!pan || pan.id !== event.pointerId) return;
+      if (this.input.pinching) {
+        pan.moved = true;
+        pan.last = point;
+        return;
+      }
+      if (!pan.moved && Math.hypot(point.x - pan.start.x, point.y - pan.start.y) > DRAG_THRESHOLD_PX) pan.moved = true;
+      if (pan.moved) {
+        const rig = this.cameraRig;
+        const w = this.canvas.clientWidth || 1;
+        const h = this.canvas.clientHeight || 1;
+        const perPixel = w < h ? (rig.zoom * 0.8) / w : rig.zoom / h;
+        const forward = rig.groundForward();
+        const right = rig.groundRight();
+        const dx = (point.x - pan.last.x) * perPixel;
+        const dy = (point.y - pan.last.y) * perPixel;
+        this.buildMode.focus.x += -right.x * dx + forward.x * dy;
+        this.buildMode.focus.z += -right.z * dx + forward.z * dy;
+      }
+      pan.last = point;
     });
     this.input.onPointer('move', (point, event) => {
       const drag = this.cameraDrag;
@@ -1117,6 +1152,11 @@ class Game {
       drag.last = point;
     });
     const end = (point, event) => {
+      const pan = this.buildPan;
+      if (pan && pan.id === event.pointerId) {
+        this.pointerWasCameraDrag = pan.moved || this.input.pinching;
+        this.buildPan = null;
+      }
       const drag = this.cameraDrag;
       if (!drag || drag.id !== event.pointerId) return;
       this.pointerWasCameraDrag = drag.moved || this.input.pinching;
@@ -1139,7 +1179,8 @@ class Game {
     this.input.onPointer('down', (point, event) => {
       if (!this.buildMode.active) return;
       this.buildMode.pointerIsTouch = event.pointerType === 'touch';
-      if (event.pointerType === 'touch') this.buildMode.onPointerMove(point);
+      // スライドで動かすときは、指を置いただけでは置き場所を動かさない（離したときにタップなら選ぶ）
+      if (event.pointerType === 'touch' && !this.buildMode.touchPans) this.buildMode.onPointerMove(point);
       this.buildMode.onPointerDown(point, event);
     });
     this.input.onPointer('move', (point, event) => {
@@ -1920,13 +1961,20 @@ class Game {
     if (this.panels.isOpen) {
       this.driveControls = { throttle: 0, steer: 0, brake: true };
       if (input.wasPressed('cancel') || input.wasPressed('inventory') && this.panels.current.kind === 'inventory'
-        || input.wasPressed('sonar') && this.panels.current.kind === 'sonar') this.panels.close();
+        || input.wasPressed('sonar') && this.panels.current.kind === 'sonar'
+        || input.wasPressed('map') && this.panels.current.kind === 'map') this.panels.close();
       // 作業台: Space で製作ボタンの押しっぱなしを切り替え
       else if (input.wasPressed('jump') && this.panels.benchCraft) this.panels.benchCraft.toggleHolding();
       this.moveDirection = { x: 0, z: 0 };
       return;
     }
 
+    // マップ（1.0.0）: M キー。開いている間は M でも閉じる（上のパネル表示中の処理）
+    if (input.wasPressed('map')) {
+      this.panels.open('map');
+      this.moveDirection = { x: 0, z: 0 };
+      return;
+    }
     if (input.wasPressed('cameraLeft')) rig.rotate(-1); // 画面右上の回転ボタン（十字キーからは外した。2026-12-05）
     if (input.wasPressed('cameraRight')) rig.rotate(1);
     if (input.wasPressed('zoomIn')) rig.zoomBy(-2);

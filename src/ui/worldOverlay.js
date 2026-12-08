@@ -205,8 +205,8 @@ export class WorldOverlay {
     const placed = [];
     for (const result of this.candidates) {
       if (placed.length >= maxPins) break;
-      // 柱の上の方（地面から6ブロック）を狙う。遠いほど柱が低く見えるので、少し上げる
-      const screen = effects.project({ x: result.x, y: result.y + 6, z: result.z });
+      // 1.0.0: 札は鉱床の地面の位置に下向きの矢印で立てる（上空に浮いていて場所が分かりにくかった）
+      const screen = effects.project({ x: result.x, y: result.y + 0.4, z: result.z });
       const front = screen.depth > 0 && screen.depth < 1;
       let dx = screen.x - frame.cx;
       let dy = screen.y - frame.cy;
