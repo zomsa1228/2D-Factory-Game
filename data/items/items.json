@@ -52,6 +52,10 @@
     {
       "id": "ammo",
       "name": "弾"
+    },
+    {
+      "id": "attachment",
+      "name": "銃のアタッチメント"
     }
   ],
   "items": [
@@ -95,7 +99,8 @@
       "name": "ボーキサイト",
       "category": "raw",
       "color": "#b0573a",
-      "stackSize": 64
+      "stackSize": 64,
+      "note": "アルミの原料（精製機で水と合わせてアルミナ溶液に）"
     },
     {
       "id": "wood",
@@ -529,18 +534,6 @@
       }
     },
     {
-      "id": "ration",
-      "name": "携帯食",
-      "category": "consumable",
-      "color": "#d9a35b",
-      "stackSize": 64,
-      "equip": {
-        "type": "food",
-        "heal": 35,
-        "cooldownSeconds": 1.0
-      }
-    },
-    {
       "id": "quartz",
       "name": "石英",
       "category": "raw",
@@ -663,7 +656,7 @@
       "category": "farm",
       "color": "#f3ead6",
       "stackSize": 64,
-      "note": "鶏がときどき落とす"
+      "note": "鶏がときどき落とす。調理機で目玉焼きに"
     },
     {
       "id": "leather",
@@ -671,7 +664,7 @@
       "category": "farm",
       "color": "#8a5a33",
       "stackSize": 64,
-      "note": "牛を倒すと落とす。装備の素材（使い道は今後）"
+      "note": "牛を倒すと落とす。バッグの素材"
     },
     {
       "id": "wool",
@@ -687,14 +680,15 @@
       "category": "farm",
       "color": "#f6f6f2",
       "stackSize": 64,
-      "note": "鶏を倒すと落とす。装備の素材（使い道は今後）"
+      "note": "鶏を倒すと落とす。矢の素材"
     },
     {
       "id": "cloth",
       "name": "布",
       "category": "basic_part",
       "color": "#d8d2c2",
-      "stackSize": 64
+      "stackSize": 64,
+      "note": "毛を紡績機で加工。パラシュートの素材"
     },
     {
       "id": "fertilizer",
@@ -759,6 +753,257 @@
         "pumpSeconds": 0.4,
         "spreadDegrees": 12,
         "ammo": "shell"
+      }
+    },
+    {
+      "id": "aluminum_scrap",
+      "name": "アルミくず",
+      "category": "basic_part",
+      "color": "#b8c4cc",
+      "stackSize": 64
+    },
+    {
+      "id": "alumina_solution",
+      "name": "アルミナ溶液",
+      "category": "fluid",
+      "color": "#d7e3ea",
+      "stackSize": 1
+    },
+    {
+      "id": "alclad_sheet",
+      "name": "アルクラッド・アルミシート",
+      "category": "basic_part",
+      "color": "#c9d3da",
+      "stackSize": 64
+    },
+    {
+      "id": "aluminum_casing",
+      "name": "アルミケース",
+      "category": "basic_part",
+      "color": "#aab6bf",
+      "stackSize": 64
+    },
+    {
+      "id": "processor",
+      "name": "プロセッサ",
+      "category": "electronic_part",
+      "color": "#3a8f5a",
+      "stackSize": 64
+    },
+    {
+      "id": "memory",
+      "name": "メモリー",
+      "category": "electronic_part",
+      "color": "#2f6e8f",
+      "stackSize": 64
+    },
+    {
+      "id": "storage_drive",
+      "name": "ストレージ",
+      "category": "electronic_part",
+      "color": "#5a5f8f",
+      "stackSize": 64
+    },
+    {
+      "id": "gpu",
+      "name": "グラフィックプロセッサ",
+      "category": "electronic_part",
+      "color": "#8f3a6e",
+      "note": "特別枠の電子部品。高度な自動化設備（クラウド搬入機・搬出機）に使う",
+      "stackSize": 64
+    },
+    {
+      "id": "fish",
+      "name": "魚",
+      "category": "farm",
+      "color": "#7fa6b8",
+      "note": "釣り竿で釣れる（海辺・浅瀬・沖と川。湿地では釣れない）。調理機で焼いて食べる",
+      "stackSize": 64
+    },
+    {
+      "id": "cooked_fish",
+      "name": "焼き魚",
+      "category": "consumable",
+      "color": "#c58a4a",
+      "equip": {
+        "type": "food",
+        "heal": 40,
+        "cooldownSeconds": 1.0
+      },
+      "stackSize": 64
+    },
+    {
+      "id": "fried_egg",
+      "name": "目玉焼き",
+      "category": "consumable",
+      "color": "#f2d36b",
+      "equip": {
+        "type": "food",
+        "heal": 20,
+        "cooldownSeconds": 1.0
+      },
+      "stackSize": 64
+    },
+    {
+      "id": "arrow",
+      "name": "矢",
+      "category": "ammo",
+      "color": "#b89a6a",
+      "stackSize": 100,
+      "note": "弓の矢。1射で1本使う（鉄のロッド＋羽根）"
+    },
+    {
+      "id": "bow",
+      "name": "弓",
+      "category": "equipment",
+      "color": "#8a5a33",
+      "stackSize": 1,
+      "equip": {
+        "type": "bow",
+        "damage": 30,
+        "range": 30,
+        "minRange": 8,
+        "chargeSeconds": 1.2,
+        "cooldownSeconds": 0.6,
+        "ammo": "arrow",
+        "magazine": 1,
+        "reloadSeconds": 0.6
+      },
+      "note": "押している（引き絞る）時間が長いほど遠くへ飛ぶ。操作はボルトアクションライフルと同じ"
+    },
+    {
+      "id": "fishing_rod",
+      "name": "釣り竿",
+      "category": "equipment",
+      "color": "#6f8a4a",
+      "stackSize": 1,
+      "equip": {
+        "type": "fishing",
+        "range": 6,
+        "cooldownSeconds": 0.4
+      },
+      "note": "水辺で使う。浮きが沈んだ瞬間に使うボタンを押すと釣れる"
+    },
+    {
+      "id": "parachute",
+      "name": "パラシュート",
+      "category": "equipment",
+      "color": "#d8d2c2",
+      "stackSize": 1,
+      "gearSlot": "parachute",
+      "note": "装備枠に入れておくと、高い所から落ちるときにジャンプで開いてゆっくり降りる（落下ダメージなし）"
+    },
+    {
+      "id": "backpack",
+      "name": "バッグ",
+      "category": "equipment",
+      "color": "#8a5a33",
+      "stackSize": 1,
+      "gearSlot": "back",
+      "note": "装備枠に入れると持ち物が9枠増える"
+    },
+    {
+      "id": "att_suppressor",
+      "name": "サプレッサー",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "muzzle",
+        "cost": 3,
+        "noise": -0.6,
+        "damage": -0.05
+      }
+    },
+    {
+      "id": "att_muzzle_brake",
+      "name": "マズルブレーキ",
+      "category": "attachment",
+      "color": "#6a7078",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "muzzle",
+        "cost": 2,
+        "noise": 0.3,
+        "spread": -0.3
+      }
+    },
+    {
+      "id": "att_long_barrel",
+      "name": "長銃身",
+      "category": "attachment",
+      "color": "#4a525b",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "barrel",
+        "cost": 4,
+        "range": 0.4,
+        "fireRate": -0.1
+      }
+    },
+    {
+      "id": "att_short_barrel",
+      "name": "短銃身",
+      "category": "attachment",
+      "color": "#5a626b",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "barrel",
+        "cost": 1,
+        "range": -0.25,
+        "fireRate": 0.1
+      }
+    },
+    {
+      "id": "att_red_dot",
+      "name": "ドットサイト",
+      "category": "attachment",
+      "color": "#2a2f35",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "cost": 2,
+        "zoom": 1.4,
+        "spread": -0.2
+      }
+    },
+    {
+      "id": "att_scope",
+      "name": "スコープ",
+      "category": "attachment",
+      "color": "#1e2226",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "cost": 5,
+        "zoom": 3,
+        "spread": -0.5
+      }
+    },
+    {
+      "id": "att_ext_mag",
+      "name": "拡張マガジン",
+      "category": "attachment",
+      "color": "#4a3f35",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "magazine",
+        "cost": 3,
+        "magazine": 0.5,
+        "reload": 0.2
+      }
+    },
+    {
+      "id": "att_quick_mag",
+      "name": "クイックマガジン",
+      "category": "attachment",
+      "color": "#5a4f3a",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "magazine",
+        "cost": 2,
+        "magazine": 0,
+        "reload": -0.35
       }
     }
   ]

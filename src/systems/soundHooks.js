@@ -123,7 +123,31 @@ export class SoundHooks {
     events.on('craft:changed', (detail) => {
       if (detail?.crafted) audio.play('craft');
     });
-    events.on('hub:shuttleLaunched', () => audio.play('launch'));
+    // 打ち上げの演出（1.0.0 仕様 5.5）: ボタン→警告音、コンテナが閉まる、ベルトでガシャン、ロック、扉（警告音は止まる）、カウントダウン、再び警告音とロケット
+    const hubAt = () => {
+      const hub = game.hubBuilding;
+      return hub ? { x: hub.x + 2.5, z: hub.z + 2.5 } : null;
+    };
+    events.on('hub:launchPressed', () => audio.play('alarm'));
+    events.on('hub:launchStage', (stage) => {
+      const at = hubAt();
+      const opts = at ? { at, range: 60 } : {};
+      if (stage === 'close') audio.play('container', opts);
+      if (stage === 'convey') { audio.play('machineStart', opts); audio.play('alarm'); }
+      if (stage === 'lock') audio.play('hubLock', opts);
+      if (stage === 'door') audio.play('hubDoor', opts);
+      if (stage === 'countdown') {
+        audio.play('hubCount');
+        setTimeout(() => audio.play('hubCount'), 1000);
+        setTimeout(() => audio.play('hubCount'), 2000);
+      }
+      if (stage === 'liftoff') { audio.play('alarm'); audio.play('launch', opts); }
+    });
+    events.on('hub:shuttleLanding', () => {
+      const at = hubAt();
+      audio.play('hubThruster', at ? { at, range: 80 } : {});
+      setTimeout(() => audio.play('hubTouchdown', at ? { at, range: 60 } : {}), 3800);
+    });
     events.on('sonar:changed', () => {
       if (game.sonar.survey && !this.sonarPlayed) {
         this.sonarPlayed = true;

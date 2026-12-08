@@ -32,6 +32,7 @@ import { Inventory } from './systems/inventory.js';
 import { Factory } from './systems/factory.js';
 import { ManualMining } from './systems/manualMining.js';
 import { HubSystem } from './systems/hub.js';
+import { SinkSystem } from './systems/sink.js';
 import { Handcraft, EQUIPMENT_STATION } from './systems/handcraft.js';
 import { SaveSystem } from './systems/saveSystem.js';
 import { storageOf } from './systems/storage.js';
@@ -127,6 +128,9 @@ class Game {
     else this.factory.setResourceNodes(this.layout.resourceNodes);
     this.mining = new ManualMining(data, this.inventory, this.events);
     this.hub = new HubSystem(data, this.inventory, this.factory, this.events, this.worldConfig.seed);
+    this.sink = new SinkSystem(data, this.hub, this.events);
+    this.factory.hubDelivery = this.hub;
+    this.factory.sink = this.sink;
     this.handcraft = new Handcraft(data, this.inventory, this.events);
     /** 装備作業場での手作り（装備だけ。作業場の画面を開いている間だけ進む） */
     this.equipCraft = new Handcraft(data, this.inventory, this.events, EQUIPMENT_STATION);
@@ -354,6 +358,7 @@ class Game {
     this.inventory.loadFrom({});
     for (const entry of this.data.config.startInventory?.items ?? []) this.inventory.add(entry.item, entry.amount);
     this.hub.loadFrom({});
+    this.sink.loadFrom({});
     this.factory.setCloud({});
     this.handcraft.loadFrom({});
     this.equipCraft.loadFrom({});
@@ -548,6 +553,7 @@ class Game {
     this.refundUnplaced(refunds);
     migrateSaveVersion(saved, this);
     this.hub.loadFrom(saved.hub);
+    this.sink.loadFrom(saved.sink ?? {});
     this.factory.setCloud(saved.cloud ?? {});
     this.returnUnusableHubFuel();
     this.handcraft.loadFrom(saved.handcraft);
@@ -623,6 +629,14 @@ class Game {
     const rest = fuel.amount - toCloud;
     if (rest > 0) this.inventory.add(fuel.item, rest);
     hub.fuel = null;
+  }
+
+  /** プレイヤーから Hub の中心までの距離（Hub が無ければ Infinity） */
+  distanceToHub() {
+    const hub = this.hubBuilding;
+    if (!hub) return Infinity;
+    const def = this.data.buildings.get('hub');
+    return Math.hypot(this.player.position.x - (hub.x + def.size.width / 2), this.player.position.z - (hub.z + def.size.depth / 2));
   }
 
   get hubBuilding() {
@@ -2168,7 +2182,7 @@ class Game {
 
     this.renderer.update(deltaSeconds, (buildingId) => {
       const building = this.factory.buildings.get(buildingId);
-      if (building?.typeId === 'hub') return { shuttleProgress: this.hub.shuttleProgress, generating: building.generating ?? 0 };
+      if (building?.typeId === 'hub') return { shuttleProgress: this.hub.shuttleProgress, launchStage: this.hub.launchStage, ready: this.hub.state === 'ready', filled: Object.keys(this.hub.delivered).length > 0, generating: building.generating ?? 0, roundTripSeconds: this.hub.roundTripTicks / this.hub.tps, tutorialStep: this.hub.tutorialIndex };
       if (building?.typeId === 'space_elevator') return { shuttleProgress: this.hub.elevator.shuttleProgress };
       if (building?.typeId === 'target_dummy') return { down: this.combat.down.has(buildingId), hitAge: building.lastHitTick === undefined ? 9 : (this.loop.tickCount - building.lastHitTick) / 60 };
       const def = building ? this.data.buildings.get(building.typeId) : null;

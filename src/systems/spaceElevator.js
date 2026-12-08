@@ -2,11 +2,12 @@
  * spaceElevator.js
  * 軌道エレベーターのランダム納品（エンドコンテンツ。2026-12-03 ユーザー指示、仕様19-5の「完全ランダム・専用アイテムなし・数量もランダム・要求はワールドに保存」）。
  *
- * - 全フェーズを終えると軌道エレベーターが解放される（data/phases/phases.json の spaceElevator.unlockAfter）。
+ * - チュートリアルを終えると軌道エレベーターが解放される（1.0.0 仕様 5.7。deliveries.json の 0-6 の unlocks）。
  * - エレベーターを建てると、1便ごとに pool から品物（種類数 itemsPerShipment）と数量（min〜max、5単位）をランダムに選んだ要求が出る。
  *   乱数はワールドのシードと便の番号から作るので、同じワールドなら同じ順に出る。出した要求はセーブに保存し、納品が終わるまで変わらない。
  * - 納品はエレベーターを開いて持ち物から行う（要求数量だけ消費、余りは残す）。全部納めるとシャトルが出発し、帰還すると次の要求が出る。
- * - 報酬は無く、送った便の数と品物ごとの合計を記録する。フェーズの納品（Hub）とは別に進み、Hub のシャトルとは独立。
+ * - 要求は解放済みの設備で作れる品物だけから選び、数量は便を重ねるほど増える（ramp）。
+ * - 送るとチケット（報酬の通貨）がもらえる。チケットは Hub のショップで使う。送った便の数と品物ごとの合計も記録する。
  */
 import { createSeededRandom, randomInt } from '../core/random.js';
 
@@ -17,7 +18,8 @@ export const ElevatorState = {
 };
 
 export class SpaceElevatorSystem {
-  constructor(gameData, inventory, factory, events, seed = 1, roundTripTicks = 600) {
+  constructor(gameData, inventory, factory, events, seed = 1, roundTripTicks = 600, hub = null) {
+    this.hub = hub;
     this.data = gameData;
     this.inventory = inventory;
     this.factory = factory;
@@ -59,15 +61,34 @@ export class SpaceElevatorSystem {
   generateOrder(number) {
     const random = createSeededRandom(((this.seed ^ 0xe1e7a7) + Math.imul(number, 2654435761)) >>> 0);
     const [minItems, maxItems] = this.config.itemsPerShipment ?? [2, 3];
-    const pool = [...this.config.pool];
+    const available = this.config.pool.filter((entry) => this.canProduce(entry.item));
+    const pool = available.length >= minItems ? available : [...this.config.pool];
+    const ramp = Math.min(1, (this.config.rampStart ?? 1) + number * (this.config.rampPerShipment ?? 0));
     const count = Math.min(pool.length, randomInt(random, minItems, maxItems));
     const requirements = [];
     for (let k = 0; k < count; k += 1) {
       const entry = pool.splice(Math.floor(random() * pool.length), 1)[0];
-      const amount = Math.max(5, Math.round(randomInt(random, entry.min, entry.max) / 5) * 5);
+      const amount = Math.max(5, Math.round((randomInt(random, entry.min, entry.max) * ramp) / 5) * 5);
       requirements.push({ item: entry.item, amount });
     }
     return { number, requirements };
+  }
+
+  /** 解放済みの設備（か作業台）で作れる品物か。原料は採掘機が解放済みなら可 */
+  canProduce(itemId) {
+    const unlocked = this.factory.unlocked;
+    const item = this.data.items.get(itemId);
+    if (item?.category === 'raw') return unlocked.has('miner');
+    for (const recipe of this.data.recipes.values()) {
+      if (!recipe.outputs.some((out) => out.item === itemId)) continue;
+      if (recipe.building === 'workbench' || unlocked.has(recipe.building)) return true;
+    }
+    return false;
+  }
+
+  /** この便で送るともらえるチケット */
+  ticketsFor(order) {
+    return (this.config.ticketsBase ?? 2) + (order?.requirements.length ?? 0) * (this.config.ticketsPerKind ?? 1);
   }
 
   remainingFor(requirement) {
@@ -102,6 +123,7 @@ export class SpaceElevatorSystem {
     if (this.shuttleTicks < this.roundTripTicks) return;
     for (const requirement of this.order.requirements) this.totals[requirement.item] = (this.totals[requirement.item] ?? 0) + requirement.amount;
     this.shipped += 1;
+    this.hub?.addTickets(this.ticketsFor(this.order), `軌道エレベーター 第${this.order.number}便`);
     this.shipping = false;
     this.shuttleTicks = 0;
     this.delivered = {};

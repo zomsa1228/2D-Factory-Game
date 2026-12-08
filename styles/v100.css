@@ -1,0 +1,195 @@
+/*
+  v100.css — 1.0.0 で足したUI（2026-12-09）
+  シャトルのカウントダウン、打ち上げボタン、作業の選択（番号＋□）、アイコン式の納品、ショップ。
+  配色・書体は game.css の変数を使う（DESIGN.md）。
+*/
+
+/* ---------- 画面上部: シャトル帰還までのカウントダウン ---------- */
+.shuttle-banner {
+  position: fixed;
+  top: calc(8px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 5px 12px 6px;
+  background: var(--plate);
+  border: 1px solid var(--line-dim);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  pointer-events: none;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  animation: v100-drop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.shuttle-banner[hidden] { display: none; }
+.shuttle-banner .icon { color: var(--amber); }
+.shuttle-banner__bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  background: var(--well);
+  overflow: hidden;
+}
+.shuttle-banner__fill {
+  display: block;
+  height: 100%;
+  background: var(--line);
+  transform-origin: left;
+  transition: transform 0.2s linear;
+}
+
+/* ---------- でかい打ち上げボタン ---------- */
+.launch-button {
+  position: fixed;
+  left: 50%;
+  bottom: calc(150px + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+  justify-content: center;
+  padding: 14px 28px;
+  font: 700 22px/1 var(--font-body);
+  letter-spacing: 0.08em;
+  color: var(--amber-ink);
+  background: repeating-linear-gradient(135deg, var(--amber) 0 18px, #f5a14c 18px 36px);
+  border: 2px solid #ffd2a0;
+  cursor: pointer;
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  box-shadow: 0 0 0 4px rgba(240, 138, 44, 0.25);
+  animation: v100-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), v100-pulse 1.4s ease-in-out 0.42s infinite;
+  -webkit-tap-highlight-color: transparent;
+}
+.launch-button[hidden] { display: none; }
+.launch-button:active { transform: translateX(-50%) scale(0.95); }
+.launch-button:disabled { filter: grayscale(0.7) brightness(0.7); cursor: default; animation: none; }
+.launch-button--panel {
+  position: static;
+  transform: none;
+  width: 100%;
+  animation: v100-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.launch-button--panel:active { transform: scale(0.97); }
+
+@keyframes v100-pop {
+  0% { opacity: 0; scale: 0.6; }
+  100% { opacity: 1; scale: 1; }
+}
+@keyframes v100-pulse {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(240, 138, 44, 0.25); }
+  50% { box-shadow: 0 0 0 10px rgba(240, 138, 44, 0.05); }
+}
+@keyframes v100-drop {
+  0% { opacity: 0; translate: 0 -12px; }
+  100% { opacity: 1; translate: 0 0; }
+}
+
+/* ---------- 作業の選択: フェーズのタブと番号の□ ---------- */
+.phase-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 2px 0 6px;
+}
+.phase-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink-dim);
+  background: var(--well);
+  border: 1px solid var(--plate-edge);
+  cursor: pointer;
+}
+.phase-tab__num {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--line);
+}
+.phase-tab.is-active { color: var(--ink); border-color: var(--amber); box-shadow: inset 0 -2px 0 var(--amber); }
+.phase-tab.is-done .phase-tab__num { color: var(--good); }
+
+.step-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.step-box {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  font: 700 18px/1 var(--font-mono);
+  color: var(--ink);
+  background: var(--well);
+  border: 2px solid var(--plate-edge-strong);
+  cursor: pointer;
+  transition: transform 0.12s ease-out, border-color 0.12s;
+  -webkit-tap-highlight-color: transparent;
+}
+.step-box:active { transform: scale(0.92); }
+.step-box__mark {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  line-height: 0;
+  color: var(--good);
+}
+.step-box.is-picked { border-color: var(--amber); background: var(--plate-raised); }
+.step-box.is-active { box-shadow: inset 0 -3px 0 var(--line); }
+.step-box.is-done { color: var(--ink-faint); }
+.step-box.is-flying .step-box__mark { color: var(--amber); }
+
+/* ---------- アイコン式の納品 ---------- */
+.req-grid {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 4px;
+}
+.req-tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  background: var(--well);
+  border: 1px solid var(--plate-edge);
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+.req-tile .item-icon { width: 40px; height: 40px; }
+.req-tile__count { font: 15px/1 var(--font-mono); color: var(--ink); }
+.req-tile__name { font-size: 10px; color: var(--ink-dim); max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.req-tile__have { font-size: 10px; color: var(--ink-faint); }
+.req-tile__bar { width: 100%; height: 3px; background: var(--plate-edge); overflow: hidden; }
+.req-tile__fill { display: block; height: 100%; background: var(--line); transform-origin: left; transition: transform 0.3s ease-out; }
+.req-tile.is-done { border-color: var(--good); }
+.req-tile.is-done .req-tile__count { color: var(--good); }
+.req-tile.is-done .req-tile__fill { background: var(--good); }
+
+/* ---------- ショップ ---------- */
+.shop-tickets {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font: 16px/1 var(--font-mono);
+  color: var(--amber);
+}
+.shop-tile__price { display: inline-flex; align-items: center; gap: 2px; color: var(--amber); }
+.shop-tile:disabled { cursor: default; }
+
+@media (prefers-reduced-motion: reduce) {
+  .shuttle-banner, .launch-button, .launch-button--panel { animation: none; }
+}

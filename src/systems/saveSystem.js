@@ -160,6 +160,7 @@ export class SaveSystem {
       hotbar: game.hotbar.toJSON(),
       gear: game.gear?.toJSON() ?? null,
       chainsaw: game.chainsaw?.toJSON() ?? null,
+      sink: game.sink?.toJSON() ?? null,
       farm: game.farm?.toJSON() ?? null,
       gameVersion: '0.7.1',
       creative: game.creative,

@@ -448,29 +448,160 @@ export function buildHubModel(scene) {
   const pad = { x: -1.3, y: 0.62, z: -0.75 };
   shuttle.root.position.set(pad.x, pad.y, pad.z);
 
+  // ロケットの横の倉庫（納品物の入るコンテナ）と、ロケットへ運ぶ短いベルト（1.0.0 仕様 5.4・5.5）
+  const depot = new TransformNode('hub_depot', scene);
+  depot.parent = root;
+  depot.position.set(-1.3, 0.32, -2.05);
+  const depotKit = new ModelKit(scene, 'hub_depot_mesh');
+  depotKit.box(PALETTE.frame, 0.9, 0.08, 0.7, 0, 0, 0);
+  depotKit.box(PALETTE.rubber, 0.16, 0.05, 1.0, 0, 0.08, 0.55); // ベルト
+  depotKit.build(depot);
+  const crate = new TransformNode('hub_crate', scene);
+  crate.parent = depot;
+  const crateKit = new ModelKit(scene, 'hub_crate_mesh');
+  crateKit.chamferBox(PALETTE.orange, 0.5, 0.36, 0.42, 0.04, 0, 0.08, 0);
+  crateKit.hazardStripe(0.5, 0.05, 0.43, 0, 0.3, 0, 'x', 3);
+  crateKit.build(crate);
+  const lid = new TransformNode('hub_crate_lid', scene);
+  lid.parent = crate;
+  lid.position.set(0, 0.44, 0.21);
+  const lidKit = new ModelKit(scene, 'hub_crate_lid_mesh');
+  lidKit.box(PALETTE.frame, 0.52, 0.04, 0.44, 0, 0, -0.22);
+  lidKit.build(lid);
+  const readyLamp = dynamicGlow(scene, 'hub_ready_lamp', PALETTE.glowTeal);
+  glowBox(scene, readyLamp, 0.5, 0.04, 0.04, 0, 0.62, -0.32, depot);
+  // 打ち上げの煙（簡単な板の玉。演出中だけ見える）
+  const smoke = [];
+  const smokeMat = new StandardMaterial('hub_smoke', scene);
+  smokeMat.diffuseColor = new Color3(0.82, 0.8, 0.76);
+  smokeMat.emissiveColor = new Color3(0.35, 0.34, 0.32);
+  smokeMat.specularColor = Color3.Black();
+  smokeMat.alpha = 0.55;
+  for (let i = 0; i < 14; i += 1) {
+    const puff = MeshBuilder.CreateIcoSphere('hub_smoke_puff', { radius: 0.35, subdivisions: 1, flat: true }, scene);
+    puff.material = smokeMat;
+    puff.parent = root;
+    puff.isVisible = false;
+    puff.isPickable = false;
+    puff.metadata = { noShadow: true };
+    smoke.push({ mesh: puff, life: 0, vx: 0, vz: 0 });
+  }
+  let smokeIndex = 0;
+  const emitSmoke = (strength) => {
+    const entry = smoke[smokeIndex % smoke.length];
+    smokeIndex += 1;
+    const angle = Math.random() * Math.PI * 2;
+    entry.life = 1;
+    entry.vx = Math.cos(angle) * (0.8 + Math.random()) * strength;
+    entry.vz = Math.sin(angle) * (0.8 + Math.random()) * strength;
+    entry.mesh.position.set(pad.x, pad.y + 0.1, pad.z);
+    entry.mesh.scaling.setAll(0.4);
+    entry.mesh.isVisible = true;
+  };
+
   let time = 0;
+  let smokeTimer = 0;
   return {
     root,
     shuttle,
-    /** シャトル演出。progress: 0=発射台、0.5=宇宙、1=帰還。null=待機 */
+    /**
+     * シャトル演出。launchStage: 打ち上げの段（alarm〜liftoff）。shuttleProgress: 0〜1 の往復（null=発射台）。
+     * 往路は轟音でゆっくり上昇しつつ加速、復路は最後の数秒でスラスターを噴かしながら静かに降りて着陸する。
+     */
     animate(deltaSeconds, state) {
       time += deltaSeconds;
       radar.rotation.y += deltaSeconds * 0.8;
-      beacon.emissiveColor.set(Math.sin(time * 3) > 0 ? 1 : 0.25, 0.2, 0.15);
+      const stage = state.launchStage;
+      const alarming = stage && ['alarm', 'close', 'convey', 'lock', 'liftoff'].includes(stage.id);
+      beacon.emissiveColor.set(Math.sin(time * (alarming ? 14 : 3)) > 0 ? 1 : 0.25, 0.2, 0.15);
       burner.animate(deltaSeconds, { generating: state.generating ?? 0 });
+      readyLamp.emissiveColor.set(state.ready ? 0.3 : 0.1, state.ready ? 1 : 0.35, state.ready ? 0.7 : 0.3);
 
+      // 倉庫のコンテナ: 待機中は開いている。閉じる→ベルトでロケットへ→消える。シャトルが戻るまで空
+      let lidAngle = -1.1;
+      let crateZ = 0;
+      let crateScale = state.filled || state.ready ? 1 : 0.85;
+      let crateVisible = true;
+      if (stage) {
+        const order = ['alarm', 'close', 'convey', 'lock', 'door', 'countdown', 'liftoff'];
+        const at = order.indexOf(stage.id);
+        if (at >= 1) lidAngle = stage.id === 'close' ? -1.1 * (1 - easeOut(stage.t)) : 0;
+        if (stage.id === 'convey') {
+          crateZ = easeInOut(stage.t) * 1.15;
+          crateScale = 1 - stage.t * 0.6;
+          if (stage.t > 0.6) shuttle.root.position.x = pad.x + Math.sin(stage.t * 60) * 0.004; // ガシャン
+        }
+        if (at >= 3) crateVisible = false;
+      } else if (state.shuttleProgress !== null && state.shuttleProgress !== undefined) {
+        crateVisible = state.filled;
+        crateScale = 0.85;
+      }
+      lid.rotation.x = lidAngle;
+      crate.position.z = crateZ;
+      crate.scaling.setAll(crateScale);
+      crate.setEnabled(crateVisible);
+
+      // 煙
+      for (const entry of smoke) {
+        if (entry.life <= 0) continue;
+        entry.life -= deltaSeconds * 0.45;
+        entry.mesh.position.x += entry.vx * deltaSeconds;
+        entry.mesh.position.z += entry.vz * deltaSeconds;
+        entry.mesh.position.y += deltaSeconds * 0.4;
+        entry.mesh.scaling.setAll(0.4 + (1 - entry.life) * 2.2);
+        if (entry.life <= 0) entry.mesh.isVisible = false;
+      }
+
+      shuttle.root.position.x = stage?.id === 'convey' ? shuttle.root.position.x : pad.x;
+      if (stage) {
+        let height = 0;
+        if (stage.id === 'countdown') shuttle.root.position.x = pad.x + Math.sin(time * 70) * 0.01 * stage.t;
+        if (stage.id === 'liftoff') {
+          const t = stage.t * 3; // 秒
+          height = 0.5 * 2.2 * t * t; // ゆっくり上昇しつつ加速
+          smokeTimer -= deltaSeconds;
+          if (smokeTimer <= 0 && t < 2.6) { emitSmoke(1.6); smokeTimer = 0.06; }
+        } else if (stage.id === 'countdown' && stage.t > 0.6) {
+          smokeTimer -= deltaSeconds;
+          if (smokeTimer <= 0) { emitSmoke(0.6); smokeTimer = 0.12; }
+        }
+        shuttle.root.position.y = pad.y + height;
+        shuttle.root.setEnabled(true);
+        shuttle.flameMesh.isVisible = stage.id === 'liftoff';
+        shuttle.flameMesh.scaling.y = 0.9 + Math.random() * 0.8;
+        return;
+      }
       const progress = state.shuttleProgress;
-      if (progress === null) {
+      if (progress === null || progress === undefined) {
         shuttle.root.position.y = pad.y;
+        shuttle.root.setEnabled(true);
         shuttle.flameMesh.isVisible = false;
         return;
       }
-      const height = progress < 0.5 ? Math.pow(progress * 2, 2) * 45 : Math.pow((1 - progress) * 2, 2) * 45;
-      shuttle.root.position.y = pad.y + height;
-      shuttle.flameMesh.isVisible = height > 0.05;
-      shuttle.flameMesh.scaling.y = 0.7 + Math.random() * 0.6;
+      // 往復中: 宇宙にいる間は見えない。最後の 4 秒でスラスターを噴かしながら降りてくる
+      const total = state.roundTripSeconds ?? 12;
+      const left = (1 - progress) * total;
+      if (left > 4) {
+        shuttle.root.setEnabled(false);
+        return;
+      }
+      shuttle.root.setEnabled(true);
+      const t = left / 4; // 1=上空 → 0=着地
+      shuttle.root.position.y = pad.y + 30 * t * t; // 減速しながら降りる
+      shuttle.flameMesh.isVisible = true;
+      shuttle.flameMesh.scaling.y = 0.4 + t * 0.6 + Math.random() * 0.3;
+      smokeTimer -= deltaSeconds;
+      if (t < 0.15 && smokeTimer <= 0) { emitSmoke(1); smokeTimer = 0.08; }
     },
   };
+}
+
+function easeOut(t) {
+  return 1 - (1 - t) * (1 - t);
+}
+
+function easeInOut(t) {
+  return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
 }
 
 /* ================================================================== */

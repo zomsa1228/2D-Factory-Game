@@ -1,11 +1,22 @@
 {
-  "_comment": "フェーズと技術解放（仕様19-5）。フェーズの納品は Hub で行い、軌道エレベーターは要らない（2026-12-03 ユーザー指示）。各フェーズの課題（tasks）は固定で、最後の課題で解放。数量・解放内容はすべて仮値。features は設備以外の機能の解放（cloud_storage = インターネット解放でクラウドストレージがどこからでも使える。仕様19-3）。ランダム納品は spaceElevator（エンドコンテンツ）。",
+  "_comment": "フェーズ（2026-12-09 1.0.0 仕様書 第3章）。フェーズ1からは選択式: 各フェーズに複数のステップがあり、好きな順に選んで進める。ステップを選んだ時点でその解放（unlocks・features）が使えるようになる（解放はステップ単位。フェーズ末の一括解放は廃止）。前のフェーズのステップを全部終えると次のフェーズが選べる。農業（independent）はチュートリアル後いつでも選べる独立フェーズ。納品物は Hub（ロケットの横の倉庫）に入り、揃ったら打ち上げボタンで送る。rate は「◯個/分を◯分維持」型のレート課題（Hub の搬入口へベルトで届いた分だけ数える）。数量はすべて仮値。",
   "phases": [
     {
       "id": "phase_1",
+      "number": 1,
       "name": "基礎物流",
-      "tasks": [
+      "steps": [
         {
+          "id": "step_1_1",
+          "stage": "1-1",
+          "title": "速いベルトで運ぶ",
+          "learn": "速いベルト",
+          "description": "ベルトコンベア Mk.2 は Mk.1 の2倍の速さで運ぶ。今のラインを置き換えて、鉄板を速く作ろう。",
+          "hint": "ベルトは上からなぞると同じ向きのまま上位版に置き換わります。",
+          "unlocks": [
+            "belt_mk2",
+            "conveyor_lift_mk2"
+          ],
           "requirements": [
             {
               "item": "iron_plate",
@@ -14,59 +25,202 @@
           ]
         },
         {
+          "id": "step_1_2",
+          "stage": "1-2",
+          "title": "貯めて仕分ける",
+          "learn": "倉庫とコンテナ",
+          "description": "仕分け倉庫は決めた品物だけを受け取る。ラインの途中に置いて、余った物を貯めておこう。",
+          "hint": "倉庫の画面で受け取る品物を選べます。",
+          "unlocks": [
+            "storage_filter",
+            "container"
+          ],
           "requirements": [
             {
               "item": "iron_rod",
               "amount": 50
-            },
-            {
-              "item": "wire",
-              "amount": 60
             }
           ]
         },
         {
+          "id": "step_1_3",
+          "stage": "1-3",
+          "title": "組立機で部品を作る",
+          "learn": "2種類の材料",
+          "description": "組立機は2種類の部品を組み合わせる。鉄板とネジから強化鉄板を作ろう。",
+          "hint": "入口は後ろに2つ。鉄板とネジのベルトをそれぞれつなぎます。",
+          "unlocks": [
+            "assembler"
+          ],
           "requirements": [
             {
-              "item": "iron_ingot",
-              "amount": 100
-            },
+              "item": "reinforced_iron_plate",
+              "amount": 5
+            }
+          ]
+        },
+        {
+          "id": "step_1_4",
+          "stage": "1-4",
+          "title": "石炭で大きく発電する",
+          "learn": "石炭発電",
+          "description": "石炭発電機はバイオマス発電機よりずっと強い。石炭を掘って運び、電力を増やそう。",
+          "hint": "石炭発電機には石炭と水の両方が要ります（水はフェーズ2のパイプで）。まずは石炭を集めて納品しましょう。",
+          "unlocks": [
+            "coal_generator"
+          ],
+          "requirements": [
             {
-              "item": "copper_ingot",
+              "item": "coal",
               "amount": 50
             }
           ]
+        },
+        {
+          "id": "step_1_5",
+          "stage": "1-5",
+          "title": "トラックで遠くへ運ぶ",
+          "learn": "トラック輸送",
+          "description": "トラック用の道とターミナルを置いて、離れた鉱床から自動で運ばせよう。",
+          "hint": "ターミナルの「路線」タブで停車地を並べます。トラックは燃料が要ります。",
+          "unlocks": [
+            "truck_route",
+            "truck",
+            "road_terminal"
+          ],
+          "requirements": [
+            {
+              "item": "iron_plate",
+              "amount": 80
+            }
+          ]
+        },
+        {
+          "id": "step_1_6",
+          "stage": "1-6",
+          "title": "探検して新しい資源を見つける",
+          "learn": "探検",
+          "description": "探索車で遠くへ出かけて、石灰岩などの新しい資源を見つけよう。",
+          "hint": "ソナー（V）で近くの資源を探せます。マップ（M）にポイントを置いておくと迷いません。",
+          "unlocks": [
+            "explorer"
+          ],
+          "requirements": [
+            {
+              "item": "limestone",
+              "amount": 30
+            }
+          ]
         }
-      ],
-      "unlocks": [
-        "belt_mk2",
-        "conveyor_lift_mk2",
-        "coal_generator",
-        "storage_filter",
-        "container",
-        "truck",
-        "explorer",
-        "truck_route",
-        "truck_terminal",
-        "road_terminal",
-        "timing_gate",
-        "assembler",
-        "farmland",
-        "farmland_2x2",
-        "water_trough",
-        "water_trough_half",
-        "fence",
-        "fence_gate",
-        "cooker",
-        "composter",
-        "spinner"
+      ]
+    },
+    {
+      "id": "farm",
+      "number": "農",
+      "name": "農業",
+      "independent": true,
+      "steps": [
+        {
+          "id": "step_farm_1",
+          "stage": "農-1",
+          "title": "畑で育てる",
+          "learn": "畑",
+          "description": "畑土台に種を蒔くと作物が育つ。小麦を育てて納品しよう。",
+          "hint": "種は草を刈ると手に入ります。",
+          "unlocks": [
+            "farmland_2x2",
+            "farmland"
+          ],
+          "requirements": [
+            {
+              "item": "wheat",
+              "amount": 30
+            }
+          ]
+        },
+        {
+          "id": "step_farm_2",
+          "stage": "農-2",
+          "title": "水と囲い",
+          "learn": "水と柵",
+          "description": "水槽土台の水は土台の上を流れて畑を潤す。柵で囲えば動物も飼える。",
+          "hint": "水は土台の上をまっすぐ8マス流れ、壁で止まります。",
+          "unlocks": [
+            "water_trough",
+            "water_trough_half",
+            "fence",
+            "fence_gate"
+          ],
+          "requirements": [
+            {
+              "item": "carrot",
+              "amount": 20
+            },
+            {
+              "item": "potato",
+              "amount": 20
+            }
+          ]
+        },
+        {
+          "id": "step_farm_3",
+          "stage": "農-3",
+          "title": "調理する",
+          "learn": "調理機",
+          "description": "調理機で小麦をパンにする。食べ物は体力を回復する。",
+          "hint": "調理機は電気で動きます。",
+          "unlocks": [
+            "cooker"
+          ],
+          "requirements": [
+            {
+              "item": "bread",
+              "amount": 10
+            }
+          ]
+        },
+        {
+          "id": "step_farm_4",
+          "stage": "農-4",
+          "title": "余りを肥料に、毛を布に",
+          "learn": "堆肥と紡績",
+          "description": "余った作物は堆肥機で肥料に、羊の毛は紡績機で布にできる。布はパラシュートの素材になる。",
+          "hint": "肥料を畑に撒くと早く育ちます。",
+          "unlocks": [
+            "composter",
+            "spinner"
+          ],
+          "requirements": [
+            {
+              "item": "fertilizer",
+              "amount": 10
+            },
+            {
+              "item": "cloth",
+              "amount": 10
+            }
+          ]
+        }
       ]
     },
     {
       "id": "phase_2",
+      "number": 2,
       "name": "鉄道と液体",
-      "tasks": [
+      "steps": [
         {
+          "id": "step_2_1",
+          "stage": "2-1",
+          "title": "線路と貨物列車",
+          "learn": "鉄道",
+          "description": "線路を敷いて貨物駅を置き、石炭機関車にコンテナ車をつないで遠くの資源を運ぼう。",
+          "hint": "機関車を建ててから、後ろにコンテナ車を1両ずつ建ててつなぎます。",
+          "unlocks": [
+            "wide_rail",
+            "freight_station",
+            "loco_steam",
+            "wagon_container"
+          ],
           "requirements": [
             {
               "item": "cable",
@@ -79,11 +233,38 @@
           ]
         },
         {
+          "id": "step_2_2",
+          "stage": "2-2",
+          "title": "旅客列車",
+          "learn": "旅客輸送",
+          "description": "旅客駅と客車で、遠くの拠点へ素早く移動しよう。",
+          "hint": "停車中に乗り降りできます。",
+          "unlocks": [
+            "passenger_station_w",
+            "wagon_coach"
+          ],
           "requirements": [
             {
               "item": "iron_plate",
               "amount": 120
-            },
+            }
+          ]
+        },
+        {
+          "id": "step_2_3",
+          "stage": "2-3",
+          "title": "電化と高速化",
+          "learn": "電化",
+          "description": "電化線路と電気機関車は最も速く強い。コンテナターミナルで列車とトラックの荷を載せ替えよう。",
+          "hint": "電気機関車は電化線路の上だけを走ります（モーターは鋳造炉の鋼鉄から作ります）。",
+          "unlocks": [
+            "electric_wide_rail",
+            "loco_electric",
+            "loco_diesel",
+            "container_terminal_road",
+            "container_truck"
+          ],
+          "requirements": [
             {
               "item": "coal",
               "amount": 100
@@ -91,11 +272,43 @@
           ]
         },
         {
+          "id": "step_2_4",
+          "stage": "2-4",
+          "title": "パイプで水を運ぶ",
+          "learn": "液体",
+          "description": "揚水ポンプで池の水をくみ、パイプで運ぶ。石炭発電機にも水が要る。",
+          "hint": "パイプはベルトと同じようになぞって敷きます。",
+          "unlocks": [
+            "pipe_mk1",
+            "water_extractor",
+            "water_pump",
+            "fluid_tank_mk1"
+          ],
           "requirements": [
             {
               "item": "copper_ingot",
               "amount": 100
-            },
+            }
+          ]
+        },
+        {
+          "id": "step_2_5",
+          "stage": "2-5",
+          "title": "原油と精製",
+          "learn": "石油",
+          "description": "原油は海辺などの遠い場所から湧き出る。精製機でプラスチックやゴム、燃料に変えよう。",
+          "hint": "原油はタンク車で運ぶと効率よく集められます。",
+          "unlocks": [
+            "oil_extractor",
+            "refinery",
+            "pipe_mk2",
+            "pipe_junction",
+            "pump",
+            "fluid_tank",
+            "fluid_tank_mk3",
+            "wagon_tank"
+          ],
+          "requirements": [
             {
               "item": "limestone",
               "amount": 100
@@ -105,82 +318,103 @@
               "amount": 150
             }
           ]
+        },
+        {
+          "id": "step_2_6",
+          "stage": "2-6",
+          "title": "液体を詰めて運ぶ",
+          "learn": "充填",
+          "description": "充填機で液体を容器に詰めると、ベルトやトラックで運べる。",
+          "hint": "空き容器はプラスチックから製作機で作れます。",
+          "unlocks": [
+            "filler",
+            "belt_mk3",
+            "conveyor_lift_mk3",
+            "storage_large"
+          ],
+          "requirements": [
+            {
+              "item": "packaged_fuel",
+              "amount": 30
+            }
+          ]
         }
-      ],
-      "unlocks": [
-        "rail",
-        "electric_rail",
-        "freight_terminal",
-        "passenger_terminal",
-        "locomotive",
-        "container_truck",
-        "passenger_train",
-        "pipe_mk1",
-        "pipe_mk2",
-        "pipe_junction",
-        "pump",
-        "fluid_tank",
-        "water_extractor",
-        "water_pump",
-        "oil_extractor",
-        "refinery",
-        "filler",
-        "belt_mk3",
-        "conveyor_lift_mk3",
-        "storage_large",
-        "fluid_tank_mk1",
-        "fluid_tank_mk3",
-        "wide_rail",
-        "electric_wide_rail",
-        "freight_station",
-        "container_terminal",
-        "container_terminal_road",
-        "passenger_station_w",
-        "loco_steam",
-        "loco_diesel",
-        "loco_electric",
-        "wagon_container",
-        "wagon_tank",
-        "wagon_coach"
       ]
     },
     {
       "id": "phase_3",
-      "name": "精製とインターネット",
-      "tasks": [
+      "number": 3,
+      "name": "複合加工",
+      "steps": [
         {
+          "id": "step_3_1",
+          "stage": "3-1",
+          "title": "鋳造炉で鋼鉄を作る",
+          "learn": "鋳造",
+          "description": "鋳造炉は2種類の素材を一緒に溶かす。鉄鉱石と石炭から鋼鉄インゴットを作り、鋼梁にしよう。",
+          "hint": "鋼鉄インゴットから製作機で鋼管・鋼梁を作れます。",
+          "unlocks": [
+            "foundry"
+          ],
+          "requirements": [
+            {
+              "item": "steel_beam",
+              "amount": 10
+            }
+          ]
+        },
+        {
+          "id": "step_3_2",
+          "stage": "3-2",
+          "title": "混合して強い燃料を作る",
+          "learn": "混合",
+          "description": "混合機で廃重油・燃料・硫黄・石油コークスを混ぜてターボ燃料を作り、燃料発電機で使おう。",
+          "hint": "硫黄は荒地や間欠泉の土地で見つかります。",
+          "unlocks": [
+            "blender",
+            "fuel_generator"
+          ],
+          "requirements": [
+            {
+              "item": "packaged_turbofuel",
+              "amount": 30
+            }
+          ]
+        },
+        {
+          "id": "step_3_3",
+          "stage": "3-3",
+          "title": "アルミを精錬する",
+          "learn": "アルミ",
+          "description": "ボーキサイトと水を精製機でアルミナ溶液にし、シリカを加えてアルミくずに、鋳造炉でアルミインゴットにする。",
+          "hint": "ボーキサイトは山岳や台地の遠い場所にあります。鉄道で運びましょう。",
+          "unlocks": [],
+          "requirements": [
+            {
+              "item": "aluminum_ingot",
+              "amount": 50
+            }
+          ]
+        },
+        {
+          "id": "step_3_4",
+          "stage": "3-4",
+          "title": "石油製品を量産する",
+          "learn": "量産",
+          "description": "精製機を並べてプラスチック・ゴム・石油コークスを量産しよう。",
+          "hint": "廃重油を捨てずに石油コークスへ回すと詰まりません。",
+          "unlocks": [
+            "belt_mk4",
+            "conveyor_lift_mk4"
+          ],
           "requirements": [
             {
               "item": "plastic",
-              "amount": 60
+              "amount": 150
             },
             {
               "item": "rubber",
-              "amount": 60
-            }
-          ]
-        },
-        {
-          "requirements": [
-            {
-              "item": "packaged_fuel",
-              "amount": 60
-            },
-            {
-              "item": "packaged_water",
-              "amount": 60
-            }
-          ]
-        },
-        {
-          "requirements": [
-            {
-              "item": "cable",
-              "amount": 120
-            },
-            {
-              "item": "screw",
-              "amount": 300
+              "amount": 150
             },
             {
               "item": "petroleum_coke",
@@ -188,40 +422,106 @@
             }
           ]
         }
-      ],
-      "unlocks": [
-        "fuel_generator",
-        "belt_mk4",
-        "conveyor_lift_mk4",
-        "manufacturer",
-        "blender",
-        "transformer",
-        "signal_wire",
-        "repeater",
-        "collector",
-        "dispenser"
-      ],
-      "features": [
-        "cloud_storage"
       ]
     },
     {
       "id": "phase_4",
-      "name": "クラウド物流",
-      "tasks": [
+      "number": 4,
+      "name": "コンピュータ",
+      "steps": [
         {
+          "id": "step_4_1",
+          "stage": "4-1",
+          "title": "製造機でコンピューターを作る",
+          "learn": "製造機",
+          "description": "アルミのヒートシンクと、半導体から作るプロセッサ・メモリー・ストレージを製造機で組み合わせてコンピューターを作ろう。",
+          "hint": "ヒートシンクはアルクラッド・アルミシートと銅板から組立機で作ります。",
+          "unlocks": [
+            "manufacturer"
+          ],
           "requirements": [
             {
-              "item": "iron_plate",
-              "amount": 400
-            },
-            {
-              "item": "copper_ingot",
-              "amount": 300
+              "item": "computer",
+              "amount": 3
             }
           ]
         },
         {
+          "id": "step_4_2",
+          "stage": "4-2",
+          "title": "配線で細かく制御する",
+          "learn": "信号回路",
+          "description": "銅線・中継器・変圧器で信号回路を組み、ラインを細かく制御しよう。",
+          "hint": "計測ゲートでラインの流れを測れます。",
+          "unlocks": [
+            "signal_wire",
+            "repeater",
+            "transformer",
+            "collector",
+            "dispenser",
+            "timing_gate"
+          ],
+          "requirements": [
+            {
+              "item": "cable",
+              "amount": 120
+            }
+          ]
+        },
+        {
+          "id": "step_4_2b",
+          "stage": "4-2b",
+          "title": "スマート分配器を使う",
+          "learn": "仕分け",
+          "description": "スマート分配器は出口ごとに通す品物を選べる。混ざったベルトを仕分けよう。",
+          "hint": "分配器の画面で出口ごとの品物を選びます。",
+          "unlocks": [
+            "splitter_smart"
+          ],
+          "requirements": [
+            {
+              "item": "processor",
+              "amount": 5
+            }
+          ]
+        },
+        {
+          "id": "step_4_3",
+          "stage": "4-3",
+          "title": "インターネット解放",
+          "learn": "クラウド",
+          "description": "コンピューターを送ると、Hub の保管（クラウドストレージ）がどこからでも使えるようになる。",
+          "hint": "",
+          "unlocks": [],
+          "requirements": [
+            {
+              "item": "computer",
+              "amount": 10
+            }
+          ],
+          "features": [
+            "cloud_storage"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase_5",
+      "number": 5,
+      "name": "クラウド物流",
+      "steps": [
+        {
+          "id": "step_5_1",
+          "stage": "5-1",
+          "title": "クラウドへ送る",
+          "learn": "クラウド搬入",
+          "description": "クラウド搬入機でベルトの品物をクラウドへ送ろう。",
+          "hint": "グラフィックプロセッサが材料に要ります。",
+          "unlocks": [
+            "cloud_uploader",
+            "belt_mk5",
+            "conveyor_lift_mk5"
+          ],
           "requirements": [
             {
               "item": "cable",
@@ -234,6 +534,15 @@
           ]
         },
         {
+          "id": "step_5_2",
+          "stage": "5-2",
+          "title": "クラウドから受け取る",
+          "learn": "クラウド搬出",
+          "description": "クラウド搬出機で、どこでもクラウドから品物を取り出せる。",
+          "hint": "",
+          "unlocks": [
+            "cloud_downloader"
+          ],
           "requirements": [
             {
               "item": "rubber",
@@ -244,92 +553,110 @@
               "amount": 150
             }
           ]
+        },
+        {
+          "id": "step_5_3",
+          "stage": "5-3",
+          "title": "大量搬送の仕上げ",
+          "learn": "大量搬送",
+          "description": "Mk.5 のベルトとクラウドで、大量の品物を一気に運ぼう。",
+          "hint": "Hub の後ろの搬入口にベルトをつなぐと、自動で納品できます。",
+          "unlocks": [],
+          "requirements": [
+            {
+              "item": "iron_plate",
+              "amount": 400
+            },
+            {
+              "item": "copper_ingot",
+              "amount": 300
+            }
+          ]
         }
-      ],
-      "unlocks": [
-        "belt_mk5",
-        "conveyor_lift_mk5",
-        "cloud_uploader",
-        "cloud_downloader"
       ]
     },
     {
-      "id": "phase_5",
+      "id": "phase_6",
+      "number": 6,
       "name": "大規模化",
-      "tasks": [
+      "steps": [
         {
+          "id": "step_6_1",
+          "stage": "6-1",
+          "title": "複合部品の量産",
+          "learn": "量産",
+          "description": "モジュラーフレームを量産するラインを組もう。",
+          "hint": "",
+          "unlocks": [],
           "requirements": [
             {
-              "item": "iron_plate",
-              "amount": 800
-            },
-            {
-              "item": "iron_rod",
-              "amount": 800
+              "item": "modular_frame",
+              "amount": 50
             }
           ]
         },
         {
+          "id": "step_6_2",
+          "stage": "6-2",
+          "title": "電子部品の量産",
+          "learn": "電子部品",
+          "description": "コンピューターを量産するラインを組もう。",
+          "hint": "",
+          "unlocks": [],
           "requirements": [
             {
-              "item": "wire",
-              "amount": 1000
-            },
-            {
-              "item": "cable",
-              "amount": 500
+              "item": "computer",
+              "amount": 30
             }
           ]
         },
         {
-          "requirements": [
-            {
-              "item": "screw",
-              "amount": 2000
-            },
-            {
-              "item": "plastic",
-              "amount": 500
-            }
-          ]
+          "id": "step_6_3",
+          "stage": "6-3",
+          "title": "生産レートへの挑戦",
+          "learn": "レート",
+          "description": "Hub の搬入口へ、決めた速さで品物を送り続けよう。数ではなく速さ（個/分）が問われる。",
+          "hint": "Hub の後ろの搬入口にベルトでつなぎます。手で入れた分は数えません。",
+          "unlocks": [],
+          "requirements": [],
+          "rate": {
+            "item": "modular_frame",
+            "perMinute": 10,
+            "minutes": 3
+          }
         },
         {
+          "id": "step_6_4",
+          "stage": "6-4",
+          "title": "最終納品",
+          "learn": "最終納品",
+          "description": "これまでの全部のラインを使う複合納品。送り出せば惑星の開拓は一区切り。",
+          "hint": "",
+          "unlocks": [],
           "requirements": [
             {
-              "item": "rubber",
-              "amount": 500
+              "item": "computer",
+              "amount": 20
             },
             {
-              "item": "packaged_water",
-              "amount": 400
-            }
-          ]
-        },
-        {
-          "requirements": [
-            {
-              "item": "iron_plate",
-              "amount": 1200
+              "item": "motor",
+              "amount": 50
             },
             {
-              "item": "cable",
-              "amount": 800
+              "item": "heat_sink",
+              "amount": 50
             },
             {
-              "item": "plastic",
-              "amount": 800
+              "item": "gpu",
+              "amount": 10
             }
           ]
         }
-      ],
-      "unlocks": [
-        "space_elevator"
       ]
     }
   ],
   "spaceElevator": {
-    "_comment": "軌道エレベーターのランダム納品（エンドコンテンツ、2026-12-03 ユーザー指示）。全フェーズ完了で軌道エレベーターが解放される。1回の便ごとに pool から種類数 itemsPerShipment・数量 min〜max をランダムに選ぶ（数量は5単位）。一度出した要求はセーブに保存し、納品が終わるまで変わらない。シャトル帰還で次の要求が出る。報酬は無く、送った便の数と品物の合計が記録に残る。数値は仮値。",
-    "unlockAfter": "phase_5",
+    "_comment": "軌道エレベーターのランダム納品（2026-12-09 1.0.0: チュートリアル終了で解放、便ごとにチケットを報酬に）。pool から解放済みの設備で作れる品物だけを選ぶ。数量は便の番号とともに増える（min〜max に ramp を掛ける。ramp = min(1, rampStart + 便番号 × rampPerShipment)）。報酬のチケット = ticketsBase + 品物の種類数 × ticketsPerKind。数値は仮値。",
     "itemsPerShipment": [
       2,
       4
@@ -405,6 +732,10 @@
         "min": 60,
         "max": 160
       }
-    ]
+    ],
+    "rampStart": 0.05,
+    "rampPerShipment": 0.05,
+    "ticketsBase": 2,
+    "ticketsPerKind": 1
   }
 }

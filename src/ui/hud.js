@@ -125,10 +125,12 @@ export class Hud {
   bindEvents() {
     const events = this.game.events;
     events.on('hub:changed', () => this.renderTask());
-    events.on('hub:shuttleLaunched', (task) => this.toast(`「${task.title}」を納品しました。シャトルが出発します`, 'good'));
+    events.on('hub:shuttleLaunched', (task) => this.toast(`「${task.title}」を打ち上げました`, 'good'));
+    events.on('hub:ready', (task) => this.toast(`「${task.title}」の納品が揃いました。Hub で打ち上げできます`, 'good'));
+    events.on('hub:tickets', ({ count, reason }) => this.toast(`チケットを${count}枚もらいました${reason ? `（${reason}）` : ''}`, 'good'));
     events.on('hub:taskCompleted', (task) => {
-      const names = (task.unlocks ?? []).map((id) => this.game.data.buildings.get(id)?.name).filter(Boolean);
-      const unlockText = names.length ? `${names.join('、')}が解放されました。` : '';
+      const names = task.tutorial ? (task.unlocks ?? []).map((id) => this.game.data.buildings.get(id)?.name).filter(Boolean) : [];
+      const unlockText = names.length ? `${names.join('、')}が解放されました。` : `「${task.title}」完了。`;
       this.toast(`シャトルが帰還しました。${unlockText}`, 'good');
       this.renderBuildPalette();
     });
@@ -227,24 +229,38 @@ export class Hud {
     const { hub, data, inventory } = this.game;
     const task = hub.currentTask;
     this.taskCard.replaceChildren();
+    this.taskStatus = null;
 
     if (hub.state === HubState.ALL_DONE) {
       this.taskCard.append(
         el('div', { class: 'hud-task__eyebrow', text: 'Hub 課題' }),
         el('div', { class: 'hud-task__title', text: 'すべてのフェーズを完了' }),
-        el('p', { class: 'hud-task__note', text: '軌道エレベーターが解放されました。建てると、ランダムで決まる納品に挑戦できます。' }),
+        el('p', { class: 'hud-task__note', text: '軌道エレベーターでチケットを集めて、ショップで使えます。' }),
       );
       return;
     }
-    if (!task) return;
+    if (!task || hub.isDone(task.id) || hub.shuttle?.taskId === task.id) {
+      this.taskCard.append(
+        el('div', { class: 'hud-task__eyebrow', text: hub.inTutorial ? 'フェーズ0（チュートリアル）' : 'Hub 課題' }),
+        el('div', { class: 'hud-task__title', text: '次の作業を選んでください' }),
+      );
+      this.taskStatus = el('p', { class: 'hud-task__note' });
+      this.taskCard.append(this.taskStatus);
+      this.updateTaskStatus();
+      return;
+    }
 
-    const tutorialCount = hub.tutorial.length;
-    const eyebrowText = hub.taskIndex < tutorialCount
-      ? `フェーズ0（チュートリアル） ${task.stage ?? hub.taskIndex + 1}`
-      : `PHASE ${task.phase ?? '-'} ・ TASK ${String(hub.taskIndex - tutorialCount + 1).padStart(2, '0')}`;
+    const eyebrowText = task.tutorial ? `フェーズ0（チュートリアル） ${task.stage}` : `フェーズ${task.phaseNumber}「${task.phaseName}」 ${task.stage}`;
     const eyebrow = el('div', { class: 'hud-task__eyebrow', text: eyebrowText });
     const title = el('div', { class: 'hud-task__title', text: task.title });
     const list = el('ul', { class: 'hud-task__list' });
+    if (task.rate) {
+      list.append(el('li', {}, [
+        itemIcon(data, task.rate.item, 'sm'),
+        el('span', { class: 'hud-task__name', text: `${data.itemName(task.rate.item)} 毎分${task.rate.perMinute}個を${task.rate.minutes}分` }),
+        (this.rateCount = el('span', { class: 'hud-task__count', text: '' })),
+      ]));
+    }
     for (const requirement of task.requirements) {
       const delivered = hub.delivered[requirement.item] ?? 0;
       const have = inventory.count(requirement.item);
@@ -265,12 +281,61 @@ export class Hud {
   }
 
   updateTaskStatus() {
-    if (!this.taskStatus) return;
     const hub = this.game.hub;
-    let text = hub.blockedByElevator ? '必要な建物を建てると納品できます。' : 'Hubの納品端末で納品できます。';
-    if (hub.state === HubState.SHUTTLE) text = `シャトル往復中… 残り${hub.shuttleSecondsLeft}秒`;
-    if (hub.state === HubState.AWAITING_SELECTION) text = 'Hubで次の課題を選んでください。';
+    this.updateShuttleBanner();
+    this.updateLaunchButton();
+    if (!this.taskStatus) return;
+    let text = 'Hub の「納品」で倉庫に入れます（後ろの搬入口にベルトをつないでも入ります）。';
+    if (hub.state === HubState.READY) text = hub.shuttle ? 'シャトルの帰還を待っています。戻ったら打ち上げられます。' : '揃いました。Hub で打ち上げボタンを押してください。';
+    if (hub.state === HubState.LAUNCHING) text = '打ち上げ中…';
+    if (hub.state === HubState.SHUTTLE || hub.state === HubState.AWAITING_SELECTION) text = 'Hub で次の作業を選べます（シャトルが飛んでいる間も選べます）。';
+    const task = hub.currentTask;
+    if (task?.rate && this.rateCount) {
+      const sustain = Math.floor((hub.rate?.sustainTicks ?? 0) / hub.tps);
+      const rateText = `毎分${hub.ratePerMinute}・維持${Math.floor(sustain / 60)}:${String(sustain % 60).padStart(2, '0')}`;
+      if (this.rateCount.textContent !== rateText) this.rateCount.textContent = rateText;
+    }
     if (this.taskStatus.textContent !== text) this.taskStatus.textContent = text;
+  }
+
+  /** 画面上部: シャトルの帰還までのカウントダウン（1.0.0 仕様 3.10） */
+  updateShuttleBanner() {
+    const hub = this.game.hub;
+    if (!this.shuttleBanner) {
+      this.shuttleBannerText = el('span', { class: 'shuttle-banner__text' });
+      this.shuttleBannerFill = el('span', { class: 'shuttle-banner__fill' });
+      this.shuttleBanner = el('div', { class: 'shuttle-banner', hidden: true, 'aria-live': 'off' }, [icon('rocket', { size: 16 }), this.shuttleBannerText, el('span', { class: 'shuttle-banner__bar' }, [this.shuttleBannerFill])]);
+      this.root.append(this.shuttleBanner);
+    }
+    const stage = hub.launchStage;
+    let text = '';
+    let ratio = 0;
+    if (stage) {
+      const words = { alarm: '打ち上げ準備', close: 'コンテナを閉鎖', convey: 'コンテナを搬入', lock: 'ロック', door: '扉を閉鎖', countdown: `カウントダウン ${Math.max(1, 3 - Math.floor(stage.t * 3))}`, liftoff: '打ち上げ' };
+      text = words[stage.id] ?? '打ち上げ';
+      ratio = 0;
+    } else if (hub.shuttle) {
+      text = `シャトル帰還まで ${hub.shuttleSecondsLeft}秒`;
+      ratio = hub.shuttleProgress ?? 0;
+    }
+    this.shuttleBanner.hidden = !text;
+    if (this.shuttleBannerText.textContent !== text) this.shuttleBannerText.textContent = text;
+    this.shuttleBannerFill.style.transform = `scaleX(${ratio})`;
+  }
+
+  /** 納品が揃ったら Hub の近くに大きな打ち上げボタン（1.0.0 仕様 5.4） */
+  updateLaunchButton() {
+    const game = this.game;
+    const hub = game.hub;
+    if (!this.launchButton) {
+      this.launchButton = el('button', { class: 'launch-button', type: 'button', hidden: true, onclick: () => game.hub.pressLaunch() }, [
+        icon('rocket', { size: 28 }), el('span', { class: 'launch-button__text', text: '打ち上げ' }),
+      ]);
+      this.root.append(this.launchButton);
+    }
+    const near = game.distanceToHub?.() ?? 0;
+    const show = hub.canLaunch && near < 16 && !game.buildMode?.active && !game.panels?.isOpen;
+    if (this.launchButton.hidden === show) this.launchButton.hidden = !show;
   }
 
   /* ---------------- 建築メニュー ---------------- */
