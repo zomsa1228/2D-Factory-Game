@@ -247,9 +247,33 @@ export class ConveyorSystem {
     return slots.map((offset) => (start + offset) % count);
   }
 
+  /** スマート分配器: 品物が指定された出口 → 「すべて」の出口 → 「あふれ」の出口 の順 */
+  smartSlots(building, item) {
+    const filters = building.filters ?? ['any', 'any', 'any'];
+    const order = this.slotOrder(building, {}, 3);
+    const exact = order.filter((slot) => filters[slot] === item);
+    const named = new Set(filters.filter((f) => f && !['any', 'none', 'overflow', 'other'].includes(f)));
+    const other = named.has(item) ? [] : order.filter((slot) => filters[slot] === 'other');
+    const any = order.filter((slot) => filters[slot] === 'any');
+    const overflow = order.filter((slot) => filters[slot] === 'overflow');
+    return { first: [...exact, ...other, ...any], overflow };
+  }
+
   tickSplitter(building, def) {
     if (!building.buffer) return;
     const links = this.outLinks.get(building.id) ?? [];
+    if (def.smart) {
+      const { first, overflow } = this.smartSlots(building, building.buffer);
+      for (const slot of [...first, ...overflow]) {
+        const link = links[slot];
+        if (!link || !this.canAccept(link.building, link.slot, building.buffer)) continue;
+        this.accept(link.building, link.slot, building.buffer);
+        building.buffer = null;
+        building.cursor = (slot + 1) % 3;
+        return;
+      }
+      return;
+    }
     for (const slot of this.slotOrder(building, def, 3)) {
       const link = links[slot];
       if (!link || !this.canAccept(link.building, link.slot, building.buffer)) continue;

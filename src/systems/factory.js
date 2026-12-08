@@ -940,6 +940,7 @@ export class Factory {
     if (def.kind === 'splitter' || def.kind === 'merger') {
       building.buffer = restore?.buffer ?? null;
       building.priorities = restore?.priorities ?? [1, 2, 3];
+      if (def.smart) building.filters = restore?.filters ?? ['any', 'any', 'any'];
       building.cursor = 0;
     }
 
@@ -1591,6 +1592,7 @@ export class Factory {
         items: building.items,
         buffer: building.buffer,
         priorities: building.priorities,
+        filters: building.filters,
         path: building.path,
         ends: building.ends,
         fuel: building.fuel,

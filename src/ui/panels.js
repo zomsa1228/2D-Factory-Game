@@ -398,7 +398,7 @@ export class Panels {
       el('h3', { class: 'save-section__title', text: '武器・道具（ホットバーに登録）' }),
       rows.length
         ? el('ul', { class: 'craft-list' }, rows)
-        : el('p', { class: 'panel__empty', text: '武器と道具は装備作業場、携帯食は Hub の作業台で作れます（手に入れると空きスロットへ自動で入ります）。ピッケルと斧はホットバーではなく、上の装備枠に入れておくと、何を持っていても鉱石・木の近くで採取できます。ソナーは V キー（スマホはソナーボタン）でいつでも使えます。' }),
+        : el('p', { class: 'panel__empty', text: '武器と道具は装備作業場、銃のアタッチメントは銃作業台で作れます。食べ物（目玉焼き・焼き魚など）は調理機で作れます（手に入れると空きスロットへ自動で入ります）。ピッケルと斧はホットバーではなく、上の装備枠に入れておくと、何を持っていても鉱石・木の近くで採取できます。ソナーは V キー（スマホはソナーボタン）でいつでも使えます。' }),
     ];
   }
 
@@ -1671,7 +1671,24 @@ export class Panels {
       this.header(def.name, def.description),
       el('p', { class: 'panel__subtitle', text: building.buffer ? `通過中: ${data.itemName(building.buffer)}` : '通過中のアイテムはありません。' }),
     ];
-    if (def.priority) {
+    if (def.smart) {
+      const items = [...data.items.values()].filter((item) => !['fluid', 'equipment', 'attachment'].includes(item.category));
+      const rows = names.map((name, slot) => el('label', { class: 'field', for: `filt-${building.id}-${slot}` }, [
+        el('span', { class: 'field__label', text: `出口（${name}）` }),
+        el('select', {
+          class: 'select',
+          id: `filt-${building.id}-${slot}`,
+          onchange: (event) => {
+            building.filters = [...(building.filters ?? ['any', 'any', 'any'])];
+            building.filters[slot] = event.target.value;
+          },
+        }, [
+          ['any', 'すべて'], ['other', 'ほかに指定のない品物'], ['overflow', 'あふれた分'], ['none', '使わない'],
+          ...items.map((item) => [item.id, item.name]),
+        ].map(([value, text]) => el('option', { value, selected: (building.filters?.[slot] ?? 'any') === value, text }))),
+      ]));
+      content.push(el('p', { class: 'panel__subtitle', text: '出口ごとに通す品物を決めます。指定した品物の出口 → 「すべて」→「あふれた分」の順に送ります。' }), ...rows);
+    } else if (def.priority) {
       const rows = names.map((name, slot) => el('label', { class: 'field', for: `prio-${building.id}-${slot}` }, [
         el('span', { class: 'field__label', text: `${isSplitter ? '出口' : '入口'}（${name}）` }),
         el('select', {
