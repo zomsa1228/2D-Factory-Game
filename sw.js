@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '9a5cc0f60de9';
+const VERSION = '21bc0d55b346';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -25,7 +25,7 @@ const PRECACHE = [
   "data/test-saves/save-persist-test.json",
   "data/test-saves/truck-container-logistics-test.json",
   "data/test-saves/v070-all-test.json",
-  "data/test-saves/v100-stage1-test.json",
+  "data/test-saves/v100-all-test.json",
   "data/world/biomes.json",
   "icons/apple-touch-icon.png",
   "icons/favicon-16.png",
@@ -231,6 +231,7 @@ const PRECACHE = [
   "src/systems/lines.js",
   "src/systems/loadGuard.js",
   "src/systems/manualMining.js",
+  "src/systems/mapPoints.js",
   "src/systems/migrations07.js",
   "src/systems/pipeLinks.js",
   "src/systems/power.js",
@@ -248,12 +249,14 @@ const PRECACHE = [
   "src/systems/vehicles.js",
   "src/systems/walls.js",
   "src/systems/worldSession.js",
+  "src/ui/compassBar.js",
   "src/ui/dom.js",
   "src/ui/endlessWorldDialog.js",
   "src/ui/hud.js",
   "src/ui/icons.js",
   "src/ui/itemIcons.js",
   "src/ui/loadGuardDialog.js",
+  "src/ui/mapView.js",
   "src/ui/miningDialog.js",
   "src/ui/padGlyphs.js",
   "src/ui/panels.js",
