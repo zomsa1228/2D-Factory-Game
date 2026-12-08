@@ -21,6 +21,7 @@ import { Panels } from './panels.js';
 import { GameSettings } from '../systems/gameSettings.js';
 import { AudioSystem } from '../core/audio.js';
 import { readPad, PAD } from '../input/gamepad.js';
+import { saveStore } from '../core/saveStore.js';
 
 export const GAME_TITLE = 'Logistories';
 const SAVE_FORMAT = 'factory-prototype-world';
@@ -178,9 +179,8 @@ export class TitleScreen {
 
   /** ブラウザ内セーブ（前回の続き）。無ければ null */
   browserSave() {
-    const key = this.config?.save?.storageKey ?? 'factory-proto-world';
     try {
-      const text = window.localStorage.getItem(key);
+      const text = saveStore.get();
       if (!text) return null;
       const saved = JSON.parse(text);
       return saved?.format === SAVE_FORMAT ? saved : null;
@@ -203,7 +203,7 @@ export class TitleScreen {
 
   /* ---------------- ニューゲーム ---------------- */
   async showNewGame() {
-    await this.configReady;
+    await Promise.all([this.configReady, saveStore.init()]); // クラウドのセーブも確かめてから（2026-12-08）
     const world = this.config?.world ?? { sizes: {} };
     const sizes = Object.entries(world.sizes ?? {});
     const hadSave = Boolean(this.browserSave());
@@ -263,7 +263,7 @@ export class TitleScreen {
 
   /* ---------------- ロード ---------------- */
   async showLoad() {
-    await this.configReady;
+    await Promise.all([this.configReady, saveStore.init()]); // クラウドのセーブも確かめてから（2026-12-08）
     const status = el('p', { class: 'title-newgame__note', 'aria-live': 'polite', hidden: true });
     const fail = (text) => {
       status.hidden = false;
@@ -295,7 +295,7 @@ export class TitleScreen {
       this.start({ kind: 'continue' });
     } }, [
       el('span', { class: 'title-load__name', text: '前回の続きから' }),
-      el('span', { class: 'title-load__detail', text: saved ? `ブラウザ内のセーブ・${this.sizeName(saved.world)}・シード ${saved.world.seed}${whenText ? `・${whenText}` : ''}` : 'ブラウザ内のセーブはまだありません' }),
+      el('span', { class: 'title-load__detail', text: saved ? `${saveStore.cloudState === 'on' ? 'クラウド' : 'ブラウザ内'}のセーブ・${this.sizeName(saved.world)}・シード ${saved.world.seed}${whenText ? `・${whenText}` : ''}` : 'ブラウザ内のセーブはまだありません' }),
     ]);
 
     const fileInput = el('input', { type: 'file', accept: 'application/json,.json', class: 'visually-hidden', tabindex: '-1', onchange: async (event) => {

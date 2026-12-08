@@ -6,6 +6,8 @@
  * 「次に開くワールド」を一時保存してページを読み込み直す（新しいワールド・別シードのセーブの読み込み）。
  * 一時保存は sessionStorage、使えない環境では window.name を使う（どちらもこのタブの中だけ）。
  */
+import { saveStore } from '../core/saveStore.js';
+
 const PENDING_KEY = 'factory-proto-pending-world';
 const WINDOW_NAME_PREFIX = 'factory-proto-pending:';
 
@@ -48,10 +50,10 @@ export function reloadIntoWorld(pending) {
   window.location.reload();
 }
 
-/** ブラウザ内セーブのワールド設定（サイズ・シード）だけを読む */
-export function browserSaveWorld(storageKey) {
+/** ブラウザ内セーブ（この端末かクラウドの新しい方、saveStore）のワールド設定（サイズ・シード）だけを読む */
+export function browserSaveWorld() {
   try {
-    const text = window.localStorage.getItem(storageKey);
+    const text = saveStore.get();
     if (!text) return null;
     const saved = JSON.parse(text);
     return saved?.world ? { ...saved.world, generator: saved.world.generator ?? 1 } : null;

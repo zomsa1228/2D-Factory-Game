@@ -13,6 +13,7 @@ import { GATE_ROLES, formatTime } from '../systems/timing.js';
 import { isFluidItem } from '../systems/fluids.js';
 import { AUTOSAVE_CHOICES, CompatibilityError, describeCompatibility } from '../systems/saveSystem.js';
 import { qrTransferSection } from './qrTransfer.js';
+import { saveStore } from '../core/saveStore.js';
 import { showEndlessWorldDialog } from './endlessWorldDialog.js';
 import { LINE_KINDS } from '../systems/lines.js';
 import { insertWagon, canRunBothWays } from '../systems/rail.js';
@@ -2536,6 +2537,15 @@ export class Panels {
         setStatus(`自動保存の間隔を${event.target.value}分にしました`, 'good');
       },
     }, AUTOSAVE_CHOICES.map((minutes) => el('option', { value: minutes, text: `${minutes}分ごと${minutes === this.game.data.config.save.autosaveMinutes ? '（初期設定）' : ''}`, selected: minutes === saveSystem.autosaveMinutes })));
+    // 保存先の状態（この端末・クラウド）。パネルを閉じたら追わない
+    const storeNote = el('p', { class: 'save-note', text: saveStore.describe() });
+    const unsubscribeStore = saveStore.subscribe(() => {
+      if (!storeNote.isConnected) {
+        unsubscribeStore();
+        return;
+      }
+      storeNote.textContent = saveStore.describe();
+    });
     const lastSaved = saveSystem.lastSavedAt ? `最終保存 ${saveSystem.lastSavedAt.toLocaleTimeString('ja-JP')}` : 'まだ保存していません';
 
     return [
@@ -2544,11 +2554,27 @@ export class Panels {
         el('h3', { class: 'save-section__title', text: 'ブラウザ内に保存' }),
         el('div', { class: 'panel__actions' }, [
           el('button', { class: 'btn btn--primary', type: 'button', onclick: () => {
-            setStatus(saveSystem.saveToBrowser() ? 'ブラウザ内に保存しました' : 'この環境ではブラウザ内保存が使えません。JSON書き出しを使ってください', saveSystem.lastSavedAt ? 'good' : 'warn');
+            // 2026-12-08: この端末（localStorage）とクラウド（Claudeアカウント）の両方へ。結果を分けて出す
+            if (!saveSystem.saveToBrowser()) {
+              setStatus('この環境ではブラウザ内に保存できません。「JSONを書き出す」か「コピー」で残してください', 'warn');
+              return;
+            }
+            const { local, cloud, done } = saveSystem.lastWrite;
+            if (!cloud) {
+              setStatus('この端末に保存しました', 'good');
+              return;
+            }
+            setStatus(local ? 'この端末に保存しました。クラウドへ送っています…' : 'クラウドへ送っています…', 'info');
+            done.then(() => {
+              if (saveStore.cloudState === 'on' && !saveStore.cloudError) setStatus(local ? 'この端末とクラウドに保存しました' : 'クラウドに保存しました', 'good');
+              else if (local) setStatus(`この端末に保存しました（${saveStore.cloudError ?? 'クラウドは使えません'}）`, 'good');
+              else setStatus(`保存できませんでした（${saveStore.cloudError ?? 'クラウドは使えません'}）。「JSONを書き出す」で残してください`, 'warn');
+            });
           }, text: '保存する' }),
           el('button', { class: 'btn', type: 'button', onclick: () => tryLoad((options) => saveSystem.loadFromBrowser(options), 'ブラウザ内のセーブを読み込みました'), text: '読み込む' }),
         ]),
         el('p', { class: 'save-note', text: lastSaved }),
+        storeNote,
         el('label', { class: 'field' }, [el('span', { text: '自動保存の間隔' }), autosaveSelect]),
       ]),
       el('div', { class: 'save-section' }, [
@@ -2557,8 +2583,12 @@ export class Panels {
           el('button', { class: 'btn', type: 'button', onclick: () => {
             const text = saveSystem.exportText();
             textArea.value = text;
-            saveSystem.tryDownload(text);
-            setStatus('JSONを書き出しました。ダウンロードされない場合は下の文字列をコピーして保存してください', 'good');
+            setStatus('書き出しています…', 'info');
+            saveSystem.download(text).then((result) => {
+              if (result === 'saved') setStatus('JSONファイルを保存しました', 'good');
+              else if (result === 'declined') setStatus('保存を取りやめました。下の文字列を「コピー」して残すこともできます', 'info');
+              else setStatus('この環境ではファイルに保存できませんでした。下の文字列を「コピー」して残してください', 'warn');
+            });
           }, text: 'JSONを書き出す' }),
           el('button', { class: 'btn', type: 'button', onclick: async () => {
             if (!textArea.value) textArea.value = saveSystem.exportText();
@@ -2582,7 +2612,10 @@ export class Panels {
             try {
               text = await navigator.clipboard.readText();
             } catch {
-              this.game.hud.toast('クリップボードを読めませんでした。下の欄に貼り付けて「貼り付けから読み込む」を使ってください', 'warn');
+              // claude.ai の中などではクリップボードを読めない。欄に貼ってもらう
+              textArea.value = '';
+              textArea.focus();
+              setStatus('この環境ではクリップボードを直接読めません。上の欄に貼り付け（長押し→ペースト／Ctrl+V）してから「貼り付けから読み込む」を押してください', 'warn');
               return;
             }
             if (!text.trim()) {
@@ -2748,8 +2781,9 @@ export class Panels {
       textArea,
       el('div', { class: 'panel__actions' }, [
         el('button', { class: 'btn', type: 'button', onclick: () => install(textArea.value), text: '貼り付けから追加' }),
-        el('button', { class: 'btn btn--primary', type: 'button', onclick: () => {
+        el('button', { class: 'btn btn--primary', type: 'button', onclick: async () => {
           game.saveSystem.saveToBrowser();
+          await Promise.race([game.saveSystem.lastWrite?.done, new Promise((resolve) => setTimeout(resolve, 8000))]); // クラウドへ送り終えてから
           window.location.reload();
         }, text: '再読み込みして反映' }),
       ]),

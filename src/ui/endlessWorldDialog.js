@@ -57,9 +57,10 @@ export function showEndlessWorldDialog(game, root, onConfirm) {
     game ? el('div', { class: 'panel__actions' }, [
       el('button', { class: 'btn', type: 'button', onclick: () => {
         const text = game.saveSystem.exportText();
-        game.saveSystem.tryDownload(text);
-        status.textContent = '今のワールドをJSONに書き出しました';
-        status.dataset.tone = 'good';
+        game.saveSystem.download(text).then((result) => {
+          status.textContent = result === 'saved' ? '今のワールドをJSONに書き出しました' : 'ファイルに保存できませんでした。セーブ画面の「コピー」で残してください';
+          status.dataset.tone = result === 'saved' ? 'good' : 'warn';
+        });
       }, text: '今のワールドをJSONに書き出す' }),
     ]) : null,
     el('label', { class: 'guard-dialog__agree', for: 'endless-agree' }, [agree, el('span', { text: '上の危険を理解しました。動作が重くなったり、データが消えたりしても自分の責任で遊びます。' })]),

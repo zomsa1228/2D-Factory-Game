@@ -56,6 +56,7 @@ import { Panels } from './ui/panels.js';
 import { MiningDialog } from './ui/miningDialog.js';
 import { TouchControls } from './ui/touchControls.js';
 import { TitleScreen, shouldSkipTitle } from './ui/titleScreen.js';
+import { saveStore } from './core/saveStore.js';
 import { readPendingWorld, clearPendingWorld, browserSaveWorld, makeWorldConfig, reloadIntoWorld, seedFromText } from './systems/worldSession.js';
 import { migrateLegacyPipes } from './systems/pipeLinks.js';
 import { migrateFluidFuels } from './systems/fuelMigration.js';
@@ -91,7 +92,7 @@ class Game {
     // URL の ?seed= で決まったシードのワールドも開ける（同じシードなら同じ地形）
     const urlSeed = new URLSearchParams(location.search).get('seed');
     const settings = this.pendingWorld?.settings
-      ?? browserSaveWorld(data.config.save.storageKey)
+      ?? browserSaveWorld()
       ?? { seed: urlSeed !== null ? seedFromText(urlSeed) : seedFromText('') };
     this.worldConfig = makeWorldConfig(data.config.world, settings);
     this.events = new EventBus();
@@ -2092,6 +2093,13 @@ class Game {
     this.frameScheduler = new FrameScheduler(this.engine, () => this.frame());
     this.frameScheduler.configure({ vsync: this.settings.get('vsync'), fpsLimit: this.settings.get('fpsLimit') });
     this.frameScheduler.start();
+    // 2026-12-08: タブを切り替える・アプリを閉じるときにも保存する（自動保存の間に閉じても進みが消えないように）。
+    // 前の保存から20秒以上たっているときだけ
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'hidden') return;
+      const last = this.saveSystem.lastSavedAt?.getTime() ?? 0;
+      if (Date.now() - last >= 20000 && this.saveSystem.saveToBrowser()) this.saveSystem.ticksSinceAutosave = 0;
+    });
   }
 
   frame() {
@@ -2272,6 +2280,7 @@ class Game {
  * ゲーム内で新規作成・別ワールドの読み込みをして開き直したとき・?seed=・?title=0 はタイトルを出さずにすぐ読み込む。
  */
 function launch() {
+  saveStore.init(); // ブラウザ内セーブ（この端末・クラウド）を先に読み始める（2026-12-08）
   if (shouldSkipTitle(readPendingWorld())) {
     boot();
     return;
@@ -2314,6 +2323,8 @@ async function boot(start = null, audio = null) {
     if (typeof BABYLON === 'undefined') throw new Error('Babylon.js を読み込めませんでした。ネットワーク接続を確認してください。');
     setProgress(0.02, 'データを読み込んでいます…');
     const data = await loadGameData();
+    setProgress(0.08, 'セーブデータを確認しています…');
+    await saveStore.init();
     setProgress(0.1, 'アイテムを準備しています…');
     await paint();
     await generateItemIcons(data);
