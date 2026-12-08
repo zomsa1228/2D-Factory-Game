@@ -2560,6 +2560,44 @@
       "description": "液体を2400m³まで貯める。前後の液体口のどちらからでも出し入れする。"
     },
     {
+      "id": "geyser_power_plant",
+      "name": "間欠泉発電所",
+      "kind": "generator",
+      "category": "power",
+      "model": "geyser_power_plant",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2.4
+      },
+      "placement": "resource_node",
+      "nodeResources": [
+        "geyser"
+      ],
+      "generatorMW": 200,
+      "geothermal": {
+        "low": 0.5,
+        "normal": 1,
+        "high": 2
+      },
+      "ports": [],
+      "cost": [
+        {
+          "item": "steel_beam",
+          "amount": 20
+        },
+        {
+          "item": "steel_pipe",
+          "amount": 20
+        },
+        {
+          "item": "circuit_board",
+          "amount": 10
+        }
+      ],
+      "description": "間欠泉の上に建てる発電所（1.0.0）。燃料は要らず、通常の間欠泉で最大200MW（低い間欠泉は半分、高い間欠泉は2倍）。間欠泉は間欠泉バイオームに湧く。"
+    },
+    {
       "id": "water_pump",
       "name": "揚水ポンプ",
       "kind": "fluid_extractor",

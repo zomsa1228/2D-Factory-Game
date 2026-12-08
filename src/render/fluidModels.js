@@ -266,8 +266,9 @@ export function buildFluidSourceModel(scene, resource, purity, random) {
   const root = new TransformNode('fluid_source_root', scene);
   const kit = new ModelKit(scene, 'fluid_source');
   const isWater = resource === 'water';
-  const base = isWater ? '#3d6f8f' : '#1d1a17';
-  const rim = isWater ? '#5f8f6a' : '#3a3530';
+  const isGeyser = resource === 'geyser';
+  const base = isWater ? '#3d6f8f' : isGeyser ? '#9fc7cc' : '#1d1a17';
+  const rim = isWater ? '#5f8f6a' : isGeyser ? '#c9b98f' : '#3a3530';
   kit.cylinder(rim, 0.04, 1.95, 1.9, 0, 0, 0, { tessellation: 9, ry: random() });
   kit.cylinder(base, 0.05, 1.5, 1.4, 0, 0.01, 0, { tessellation: 9, ry: random() });
   const vents = purity === 'high' ? 3 : purity === 'normal' ? 2 : 1;
@@ -277,7 +278,18 @@ export function buildFluidSourceModel(scene, resource, purity, random) {
   }
   const mesh = kit.build(root, { textured: false });
   void mesh;
-  const sheen = glow(scene, `fluid_sheen_${resource}`, isWater ? '#7fd6ff' : '#4b2f4d');
+  if (isGeyser) {
+    // 間欠泉: 湯気の柱（白い半透明の円すい）
+    const steam = MeshBuilder.CreateCylinder('geyser_steam', { height: 2.6, diameterTop: 1.1, diameterBottom: 0.35, tessellation: 8 }, scene);
+    const steamMat = glow(scene, 'geyser_steam_mat', '#e8f2f4');
+    steamMat.alpha = 0.28;
+    steam.material = steamMat;
+    steam.parent = root;
+    steam.position.y = 1.35;
+    steam.isPickable = false;
+    steam.metadata = { noShadow: true };
+  }
+  const sheen = glow(scene, `fluid_sheen_${resource}`, isWater ? '#7fd6ff' : isGeyser ? '#d8f4f6' : '#4b2f4d');
   sheen.alpha = 0.35;
   const plate = MeshBuilder.CreateGround('fluid_sheen', { width: 1.1, height: 1.1 }, scene);
   plate.material = sheen;

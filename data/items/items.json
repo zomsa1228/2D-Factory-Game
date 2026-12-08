@@ -325,6 +325,14 @@
       "note": "液体はスタック管理外（液体システムで扱う予定）"
     },
     {
+      "id": "geyser",
+      "name": "間欠泉",
+      "category": "fluid",
+      "color": "#d9e6e8",
+      "stackSize": 0,
+      "note": "間欠泉バイオームに湧く熱水と蒸気。間欠泉発電所を上に建てて発電に使う（1.0.0）"
+    },
+    {
       "id": "heavy_oil_residue",
       "name": "廃重油",
       "category": "fluid",

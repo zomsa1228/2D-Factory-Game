@@ -7,7 +7,7 @@
  */
 const { MeshBuilder, StandardMaterial, Color3 } = BABYLON;
 
-const FISHABLE_BIOMES = new Set(['sea', 'seaside']);
+const FISHABLE_BIOMES = new Set(['sea', 'sea_shallow', 'sea_open', 'seaside']);
 const BITE_WINDOW = 0.9;
 
 export class Fishing {

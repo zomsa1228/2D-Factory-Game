@@ -472,9 +472,9 @@ export class WorldRenderer {
     for (const mesh of [...prototypes.tree, ...prototypes.rock]) sources.push({ key: mesh.name, mesh });
     // 鉱床は資源ごとに1つの見本（純度「普通」・決まった乱数）を撮る。遠くでは見本の形で描く
     const temporary = [];
-    for (const resource of ['iron_ore', 'copper_ore', 'coal', 'limestone', 'sulfur', 'bauxite', 'water', 'crude_oil']) {
+    for (const resource of ['iron_ore', 'copper_ore', 'coal', 'limestone', 'sulfur', 'bauxite', 'water', 'crude_oil', 'geyser', 'quartz']) {
       const random = createSeededRandom(4242);
-      const model = resource === 'water' || resource === 'crude_oil'
+      const model = resource === 'water' || resource === 'crude_oil' || resource === 'geyser'
         ? buildFluidSourceModel(this.scene, resource, 'normal', random)
         : buildOreNodeModel(this.scene, 'normal', random, resource);
       const mesh = model.root.getChildMeshes().find((m) => m.getTotalVertices() > 0 && !m.metadata?.noShadow);
@@ -745,7 +745,7 @@ export class WorldRenderer {
 
   addResourceNodeModel(node) {
     const random = createSeededRandom(node.x * 1000 + node.z);
-    const model = node.resource === 'water' || node.resource === 'crude_oil'
+    const model = node.resource === 'water' || node.resource === 'crude_oil' || node.resource === 'geyser'
       ? buildFluidSourceModel(this.scene, node.resource, node.purity, random)
       : buildOreNodeModel(this.scene, node.purity, random, node.resource);
     model.root.position.set(node.x + 1, node.y ?? 0, node.z + 1);

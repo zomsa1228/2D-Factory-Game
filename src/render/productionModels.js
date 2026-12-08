@@ -267,7 +267,39 @@ export function buildSinkModel(scene) {
   };
 }
 
+/** 間欠泉発電所（1.0.0）: 2×2。中央の井戸を覆うタービン塔と、上から湯気を出す煙突 */
+export function buildGeyserPlantModel(scene) {
+  const root = new TransformNode('geyser_plant_root', scene);
+  const kit = new ModelKit(scene, 'geyser_plant');
+  base(kit, 2, 2);
+  kit.chamferBox(PALETTE.frame, 1.7, 0.5, 1.7, 0.15, 0, 0.12, 0);
+  kit.cylinder(PALETTE.panel, 1.2, 1.1, 1.3, 0, 0.62, 0, { tessellation: 12 });
+  kit.cylinder(PALETTE.yellow, 0.08, 1.36, 1.36, 0, 1.2, 0, { tessellation: 12 });
+  kit.cylinder(PALETTE.metal ?? PALETTE.frame, 0.9, 0.36, 0.42, 0.45, 1.65, 0.45, { tessellation: 10 });
+  kit.box(PALETTE.rubber, 0.5, 0.35, 0.3, -0.55, 0.55, -0.72);
+  kit.build(root);
+  const steam = MeshBuilder.CreateCylinder('geyser_plant_steam', { height: 1.4, diameterTop: 0.9, diameterBottom: 0.3, tessellation: 8 }, scene);
+  const mat = glow(scene, 'geyser_plant_steam_mat', '#eef6f7');
+  mat.alpha = 0.3;
+  steam.material = mat;
+  steam.position.set(0.45, 2.85, 0.45);
+  steam.parent = root;
+  steam.isPickable = false;
+  steam.metadata = { noShadow: true };
+  let t = 0;
+  return {
+    root,
+    animate(dt, state) {
+      t += dt;
+      const on = state.running !== false;
+      steam.setEnabled(on);
+      if (on) steam.scaling.y = 0.85 + Math.sin(t * 2.2) * 0.15;
+    },
+  };
+}
+
 export const PRODUCTION_MODEL_FACTORIES = {
+  geyser_power_plant: buildGeyserPlantModel,
   foundry: buildFoundryModel,
   gun_workbench: buildGunWorkbenchModel,
   sink: buildSinkModel,

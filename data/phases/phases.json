@@ -372,7 +372,8 @@
           "hint": "硫黄は荒地や間欠泉の土地で見つかります。",
           "unlocks": [
             "blender",
-            "fuel_generator"
+            "fuel_generator",
+            "geyser_power_plant"
           ],
           "requirements": [
             {

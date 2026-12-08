@@ -552,6 +552,13 @@ export class Panels {
     const { factory, data, inventory } = this.game;
     const def = data.buildings.get(building.typeId);
     if (def.fluidFuels) return this.renderFluidGenerator(building, def);
+    if (def.geothermal) {
+      const max = factory.power?.generatorCapacity?.(building, def) ?? def.generatorMW;
+      return [
+        el('div', { class: 'machine-flow' }, [this.statBlock('出力', `${formatNumber(building.generating ?? 0, 1)} / ${formatNumber(max, 0)} MW`)]),
+        el('p', { class: 'panel__subtitle', text: '燃料は要りません。電線で電力網につなぐと、使う分だけ発電します。' }),
+      ];
+    }
     const fuels = def.fuels ?? [];
     const fuelText = fuels.map((fuel) => `${data.itemName(fuel.item)}（${fuel.energyMJ}MJ・最大出力で毎分${formatNumber((def.generatorMW * 60) / fuel.energyMJ, 1)}個）`).join('、');
     const current = building.fuel;

@@ -498,6 +498,46 @@ class Game {
     return this.factory.floorBelow(position.x, position.z, position.y + 0.3);
   }
 
+  /**
+   * 深い水（沖・大河。仕様2.3「深すぎて絶対に泳げず、ダメージを食らう」）: 入っている間ずっと体力が減り、岸へ押し戻される
+   */
+  updateDeepWater(player, dt) {
+    const terrain = this.factory.terrain;
+    if (!player.swimming || this.creative || !terrain?.isDeep) {
+      this.deepWaterTimer = 0;
+      return;
+    }
+    const x = Math.floor(player.position.x);
+    const z = Math.floor(player.position.z);
+    if (!terrain.isDeep(x, z)) {
+      this.deepWaterTimer = 0;
+      return;
+    }
+    if (!this.deepWaterWarned || performance.now() - this.deepWaterWarned > 6000) {
+      this.deepWaterWarned = performance.now();
+      this.hud.toast('深すぎて泳げません。岸へ戻ってください');
+    }
+    // 近い浅い水か陸の方へ押し戻す
+    let best = null;
+    for (let r = 1; r <= 12 && !best; r += 1) {
+      for (let dx = -r; dx <= r; dx += 1) for (let dz = -r; dz <= r; dz += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || terrain.isDeep(x + dx, z + dz)) continue;
+        const d = dx * dx + dz * dz;
+        if (!best || d < best.d) best = { dx, dz, d };
+      }
+    }
+    if (best) {
+      const len = Math.hypot(best.dx, best.dz) || 1;
+      player.position.x += (best.dx / len) * 2.4 * dt;
+      player.position.z += (best.dz / len) * 2.4 * dt;
+    }
+    this.deepWaterTimer = (this.deepWaterTimer ?? 0) + dt;
+    if (this.deepWaterTimer >= 0.5) {
+      this.deepWaterTimer -= 0.5;
+      player.damage(this.data.config.player?.deepWaterDamage ?? 5, 'drown');
+    }
+  }
+
   onPlayerDamage(amount, reason) {
     this.events.emit('player:damaged', { amount, reason });
     if (reason === 'fall') this.hud.toast(`落下ダメージ −${amount}`, 'warn');
@@ -2332,6 +2372,7 @@ class Game {
     // 泳ぐ（2026-12-05）: 水面のセルにいて地面の高さなら、体を水に沈めて半分の速さ
     player.swimming = player.onGround && player.position.y < 0.05 && this.factory.isWaterCell(Math.floor(player.position.x), Math.floor(player.position.z));
     if (player.swimming) this.playerModel.root.position.y -= 1.05;
+    this.updateDeepWater(player, deltaSeconds);
     // 選んでいる道具・武器を背負う（採掘中は鉱石=ツルハシ・木=斧を手に持つ）
     if (!this.mining.active) {
       const selected = this.hotbar.selectedEntry;

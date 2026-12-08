@@ -76,7 +76,8 @@ export function makeWorldConfig(base, settings = {}) {
   // chunked: 巨大ワールド（チャンクごとに必要な所だけ作る。chunkWorld.js）
   // generator: 地形の作り方の版（2026-12-05）。新しいワールドは 2（平らで開けた地形・海辺・大きい川）、
   // 0.7.0 より前のセーブは 1 のまま（同じシードで同じ地形）。版 2 はどの大きさでもチャンク方式で作る
-  const generator = Number(settings.generator ?? 2);
+  // 1.0.0（2026-12-08）: 新しいワールドは 3（浅瀬と沖・小川と大河・台地・間欠泉・丘陵・疎林・資源の距離帯）。古いセーブは保存された版のまま
+  const generator = Number(settings.generator ?? 3);
   return { ...base, size, seed, sizeX: side, sizeZ: side, endless, generator, chunkedWorld: endless || Boolean(entry?.chunked) || generator >= 2 };
 }
 

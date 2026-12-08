@@ -62,6 +62,7 @@
       "maxCachedChunks": 400,
       "slopeScale": 160,
       "slopeThreshold": 0.47,
+      "slopeThresholdV3": 0.3,
       "_slopeComment": "斜面（1段の段差の下を坂にする）が出る地域の広さと割合。slopeThreshold を上げると斜面が減り段々が増える（1以上で斜面なし）"
     },
     "biomeScale": 0.035,
@@ -82,6 +83,13 @@
       "limestone",
       "coal"
     ],
+    "resourceBands": {
+      "_comment": "1.0.0 生成3（仕様2.2・2.3）: 進行に要る遠くの資源は、スポーンからこの距離帯（ブロック）に必ず2か所置き、内側には出さない。小さいワールドは外周の内側に縮める。仮値",
+      "crude_oil": [320, 700],
+      "bauxite": [280, 620],
+      "quartz": [240, 560],
+      "sulfur": [380, 820]
+    },
     "guaranteedNodes": [
       "water",
       "crude_oil"
