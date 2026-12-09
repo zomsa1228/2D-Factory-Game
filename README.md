@@ -272,7 +272,7 @@ vendor/               同梱ライブラリ（Babylon.js）とフォント
 manifest.webmanifest  ホーム画面に追加したときの設定
 icons/                サイトのアイコン
 images/               持ち物画面のキャラクター全身イラスト・タイトル画面の背景・共有用のカード画像（ogp.jpg）
-assets/               主人公の3Dモデル（hero.glb と、それをJSにした heroGlbData.js）
+assets/               主人公の3Dモデル（hero.glb と、それをJSにした heroGlbData.js）、家畜のモデル（animals/animalGlbData.js）
 sounds/               効果音（下のクレジット）
 styles/               UI の見た目（game.css、スマホ用 mobile-hud.css、詰めた表示の上書き compact.css）
 data/                 ゲームの中身（JSON）
@@ -439,7 +439,21 @@ BGM はすべて **PeriTune**（https://peritune.com/ ）の曲です（CC BY 4.
 ### キャラクター・画像
 
 - 主人公のデザイン、持ち物画面の全身画像とタイトル画面の背景イラスト（`images/`）、サイトアイコン（`icons/`）の元のイラストは、このゲームの作者が用意したオリジナルです
-- 主人公の3Dモデル・アイテムや設備の3Dモデルはこのゲームのために作ったものです（主人公は Blender で制作、ほかは Babylon.js のコードで生成）
+- 主人公の3Dモデル・アイテムや設備の3Dモデルはこのゲームのために作ったものです（主人公は Blender で制作、ほかは Babylon.js のコードで生成）。家畜だけは下の「3Dモデル（家畜）」の素材です
+
+### 3Dモデル（家畜）
+
+牛・羊・豚・鶏のモデルは Poly Pizza（https://poly.pizza/ ）で公開されているものを使っています（`assets/animals/animalGlbData.js` に GLB をデータURLにして同梱。使う動きだけ残し、大きさ・向き・材質をゲームに合わせています）。
+
+| 家畜 | モデル | 作者 | ライセンス |
+| --- | --- | --- | --- |
+| 牛 | [Cow](https://poly.pizza/m/5XSc2Fka3F) | Quaternius（https://quaternius.com/ ） | CC0 1.0（パブリックドメイン） |
+| 羊 | [Sheep](https://poly.pizza/m/C39AUXUUes) | Quaternius | CC0 1.0（パブリックドメイン） |
+| 豚 | [Pig](https://poly.pizza/m/TNvG3QUFlp) | Quaternius | CC0 1.0（パブリックドメイン） |
+| 鶏 | [Chicken](https://poly.pizza/m/1YE8U35HXsI) | jeremy | CC-BY 3.0（https://creativecommons.org/licenses/by/3.0/ ） |
+
+- Chicken by jeremy [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/1YE8U35HXsI ）。動きは付いていないので、歩く・つつく動きはゲーム側で付けています
+- 牛は元の動き（待機・歩き・走り）を使い、羊・豚は待機の動きに、脚と首の骨をゲーム側で動かして歩き・草を食べる動きを付けています
 
 ### 制作に使ったツール
 
@@ -477,6 +491,11 @@ BGM はすべて **PeriTune**（https://peritune.com/ ）の曲です（CC BY 4.
 ## 1.2.0 で変わったもの
 
 - 公開ページ（https://zomsa1228.github.io/2D-Factory-Game/ ）の URL を X・LINE・Discord などに貼ったとき、タイトル・説明・タイトル画面の絵がリンクカードとして出るようにした（`index.html` の OGP / X カードのタグと `images/ogp.jpg`）
+
+## 1.3.0 で変わったもの
+
+- 家畜（牛・羊・豚・鶏）の見た目を、Poly Pizza で公開されているローポリのモデルに置き換えた（クレジットは「3Dモデル（家畜）」）。牛は歩き・走り・待機の動き付き、羊・豚は脚を振って歩き、止まると首を下げて草を食べる。鶏は弾みながら歩き、止まると地面をつつく
+- モデルは最初に家畜が出たときに読み込み、読み込むまでは今までの手作りの形で出る
 
 ## 今後の予定
 

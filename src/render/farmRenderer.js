@@ -3,12 +3,14 @@
  * 農場・牧場・信号回路の描画（2026-12-05）。数が多くなるものは thin instance でまとめて描き、
  * 変わったとき（farmWorld の version）だけ作り直す。
  * - 柵の横木（隣の柵・扉とつながる向きにだけ）、銅線（信号が入ると赤く光る）、作物、落とし物の山、水の流れ、家畜。
+ * - 家畜は GLB（animalGlb.js、Poly Pizza のローポリ動物）。読み込むまでと読み込めなかったときは手作りモデル。
  */
 import { ModelKit } from './modelKit.js';
 import { PALETTE } from './models.js';
 import { buildItemModel } from './itemModels.js';
 import { ANIMALS } from '../systems/animals.js';
 import { FOUNDATION_TOP } from './structureModels.js';
+import { AnimalGlbLibrary } from './animalGlb.js';
 
 const { MeshBuilder, StandardMaterial, Color3, Matrix, Quaternion, Vector3, TransformNode } = BABYLON;
 
@@ -96,6 +98,7 @@ export class FarmRenderer {
     /** 家畜: 種類ごとの原型 → 1頭ごとのインスタンス */
     this.animalProtos = new Map();
     this.animalNodes = new Map();
+    this.animalGlb = new AnimalGlbLibrary(scene);
   }
 
   pileMesh(item) {
@@ -329,6 +332,12 @@ export class FarmRenderer {
 
   /** 1頭分の部品を組む（部品ごとにインスタンス、回す軸ごとに TransformNode） */
   makeAnimalNode(animal) {
+    const base = { x: animal.x, z: animal.z, y: animal.y, heading: animal.heading, phase: Math.random() * 6, life: Math.random() * 100, graze: 0, walk: 0 };
+    if (this.animalGlb.has(animal.type)) {
+      const shadow = this.game.renderer?.shadowGenerator;
+      const glb = this.animalGlb.create(animal.type, animal.id, (meshes) => { if (shadow) for (const m of meshes) shadow.addShadowCaster(m, false); });
+      return { ...base, glb, root: glb.root };
+    }
     const proto = this.animalProto(animal.type);
     const scene = this.scene;
     const root = new TransformNode(`animal_root_${animal.id}`, scene);
@@ -360,13 +369,20 @@ export class FarmRenderer {
       add(proto.leg, node, `leg${i}`);
       return { node, back: leg.back, side: leg.at[0] < 0 ? -1 : 1 };
     });
-    return { root, body, head, tail, legs, instances, x: animal.x, z: animal.z, y: animal.y, heading: animal.heading, phase: Math.random() * 6, life: Math.random() * 100, graze: 0, walk: 0 };
+    return { ...base, root, body, head, tail, legs, instances };
   }
 
   updateAnimals(dt) {
     const animals = this.game.farm.animals;
     const alive = new Set();
     const now = animals.now;
+    if (animals.list.size && !this.animalGlb.loading) this.animalGlb.load();
+    // GLB が読み終わったら、手作りモデルで出していた分を作り直す
+    if (this.animalGlb.ready && !this.glbSwapped) {
+      this.glbSwapped = true;
+      for (const node of this.animalNodes.values()) this.disposeAnimalNode(node);
+      this.animalNodes.clear();
+    }
     for (const animal of animals.list.values()) {
       alive.add(animal.id);
       let node = this.animalNodes.get(animal.id);
@@ -391,6 +407,18 @@ export class FarmRenderer {
       const chicken = animal.type === 'chicken';
       node.root.scaling.setAll(scale);
       node.root.position.set(node.x, node.y, node.z);
+      if (node.glb) {
+        // glTF の正面は +Z（heading と同じ向き）
+        node.root.rotation.y = node.heading;
+        // 当たった直後は少し傾ける（ひるみ）
+        node.root.rotation.z = now - animal.hitAt < 0.25 ? 0.25 : 0;
+        // 止まっている間は時々草を食べる（鶏はつつく）
+        const cycle = (node.life + node.phase * 0.1) % (chicken ? 3.5 : 9);
+        const wantGraze = !animal.moving && !fleeing && (chicken ? cycle > 2.2 : cycle > 4.5);
+        node.graze += ((wantGraze ? 1 : 0) - node.graze) * Math.min(1, dt * (chicken ? 8 : 2.5));
+        node.glb.update(dt, { moving: animal.moving, fleeing, graze: node.graze, walk: node.walk, life: node.life, phase: node.phase });
+        continue;
+      }
       // モデルの正面は -Z。heading は進む向き（+Z 基準）なので半回転
       node.root.rotation.y = node.heading + Math.PI;
       // 当たった直後は少し傾ける（ひるみ）
@@ -419,10 +447,18 @@ export class FarmRenderer {
     }
     for (const [id, node] of this.animalNodes) {
       if (alive.has(id)) continue;
-      for (const instance of node.instances) instance.dispose();
-      node.root.dispose();
+      this.disposeAnimalNode(node);
       this.animalNodes.delete(id);
     }
+  }
+
+  disposeAnimalNode(node) {
+    if (node.glb) {
+      node.glb.dispose();
+      return;
+    }
+    for (const instance of node.instances) instance.dispose();
+    node.root.dispose();
   }
 }
 

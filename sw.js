@@ -4,11 +4,12 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = 'c7d2b7a737b7';
+const VERSION = 'e9d8473d9698';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
   "./",
+  "assets/animals/animalGlbData.js",
   "assets/heroGlbData.js",
   "data/buildings/buildings.json",
   "data/hub/deliveries.json",
@@ -37,7 +38,7 @@ const PRECACHE = [
   "icons/icon-maskable-192.png",
   "icons/icon-maskable-512.png",
   "images/character-fullbody-v2.webp",
-  "images/character-fullbody.webp",
+  "images/ogp.jpg",
   "images/title-bg-small.webp",
   "images/title-bg.webp",
   "index.html",
@@ -206,6 +207,7 @@ const PRECACHE = [
   "src/lib/jsqr.min.js",
   "src/lib/qrcode.min.js",
   "src/main.js",
+  "src/render/animalGlb.js",
   "src/render/cameraRig.js",
   "src/render/deathCrateModel.js",
   "src/render/effects.js",
