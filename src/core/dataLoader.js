@@ -15,6 +15,8 @@ const DATA_FILES = {
   biomes: 'data/world/biomes.json',
   phases: 'data/phases/phases.json',
   shop: 'data/hub/shop.json',
+  logi: 'data/story/logi.json',
+  lore: 'data/story/lore.json',
 };
 
 import { readInstalledMods, resolveMods, applyMods } from './modLoader.js';
@@ -44,7 +46,7 @@ function indexById(list, label) {
  * @returns {Promise<GameData>}
  */
 export async function loadGameData() {
-  const [itemsFile, recipesFile, buildingsFile, deliveries, config, biomesFile, phasesFile, shop] = await Promise.all([
+  const [itemsFile, recipesFile, buildingsFile, deliveries, config, biomesFile, phasesFile, shop, logi, lore] = await Promise.all([
     fetchJson(DATA_FILES.items),
     fetchJson(DATA_FILES.recipes),
     fetchJson(DATA_FILES.buildings),
@@ -53,6 +55,8 @@ export async function loadGameData() {
     fetchJson(DATA_FILES.biomes),
     fetchJson(DATA_FILES.phases),
     fetchJson(DATA_FILES.shop).catch(() => ({ items: [], sink: {} })),
+    fetchJson(DATA_FILES.logi).catch(() => ({ intro: [], lines: [] })), // 1.0.0 段階7b: AI Logi の通信
+    fetchJson(DATA_FILES.lore).catch(() => ({ chapters: [], records: [] })), // ロアの断片
   ]);
 
   // Mod（仕様22-5）: ベースのファイルは書き換えず、読み込んだ配列に足す
@@ -86,6 +90,7 @@ export async function loadGameData() {
     biomes: biomesFile.biomes,
     phases: phasesFile,
     shop,
+    story: { logi, lore },
     mods: {
       installed: installedMods,
       active: modOrder.map((mod) => ({ id: mod.id, name: mod.name, version: mod.version })),

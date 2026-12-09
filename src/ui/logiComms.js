@@ -1,0 +1,158 @@
+/**
+ * logiComms.js
+ * 1.0.0 段階7b: AI「Logi」の通信の字幕（仕様1.7）。
+ * - ふだん: 画面下に短く出して、時間がたつと次へ（プレイは止めない）。タップすると早送り→次へ。
+ * - 会話（着陸後の自己紹介）: playDialog() でタップごとに進む。右上の✕（スキップ）で全部飛ばせる。
+ * 文字は1文字ずつ出す（タップで全部出す）。
+ */
+import { el } from './dom.js';
+import { icon } from './icons.js';
+
+const CHARS_PER_SECOND = 38;
+
+export class LogiComms {
+  constructor(game, root) {
+    this.game = game;
+    this.queue = [];
+    this.current = null; // { line, shown, elapsed, hold, done }
+    this.dialog = null; // { resolve }
+    this.who = el('span', { class: 'logi-comms__who' });
+    this.text = el('p', { class: 'logi-comms__text' });
+    this.hint = el('span', { class: 'logi-comms__hint', text: 'タップで次へ' });
+    this.skip = el('button', {
+      class: 'ui-close-x logi-comms__skip',
+      type: 'button',
+      'aria-label': 'スキップ',
+      title: 'スキップ',
+      onclick: (event) => {
+        event.stopPropagation();
+        this.skipAll();
+      },
+    }, [icon('x')]);
+    this.card = el('div', { class: 'logi-comms__card' }, [
+      el('span', { class: 'logi-comms__signal', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i')]),
+      this.who,
+      this.text,
+      this.hint,
+      this.skip,
+    ]);
+    this.node = el('div', { class: 'logi-comms', hidden: true, role: 'status', 'aria-live': 'polite' }, [this.card]);
+    this.card.addEventListener('pointerdown', (event) => {
+      event.stopPropagation();
+      this.advance();
+    });
+    root.append(this.node);
+  }
+
+  get active() {
+    return Boolean(this.current);
+  }
+
+  clear() {
+    this.queue = [];
+    this.current = null;
+    this.node.hidden = true;
+    if (this.dialog) {
+      const { resolve } = this.dialog;
+      this.dialog = null;
+      resolve(false);
+    }
+  }
+
+  /** ふだんの通信を後ろに積む */
+  enqueue(lines) {
+    for (const line of lines) this.queue.push({ ...line, dialog: false });
+    if (!this.current) this.next();
+  }
+
+  /** 会話（タップで進む）。全部見終わるかスキップで終わる。true=最後まで見た */
+  playDialog(lines) {
+    // ふだんの通信より先に出す
+    this.queue = [...lines.map((line) => ({ ...line, dialog: true })), ...this.queue.filter((line) => !line.dialog)];
+    this.current = null;
+    return new Promise((resolve) => {
+      this.dialog = { resolve };
+      this.next();
+    });
+  }
+
+  skipAll() {
+    if (!this.dialog) {
+      this.queue = [];
+      this.current = null;
+      this.node.hidden = true;
+      return;
+    }
+    this.queue = this.queue.filter((line) => !line.dialog);
+    const { resolve } = this.dialog;
+    this.dialog = null;
+    this.current = null;
+    this.node.hidden = true;
+    resolve(false);
+    if (this.queue.length) this.next();
+  }
+
+  next() {
+    const line = this.queue.shift();
+    if (!line) {
+      this.current = null;
+      this.node.hidden = true;
+      if (this.dialog) {
+        const { resolve } = this.dialog;
+        this.dialog = null;
+        resolve(true);
+      }
+      return;
+    }
+    this.current = { line, shown: 0, elapsed: 0, hold: 0 };
+    this.node.hidden = false;
+    this.node.classList.toggle('is-dialog', line.dialog);
+    this.node.classList.toggle('is-player', line.speaker === 'player');
+    this.card.style.setProperty('--who', line.color ?? '#5fe0c8');
+    this.who.textContent = line.name ?? 'Logi';
+    this.text.textContent = '';
+    this.hint.textContent = line.dialog ? 'タップで次へ' : '';
+    this.skip.hidden = !line.dialog;
+    // 出るたびに軽く弾む
+    this.card.classList.remove('is-in');
+    void this.card.offsetWidth;
+    this.card.classList.add('is-in');
+    this.game.audio?.play?.('commsBeep');
+  }
+
+  /** タップ: 文字を出し切る → 次へ */
+  advance() {
+    const current = this.current;
+    if (!current) return;
+    const full = current.line.text;
+    if (current.shown < full.length) {
+      current.shown = full.length;
+      this.text.textContent = full;
+      return;
+    }
+    this.next();
+  }
+
+  update(dt) {
+    const current = this.current;
+    if (!current) return;
+    // 画面（パネル）を開いている間は隠して止める（読み逃さないように、閉じたら続きから）
+    const covered = Boolean(this.game.panels?.isOpen) && !current.line.dialog;
+    if (this.node.hidden !== covered) this.node.hidden = covered;
+    if (covered) return;
+    const full = current.line.text;
+    if (current.shown < full.length) {
+      current.elapsed += dt;
+      const shown = Math.min(full.length, Math.floor(current.elapsed * CHARS_PER_SECOND));
+      if (shown !== current.shown) {
+        current.shown = shown;
+        this.text.textContent = full.slice(0, shown);
+      }
+      return;
+    }
+    if (current.line.dialog) return; // 会話はタップで進む
+    current.hold += dt;
+    // 読む時間: 文字数に応じて 3〜9 秒
+    if (current.hold >= Math.min(9, Math.max(3, full.length * 0.09))) this.next();
+  }
+}

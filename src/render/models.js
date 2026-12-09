@@ -358,6 +358,16 @@ export function buildShuttleModel(scene) {
 export function buildHubModel(scene) {
   const root = new TransformNode('hub_root', scene);
   const kit = new ModelKit(scene, 'hub');
+  // 1.0.0 段階7b（仕様5.2「Hub はチュートリアルで徐々にデカくなる」）: 区画ごとに節を分け、育ち具合（growth 0〜3）で出す。
+  // 0=最初（基礎・本棟の1階・発射台・納品端末）、1=発電所（0-1 の後）、2=本棟の増築と窓（0-4 の後）、3=通信アンテナとレーダー（チュートリアル終了）。
+  // 節は metadata.animated にして、まとめ描き・位置の固定から外す（出し入れ・出てくる動きのため）
+  const section = (name, x, y, z) => {
+    const node = new TransformNode(`hub_sec_${name}`, scene);
+    node.parent = root;
+    node.position.set(x, y, z);
+    node.metadata = { animated: true, hubSection: name };
+    return node;
+  };
 
   // 基礎スラブ（2段）と縁の警告帯
   kit.box(PALETTE.concreteDark, 4.96, 0.2, 4.96, 0, 0, 0);
@@ -369,20 +379,10 @@ export function buildHubModel(scene) {
   // 正面の階段
   kit.box(PALETTE.concrete, 1.2, 0.11, 0.25, 0.4, 0, -2.6);
 
-  // 本棟（後方）: 2段の外装ブロック
+  // 本棟（後方）の1階
   kit.box(PALETTE.frame, 3.9, 0.25, 1.7, 0.1, 0.32, 1.35);
   kit.chamferBox(PALETTE.panel, 3.7, 1.3, 1.5, 0.3, 0.1, 0.57, 1.4);
-  kit.box(PALETTE.frame, 3.72, 0.35, 0.05, 0.1, 1.2, 0.64); // 窓帯の枠
-  kit.chamferBox(PALETTE.panel, 2.2, 0.8, 1.2, 0.25, -0.45, 1.87, 1.5);
-  kit.chamferBox(PALETTE.orange, 2.26, 0.12, 1.26, 0.26, -0.45, 2.67, 1.5);
   kit.vent(PALETTE.frameLight, 1.0, 0.5, 1.2, 0.7, 0.63, 4);
-  // 屋上設備
-  kit.box(PALETTE.steel, 0.5, 0.3, 0.5, 1.2, 1.87, 1.6);
-  kit.box(PALETTE.steel, 0.5, 0.3, 0.5, 1.2, 1.87, 1.0);
-  kit.cylinder(PALETTE.frame, 1.3, 0.08, 0.06, -1.3, 2.67, 1.8, { tessellation: 4 }); // アンテナ柱
-  kit.box(PALETTE.frame, 0.5, 0.04, 0.04, -1.3, 3.5, 1.8);
-  // レーダー台
-  kit.cylinder(PALETTE.frameLight, 0.25, 0.3, 0.3, 0.3, 2.67, 1.6, { tessellation: 6 });
 
   // 発射台（左前）: 円形パッドと鉄塔
   kit.cylinder(PALETTE.rubber, 0.12, 1.7, 1.7, -1.3, 0.32, -0.75, { tessellation: 8 });
@@ -397,8 +397,11 @@ export function buildHubModel(scene) {
   kit.box(PALETTE.frame, 0.1, 2.4, 0.1, -1.95, 0.32, -0.55);
   kit.box(PALETTE.orange, 0.45, 0.1, 0.55, -2.1, 2.72, -0.75);
 
-  // 発電所（右前）: バイオマス発電機と同じもの（モデルは下で組み込む）と、本棟への送電管
-  kit.pipe(PALETTE.copperPipe, 0.6, 0.1, 1.65, 0.75, -0.05, 'z');
+  // 発電所の置き場（右前）: 区画が来るまでは黄色い枠の空き地
+  kit.box(PALETTE.yellow, 1.2, 0.015, 0.06, 1.65, 0.32, -1.32);
+  kit.box(PALETTE.yellow, 1.2, 0.015, 0.06, 1.65, 0.32, -0.18);
+  kit.box(PALETTE.yellow, 0.06, 0.015, 1.2, 1.08, 0.32, -0.75);
+  kit.box(PALETTE.yellow, 0.06, 0.015, 1.2, 2.22, 0.32, -0.75);
 
   // 納品端末（正面中央）
   kit.box(PALETTE.frame, 0.95, 0.16, 0.6, 0.4, 0.32, -1.9);
@@ -409,29 +412,53 @@ export function buildHubModel(scene) {
   kit.build(root);
 
   const teal = glowMaterial(scene, PALETTE.glowTeal);
-  glowBox(scene, teal, 3.4, 0.22, 0.03, 0.1, 1.26, 0.62, root); // 本棟の窓帯
   glowBox(scene, teal, 0.6, 0.3, 0.03, 0.4, 1.0, -2.09, root); // 端末の画面
-  // 基礎の縁と本棟を走る細い光の線
-  accentLine(scene, root, 4.4, 0, 0.36, -2.2, 'x');
-  accentLine(scene, root, 3.2, 0.1, 1.82, 0.64, 'x');
-  accentLine(scene, root, 1.0, -2.2, 0.85, 1.4, 'y');
-  const beacon = dynamicGlow(scene, 'hub_beacon', PALETTE.lampRed);
-  glowBox(scene, beacon, 0.12, 0.12, 0.12, -1.3, 3.97, 1.8, root);
+  accentLine(scene, root, 4.4, 0, 0.36, -2.2, 'x'); // 基礎の縁の光の線
 
+  // ---- 区画2: 本棟の増築（2階・窓帯・屋上設備）。基準点は本棟の屋上 ----
+  const upper = section('upper', 0.1, 1.87, 1.4);
+  const upperKit = new ModelKit(scene, 'hub_upper');
+  upperKit.box(PALETTE.frame, 3.72, 0.35, 0.05, 0, 1.2 - 1.87, 0.64 - 1.4); // 窓帯の枠
+  upperKit.chamferBox(PALETTE.panel, 2.2, 0.8, 1.2, 0.25, -0.55, 0, 0.1);
+  upperKit.chamferBox(PALETTE.orange, 2.26, 0.12, 1.26, 0.26, -0.55, 0.8, 0.1);
+  upperKit.box(PALETTE.steel, 0.5, 0.3, 0.5, 1.1, 0, 0.2);
+  upperKit.box(PALETTE.steel, 0.5, 0.3, 0.5, 1.1, 0, -0.4);
+  upperKit.build(upper);
+  glowBox(scene, teal, 3.4, 0.22, 0.03, 0, 1.26 - 1.87, 0.62 - 1.4, upper); // 本棟の窓帯
+  accentLine(scene, upper, 3.2, 0, 1.82 - 1.87, 0.64 - 1.4, 'x');
+
+  // ---- 区画3: 通信アンテナとレーダー（チュートリアル終了で届く） ----
+  const antenna = section('antenna', -0.5, 2.67, 1.7);
+  const antennaKit = new ModelKit(scene, 'hub_antenna');
+  antennaKit.cylinder(PALETTE.frame, 1.3, 0.08, 0.06, -0.8, 0, 0.1, { tessellation: 4 }); // アンテナ柱
+  antennaKit.box(PALETTE.frame, 0.5, 0.04, 0.04, -0.8, 0.83, 0.1);
+  antennaKit.cylinder(PALETTE.frameLight, 0.25, 0.3, 0.3, 0.8, 0, -0.1, { tessellation: 6 }); // レーダー台
+  antennaKit.build(antenna);
+  accentLine(scene, antenna, 1.0, -1.7, 0.85 - 2.67, 1.4 - 1.7, 'y');
+  const beacon = dynamicGlow(scene, 'hub_beacon', PALETTE.lampRed);
+  glowBox(scene, beacon, 0.12, 0.12, 0.12, -0.8, 1.3, 0.1, antenna);
   // 回るレーダー皿
   const radar = new TransformNode('hub_radar', scene);
-  radar.parent = root;
-  radar.position.set(0.3, 2.92, 1.6);
+  radar.parent = antenna;
+  radar.position.set(0.8, 0.25, -0.1);
   const radarKit = new ModelKit(scene, 'hub_radar_mesh');
   radarKit.box(PALETTE.panel, 0.9, 0.35, 0.08, 0, 0.05, 0, { rx: -0.35 });
   radarKit.box(PALETTE.frame, 0.08, 0.3, 0.08, 0, 0, 0.1);
   radarKit.build(radar);
 
-  // 内蔵発電所 = バイオマス発電機（同じ見た目・同じ火の演出）
+  // ---- 区画1: 内蔵発電所 = バイオマス発電機（同じ見た目・同じ火の演出）と本棟への送電管 ----
+  const power = section('power', 1.65, 0.32, -0.75);
+  const pipeKit = new ModelKit(scene, 'hub_power_pipe');
+  pipeKit.pipe(PALETTE.copperPipe, 0.6, 0.1, 0, 0.75 - 0.32, -0.05 + 0.75, 'z');
+  pipeKit.build(power);
   const burner = buildBiomassBurnerModel(scene);
-  burner.root.parent = root;
-  burner.root.position.set(1.65, 0.32, -0.75);
+  burner.root.parent = power;
   burner.root.scaling.setAll(0.7);
+
+  const sections = { power, upper, antenna };
+  const sectionNeed = { power: 1, upper: 2, antenna: 3 };
+  let shownGrowth = null; // 今見せている育ち具合（null=まだ決めていない）
+  const pops = new Map(); // 区画 → 出てくる動きの経過秒
 
   const shuttle = buildShuttleModel(scene);
   shuttle.root.parent = root;
@@ -477,6 +504,17 @@ export function buildHubModel(scene) {
     smoke.push({ mesh: puff, life: 0, vx: 0, vz: 0 });
   }
   let smokeIndex = 0;
+  const emitSmokeAt = (x, y, z, strength) => {
+    const entry = smoke[smokeIndex % smoke.length];
+    smokeIndex += 1;
+    const angle = Math.random() * Math.PI * 2;
+    entry.life = 1;
+    entry.vx = Math.cos(angle) * (0.8 + Math.random()) * strength;
+    entry.vz = Math.sin(angle) * (0.8 + Math.random()) * strength;
+    entry.mesh.position.set(x, y + 0.1, z);
+    entry.mesh.scaling.setAll(0.4);
+    entry.mesh.isVisible = true;
+  };
   const emitSmoke = (strength) => {
     const entry = smoke[smokeIndex % smoke.length];
     smokeIndex += 1;
@@ -506,6 +544,37 @@ export function buildHubModel(scene) {
       beacon.emissiveColor.set(Math.sin(time * (alarming ? 14 : 3)) > 0 ? 1 : 0.25, 0.2, 0.15);
       burner.animate(deltaSeconds, { generating: state.generating ?? 0 });
       readyLamp.emissiveColor.set(state.ready ? 0.3 : 0.1, state.ready ? 1 : 0.35, state.ready ? 0.7 : 0.3);
+
+      // 育ち具合（仕様5.2）: 増えた区画は、煙を出しながら少し弾んで出てくる。最初の1回（読み込み）はそのまま出す
+      const growth = state.growth ?? 3;
+      if (growth !== shownGrowth) {
+        for (const [name, node] of Object.entries(sections)) {
+          const show = growth >= sectionNeed[name];
+          const wasShown = shownGrowth !== null && shownGrowth >= sectionNeed[name];
+          node.setEnabled(show);
+          if (show && !wasShown && shownGrowth !== null) {
+            pops.set(name, 0);
+            for (let i = 0; i < 6; i += 1) emitSmokeAt(node.position.x, node.position.y, node.position.z, 0.9);
+          }
+          if (!show) pops.delete(name);
+        }
+        shownGrowth = growth;
+      }
+      for (const [name, elapsed] of pops) {
+        const t = elapsed + deltaSeconds;
+        const node = sections[name];
+        if (t >= 0.7) {
+          node.scaling.setAll(1);
+          pops.delete(name);
+          continue;
+        }
+        pops.set(name, t);
+        // 0→1.12→1 に弾む（縦は少し遅れて伸びる）
+        const k = t / 0.7;
+        const spring = 1 + Math.sin(k * Math.PI * 1.5) * (1 - k) * 0.35;
+        const grow = Math.min(1, k * 2.2);
+        node.scaling.set(grow * spring, Math.min(1, k * 1.8) * spring, grow * spring);
+      }
 
       // 倉庫のコンテナ: 待機中は開いている。閉じる→ベルトでロケットへ→消える。シャトルが戻るまで空
       let lidAngle = -1.1;

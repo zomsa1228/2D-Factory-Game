@@ -34,6 +34,10 @@ import { ManualMining } from './systems/manualMining.js';
 import { HubSystem } from './systems/hub.js';
 import { SinkSystem } from './systems/sink.js';
 import { MapPoints } from './systems/mapPoints.js';
+import { StorySystem, computeLoreSites } from './systems/story.js';
+import { LandingScene } from './systems/landingScene.js';
+import { LogiComms } from './ui/logiComms.js';
+import { LoreSiteRenderer } from './render/loreSites.js';
 import { DayClock } from './systems/dayClock.js';
 import { Handcraft, EQUIPMENT_STATION, GUN_STATION } from './systems/handcraft.js';
 import { Gunsmith } from './systems/gunsmith.js';
@@ -90,6 +94,8 @@ function targetRank(candidate) {
       return 3;
     case 'node':
       return 4;
+    case 'lore':
+      return 2; // 記録の在りか（1.0.0 段階7b）: 鉱床・木より先に
     case 'farmAction':
       return candidate.building ? 5 : 4;
     default:
@@ -140,7 +146,15 @@ class Game {
     const hubDef = data.buildings.get('hub');
     // 巨大ワールド（2026-11-30）はチャンクごとに必要な所だけ作る（chunkWorld.js）。小さいワールドは今までどおり全部作る
     this.layout = this.worldConfig.chunkedWorld
-      ? generateChunkedWorld(this.worldConfig, this.grid, hubDef.size, data.biomes)
+      ? generateChunkedWorld(this.worldConfig, this.grid, hubDef.size, data.biomes, {
+        // 1.0.0 段階7b: 記録の在りかを地形より先に決め、その周りに木・岩を置かない
+        beforeChunks: (world) => {
+          const center = { x: world.hub.x + hubDef.size.width / 2, z: world.hub.z + hubDef.size.depth / 2 };
+          world.loreCenter = center;
+          world.loreSites = computeLoreSites({ records: data.story?.lore?.records ?? [], config: this.worldConfig, resourceBands: data.config.world?.resourceBands, center, world });
+          world.keepClear = world.loreSites;
+        },
+      })
       : generateWorld(this.worldConfig, this.grid, hubDef.size, data.biomes);
     /** 木ID → 木（{ id, x, z, wood }）。木材は手作業でだけ取れる（仕様9-3）。巨大ワールドでは読み込んだチャンクの木だけ */
     this.trees = new Map(this.layout.trees.map((tree) => [tree.id, tree]));
@@ -214,6 +228,9 @@ class Game {
     this.farmRenderer = new FarmRenderer(this.scene, this);
     this.playerModel = this.renderer.createPlayer();
     this.cameraRig = new CameraRig(this.scene, this.engine, data.config.camera);
+    // 1.0.0 段階7b: Logi の通信・ロアの記録（story）と、記録の在りかの見た目
+    this.story = new StorySystem(this);
+    this.renderer.loreSites = new LoreSiteRenderer(this.scene, (x, z) => this.factory.surfaceHeight(x, z));
     this.events.on('building:placed', (building) => {
       this.renderer.addBuilding(building);
       // 建築モードでプレイヤーが置いたときだけ演出する（ロードや自動配置では出さない）
@@ -288,6 +305,7 @@ class Game {
     this.hud.refreshMute();
     this.panels = new Panels(this, uiRoot);
     this.miningDialog = new MiningDialog(this, uiRoot);
+    this.logiComms = new LogiComms(this, uiRoot);
     // 採掘で押したとき: キャラが振り下ろし、画面を揺らして押したことを伝える（成功は強め、ずれは弱め）
     this.events.on('mining:press', ({ hit }) => {
       this.playerModel.swing(hit);
@@ -334,6 +352,10 @@ class Game {
     } else {
       this.tryContinueFromBrowserSave();
     }
+    // 1.0.0 段階7b: 新しいワールドは着陸シーンから（start() で始める）。それ以外（読み込み・ベンチマーク）は着陸済み
+    this.introPending = Boolean(this.pendingWorld?.settings && !this.pendingWorld?.saveText && !this.benchmarkMode && !this.story.introDone);
+    if (!this.introPending) this.story.introDone = true;
+    this.renderer.loreSites.setSites(this.story.getSites(), (id) => this.story.isFound(id));
     // URL に ?creative=1 を付けると最初からクリエイティブモード
     if (new URLSearchParams(location.search).get('creative') === '1') this.setCreative(true, { silent: true });
     this.hud.renderTask();
@@ -420,6 +442,7 @@ class Game {
     this.hub.loadFrom({});
     this.sink.loadFrom({});
     this.mapPoints.loadFrom({});
+    this.story?.loadFrom({ fresh: true });
     this.dayClock.loadFrom(null);
     this.factory.setCloud({});
     this.handcraft.loadFrom({});
@@ -661,6 +684,9 @@ class Game {
     this.hub.loadFrom(saved.hub);
     this.sink.loadFrom(saved.sink ?? {});
     this.mapPoints.loadFrom(saved.mapPoints ?? {});
+    this.story.loadFrom(saved.story ?? null);
+    this.renderer.loreSites?.setSites(this.story.getSites(), (id) => this.story.isFound(id));
+    this.hud?.refreshRecordsBadge?.();
     this.dayClock.loadFrom(saved.dayClock ?? null);
     this.factory.setCloud(saved.cloud ?? {});
     this.returnUnusableHubFuel();
@@ -939,8 +965,28 @@ class Game {
       });
     }
     this.farmCandidates(position, consider);
+    // 記録の在りか（1.0.0 段階7b）
+    for (const site of this.story.getSites()) {
+      const distance = Math.hypot(site.x - position.x, site.z - position.z) - 1;
+      if (distance > 6) continue;
+      consider(this.loreCandidate(site, distance));
+    }
     for (const candidate of list) candidate.rank = targetRank(candidate);
     return list.sort((a, b) => a.rank - b.rank || a.distance - b.distance);
+  }
+
+  /** 記録の在りかの調べる対象（1.0.0 段階7b） */
+  loreCandidate(site, distance) {
+    const found = this.story.isFound(site.id);
+    return {
+      key: `lore:${site.id}`,
+      kind: 'lore',
+      site,
+      distance: Math.max(0, distance),
+      range: 2.4,
+      label: found ? '記録を読み返す' : '記録を調べる',
+      markerPosition: { x: site.x, y: this.factory.surfaceHeight(site.x, site.z) + 2.6, z: site.z },
+    };
   }
 
   /** 柵の扉・変圧器・中継器はその場で切り替える（パネルを開かない） */
@@ -1023,6 +1069,15 @@ class Game {
   interact(target = this.interactionTarget) {
     if (!target) return;
     if (target.kind === 'farmAction') return this.doFarmAction(target);
+    if (target.kind === 'lore') {
+      // 記録を拾う（読んだ物は記録画面のその章を開く）
+      if (!this.story.collect(target.site.id)) {
+        this.panels.open('records');
+        if (this.panels.recordsView) this.panels.recordsView.tab = target.site.record.chapter;
+        this.panels.render();
+      }
+      return;
+    }
     if (target.kind === 'hub') this.panels.open('hub');
     else if (target.kind === 'building') {
       this.panels.machineSignature = null;
@@ -2078,6 +2133,10 @@ class Game {
       }
       return { kind: 'node', node, distance: Math.hypot(node.x + 1 - position.x, node.z + 1 - position.z) - 0.6, range: this.data.config.manualMining.range };
     }
+    if (picked.pickType === 'lore') {
+      const site = this.story.getSites().find((entry) => entry.id === picked.loreId);
+      return site ? this.loreCandidate(site, Math.hypot(site.x - position.x, site.z - position.z) - 1) : null;
+    }
     if (picked.pickType === 'tree') {
       const tree = this.trees.get(picked.treeId);
       if (!tree || this.cutTrees.has(tree.id)) return null;
@@ -2115,6 +2174,15 @@ class Game {
       this.settings.set('showPerf', this.hud.showPerf);
     }
 
+    // 着陸シーン中（1.0.0 段階7b）: 操作を止める（ハッチから出て歩く動きだけシーンが渡す）
+    if (this.landing?.blocksInput) {
+      this.moveDirection = { ...this.landing.moveDirection };
+      this.wantsDash = false;
+      this.driveControls = { throttle: 0, steer: 0, brake: true };
+      if (input.wasPressed('cancel')) this.landing.skip();
+      return;
+    }
+
     // 緊急停止中（仕様24-4）: ダイアログの操作だけ受け付ける
     if (this.loadGuard.paused) {
       this.moveDirection = { x: 0, z: 0 };
@@ -2135,7 +2203,8 @@ class Game {
       this.driveControls = { throttle: 0, steer: 0, brake: true };
       if (input.wasPressed('cancel') || input.wasPressed('inventory') && this.panels.current.kind === 'inventory'
         || input.wasPressed('sonar') && this.panels.current.kind === 'sonar'
-        || input.wasPressed('map') && this.panels.current.kind === 'map') this.panels.close();
+        || input.wasPressed('map') && this.panels.current.kind === 'map'
+        || input.wasPressed('records') && this.panels.current.kind === 'records') this.panels.close();
       // 作業台: Space で製作ボタンの押しっぱなしを切り替え
       else if (input.wasPressed('jump') && this.panels.benchCraft) this.panels.benchCraft.toggleHolding();
       this.moveDirection = { x: 0, z: 0 };
@@ -2145,6 +2214,11 @@ class Game {
     // マップ（1.0.0）: M キー。開いている間は M でも閉じる（上のパネル表示中の処理）
     if (input.wasPressed('map')) {
       this.panels.open('map');
+      this.moveDirection = { x: 0, z: 0 };
+      return;
+    }
+    if (input.wasPressed('records')) {
+      this.panels.open('records');
       this.moveDirection = { x: 0, z: 0 };
       return;
     }
@@ -2349,6 +2423,11 @@ class Game {
     this.frameScheduler = new FrameScheduler(this.engine, () => this.frame());
     this.frameScheduler.configure({ vsync: this.settings.get('vsync'), fpsLimit: this.settings.get('fpsLimit') });
     this.frameScheduler.start();
+    // 1.0.0 段階7b: 新しいワールドは着陸シーンから
+    if (this.introPending) {
+      this.introPending = false;
+      this.landing = new LandingScene(this).start();
+    }
     // 1.0.0 段階6（仕様10.7）: スマホでは、遠くの工場の計算を間引いていることを最初に知らせる
     if (this.touch?.enabled || window.matchMedia?.('(pointer: coarse)').matches) {
       setTimeout(() => this.hud?.toast('スマホでは、遠くの工場の計算を間引いてまとめて行います（生産量は変わりません）'), 2500);
@@ -2378,6 +2457,10 @@ class Game {
     this.handleFrameInput(deltaSeconds);
     this.loop.advance(deltaMs);
     this.benchmark?.frame(deltaSeconds); // ベンチマーク中: 自動で歩かせて数値を取る
+    this.landing?.update(deltaSeconds);
+    this.story.update(deltaSeconds);
+    this.logiComms.update(deltaSeconds);
+    this.renderer.loreSites?.update(deltaSeconds, this.player.position);
 
     // ---- 描画への反映 ----
     const player = this.player;
@@ -2409,7 +2492,10 @@ class Game {
 
     const driven = this.driving ? this.vehicles.vehicles.get(this.driving) : null;
     const riddenTrain = this.riding ? this.rail.trains.get(this.riding) : null;
-    if (riddenTrain) {
+    const landingTarget = this.landing?.cameraTarget();
+    if (landingTarget) {
+      this.cameraRig.follow(landingTarget);
+    } else if (riddenTrain) {
       const pose = this.ridePose(riddenTrain);
       this.cameraRig.follow(new BABYLON.Vector3(pose.x, pose.y ?? 0, pose.z));
     } else if (driven) {
@@ -2446,7 +2532,7 @@ class Game {
 
     this.renderer.update(deltaSeconds, (buildingId) => {
       const building = this.factory.buildings.get(buildingId);
-      if (building?.typeId === 'hub') return { shuttleProgress: this.hub.shuttleProgress, launchStage: this.hub.launchStage, ready: this.hub.state === 'ready', filled: Object.keys(this.hub.delivered).length > 0, generating: building.generating ?? 0, roundTripSeconds: this.hub.roundTripTicks / this.hub.tps, tutorialStep: this.hub.tutorialIndex };
+      if (building?.typeId === 'hub') return { shuttleProgress: this.hub.shuttleProgress, launchStage: this.hub.launchStage, ready: this.hub.state === 'ready', filled: Object.keys(this.hub.delivered).length > 0, generating: building.generating ?? 0, roundTripSeconds: this.hub.roundTripTicks / this.hub.tps, growth: this.hub.growthStage };
       if (building?.typeId === 'space_elevator') return { shuttleProgress: this.hub.elevator.shuttleProgress };
       if (building?.typeId === 'target_dummy') return { down: this.combat.down.has(buildingId), hitAge: building.lastHitTick === undefined ? 9 : (this.loop.tickCount - building.lastHitTick) / 60 };
       const def = building ? this.data.buildings.get(building.typeId) : null;
@@ -2499,7 +2585,7 @@ class Game {
     this.targeting.update();
     const busy = this.buildMode.active || this.mining.active || this.driving;
     this.interactionTarget = busy ? null : this.targeting.current;
-    this.renderer.showTargetMarker(this.interactionTarget?.markerPosition ?? null);
+    this.renderer.showTargetMarker(this.landing?.blocksInput ? null : this.interactionTarget?.markerPosition ?? null);
 
     this.hud.updateFrame();
     this.panels.updateFrame();

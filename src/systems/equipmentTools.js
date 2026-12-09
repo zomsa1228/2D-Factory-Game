@@ -19,6 +19,7 @@ export const SCAN_KINDS = [
   { id: 'tree', label: '木', hint: '木材が取れる木' },
   { id: 'vehicle', label: '車両・列車', hint: 'トラックと列車' },
   { id: 'target', label: '練習用の標的', hint: '武器の試し打ち用の標的' },
+  { id: 'lore', label: '記録の反応', hint: 'まだ調べていない記録の在りか（遺跡・残骸など）' },
 ];
 
 const MACHINE_KINDS = new Set(['processor', 'miner', 'generator', 'fluid_extractor', 'refinery']);
@@ -67,6 +68,8 @@ export class ObjectScanner {
         if (used.has(node.id) || node.revealed === false) continue;
         list.push({ x: node.x + 0.5, y: factory.groundLevel(node.x, node.z) + 0.6, z: node.z + 0.5, name: `${data.itemName(node.resource)}の鉱床` });
       }
+    } else if (kind === 'lore') {
+      for (const site of this.game.story?.unreadSites() ?? []) list.push({ x: site.x, y: factory.surfaceHeight(site.x, site.z) + 1.5, z: site.z, name: '記録の反応' });
     } else if (kind === 'tree') {
       for (const tree of this.game.trees.values()) {
         if (this.game.cutTrees.has(tree.id)) continue;

@@ -104,6 +104,15 @@ export class CompassBar {
       entry.node.style.setProperty('--pin', point.color);
       place(entry, point.x, point.z);
     }
+    // 1.0.0 段階7b: まだ読んでいない記録の在りか（近いものだけ。資源を探しに行った先で気づけるように）
+    for (const site of game.story?.unreadSites() ?? []) {
+      if (Math.hypot(site.x - position.x, site.z - position.z) > 260) continue;
+      const entry = this.marker(`lore${site.id}`, () => {
+        const label = el('span', { class: 'compass-bar__dist' });
+        return { node: el('span', { class: 'compass-bar__marker compass-bar__marker--lore', title: '記録の反応' }, [icon('scroll-text', { size: 13 }), label]), label };
+      });
+      place(entry, site.x, site.z);
+    }
     for (const [key, entry] of this.markers) {
       if (entry.seen) continue;
       entry.node.remove();

@@ -115,6 +115,16 @@ export class HubSystem {
     return this.tutorial.every((task) => this.history.includes(task.id));
   }
 
+  /**
+   * Hub の育ち具合（1.0.0 仕様5.2）。0=最初、1=発電所（0-1 の後）、2=本棟の増築（0-4 の後）、3=通信アンテナ（チュートリアル終了・飛ばした）
+   * 見た目と、発電所タブを出すかに使う
+   */
+  get growthStage() {
+    if (this.tutorialSkipped || this.tutorialDone) return 3;
+    const index = this.tutorialIndex;
+    return index >= 4 ? 2 : index >= 1 ? 1 : 0;
+  }
+
   /** チュートリアルの何段目か（0始まり）。終わっていれば tutorial.length */
   get tutorialIndex() {
     const index = this.tutorial.findIndex((task) => !this.history.includes(task.id));

@@ -64,6 +64,7 @@ const SOUNDS = {
   hubCount: { files: ['ui-select'], bus: 'ui', volume: 0.5, minGap: 0.5 },
   hubThruster: { files: ['train-steam'], bus: 'sfx', volume: 0.5 },
   hubTouchdown: { files: ['place-heavy'], bus: 'sfx', volume: 0.6 },
+  commsBeep: { files: ['ui-select'], bus: 'ui', volume: 0.28, pitch: 0.02, minGap: 0.3 }, // 1.0.0 段階7b: Logi の通信が来た
   // 車両（追加分）
   truckStop: { files: ['truck-stop'], bus: 'sfx', volume: 0.45 },
   carDoor: { files: ['car-door'], bus: 'sfx', volume: 0.5, pitch: 0.05 },

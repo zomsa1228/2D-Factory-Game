@@ -24,6 +24,7 @@ import { icon } from './icons.js';
 import { padHint, padText, padGlyph } from './padGlyphs.js';
 import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey } from '../systems/gameSettings.js';
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
+import { RecordsView } from './recordsView.js';
 import { GEAR_SLOTS } from '../systems/gear.js';
 import { readInstalledMods, writeInstalledMods, parseModText, SAMPLE_MOD } from '../core/modLoader.js';
 
@@ -179,6 +180,7 @@ export class Panels {
       vehicle: () => this.renderVehicle(this.current.context),
       train: () => this.renderTrain(this.current.context),
       map: () => (this.mapView ??= new MapView(this.game)).render(),
+      records: () => (this.recordsView ??= new RecordsView(this.game)).render(),
     };
     const previousBench = this.benchCraft;
     this.benchCraft = null;
@@ -1928,7 +1930,8 @@ export class Panels {
       ['workbench', '作業台'],
       ['power', '発電所'],
       ['shop', 'ショップ'],
-    ].map(([id, label]) => el('button', {
+    ].filter(([id]) => id !== 'power' || this.game.hub.growthStage >= 1) // 発電所はチュートリアル 0-1 の後に届く（仕様5.2）
+      .map(([id, label]) => el('button', {
       class: `tab${this.hubTab === id ? ' is-active' : ''}`,
       type: 'button',
       role: 'tab',
@@ -1946,6 +1949,7 @@ export class Panels {
       power: 'Hub 内蔵の発電所（バイオマス発電機と同じ。木材で最大30MW）。背面の接続口に電柱から電線をつなぐと、通常の電力ネットワークに送電します。',
       shop: `チケットで品物と交換します。チケットは軌道エレベーターの便とシンクでもらえます（所持 ${this.game.hub.tickets}枚）。`,
     };
+    if (this.hubTab === 'power' && this.game.hub.growthStage < 1) this.hubTab = 'deliver';
     const header = this.header('Hub', subtitles[this.hubTab]);
     let body;
     if (this.hubTab === 'deliver') body = this.renderDelivery();

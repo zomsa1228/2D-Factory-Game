@@ -710,8 +710,11 @@ export class ChunkedWorld {
     const { x0, z0 } = chunk;
     const seed = this.seed + 505;
     const treeWood = this.config.treeWood ?? { min: 12, max: 24 };
+    // 記録の在りか（1.0.0 段階7b）の周りにも木・岩を置かない
+    const clear = (this.keepClear ?? []).filter((p) => p.x > x0 - 4 && p.x < x0 + CHUNK + 4 && p.z > z0 - 4 && p.z < z0 + CHUNK + 4);
     const nearNode = (x, z) => chunk.nodes.some((node) => x >= node.x - 1 && x <= node.x + 2 && z >= node.z - 1 && z <= node.z + 2)
-      || this.fixedNodes.some((node) => x >= node.x - 1 && x <= node.x + 2 && z >= node.z - 1 && z <= node.z + 2);
+      || this.fixedNodes.some((node) => x >= node.x - 1 && x <= node.x + 2 && z >= node.z - 1 && z <= node.z + 2)
+      || clear.some((p) => Math.abs(p.x - x - 0.5) < 3 && Math.abs(p.z - z - 0.5) < 3);
     const treeScale = this.params.treeDensity ?? 1;
     for (let lz = 0; lz < CHUNK; lz += 1) {
       for (let lx = 0; lx < CHUNK; lx += 1) {
@@ -955,8 +958,9 @@ export class ChunkedWorld {
  * 巨大ワールドを作る（worldGenerator.generateWorld と同じ形の結果を返す）
  * @returns {object} { hub, spawn, resourceNodes, decorations:[], trees:[], borderWidth, terrain, world, chunked:true }
  */
-export function generateChunkedWorld(worldConfig, grid, hubSize, biomes) {
+export function generateChunkedWorld(worldConfig, grid, hubSize, biomes, { beforeChunks = null } = {}) {
   const world = new ChunkedWorld(worldConfig, biomes, hubSize);
+  beforeChunks?.(world); // 1.0.0 段階7b: 記録の在りか（world.keepClear）を決めてからチャンクを作る
   grid.staticSource = (x, z) => world.staticAt(x, z);
   // スタート地点の周りは先に作っておく
   const hc = { x: Math.floor(world.hubCenter.x / CHUNK), z: Math.floor(world.hubCenter.z / CHUNK) };

@@ -1,0 +1,576 @@
+{
+  "_comment": "1.0.0 段階7b（仕様1.7・13.3）: AI「Logi」の通信。intro は着陸後の会話（タップで進む）。lines は出来事（on）で1回だけ流す短い通信（プレイを止めない）。speaker: logi=Logi、player=主人公の独り言・返事。on.type: item（初めて持った品物）/ unlock（設備の解放）/ placed（初めて置いた設備）/ task（課題の納品）/ damage（reason）/ death / night（初めての夜）/ biome（初めて入ったバイオーム）/ distance（Hubから初めてこの距離を越えた）/ shortage（初めての電力不足）/ minerFull / launch（初めての打ち上げ）。文章はClaudeの下書き（2026-12-09、ユーザー確認待ち）",
+  "speakers": {
+    "logi": {
+      "name": "Logi",
+      "color": "#5fe0c8"
+    },
+    "player": {
+      "name": "あなた",
+      "color": "#ffb36b"
+    }
+  },
+  "intro": [
+    {
+      "speaker": "logi",
+      "text": "着陸を確認しました。船体の損傷は軽微、乗員の損傷も軽微。どちらも保険の対象外です。"
+    },
+    {
+      "speaker": "logi",
+      "text": "私は会社から開拓のために派遣されたAI、Logi です。L.O.G.I.、物流・運用・総合・案内の略です。"
+    },
+    {
+      "speaker": "player",
+      "text": "じゃあ Logy って呼ぶわ。"
+    },
+    {
+      "speaker": "logi",
+      "text": "……呼称の変更を記録しました。抗議の手続きは本社にしかないので、受理します。"
+    },
+    {
+      "speaker": "logi",
+      "text": "業務内容を伝えます。この惑星で資源を掘り、工場を建て、品物をHubから宇宙へ納品してください。"
+    },
+    {
+      "speaker": "logi",
+      "text": "Hubはすでに降ろしてあります。中身はまだ最低限です。納品が進めば、会社が少しずつ部品を送ってきます。"
+    },
+    {
+      "speaker": "logi",
+      "text": "なお、この惑星での作業中の事故には労災は出ません。それでは、良い開拓を。"
+    },
+    {
+      "speaker": "logi",
+      "text": "着陸船は会社の資産なので回収します。あなたは回収されません。"
+    }
+  ],
+  "lines": [
+    {
+      "id": "first_iron",
+      "on": {
+        "type": "item",
+        "id": "iron_ore"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "鉄鉱石を手に入れましたね。鉱石はこのままでは使えないので、精錬してください。手作業で精錬して事故っても労災は出ません。"
+        }
+      ]
+    },
+    {
+      "id": "first_ingot",
+      "on": {
+        "type": "item",
+        "id": "iron_ingot"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "鉄インゴットです。人類はこれを数千年作り続けています。飽きないのですか?"
+        }
+      ]
+    },
+    {
+      "id": "first_wood",
+      "on": {
+        "type": "item",
+        "id": "wood"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "木材です。燃やすと電気になります。当社の発電技術はだいたい「燃やす」で説明がつきます。"
+        }
+      ]
+    },
+    {
+      "id": "first_copper",
+      "on": {
+        "type": "item",
+        "id": "copper_ore"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "銅鉱石。電線の材料です。電線で感電しても労災は出ませんが、電線の破損は請求されます。"
+        }
+      ]
+    },
+    {
+      "id": "first_coal",
+      "on": {
+        "type": "item",
+        "id": "coal"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "石炭です。燃やす物の格が少し上がりました。おめでとうございます。"
+        }
+      ]
+    },
+    {
+      "id": "first_quartz",
+      "on": {
+        "type": "item",
+        "id": "quartz"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "石英です。……この惑星の石英は、中で小さく光が揺れています。普通の石英は光りません。記録しておきます。"
+        }
+      ]
+    },
+    {
+      "id": "first_crude",
+      "on": {
+        "type": "item",
+        "id": "crude_oil"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "原油です。当社はこれを「黒い黄金」と呼んでいます。あなたの時給は黄金ではありません。"
+        }
+      ]
+    },
+    {
+      "id": "first_bauxite",
+      "on": {
+        "type": "item",
+        "id": "bauxite"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "ボーキサイト。アルミの原料です。軽くて丈夫で、作るのに電気をとんでもなく食います。会社の請求書みたいですね。"
+        }
+      ]
+    },
+    {
+      "id": "first_sulfur",
+      "on": {
+        "type": "item",
+        "id": "sulfur"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "硫黄です。においは気にしないでください。私には鼻がないので気になりません。"
+        }
+      ]
+    },
+    {
+      "id": "first_meat",
+      "on": {
+        "type": "item",
+        "id": "raw_meat"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "生肉です。焼いてから食べてください。お腹を壊しても、もちろん労災は出ません。"
+        }
+      ]
+    },
+    {
+      "id": "first_fish",
+      "on": {
+        "type": "item",
+        "id": "fish"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "魚が釣れました。業務時間中の釣りは推奨されていませんが、業務時間の定義が存在しないので問題ありません。"
+        }
+      ]
+    },
+    {
+      "id": "unlock_belt",
+      "on": {
+        "type": "unlock",
+        "id": "belt_mk1"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "ベルトコンベアを開放しました。当社では年間で数百件程度、ベルトコンベアに乗って亡くなる労災が起こっています。人間はなぜ危険と教えても乗るのでしょうか?"
+        },
+        {
+          "speaker": "player",
+          "text": "ベルトコンベアに乗るのは楽しいというより、ロマンだな。"
+        }
+      ]
+    },
+    {
+      "id": "unlock_miner",
+      "on": {
+        "type": "unlock",
+        "id": "miner"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "採掘機を開放しました。あなたの代わりに掘ってくれます。あなたより文句を言いません。"
+        }
+      ]
+    },
+    {
+      "id": "placed_constructor",
+      "on": {
+        "type": "placed",
+        "id": "constructor"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "製作機を設置しました。当社では今年だけで2、3回の死亡事故が起こっているので、動作中の機械に入るのはやめておいた方がいいでしょう。"
+        }
+      ]
+    },
+    {
+      "id": "placed_assembler",
+      "on": {
+        "type": "placed",
+        "id": "assembler"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "組立機です。中に手を入れると部品が一つ増えるかもしれません。あなたの部品が一つ減ります。"
+        }
+      ]
+    },
+    {
+      "id": "placed_smelter",
+      "on": {
+        "type": "placed",
+        "id": "smelter"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "精錬炉です。効率は正直よくありません。設計した部署は「伝統の味」と言っています。"
+        }
+      ]
+    },
+    {
+      "id": "placed_burner",
+      "on": {
+        "type": "placed",
+        "id": "biomass_burner"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "バイオマス発電機。燃料を切らすと工場が止まります。止まっても怒る人はここにはいません。私以外。"
+        }
+      ]
+    },
+    {
+      "id": "placed_rail",
+      "on": {
+        "type": "placed",
+        "id": "rail"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "線路を敷きました。列車の前に立たないでください。列車は止まりません。当社の方針と同じです。"
+        }
+      ]
+    },
+    {
+      "id": "placed_sink",
+      "on": {
+        "type": "placed",
+        "id": "sink"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "シンクです。余った物を入れると点数になります。人は入れないでください。点数になりません。"
+        }
+      ]
+    },
+    {
+      "id": "task_0_1",
+      "on": {
+        "type": "task",
+        "id": "phase0_1"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "最初の納品を確認しました。本社の反応は「遅い」です。私の感想は「初めてにしては悪くない」です。本社には伝えません。"
+        },
+        {
+          "speaker": "logi",
+          "text": "会社から発電区画が届きました。Hubに発電所が付いています。木を燃やせば電気になります。燃やす物はそのへんに生えています。"
+        }
+      ]
+    },
+    {
+      "id": "task_0_4",
+      "on": {
+        "type": "task",
+        "id": "phase0_4"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "Hubの本棟を増築しました。窓が付きました。外を眺める時間があるとは思いませんが。"
+        }
+      ]
+    },
+    {
+      "id": "task_0_6",
+      "on": {
+        "type": "task",
+        "id": "phase0_6"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "研修期間の終了を確認しました。給与は変わりません。ここからが本番です。"
+        },
+        {
+          "speaker": "logi",
+          "text": "通信アンテナも届きました。……ついでに、本社が教えてくれないことも、この星の記録から少し拾えるようになるかもしれません。"
+        }
+      ]
+    },
+    {
+      "id": "task_1_6",
+      "on": {
+        "type": "task",
+        "id": "step_1_6"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "フェーズ1の完了を確認しました。本社は「想定内」と言っています。想定していた人はいません。"
+        }
+      ]
+    },
+    {
+      "id": "task_2_6",
+      "on": {
+        "type": "task",
+        "id": "step_2_6"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "鉄道と液体の段階を終えました。遠くの記録も、列車なら拾いに行けますね。"
+        }
+      ]
+    },
+    {
+      "id": "first_launch",
+      "on": {
+        "type": "launch"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "シャトルが出発しました。荷物は丁寧に運ばれます。あなたより丁寧に。"
+        }
+      ]
+    },
+    {
+      "id": "fall",
+      "on": {
+        "type": "damage",
+        "reason": "fall"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "落下を確認しました。人間は高い所から落ちると壊れます。仕様書に書いておいてほしかったですね。"
+        }
+      ]
+    },
+    {
+      "id": "drown",
+      "on": {
+        "type": "damage",
+        "reason": "drown"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "そこは深すぎます。あなたの防水性能は当社の保証外です。"
+        }
+      ]
+    },
+    {
+      "id": "death",
+      "on": {
+        "type": "death"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "生体反応の再起動を確認しました。……今の件は報告しません。報告すると書類が増えるので。労災は出ません。"
+        }
+      ]
+    },
+    {
+      "id": "night",
+      "on": {
+        "type": "night"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "日が沈みました。夜も工場は止まりません。あなたも止まらなくて結構です。冗談です。半分は。"
+        }
+      ]
+    },
+    {
+      "id": "shortage",
+      "on": {
+        "type": "shortage"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "電力不足です。工場が止まりました。発電を増やすか、使う設備を減らしてください。私の電源は別系統なので安心してください。私が。"
+        }
+      ]
+    },
+    {
+      "id": "miner_full",
+      "on": {
+        "type": "minerFull"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "採掘機が満杯で止まりました。掘りすぎです。運ぶ手段を作りましょう。物流は大事です。私の名前の一文字目です。"
+        }
+      ]
+    },
+    {
+      "id": "biome_desert",
+      "on": {
+        "type": "biome",
+        "id": "desert"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "荒地に入りました。水分補給は自己責任です。当社の水は有料です。"
+        }
+      ]
+    },
+    {
+      "id": "biome_wetland",
+      "on": {
+        "type": "biome",
+        "id": "wetland"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "湿地です。足元に気をつけてください。靴の支給は来期の予定です。来期の予定は毎年来期です。"
+        }
+      ]
+    },
+    {
+      "id": "biome_mountains",
+      "on": {
+        "type": "biome",
+        "id": "mountains"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "山岳地帯です。景色が良いですね。私には景色の良さがわかりませんが、あなたの心拍数が上がったので、たぶん良いのでしょう。"
+        }
+      ]
+    },
+    {
+      "id": "biome_geyser",
+      "on": {
+        "type": "biome",
+        "id": "geyser"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "間欠泉地帯です。地面から熱水が噴き出します。真上に立つと、とても速く高い所へ行けます。戻りは保証しません。"
+        }
+      ]
+    },
+    {
+      "id": "biome_seaside",
+      "on": {
+        "type": "biome",
+        "id": "seaside"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "海です。沖は深くて泳げません。人間はなぜ水平線を見ると黙るのですか?"
+        }
+      ]
+    },
+    {
+      "id": "biome_plateau",
+      "on": {
+        "type": "biome",
+        "id": "plateau"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "台地の上です。平らで広い。工場を建てるには最高の土地です。本社に知られる前に使いましょう。"
+        }
+      ]
+    },
+    {
+      "id": "dist_150",
+      "on": {
+        "type": "distance",
+        "meters": 150
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "Hubから150m離れました。この星には、あなたより前に誰かが来ていた形跡があります。本社の記録には載っていません。"
+        }
+      ]
+    },
+    {
+      "id": "dist_500",
+      "on": {
+        "type": "distance",
+        "meters": 500
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "500mです。歩いて帰るのが面倒になる距離です。乗り物を作ることを提案します。"
+        }
+      ]
+    },
+    {
+      "id": "dist_1200",
+      "on": {
+        "type": "distance",
+        "meters": 1200
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "1200m。通信がわずかに乱れています。……この先に、強い反応があります。結晶のような。"
+        }
+      ]
+    }
+  ]
+}

@@ -30,6 +30,7 @@ export const KEY_ACTIONS = [
   { id: 'targetRight', label: '調べる対象（↓）を右の隣へ', group: '行動' },
   { id: 'build', label: '建築モード', group: '行動' },
   { id: 'map', label: 'マップ', group: '行動' },
+  { id: 'records', label: '記録（拾った記録・通信ログ）', group: '行動' },
   { id: 'zoomIn', label: 'カメラを近づける', group: 'カメラ' },
   { id: 'zoomOut', label: 'カメラを遠ざける', group: 'カメラ' },
   { id: 'rotate', label: '回転', group: '建築' },
@@ -60,6 +61,7 @@ export const DEFAULT_KEYS = {
   targetRight: ['KeyX'],
   build: ['KeyQ'],
   map: ['KeyM'],
+  records: ['KeyJ'],
   // カメラの 90° 回転はキーに割り当てない（画面右上のボタンだけ。2026-12-03 ユーザー指示）
   rotate: ['KeyR'],
   remove: ['KeyX'],
