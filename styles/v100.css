@@ -589,7 +589,7 @@ body.is-aiming::after {
 
 .hud-task__raw { margin-left: 10px; font-size: 11px; font-weight: 400; color: var(--ink-dim, #b9c0c6); white-space: nowrap; }
 
-/* ---------- 1.0.0 段階7b: Logi の通信・着陸シーン・記録 ---------- */
+/* ---------- 1.0.0 段階7b: Logi の通信・着陸シーン ---------- */
 .logi-comms {
   position: absolute;
   left: 50%;
@@ -652,37 +652,6 @@ body.is-intro #ui-root > *:not(.logi-comms):not(.landing-skip) { visibility: hid
   font-size: 13px;
 }
 .landing-skip .icon { width: 16px; height: 16px; }
-
-/* 記録ボタンの「新しい記録」の印 */
-.btn--records { position: relative; }
-.btn--records.has-badge::after {
-  content: attr(data-badge);
-  position: absolute; top: -4px; right: -4px;
-  min-width: 15px; height: 15px; padding: 0 3px;
-  background: var(--amber, #f08a2c); color: var(--amber-ink, #160c03);
-  font: 700 10px/15px var(--font-mono); text-align: center;
-}
-.compass-bar__marker--lore { color: #7fe8ff; }
-
-/* 記録画面 */
-.records__tabs { flex-wrap: wrap; }
-.records, .records-log { display: grid; gap: 10px; }
-.records__chapter { margin: 4px 0 0; font-size: 12px; color: var(--ink-dim, #a7adb2); letter-spacing: 0.06em; }
-.record {
-  padding: 10px 12px;
-  background: var(--well, #11161a);
-  border: 1px solid var(--plate-edge, #3f454b);
-  border-left: 3px solid var(--line, #7fd6ff);
-}
-.record.is-missing { border-left-color: var(--plate-edge-strong, #575c62); opacity: 0.8; }
-.record__title { margin: 0 0 6px; font-size: 14px; }
-.record__text p { margin: 0 0 4px; font-size: 13px; line-height: 1.7; }
-.record__hint { margin: 0; font-size: 12px; color: var(--ink-faint, #8c9297); }
-.record__logi { margin: 8px 0 0; padding-top: 6px; border-top: 1px dashed var(--plate-edge, #3f454b); font-size: 12px; line-height: 1.6; color: var(--ink-dim, #a7adb2); display: flex; gap: 8px; }
-.record__who, .records-log__who { font-family: var(--font-mono); color: var(--teal, #63e3d1); flex: none; }
-.records-log__row { --who: #5fe0c8; margin: 0; display: flex; gap: 10px; font-size: 13px; line-height: 1.6; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
-.records-log__who { color: var(--who); min-width: 4.5em; }
-.records-log__row.is-player .records-log__text { color: var(--ink-dim, #a7adb2); }
 
 /* スマホ: ふだんの通信は操作の邪魔をしない（タップを通す）。縦は画面の上の方、横はコンパスの上に小さく */
 body.is-touch .logi-comms:not(.is-dialog) .logi-comms__card { pointer-events: none; }

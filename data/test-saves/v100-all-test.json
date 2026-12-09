@@ -410,7 +410,7 @@
     "issued": 0
   },
   "mapPoints": {
-    "nextId": 8,
+    "nextId": 7,
     "points": [
       {
         "id": 1,
@@ -459,14 +459,6 @@
         "name": "地点6",
         "mode": "beacon",
         "color": "#f06ba8"
-      },
-      {
-        "id": 7,
-        "x": 2481,
-        "z": 2646,
-        "name": "地点7（記録）",
-        "mode": "beacon",
-        "color": "#7fe8ff"
       }
     ]
   },

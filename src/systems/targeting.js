@@ -131,6 +131,5 @@ export function pickKey(picked) {
   if (picked.pickType === 'tree') return `n:${picked.treeId}`;
   if (picked.pickType === 'vehicle') return `v:${picked.vehicleId}`;
   if (picked.pickType === 'animal') return `a:${picked.animalId}`;
-  if (picked.pickType === 'lore') return `lore:${picked.loreId}`;
   return null;
 }

@@ -66,7 +66,6 @@ export class Hud {
       iconButton('rotate-cw', 'カメラを右に回転', { key: 'E', iconOnly: true, onclick: () => game.cameraRig.rotate(1) }),
       this.muteButton = iconButton('volume-2', '音を消す', { iconOnly: true, className: 'btn--sound', onclick: () => this.refreshMute(game.audio.toggleMute()) }),
       iconButton('map', 'マップ', { key: '@map', iconOnly: true, className: 'btn--map', onclick: () => game.panels.toggle('map') }),
-      this.recordsButton = iconButton('book-open', '記録', { key: '@records', iconOnly: true, className: 'btn--records', onclick: () => game.panels.toggle('records') }),
       iconButton('hammer', '建築', { key: '@build', pad: '@build', onclick: () => game.toggleBuildMode() }),
       iconButton('backpack', '持ち物', { key: '@inventory', pad: '@inventory', onclick: () => game.panels.toggle('inventory') }),
       iconButton('save', 'セーブ', { onclick: () => game.panels.toggle('save') }),
@@ -150,7 +149,6 @@ export class Hud {
     events.on('hub:shuttleLaunched', (task) => this.toast(`「${task.title}」を打ち上げました`, 'good'));
     events.on('hub:ready', (task) => this.toast(`「${task.title}」の納品が揃いました。Hub で打ち上げできます`, 'good'));
     events.on('hub:tickets', ({ count, reason }) => this.toast(`チケットを${count}枚もらいました${reason ? `（${reason}）` : ''}`, 'good'));
-    events.on('story:recordFound', () => this.refreshRecordsBadge());
     events.on('hub:taskCompleted', (task) => {
       const names = task.tutorial ? (task.unlocks ?? []).map((id) => this.game.data.buildings.get(id)?.name).filter(Boolean) : [];
       const unlockText = names.length ? `${names.join('、')}が解放されました。` : `「${task.title}」完了。`;
@@ -242,13 +240,6 @@ export class Hud {
   }
 
   /** ミュートボタンの見た目を今の設定に合わせる */
-  /** 記録ボタンの「新しい記録」の印（1.0.0 段階7b） */
-  refreshRecordsBadge() {
-    const unread = this.game.story?.unread ?? 0;
-    this.recordsButton?.classList.toggle('has-badge', unread > 0);
-    this.recordsButton?.setAttribute('data-badge', unread > 9 ? '9+' : String(unread));
-  }
-
   refreshMute(muted = this.game.audio.settings.muted) {
     this.muteButton.classList.toggle('is-muted', muted);
     this.muteButton.setAttribute('aria-pressed', String(muted));

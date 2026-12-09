@@ -24,7 +24,6 @@ import { icon } from './icons.js';
 import { padHint, padText, padGlyph } from './padGlyphs.js';
 import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey } from '../systems/gameSettings.js';
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
-import { RecordsView } from './recordsView.js';
 import { GEAR_SLOTS } from '../systems/gear.js';
 import { readInstalledMods, writeInstalledMods, parseModText, SAMPLE_MOD } from '../core/modLoader.js';
 
@@ -180,7 +179,6 @@ export class Panels {
       vehicle: () => this.renderVehicle(this.current.context),
       train: () => this.renderTrain(this.current.context),
       map: () => (this.mapView ??= new MapView(this.game)).render(),
-      records: () => (this.recordsView ??= new RecordsView(this.game)).render(),
     };
     const previousBench = this.benchCraft;
     this.benchCraft = null;
