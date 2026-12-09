@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '95d87b7265d8';
+const VERSION = '150642b34826';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -212,6 +212,7 @@ const PRECACHE = [
   "src/render/vehicleModels.js",
   "src/render/worldRenderer.js",
   "src/systems/animals.js",
+  "src/systems/benchmark.js",
   "src/systems/buildMode.js",
   "src/systems/combat.js",
   "src/systems/containerSwap.js",
@@ -438,6 +439,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.searchParams.has('bench')) return; // ベンチマークの通信速度測定はキャッシュを通さない
 
   event.respondWith((async () => {
     const network = fetch(request).then(async (response) => {
