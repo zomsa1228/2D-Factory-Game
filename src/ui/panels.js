@@ -2278,7 +2278,10 @@ export class Panels {
           disabled: !canDeliver,
           onclick: () => {
             const moved = hub.deliver();
-            if (moved.length) this.game.hud.toast(moved.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join('、') + ' を倉庫に入れました', 'good');
+            if (moved.length) {
+              this.game.hud.toast(moved.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join('、') + ' を倉庫に入れました', 'good');
+              this.close(); // 入れたら画面を閉じて、倉庫・ロケットを見られるようにする（2026-12-09 ユーザー）
+            }
           },
           text: canDeliver ? '持ち物から倉庫へ入れる' : '入れられるアイテムがありません',
         }));

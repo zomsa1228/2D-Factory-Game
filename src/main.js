@@ -224,6 +224,13 @@ class Game {
     this.story = new StorySystem(this);
     // 1.0.0 段階7c: エリア判定（家・町・牧場）と BGM
     this.areas = new AreaSystem(this);
+    // 1.0.0 段階7d: 打ち上げの瞬間、近くにいれば画面が揺れる
+    this.events.on('hub:launchStage', (id) => {
+      if (id !== 'liftoff' || !this.hubBuilding) return;
+      const p = this.player.position;
+      const d = Math.hypot(p.x - this.hubBuilding.x - 4, p.z - this.hubBuilding.z - 4);
+      if (d < 40) this.cameraRig.shake(1.2 * (1 - d / 40) + 0.2);
+    });
     this.bgm = new BgmSystem(this);
     this.events.on('building:placed', (building) => {
       this.renderer.addBuilding(building);

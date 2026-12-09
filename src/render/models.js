@@ -529,6 +529,7 @@ export function buildHubModel(scene) {
 
   let time = 0;
   let smokeTimer = 0;
+  const landing = { flying: false, age: 9 };
   return {
     root,
     shuttle,
@@ -612,28 +613,61 @@ export function buildHubModel(scene) {
       }
 
       shuttle.root.position.x = stage?.id === 'convey' ? shuttle.root.position.x : pad.x;
+      shuttle.root.position.z = pad.z;
+      // 1.0.0 段階7d: 打ち上げ・着陸のモーション（溜め → 伸びて飛び出す → 回りながら傾いて上昇 / 揺れながら降りる → 着地で潰れて弾む）
+      const body = shuttle.root;
+      body.rotation.set(0, 0, 0);
+      body.scaling.setAll(1);
       if (stage) {
+        landing.flying = false;
         let height = 0;
-        if (stage.id === 'countdown') shuttle.root.position.x = pad.x + Math.sin(time * 70) * 0.01 * stage.t;
+        if (stage.id === 'countdown') {
+          // 秒読みの間に震えが強くなり、最後は少し沈み込む（溜め）
+          body.position.x = pad.x + Math.sin(time * 70) * 0.012 * stage.t;
+          const crouch = stage.t > 0.75 ? easeOut((stage.t - 0.75) / 0.25) * 0.07 : 0;
+          body.scaling.set(1 + crouch * 0.5, 1 - crouch, 1 + crouch * 0.5);
+        }
         if (stage.id === 'liftoff') {
           const t = stage.t * 3; // 秒
-          height = 0.5 * 2.2 * t * t; // ゆっくり上昇しつつ加速
+          const go = Math.max(0, t - 0.08);
+          height = 0.5 * 2.4 * go * go; // ゆっくり上昇しつつ加速
+          // 飛び出した瞬間に縦へ伸び、すぐ戻る
+          const stretch = Math.exp(-go * 5) * Math.min(1, go * 20) * 0.16;
+          body.scaling.set(1 - stretch * 0.4, 1 + stretch, 1 - stretch * 0.4);
+          // 上がるにつれてゆっくり回り、1秒過ぎから少し傾いて横へ流れる（重力ターン）
+          body.rotation.y = go * go * 0.6;
+          const turn = Math.max(0, go - 1);
+          body.rotation.z = Math.min(0.32, turn * turn * 0.12);
+          body.position.x = pad.x - turn * turn * turn * 0.6;
           smokeTimer -= deltaSeconds;
-          if (smokeTimer <= 0 && t < 2.6) { emitSmoke(1.6); smokeTimer = 0.06; }
-        } else if (stage.id === 'countdown' && stage.t > 0.6) {
-          smokeTimer -= deltaSeconds;
-          if (smokeTimer <= 0) { emitSmoke(0.6); smokeTimer = 0.12; }
+          if (smokeTimer <= 0 && t < 2.6) { emitSmoke(1.7); smokeTimer = 0.05; }
+          shuttle.flameMesh.scaling.y = (1.1 + Math.random() * 0.9) * (1 + Math.min(1, go) * 0.6);
+        } else {
+          shuttle.flameMesh.scaling.y = 0.9 + Math.random() * 0.8;
+          if (stage.id === 'countdown' && stage.t > 0.6) {
+            smokeTimer -= deltaSeconds;
+            if (smokeTimer <= 0) { emitSmoke(0.6); smokeTimer = 0.12; }
+          }
         }
-        shuttle.root.position.y = pad.y + height;
-        shuttle.root.setEnabled(true);
+        body.position.y = pad.y + height;
+        body.setEnabled(true);
         shuttle.flameMesh.isVisible = stage.id === 'liftoff';
-        shuttle.flameMesh.scaling.y = 0.9 + Math.random() * 0.8;
         return;
       }
       const progress = state.shuttleProgress;
       if (progress === null || progress === undefined) {
-        shuttle.root.position.y = pad.y;
-        shuttle.root.setEnabled(true);
+        // 着地した直後: 潰れて弾んでから止まる
+        if (landing.flying) {
+          landing.flying = false;
+          landing.age = 0;
+          for (let i = 0; i < 10; i += 1) emitSmoke(1.4);
+        }
+        landing.age += deltaSeconds;
+        const a = landing.age;
+        const squash = a < 0.9 ? Math.exp(-a * 7) * Math.cos(a * 20) * 0.14 : 0;
+        body.scaling.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5);
+        body.position.y = pad.y;
+        body.setEnabled(true);
         shuttle.flameMesh.isVisible = false;
         return;
       }
@@ -641,14 +675,21 @@ export function buildHubModel(scene) {
       const total = state.roundTripSeconds ?? 12;
       const left = (1 - progress) * total;
       if (left > 4) {
-        shuttle.root.setEnabled(false);
+        body.setEnabled(false);
+        landing.flying = false;
         return;
       }
-      shuttle.root.setEnabled(true);
+      landing.flying = true;
+      body.setEnabled(true);
       const t = left / 4; // 1=上空 → 0=着地
-      shuttle.root.position.y = pad.y + 30 * t * t; // 減速しながら降りる
+      body.position.y = pad.y + 30 * t * t; // 減速しながら降りる
+      // 上空では斜めに入ってきて、姿勢を立て直しながら降りる（小さく揺れる）
+      body.position.x = pad.x + t * t * 3 + Math.sin(time * 2.6) * 0.12 * t;
+      body.rotation.z = -t * t * 0.3 + Math.sin(time * 2.1) * 0.05 * t;
+      body.rotation.y = t * 1.2;
       shuttle.flameMesh.isVisible = true;
-      shuttle.flameMesh.scaling.y = 0.4 + t * 0.6 + Math.random() * 0.3;
+      // 着地の直前は逆噴射を強める
+      shuttle.flameMesh.scaling.y = 0.4 + t * 0.6 + (t < 0.2 ? (0.2 - t) * 4 : 0) + Math.random() * 0.3;
       smokeTimer -= deltaSeconds;
       if (t < 0.15 && smokeTimer <= 0) { emitSmoke(1); smokeTimer = 0.08; }
     },
