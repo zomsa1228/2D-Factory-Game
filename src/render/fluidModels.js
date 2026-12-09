@@ -103,6 +103,50 @@ export function buildFluidTankModel(scene) {
   };
 }
 
+/**
+ * 液体タンク Mk.3（3×3、高さ4、1.2.1）。Mk.2 の拡大ではなく別の形: 太い胴に帯3本、上は低い円錐の屋根と手すり、
+ * 側面にはしご、窓は2本、正面の足元に黄黒の帯を2段。Mk.2 と並べて見分けられるようにした
+ */
+export function buildFluidTankMk3Model(scene) {
+  const root = new TransformNode('tank3_root', scene);
+  const kit = new ModelKit(scene, 'tank3');
+  kit.chamferBox(PALETTE.concreteDark, 2.96, 0.16, 2.96, 0.4, 0, 0, 0);
+  kit.cylinder(PALETTE.panel, 3.3, 2.7, 2.7, 0, 0.16, 0, { tessellation: 16 });
+  for (const y of [0.8, 1.7, 2.6]) kit.cylinder(PALETTE.frameLight, 0.1, 2.76, 2.76, 0, y, 0, { tessellation: 16 });
+  kit.cylinder(PALETTE.frame, 0.2, 2.78, 2.78, 0, 3.46, 0, { tessellation: 16 });
+  kit.cylinder(PALETTE.frame, 0.34, 2.7, 0.9, 0, 3.66, 0, { tessellation: 16 });
+  kit.cylinder(PALETTE.frameLight, 0.12, 0.5, 0.5, 0, 4.0, 0, { tessellation: 10 });
+  kit.railing(PALETTE.frameLight, 1.6, 0, 3.66, -1.2, 'x', 4);
+  kit.railing(PALETTE.frameLight, 1.6, 0, 3.66, 1.2, 'x', 4);
+  // はしご（東の側面）
+  for (const z of [-0.22, 0.22]) kit.box(PALETTE.frame, 0.06, 3.5, 0.06, 1.36, 0.16, z);
+  for (let y = 0.4; y < 3.6; y += 0.4) kit.box(PALETTE.frameLight, 0.05, 0.04, 0.44, 1.36, y, 0);
+  kit.hazardStripe(1.8, 0.1, 0.06, 0, 0.3, -1.34, 'x', 8);
+  kit.hazardStripe(1.8, 0.1, 0.06, 0, 0.5, -1.34, 'x', 8);
+  // 液体口（前・後）
+  kit.pipe(PIPE_COLOR, 0.3, 0.3, 0, PIPE_Y, -1.4, 'z');
+  kit.pipe(PIPE_COLOR, 0.3, 0.3, 0, PIPE_Y, 1.4, 'z');
+  kit.build(root);
+  const back = glow(scene, 'tank3_window_bg', '#1b2a30');
+  const fluidMaterial = glow(scene, 'tank3_fluid', '#4a8fd0');
+  const levels = [];
+  for (const x of [-0.55, 0.55]) {
+    glowBox(scene, back, 0.22, 2.6, 0.02, x, 0.7, -1.33, root);
+    levels.push(glowBox(scene, fluidMaterial, 0.16, 2.6, 0.03, x, 0.7, -1.34, root));
+  }
+  return {
+    root,
+    animate(dt, state) {
+      const ratio = Math.max(0.01, Math.min(1, state.fluidRatio ?? 0));
+      for (const level of levels) {
+        level.scaling.y = ratio;
+        level.position.y = 0.7 + (2.6 * ratio) / 2;
+      }
+      if (state.fluidColor) fluidMaterial.emissiveColor = Color3.FromHexString(state.fluidColor);
+    },
+  };
+}
+
 function extractorBase(kit, accent) {
   kit.chamferBox(PALETTE.concreteDark, 1.96, 0.14, 1.96, 0.3, 0, 0, 0);
   kit.chamferBox(PALETTE.frame, 1.5, 0.5, 1.5, 0.3, 0, 0.14, 0);
@@ -302,6 +346,7 @@ export function buildFluidSourceModel(scene, resource, purity, random) {
 export const FLUID_MODEL_FACTORIES = {
   pump: buildPumpModel,
   fluid_tank: buildFluidTankModel,
+  fluid_tank_mk3: buildFluidTankMk3Model,
   water_extractor: buildWaterExtractorModel,
   water_pump: buildWaterPumpModel,
   oil_extractor: buildOilExtractorModel,
