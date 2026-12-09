@@ -213,13 +213,19 @@ export class Hud {
       chainsaw: touch ? '「切る」ボタンを押している間、周りの木をまとめて切る' : '押している間、周りの木をまとめて切る（燃料: 固形バイオ燃料）',
     };
 
-    const hint = equip ? hints[equip.type] : '';
+    let hint = equip ? hints[equip.type] : '';
+    // 銃・弓は構える（一人称）と狙いやすい（2026-12-09）。構えている間は画面の中央へ撃つ
+    const fpType = equip && ['single', 'shotgun', 'auto', 'bow'].includes(equip.type);
+    if (fpType && this.game.aiming) {
+      const look = touch ? '画面をなぞって視点' : this.game.gamepad?.usingPad ? '右スティックで視点' : 'マウスで視点';
+      hint = `${equip.type === 'bow' ? '長く押して引き絞り、離して放つ' : equip.type === 'auto' ? '押している間、照準へ連射' : '押すと照準へ発射'}（${look}）`;
+    } else if (fpType) hint += touch ? '。「構える」で一人称' : (this.game.gamepad?.usingPad ? '。LT 長押しで構える' : '。右クリック長押しで構える');
     this.game.touch?.setButtonLabels(this.buttonLabels());
     // 弾倉のある銃は残り弾数（リロード中はその表示）
     const ammo = this.game.ammoText?.(selected) ?? '';
     const labelText = selected && selected.tool !== 'hand_tool' ? `${hotbar.nameOf(selected)}${ammo ? `［${ammo}］` : ''}${hint ? `：${hint}` : ''}` : '';
     this.game.touch?.setReloadVisible?.(Boolean(this.game.canReload?.()));
-    this.game.touch?.setAimVisible?.(Boolean(this.game.hotbar.equipOf(this.game.hotbar.selectedEntry)?.zoom), Boolean(this.game.aiming));
+    this.game.touch?.setAimVisible?.(Boolean(this.game.fpAim?.weapon()), Boolean(this.game.aiming)); // 銃・弓を持っている間（2026-12-09）
     this.hotbarLabel.hidden = !labelText;
     this.hotbarLabel.textContent = labelText;
     this.holsterButton?.classList.toggle('is-selected', hotbar.selected < 0);

@@ -24,7 +24,7 @@ export const KEY_ACTIONS = [
   { id: 'vehicle', label: '乗り降り', group: '行動' },
   { id: 'sonar', label: 'ソナー（探す資源を選んで調査）', group: '行動' },
   { id: 'reload', label: 'リロード（銃）', group: '行動' },
-  { id: 'aim', label: '構える（サイトを付けた銃）', group: '行動' },
+  { id: 'aim', label: '構える（銃・弓。押すたびに切り替え。右クリックは押している間）', group: '行動' },
   { id: 'inventory', label: '持ち物', group: '行動' },
   { id: 'targetLeft', label: '調べる対象（↓）を左の隣へ（マウスは合わせる・クリックでも選べる）', group: '行動' },
   { id: 'targetRight', label: '調べる対象（↓）を右の隣へ', group: '行動' },
