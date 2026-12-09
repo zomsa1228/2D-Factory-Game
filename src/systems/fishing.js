@@ -81,7 +81,7 @@ export class Fishing {
     const y = game.factory.surfaceHeight?.(cell.x, cell.z) ?? 0;
     this.state = { x: cell.x + 0.5, z: cell.z + 0.5, y, phase: 'wait', until: now + 2 + Math.random() * 5, biteUntil: 0 };
     game.player.faceTowards?.(Math.atan2(cell.x + 0.5 - game.player.position.x, cell.z + 0.5 - game.player.position.z) + Math.PI, 1.5);
-    game.audio?.play('click');
+    game.events?.emit('fishing:cast', { x: this.state.x, z: this.state.z });
     this.showBobber(true);
   }
 
@@ -121,6 +121,7 @@ export class Fishing {
       state.phase = 'bite';
       state.biteUntil = now + BITE_WINDOW;
       game.audio?.play('hubCount');
+      game.events?.emit('fishing:bite', { x: state.x, z: state.z });
       game.cameraRig.shake?.(0.4);
     } else if (state.phase === 'bite' && now > state.biteUntil) {
       // 逃げられたら、また待つ（引くまで続けられる）

@@ -72,6 +72,7 @@ export class VehicleFx {
       });
       return;
     }
+    this.later(0.55, () => audio.play('carKey'));
     this.later(0.75, () => {
       audio.play('engineStart');
       this.crank(1.0);

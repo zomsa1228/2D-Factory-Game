@@ -192,7 +192,10 @@ class Game {
     this.gear = new Gear(data, this.inventory, this.events);
     // パラシュート（仕様 4-5）: 装備枠に入っていれば空中のジャンプで開く
     this.events.on('gear:changed', () => { this.player.hasParachute = this.gear.has('parachute'); });
-    this.player.onParachute = (open) => this.renderer.setParachute(open);
+    this.player.onParachute = (open) => {
+      this.renderer.setParachute(open);
+      if (open) this.events.emit('player:parachute', null);
+    };
     this.deathCrates = new DeathCrates(this); // 倒れたときの落とし物ボックス（2026-12-03）
     this.sonar = new Sonar(data, this.factory, this.events);
     this.combat = new Combat(data, this.factory, this.player, this.inventory, this.events);
@@ -543,6 +546,7 @@ class Game {
     if (!this.deepWaterWarned || performance.now() - this.deepWaterWarned > 6000) {
       this.deepWaterWarned = performance.now();
       this.hud.toast('深すぎて泳げません。岸へ戻ってください');
+      this.events.emit('player:deepWater', null);
     }
     // 近い浅い水か陸の方へ押し戻す
     let best = null;
@@ -1019,14 +1023,17 @@ class Game {
       target.building.open = !target.building.open;
       farm.version += 1;
       farm.waterDirty = true;
-      this.audio?.play?.('ui-click');
+      const b = target.building;
+      this.audio?.play?.(b.open ? 'doorOpen' : 'doorClose', { at: { x: b.x + 0.5, z: b.z + 0.5 }, range: 30 });
     } else if (target.action === 'transformer') {
       const order = ['on', 'off', 'pulse'];
       const b = target.building;
       b.mode = order[(order.indexOf(b.mode ?? 'on') + 1) % order.length];
+      this.audio?.play?.('toggle');
       this.hud.toast(`変圧器: ${TRANSFORMER_MODE_NAMES[b.mode]}`);
     } else if (target.action === 'repeater') {
       target.building.delay = ((target.building.delay ?? 1) % 4) + 1;
+      this.audio?.play?.('toggle');
       this.hud.toast(`中継器の遅れ: ${target.building.delay}（0.1秒単位）`);
     } else if (target.action === 'harvest') {
       const out = farm.harvest(target.x, target.z) ?? {};
@@ -1053,6 +1060,8 @@ class Game {
     else if (target.kind === 'building') {
       this.panels.machineSignature = null;
       this.panels.open('machine', target.building.id);
+      // 2026-12-09 Sonniss: 収納・コンテナを開けたときはふたを開ける音
+      if (this.data.buildings.get(target.building.typeId)?.kind === 'storage') this.audio?.play?.('containerOpen', { at: { x: target.building.x + 0.5, z: target.building.z + 0.5 }, range: 20 });
     } else if (target.kind === 'node') this.startMining(target.node);
     else if (target.kind === 'vehicle') this.enterVehicle(target.vehicle);
     else if (target.kind === 'train') this.boardTrain(target.train);

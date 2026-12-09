@@ -258,7 +258,7 @@ export class Hud {
       button.classList.add('is-denied');
       this.lastPressed = null;
     }
-    if (tone === 'warn') this.game.audio?.play('error');
+    if (tone === 'warn') this.game.audio?.play('warn');
     else if (tone === 'good') this.game.audio?.play('success');
     const toast = el('div', { class: `toast toast--${tone}`, text: message });
     this.toastArea.append(toast);
