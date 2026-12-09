@@ -3,12 +3,15 @@
  * セーブ・ロード（仕様21）。ワールドの状態を1つのJSONにまとめる。
  *
  * 保存先（仕様27「セーブデータの具体的な保存先」は未確定のため、プロトタイプでは以下を用意）:
- * - ブラウザ内保存（localStorage）: 手動セーブと自動セーブ（初期5分）。使えない環境では無効。
+ * - ブラウザ内保存: 手動セーブと自動セーブ（初期5分）。保存先は core/saveStore.js（この端末の localStorage と、
+ *   claude.ai の中ではクラウド＝Claudeアカウントごとの保存領域。2026-12-08）。
  * - JSONファイル書き出し: ダウンロード。ダウンロードが禁止された環境ではJSON文字列を表示してコピー。
  * - JSONファイル読み込み: ファイル選択、または貼り付け。
  *
  * 地形・鉱床はシード値から再生成するため、セーブにはシード値と変化した部分だけを入れる。
  */
+import { saveStore } from '../core/saveStore.js';
+
 export const SAVE_FORMAT = 'factory-prototype-world';
 export const SAVE_VERSION = 1;
 const SETTINGS_KEY = 'factory-proto-settings';
@@ -154,9 +157,16 @@ export class SaveSystem {
       cloud: { ...game.factory.cloudCounts },
       handcraft: game.handcraft.toJSON(),
       equipCraft: game.equipCraft.toJSON(),
+      gunCraft: game.gunCraft?.toJSON() ?? null,
+      gunsmith: game.gunsmith?.toJSON() ?? null,
       hotbar: game.hotbar.toJSON(),
       gear: game.gear?.toJSON() ?? null,
       chainsaw: game.chainsaw?.toJSON() ?? null,
+      sink: game.sink?.toJSON() ?? null,
+      mapPoints: game.mapPoints?.toJSON() ?? null,
+      story: game.story?.toJSON() ?? null, // 1.0.0 段階7b: Logi の通信・ロアの記録
+      dayClock: game.dayClock?.toJSON() ?? null,
+      ammo: Object.fromEntries(game.ammo ?? []),
       farm: game.farm?.toJSON() ?? null,
       gameVersion: '0.7.1',
       creative: game.creative,
@@ -179,32 +189,32 @@ export class SaveSystem {
   }
 
   /* ---------- ブラウザ内保存 ---------- */
+  /**
+   * この端末とクラウドへ保存する。どこかに残せたら true。
+   * クラウドの書き込みは後から終わる（this.lastWrite.done）
+   */
   saveToBrowser() {
-    const text = JSON.stringify(this.serialize());
+    if (this.game.benchmarkMode) return false; // ベンチマーク中は今のセーブを上書きしない
+    let text;
     try {
-      window.localStorage.setItem(this.storageKey, text);
-      this.lastSavedAt = new Date();
-      return true;
-    } catch {
+      text = JSON.stringify(this.serialize());
+    } catch (error) {
+      console.warn('[save] セーブデータを作れませんでした', error);
+      this.lastWrite = { local: false, cloud: false, done: Promise.resolve() };
       return false;
     }
+    this.lastWrite = saveStore.write(text);
+    const ok = this.lastWrite.local || this.lastWrite.cloud;
+    if (ok) this.lastSavedAt = new Date();
+    return ok;
   }
 
   hasBrowserSave() {
-    try {
-      return Boolean(window.localStorage.getItem(this.storageKey));
-    } catch {
-      return false;
-    }
+    return Boolean(saveStore.get());
   }
 
   loadFromBrowser({ force = false } = {}) {
-    let text = null;
-    try {
-      text = window.localStorage.getItem(this.storageKey);
-    } catch {
-      text = null;
-    }
+    const text = saveStore.get();
     if (!text) throw new Error('ブラウザ内にセーブデータがありません。');
     return this.applyChecked(this.parse(text), text, force);
   }
@@ -215,13 +225,13 @@ export class SaveSystem {
   }
 
   /** ダウンロードを試みる（埋め込み表示などでは無効になることがある） */
-  tryDownload(text) {
+  tryDownload(text, filename = `world-${this.game.worldConfig.seed}.json`) {
     try {
       const blob = new Blob([text], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `world-${this.game.worldConfig.seed}.json`;
+      link.download = filename;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -229,6 +239,31 @@ export class SaveSystem {
     } catch {
       // 失敗してもテキスト表示で代替できるので何もしない
     }
+  }
+
+  /**
+   * JSONファイルとして保存する（2026-12-08）。claude.ai の中ではページからのダウンロードが止められるので、
+   * Artifact の downloads 機能（保存の確認が出る）を使う。それ以外はふつうのダウンロード。
+   * @returns {Promise<'saved'|'declined'|'failed'>}
+   */
+  async download(text, name = null) {
+    const filename = name ?? `logistories-${this.game.worldConfig.seed}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}.json`;
+    const api = typeof window !== 'undefined' ? window.claude : null;
+    if (api && typeof api.use === 'function') {
+      try {
+        const downloads = await Promise.race([api.use('downloads'), new Promise((resolve) => setTimeout(() => resolve(null), 5000))]);
+        if (downloads) {
+          await downloads.save({ filename, data: text });
+          return 'saved';
+        }
+      } catch (error) {
+        console.warn('[save] ファイルの保存', error);
+        return /declin|cancel|abort|reject/i.test(`${error?.code ?? ''} ${error?.message ?? ''}`) ? 'declined' : 'failed';
+      }
+      if (window.top !== window.self) return 'failed';
+    }
+    this.tryDownload(text, filename);
+    return 'saved';
   }
 
   loadFromText(text, { force = false } = {}) {

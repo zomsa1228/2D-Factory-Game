@@ -537,3 +537,29 @@ body.is-touch .touch-controls .fps-btn--interact { --d: 58px; }
   .touch-controls .fps-btn--interact { right: calc(24px + var(--safe-right)); bottom: calc(264px + var(--safe-bottom)); }
   body.is-touch .touch-controls .fps-btn--interact { --d: 54px; }
 }
+
+/* 1.0.0 E2/E13/E14: 十字キーの当たり判定を見た目より広げる・できなかったときは小さく揺らす */
+.fps-dpad__btn { position: relative; }
+.fps-dpad__btn::after { content: ''; position: absolute; inset: -7px; }
+.fps-dpad__btn--left::after { inset: -7px 0 -7px -9px; }
+.fps-dpad__btn--right::after { inset: -7px -9px -7px 0; }
+.is-denied { animation: ui-deny 220ms ease-out; }
+@keyframes ui-deny {
+  0%, 100% { translate: 0 0; }
+  20% { translate: -3px 0; }
+  45% { translate: 3px 0; }
+  70% { translate: -2px 0; }
+}
+
+/* 1.0.0 E20: 縦画面の移動ゾーンはパッドを囲む半円（上が丸い）。外側のスワイプは視点の操作 */
+@media (orientation: portrait) and (max-width: 600px) {
+  .touch-controls .fps-zone {
+    --r: 128px;
+    width: calc(var(--r) * 2);
+    height: calc(var(--r) + 64px);
+    left: calc(84px - var(--r) + var(--safe-left));
+    bottom: calc(106px + var(--safe-bottom));
+    border-radius: var(--r) var(--r) 0 0;
+    background: radial-gradient(circle var(--r) at 50% calc(100% - 64px), rgba(227, 230, 232, 0.06) 0 98%, transparent 100%);
+  }
+}

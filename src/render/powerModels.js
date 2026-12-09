@@ -33,20 +33,21 @@ function foundation(kit, width, depth) {
   kit.chamferBox(PALETTE.concrete, width - 0.12, 0.06, depth - 0.12, 0.18, 0, 0.08, 0);
 }
 
-/** 電柱（頂点に立つ。高さ約2ブロック） */
+/** 電柱（頂点に立つ。高さ約2ブロック）。1.0.0 仕様 6.5: 縦棒の上に球体を付けただけの簡素な形 */
 export function buildPowerPoleModel(scene) {
   const root = new TransformNode('pole_root', scene);
   const kit = new ModelKit(scene, 'pole');
-  kit.chamferBox(PALETTE.concreteDark, 0.42, 0.12, 0.42, 0.1, 0, 0, 0);
-  kit.cylinder(PALETTE.frame, 1.7, 0.16, 0.12, 0, 0.12, 0, { tessellation: 6 });
-  kit.hazardStripe(0.18, 0.3, 0.18, 0, 0.25, 0, 'x', 2);
-  // 腕木と碍子
-  kit.box(PALETTE.frameLight, 0.7, 0.07, 0.08, 0, 1.6, 0);
-  for (const x of [-0.28, 0, 0.28]) kit.cylinder(PALETTE.panel, 0.14, 0.08, 0.06, x, 1.67, 0, { tessellation: 6 });
-  kit.box(PALETTE.copperPipe, 0.06, 0.5, 0.06, 0.04, 0.12, 0);
+  kit.cylinder(PALETTE.concreteDark, 0.08, 0.34, 0.3, 0, 0, 0, { tessellation: 8 });
+  kit.cylinder(PALETTE.frame, 1.68, 0.1, 0.1, 0, 0.08, 0, { tessellation: 8 });
   kit.build(root);
-  const lamp = glow(scene, 'pole_lamp', '#7fd6ff');
-  glowBox(scene, lamp, 0.06, 0.06, 0.06, 0, 1.84, 0, root);
+  const ball = MeshBuilder.CreateSphere('pole_ball', { diameter: 0.26, segments: 8 }, scene);
+  const material = new StandardMaterial('pole_ball_mat', scene);
+  material.diffuseColor = Color3.FromHexString('#d7dde2');
+  material.emissiveColor = Color3.FromHexString('#2a5a6a');
+  material.specularColor = new Color3(0.3, 0.3, 0.3);
+  ball.material = material;
+  ball.position.y = 1.84;
+  ball.parent = root;
   return { root };
 }
 

@@ -689,9 +689,16 @@ export class VehicleSystem {
     lz *= grip;
 
     // ステアリング（速さに応じて効く。後退中は逆向き）
-    const steerTarget = Math.max(-1, Math.min(1, input.steer));
-    vehicle.steer += (steerTarget - vehicle.steer) * Math.min(1, dt * 10);
-    const steerFactor = Math.min(1, Math.abs(vF) / spec.steerFullSpeed);
+    // 1.0.0 E1（仕様 8.5）: 急すぎる挙動をなめらかにする。
+    // 入力カーブ（小さな入力は弱く）→ 切れ角の補間（切るときはゆっくり・戻すときは少し速く）→ 速いほど切れ角を抑える
+    const rawSteer = Math.max(-1, Math.min(1, input.steer));
+    const steerTarget = Math.sign(rawSteer) * Math.abs(rawSteer) ** (spec.steerCurve ?? 1.4);
+    const returning = Math.abs(steerTarget) < Math.abs(vehicle.steer) || Math.sign(steerTarget) !== Math.sign(vehicle.steer);
+    const steerRate = returning ? spec.steerReturn ?? 7 : spec.steerResponse ?? 4;
+    vehicle.steer += (steerTarget - vehicle.steer) * Math.min(1, dt * steerRate);
+    const topSpeed = Math.max(spec.steerFullSpeed + 1, spec.maxSpeedRoad ?? spec.steerFullSpeed * 3);
+    const fast = Math.min(1, Math.max(0, (Math.abs(vF) - spec.steerFullSpeed) / (topSpeed - spec.steerFullSpeed)));
+    const steerFactor = Math.min(1, Math.abs(vF) / spec.steerFullSpeed) * (1 - (1 - (spec.highSpeedSteer ?? 0.55)) * fast);
     const oldHeading = vehicle.heading;
     vehicle.heading += vehicle.steer * spec.steerRate * steerFactor * Math.sign(vF) * dt;
     // 向きを変えると車体が壁・木・崖にめり込む場合は向きを変えない（めり込むと抜け出せなくなっていた。2026-12-03）

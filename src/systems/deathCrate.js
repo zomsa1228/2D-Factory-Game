@@ -70,6 +70,7 @@ export class DeathCrates {
     }
     inventory.clear();
     for (const slot of GEAR_SLOTS) gear.slots[slot.id] = null;
+    gear.syncBag();
     this.game.events.emit('gear:changed', null);
     return { building, toHub: !building, total };
   }

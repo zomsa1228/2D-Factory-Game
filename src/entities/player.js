@@ -55,6 +55,9 @@ export class Player {
     // 1Tick内で処理する入力（描画フレーム側から積まれる）
     this.queuedJump = false;
     this.queuedSlide = false;
+    /** パラシュートを装備しているか（main が装備枠から設定）・開いているか（仕様 4-5） */
+    this.hasParachute = false;
+    this.parachuteOpen = false;
     /** 採掘中など、移動を止めたいとき true */
     this.movementLocked = false;
   }
@@ -104,7 +107,17 @@ export class Player {
         this.moveState = PlayerMoveState.NORMAL;
       }
     }
+    else if (this.queuedJump && !this.onGround && this.hasParachute && !this.parachuteOpen && !this.swimming && this.velocity.y < 0) {
+      // 空中でジャンプ: パラシュートを開く（落下ダメージなし・ゆっくり降りる）
+      this.parachuteOpen = true;
+      this.carryingMomentum = false;
+      this.onParachute?.(true);
+    }
     this.queuedJump = false;
+    if (this.parachuteOpen && (this.onGround || this.swimming || !this.hasParachute)) {
+      this.parachuteOpen = false;
+      this.onParachute?.(false);
+    }
 
     // --- 水平方向の速度 ---
     if (this.moveState === PlayerMoveState.SLIDING) {
@@ -155,6 +168,9 @@ export class Player {
     // --- 重力 ---
     if (!this.onGround) {
       this.velocity.y -= config.gravity * dt;
+      if (this.parachuteOpen) {
+        this.velocity.y = Math.max(this.velocity.y, -(config.parachuteFallSpeed ?? 2.4));
+      }
     }
 
     // --- 位置の更新と当たり判定（X・Z を別々に解決） ---
@@ -184,7 +200,7 @@ export class Player {
         this.velocity.y = 0;
       }
     }
-    if (!this.onGround) this.peakY = Math.max(this.peakY, this.position.y);
+    if (!this.onGround) this.peakY = this.parachuteOpen ? this.position.y : Math.max(this.peakY, this.position.y);
     if (this.position.y <= ground) {
       const wasInAir = !this.onGround;
       const fall = this.peakY - ground;
@@ -192,6 +208,10 @@ export class Player {
       if (wasInAir) {
         this.onGround = true;
         this.carryingMomentum = false;
+        if (this.parachuteOpen) {
+          this.parachuteOpen = false;
+          this.onParachute?.(false);
+        }
         this.landed(fall);
       }
       this.velocity.y = 0;

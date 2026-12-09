@@ -6,6 +6,8 @@
 import { wireLength } from '../systems/power.js';
 import { seedFromText } from '../systems/worldSession.js';
 import { el, itemIcon, formatNumber } from './dom.js';
+import { MapView } from './mapView.js';
+import { ATTACHMENT_SLOTS } from '../systems/gunsmith.js';
 import { HubState } from '../systems/hub.js';
 import { storageOf, isStorageDef, StorageBox } from '../systems/storage.js';
 import { StackTransfer, inventorySlot, boxStacks, boxSlot, bufferSlot } from './stackTransfer.js';
@@ -13,10 +15,12 @@ import { GATE_ROLES, formatTime } from '../systems/timing.js';
 import { isFluidItem } from '../systems/fluids.js';
 import { AUTOSAVE_CHOICES, CompatibilityError, describeCompatibility } from '../systems/saveSystem.js';
 import { qrTransferSection } from './qrTransfer.js';
+import { saveStore } from '../core/saveStore.js';
 import { showEndlessWorldDialog } from './endlessWorldDialog.js';
 import { LINE_KINDS } from '../systems/lines.js';
 import { insertWagon, canRunBothWays } from '../systems/rail.js';
 import { AUDIO_BUSES } from '../core/audio.js';
+import { BGM_CREDITS } from '../systems/bgm.js';
 import { icon } from './icons.js';
 import { padHint, padText, padGlyph } from './padGlyphs.js';
 import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey } from '../systems/gameSettings.js';
@@ -175,6 +179,7 @@ export class Panels {
       creative: () => this.renderCreative(),
       vehicle: () => this.renderVehicle(this.current.context),
       train: () => this.renderTrain(this.current.context),
+      map: () => (this.mapView ??= new MapView(this.game)).render(),
     };
     const previousBench = this.benchCraft;
     this.benchCraft = null;
@@ -184,10 +189,17 @@ export class Panels {
     const children = renderers[kind]().filter(Boolean);
     // 倉庫・設備・乗り物: 下に持ち物の枠を並べ、枠どうしでドラッグして出し入れする
     if (kind === 'train') children.push(...this.trainContainerSection(this.current.context));
-    if ((kind === 'machine' || kind === 'vehicle' || kind === 'train') && transfer.hasExternal()) children.push(...this.inventoryTransferSection());
-    if (kind !== 'inventory' && kind !== 'machine' && kind !== 'vehicle' && kind !== 'train') transfer.pick = null;
+    const hubStorage = (kind === 'hub' && this.hubTab === 'cloud') || kind === 'cloud';
+    if ((kind === 'machine' || kind === 'vehicle' || kind === 'train' || hubStorage) && transfer.hasExternal()) children.push(...this.inventoryTransferSection());
+    if (kind !== 'inventory' && kind !== 'machine' && kind !== 'vehicle' && kind !== 'train' && !hubStorage) transfer.pick = null;
     transfer.finish();
     this.panel.replaceChildren(...children);
+    // どの画面にも右上に✕を置く（見出しを自前で作る画面も含めて）
+    if (!this.panel.querySelector('.panel__close')) {
+      const header = this.panel.querySelector(':scope > .panel__header');
+      if (header) header.append(this.closeButton());
+      else this.panel.prepend(this.closeButton('panel__close--float'));
+    }
     // 分割の帯は持ち物の枠のすぐ下に出す（上の枠の位置が動かないように）
     const grids = this.panel.querySelectorAll('.slot-grid--inventory');
     if (grids.length) grids[grids.length - 1].after(transfer.splitBar());
@@ -207,8 +219,13 @@ export class Panels {
   header(title, subtitle) {
     return el('header', { class: 'panel__header' }, [
       el('div', {}, [el('h2', { class: 'panel__title', text: title }), subtitle ? el('p', { class: 'panel__subtitle', text: subtitle }) : null]),
-      el('button', { class: 'btn btn--icon', type: 'button', 'aria-label': '閉じる', title: '閉じる（Esc）', onclick: () => this.close() }, [icon('x'), padHint('B', null, 'btn__padbadge')]),
+      this.closeButton(),
     ]);
+  }
+
+  /** 右上の✕（2026-12-09 ユーザー「閉じれるUIの右上に❌を実装するのを基礎ルール」） */
+  closeButton(extraClass = '') {
+    return el('button', { class: `btn btn--icon panel__close ${extraClass}`.trim(), type: 'button', 'aria-label': '閉じる', title: '閉じる（Esc）', onclick: () => this.close() }, [icon('x'), padHint('B', null, 'btn__padbadge')]);
   }
 
   /* ---------------- 持ち物 ---------------- */
@@ -396,7 +413,7 @@ export class Panels {
       el('h3', { class: 'save-section__title', text: '武器・道具（ホットバーに登録）' }),
       rows.length
         ? el('ul', { class: 'craft-list' }, rows)
-        : el('p', { class: 'panel__empty', text: '武器と道具は装備作業場、携帯食は Hub の作業台で作れます（手に入れると空きスロットへ自動で入ります）。ピッケルと斧はホットバーではなく、上の装備枠に入れておくと、何を持っていても鉱石・木の近くで採取できます。ソナーは V キー（スマホはソナーボタン）でいつでも使えます。' }),
+        : el('p', { class: 'panel__empty', text: '武器と道具は装備作業場、銃のアタッチメントは銃作業台で作れます。食べ物（目玉焼き・焼き魚など）は調理機で作れます（手に入れると空きスロットへ自動で入ります）。ピッケルと斧はホットバーではなく、上の装備枠に入れておくと、何を持っていても鉱石・木の近くで採取できます。ソナーは V キー（スマホはソナーボタン）でいつでも使えます。' }),
     ];
   }
 
@@ -431,6 +448,7 @@ export class Panels {
       const down = this.game.combat.down.has(building.id);
       return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: down ? '倒れています（まもなく起き上がります）' : `体力 ${building.hp ?? def.hp} / ${def.hp}` })];
     }
+    if (def.kind === 'gunsmith') return this.renderGunsmith(def);
     if (def.kind === 'workshop') {
       return [this.header(def.name, '装備の手作り。製作ボタンを押している間だけ進む（短押しで連続製作・電気不要）。'), this.renderCraftBench(this.game.equipCraft), ...this.renderWorkbench(this.game.equipCraft)];
     }
@@ -535,6 +553,13 @@ export class Panels {
     const { factory, data, inventory } = this.game;
     const def = data.buildings.get(building.typeId);
     if (def.fluidFuels) return this.renderFluidGenerator(building, def);
+    if (def.geothermal) {
+      const max = factory.power?.generatorCapacity?.(building, def) ?? def.generatorMW;
+      return [
+        el('div', { class: 'machine-flow' }, [this.statBlock('出力', `${formatNumber(building.generating ?? 0, 1)} / ${formatNumber(max, 0)} MW`)]),
+        el('p', { class: 'panel__subtitle', text: '燃料は要りません。電線で電力網につなぐと、使う分だけ発電します。' }),
+      ];
+    }
     const fuels = def.fuels ?? [];
     const fuelText = fuels.map((fuel) => `${data.itemName(fuel.item)}（${fuel.energyMJ}MJ・最大出力で毎分${formatNumber((def.generatorMW * 60) / fuel.energyMJ, 1)}個）`).join('、');
     const current = building.fuel;
@@ -625,6 +650,7 @@ export class Panels {
           const kept = [];
           for (const entry of building.items) if (inventory.add(entry.item, 1) === 0) kept.push(entry);
           building.items = kept;
+          this.game.factory.conveyor.wake?.(building);
           this.render();
         }, text: 'ベルト上のアイテムを回収' }),
       ]),
@@ -1660,6 +1686,117 @@ export class Panels {
     return content;
   }
 
+  /* ---------------- 銃作業台（1.0.0 仕様 7.6） ---------------- */
+  /**
+   * 中央に銃、周りにアタッチメントの枠を放射状に並べ、右に性能を出す。
+   * タブ: 「カスタマイズ」（付け替え）と「製作」（アタッチメントの手作り）。
+   */
+  renderGunsmith(def) {
+    const { data, gunsmith, inventory } = this.game;
+    this.gunsmithTab ??= 'custom';
+    const tabs = el('div', { class: 'tabs', role: 'tablist' }, [['custom', 'カスタマイズ'], ['craft', '製作']].map(([id, label]) => el('button', {
+      class: `tab${this.gunsmithTab === id ? ' is-active' : ''}`,
+      type: 'button',
+      role: 'tab',
+      'aria-selected': String(this.gunsmithTab === id),
+      onclick: () => { this.gunsmithTab = id; this.render(); },
+    }, label)));
+    const head = this.header(def.name, 'アタッチメントを作り、銃に付け替えます。良い部品ほどコストが高く、銃ごとの上限に収めます。');
+    if (this.gunsmithTab === 'craft') {
+      return [head, tabs, this.renderCraftBench(this.game.gunCraft), ...this.renderWorkbench(this.game.gunCraft)];
+    }
+    const guns = gunsmith.guns();
+    const owned = guns.filter((gun) => this.game.creative || inventory.count(gun.id) > 0);
+    if (!this.gunsmithGun || !guns.some((gun) => gun.id === this.gunsmithGun)) this.gunsmithGun = (owned[0] ?? guns[0])?.id;
+    const gunId = this.gunsmithGun;
+    const gunPicker = el('div', { class: 'gunsmith__guns' }, guns.map((gun) => el('button', {
+      class: `btn gunsmith__gun${gun.id === gunId ? ' is-active' : ''}`,
+      type: 'button',
+      onclick: () => { this.gunsmithGun = gun.id; this.gunsmithSlot = null; this.render(); },
+    }, [itemIcon(data, gun.id, 'sm'), gun.name, owned.includes(gun) ? null : el('small', { text: '（未所持）' })])));
+    if (!gunId) return [head, tabs, el('p', { class: 'panel__empty', text: '銃がありません。装備作業場で作れます。' })];
+
+    const loadout = gunsmith.loadout(gunId);
+    const limit = gunsmith.costLimit(gunId);
+    const used = gunsmith.costUsed(gunId);
+    const slotNode = (slot) => {
+      const id = loadout[slot.id];
+      return el('button', {
+        class: `gunsmith__slot gunsmith__slot--${slot.id}${this.gunsmithSlot === slot.id ? ' is-selected' : ''}${id ? ' is-filled' : ''}`,
+        type: 'button',
+        onclick: () => { this.gunsmithSlot = this.gunsmithSlot === slot.id ? null : slot.id; this.render(); },
+      }, [
+        el('span', { class: 'gunsmith__slot-name', text: slot.name }),
+        id ? itemIcon(data, id, 'md') : icon('plus', { size: 20 }),
+        el('span', { class: 'gunsmith__slot-item', text: id ? `${data.itemName(id)}（${data.items.get(id).attachment.cost}）` : slot.effect }),
+      ]);
+    };
+    const wheel = el('div', { class: 'gunsmith__wheel' }, [
+      el('div', { class: 'gunsmith__gun-view' }, [itemIcon(data, gunId, 'lg'), el('span', { text: data.itemName(gunId) })]),
+      ...ATTACHMENT_SLOTS.map(slotNode),
+    ]);
+
+    // 性能（元 → 今）
+    const base = data.items.get(gunId).equip;
+    const now = gunsmith.apply(gunId, base);
+    const row = (label, a, b, unit = '', better = 'up', digits = 0) => {
+      const fa = formatNumber(a, digits);
+      const fb = formatNumber(b, digits);
+      const diff = Math.abs(b - a) < 1e-6 ? '' : (b > a) === (better === 'up') ? 'is-better' : 'is-worse';
+      return el('div', { class: 'gunsmith__stat' }, [
+        el('span', { class: 'gunsmith__stat-label', text: label }),
+        el('span', { class: `gunsmith__stat-value ${diff}`, text: fa === fb ? `${fb}${unit}` : `${fa} → ${fb}${unit}` }),
+      ]);
+    };
+    const shots = (e) => (e.pellets ? `×${e.pellets}` : '');
+    const stats = el('div', { class: 'gunsmith__stats' }, [
+      el('h3', { class: 'panel__section-title', text: '性能' }),
+      row(`ダメージ${shots(now)}`, base.damage, now.damage),
+      row('連射速度', 60 / base.cooldownSeconds, 60 / now.cooldownSeconds, '発/分'),
+      row('射程', base.range, now.range, 'm', 'up', 1),
+      row('マガジン', base.magazine, now.magazine, '発'),
+      row('リロード', base.reloadSeconds ?? (base.reloadPerShellSeconds ?? 0) * base.magazine, now.reloadSeconds ?? (now.reloadPerShellSeconds ?? 0) * now.magazine, '秒', 'down', 2),
+      row('ばらつき', base.spreadDegrees ?? 0, now.spreadDegrees ?? 0, '°', 'down', 1),
+      row('見つかりやすさ', 100, Math.round((now.noise ?? 1) * 100), '%', 'down'),
+      el('div', { class: 'gunsmith__stat' }, [el('span', { class: 'gunsmith__stat-label', text: '構える' }), el('span', { class: 'gunsmith__stat-value', text: now.zoom ? `できる（×${now.zoom}）` : 'サイトを付けるとできる' })]),
+      el('div', { class: 'gunsmith__cost' }, [
+        el('span', { text: `コスト ${used} / ${limit}` }),
+        el('span', { class: 'gunsmith__cost-bar' }, [el('span', { class: 'gunsmith__cost-fill', style: `width:${Math.min(100, (used / limit) * 100)}%` })]),
+      ]),
+    ]);
+
+    // 選んだ枠の部品一覧
+    let picker = null;
+    if (this.gunsmithSlot) {
+      const slot = ATTACHMENT_SLOTS.find((entry) => entry.id === this.gunsmithSlot);
+      const current = loadout[slot.id];
+      const rows = gunsmith.attachmentsFor(slot.id).map((item) => {
+        const check = gunsmith.check(gunId, item.id);
+        const isOn = current === item.id;
+        const count = this.game.creative ? '∞' : inventory.count(item.id);
+        const effects = Object.entries(item.attachment).filter(([key]) => !['slot', 'cost'].includes(key)).map(([key, value]) => effectText(key, value)).filter(Boolean).join('・');
+        return el('div', { class: `gunsmith__part${isOn ? ' is-on' : ''}` }, [
+          itemIcon(data, item.id, 'sm'),
+          el('div', { class: 'gunsmith__part-text' }, [
+            el('strong', { text: `${item.name}（コスト${item.attachment.cost}）` }),
+            el('small', { text: `${effects}　所持 ${count}` }),
+          ]),
+          isOn
+            ? el('button', { class: 'btn', type: 'button', onclick: () => this.gunsmithAction(gunsmith.uninstall(gunId, slot.id)) }, '外す')
+            : el('button', { class: 'btn btn--primary', type: 'button', disabled: !check.ok, title: check.ok ? '' : check.reason, onclick: () => this.gunsmithAction(gunsmith.install(gunId, item.id)) }, check.ok ? '付ける' : check.reason),
+        ]);
+      });
+      picker = el('div', { class: 'gunsmith__picker' }, [el('h3', { class: 'panel__section-title', text: `${slot.name}（${slot.effect}）` }), ...rows]);
+    }
+    return [head, tabs, gunPicker, el('div', { class: 'gunsmith' }, [wheel, stats]), picker];
+  }
+
+  gunsmithAction(result) {
+    if (!result.ok) this.game.hud.toast(result.reason, 'warn');
+    else this.game.audio?.play('click');
+    this.render();
+  }
+
   /* ---------------- 分岐機・合流機 ---------------- */
   renderSplitter(building, def) {
     const { data } = this.game;
@@ -1669,7 +1806,24 @@ export class Panels {
       this.header(def.name, def.description),
       el('p', { class: 'panel__subtitle', text: building.buffer ? `通過中: ${data.itemName(building.buffer)}` : '通過中のアイテムはありません。' }),
     ];
-    if (def.priority) {
+    if (def.smart) {
+      const items = [...data.items.values()].filter((item) => !['fluid', 'equipment', 'attachment'].includes(item.category));
+      const rows = names.map((name, slot) => el('label', { class: 'field', for: `filt-${building.id}-${slot}` }, [
+        el('span', { class: 'field__label', text: `出口（${name}）` }),
+        el('select', {
+          class: 'select',
+          id: `filt-${building.id}-${slot}`,
+          onchange: (event) => {
+            building.filters = [...(building.filters ?? ['any', 'any', 'any'])];
+            building.filters[slot] = event.target.value;
+          },
+        }, [
+          ['any', 'すべて'], ['other', 'ほかに指定のない品物'], ['overflow', 'あふれた分'], ['none', '使わない'],
+          ...items.map((item) => [item.id, item.name]),
+        ].map(([value, text]) => el('option', { value, selected: (building.filters?.[slot] ?? 'any') === value, text }))),
+      ]));
+      content.push(el('p', { class: 'panel__subtitle', text: '出口ごとに通す品物を決めます。指定した品物の出口 → 「すべて」→「あふれた分」の順に送ります。' }), ...rows);
+    } else if (def.priority) {
       const rows = names.map((name, slot) => el('label', { class: 'field', for: `prio-${building.id}-${slot}` }, [
         el('span', { class: 'field__label', text: `${isSplitter ? '出口' : '入口'}（${name}）` }),
         el('select', {
@@ -1774,7 +1928,9 @@ export class Panels {
       ['cloud', '保管'],
       ['workbench', '作業台'],
       ['power', '発電所'],
-    ].map(([id, label]) => el('button', {
+      ['shop', 'ショップ'],
+    ].filter(([id]) => id !== 'power' || this.game.hub.growthStage >= 1) // 発電所はチュートリアル 0-1 の後に届く（仕様5.2）
+      .map(([id, label]) => el('button', {
       class: `tab${this.hubTab === id ? ' is-active' : ''}`,
       type: 'button',
       role: 'tab',
@@ -1786,53 +1942,66 @@ export class Panels {
       text: label,
     })));
     const subtitles = {
-      deliver: '納品・技術解放',
-      cloud: 'Hub のアイテム保管（クラウドストレージ）。Hub を移設しても中身は失われません。',
-      workbench: '手作り。製作ボタンを押している間だけ進む（短押しで連続製作・1ハンマー＝0.25秒）。',
+      deliver: '作業を選んで、ロケットの横の倉庫へ納品。揃ったら打ち上げ。',
+      cloud: 'Hub のスタック倉庫（クラウドストレージ）。アイコンをドラッグして出し入れ。Hub を移設しても中身は失われません。',
+      workbench: '手作り。製作ボタンを押している間だけ進む（短押しで連続製作）。数字は今の素材で出来上がる個数。作業台は Hub にしかありません。',
       power: 'Hub 内蔵の発電所（バイオマス発電機と同じ。木材で最大30MW）。背面の接続口に電柱から電線をつなぐと、通常の電力ネットワークに送電します。',
+      shop: `チケットで品物と交換します。チケットは軌道エレベーターの便とシンクでもらえます（所持 ${this.game.hub.tickets}枚）。`,
     };
+    if (this.hubTab === 'power' && this.game.hub.growthStage < 1) this.hubTab = 'deliver';
     const header = this.header('Hub', subtitles[this.hubTab]);
     let body;
     if (this.hubTab === 'deliver') body = this.renderDelivery();
     else if (this.hubTab === 'cloud') body = this.renderCloud();
     else if (this.hubTab === 'workbench') body = this.renderWorkbench();
+    else if (this.hubTab === 'shop') body = this.renderShop();
     else body = this.renderGenerator(this.game.hubBuilding);
     // 作業台の進捗バーと製作ボタンはタブの上に出す
     const bench = this.hubTab === 'workbench' ? this.renderCraftBench(this.game.handcraft) : null;
     return [header, bench, tabs, ...body];
   }
 
+  /* ---------------- Hub: ショップ（チケット） ---------------- */
+  renderShop() {
+    const { hub, data } = this.game;
+    if (!hub.shop.length) return [el('p', { class: 'panel__empty', text: '品物がありません。' })];
+    const tiles = hub.shop.map((entry) => {
+      const first = entry.items[0];
+      const label = entry.items.map((give) => `${data.itemName(give.item)}×${give.amount}`).join('＋');
+      const affordable = hub.tickets >= entry.price;
+      return el('li', {}, [el('button', {
+        class: `craft-tile shop-tile${affordable ? '' : ' is-short'}`,
+        type: 'button',
+        title: `${label}（チケット${entry.price}枚）`,
+        'aria-label': `${label}（チケット${entry.price}枚）`,
+        disabled: !affordable,
+        onclick: () => {
+          const result = hub.buy(entry.id);
+          this.game.hud.toast(result.ok ? `${label} と交換しました` : result.reason, result.ok ? 'good' : 'warn');
+          this.render();
+        },
+      }, [
+        itemIcon(data, first.item),
+        first.amount > 1 ? el('span', { class: 'craft-tile__amount', text: `×${first.amount}` }) : null,
+        el('span', { class: 'craft-tile__count shop-tile__price' }, [icon('ticket', { size: 12 }), String(entry.price)]),
+        el('span', { class: 'craft-tile__name', text: label }),
+      ])]);
+    });
+    return [
+      el('p', { class: 'shop-tickets' }, [icon('ticket', { size: 18 }), el('span', { text: `チケット ${hub.tickets}枚` })]),
+      el('ul', { class: 'craft-grid' }, tiles),
+    ];
+  }
+
   /* ---------------- Hub: 保管（クラウドストレージ） ---------------- */
   renderCloud() {
-    const { factory, inventory, data } = this.game;
+    const { factory } = this.game;
     const cloud = factory.cloud;
-    const move = (item, amount, toCloud) => {
-      if (toCloud) {
-        const moved = cloud.add(item, Math.min(amount, inventory.count(item)));
-        inventory.remove(item, moved);
-      } else {
-        const space = Math.min(amount, cloud.count(item));
-        const added = inventory.add(item, space);
-        cloud.remove(item, added);
-      }
-      this.render();
-    };
-    const row = (item, amount, toCloud) => el('li', { class: 'craft-row' }, [
-      itemIcon(data, item),
-      el('div', { class: 'craft-row__text' }, [el('span', { class: 'craft-row__name', text: data.itemName(item) }), el('span', { class: 'craft-row__meta', text: `${amount}個` })]),
-      el('div', { class: 'craft-row__buttons' }, [
-        el('button', { class: 'btn', type: 'button', onclick: () => move(item, data.stackSize(item), toCloud), text: toCloud ? '1スタック預ける' : '1スタック出す' }),
-        el('button', { class: 'btn', type: 'button', onclick: () => move(item, Infinity, toCloud), text: toCloud ? '全部' : '全部出す' }),
-      ]),
-    ]);
-    const cloudItems = Object.entries(factory.cloudCounts).sort();
-    const invItems = [...inventory.counts.entries()].sort();
+    const grid = this.boxGrid('cloud', factory.cloudCounts, cloud.stacks, { label: 'Hub の保管', className: 'slot-grid--cloud' });
     return [
       el('p', { class: 'panel__subtitle', text: `保管 ${cloud.usedStacks()} / ${cloud.stacks} スタック${factory.features.has('cloud_storage') ? '・インターネット解放済み（どこからでも出し入れできます）' : ''}` }),
-      el('h3', { class: 'save-section__title', text: '保管中' }),
-      cloudItems.length ? el('ul', { class: 'craft-list' }, cloudItems.map(([item, amount]) => row(item, amount, false))) : el('p', { class: 'panel__empty', text: 'まだ何も保管していません。' }),
-      el('h3', { class: 'save-section__title', text: '持ち物から預ける' }),
-      invItems.length ? el('ul', { class: 'craft-list' }, invItems.map(([item, amount]) => row(item, amount, true))) : el('p', { class: 'panel__empty', text: '持ち物は空です。' }),
+      grid,
+      Object.keys(factory.cloudCounts).length ? null : el('p', { class: 'panel__empty', text: 'まだ何も保管していません。下の持ち物からアイコンをドラッグして入れられます。' }),
     ];
   }
 
@@ -1876,7 +2045,7 @@ export class Panels {
         itemIcon(data, output.item),
         el('div', { class: 'craft-bench__text' }, [
           el('span', { class: 'craft-bench__name', text: `${data.itemName(output.item)}×${output.amount}` }),
-          el('span', { class: 'craft-bench__meta', text: `${recipe.inputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')}・あと${craftable}回分` }),
+          el('span', { class: 'craft-bench__meta', text: `${recipe.inputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')}・あと${craftable * output.amount}個できる` }),
         ]),
       ])
       : el('div', { class: 'craft-bench__item' }, [el('span', { class: 'craft-bench__meta', text: '下から作るものを選んでください。' })]);
@@ -1934,11 +2103,11 @@ export class Panels {
     bench.classList.toggle('is-hot', running && handcraft.holdSeconds > this.game.data.config.handcraft.hotSeconds);
     const meta = bench.querySelector('.craft-bench__meta');
     if (recipe && meta) {
-      const metaText = `${recipe.inputs.map((entry) => `${this.game.data.itemName(entry.item)}×${entry.amount}`).join(' + ')}・あと${handcraft.craftableCount(recipe)}回分`;
+      const metaText = `${recipe.inputs.map((entry) => `${this.game.data.itemName(entry.item)}×${entry.amount}`).join(' + ')}・あと${handcraft.craftableCount(recipe) * recipe.outputs[0].amount}個できる`;
       if (meta.textContent !== metaText) meta.textContent = metaText;
     }
     const label = bench.querySelector('.craft-bench__label');
-    const text = !recipe ? '' : handcraft.blockedReason ?? (running ? `ハンマー ${Math.min(hammers, Math.floor(done) + 1)} / ${hammers}` : `${handcraft.durationOf(recipe)}秒（ハンマー${hammers}）`);
+    const text = !recipe ? '' : handcraft.blockedReason ?? (running ? `工程 ${Math.min(hammers, Math.floor(done) + 1)} / ${hammers}` : `${handcraft.durationOf(recipe)}秒（${hammers}工程）`);
     if (label.textContent !== text) label.textContent = text;
     const button = bench.querySelector('.craft-bench__button');
     button.classList.toggle('is-holding', handcraft.holding);
@@ -1951,13 +2120,14 @@ export class Panels {
       const tileRecipe = byId.get(tile.dataset.recipe);
       if (!tileRecipe) continue;
       const craftable = handcraft.craftableCount(tileRecipe);
-      const countText = craftable > 999 ? '999+' : String(craftable);
+      const makes = craftable * tileRecipe.outputs[0].amount;
+      const countText = makes > 999 ? '999+' : String(makes);
       const count = tile.querySelector('.craft-tile__count');
       if (count && count.textContent !== countText) {
         count.textContent = countText;
         tile.classList.toggle('is-short', craftable < 1);
-        tile.setAttribute('aria-label', tile.getAttribute('aria-label').replace(/あと\d+回分/, `あと${craftable}回分`));
-        tile.title = tile.title.replace(/あと\d+回分/, `あと${craftable}回分`);
+        tile.setAttribute('aria-label', tile.getAttribute('aria-label').replace(/あと\d+個できる/, `あと${makes}個できる`));
+        tile.title = tile.title.replace(/あと\d+個できる/, `あと${makes}個できる`);
       }
     }
   }
@@ -1978,8 +2148,8 @@ export class Panels {
         class: `craft-tile${selected ? ' is-selected' : ''}${craftable < 1 ? ' is-short' : ''}`,
         type: 'button',
         dataset: { recipe: recipe.id },
-        title: `${name}×${output.amount}\n${inputs}\nハンマー${recipe.handcraftHammers}・あと${craftable}回分`,
-        'aria-label': `${name}×${output.amount}（${inputs}・あと${craftable}回分）`,
+        title: `${name}×${output.amount}\n${inputs}\n${recipe.handcraftHammers}工程・あと${craftable * output.amount}個できる`,
+        'aria-label': `${name}×${output.amount}（${inputs}・あと${craftable * output.amount}個できる）`,
         'aria-pressed': selected ? 'true' : 'false',
         onclick: () => {
           handcraft.select(recipe.id);
@@ -1987,7 +2157,7 @@ export class Panels {
       }, [
         itemIcon(data, output.item),
         output.amount > 1 ? el('span', { class: 'craft-tile__amount', text: `×${output.amount}` }) : null,
-        el('span', { class: 'craft-tile__count', text: craftable > 999 ? '999+' : String(craftable) }),
+        el('span', { class: 'craft-tile__count', text: craftable * output.amount > 999 ? '999+' : String(craftable * output.amount) }),
         el('span', { class: 'craft-tile__name', text: name }),
       ])]);
     });
@@ -1997,83 +2167,153 @@ export class Panels {
   /* ---------------- Hub: 納品 ---------------- */
   renderDelivery() {
     const { hub, data, inventory } = this.game;
-    const task = hub.currentTask;
     const content = [];
+    // 作業の選択: フェーズのタブと、番号1・2・3…＋□が横に並ぶ形（1.0.0 仕様 3.10）
+    const phases = hub.inTutorial ? [] : hub.phases.filter((phase) => hub.phaseOpen(phase));
+    if (!hub.inTutorial && phases.length) {
+      const current = hub.currentTask;
+      if (!this.deliverPhase || !phases.some((phase) => phase.id === this.deliverPhase)) {
+        const fallback = phases.find((phase) => phase.steps.some((step) => !hub.isDone(step.id))) ?? phases[phases.length - 1];
+        this.deliverPhase = current?.phaseId ?? fallback.id;
+      }
+      const phase = phases.find((entry) => entry.id === this.deliverPhase);
+      content.push(el('div', { class: 'phase-tabs', role: 'tablist', 'aria-label': 'フェーズ' }, phases.map((entry) => {
+        const done = entry.steps.every((step) => hub.isDone(step.id));
+        return el('button', {
+          class: `phase-tab${entry.id === phase.id ? ' is-active' : ''}${done ? ' is-done' : ''}`,
+          type: 'button',
+          role: 'tab',
+          'aria-selected': entry.id === phase.id ? 'true' : 'false',
+          onclick: () => { this.deliverPhase = entry.id; this.deliverPick = null; this.render(); },
+        }, [el('span', { class: 'phase-tab__num', text: String(entry.number) }), el('span', { class: 'phase-tab__name', text: entry.name })]);
+      })));
+      if (!this.deliverPick || !phase.steps.some((step) => step.id === this.deliverPick)) {
+        this.deliverPick = (current?.phaseId === phase.id ? current.id : null) ?? phase.steps.find((step) => !hub.isDone(step.id))?.id ?? phase.steps[0].id;
+      }
+      content.push(el('div', { class: 'step-picker', role: 'listbox', 'aria-label': '作業の番号' }, phase.steps.map((step, index) => {
+        const done = hub.isDone(step.id);
+        const flying = hub.shuttle?.taskId === step.id || hub.launch?.taskId === step.id;
+        const active = hub.selectedId === step.id && !done && !flying;
+        return el('button', {
+          class: `step-box${this.deliverPick === step.id ? ' is-picked' : ''}${done ? ' is-done' : ''}${active ? ' is-active' : ''}${flying ? ' is-flying' : ''}`,
+          type: 'button',
+          role: 'option',
+          'aria-selected': this.deliverPick === step.id ? 'true' : 'false',
+          title: `${step.stage} ${step.title}`,
+          onclick: () => { this.deliverPick = step.id; this.render(); },
+        }, [el('span', { class: 'step-box__num', text: step.stage.split('-')[1] ?? String(index + 1) }), el('span', { class: 'step-box__mark' }, [done ? icon('check', { size: 14 }) : flying ? icon('rocket', { size: 14 }) : null])]);
+      })));
+    }
 
-    if (hub.state === HubState.ALL_DONE) {
-      content.push(el('p', { class: 'panel__empty', text: '用意したフェーズの納品はすべて完了しました。' }));
-    } else if (task) {
-      const rows = task.requirements.map((requirement) => {
-        const delivered = hub.delivered[requirement.item] ?? 0;
-        return el('li', { class: delivered >= requirement.amount ? 'is-done' : '' }, [
-          itemIcon(data, requirement.item),
-          el('span', { class: 'req__name', text: data.itemName(requirement.item) }),
-          el('span', { class: 'req__count', text: `納品 ${delivered} / ${requirement.amount}` }),
-          el('span', { class: 'req__have', text: `所持 ${inventory.count(requirement.item)}` }),
-        ]);
-      });
-      const canDeliver = hub.state === HubState.ACTIVE && !hub.blockedByElevator && task.requirements.some((req) => hub.remainingFor(req) > 0 && inventory.count(req.item) > 0);
-      const unlockNames = (task.unlocks ?? []).map((id) => data.buildings.get(id)?.name).filter(Boolean);
+    const picked = hub.inTutorial ? hub.currentTask : hub.taskById(this.deliverPick ?? hub.selectedId);
+    if (!picked) {
+      content.push(el('p', { class: 'panel__empty', text: hub.allDone ? '用意したフェーズの納品はすべて完了しました。軌道エレベーターでチケットを集めましょう。' : '作業を選んでください。' }));
+      return content;
+    }
+    const isSelected = hub.selectedId === picked.id;
+    const done = hub.isDone(picked.id);
+    const flying = hub.shuttle?.taskId === picked.id || hub.launch?.taskId === picked.id;
+    const rows = [];
+    if (picked.rate) {
+      const sustain = isSelected ? Math.floor((hub.rate?.sustainTicks ?? 0) / hub.tps) : 0;
+      rows.push(el('li', { class: `req-tile${done ? ' is-done' : ''}` }, [
+        itemIcon(data, picked.rate.item),
+        el('span', { class: 'req-tile__count', text: `毎分${picked.rate.perMinute}` }),
+        el('span', { class: 'req-tile__name', text: `${data.itemName(picked.rate.item)}・${picked.rate.minutes}分維持` }),
+        isSelected ? el('span', { class: 'req-tile__have', dataset: { live: 'rate' }, text: `今 毎分${hub.ratePerMinute}・維持${Math.floor(sustain / 60)}:${String(sustain % 60).padStart(2, '0')}` }) : null,
+      ]));
+    }
+    for (const requirement of picked.requirements) {
+      const delivered = done || flying ? requirement.amount : isSelected ? hub.delivered[requirement.item] ?? 0 : 0;
+      const ratio = Math.min(1, delivered / requirement.amount);
+      rows.push(el('li', { class: `req-tile${delivered >= requirement.amount ? ' is-done' : ''}`, title: `${data.itemName(requirement.item)} 納品 ${delivered} / ${requirement.amount}・所持 ${inventory.count(requirement.item)}` }, [
+        itemIcon(data, requirement.item),
+        el('span', { class: 'req-tile__count', text: `${delivered}/${requirement.amount}` }),
+        el('span', { class: 'req-tile__name', text: data.itemName(requirement.item) }),
+        el('span', { class: 'req-tile__bar' }, [el('span', { class: 'req-tile__fill', style: `transform: scaleX(${ratio})` })]),
+        el('span', { class: 'req-tile__have', text: `所持 ${inventory.count(requirement.item)}` }),
+      ]));
+    }
+    const unlockNames = (picked.unlocks ?? []).map((id) => data.buildings.get(id)?.name).filter(Boolean);
+    const featureNames = (picked.features ?? []).map((id) => FEATURE_NAMES[id] ?? id);
+    const indexText = picked.tutorial ? `フェーズ0（チュートリアル） ${picked.stage}` : `フェーズ${picked.phaseNumber}「${picked.phaseName}」 ${picked.stage}${picked.learn ? `・学ぶこと: ${picked.learn}` : ''}`;
+    content.push(
+      el('div', { class: 'task-head' }, [
+        el('span', { class: 'task-head__index', text: indexText }),
+        el('h3', { class: 'task-head__title', text: picked.title }),
+      ]),
+      picked.description ? el('p', { class: 'panel__subtitle', text: picked.description }) : null,
+      picked.hint ? el('p', { class: 'task-hint', text: `ヒント: ${picked.hint}` }) : null,
+      el('ul', { class: 'req-grid' }, rows),
+      unlockNames.length || featureNames.length ? el('p', { class: 'unlock-line', text: `${picked.tutorial ? '完了で解放' : '選ぶと解放'}: ${[...unlockNames, ...featureNames].join('、')}` }) : null,
+    );
 
-      const tutorialCount = hub.tutorial.length;
-      const progress = hub.phaseProgress;
-      const indexText = hub.taskIndex < tutorialCount ? `フェーズ0（チュートリアル） ${task.stage ?? hub.taskIndex + 1}` : `フェーズ${task.phase} 納品${progress && progress.phase === task.phase ? `（完了 ${progress.done} / ${progress.total}）` : ''}`;
-      const featureNames = (task.features ?? []).map((id) => FEATURE_NAMES[id] ?? id);
-      content.push(
-        el('div', { class: 'task-head' }, [
-          el('span', { class: 'task-head__index', text: indexText }),
-          el('h3', { class: 'task-head__title', text: task.title }),
-        ]),
-        el('p', { class: 'panel__subtitle', text: task.description }),
-        task.hint ? el('p', { class: 'task-hint', text: `ヒント: ${task.hint}` }) : null,
-        el('ul', { class: 'req-list' }, rows),
-        unlockNames.length || featureNames.length ? el('p', { class: 'unlock-line', text: `解放: ${[...unlockNames, ...featureNames].join('、')}` }) : null,
-        hub.blockedByElevator && hub.state === HubState.ACTIVE ? el('p', { class: 'task-warn', text: `この納品は${data.buildings.get(task.requiresBuilding)?.name ?? task.requiresBuilding}を建ててから受け付けます。` }) : null,
-      );
-
-      const actions = el('div', { class: 'panel__actions' });
-      if (hub.state === HubState.ACTIVE) {
+    const actions = el('div', { class: 'panel__actions' });
+    if (done) {
+      actions.append(el('p', { class: 'panel__subtitle', text: 'この作業は完了しています。' }));
+    } else if (flying) {
+      actions.append(el('p', { class: 'shuttle-line', dataset: { live: 'shuttle' }, text: hub.launch ? '打ち上げ中…' : `シャトル往復中… 帰還まで${hub.shuttleSecondsLeft}秒（この間に次の作業を選べます）` }));
+    } else if (!isSelected) {
+      const busy = Object.values(hub.delivered).some((amount) => amount > 0);
+      actions.append(el('button', {
+        class: 'btn btn--primary',
+        type: 'button',
+        disabled: Boolean(hub.launch),
+        onclick: () => {
+          if (hub.select(picked.id)) {
+            this.game.hud.toast(`「${picked.title}」を開始しました${unlockNames.length ? `。${unlockNames.join('、')}が解放されました` : ''}`, 'good');
+            this.game.hud.renderBuildPalette();
+          }
+          this.render();
+        },
+        text: busy ? 'この作業に切り替える（倉庫の中身は持ち物へ戻ります）' : 'この作業を開始',
+      }));
+    } else {
+      const state = hub.state;
+      const canDeliver = state === 'active' && !picked.rate && picked.requirements.some((req) => hub.remainingFor(req) > 0 && inventory.count(req.item) > 0);
+      if (state === 'active' && !picked.rate) {
         actions.append(el('button', {
           class: 'btn btn--primary',
           type: 'button',
           disabled: !canDeliver,
           onclick: () => {
             const moved = hub.deliver();
-            if (moved.length) this.game.hud.toast(moved.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join('、') + ' を納品しました', 'good');
+            if (moved.length) {
+              this.game.hud.toast(moved.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join('、') + ' を倉庫に入れました', 'good');
+              this.close(); // 入れたら画面を閉じて、倉庫・ロケットを見られるようにする（2026-12-09 ユーザー）
+            }
           },
-          text: canDeliver ? '持ち物から納品する' : '納品できるアイテムがありません',
+          text: canDeliver ? '持ち物から倉庫へ入れる' : '入れられるアイテムがありません',
         }));
-      } else if (hub.state === HubState.SHUTTLE) {
-        actions.append(el('p', { class: 'shuttle-line', dataset: { live: 'shuttle' }, text: `シャトル往復中… 残り${hub.shuttleSecondsLeft}秒（この間も探索・建築・生産は続きます）` }));
-      } else if (hub.state === HubState.AWAITING_SELECTION) {
-        const next = hub.tasks[hub.taskIndex + 1];
-        actions.append(el('button', { class: 'btn btn--primary', type: 'button', onclick: () => hub.startNextTask(), text: `次の課題「${next.title}」を開始` }));
       }
-      content.push(actions);
-      if (hub.inTutorial) {
-        content.push(el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', onclick: (event) => {
-          const button = event.currentTarget;
-          if (button.dataset.armed !== 'true') {
-            button.dataset.armed = 'true';
-            button.textContent = `もう一度押すと、フェーズ0の${hub.tutorial.length}段階を完了扱いにして一括解放します`;
-            return;
-          }
-          const result = hub.skipTutorial();
-          const list = (counts) => Object.entries(counts ?? {}).map(([item, amount]) => `${data.itemName(item)}×${amount}`).join('・');
-          let text = 'チュートリアルをスキップしました（設備を一括解放）';
-          if (result && Object.keys(result.granted).length) text += `。建設用に ${list(result.granted)} を受け取りました`;
-          if (result && Object.keys(result.toCloud).length) text += `。持ち物に入りきらない ${list(result.toCloud)} はHubの保管へ`;
-          if (result && Object.keys(result.lost).length) text += `。入りきらず ${list(result.lost)} は受け取れませんでした`;
-          this.game.hud.toast(text, 'good');
-          this.game.hud.renderBuildPalette();
-          this.render();
-        }, text: 'チュートリアルをスキップ' })]));
+      if (state === 'ready' || state === 'launching') {
+        actions.append(el('button', {
+          class: 'launch-button launch-button--panel',
+          type: 'button',
+          disabled: !hub.canLaunch,
+          onclick: () => { if (hub.pressLaunch()) this.close(); },
+        }, [icon('rocket', { size: 28 }), el('span', { class: 'launch-button__text', text: hub.launch ? '打ち上げ中…' : hub.shuttle ? `シャトル帰還待ち（${hub.shuttleSecondsLeft}秒）` : '打ち上げ' })]));
       }
     }
-
-    if (hub.history.length) {
-      const items = hub.history.map((taskId) => hub.tasks.find((entry) => entry.id === taskId)?.title ?? taskId);
-      content.push(el('details', { class: 'history' }, [el('summary', { text: `完了した課題（${items.length}）` }), el('ul', {}, items.map((title) => el('li', { text: title })))]));
+    content.push(actions);
+    if (hub.inTutorial) {
+      content.push(el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', onclick: (event) => {
+        const button = event.currentTarget;
+        if (button.dataset.armed !== 'true') {
+          button.dataset.armed = 'true';
+          button.textContent = `もう一度押すと、フェーズ0の${hub.tutorial.length}段階を完了扱いにして一括解放します`;
+          return;
+        }
+        const result = hub.skipTutorial();
+        const list = (counts) => Object.entries(counts ?? {}).map(([item, amount]) => `${data.itemName(item)}×${amount}`).join('・');
+        let text = 'チュートリアルをスキップしました（設備を一括解放）';
+        if (result && Object.keys(result.granted).length) text += `。建設用に ${list(result.granted)} を受け取りました`;
+        if (result && Object.keys(result.toCloud).length) text += `。持ち物に入りきらない ${list(result.toCloud)} はHubの保管へ`;
+        if (result && Object.keys(result.lost).length) text += `。入りきらず ${list(result.lost)} は受け取れませんでした`;
+        this.game.hud.toast(text, 'good');
+        this.game.hud.renderBuildPalette();
+        this.render();
+      }, text: 'チュートリアルをスキップ' })]));
     }
     return content;
   }
@@ -2114,7 +2354,7 @@ export class Panels {
     const totals = Object.entries(elevator.totals);
     content.push(
       el('div', { class: 'task-head' }, [
-        el('span', { class: 'task-head__index', text: 'ランダム納品' }),
+        el('span', { class: 'task-head__index', text: `ランダム納品・送るとチケット${elevator.ticketsFor(order)}枚（所持 ${hub.tickets}枚）` }),
         el('h3', { class: 'task-head__title', text: `第${order.number}便` }),
       ]),
       el('ul', { class: 'req-list' }, rows),
@@ -2162,6 +2402,16 @@ export class Panels {
       el('div', { class: 'panel__actions options-quick' }, [
         el('button', { class: 'btn btn--primary', type: 'button', onclick: () => this.close(), text: fromTitle ? 'タイトルに戻る' : 'ゲームに戻る' }),
         fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('save') }, [icon('save'), el('span', { class: 'btn__label', text: 'セーブ・ロード' })]),
+        // タイトルに戻る（1.0.0 仕様 6.5）: 2回押しで、セーブしてからタイトル画面へ
+        fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: (event) => {
+          const button = event.currentTarget;
+          if (button.dataset.armed !== 'true') {
+            button.dataset.armed = 'true';
+            button.querySelector('.btn__label').textContent = 'もう一度押すとセーブしてタイトルへ';
+            return;
+          }
+          game.returnToTitle();
+        } }, [icon('log-out'), el('span', { class: 'btn__label', text: 'タイトルに戻る' })]),
       ]),
       tabs,
       el('div', { class: 'options-body' }, body.filter(Boolean)),
@@ -2436,11 +2686,13 @@ export class Panels {
           audio.setVolume(bus.id, Number(event.target.value) / 100);
           value.textContent = event.target.value;
         }, onchange: () => {
+          if (bus.id === 'music') return; // BGM は確認音を鳴らさない（流れている曲の音量がそのまま変わる）
           audio.play(bus.id === 'ui' ? 'click' : bus.id === 'ambient' ? 'container' : bus.id === 'voice' ? 'voiceAttack' : 'place');
         } });
         return el('label', { class: 'field sound-settings__row' }, [el('span', { text: bus.label }), slider, value]);
       }),
       el('p', { class: 'save-note', text: '効果音: 効果音ラボ（soundeffect-lab.info）' }),
+      el('p', { class: 'save-note', text: `BGM: PeriTune（peritune.com） ${BGM_CREDITS.join(' / ')}` }),
     ]);
   }
 
@@ -2536,6 +2788,15 @@ export class Panels {
         setStatus(`自動保存の間隔を${event.target.value}分にしました`, 'good');
       },
     }, AUTOSAVE_CHOICES.map((minutes) => el('option', { value: minutes, text: `${minutes}分ごと${minutes === this.game.data.config.save.autosaveMinutes ? '（初期設定）' : ''}`, selected: minutes === saveSystem.autosaveMinutes })));
+    // 保存先の状態（この端末・クラウド）。パネルを閉じたら追わない
+    const storeNote = el('p', { class: 'save-note', text: saveStore.describe() });
+    const unsubscribeStore = saveStore.subscribe(() => {
+      if (!storeNote.isConnected) {
+        unsubscribeStore();
+        return;
+      }
+      storeNote.textContent = saveStore.describe();
+    });
     const lastSaved = saveSystem.lastSavedAt ? `最終保存 ${saveSystem.lastSavedAt.toLocaleTimeString('ja-JP')}` : 'まだ保存していません';
 
     return [
@@ -2544,11 +2805,27 @@ export class Panels {
         el('h3', { class: 'save-section__title', text: 'ブラウザ内に保存' }),
         el('div', { class: 'panel__actions' }, [
           el('button', { class: 'btn btn--primary', type: 'button', onclick: () => {
-            setStatus(saveSystem.saveToBrowser() ? 'ブラウザ内に保存しました' : 'この環境ではブラウザ内保存が使えません。JSON書き出しを使ってください', saveSystem.lastSavedAt ? 'good' : 'warn');
+            // 2026-12-08: この端末（localStorage）とクラウド（Claudeアカウント）の両方へ。結果を分けて出す
+            if (!saveSystem.saveToBrowser()) {
+              setStatus('この環境ではブラウザ内に保存できません。「JSONを書き出す」か「コピー」で残してください', 'warn');
+              return;
+            }
+            const { local, cloud, done } = saveSystem.lastWrite;
+            if (!cloud) {
+              setStatus('この端末に保存しました', 'good');
+              return;
+            }
+            setStatus(local ? 'この端末に保存しました。クラウドへ送っています…' : 'クラウドへ送っています…', 'info');
+            done.then(() => {
+              if (saveStore.cloudState === 'on' && !saveStore.cloudError) setStatus(local ? 'この端末とクラウドに保存しました' : 'クラウドに保存しました', 'good');
+              else if (local) setStatus(`この端末に保存しました（${saveStore.cloudError ?? 'クラウドは使えません'}）`, 'good');
+              else setStatus(`保存できませんでした（${saveStore.cloudError ?? 'クラウドは使えません'}）。「JSONを書き出す」で残してください`, 'warn');
+            });
           }, text: '保存する' }),
           el('button', { class: 'btn', type: 'button', onclick: () => tryLoad((options) => saveSystem.loadFromBrowser(options), 'ブラウザ内のセーブを読み込みました'), text: '読み込む' }),
         ]),
         el('p', { class: 'save-note', text: lastSaved }),
+        storeNote,
         el('label', { class: 'field' }, [el('span', { text: '自動保存の間隔' }), autosaveSelect]),
       ]),
       el('div', { class: 'save-section' }, [
@@ -2557,8 +2834,12 @@ export class Panels {
           el('button', { class: 'btn', type: 'button', onclick: () => {
             const text = saveSystem.exportText();
             textArea.value = text;
-            saveSystem.tryDownload(text);
-            setStatus('JSONを書き出しました。ダウンロードされない場合は下の文字列をコピーして保存してください', 'good');
+            setStatus('書き出しています…', 'info');
+            saveSystem.download(text).then((result) => {
+              if (result === 'saved') setStatus('JSONファイルを保存しました', 'good');
+              else if (result === 'declined') setStatus('保存を取りやめました。下の文字列を「コピー」して残すこともできます', 'info');
+              else setStatus('この環境ではファイルに保存できませんでした。下の文字列を「コピー」して残してください', 'warn');
+            });
           }, text: 'JSONを書き出す' }),
           el('button', { class: 'btn', type: 'button', onclick: async () => {
             if (!textArea.value) textArea.value = saveSystem.exportText();
@@ -2582,7 +2863,10 @@ export class Panels {
             try {
               text = await navigator.clipboard.readText();
             } catch {
-              this.game.hud.toast('クリップボードを読めませんでした。下の欄に貼り付けて「貼り付けから読み込む」を使ってください', 'warn');
+              // claude.ai の中などではクリップボードを読めない。欄に貼ってもらう
+              textArea.value = '';
+              textArea.focus();
+              setStatus('この環境ではクリップボードを直接読めません。上の欄に貼り付け（長押し→ペースト／Ctrl+V）してから「貼り付けから読み込む」を押してください', 'warn');
               return;
             }
             if (!text.trim()) {
@@ -2748,8 +3032,9 @@ export class Panels {
       textArea,
       el('div', { class: 'panel__actions' }, [
         el('button', { class: 'btn', type: 'button', onclick: () => install(textArea.value), text: '貼り付けから追加' }),
-        el('button', { class: 'btn btn--primary', type: 'button', onclick: () => {
+        el('button', { class: 'btn btn--primary', type: 'button', onclick: async () => {
           game.saveSystem.saveToBrowser();
+          await Promise.race([game.saveSystem.lastWrite?.done, new Promise((resolve) => setTimeout(resolve, 8000))]); // クラウドへ送り終えてから
           window.location.reload();
         }, text: '再読み込みして反映' }),
       ]),
@@ -2933,6 +3218,10 @@ export class Panels {
   /** 毎フレーム: 開いている設備パネルの数値だけ更新（DOMは作り直さない） */
   updateFrame() {
     if (!this.current || this.transfer.dragging) return;
+    if (this.current.kind === 'map') {
+      this.mapView?.update();
+      return;
+    }
     if (this.current.kind === 'machine') {
       const building = this.game.factory.buildings.get(this.current.context);
       if (!building) return;
@@ -2968,8 +3257,34 @@ export class Panels {
       if (bench) this.updateCraftBench(bench, this.benchCraft);
     }
     if (this.current.kind === 'hub') {
+      const hub = this.game.hub;
+      // 状態（打ち上げ・帰還・レート）が変わったら作り直す
+      const signature = `${hub.state}|${hub.launch ? 1 : 0}|${hub.shuttle ? 1 : 0}|${hub.history.length}|${hub.tickets}|${hub.ratePerMinute}`;
+      if (this.hubSignature !== signature && !this.transfer.dragging) {
+        this.hubSignature = signature;
+        if (this.hubTab === 'deliver' || this.hubTab === 'shop') this.render();
+      }
       const line = this.panel.querySelector('[data-live="shuttle"]');
-      if (line) line.textContent = `シャトル往復中… 残り${this.game.hub.shuttleSecondsLeft}秒（この間も探索・建築・生産は続きます）`;
+      const text = hub.launch ? '打ち上げ中…' : `シャトル往復中… 帰還まで${hub.shuttleSecondsLeft}秒（この間に次の作業を選べます）`;
+      if (line && line.textContent !== text) line.textContent = text;
+      const waiting = this.panel.querySelector('.launch-button--panel .launch-button__text');
+      if (waiting && hub.shuttle && !hub.launch) waiting.textContent = `シャトル帰還待ち（${hub.shuttleSecondsLeft}秒）`;
     }
+  }
+}
+
+/** アタッチメントの効果の書き方（銃作業台） */
+function effectText(key, value) {
+  const pct = `${value > 0 ? '+' : ''}${Math.round(value * 100)}%`;
+  switch (key) {
+    case 'noise': return `見つかりやすさ${pct}`;
+    case 'damage': return `ダメージ${pct}`;
+    case 'range': return `射程${pct}`;
+    case 'fireRate': return `連射${pct}`;
+    case 'spread': return `ばらつき${pct}`;
+    case 'magazine': return value ? `弾数${pct}` : '';
+    case 'reload': return `リロード時間${pct}`;
+    case 'zoom': return `構えて×${value}`;
+    default: return '';
   }
 }

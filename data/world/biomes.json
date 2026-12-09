@@ -125,8 +125,8 @@
       }
     },
     {
-      "id": "sea",
-      "name": "海",
+      "id": "sea_shallow",
+      "name": "海・浅瀬",
       "special": true,
       "match": {},
       "colors": {
@@ -142,6 +142,26 @@
       "trees": 0,
       "rocks": 0,
       "resources": {}
+    },
+    {
+      "id": "sea_open",
+      "name": "海・沖",
+      "special": true,
+      "match": {},
+      "colors": {
+        "ground": "#b8a57a",
+        "groundAlt": "#a99670",
+        "top": "#b8a57a",
+        "cliff": [
+          "#a8916a",
+          "#8f7a58",
+          "#b59f78"
+        ]
+      },
+      "trees": 0,
+      "rocks": 0,
+      "resources": {},
+      "deep": true
     },
     {
       "id": "seaside",
@@ -164,6 +184,118 @@
         "crude_oil": 4,
         "quartz": 3,
         "limestone": 2,
+        "water": 1
+      }
+    },
+    {
+      "id": "plateau",
+      "name": "台地",
+      "special": true,
+      "minGenerator": 3,
+      "match": {},
+      "colors": {
+        "ground": "#8a9a66",
+        "groundAlt": "#7b8b5a",
+        "top": "#829363",
+        "cliff": [
+          "#9a8f7c",
+          "#857a68",
+          "#a89c86"
+        ]
+      },
+      "trees": 0.015,
+      "rocks": 0.02,
+      "resources": {
+        "iron_ore": 3,
+        "copper_ore": 3,
+        "bauxite": 2,
+        "coal": 2,
+        "limestone": 3
+      }
+    },
+    {
+      "id": "geyser",
+      "name": "間欠泉",
+      "special": true,
+      "minGenerator": 3,
+      "match": {},
+      "colors": {
+        "ground": "#a89a7e",
+        "groundAlt": "#9a8a6c",
+        "top": "#b3a27f",
+        "cliff": [
+          "#8f8170",
+          "#7a6d5e",
+          "#a3937e"
+        ]
+      },
+      "trees": 0,
+      "rocks": 0.03,
+      "resources": {
+        "sulfur": 3,
+        "geyser": 2
+      }
+    },
+    {
+      "id": "hills",
+      "name": "丘陵",
+      "minGenerator": 3,
+      "match": {
+        "temperature": [
+          0,
+          0.34
+        ],
+        "moisture": [
+          0,
+          0.5
+        ]
+      },
+      "rolling": 2,
+      "colors": {
+        "ground": "#7d8f62",
+        "groundAlt": "#6e8056",
+        "top": "#74865b",
+        "cliff": [
+          "#8a8780",
+          "#6f6c67",
+          "#9a958b"
+        ]
+      },
+      "trees": 0.012,
+      "rocks": 0.03,
+      "resources": {
+        "iron_ore": 3,
+        "copper_ore": 2,
+        "limestone": 4,
+        "coal": 2
+      }
+    },
+    {
+      "id": "woodland",
+      "name": "疎林",
+      "minGenerator": 3,
+      "match": {
+        "moisture": [
+          0.38,
+          0.5
+        ]
+      },
+      "colors": {
+        "ground": "#768d5a",
+        "groundAlt": "#68804f",
+        "top": "#6f8455",
+        "cliff": [
+          "#8a8780",
+          "#6f6c67",
+          "#9a958b"
+        ]
+      },
+      "trees": 0.05,
+      "rocks": 0.012,
+      "resources": {
+        "coal": 3,
+        "iron_ore": 2,
+        "copper_ore": 2,
         "water": 1
       }
     },
@@ -192,5 +324,6 @@
       }
     }
   ],
-  "_comment07": "0.7.0（2026-12-05）: 海(sea)・海辺(seaside)は special（気温・湿度では選ばず、新しい生成で海岸線から決める）。原油は海辺と荒地、石英は海辺・山岳・荒地に出る。"
+  "_comment07": "0.7.0（2026-12-05）: 海(sea)・海辺(seaside)は special（気温・湿度では選ばず、新しい生成で海岸線から決める）。原油は海辺と荒地、石英は海辺・山岳・荒地に出る。",
+  "_comment100": "1.0.0（2026-12-08 仕様2.6）: 海を浅瀬(sea_shallow)と沖(sea_open、深くて泳げずダメージ)に分割。台地・間欠泉（特別、生成3で高さ・ノイズから決める）、丘陵・疎林（草原の受け皿を分ける）を追加。minGenerator 3 のバイオームは生成3（1.0.0の新しいワールド）だけに出る（古いセーブの地形・鉱床を変えないため）。生成2までは旧 sea の代わりに sea_shallow を使う。"
 }

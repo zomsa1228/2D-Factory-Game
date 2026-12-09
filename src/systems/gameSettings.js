@@ -24,10 +24,12 @@ export const KEY_ACTIONS = [
   { id: 'vehicle', label: '乗り降り', group: '行動' },
   { id: 'sonar', label: 'ソナー（探す資源を選んで調査）', group: '行動' },
   { id: 'reload', label: 'リロード（銃）', group: '行動' },
+  { id: 'aim', label: '構える（サイトを付けた銃）', group: '行動' },
   { id: 'inventory', label: '持ち物', group: '行動' },
   { id: 'targetLeft', label: '調べる対象（↓）を左の隣へ（マウスは合わせる・クリックでも選べる）', group: '行動' },
   { id: 'targetRight', label: '調べる対象（↓）を右の隣へ', group: '行動' },
   { id: 'build', label: '建築モード', group: '行動' },
+  { id: 'map', label: 'マップ', group: '行動' },
   { id: 'zoomIn', label: 'カメラを近づける', group: 'カメラ' },
   { id: 'zoomOut', label: 'カメラを遠ざける', group: 'カメラ' },
   { id: 'rotate', label: '回転', group: '建築' },
@@ -52,10 +54,12 @@ export const DEFAULT_KEYS = {
   // V は建築中の「上下の方式」と同じだが、場面が違うので両方に効く
   sonar: ['KeyV'],
   reload: ['KeyR'],
+  aim: ['KeyB'],
   // 調べる対象の左右切り替え（2026-12-05 ユーザー: パッドと同じ左右を全端末に）。X は建築中の撤去と同じだが場面が違う
   targetLeft: ['KeyZ'],
   targetRight: ['KeyX'],
   build: ['KeyQ'],
+  map: ['KeyM'],
   // カメラの 90° 回転はキーに割り当てない（画面右上のボタンだけ。2026-12-03 ユーザー指示）
   rotate: ['KeyR'],
   remove: ['KeyX'],
@@ -71,7 +75,7 @@ export const DEFAULT_KEYS = {
 /** 変えられないキー（Esc: 戻る・オプション / 1〜9: ホットバー） */
 export const FIXED_KEYS = { cancel: ['Escape'] };
 export function isReservedKey(code) {
-  return code === 'Escape' || /^Digit[1-9]$/.test(code);
+  return code === 'Escape' || /^Digit[0-9]$/.test(code);
 }
 
 /** コントローラーで変えられる操作（探索中）。建築・画面の操作とメニュー（≡）は固定 */

@@ -35,6 +35,36 @@ function wallModel(span, height) {
   };
 }
 
+/** 扉（1.0.0 段階7c）: 壁と同じ縁に付く。開け閉めで扉の板が回る */
+function buildDoorModel(scene) {
+  const root = new TransformNode('door_root', scene);
+  const kit = new ModelKit(scene, 'door_frame');
+  for (const x of [-0.46, 0.46]) kit.box(PALETTE.frame, 0.08, 2, 0.2, x, 0, 0);
+  kit.box(PALETTE.frame, 1, 0.12, 0.2, 0, 1.88, 0);
+  kit.box(PALETTE.yellow, 0.84, 0.04, 0.21, 0, 1.84, 0);
+  kit.build(root);
+  const hinge = new TransformNode('door_hinge', scene);
+  hinge.parent = root;
+  hinge.position.x = -0.42;
+  hinge.metadata = { animated: true };
+  const doorKit = new ModelKit(scene, 'door_panel');
+  doorKit.box('#6f7378', 0.84, 1.82, 0.08, 0.42, 0.02, 0);
+  doorKit.box('#585c61', 0.7, 0.04, 0.09, 0.42, 0.6, 0);
+  doorKit.box('#585c61', 0.7, 0.04, 0.09, 0.42, 1.3, 0);
+  doorKit.box('#9fd8ff', 0.36, 0.28, 0.09, 0.42, 1.42, 0, { emissive: '#1d3b52' });
+  doorKit.box(PALETTE.yellow, 0.06, 0.18, 0.14, 0.74, 0.92, 0);
+  doorKit.build(hinge);
+  let angle = 0;
+  return {
+    root,
+    animate(dt, state) {
+      const target = state.open ? -Math.PI * 0.55 : 0;
+      angle += (target - angle) * Math.min(1, dt * 7);
+      hinge.rotation.y = angle;
+    },
+  };
+}
+
 /** 柵の柱（横木は FarmRenderer がつながりに合わせて描く） */
 function buildFenceModel(scene) {
   const root = new TransformNode('fence_root', scene);
@@ -206,6 +236,7 @@ export const FARM_MODEL_FACTORIES = {
   wall_low_half: wallModel(1, 0.5),
   fence: buildFenceModel,
   fence_gate: buildFenceGateModel,
+  door: buildDoorModel,
   water_trough: troughModel(2),
   water_trough_half: troughModel(1),
   transformer: buildTransformerModel,

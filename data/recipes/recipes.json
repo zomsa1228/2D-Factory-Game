@@ -1,5 +1,5 @@
 {
-  "_comment": "レシピ定義。数量・時間は仮値（鉄インゴット 1→1・2秒、鉄板 3→2・6秒、鉄のロッド 1→1・4秒）。handcraftHammers があるレシピは Hub 内蔵の作業台でも手作りできる。手作りの所要時間 = ハンマー数 × 0.25秒（config.json の handcraft.secondsPerHammer）。 2026-11-27: 組立機・製造機・混合機を追加。材料が2種以上のレシピは、すべての材料が揃うと動く。精製機はベルト（固体）と液体を同時に出す。燃料はこのゲームでは固体（ベルトで運ぶ）なので、混合機のターボ燃料は燃料をベルトで入れる。 2026-12-03: バイオマス（木材4→20・4秒）・固形バイオ燃料（バイオマス8→4・4秒）・チェーンソー（強化鉄板5・ロッド25・ネジ160・ケーブル15）を追加。",
+  "_comment": "レシピ定義。数量・時間は仮値（鉄インゴット 1→1・2秒、鉄板 3→2・6秒、鉄のロッド 1→1・4秒）。handcraftHammers があるレシピは Hub 内蔵の作業台でも手作りできる。手作りの所要時間 = ハンマー数 × 0.25秒（config.json の handcraft.secondsPerHammer）。 2026-11-27: 組立機・製造機・混合機を追加。材料が2種以上のレシピは、すべての材料が揃うと動く。精製機はベルト（固体）と液体を同時に出す。燃料はこのゲームでは固体（ベルトで運ぶ）なので、混合機のターボ燃料は燃料をベルトで入れる。 2026-12-03: バイオマス（木材4→20・4秒）・固形バイオ燃料（バイオマス8→4・4秒）・チェーンソー（強化鉄板5・ロッド25・ネジ160・ケーブル15）を追加。 2026-12-09（1.0.0）: 携帯食を削除。鋳造炉（鋼鉄・アルミ）、鋼管・鋼梁・固定子・モーター、アルミチェーン（精製機でボーキサイト＋水→アルミナ溶液、＋シリカ→アルミくず、鋳造炉でインゴット）、ヒートシンク、電子部品の分岐（プロセッサ・メモリー・ストレージ・グラフィックプロセッサ）、コンピューター＝部品＋ヒートシンク、弓・矢・釣り竿・パラシュート・バッグ・銃のアタッチメントを追加。数量は仮値。",
   "recipes": [
     {
       "id": "iron_ingot",
@@ -603,20 +603,20 @@
       "seconds": 24,
       "inputs": [
         {
-          "item": "circuit_board",
-          "amount": 4
+          "item": "processor",
+          "amount": 1
         },
         {
-          "item": "cable",
-          "amount": 8
-        },
-        {
-          "item": "plastic",
-          "amount": 16
-        },
-        {
-          "item": "semiconductor",
+          "item": "memory",
           "amount": 2
+        },
+        {
+          "item": "storage_drive",
+          "amount": 1
+        },
+        {
+          "item": "heat_sink",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -866,25 +866,6 @@
         }
       ],
       "handcraftHammers": 24
-    },
-    {
-      "id": "craft_ration",
-      "name": "携帯食",
-      "building": "workbench",
-      "seconds": 0.5,
-      "inputs": [
-        {
-          "item": "wood",
-          "amount": 3
-        }
-      ],
-      "outputs": [
-        {
-          "item": "ration",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 2
     },
     {
       "id": "silica",
@@ -1188,28 +1169,6 @@
       ]
     },
     {
-      "id": "egg_ration",
-      "name": "携帯食（卵）",
-      "building": "cooker",
-      "seconds": 6,
-      "inputs": [
-        {
-          "item": "wheat",
-          "amount": 1
-        },
-        {
-          "item": "egg",
-          "amount": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "ration",
-          "amount": 2
-        }
-      ]
-    },
-    {
       "id": "fertilizer_seeds",
       "name": "肥料（種）",
       "building": "composter",
@@ -1317,6 +1276,705 @@
         }
       ],
       "handcraftHammers": 3
+    },
+    {
+      "id": "steel_ingot",
+      "name": "鋼鉄インゴット",
+      "building": "foundry",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "iron_ore",
+          "amount": 3
+        },
+        {
+          "item": "coal",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "steel_ingot",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "id": "steel_pipe",
+      "name": "鋼管",
+      "building": "constructor",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "steel_ingot",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "steel_beam",
+      "name": "鋼梁",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_ingot",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "steel_beam",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "stator",
+      "name": "固定子",
+      "building": "assembler",
+      "seconds": 12,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 3
+        },
+        {
+          "item": "wire",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "stator",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "motor",
+      "name": "モーター",
+      "building": "assembler",
+      "seconds": 12,
+      "inputs": [
+        {
+          "item": "rotor",
+          "amount": 2
+        },
+        {
+          "item": "stator",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "motor",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "alumina_solution",
+      "name": "アルミナ溶液",
+      "building": "refinery",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "bauxite",
+          "amount": 12
+        },
+        {
+          "item": "water",
+          "amount": 18
+        }
+      ],
+      "outputs": [
+        {
+          "item": "alumina_solution",
+          "amount": 12
+        },
+        {
+          "item": "silica",
+          "amount": 5
+        }
+      ]
+    },
+    {
+      "id": "aluminum_scrap",
+      "name": "アルミくず",
+      "building": "refinery",
+      "seconds": 1,
+      "inputs": [
+        {
+          "item": "alumina_solution",
+          "amount": 4
+        },
+        {
+          "item": "silica",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "aluminum_scrap",
+          "amount": 6
+        },
+        {
+          "item": "water",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "aluminum_ingot",
+      "name": "アルミインゴット",
+      "building": "foundry",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "aluminum_scrap",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "aluminum_ingot",
+          "amount": 4
+        }
+      ]
+    },
+    {
+      "id": "alclad_sheet",
+      "name": "アルクラッド・アルミシート",
+      "building": "assembler",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "aluminum_ingot",
+          "amount": 3
+        },
+        {
+          "item": "copper_ingot",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "alclad_sheet",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "id": "aluminum_casing",
+      "name": "アルミケース",
+      "building": "constructor",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "aluminum_ingot",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "heat_sink",
+      "name": "ヒートシンク",
+      "building": "assembler",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "alclad_sheet",
+          "amount": 5
+        },
+        {
+          "item": "copper_sheet",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "heat_sink",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "battery_cell",
+      "name": "バッテリー",
+      "building": "assembler",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        },
+        {
+          "item": "sulfur",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "battery",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "processor",
+      "name": "プロセッサ",
+      "building": "assembler",
+      "seconds": 10,
+      "inputs": [
+        {
+          "item": "semiconductor",
+          "amount": 2
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "processor",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "name": "メモリー",
+      "building": "assembler",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "semiconductor",
+          "amount": 1
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "memory",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "storage_drive",
+      "name": "ストレージ",
+      "building": "assembler",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "semiconductor",
+          "amount": 1
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "storage_drive",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "gpu",
+      "name": "グラフィックプロセッサ",
+      "building": "manufacturer",
+      "seconds": 20,
+      "inputs": [
+        {
+          "item": "semiconductor",
+          "amount": 4
+        },
+        {
+          "item": "heat_sink",
+          "amount": 1
+        },
+        {
+          "item": "circuit_board",
+          "amount": 2
+        },
+        {
+          "item": "processor",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gpu",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "fried_egg",
+      "name": "目玉焼き",
+      "building": "cooker",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "egg",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fried_egg",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "cooked_fish",
+      "name": "焼き魚",
+      "building": "cooker",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "fish",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cooked_fish",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "craft_arrow",
+      "name": "矢",
+      "building": "equipment_workshop",
+      "seconds": 1,
+      "inputs": [
+        {
+          "item": "iron_rod",
+          "amount": 1
+        },
+        {
+          "item": "feather",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "arrow",
+          "amount": 4
+        }
+      ],
+      "handcraftHammers": 3
+    },
+    {
+      "id": "craft_bow",
+      "name": "弓",
+      "building": "equipment_workshop",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "wood",
+          "amount": 6
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "bow",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 10
+    },
+    {
+      "id": "craft_fishing_rod",
+      "name": "釣り竿",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "wood",
+          "amount": 4
+        },
+        {
+          "item": "wire",
+          "amount": 6
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fishing_rod",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 8
+    },
+    {
+      "id": "craft_parachute",
+      "name": "パラシュート",
+      "building": "equipment_workshop",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "cloth",
+          "amount": 10
+        },
+        {
+          "item": "wire",
+          "amount": 10
+        }
+      ],
+      "outputs": [
+        {
+          "item": "parachute",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12
+    },
+    {
+      "id": "craft_backpack",
+      "name": "バッグ",
+      "building": "equipment_workshop",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "leather",
+          "amount": 8
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "backpack",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12
+    },
+    {
+      "id": "craft_att_suppressor",
+      "name": "サプレッサー",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 10
+        }
+      ],
+      "outputs": [
+        {
+          "item": "att_suppressor",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 10
+    },
+    {
+      "id": "craft_att_muzzle_brake",
+      "name": "マズルブレーキ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "att_muzzle_brake",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6
+    },
+    {
+      "id": "craft_att_long_barrel",
+      "name": "長銃身",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "att_long_barrel",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 10
+    },
+    {
+      "id": "craft_att_short_barrel",
+      "name": "短銃身",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_rod",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "att_short_barrel",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 4
+    },
+    {
+      "id": "craft_att_red_dot",
+      "name": "ドットサイト",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "quartz",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "att_red_dot",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 8
+    },
+    {
+      "id": "craft_att_scope",
+      "name": "スコープ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 6
+        },
+        {
+          "item": "wire",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "att_scope",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12
+    },
+    {
+      "id": "craft_att_ext_mag",
+      "name": "拡張マガジン",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 6
+        },
+        {
+          "item": "screw",
+          "amount": 12
+        }
+      ],
+      "outputs": [
+        {
+          "item": "att_ext_mag",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 8
+    },
+    {
+      "id": "craft_att_quick_mag",
+      "name": "クイックマガジン",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 4
+        },
+        {
+          "item": "rubber",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "att_quick_mag",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6
     }
   ]
 }

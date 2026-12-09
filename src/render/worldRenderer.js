@@ -12,6 +12,7 @@
  * 見た目（仕様6）: 暖かい日差しと青みの環境光、硬めの影、軽いコントラストと周辺減光。
  * ライティング・影の方式は仕様27で未確定のため、ここでの設定はすべて仮。
  */
+import { placeWeight } from '../systems/soundHooks.js';
 import { FARM_MODEL_FACTORIES } from './farmModels.js';
 import { wallBox } from '../systems/walls.js';
 import { MaterialLibrary } from './primitives.js';
@@ -22,6 +23,7 @@ import { CHUNK as CHUNK_SIZE } from '../world/chunkWorld.js';
 import { createSeededRandom } from '../core/random.js';
 import { footprintCells, footprintCenter, rotatedSize, BuildGrid } from '../world/buildGrid.js';
 import { TransportModels, BeltItemRenderer } from './transportModels.js';
+import { ThinBatch } from './thinBatch.js';
 import { POWER_MODEL_FACTORIES, buildWireModel, buildNoPowerMarker, buildPowerConnectorModel, wireCurve } from './powerModels.js';
 import { connectorPoint, isPowerDef } from '../systems/power.js';
 import { STORAGE_MODEL_FACTORIES } from './storageModels.js';
@@ -122,6 +124,7 @@ export class WorldRenderer {
 
     // 空からの青みのある環境光と、地面からの暖かい照り返し
     const hemi = new HemisphericLight('sky_light', new Vector3(0, 1, 0), scene);
+    this.hemi = hemi;
     hemi.intensity = 0.7;
     hemi.diffuse = Color3.FromHexString('#d8e4ee');
     hemi.groundColor = Color3.FromHexString('#7d6a55');
@@ -309,6 +312,50 @@ export class WorldRenderer {
     };
   }
 
+  /**
+   * 昼夜の光（1.0.0 仕様 13.5）。elevation = 太陽の高さ（-1〜1）、fraction = 1日の位置（0〜1）。
+   * 夜は月明かりの青い光にして、真っ暗にはしない（nightLight が明るさの下限）。
+   * 0.5 分ぶん以上変わったときだけ書き換える（毎フレームは計算しない）。
+   */
+  applyDaylight(elevation, fraction, nightLight = 0.32, force = false) {
+    if (!this.hemi || !this.sun) return;
+    if (!force && this.lastDaylight !== undefined && Math.abs(this.lastDaylight - fraction) < 0.5 / 1440) return;
+    this.lastDaylight = fraction;
+    const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const day = smooth(-0.12, 0.22, elevation);
+    const dusk = Math.max(0, 1 - Math.abs(elevation) / 0.28) * 0.85;
+    const hex = (h) => Color3.FromHexString(h);
+    const mix = (a, b, t) => Color3.Lerp(a, b, t);
+    const C = this.daylightColors ??= {
+      skyDay: hex('#b4c6cf'), skyDusk: hex('#d9a288'), skyNight: hex('#1b2436'),
+      hemiDay: hex('#d8e4ee'), hemiNight: hex('#7487b3'),
+      groundDay: hex('#7d6a55'), groundNight: hex('#2a2c38'),
+      sunDay: hex('#fff6e8'), sunDusk: hex('#ffb07a'), moon: hex('#a9bde6'),
+      ambDay: new Color3(0.25, 0.27, 0.3), ambNight: new Color3(0.12, 0.14, 0.2),
+    };
+    const light = nightLight + (1 - nightLight) * day;
+    let sky = mix(C.skyNight, C.skyDay, day);
+    sky = mix(sky, C.skyDusk, dusk * 0.7);
+    this.scene.clearColor = new Color4(sky.r, sky.g, sky.b, 1);
+    if (this.scene.fogMode) this.scene.fogColor = sky.clone();
+    this.hemi.intensity = 0.7 * (0.55 + 0.45 * light);
+    this.hemi.diffuse = mix(C.hemiNight, C.hemiDay, day);
+    this.hemi.groundColor = mix(C.groundNight, C.groundDay, day);
+    this.scene.ambientColor = Color3.Lerp(C.ambNight, C.ambDay, day);
+    // 昼は太陽、夜は月（同じ光を使い回す）。影の向きは空を東から西へゆっくり回る
+    const sunUp = elevation > -0.05;
+    this.sun.intensity = sunUp ? 1.1 * Math.max(0.15, day) : 0.32;
+    this.sun.diffuse = sunUp ? mix(C.sunDay, C.sunDusk, dusk) : C.moon.clone();
+    const arc = ((sunUp ? fraction : (fraction + 0.5) % 1) - 0.5) * Math.PI * 0.9;
+    const bx = 0.45;
+    const bz = 0.7;
+    this.sun.direction.set(bx * Math.cos(arc) - bz * Math.sin(arc), -1, bx * Math.sin(arc) + bz * Math.cos(arc));
+    this.shadowGenerator?.setDarkness(sunUp ? 0.35 + (1 - day) * 0.3 : 0.7);
+    // 主人公のトゥーン材質は独自の光なので、明るさだけ合わせる
+    const toon = this.scene.getMaterialByName?.('hero_toon');
+    if (toon?.setFloat) toon.setFloat('uExposure', 1.04 * (0.5 + 0.5 * light));
+  }
+
   /** 遠景を霧で溶かす（遠さが分かり、地形の切れ目も見えない） */
   setupFog(farDistance, rendering) {
     const scene = this.scene;
@@ -427,9 +474,9 @@ export class WorldRenderer {
     for (const mesh of [...prototypes.tree, ...prototypes.rock]) sources.push({ key: mesh.name, mesh });
     // 鉱床は資源ごとに1つの見本（純度「普通」・決まった乱数）を撮る。遠くでは見本の形で描く
     const temporary = [];
-    for (const resource of ['iron_ore', 'copper_ore', 'coal', 'limestone', 'sulfur', 'bauxite', 'water', 'crude_oil']) {
+    for (const resource of ['iron_ore', 'copper_ore', 'coal', 'limestone', 'sulfur', 'bauxite', 'water', 'crude_oil', 'geyser', 'quartz']) {
       const random = createSeededRandom(4242);
-      const model = resource === 'water' || resource === 'crude_oil'
+      const model = resource === 'water' || resource === 'crude_oil' || resource === 'geyser'
         ? buildFluidSourceModel(this.scene, resource, 'normal', random)
         : buildOreNodeModel(this.scene, 'normal', random, resource);
       const mesh = model.root.getChildMeshes().find((m) => m.getTotalVertices() > 0 && !m.metadata?.noShadow);
@@ -700,7 +747,7 @@ export class WorldRenderer {
 
   addResourceNodeModel(node) {
     const random = createSeededRandom(node.x * 1000 + node.z);
-    const model = node.resource === 'water' || node.resource === 'crude_oil'
+    const model = node.resource === 'water' || node.resource === 'crude_oil' || node.resource === 'geyser'
       ? buildFluidSourceModel(this.scene, node.resource, node.purity, random)
       : buildOreNodeModel(this.scene, node.purity, random, node.resource);
     model.root.position.set(node.x + 1, node.y ?? 0, node.z + 1);
@@ -751,6 +798,83 @@ export class WorldRenderer {
   setGridVisible(visible) {
     this.gridVisible = visible;
     if (this.gridLines) this.gridLines.isVisible = visible;
+  }
+
+  /**
+   * 建築モードの見た目（1.0.0）: プレイヤーを隠し、いた場所に光る球のマーカーを出す。
+   * position が null なら元に戻す。
+   */
+  setBuildView(position) {
+    const on = Boolean(position);
+    const root = this.playerModel?.root;
+    if (root) {
+      // 乗り物に乗っていて元から隠れているときは、戻すときも隠したまま
+      if (on && !this.buildViewOn) this.playerWasEnabled = root.isEnabled();
+      root.setEnabled(on ? false : this.playerWasEnabled ?? true);
+    }
+    this.buildViewOn = on;
+    if (!this.buildMarker) {
+      const marker = BABYLON.MeshBuilder.CreateSphere('build_player_marker', { diameter: 0.7, segments: 12 }, this.scene);
+      const material = new BABYLON.StandardMaterial('build_player_marker_mat', this.scene);
+      material.diffuseColor = BABYLON.Color3.FromHexString('#63e3d1');
+      material.emissiveColor = BABYLON.Color3.FromHexString('#3fb8a8');
+      material.specularColor = BABYLON.Color3.Black();
+      material.alpha = 0.85;
+      marker.material = material;
+      marker.isPickable = false;
+      marker.metadata = { noShadow: true };
+      this.buildMarker = marker;
+    }
+    this.buildMarker.setEnabled(on);
+    if (on) {
+      this.buildMarkerBase = position.y;
+      this.buildMarker.position.set(position.x, position.y + 0.9, position.z);
+    }
+  }
+
+  /** 建築モードの縦スライス: y より上を描かない（null で解除）。透視ではなく「その層の全体が見える」切り方 */
+  setSlice(y) {
+    this.sliceY = y;
+    this.scene.clipPlane = y === null || y === undefined ? null : new BABYLON.Plane(0, 1, 0, -y);
+  }
+
+  /** 毎フレーム: マーカーをゆっくり上下させる */
+  animateBuildMarker(deltaSeconds) {
+    const marker = this.buildMarker;
+    if (!marker || !marker.isEnabled()) return;
+    this.buildMarkerPhase = (this.buildMarkerPhase ?? 0) + deltaSeconds * 2.4;
+    marker.position.y = this.buildMarkerBase + 0.9 + Math.sin(this.buildMarkerPhase) * 0.12;
+  }
+
+  /** パラシュートの傘（仕様 4-5）。プレイヤーの頭上に出す */
+  setParachute(open) {
+    const root = this.playerModel?.root;
+    if (!root) return;
+    if (!this.parachuteMesh) {
+      const canopy = BABYLON.MeshBuilder.CreateSphere('parachute_canopy', { diameter: 3.2, segments: 10, slice: 0.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, this.scene);
+      canopy.scaling.y = 0.45;
+      const material = new BABYLON.StandardMaterial('parachute_mat', this.scene);
+      material.diffuseColor = BABYLON.Color3.FromHexString('#d86a3a');
+      material.emissiveColor = BABYLON.Color3.FromHexString('#3a1a0c');
+      material.specularColor = BABYLON.Color3.Black();
+      canopy.material = material;
+      canopy.isPickable = false;
+      const lines = [];
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * Math.PI * 2;
+        lines.push([new BABYLON.Vector3(Math.cos(a) * 1.55, 0, Math.sin(a) * 1.55), new BABYLON.Vector3(0, -1.6, 0)]);
+      }
+      const cords = BABYLON.MeshBuilder.CreateLineSystem('parachute_cords', { lines }, this.scene);
+      cords.color = BABYLON.Color3.FromHexString('#2a2a2a');
+      cords.isPickable = false;
+      const holder = new BABYLON.TransformNode('parachute_root', this.scene);
+      canopy.parent = holder;
+      cords.parent = holder;
+      this.parachuteMesh = holder;
+    }
+    this.parachuteMesh.parent = root;
+    this.parachuteMesh.position.set(0, 3.3, 0);
+    this.parachuteMesh.setEnabled(Boolean(open));
   }
 
   /* ---------------- プレイヤー ---------------- */
@@ -812,7 +936,8 @@ export class WorldRenderer {
     // 動かない部品は種類ごとの原型のインスタンスにして、まとめて描く
     const instanceKey = factory ? `model:${def.model}` : `generic:${def.id}`;
     this.instancer.prepare(instanceKey, buildModel);
-    this.instancer.apply(instanceKey, model);
+    const batchStatic = this.data.config.rendering?.batchBuildings !== false;
+    this.instancer.apply(instanceKey, model, { batch: batchStatic });
     if (def.kind === 'pole') {
       model.root.position.set(building.x, building.y ?? 0, building.z);
       this.finishVertexModel(model, building);
@@ -835,12 +960,14 @@ export class WorldRenderer {
     }
     model.root.position.y = building.y ?? 0;
     this.addShadowCaster(model.root);
-    this.addPortMarkers(model.root, def, building);
-    if (isPowerDef(def)) this.addPowerConnector(model.root, def, building);
+    const batchList = batchStatic ? (model.batchParts ??= []) : null;
+    this.addPortMarkers(model.root, def, building, batchList);
+    if (isPowerDef(def)) this.addPowerConnector(model.root, def, building, batchList);
     const cells = groundCells(def, building);
     this.buildingModels.set(building.id, { model, def, cells });
     this.setGroundCoverHidden(cells, true);
     freezeStatic(model.root);
+    this.registerBatch(building.id, model);
     if (def.track) (def.gauge === 2 ? this.wideRails : this.rails).markDirty(); // 線路一体型のターミナル: 自分の線路と隣の線路のつながりを描き直す
     if (def.roadLane) this.roads.markDirty(); // 道が一体になったターミナル（2026-12-05）
   }
@@ -862,6 +989,16 @@ export class WorldRenderer {
     body.scaling.set(sx, sy, sz);
   }
 
+  /** 動かない部品・搬入口の印を thin instance のまとめ描きに入れる（1.0.0 段階6） */
+  registerBatch(buildingId, model) {
+    if (!model.batchParts?.length) return;
+    this.transportBatch ??= new ThinBatch(this.scene, this.shadowGenerator);
+    model.root.computeWorldMatrix(true);
+    this.transportBatch.addParts(buildingId, model.batchParts, model.root);
+    model.root.metadata = { ...(model.root.metadata ?? {}), batchedId: buildingId };
+    model.batchParts = null;
+  }
+
   /** 電柱・電線（セルを占有しない）のモデルを登録する */
   finishVertexModel(model, building) {
     for (const mesh of model.root.getChildMeshes()) {
@@ -871,6 +1008,7 @@ export class WorldRenderer {
     this.addShadowCaster(model.root);
     this.buildingModels.set(building.id, { model, def: this.data.buildings.get(building.typeId), cells: [] });
     freezeStatic(model.root);
+    this.registerBatch(building.id, model);
   }
 
   /**
@@ -929,7 +1067,7 @@ export class WorldRenderer {
   }
 
   /** 電線の接続口を設備の背面の壁に付ける（power.connectorPoint と同じ位置） */
-  addPowerConnector(root, def, building) {
+  addPowerConnector(root, def, building, batchList = null) {
     if (!this.powerConnectorPrototype) {
       const { root: proto } = buildPowerConnectorModel(this.scene);
       this.powerConnectorPrototype = proto.getChildMeshes()[0] ?? null;
@@ -943,11 +1081,20 @@ export class WorldRenderer {
     if (!this.powerConnectorPrototype) return;
     const center = footprintCenter(building.x, building.z, def.size, building.rotation);
     const point = connectorPoint(def, building);
+    const local = rotateToLocal(point.x - center.x, point.z - center.z, building.rotation);
+    const ly = point.y - (building.y ?? 0);
+    const ry = ((point.side - building.rotation) * Math.PI) / 2;
+    if (batchList) {
+      // まとめ描き（1.0.0 段階6）
+      const proto = this.powerConnectorPrototype;
+      proto.computeWorldMatrix(true);
+      batchList.push({ proto, local: proto.computeWorldMatrix(true).multiply(BABYLON.Matrix.RotationY(ry)).multiply(BABYLON.Matrix.Translation(local.x, ly, local.z)) });
+      return;
+    }
     const marker = this.powerConnectorPrototype.createInstance('power_connector_i');
     marker.parent = root;
-    const local = rotateToLocal(point.x - center.x, point.z - center.z, building.rotation);
-    marker.position.set(local.x, point.y - (building.y ?? 0), local.z);
-    marker.rotation.y = ((point.side - building.rotation) * Math.PI) / 2;
+    marker.position.set(local.x, ly, local.z);
+    marker.rotation.y = ry;
     marker.metadata = { pickType: 'building', buildingId: building.id };
   }
 
@@ -1007,20 +1154,28 @@ export class WorldRenderer {
   }
 
   /** 搬入口（青緑）・搬出口（橙）の枠と矢印を設備の外壁に付ける */
-  addPortMarkers(root, def, building) {
+  addPortMarkers(root, def, building, batchList = null) {
     if (!def.ports?.length) return;
     const center = footprintCenter(building.x, building.z, def.size, building.rotation);
     for (const port of worldPorts(def, building)) {
       const prototype = this.transportModels.portMarker(port.kind === 'fluid' ? 'fluid' : port.role === 'fuel' ? 'fuel' : port.io === 'in' ? 'in' : 'out');
-      const marker = prototype.createInstance('port_marker');
-      marker.parent = root;
       // ポートのセルの外側の面に置く（ワールド→ルートのローカルへ）
       const wx = port.x + 0.5 + DIRS[port.side].x * 0.5;
       const wz = port.z + 0.5 + DIRS[port.side].z * 0.5;
       const local = rotateToLocal(wx - center.x, wz - center.z, building.rotation);
-      marker.position.set(local.x, (port.y - (building.y ?? 0)) + 0.02, local.z);
+      const ly = (port.y - (building.y ?? 0)) + 0.02;
       // マーカーの正面(-Z)をポートの外向きに合わせる（ローカル座標での回転）
-      marker.rotation.y = ((port.side - building.rotation) * Math.PI) / 2;
+      const ry = ((port.side - building.rotation) * Math.PI) / 2;
+      if (batchList) {
+        // まとめ描き: root の子として置いたのと同じ行列（原型の置き方 × 回転 × 位置）
+        const m = prototype.computeWorldMatrix(true).multiply(BABYLON.Matrix.RotationY(ry)).multiply(BABYLON.Matrix.Translation(local.x, ly, local.z));
+        batchList.push({ proto: prototype, local: m });
+        continue;
+      }
+      const marker = prototype.createInstance('port_marker');
+      marker.parent = root;
+      marker.position.set(local.x, ly, local.z);
+      marker.rotation.y = ry;
       marker.isPickable = false;
     }
   }
@@ -1042,7 +1197,14 @@ export class WorldRenderer {
     } else {
       meshes = models.splitterOrMerger(def);
     }
-    models.instantiate(meshes, root, metadata);
+    // 1.0.0 段階6: thin instance にまとめて描く（ベルト1本ずつのインスタンスは CPU が重かった）。設定で切れる
+    const batched = this.data.config.rendering?.batchTransport !== false;
+    if (batched) {
+      this.transportBatch ??= new ThinBatch(this.scene, this.shadowGenerator);
+      root.computeWorldMatrix(true);
+      this.transportBatch.add(building.id, meshes, root);
+      root.metadata = { batchedId: building.id };
+    } else models.instantiate(meshes, root, metadata);
 
     // 高い位置にあるものは支柱で支える（見た目だけ）
     const cells = buildingCells(def, building);
@@ -1086,7 +1248,9 @@ export class WorldRenderer {
     if (!(root instanceof BABYLON.TransformNode)) return;
     this.popAnims ??= new Map();
     unfreezeStatic(root);
-    this.popAnims.set(root, { age: 0, baseY: root.position.y });
+    const weight = placeWeight(def);
+    const feel = { light: [0.12, 0.1, 0.34, 0.45], medium: [0.16, 0.16, 0.42, 0.7], heavy: [0.2, 0.2, 0.5, 0.9], huge: [0.24, 0.24, 0.6, 1.1] }[weight];
+    this.popAnims.set(root, { age: 0, baseY: root.position.y, strength: feel[0], fall: feel[1], settle: feel[2], height: feel[3] });
   }
 
   /** 撤去の演出: 縮みながら沈んで消える */
@@ -1097,7 +1261,19 @@ export class WorldRenderer {
     if (this.burstBudget >= 0) this.effects?.placeBurst(center.x, building.y ?? 0, center.z, size.width, size.depth, true);
   }
 
+  /** 設置プレビューの吸着の動き（毎フレーム） */
+  updateGhostSnap(deltaSeconds) {
+    if (!this.ghost?.isVisible || !this.ghostBase || this.ghostSnapAge === undefined || this.ghostSnapAge > 0.2) return;
+    this.ghostSnapAge += deltaSeconds;
+    const t = Math.min(1, this.ghostSnapAge / 0.16);
+    const k = 0.07 * Math.sin(t * Math.PI);
+    const base = this.ghostBase;
+    this.ghost.scaling.set(base.sx * (1 + k), base.sy * (1 - k * 0.6), base.sz * (1 + k));
+    this.ghost.position.y = base.y + (base.sy * (1 - k * 0.6)) / 2;
+  }
+
   updatePopAnims(deltaSeconds) {
+    this.updateGhostSnap(deltaSeconds);
     this.burstBudget = 12;
     if (this.popAnims?.size) {
       for (const [root, anim] of this.popAnims) {
@@ -1106,11 +1282,14 @@ export class WorldRenderer {
           this.popAnims.delete(root);
           continue;
         }
-        const t = Math.min(1, anim.age / 0.36);
-        const fall = Math.min(1, t / 0.45);
-        const drop = (1 - fall) ** 2 * 0.7; // 加速しながら落ちる
-        const after = Math.max(0, (t - 0.45) / 0.55);
-        const squash = after > 0 ? Math.sin(after * Math.PI) * (1 - after) * 0.16 : 0;
+        // 1.0.0 段階7c（E19）: 落ちてきて着地で潰れ、少し伸びて行き過ぎてから収まる（減衰するばね）。重い物ほど深く・ゆっくり
+        const fallTime = anim.fall ?? 0.16;
+        const total = fallTime + (anim.settle ?? 0.42);
+        const t = Math.min(1, anim.age / total);
+        const fall = Math.min(1, anim.age / fallTime);
+        const drop = (1 - fall) ** 2 * (anim.height ?? 0.7); // 加速しながら落ちる
+        const after = Math.max(0, anim.age - fallTime);
+        const squash = after > 0 ? (anim.strength ?? 0.16) * Math.exp(-after * 9) * Math.cos(after * 26) : 0;
         root.position.y = anim.baseY + drop;
         root.scaling.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5);
         if (t >= 1) {
@@ -1119,6 +1298,7 @@ export class WorldRenderer {
           this.popAnims.delete(root);
           freezeStatic(root);
         }
+        if (root.metadata?.batchedId != null) this.transportBatch?.sync(root.metadata.batchedId, root);
       }
     }
     if (this.dying?.length) {
@@ -1128,7 +1308,10 @@ export class WorldRenderer {
         const t = Math.min(1, item.age / 0.18);
         const ease = t * t;
         item.root.scaling.set(1 - ease * 0.35, 1 - ease * 0.9, 1 - ease * 0.35);
+        const batchedId = item.root.metadata?.batchedId;
+        if (batchedId != null) this.transportBatch?.sync(batchedId, item.root);
         if (t >= 1) {
+          if (batchedId != null) this.transportBatch?.remove(batchedId, item.root);
           item.root.dispose(false, false);
           this.dying.splice(index, 1);
         }
@@ -1145,7 +1328,10 @@ export class WorldRenderer {
       unfreezeStatic(entry.model.root);
       this.dying ??= [];
       this.dying.push({ root: entry.model.root, age: 0 });
-    } else entry.model.root.dispose(false, false);
+    } else {
+      entry.model.root.dispose(false, false);
+      this.transportBatch?.remove(buildingId);
+    }
     this.buildingModels.delete(buildingId);
     if (entry.def?.track) (entry.def.gauge === 2 ? this.wideRails : this.rails).markDirty();
     if (entry.def?.roadLane) this.roads.markDirty();
@@ -1302,8 +1488,16 @@ export class WorldRenderer {
     const size = rotatedSize(def.size, rotation);
     const center = footprintCenter(x, z, def.size, rotation);
     const height = def.size.height ?? 1;
-    this.ghost.scaling.set(size.width - 0.04, height, size.depth - 0.04);
+    // 1.0.0 段階7c（E19）: プレビューが次のマスへ吸着した瞬間に、少しふくらんで戻る（動きは updateGhostSnap）
+    const cellKey = `${def.id},${x},${z},${rotation},${y}`;
+    if (cellKey !== this.ghostCellKey) {
+      this.ghostCellKey = cellKey;
+      this.ghostSnapAge = 0;
+    }
+    this.ghostBase = { sx: size.width - 0.04, sy: height, sz: size.depth - 0.04, y };
+    this.ghost.scaling.set(this.ghostBase.sx, height, this.ghostBase.sz);
     this.ghost.position.set(center.x, y + height / 2, center.z);
+    this.updateGhostSnap(0);
     this.ghost.material = isValid ? this.ghostValidMat : this.ghostInvalidMat;
     this.ghost.isVisible = true;
 
@@ -1546,6 +1740,7 @@ export class WorldRenderer {
         parts.push({ source, matrix: mesh.computeWorldMatrix(true).clone() });
       }
     }
+    if (!parts.length && this.transportBatch?.has(building.id)) parts.push(...this.transportBatch.partsOf(building.id));
     // パイプは thin instance でまとめ描きしている。何番目かを設備IDから探して、その行列で重ねる
     if (!parts.length && entry.def?.kind === 'pipe') {
       for (const mesh of this.scene.meshes) {
@@ -1659,6 +1854,8 @@ export class WorldRenderer {
   update(deltaSeconds, getBuildingVisualState, conveyor, buildings = null) {
     this.updateStreaming(this.scene.activeCamera, deltaSeconds);
     this.updatePopAnims(deltaSeconds);
+    this.transportBatch?.flush();
+    this.animateBuildMarker(deltaSeconds);
     if (buildings) {
       const list = [...buildings];
       this.foundations.rebuild(list);
@@ -1667,13 +1864,47 @@ export class WorldRenderer {
       this.roads.rebuild(list);
       this.pipes.rebuild(list);
     }
+    // 1.0.0 段階6: ベルトの品物と設備の動きは、見ている所の近くだけ（遠くは描かない・止める。シミュレーションは変わらない）
+    const camera = this.scene.activeCamera;
+    const center = camera?.target ?? camera?.getTarget?.() ?? null;
+    const rendering = this.data.config.rendering ?? {};
+    const mobile = this.isMobileView ??= Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    const itemRadius = (mobile ? rendering.beltItemRadiusMobile : rendering.beltItemRadius) ?? (mobile ? 70 : Infinity); // PC は減らさない（ユーザー「あくまでスマホ時」）
+    const animRadius = (mobile ? rendering.animateRadiusMobile : rendering.animateRadius) ?? (mobile ? 60 : Infinity);
     if (conveyor) {
       this.transportModels.update(deltaSeconds, conveyor.spacing);
-      this.beltItems.update(conveyor);
+      const r2 = itemRadius * itemRadius;
+      this.beltItems.update(conveyor, center ? (building) => {
+        const dx = building.x + 0.5 - center.x;
+        const dz = building.z + 0.5 - center.z;
+        return dx * dx + dz * dz < r2;
+      } : null);
     }
+    const a2 = animRadius * animRadius;
+    const puffs = this.scene.__puffField;
+    puffs?.begin();
     for (const [buildingId, entry] of this.buildingModels) {
-      entry.model.animate?.(deltaSeconds, getBuildingVisualState(buildingId));
+      if (!entry.model.animate) continue;
+      if (center) {
+        const p = entry.model.root?.position;
+        if (p) {
+          const dx = p.x - center.x;
+          const dz = p.z - center.z;
+          if (dx * dx + dz * dz > a2) continue;
+        }
+      }
+      const state = getBuildingVisualState(buildingId);
+      let dt = deltaSeconds;
+      if (typeof state.running === 'boolean') {
+        // 1.0.0 段階7d: 動き出しはゆっくり回り始め、止まるときは惰性で回ってから止まる（動く部品の速さを時間で寄せる）
+        const want = state.running ? 1 : 0;
+        entry.spin = entry.spin === undefined ? want : entry.spin + (want - entry.spin) * (1 - Math.exp(-deltaSeconds * (want ? 2.2 : 1.6)));
+        state.running = state.running || entry.spin > 0.12;
+        dt = deltaSeconds * (state.running ? Math.max(0.05, entry.spin) : 1);
+      }
+      entry.model.animate(dt, state);
     }
+    puffs?.end();
   }
 
   /** スクリーン座標から地面上の点を求める */

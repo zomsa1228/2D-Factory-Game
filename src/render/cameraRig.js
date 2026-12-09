@@ -118,6 +118,8 @@ export class CameraRig {
    * スナップ回転アニメーション中なら中断して、その場から回す。
    */
   orbit(deltaYaw, deltaPitch = 0) {
+    // 建築モードは手で回さない（1.0.0: 開始時に最寄りの90°へそろえ、回転ボタンで90°ずつ回す）
+    if (this.mode === 'build') return;
     this.rotation = null;
     if (deltaYaw) this.manualYawAt = performance.now(); // 運転中の追従は、手で回した直後は待つ
     this.camera.alpha -= deltaYaw;
@@ -176,6 +178,12 @@ export class CameraRig {
 
   setMode(mode) {
     this.mode = mode;
+    if (mode === 'build') {
+      // 最寄りの90°方向へ自動でそろえる
+      const nearest = Math.round(this.yaw / (Math.PI / 2));
+      this.directionIndex = nearest;
+      this.rotation = { fromAlpha: this.camera.alpha, toAlpha: this.alphaForDirection(nearest), elapsed: 0 };
+    }
     const targetBeta = mode === 'build' ? 0.0001 : this.playBeta();
     this.betaTransition = { from: this.camera.beta, to: targetBeta, elapsed: 0 };
     // 探索中のカメラ距離はプレイヤーが変えた値を覚えておき、建築モードから戻ったときに戻す
@@ -184,11 +192,16 @@ export class CameraRig {
 
   /** ズーム（mining 演出などで一時的に変える場合も使う） */
   setZoom(value) {
-    this.targetZoom = Math.min(this.config.zoomMax, Math.max(this.config.zoomMin, value)); // 演出でも既定より近づけない（2026-12-03）
+    this.targetZoom = Math.min(this.config.zoomMax, Math.max(this.zoomMinNow(), value)); // 演出でも既定より近づけない（2026-12-03）
+  }
+
+  /** 近づける限界。建築モードはかなり寄れる（1.0.0、キャラは隠れている） */
+  zoomMinNow() {
+    return this.mode === 'build' ? (this.config.buildZoomMin ?? 8) : this.config.zoomMin;
   }
 
   zoomBy(delta) {
-    this.targetZoom = Math.min(this.config.zoomMax, Math.max(this.config.zoomMin, this.targetZoom + delta));
+    this.targetZoom = Math.min(this.config.zoomMax, Math.max(this.zoomMinNow(), this.targetZoom + delta));
     if (this.mode !== 'build') this.playZoom = this.targetZoom;
   }
 
@@ -246,7 +259,7 @@ export class CameraRig {
     const aspect = this.engine.getRenderWidth() / Math.max(1, this.engine.getRenderHeight());
     let halfHeight = this.zoom / 2;
     if (aspect < 1) halfHeight = (this.zoom * 0.8) / 2 / aspect;
-    return halfHeight / Math.tan(this.camera.fov / 2);
+    return halfHeight / Math.tan((this.baseFov ?? this.camera.fov) / 2);
   }
 
   /**
@@ -337,6 +350,8 @@ export class CameraRig {
 
     // ズーム
     this.zoom += (this.targetZoom - this.zoom) * (1 - Math.exp(-deltaSeconds * 8));
+    // 構え（1.0.0 銃のサイト）: 倍率ぶん寄せて遠くを大きく見る
+    this.ads = (this.ads ?? 1) + ((this.adsTarget ?? 1) - (this.ads ?? 1)) * (1 - Math.exp(-deltaSeconds * 10));
     this.updateTerrainAvoidance(deltaSeconds);
     const aspect = this.engine.getRenderWidth() / Math.max(1, this.engine.getRenderHeight());
     // 横長画面: 縦方向に zoom ブロック分を映す。縦長画面（スマホ）: 横方向に zoom×0.8 ブロック分を映す
@@ -344,7 +359,10 @@ export class CameraRig {
     if (aspect < 1) halfHeight = (this.zoom * 0.8) / 2 / aspect;
     if (this.perspective) {
       // 見ている点で、縦に halfHeight×2 ブロックが映る距離
-      camera.radius = halfHeight / Math.tan(camera.fov / 2);
+      // 構えは画角を狭めて寄せる（カメラの位置は変えないので、建物の中に入らない）
+      this.baseFov ??= camera.fov;
+      camera.radius = halfHeight / Math.tan(this.baseFov / 2);
+      camera.fov = 2 * Math.atan(Math.tan(this.baseFov / 2) / this.ads);
       this.clampRadiusAboveGround();
     } else {
       camera.orthoTop = halfHeight;

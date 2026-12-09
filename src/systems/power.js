@@ -67,7 +67,7 @@ export function perimeterVertices(def, building) {
 }
 
 /** 電柱の電線をかける高さ（碍子の位置。powerModels の電柱と合わせる） */
-export const POLE_WIRE_HEIGHT = 1.68;
+export const POLE_WIRE_HEIGHT = 1.84;
 
 /** 電力に関わる設備か（発電・消費・蓄電） */
 export function isPowerDef(def) {
@@ -296,7 +296,7 @@ export class PowerSystem {
         if (def.generatorMW) {
           if (this.hasFuel(building, def)) {
             generators.push({ building, def });
-            capacity += def.generatorMW;
+            capacity += this.generatorCapacity(building, def);
           } else {
             building.generating = 0;
           }
@@ -330,8 +330,8 @@ export class PowerSystem {
       // 発電機は負荷の割合に応じて燃料を燃やす
       for (const { building, def } of generators) {
         const share = capacity > 0 ? generatorLoad / capacity : 0;
-        const output = def.generatorMW * share;
-        this.burn(building, def, output * dt);
+        const output = this.generatorCapacity(building, def) * share;
+        if (!def.geothermal) this.burn(building, def, output * dt);
         building.generating = output;
       }
       // 蓄電池は残量に比例して充放電
@@ -365,8 +365,16 @@ export class PowerSystem {
     }
   }
 
+  /** 発電機の最大出力（間欠泉発電所は下の間欠泉の純度で変わる） */
+  generatorCapacity(building, def) {
+    if (!def.geothermal) return def.generatorMW;
+    const node = building.nodeId ? this.factory.resourceNodes?.get(building.nodeId) : null;
+    return def.generatorMW * (def.geothermal[node?.purity ?? building.purity ?? 'normal'] ?? 1);
+  }
+
   /** 燃料が残っているか（燃焼中の燃料、または投入口の燃料） */
   hasFuel(building, def) {
+    if (def.geothermal) return true; // 間欠泉発電所は燃料不要
     // 水も使う発電機（石炭発電機）: 水が無いと発電しない
     if (def.coolant && !((building.fluidIn?.item === def.coolant.item ? building.fluidIn.amount : 0) > 1e-6)) return false;
     if ((building.fuelEnergy ?? 0) > 0) return true;

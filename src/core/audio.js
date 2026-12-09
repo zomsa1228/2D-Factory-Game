@@ -58,6 +58,13 @@ const SOUNDS = {
   placeHeavy: { files: ['place-heavy'], bus: 'sfx', volume: 0.5, pitch: 0.08, minGap: 0.08 },
   machineStart: { files: ['machine-start'], bus: 'sfx', volume: 0.35, pitch: 0.05, minGap: 0.3 },
   launch: { files: ['launch'], bus: 'sfx', volume: 0.6 },
+  // 打ち上げの演出（1.0.0 仕様 5.5。要所の音だけ: 警告・ロック・扉・ロケット）
+  hubLock: { files: ['charge-set'], bus: 'sfx', volume: 0.55 },
+  hubDoor: { files: ['train-door'], bus: 'sfx', volume: 0.5 },
+  hubCount: { files: ['ui-select'], bus: 'ui', volume: 0.5, minGap: 0.5 },
+  hubThruster: { files: ['train-steam'], bus: 'sfx', volume: 0.5 },
+  hubTouchdown: { files: ['place-heavy'], bus: 'sfx', volume: 0.6 },
+  commsBeep: { files: ['ui-select'], bus: 'ui', volume: 0.28, pitch: 0.02, minGap: 0.3 }, // 1.0.0 段階7b: Logi の通信が来た
   // 車両（追加分）
   truckStop: { files: ['truck-stop'], bus: 'sfx', volume: 0.45 },
   carDoor: { files: ['car-door'], bus: 'sfx', volume: 0.5, pitch: 0.05 },
@@ -134,10 +141,13 @@ const SOUNDS = {
   generator: { files: ['loop-generator'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
   fluid: { files: ['loop-fluid'], bus: 'ambient', volume: 0.4, loop: true, loopPad: 0.1 },
   belt: { files: ['loop-belt'], bus: 'ambient', volume: 0.35, loop: true, loopPad: 0.1 },
+  // 1.0.0 段階7c: 山岳の風・沖の波（BGMの代わりに鳴る環境音。systems/bgm.js）
+  wind: { files: ['loop-wind'], bus: 'ambient', volume: 0.55, loop: true, loopPad: 0.1, fade: 1.2 },
+  waves: { files: ['loop-waves'], bus: 'ambient', volume: 0.55, loop: true, loopPad: 0.1, fade: 1.2 },
 };
 
-const DEFAULTS = { master: 0.8, sfx: 0.9, ui: 0.8, ambient: 0.6, voice: 0.85, muted: false };
-const BUS_IDS = ['sfx', 'ui', 'ambient', 'voice'];
+const DEFAULTS = { master: 0.8, music: 0.5, sfx: 0.9, ui: 0.8, ambient: 0.6, voice: 0.85, muted: false };
+const BUS_IDS = ['music', 'sfx', 'ui', 'ambient', 'voice'];
 /** 主人公の声（2026-12-03 ユーザー指示で一旦止めている。true に戻すと鳴り、設定に「声」の音量も出る） */
 export const VOICE_ENABLED = false;
 /** 声どうしの最小の間隔（秒）。前の声が終わる前に次の声を重ねない */
@@ -145,6 +155,7 @@ const VOICE_GAP = 0.9;
 
 export const AUDIO_BUSES = [
   { id: 'master', label: '全体' },
+  { id: 'music', label: 'BGM' },
   { id: 'sfx', label: '効果音' },
   { id: 'ui', label: 'UI' },
   { id: 'ambient', label: '機械・環境音' },

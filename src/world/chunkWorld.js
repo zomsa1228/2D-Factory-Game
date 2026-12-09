@@ -148,10 +148,20 @@ export class ChunkedWorld {
       sea: createFbm(s + 808, 3),
       river: createFbm(s + 909, 3),
       riverWidth: createValueNoise(s + 919),
+      // 1.0.0 の生成（生成3、2026-12-08 仕様2）: 大河・台地・間欠泉・山脈のゆがみ・なだらかな起伏
+      bigRiver: createFbm(s + 1010, 3),
+      plateau: createFbm(s + 1111, 3),
+      geyser: createFbm(s + 1212, 2),
+      warp: createFbm(s + 1313, 2),
+      rolling: createFbm(s + 1414, 3),
     };
     /** 生成の版。1 = 0.6 までの生成（古いセーブはこのまま）、2 = 平らで開けた地形・海辺・大きい川（2026-12-05） */
     this.generator = worldConfig.generator ?? 1;
-    this.seaIndex = biomes.findIndex((biome) => biome.id === 'sea');
+    // 旧 sea は 1.0.0 で浅瀬・沖に分けた。生成2までの海は浅瀬として扱う
+    this.seaIndex = biomes.findIndex((biome) => biome.id === 'sea_shallow' || biome.id === 'sea');
+    this.seaOpenIndex = biomes.findIndex((biome) => biome.id === 'sea_open');
+    this.plateauIndex = biomes.findIndex((biome) => biome.id === 'plateau');
+    this.geyserIndex = biomes.findIndex((biome) => biome.id === 'geyser');
     this.seasideIndex = biomes.findIndex((biome) => biome.id === 'seaside');
     this.plainsIndex = Math.max(0, biomes.findIndex((biome) => biome.id === 'plains'));
     this.mountainsIndex = biomes.findIndex((biome) => biome.id === 'mountains');
@@ -174,6 +184,8 @@ export class ChunkedWorld {
     this.onChunkUnloaded = null;
     this.scratch = { level: 0, biome: 0, lake: 0, height: 0 };
 
+    /** 進行に要る遠くの資源の距離帯（生成3。仕様2.3「スポーンから一定の距離帯に最低1つ、内側には出ない」） */
+    this.resourceBands = this.generator >= 3 ? this.computeBands(worldConfig.resourceBands ?? {}) : {};
     this.fixedNodes = [];
     this.placeFixedNodes();
   }
@@ -185,7 +197,9 @@ export class ChunkedWorld {
    * 呼ぶ順番に関係なく同じ値を返す。
    */
   computeCell(x, z, out = this.scratch) {
+    if (this.generator >= 3) return this.computeCellV3(x, z, out);
     if (this.generator >= 2) return this.computeCellV2(x, z, out);
+    out.deep = 0;
     const n = this.noise;
     const p = this.params;
     const cx = x + 0.5;
@@ -216,6 +230,7 @@ export class ChunkedWorld {
       for (let i = 0; i < this.biomes.length; i += 1) {
         const match = this.biomes[i].match;
         if (this.biomes[i].special) continue; // 海・海辺は 0.7.0 の生成だけ
+        if ((this.biomes[i].minGenerator ?? 0) > this.generator) continue;
         if (match?.relief && match.relief[0] > 0.5) continue; // 山岳は高さで決める
         if (inRange(temperature, match?.temperature) && inRange(moisture, match?.moisture)) {
           biome = i;
@@ -299,6 +314,7 @@ export class ChunkedWorld {
         const b = this.biomes[i];
         const match = b.match;
         if (b.special || (match?.relief && match.relief[0] > 0.5)) continue;
+        if ((b.minGenerator ?? 0) > this.generator) continue;
         if (inRange(temperature, match?.temperature) && inRange(moisture, match?.moisture)) {
           biome = i;
           break;
@@ -307,10 +323,122 @@ export class ChunkedWorld {
     }
     if (biome < 0 || startDistance < this.clearRadius + 4) biome = this.plainsIndex;
 
+    out.deep = 0;
     let lake = 0;
     if (isSea || isRiver) {
       lake = 1;
       level = 0;
+    } else {
+      const lakeThreshold = this.biomes[biome].lakes;
+      if (lakeThreshold && level === 0 && height < 0.7) {
+        const lakeScale = p.lakeScale ?? 1 / 38;
+        if (n.lake(cx * lakeScale, cz * lakeScale) > lakeThreshold - 0.08) lake = 1;
+      }
+    }
+    out.height = height;
+    out.level = level;
+    out.biome = biome;
+    out.lake = lake;
+    return out;
+  }
+
+  /**
+   * 1.0.0 の地形（生成3、2026-12-08 仕様 2.3・2.6）
+   * - 海を浅瀬（泳げる）と沖（深くて泳げずダメージ）に分ける
+   * - 川は細い小川（幅5〜8）。ときどき大河（幅10〜20、深くて泳げない＝進行の仕切り）
+   * - 草原だけが広くならないよう、丘陵・疎林を間に挟む。どこでも小さな起伏があり、同じ高さが広く続かない
+   * - 台地: 高い所にある平らな土地（崖で囲まれる）。間欠泉: 硫黄と間欠泉だけが出る土地
+   * - 山脈: 形をゆがめて筋状に並べ、すそ野（低い山）から尾根へ高くなる
+   */
+  computeCellV3(x, z, out) {
+    const n = this.noise;
+    const p = this.params;
+    const cx = x + 0.5;
+    const cz = z + 0.5;
+    const startDistance = Math.hypot(cx - this.hubCenter.x, cz - this.hubCenter.z);
+    const startFade = smoothstep(this.clearRadius + 2, this.flatRadius + this.clearRadius, startDistance);
+    const nearStart = 1 - smoothstep(this.clearRadius + 30, this.clearRadius + 90, startDistance);
+
+    const biomeScale = p.biomeScale ?? 1 / 650;
+    const jitter = (n.detail(cx / 37, cz / 37) - 0.5) * 0.12;
+    const temperature = stretch(n.temperature(cx * biomeScale, cz * biomeScale) + jitter, 2.0);
+    const moisture = stretch(n.moisture(cx * biomeScale + 40, cz * biomeScale - 70) - jitter, 2.0) * (0.4 + 0.6 * startFade);
+
+    // 海: 浅瀬と沖。スタートの周り（約400マス）は陸にする（小島から始まらないように）
+    const seaScale = p.seaScale ?? 1400;
+    const landBoost = 1 - smoothstep(this.clearRadius + 120, this.clearRadius + 420, startDistance);
+    const seaValue = n.sea(cx / seaScale, cz / seaScale) + nearStart * 0.3 + landBoost * 0.18;
+    const seaLevel = p.seaLevel ?? 0.4;
+    const shore = p.shoreWidth ?? 0.035;
+    const isSea = seaValue < seaLevel;
+    const isOpenSea = seaValue < seaLevel - (p.shallowWidth ?? 0.04);
+    const isShore = !isSea && seaValue < seaLevel + shore;
+    const coast = smoothstep(seaLevel + shore, seaLevel + shore * 3, seaValue);
+
+    // 等高線（値 0.5）からの距離（マス）
+    const contour = (noise, scale) => {
+      const v = (px, pz) => noise(px / scale, pz / scale);
+      const gx = (v(cx + 1, cz) - v(cx - 1, cz)) / 2;
+      const gz = (v(cx, cz + 1) - v(cx, cz - 1)) / 2;
+      return Math.abs(v(cx, cz) - 0.5) / Math.max(1e-5, Math.hypot(gx, gz));
+    };
+    // 小川（幅5〜8）
+    const creekDistance = contour(n.river, p.riverScale ?? 520);
+    const creekHalf = (5 + 3 * n.riverWidth(cx / 300, cz / 300)) / 2;
+    const isCreek = nearStart < 0.5 && creekDistance < creekHalf;
+    // 大河（幅10〜20、深い）
+    const bigDistance = contour(n.bigRiver, p.bigRiverScale ?? 1700);
+    const bigHalf = (10 + 10 * n.riverWidth(cx / 500 + 31, cz / 500 - 17)) / 2;
+    const isBigRiver = nearStart < 0.2 && bigDistance < bigHalf;
+    const bank = Math.min(smoothstep(creekHalf, creekHalf + 8, creekDistance), smoothstep(bigHalf, bigHalf + 14, bigDistance));
+
+    // 気温・湿度で決まるバイオーム（仮。山・台地・間欠泉・海が上書きする）
+    let climate = -1;
+    for (let i = 0; i < this.biomes.length; i += 1) {
+      const b = this.biomes[i];
+      const match = b.match;
+      if (b.special || (match?.relief && match.relief[0] > 0.5)) continue;
+      if (inRange(temperature, match?.temperature) && inRange(moisture, match?.moisture)) {
+        climate = i;
+        break;
+      }
+    }
+    if (climate < 0) climate = this.plainsIndex;
+
+    // 高さ: 小さな起伏（どこでも）＋台地＋山脈
+    const rollingAmp = this.biomes[climate].rolling ?? 1;
+    const rolling = Math.max(0, n.rolling(cx / (p.rollingScale ?? 90), cz / (p.rollingScale ?? 90)) - 0.4) * 3.6 * rollingAmp;
+    const plateauMask = n.plateau(cx / (p.plateauScale ?? 700), cz / (p.plateauScale ?? 700));
+    const plateauT = smoothstep(0.68, 0.69, plateauMask) * (1 - nearStart);
+    const plateau = plateauT * (p.plateauLevel ?? 5);
+    const warpX = (n.warp(cx / 420, cz / 420) - 0.5) * 260;
+    const warpZ = (n.warp(cx / 420 + 50, cz / 420 - 50) - 0.5) * 260;
+    const rangeScale = p.mountainRangeScale ?? 1100;
+    const mountainMask = smoothstep(0.55, 0.74, n.mountainMask((cx + warpX) / rangeScale, (cz + warpZ) / rangeScale));
+    const ridge = n.ridge((cx + warpX * 0.5) / (p.ridgeScale ?? 300), (cz + warpZ * 0.5) / (p.ridgeScale ?? 300));
+    const mountains = mountainMask * (0.2 + 0.8 * Math.pow(ridge, 1.4)) * (p.mountainHeight ?? 30);
+    // 間欠泉の土地（暖かい所の、まとまった範囲）
+    const geyserT = n.geyser(cx / (p.geyserScale ?? 520), cz / (p.geyserScale ?? 520));
+    const isGeyser = geyserT > (p.geyserThreshold ?? 0.69) && temperature > 0.42 && mountains < 2 && plateauT < 0.5 && nearStart < 0.2;
+
+    const raised = Math.max(plateau, mountains);
+    const height = (rolling * (isGeyser ? 0.4 : 1) + raised) * startFade * bank * coast;
+    let level = Math.max(0, Math.min(this.maxLevel, Math.floor(height)));
+
+    let biome = climate;
+    if (isSea && this.seaIndex >= 0) biome = isOpenSea && this.seaOpenIndex >= 0 ? this.seaOpenIndex : this.seaIndex;
+    else if (isShore && this.seasideIndex >= 0) biome = this.seasideIndex;
+    else if (mountains > 3.5 && this.mountainsIndex >= 0) biome = this.mountainsIndex;
+    else if (plateauT > 0.5 && this.plateauIndex >= 0) biome = this.plateauIndex;
+    else if (isGeyser && this.geyserIndex >= 0) biome = this.geyserIndex;
+    if (startDistance < this.clearRadius + 4) biome = this.plainsIndex;
+
+    out.deep = 0;
+    let lake = 0;
+    if (isSea || isCreek || isBigRiver) {
+      lake = 1;
+      level = 0;
+      if ((isSea && isOpenSea) || (isBigRiver && bigDistance < bigHalf - 1.5)) out.deep = 1;
     } else {
       const lakeThreshold = this.biomes[biome].lakes;
       if (lakeThreshold && level === 0 && height < 0.7) {
@@ -335,7 +463,8 @@ export class ChunkedWorld {
    */
   slopeRule(x, z, L, lake, n) {
     if (lake || L >= this.maxLevel || this.isBorder(x, z)) return -1;
-    const threshold = this.params.slopeThreshold ?? 0.44;
+    // 生成3は斜面を増やして段々を和らげる（仕様2.6「段々状になりやすい」）
+    const threshold = this.generator >= 3 ? (this.params.slopeThresholdV3 ?? 0.3) : (this.params.slopeThreshold ?? 0.44);
     if (threshold >= 1) return -1;
     const scale = this.params.slopeScale ?? 160;
     if (this.noise.slope((x + 0.5) / scale, (z + 0.5) / scale) < threshold) return -1;
@@ -520,6 +649,7 @@ export class ChunkedWorld {
     const levels = new Uint8Array(count);
     const biome = new Uint8Array(count);
     const lake = new Uint8Array(count);
+    const deep = new Uint8Array(count);
     const slope = new Int8Array(count).fill(-1);
     const out = { level: 0, biome: 0, lake: 0, height: 0 };
     for (let lz = 0; lz < CHUNK; lz += 1) {
@@ -532,6 +662,7 @@ export class ChunkedWorld {
         levels[index] = out.level;
         biome[index] = out.biome;
         lake[index] = out.lake;
+        deep[index] = out.deep ? 1 : 0;
       }
     }
     // 斜面: 隣のチャンクの段は生成の式から直接求める（隣のチャンクを丸ごと作らない）
@@ -569,7 +700,7 @@ export class ChunkedWorld {
         for (let dz = 0; dz < 2; dz += 1) statics.set((node.z + dz - z0) * CHUNK + (node.x + dx - x0), { type: CellType.NODE, refId: node.id });
       }
     }
-    const chunk = { cx, cz, x0, z0, levels, biome, lake, slope, statics, nodes, decorations: [], trees: [], lastUse: 0 };
+    const chunk = { cx, cz, x0, z0, levels, biome, lake, deep, slope, statics, nodes, decorations: [], trees: [], lastUse: 0 };
     this.generateDecorations(chunk);
     return chunk;
   }
@@ -651,6 +782,23 @@ export class ChunkedWorld {
     return true;
   }
 
+  /** 距離帯をワールドの大きさに合わせる（小さいワールドでは外周の内側に縮める） */
+  computeBands(bands) {
+    const limit = this.endless ? Infinity : Math.min(this.sizeX, this.sizeZ) / 2 - 12;
+    const result = {};
+    for (const [resource, band] of Object.entries(bands)) {
+      if (!Array.isArray(band) || band.length < 2) continue;
+      let [min, max] = band;
+      if (max > limit) {
+        const k = Math.max(0.2, limit / max) * 0.95;
+        min *= k;
+        max *= k;
+      }
+      result[resource] = { min: Math.max(this.clearRadius + 14, min), max: Math.max(this.clearRadius + 24, max) };
+    }
+    return result;
+  }
+
   /** スタート地点の近くに必ず置く鉱床（鉄・銅・石灰岩・石炭）と、水源・原油源 */
   placeFixedNodes() {
     const random = createSeededRandom(this.seed);
@@ -670,14 +818,27 @@ export class ChunkedWorld {
         if (place(resource, order === 0 ? 'normal' : pickPurity(random()), x, z)) break;
       }
     });
-    // 液体の源は少し離れた所（歩いて行ける距離）に1つずつ
-    for (const resource of this.config.guaranteedNodes ?? []) {
+    // 液体の源は少し離れた所（歩いて行ける距離）に1つずつ（距離帯のある資源＝原油などは距離帯の方で置く）
+    for (const resource of (this.config.guaranteedNodes ?? []).filter((item) => !this.resourceBands[item])) {
       for (let tries = 0; tries < 400; tries += 1) {
         const angle = random() * Math.PI * 2;
         const distance = this.clearRadius + 12 + random() * 40;
         const x = Math.floor(this.hubCenter.x + Math.cos(angle) * distance);
         const z = Math.floor(this.hubCenter.z + Math.sin(angle) * distance);
         if (place(resource, pickPurity(random()), x, z)) break;
+      }
+    }
+    // 距離帯の保証: それぞれ2か所（方向をずらす）
+    for (const [resource, band] of Object.entries(this.resourceBands)) {
+      let placed = 0;
+      const baseAngle = random() * Math.PI * 2;
+      for (let tries = 0; tries < 600 && placed < 2; tries += 1) {
+        const angle = baseAngle + placed * Math.PI + (random() - 0.5) * 1.6;
+        const distance = band.min + random() * (band.max - band.min);
+        const x = Math.floor(this.hubCenter.x + Math.cos(angle) * distance);
+        const z = Math.floor(this.hubCenter.z + Math.sin(angle) * distance);
+        if (this.computeCell(x, z).deep) continue;
+        if (place(resource, placed === 0 ? 'normal' : pickPurity(random()), x, z)) placed += 1;
       }
     }
   }
@@ -711,6 +872,9 @@ export class ChunkedWorld {
         this.computeCell(x, z, out);
         const resource = pickWeighted(hash2(seed + 3, ox, oz), this.biomes[out.biome].resources);
         if (!resource) continue;
+        // 距離帯の内側には出さない（遠いから鉄道が要る、が成り立つように）
+        const band = this.resourceBands[resource];
+        if (band && Math.hypot(x - this.hubCenter.x, z - this.hubCenter.z) < band.min) continue;
         nodes.push({ id: `node_${x}_${z}`, resource, purity: pickPurity(hash2(seed + 4, ox, oz)), x, z, y: out.level });
       }
     }
@@ -747,6 +911,13 @@ export class ChunkedWorld {
     if (!this.inside(x, z)) return false;
     const chunk = this.chunkAtCell(x, z);
     return chunk.lake[(z & CHUNK_MASK) * CHUNK + (x & CHUNK_MASK)] === 1;
+  }
+
+  /** 深くて泳げない水（沖・大河。仕様2.3）か */
+  isDeep(x, z) {
+    if (!this.inside(x, z)) return false;
+    const chunk = this.chunkAtCell(x, z);
+    return chunk.deep[(z & CHUNK_MASK) * CHUNK + (x & CHUNK_MASK)] === 1;
   }
 
   biomeIndexAt(x, z) {

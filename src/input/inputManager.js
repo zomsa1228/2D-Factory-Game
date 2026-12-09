@@ -78,7 +78,7 @@ export class InputManager {
       const actions = this.keyToAction.get(event.code);
       if (actions || event.code === 'Tab' || event.code === 'Space') event.preventDefault();
       if (!event.repeat && actions) for (const action of actions) this.pressedActions.add(action);
-      if (!event.repeat && /^Digit[1-9]$/.test(event.code)) this.digitPressed = Number(event.code.slice(5));
+      if (!event.repeat && /^Digit[0-9]$/.test(event.code)) this.digitPressed = Number(event.code.slice(5)); // 0 = しまう（素手）
       this.heldKeys.add(event.code);
     });
     window.addEventListener('keyup', (event) => {

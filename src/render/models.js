@@ -82,6 +82,7 @@ function glowBox(scene, material, width, height, depth, x, y, z, parent) {
   mesh.material = material;
   mesh.position.set(x, y + height / 2, z);
   mesh.parent = parent;
+  mesh.metadata = { ...(mesh.metadata ?? {}), noShadow: true }; // 光る面は薄いので影に入れない（影の描き込みを減らす）
   return mesh;
 }
 
@@ -238,20 +239,12 @@ export function buildSmelterModel(scene) {
   glowBox(scene, fire, 0.55, 0.42, 0.05, 0, 0.22, -0.81, root);
   glowBox(scene, glowMaterial(scene, PALETTE.glowTeal), 0.24, 0.12, 0.02, 0.72, 0.52, -0.715, root);
 
-  // 煙（小さな多面体を上昇させる、ローポリの煙）
-  const smokeMaterial = new StandardMaterial('smoke_mat', scene);
-  smokeMaterial.diffuseColor = Color3.FromHexString('#d6d3cc');
-  smokeMaterial.specularColor = Color3.Black();
-  smokeMaterial.emissiveColor = new Color3(0.35, 0.35, 0.35);
+  // 煙（小さな多面体を上昇させる、ローポリの煙）。1.0.0 段階6: 精錬炉ごとのメッシュをやめ、
+  // 全部の精錬炉の煙を1つの thin instance（puffField）にまとめて描く（スマホは1台3個、PCは5個）
+  const field = puffField(scene);
+  const puffCount = field.mobile ? 3 : 5;
   const puffs = [];
-  for (let i = 0; i < 5; i += 1) {
-    const puff = MeshBuilder.CreateIcoSphere('smoke', { radius: 0.18, subdivisions: 1, flat: true }, scene);
-    puff.material = smokeMaterial;
-    puff.parent = root;
-    puff.isPickable = false;
-    puff.metadata = { noShadow: true };
-    puffs.push({ mesh: puff, age: i / 5 });
-  }
+  for (let i = 0; i < puffCount; i += 1) puffs.push({ age: i / puffCount });
 
   let flicker = 0;
   return {
@@ -262,16 +255,13 @@ export function buildSmelterModel(scene) {
       const current = fire.emissiveColor.r + (target - fire.emissiveColor.r) * Math.min(1, deltaSeconds * 5);
       fire.emissiveColor.set(current, current * 0.42, current * 0.1);
 
+      const world = state.running ? root.getWorldMatrix() : null;
       for (const puff of puffs) {
         puff.age += deltaSeconds * 0.45;
         if (puff.age >= 1) puff.age -= 1;
-        const visible = state.running;
-        puff.mesh.isVisible = visible;
-        if (!visible) continue;
+        if (!world) continue;
         const t = puff.age;
-        puff.mesh.position.set(0.6 + Math.sin(t * 6 + flicker * 0.05) * 0.1, 2.65 + t * 1.6, 0.55 + t * 0.3);
-        puff.mesh.scaling.setAll(0.6 + t * 1.4 * (1 - t * 0.6));
-        puff.mesh.rotation.y = t * 3;
+        field.push(world, 0.6 + Math.sin(t * 6 + flicker * 0.05) * 0.1, 2.65 + t * 1.6, 0.55 + t * 0.3, 0.6 + t * 1.4 * (1 - t * 0.6), t * 3);
       }
     },
   };
@@ -368,6 +358,16 @@ export function buildShuttleModel(scene) {
 export function buildHubModel(scene) {
   const root = new TransformNode('hub_root', scene);
   const kit = new ModelKit(scene, 'hub');
+  // 1.0.0 段階7b（仕様5.2「Hub はチュートリアルで徐々にデカくなる」）: 区画ごとに節を分け、育ち具合（growth 0〜3）で出す。
+  // 0=最初（基礎・本棟の1階・発射台・納品端末）、1=発電所（0-1 の後）、2=本棟の増築と窓（0-4 の後）、3=通信アンテナとレーダー（チュートリアル終了）。
+  // 節は metadata.animated にして、まとめ描き・位置の固定から外す（出し入れ・出てくる動きのため）
+  const section = (name, x, y, z) => {
+    const node = new TransformNode(`hub_sec_${name}`, scene);
+    node.parent = root;
+    node.position.set(x, y, z);
+    node.metadata = { animated: true, hubSection: name };
+    return node;
+  };
 
   // 基礎スラブ（2段）と縁の警告帯
   kit.box(PALETTE.concreteDark, 4.96, 0.2, 4.96, 0, 0, 0);
@@ -379,20 +379,10 @@ export function buildHubModel(scene) {
   // 正面の階段
   kit.box(PALETTE.concrete, 1.2, 0.11, 0.25, 0.4, 0, -2.6);
 
-  // 本棟（後方）: 2段の外装ブロック
+  // 本棟（後方）の1階
   kit.box(PALETTE.frame, 3.9, 0.25, 1.7, 0.1, 0.32, 1.35);
   kit.chamferBox(PALETTE.panel, 3.7, 1.3, 1.5, 0.3, 0.1, 0.57, 1.4);
-  kit.box(PALETTE.frame, 3.72, 0.35, 0.05, 0.1, 1.2, 0.64); // 窓帯の枠
-  kit.chamferBox(PALETTE.panel, 2.2, 0.8, 1.2, 0.25, -0.45, 1.87, 1.5);
-  kit.chamferBox(PALETTE.orange, 2.26, 0.12, 1.26, 0.26, -0.45, 2.67, 1.5);
   kit.vent(PALETTE.frameLight, 1.0, 0.5, 1.2, 0.7, 0.63, 4);
-  // 屋上設備
-  kit.box(PALETTE.steel, 0.5, 0.3, 0.5, 1.2, 1.87, 1.6);
-  kit.box(PALETTE.steel, 0.5, 0.3, 0.5, 1.2, 1.87, 1.0);
-  kit.cylinder(PALETTE.frame, 1.3, 0.08, 0.06, -1.3, 2.67, 1.8, { tessellation: 4 }); // アンテナ柱
-  kit.box(PALETTE.frame, 0.5, 0.04, 0.04, -1.3, 3.5, 1.8);
-  // レーダー台
-  kit.cylinder(PALETTE.frameLight, 0.25, 0.3, 0.3, 0.3, 2.67, 1.6, { tessellation: 6 });
 
   // 発射台（左前）: 円形パッドと鉄塔
   kit.cylinder(PALETTE.rubber, 0.12, 1.7, 1.7, -1.3, 0.32, -0.75, { tessellation: 8 });
@@ -407,8 +397,11 @@ export function buildHubModel(scene) {
   kit.box(PALETTE.frame, 0.1, 2.4, 0.1, -1.95, 0.32, -0.55);
   kit.box(PALETTE.orange, 0.45, 0.1, 0.55, -2.1, 2.72, -0.75);
 
-  // 発電所（右前）: バイオマス発電機と同じもの（モデルは下で組み込む）と、本棟への送電管
-  kit.pipe(PALETTE.copperPipe, 0.6, 0.1, 1.65, 0.75, -0.05, 'z');
+  // 発電所の置き場（右前）: 区画が来るまでは黄色い枠の空き地
+  kit.box(PALETTE.yellow, 1.2, 0.015, 0.06, 1.65, 0.32, -1.32);
+  kit.box(PALETTE.yellow, 1.2, 0.015, 0.06, 1.65, 0.32, -0.18);
+  kit.box(PALETTE.yellow, 0.06, 0.015, 1.2, 1.08, 0.32, -0.75);
+  kit.box(PALETTE.yellow, 0.06, 0.015, 1.2, 2.22, 0.32, -0.75);
 
   // 納品端末（正面中央）
   kit.box(PALETTE.frame, 0.95, 0.16, 0.6, 0.4, 0.32, -1.9);
@@ -419,58 +412,296 @@ export function buildHubModel(scene) {
   kit.build(root);
 
   const teal = glowMaterial(scene, PALETTE.glowTeal);
-  glowBox(scene, teal, 3.4, 0.22, 0.03, 0.1, 1.26, 0.62, root); // 本棟の窓帯
   glowBox(scene, teal, 0.6, 0.3, 0.03, 0.4, 1.0, -2.09, root); // 端末の画面
-  // 基礎の縁と本棟を走る細い光の線
-  accentLine(scene, root, 4.4, 0, 0.36, -2.2, 'x');
-  accentLine(scene, root, 3.2, 0.1, 1.82, 0.64, 'x');
-  accentLine(scene, root, 1.0, -2.2, 0.85, 1.4, 'y');
-  const beacon = dynamicGlow(scene, 'hub_beacon', PALETTE.lampRed);
-  glowBox(scene, beacon, 0.12, 0.12, 0.12, -1.3, 3.97, 1.8, root);
+  accentLine(scene, root, 4.4, 0, 0.36, -2.2, 'x'); // 基礎の縁の光の線
 
+  // ---- 区画2: 本棟の増築（2階・窓帯・屋上設備）。基準点は本棟の屋上 ----
+  const upper = section('upper', 0.1, 1.87, 1.4);
+  const upperKit = new ModelKit(scene, 'hub_upper');
+  upperKit.box(PALETTE.frame, 3.72, 0.35, 0.05, 0, 1.2 - 1.87, 0.64 - 1.4); // 窓帯の枠
+  upperKit.chamferBox(PALETTE.panel, 2.2, 0.8, 1.2, 0.25, -0.55, 0, 0.1);
+  upperKit.chamferBox(PALETTE.orange, 2.26, 0.12, 1.26, 0.26, -0.55, 0.8, 0.1);
+  upperKit.box(PALETTE.steel, 0.5, 0.3, 0.5, 1.1, 0, 0.2);
+  upperKit.box(PALETTE.steel, 0.5, 0.3, 0.5, 1.1, 0, -0.4);
+  upperKit.build(upper);
+  glowBox(scene, teal, 3.4, 0.22, 0.03, 0, 1.26 - 1.87, 0.62 - 1.4, upper); // 本棟の窓帯
+  accentLine(scene, upper, 3.2, 0, 1.82 - 1.87, 0.64 - 1.4, 'x');
+
+  // ---- 区画3: 通信アンテナとレーダー（チュートリアル終了で届く） ----
+  const antenna = section('antenna', -0.5, 2.67, 1.7);
+  const antennaKit = new ModelKit(scene, 'hub_antenna');
+  antennaKit.cylinder(PALETTE.frame, 1.3, 0.08, 0.06, -0.8, 0, 0.1, { tessellation: 4 }); // アンテナ柱
+  antennaKit.box(PALETTE.frame, 0.5, 0.04, 0.04, -0.8, 0.83, 0.1);
+  antennaKit.cylinder(PALETTE.frameLight, 0.25, 0.3, 0.3, 0.8, 0, -0.1, { tessellation: 6 }); // レーダー台
+  antennaKit.build(antenna);
+  accentLine(scene, antenna, 1.0, -1.7, 0.85 - 2.67, 1.4 - 1.7, 'y');
+  const beacon = dynamicGlow(scene, 'hub_beacon', PALETTE.lampRed);
+  glowBox(scene, beacon, 0.12, 0.12, 0.12, -0.8, 1.3, 0.1, antenna);
   // 回るレーダー皿
   const radar = new TransformNode('hub_radar', scene);
-  radar.parent = root;
-  radar.position.set(0.3, 2.92, 1.6);
+  radar.parent = antenna;
+  radar.position.set(0.8, 0.25, -0.1);
   const radarKit = new ModelKit(scene, 'hub_radar_mesh');
   radarKit.box(PALETTE.panel, 0.9, 0.35, 0.08, 0, 0.05, 0, { rx: -0.35 });
   radarKit.box(PALETTE.frame, 0.08, 0.3, 0.08, 0, 0, 0.1);
   radarKit.build(radar);
 
-  // 内蔵発電所 = バイオマス発電機（同じ見た目・同じ火の演出）
+  // ---- 区画1: 内蔵発電所 = バイオマス発電機（同じ見た目・同じ火の演出）と本棟への送電管 ----
+  const power = section('power', 1.65, 0.32, -0.75);
+  const pipeKit = new ModelKit(scene, 'hub_power_pipe');
+  pipeKit.pipe(PALETTE.copperPipe, 0.6, 0.1, 0, 0.75 - 0.32, -0.05 + 0.75, 'z');
+  pipeKit.build(power);
   const burner = buildBiomassBurnerModel(scene);
-  burner.root.parent = root;
-  burner.root.position.set(1.65, 0.32, -0.75);
+  burner.root.parent = power;
   burner.root.scaling.setAll(0.7);
+
+  const sections = { power, upper, antenna };
+  const sectionNeed = { power: 1, upper: 2, antenna: 3 };
+  let shownGrowth = null; // 今見せている育ち具合（null=まだ決めていない）
+  const pops = new Map(); // 区画 → 出てくる動きの経過秒
 
   const shuttle = buildShuttleModel(scene);
   shuttle.root.parent = root;
   const pad = { x: -1.3, y: 0.62, z: -0.75 };
   shuttle.root.position.set(pad.x, pad.y, pad.z);
 
+  // ロケットの横の倉庫（納品物の入るコンテナ）と、ロケットへ運ぶ短いベルト（1.0.0 仕様 5.4・5.5）
+  const depot = new TransformNode('hub_depot', scene);
+  depot.parent = root;
+  depot.position.set(-1.3, 0.32, -2.05);
+  const depotKit = new ModelKit(scene, 'hub_depot_mesh');
+  depotKit.box(PALETTE.frame, 0.9, 0.08, 0.7, 0, 0, 0);
+  depotKit.box(PALETTE.rubber, 0.16, 0.05, 1.0, 0, 0.08, 0.55); // ベルト
+  depotKit.build(depot);
+  const crate = new TransformNode('hub_crate', scene);
+  crate.parent = depot;
+  const crateKit = new ModelKit(scene, 'hub_crate_mesh');
+  crateKit.chamferBox(PALETTE.orange, 0.5, 0.36, 0.42, 0.04, 0, 0.08, 0);
+  crateKit.hazardStripe(0.5, 0.05, 0.43, 0, 0.3, 0, 'x', 3);
+  crateKit.build(crate);
+  const lid = new TransformNode('hub_crate_lid', scene);
+  lid.parent = crate;
+  lid.position.set(0, 0.44, 0.21);
+  const lidKit = new ModelKit(scene, 'hub_crate_lid_mesh');
+  lidKit.box(PALETTE.frame, 0.52, 0.04, 0.44, 0, 0, -0.22);
+  lidKit.build(lid);
+  const readyLamp = dynamicGlow(scene, 'hub_ready_lamp', PALETTE.glowTeal);
+  glowBox(scene, readyLamp, 0.5, 0.04, 0.04, 0, 0.62, -0.32, depot);
+  // 打ち上げの煙（簡単な板の玉。演出中だけ見える）
+  const smoke = [];
+  const smokeMat = new StandardMaterial('hub_smoke', scene);
+  smokeMat.diffuseColor = new Color3(0.82, 0.8, 0.76);
+  smokeMat.emissiveColor = new Color3(0.35, 0.34, 0.32);
+  smokeMat.specularColor = Color3.Black();
+  smokeMat.alpha = 0.55;
+  for (let i = 0; i < 14; i += 1) {
+    const puff = MeshBuilder.CreateIcoSphere('hub_smoke_puff', { radius: 0.35, subdivisions: 1, flat: true }, scene);
+    puff.material = smokeMat;
+    puff.parent = root;
+    puff.isVisible = false;
+    puff.isPickable = false;
+    puff.metadata = { noShadow: true };
+    smoke.push({ mesh: puff, life: 0, vx: 0, vz: 0 });
+  }
+  let smokeIndex = 0;
+  const emitSmokeAt = (x, y, z, strength) => {
+    const entry = smoke[smokeIndex % smoke.length];
+    smokeIndex += 1;
+    const angle = Math.random() * Math.PI * 2;
+    entry.life = 1;
+    entry.vx = Math.cos(angle) * (0.8 + Math.random()) * strength;
+    entry.vz = Math.sin(angle) * (0.8 + Math.random()) * strength;
+    entry.mesh.position.set(x, y + 0.1, z);
+    entry.mesh.scaling.setAll(0.4);
+    entry.mesh.isVisible = true;
+  };
+  const emitSmoke = (strength) => {
+    const entry = smoke[smokeIndex % smoke.length];
+    smokeIndex += 1;
+    const angle = Math.random() * Math.PI * 2;
+    entry.life = 1;
+    entry.vx = Math.cos(angle) * (0.8 + Math.random()) * strength;
+    entry.vz = Math.sin(angle) * (0.8 + Math.random()) * strength;
+    entry.mesh.position.set(pad.x, pad.y + 0.1, pad.z);
+    entry.mesh.scaling.setAll(0.4);
+    entry.mesh.isVisible = true;
+  };
+
   let time = 0;
+  let smokeTimer = 0;
+  const landing = { flying: false, age: 9 };
   return {
     root,
     shuttle,
-    /** シャトル演出。progress: 0=発射台、0.5=宇宙、1=帰還。null=待機 */
+    /**
+     * シャトル演出。launchStage: 打ち上げの段（alarm〜liftoff）。shuttleProgress: 0〜1 の往復（null=発射台）。
+     * 往路は轟音でゆっくり上昇しつつ加速、復路は最後の数秒でスラスターを噴かしながら静かに降りて着陸する。
+     */
     animate(deltaSeconds, state) {
       time += deltaSeconds;
       radar.rotation.y += deltaSeconds * 0.8;
-      beacon.emissiveColor.set(Math.sin(time * 3) > 0 ? 1 : 0.25, 0.2, 0.15);
+      const stage = state.launchStage;
+      const alarming = stage && ['alarm', 'close', 'convey', 'lock', 'liftoff'].includes(stage.id);
+      beacon.emissiveColor.set(Math.sin(time * (alarming ? 14 : 3)) > 0 ? 1 : 0.25, 0.2, 0.15);
       burner.animate(deltaSeconds, { generating: state.generating ?? 0 });
+      readyLamp.emissiveColor.set(state.ready ? 0.3 : 0.1, state.ready ? 1 : 0.35, state.ready ? 0.7 : 0.3);
 
+      // 育ち具合（仕様5.2）: 増えた区画は、煙を出しながら少し弾んで出てくる。最初の1回（読み込み）はそのまま出す
+      const growth = state.growth ?? 3;
+      if (growth !== shownGrowth) {
+        for (const [name, node] of Object.entries(sections)) {
+          const show = growth >= sectionNeed[name];
+          const wasShown = shownGrowth !== null && shownGrowth >= sectionNeed[name];
+          node.setEnabled(show);
+          if (show && !wasShown && shownGrowth !== null) {
+            pops.set(name, 0);
+            for (let i = 0; i < 6; i += 1) emitSmokeAt(node.position.x, node.position.y, node.position.z, 0.9);
+          }
+          if (!show) pops.delete(name);
+        }
+        shownGrowth = growth;
+      }
+      for (const [name, elapsed] of pops) {
+        const t = elapsed + deltaSeconds;
+        const node = sections[name];
+        if (t >= 0.7) {
+          node.scaling.setAll(1);
+          pops.delete(name);
+          continue;
+        }
+        pops.set(name, t);
+        // 0→1.12→1 に弾む（縦は少し遅れて伸びる）
+        const k = t / 0.7;
+        const spring = 1 + Math.sin(k * Math.PI * 1.5) * (1 - k) * 0.35;
+        const grow = Math.min(1, k * 2.2);
+        node.scaling.set(grow * spring, Math.min(1, k * 1.8) * spring, grow * spring);
+      }
+
+      // 倉庫のコンテナ: 待機中は開いている。閉じる→ベルトでロケットへ→消える。シャトルが戻るまで空
+      let lidAngle = -1.1;
+      let crateZ = 0;
+      let crateScale = state.filled || state.ready ? 1 : 0.85;
+      let crateVisible = true;
+      if (stage) {
+        const order = ['alarm', 'close', 'convey', 'lock', 'door', 'countdown', 'liftoff'];
+        const at = order.indexOf(stage.id);
+        if (at >= 1) lidAngle = stage.id === 'close' ? -1.1 * (1 - easeOut(stage.t)) : 0;
+        if (stage.id === 'convey') {
+          crateZ = easeInOut(stage.t) * 1.15;
+          crateScale = 1 - stage.t * 0.6;
+          if (stage.t > 0.6) shuttle.root.position.x = pad.x + Math.sin(stage.t * 60) * 0.004; // ガシャン
+        }
+        if (at >= 3) crateVisible = false;
+      } else if (state.shuttleProgress !== null && state.shuttleProgress !== undefined) {
+        crateVisible = state.filled;
+        crateScale = 0.85;
+      }
+      lid.rotation.x = lidAngle;
+      crate.position.z = crateZ;
+      crate.scaling.setAll(crateScale);
+      crate.setEnabled(crateVisible);
+
+      // 煙
+      for (const entry of smoke) {
+        if (entry.life <= 0) continue;
+        entry.life -= deltaSeconds * 0.45;
+        entry.mesh.position.x += entry.vx * deltaSeconds;
+        entry.mesh.position.z += entry.vz * deltaSeconds;
+        entry.mesh.position.y += deltaSeconds * 0.4;
+        entry.mesh.scaling.setAll(0.4 + (1 - entry.life) * 2.2);
+        if (entry.life <= 0) entry.mesh.isVisible = false;
+      }
+
+      shuttle.root.position.x = stage?.id === 'convey' ? shuttle.root.position.x : pad.x;
+      shuttle.root.position.z = pad.z;
+      // 1.0.0 段階7d: 打ち上げ・着陸のモーション（溜め → 伸びて飛び出す → 回りながら傾いて上昇 / 揺れながら降りる → 着地で潰れて弾む）
+      const body = shuttle.root;
+      body.rotation.set(0, 0, 0);
+      body.scaling.setAll(1);
+      if (stage) {
+        landing.flying = false;
+        let height = 0;
+        if (stage.id === 'countdown') {
+          // 秒読みの間に震えが強くなり、最後は少し沈み込む（溜め）
+          body.position.x = pad.x + Math.sin(time * 70) * 0.012 * stage.t;
+          const crouch = stage.t > 0.75 ? easeOut((stage.t - 0.75) / 0.25) * 0.07 : 0;
+          body.scaling.set(1 + crouch * 0.5, 1 - crouch, 1 + crouch * 0.5);
+        }
+        if (stage.id === 'liftoff') {
+          const t = stage.t * 3; // 秒
+          const go = Math.max(0, t - 0.08);
+          height = 0.5 * 2.4 * go * go; // ゆっくり上昇しつつ加速
+          // 飛び出した瞬間に縦へ伸び、すぐ戻る
+          const stretch = Math.exp(-go * 5) * Math.min(1, go * 20) * 0.16;
+          body.scaling.set(1 - stretch * 0.4, 1 + stretch, 1 - stretch * 0.4);
+          // 上がるにつれてゆっくり回り、1秒過ぎから少し傾いて横へ流れる（重力ターン）
+          body.rotation.y = go * go * 0.6;
+          const turn = Math.max(0, go - 1);
+          body.rotation.z = Math.min(0.32, turn * turn * 0.12);
+          body.position.x = pad.x - turn * turn * turn * 0.6;
+          smokeTimer -= deltaSeconds;
+          if (smokeTimer <= 0 && t < 2.6) { emitSmoke(1.7); smokeTimer = 0.05; }
+          shuttle.flameMesh.scaling.y = (1.1 + Math.random() * 0.9) * (1 + Math.min(1, go) * 0.6);
+        } else {
+          shuttle.flameMesh.scaling.y = 0.9 + Math.random() * 0.8;
+          if (stage.id === 'countdown' && stage.t > 0.6) {
+            smokeTimer -= deltaSeconds;
+            if (smokeTimer <= 0) { emitSmoke(0.6); smokeTimer = 0.12; }
+          }
+        }
+        body.position.y = pad.y + height;
+        body.setEnabled(true);
+        shuttle.flameMesh.isVisible = stage.id === 'liftoff';
+        return;
+      }
       const progress = state.shuttleProgress;
-      if (progress === null) {
-        shuttle.root.position.y = pad.y;
+      if (progress === null || progress === undefined) {
+        // 着地した直後: 潰れて弾んでから止まる
+        if (landing.flying) {
+          landing.flying = false;
+          landing.age = 0;
+          for (let i = 0; i < 10; i += 1) emitSmoke(1.4);
+        }
+        landing.age += deltaSeconds;
+        const a = landing.age;
+        const squash = a < 0.9 ? Math.exp(-a * 7) * Math.cos(a * 20) * 0.14 : 0;
+        body.scaling.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5);
+        body.position.y = pad.y;
+        body.setEnabled(true);
         shuttle.flameMesh.isVisible = false;
         return;
       }
-      const height = progress < 0.5 ? Math.pow(progress * 2, 2) * 45 : Math.pow((1 - progress) * 2, 2) * 45;
-      shuttle.root.position.y = pad.y + height;
-      shuttle.flameMesh.isVisible = height > 0.05;
-      shuttle.flameMesh.scaling.y = 0.7 + Math.random() * 0.6;
+      // 往復中: 宇宙にいる間は見えない。最後の 4 秒でスラスターを噴かしながら降りてくる
+      const total = state.roundTripSeconds ?? 12;
+      const left = (1 - progress) * total;
+      if (left > 4) {
+        body.setEnabled(false);
+        landing.flying = false;
+        return;
+      }
+      landing.flying = true;
+      body.setEnabled(true);
+      const t = left / 4; // 1=上空 → 0=着地
+      body.position.y = pad.y + 30 * t * t; // 減速しながら降りる
+      // 上空では斜めに入ってきて、姿勢を立て直しながら降りる（小さく揺れる）
+      body.position.x = pad.x + t * t * 3 + Math.sin(time * 2.6) * 0.12 * t;
+      body.rotation.z = -t * t * 0.3 + Math.sin(time * 2.1) * 0.05 * t;
+      body.rotation.y = t * 1.2;
+      shuttle.flameMesh.isVisible = true;
+      // 着地の直前は逆噴射を強める
+      shuttle.flameMesh.scaling.y = 0.4 + t * 0.6 + (t < 0.2 ? (0.2 - t) * 4 : 0) + Math.random() * 0.3;
+      smokeTimer -= deltaSeconds;
+      if (t < 0.15 && smokeTimer <= 0) { emitSmoke(1); smokeTimer = 0.08; }
     },
   };
+}
+
+function easeOut(t) {
+  return 1 - (1 - t) * (1 - t);
+}
+
+function easeInOut(t) {
+  return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
 }
 
 /* ================================================================== */
@@ -596,3 +827,59 @@ export const BUILDING_MODEL_FACTORIES = {
 };
 
 export { paint };
+
+
+/**
+ * 精錬炉の煙をまとめて描く入れ物（1.0.0 段階6）。シーンに1つ。
+ * 毎フレーム begin() → 各精錬炉の animate が push() → end() で、その数だけ描く。
+ */
+export function puffField(scene) {
+  if (scene.__puffField) return scene.__puffField;
+  const material = new StandardMaterial('smoke_mat', scene);
+  material.diffuseColor = Color3.FromHexString('#d6d3cc');
+  material.specularColor = Color3.Black();
+  material.emissiveColor = new Color3(0.35, 0.35, 0.35);
+  const mesh = MeshBuilder.CreateIcoSphere('smoke_field', { radius: 0.18, subdivisions: 1, flat: true }, scene);
+  mesh.material = material;
+  mesh.isPickable = false;
+  mesh.metadata = { noShadow: true };
+  mesh.alwaysSelectAsActiveMesh = true;
+  mesh.doNotSyncBoundingInfo = true;
+  let capacity = 256;
+  let buffer = new Float32Array(capacity * 16);
+  mesh.thinInstanceSetBuffer('matrix', buffer, 16, false);
+  mesh.thinInstanceCount = 0;
+  const point = new BABYLON.Vector3();
+  const field = {
+    mesh,
+    count: 0,
+    mobile: Boolean(window.matchMedia?.('(pointer: coarse)').matches),
+    begin() { field.count = 0; },
+    /** world: 設備の root の行列、(x, y, z): root から見た位置 */
+    push(world, x, y, z, scale, rotY) {
+      if (field.count >= capacity) {
+        capacity *= 2;
+        const next = new Float32Array(capacity * 16);
+        next.set(buffer);
+        buffer = next;
+        mesh.thinInstanceSetBuffer('matrix', buffer, 16, false);
+      }
+      BABYLON.Vector3.TransformCoordinatesFromFloatsToRef(x, y, z, world, point);
+      const c = Math.cos(rotY) * scale;
+      const s = Math.sin(rotY) * scale;
+      const o = field.count * 16;
+      buffer[o] = c; buffer[o + 1] = 0; buffer[o + 2] = -s; buffer[o + 3] = 0;
+      buffer[o + 4] = 0; buffer[o + 5] = scale; buffer[o + 6] = 0; buffer[o + 7] = 0;
+      buffer[o + 8] = s; buffer[o + 9] = 0; buffer[o + 10] = c; buffer[o + 11] = 0;
+      buffer[o + 12] = point.x; buffer[o + 13] = point.y; buffer[o + 14] = point.z; buffer[o + 15] = 1;
+      field.count += 1;
+    },
+    end() {
+      mesh.thinInstanceCount = field.count;
+      mesh.isVisible = field.count > 0;
+      if (field.count) mesh.thinInstanceBufferUpdated('matrix');
+    },
+  };
+  scene.__puffField = field;
+  return field;
+}

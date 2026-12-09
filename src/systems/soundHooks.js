@@ -29,6 +29,17 @@ const MACHINE_LOOPS = ['production', 'miner', 'generator', 'fluid', 'belt'];
 /** 1台ぶんの重み（大きいほど少ない台数で最大の音量に近づく） */
 const LOOP_WEIGHT = { production: 0.7, miner: 0.8, generator: 0.8, fluid: 0.6, belt: 0.25 };
 
+const LIGHT_KINDS = new Set(['belt', 'pipe', 'wire', 'signal_wire', 'pole', 'fence', 'foundation', 'paint', 'rail', 'truck_route', 'splitter', 'merger', 'pipe_junction']);
+/** 設置の重さ（音・揺れ・つぶれ方に使う）: light / medium / heavy / huge */
+export function placeWeight(def) {
+  if (!def || LIGHT_KINDS.has(def.kind) || def.kind === 'wall') return 'light';
+  const area = (def.size?.width ?? 1) * (def.size?.depth ?? 1);
+  const height = def.size?.height ?? 1;
+  if (area >= 16 || (area >= 9 && height >= 3)) return 'huge';
+  if (area >= 4) return 'heavy';
+  return 'medium';
+}
+
 export class SoundHooks {
   constructor(game) {
     this.game = game;
@@ -83,10 +94,20 @@ export class SoundHooks {
     events.on('building:placed', (building) => {
       if (!game.buildMode?.active) return;
       const at = this.centerOf(building);
-      audio.play('place', { at, range: 40 });
       const def = game.data.buildings.get(building.typeId);
-      // 2x2 以上の設備は重い金属音を重ねる
-      if ((def?.size?.width ?? 1) * (def?.size?.depth ?? 1) >= 4 && def.kind !== 'foundation' && def.kind !== 'paint') audio.play('placeHeavy', { at, range: 40 });
+      // 1.0.0 段階7c（E19）: 重さに合った設置音。軽い物は高く小さく、重い施設は低く太く（重い金属音を重ね、ごく小さく画面を揺らす）
+      const weight = placeWeight(def);
+      if (weight === 'light') audio.play('place', { at, range: 40, volume: 0.7, rate: 1.18 });
+      else if (weight === 'medium') audio.play('place', { at, range: 40 });
+      else {
+        audio.play('place', { at, range: 40, rate: 0.82 });
+        audio.play('placeHeavy', { at, range: 40, rate: weight === 'huge' ? 0.8 : 0.95, volume: weight === 'huge' ? 1.15 : 1 });
+        const now = performance.now();
+        if (now - (this.lastPlaceShake ?? 0) > 400) {
+          this.lastPlaceShake = now;
+          game.cameraRig?.shake?.(weight === 'huge' ? 0.3 : 0.18);
+        }
+      }
       if (LOOP_OF_KIND[def?.kind] && def.kind !== 'belt') this.pendingStart.add(building);
     });
     events.on('building:removed', ({ building, replaced }) => {
@@ -123,7 +144,31 @@ export class SoundHooks {
     events.on('craft:changed', (detail) => {
       if (detail?.crafted) audio.play('craft');
     });
-    events.on('hub:shuttleLaunched', () => audio.play('launch'));
+    // 打ち上げの演出（1.0.0 仕様 5.5）: ボタン→警告音、コンテナが閉まる、ベルトでガシャン、ロック、扉（警告音は止まる）、カウントダウン、再び警告音とロケット
+    const hubAt = () => {
+      const hub = game.hubBuilding;
+      return hub ? { x: hub.x + 2.5, z: hub.z + 2.5 } : null;
+    };
+    events.on('hub:launchPressed', () => audio.play('alarm'));
+    events.on('hub:launchStage', (stage) => {
+      const at = hubAt();
+      const opts = at ? { at, range: 60 } : {};
+      if (stage === 'close') audio.play('container', opts);
+      if (stage === 'convey') { audio.play('machineStart', opts); audio.play('alarm'); }
+      if (stage === 'lock') audio.play('hubLock', opts);
+      if (stage === 'door') audio.play('hubDoor', opts);
+      if (stage === 'countdown') {
+        audio.play('hubCount');
+        setTimeout(() => audio.play('hubCount'), 1000);
+        setTimeout(() => audio.play('hubCount'), 2000);
+      }
+      if (stage === 'liftoff') { audio.play('alarm'); audio.play('launch', opts); }
+    });
+    events.on('hub:shuttleLanding', () => {
+      const at = hubAt();
+      audio.play('hubThruster', at ? { at, range: 80 } : {});
+      setTimeout(() => audio.play('hubTouchdown', at ? { at, range: 60 } : {}), 3800);
+    });
     events.on('sonar:changed', () => {
       if (game.sonar.survey && !this.sonarPlayed) {
         this.sonarPlayed = true;

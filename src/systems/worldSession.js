@@ -6,6 +6,8 @@
  * 「次に開くワールド」を一時保存してページを読み込み直す（新しいワールド・別シードのセーブの読み込み）。
  * 一時保存は sessionStorage、使えない環境では window.name を使う（どちらもこのタブの中だけ）。
  */
+import { saveStore } from '../core/saveStore.js';
+
 const PENDING_KEY = 'factory-proto-pending-world';
 const WINDOW_NAME_PREFIX = 'factory-proto-pending:';
 
@@ -48,10 +50,10 @@ export function reloadIntoWorld(pending) {
   window.location.reload();
 }
 
-/** ブラウザ内セーブのワールド設定（サイズ・シード）だけを読む */
-export function browserSaveWorld(storageKey) {
+/** ブラウザ内セーブ（この端末かクラウドの新しい方、saveStore）のワールド設定（サイズ・シード）だけを読む */
+export function browserSaveWorld() {
   try {
-    const text = window.localStorage.getItem(storageKey);
+    const text = saveStore.get();
     if (!text) return null;
     const saved = JSON.parse(text);
     return saved?.world ? { ...saved.world, generator: saved.world.generator ?? 1 } : null;
@@ -74,7 +76,8 @@ export function makeWorldConfig(base, settings = {}) {
   // chunked: 巨大ワールド（チャンクごとに必要な所だけ作る。chunkWorld.js）
   // generator: 地形の作り方の版（2026-12-05）。新しいワールドは 2（平らで開けた地形・海辺・大きい川）、
   // 0.7.0 より前のセーブは 1 のまま（同じシードで同じ地形）。版 2 はどの大きさでもチャンク方式で作る
-  const generator = Number(settings.generator ?? 2);
+  // 1.0.0（2026-12-08）: 新しいワールドは 3（浅瀬と沖・小川と大河・台地・間欠泉・丘陵・疎林・資源の距離帯）。古いセーブは保存された版のまま
+  const generator = Number(settings.generator ?? 3);
   return { ...base, size, seed, sizeX: side, sizeZ: side, endless, generator, chunkedWorld: endless || Boolean(entry?.chunked) || generator >= 2 };
 }
 

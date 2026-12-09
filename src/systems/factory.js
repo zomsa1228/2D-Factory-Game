@@ -940,6 +940,7 @@ export class Factory {
     if (def.kind === 'splitter' || def.kind === 'merger') {
       building.buffer = restore?.buffer ?? null;
       building.priorities = restore?.priorities ?? [1, 2, 3];
+      if (def.smart) building.filters = restore?.filters ?? ['any', 'any', 'any'];
       building.cursor = 0;
     }
 
@@ -1143,12 +1144,35 @@ export class Factory {
     // 電力の判定（前Tickの「動きたい」状態から、ネットワークごとに供給できるか決める）
     this.power.tick();
     this.fluids.tick();
+    // 1.0.0 段階6（仕様10.6）: 生産の計算はプレイヤーからの距離で間引く。近く=毎Tick、中=0.1秒ごと、遠く=1秒ごと。
+    // 間引いた分はまとめて進めるので、生産量（毎分の数）は変わらない。搬出（ベルトへ渡す）は毎Tick行う
+    const tickIndex = (this.tickIndex = (this.tickIndex ?? 0) + 1);
+    const refreshTier = tickIndex % 60 === 1;
+    const center = this.lodCenter;
+    const lod = this.data.config.simulation?.lod ?? {};
+    const nearR2 = (lod.near ?? 96) ** 2;
+    const midR2 = (lod.mid ?? 256) ** 2;
     for (const building of this.buildings.values()) {
       const def = this.data.buildings.get(building.typeId);
-      if (def.kind === 'miner') this.tickMiner(building, def);
-      else if (def.kind === 'fluid_extractor') this.tickFluidExtractor(building, def);
-      else if (def.kind === 'processor') this.tickProcessor(building, def);
-      else if (def.kind === 'cloud_io' && def.cloudIo === 'out') this.tickCloudDownloader(building);
+      const producer = def.kind === 'miner' || def.kind === 'fluid_extractor' || def.kind === 'processor';
+      if (producer) {
+        if (refreshTier || building.simEvery === undefined) {
+          if (!center || lod.enabled === false) building.simEvery = 1;
+          else {
+            const dx = building.x - center.x;
+            const dz = building.z - center.z;
+            const d2 = dx * dx + dz * dz;
+            building.simEvery = d2 < nearR2 ? 1 : d2 < midR2 ? 6 : 60;
+          }
+          building.simPhase ??= (building.x * 7 + building.z * 13) & 63;
+        }
+        const every = building.simEvery;
+        if (every === 1 || (tickIndex + building.simPhase) % every === 0) {
+          if (def.kind === 'miner') this.tickMiner(building, def, every);
+          else if (def.kind === 'fluid_extractor') this.tickFluidExtractor(building, def, every);
+          else this.tickProcessor(building, def, every);
+        }
+      } else if (def.kind === 'cloud_io' && def.cloudIo === 'out') this.tickCloudDownloader(building);
       if (building.storage) {
         this.tickStorageOutput(building, def);
         continue;
@@ -1275,6 +1299,9 @@ export class Factory {
     if (isStorageDef(def)) return storageCanAccept(this, building, def, item);
     if (def.kind === 'cloud_io') return def.cloudIo === 'in' && this.cloud.spaceFor(item) > 0;
     if (def.kind === 'dispenser') return this.farm?.dispenserCanAccept(building, item) ?? false;
+    // Hub の後ろの搬入口: 今の課題の品物だけ、ロケットの横の倉庫へ（1.0.0）
+    if (def.kind === 'hub') return slot !== null && def.ports?.[slot]?.role === 'delivery' ? this.hubDelivery?.canAcceptFromBelt(item) ?? false : false;
+    if (def.kind === 'sink') return this.sink?.canAccept(item) ?? false;
     if (def.generatorMW) {
       if (!this.power.fuelEnergyOf(def, item)) return false;
       if (building.fuel && building.fuel.item !== item) return false;
@@ -1332,6 +1359,14 @@ export class Factory {
       this.farm?.dispenserInsert(building, item, 1);
       return;
     }
+    if (def.kind === 'hub') {
+      this.hubDelivery?.acceptFromBelt(item);
+      return;
+    }
+    if (def.kind === 'sink') {
+      this.sink?.insert(item, 1, building);
+      return;
+    }
     if (def.generatorMW) {
       building.fuel = { item, amount: (building.fuel?.amount ?? 0) + 1 };
       return;
@@ -1375,7 +1410,7 @@ export class Factory {
     return def.powerMW * Math.pow(building.clockSpeed, this.data.config.power.overclockExponent);
   }
 
-  tickMiner(building, def) {
+  tickMiner(building, def, steps = 1) {
     const node = this.resourceNodes.get(building.nodeId);
     if (!node) return;
     const capacity = this.data.stackSize(node.resource) * (def.outputSlots ?? 1);
@@ -1384,6 +1419,7 @@ export class Factory {
     if (currentAmount >= capacity) {
       building.running = false; // 搬出先が満杯なら停止（仕様12-4と同じ考え方）
       building.wantsPower = false;
+      if (building.blockReason !== 'full' && !this.creative) this.events.emit('miner:full', { building, resource: node.resource }); // 1.0.0 E6: 満杯で止まったら知らせる
       building.blockReason = 'full';
       return;
     }
@@ -1394,14 +1430,14 @@ export class Factory {
       return;
     }
     if (building.startupTicks > 0) {
-      building.startupTicks -= 1; // 起動中は採掘しない
+      building.startupTicks -= steps; // 起動中は採掘しない
       building.running = false;
       building.starting = true;
       return;
     }
     building.starting = false;
     building.running = true;
-    building.progress += this.minerItemsPerMinute(building) / 60 / this.tps;
+    building.progress += (this.minerItemsPerMinute(building) / 60 / this.tps) * steps;
     while (building.progress >= 1 && (building.output?.amount ?? 0) < capacity) {
       building.progress -= 1;
       building.output = { item: node.resource, amount: (building.output?.amount ?? 0) + 1 };
@@ -1415,7 +1451,7 @@ export class Factory {
     return this.resourceNodes.get(building.nodeId) ?? null;
   }
 
-  tickFluidExtractor(building, def) {
+  tickFluidExtractor(building, def, steps = 1) {
     const node = this.extractorSource(building, def);
     if (!node) return;
     const capacity = def.fluidCapacity ?? 50;
@@ -1434,7 +1470,7 @@ export class Factory {
     }
     building.running = true;
     const perSecond = (def.purityMultiplier[node.purity] ?? 1) * building.clockSpeed * this.extractorBaseRate(def, node.resource) / 60;
-    building.fluidOut = { item: node.resource, amount: Math.min(capacity, current + perSecond / this.tps) };
+    building.fluidOut = { item: node.resource, amount: Math.min(capacity, current + (perSecond / this.tps) * steps) };
   }
 
   extractorFluidPerMinute(building) {
@@ -1448,7 +1484,7 @@ export class Factory {
     return def.fluidPerMinuteByResource?.[resource] ?? def.baseFluidPerMinute ?? 0;
   }
 
-  tickProcessor(building, def) {
+  tickProcessor(building, def, steps = 1) {
     const recipe = this.data.recipes.get(building.recipeId);
     if (!recipe) {
       building.running = false;
@@ -1485,18 +1521,48 @@ export class Factory {
 
     building.running = true;
     // クロック速度が上がるとレシピ時間が短くなる（時間 ÷ クロック速度）
-    building.progress += building.clockSpeed / (recipe.seconds * this.tps);
-    if (building.progress >= 1) {
-      building.progress = 0;
-      for (const entry of recipe.inputs) {
-        inputs[entry.item] -= entry.amount;
-        if (inputs[entry.item] <= 1e-6) delete inputs[entry.item];
+    building.progress += (building.clockSpeed / (recipe.seconds * this.tps)) * steps;
+    if (steps === 1) {
+      if (building.progress >= 1) {
+        building.progress = 0;
+        this.finishCraft(building, recipe, inputs);
       }
-      for (const output of recipe.outputs) {
-        if (isFluidItem(this.data, output.item)) building.fluidOut = { item: output.item, amount: (building.fluidOut?.amount ?? 0) + output.amount };
-        else building.output = { item: output.item, amount: (building.output?.amount ?? 0) + output.amount };
-      }
+      return;
     }
+    // まとめて進めたとき: 材料と置き場がある限り何回でも完成させ、端数は次へ持ち越す（毎分の数が毎Tickと同じになる）
+    while (building.progress >= 1) {
+      if (!this.canCraftAgain(building, def, recipe, inputs)) {
+        building.progress = Math.min(building.progress, 1);
+        break;
+      }
+      building.progress -= 1;
+      this.finishCraft(building, recipe, inputs);
+    }
+  }
+
+  /** 1回分の完成（材料を減らし、完成品を置き場へ） */
+  finishCraft(building, recipe, inputs) {
+    for (const entry of recipe.inputs) {
+      inputs[entry.item] -= entry.amount;
+      if (inputs[entry.item] <= 1e-6) delete inputs[entry.item];
+    }
+    for (const output of recipe.outputs) {
+      if (isFluidItem(this.data, output.item)) building.fluidOut = { item: output.item, amount: (building.fluidOut?.amount ?? 0) + output.amount };
+      else building.output = { item: output.item, amount: (building.output?.amount ?? 0) + output.amount };
+    }
+  }
+
+  /** もう1回完成させられるか（材料・完成品の置き場） */
+  canCraftAgain(building, def, recipe, inputs) {
+    if (!recipe.inputs.every((entry) => (inputs[entry.item] ?? 0) >= entry.amount - 1e-6)) return false;
+    for (const output of recipe.outputs) {
+      const fluid = isFluidItem(this.data, output.item);
+      const buffer = fluid ? building.fluidOut : building.output;
+      const capacity = fluid ? def.fluidCapacity ?? 50 : this.data.stackSize(output.item) * (def.outputSlots ?? 1);
+      if (buffer && buffer.item !== output.item) return false;
+      if ((buffer?.amount ?? 0) + output.amount > capacity + 1e-6) return false;
+    }
+    return true;
   }
 
   /* ------------------------------------------------------------ */
@@ -1580,6 +1646,7 @@ export class Factory {
         items: building.items,
         buffer: building.buffer,
         priorities: building.priorities,
+        filters: building.filters,
         path: building.path,
         ends: building.ends,
         fuel: building.fuel,

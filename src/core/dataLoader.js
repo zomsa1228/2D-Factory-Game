@@ -14,6 +14,8 @@ const DATA_FILES = {
   config: 'data/systems/config.json',
   biomes: 'data/world/biomes.json',
   phases: 'data/phases/phases.json',
+  shop: 'data/hub/shop.json',
+  logi: 'data/story/logi.json',
 };
 
 import { readInstalledMods, resolveMods, applyMods } from './modLoader.js';
@@ -43,7 +45,7 @@ function indexById(list, label) {
  * @returns {Promise<GameData>}
  */
 export async function loadGameData() {
-  const [itemsFile, recipesFile, buildingsFile, deliveries, config, biomesFile, phasesFile] = await Promise.all([
+  const [itemsFile, recipesFile, buildingsFile, deliveries, config, biomesFile, phasesFile, shop, logi] = await Promise.all([
     fetchJson(DATA_FILES.items),
     fetchJson(DATA_FILES.recipes),
     fetchJson(DATA_FILES.buildings),
@@ -51,6 +53,8 @@ export async function loadGameData() {
     fetchJson(DATA_FILES.config),
     fetchJson(DATA_FILES.biomes),
     fetchJson(DATA_FILES.phases),
+    fetchJson(DATA_FILES.shop).catch(() => ({ items: [], sink: {} })),
+    fetchJson(DATA_FILES.logi).catch(() => ({ intro: [], lines: [] })), // 1.0.0 段階7b: AI Logi の通信
   ]);
 
   // Mod（仕様22-5）: ベースのファイルは書き換えず、読み込んだ配列に足す
@@ -83,6 +87,8 @@ export async function loadGameData() {
     config,
     biomes: biomesFile.biomes,
     phases: phasesFile,
+    shop,
+    story: { logi },
     mods: {
       installed: installedMods,
       active: modOrder.map((mod) => ({ id: mod.id, name: mod.name, version: mod.version })),
@@ -138,5 +144,11 @@ function validateReferences(items, recipes, buildings, deliveries, phases) {
     (phase.unlocks ?? []).forEach((id) => {
       if (!buildings.has(id)) console.warn(`[data] フェーズ ${phase.id} の解放設備 "${id}" が未定義です`);
     });
+    for (const step of phase.steps ?? []) {
+      (step.requirements ?? []).forEach((entry) => warnMissingItem(entry.item, `ステップ ${step.stage}`));
+      (step.unlocks ?? []).forEach((id) => {
+        if (!buildings.has(id)) console.warn(`[data] ステップ ${step.stage} の解放設備 "${id}" が未定義です`);
+      });
+    }
   }
 }

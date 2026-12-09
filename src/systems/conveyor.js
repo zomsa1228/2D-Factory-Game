@@ -135,6 +135,7 @@ export class ConveyorSystem {
     }
     for (const building of transport) if (!seen.has(building.id)) order.push(building); // 輪になったベルト
     this.order = order;
+    for (const building of transport) building.sleeping = false; // つなぎ直したら全部起こす
     this.dirty = false;
   }
 
@@ -152,8 +153,10 @@ export class ConveyorSystem {
 
   accept(target, slot, item) {
     const def = this.data.buildings.get(target.typeId);
-    if (def.kind === 'belt') target.items.push({ item, pos: 0 });
-    else if (def.kind === 'splitter' || def.kind === 'merger') target.buffer = item;
+    if (def.kind === 'belt') {
+      target.items.push({ item, pos: 0 });
+      target.sleeping = false;
+    } else if (def.kind === 'splitter' || def.kind === 'merger') target.buffer = item;
     else this.factory.insertItem(target, item, slot);
   }
 
@@ -171,6 +174,12 @@ export class ConveyorSystem {
     return false;
   }
 
+  /** 外から中身を変えたベルト（手で取った等）と、その手前のベルトを起こす */
+  wake(building) {
+    building.sleeping = false;
+    for (const source of this.inLinks.get(building.id) ?? []) if (source) source.sleeping = false;
+  }
+
   hasOutputLink(building) {
     return (this.outLinks.get(building.id) ?? []).some(Boolean);
   }
@@ -180,6 +189,8 @@ export class ConveyorSystem {
     if (this.dirty) this.rebuild();
     const dt = 1 / this.tps;
     for (const building of this.order) {
+      // 眠っているベルト（詰まって動けず、先のベルトも変わっていない）は飛ばす。先が動いたら起こす（結果は変わらない。1.0.0 段階6）
+      if (building.sleeping) continue;
       const def = this.data.buildings.get(building.typeId);
       if (def.kind === 'belt') this.tickBelt(building, def, dt);
       else if (def.kind === 'splitter') this.tickSplitter(building, def);
@@ -225,6 +236,7 @@ export class ConveyorSystem {
         if (front.pos >= length) {
           items.shift();
           link.building.items.push({ item: front.item, pos: Math.max(0, front.pos - length) });
+          link.building.sleeping = false;
           moved = true;
         }
       } else if (nextDef.kind !== 'merger' && this.canAccept(link.building, link.slot, front.item)) {
@@ -234,6 +246,14 @@ export class ConveyorSystem {
       }
     }
     building.moving = moved;
+    if (moved) {
+      // 動いた（後ろに空きができた・先へ渡した）: 手前のベルトを起こす
+      const sources = this.inLinks.get(building.id);
+      if (sources) for (const source of sources) if (source?.sleeping) source.sleeping = false;
+    } else if (nextIsBelt && items.length > 0) {
+      // 先のベルトが詰まっていて全く動けない: 先が動くまで眠る
+      building.sleeping = true;
+    }
   }
 
   /** 出口・入口の並び順（優先型は優先順位、通常型は順番に） */
@@ -247,9 +267,33 @@ export class ConveyorSystem {
     return slots.map((offset) => (start + offset) % count);
   }
 
+  /** スマート分配器: 品物が指定された出口 → 「すべて」の出口 → 「あふれ」の出口 の順 */
+  smartSlots(building, item) {
+    const filters = building.filters ?? ['any', 'any', 'any'];
+    const order = this.slotOrder(building, {}, 3);
+    const exact = order.filter((slot) => filters[slot] === item);
+    const named = new Set(filters.filter((f) => f && !['any', 'none', 'overflow', 'other'].includes(f)));
+    const other = named.has(item) ? [] : order.filter((slot) => filters[slot] === 'other');
+    const any = order.filter((slot) => filters[slot] === 'any');
+    const overflow = order.filter((slot) => filters[slot] === 'overflow');
+    return { first: [...exact, ...other, ...any], overflow };
+  }
+
   tickSplitter(building, def) {
     if (!building.buffer) return;
     const links = this.outLinks.get(building.id) ?? [];
+    if (def.smart) {
+      const { first, overflow } = this.smartSlots(building, building.buffer);
+      for (const slot of [...first, ...overflow]) {
+        const link = links[slot];
+        if (!link || !this.canAccept(link.building, link.slot, building.buffer)) continue;
+        this.accept(link.building, link.slot, building.buffer);
+        building.buffer = null;
+        building.cursor = (slot + 1) % 3;
+        return;
+      }
+      return;
+    }
     for (const slot of this.slotOrder(building, def, 3)) {
       const link = links[slot];
       if (!link || !this.canAccept(link.building, link.slot, building.buffer)) continue;
@@ -313,8 +357,9 @@ export class ConveyorSystem {
   }
 
   /** ベルト上・分岐機内のアイテムを列挙（描画用）。callback(item, point, building, pos)。分岐機内は pos = null */
-  forEachItem(callback) {
+  forEachItem(callback, filter = null) {
     for (const building of this.factory.buildings.values()) {
+      if (filter && (building.items || building.buffer) && !filter(building)) continue;
       if (building.items) {
         for (const entry of building.items) callback(entry.item, this.pointOnBelt(building, entry.pos), building, entry.pos);
       } else if (building.buffer && (building.typeId.startsWith('splitter') || building.typeId.startsWith('merger'))) {

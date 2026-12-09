@@ -32,7 +32,15 @@ import { Inventory } from './systems/inventory.js';
 import { Factory } from './systems/factory.js';
 import { ManualMining } from './systems/manualMining.js';
 import { HubSystem } from './systems/hub.js';
-import { Handcraft, EQUIPMENT_STATION } from './systems/handcraft.js';
+import { SinkSystem } from './systems/sink.js';
+import { MapPoints } from './systems/mapPoints.js';
+import { StorySystem } from './systems/story.js';
+import { LandingScene } from './systems/landingScene.js';
+import { LogiComms } from './ui/logiComms.js';
+import { DayClock } from './systems/dayClock.js';
+import { Handcraft, EQUIPMENT_STATION, GUN_STATION } from './systems/handcraft.js';
+import { Gunsmith } from './systems/gunsmith.js';
+import { Fishing } from './systems/fishing.js';
 import { SaveSystem } from './systems/saveSystem.js';
 import { storageOf } from './systems/storage.js';
 import { VehicleSystem } from './systems/vehicles.js';
@@ -56,12 +64,44 @@ import { Panels } from './ui/panels.js';
 import { MiningDialog } from './ui/miningDialog.js';
 import { TouchControls } from './ui/touchControls.js';
 import { TitleScreen, shouldSkipTitle } from './ui/titleScreen.js';
+import { Benchmark, BENCHMARK_SEED, BENCHMARK_GENERATOR } from './systems/benchmark.js';
+import { saveStore } from './core/saveStore.js';
 import { readPendingWorld, clearPendingWorld, browserSaveWorld, makeWorldConfig, reloadIntoWorld, seedFromText } from './systems/worldSession.js';
 import { migrateLegacyPipes } from './systems/pipeLinks.js';
 import { migrateFluidFuels } from './systems/fuelMigration.js';
 import { FarmWorld, CROPS, PLANTABLE } from './systems/farmWorld.js';
 import { ANIMALS } from './systems/animals.js';
+import { wallBox } from './systems/walls.js';
+import { AreaSystem } from './systems/areas.js';
+import { BgmSystem } from './systems/bgm.js';
 const FARM_SILENT_KINDS = new Set(['wall', 'signal_wire', 'foundation', 'water_trough']);
+// 調べる対象から外す物（1.0.0 仕様 7.4: ターゲットしても無駄な物）。電線・線路・道・塗装
+const TARGET_EXCLUDED_KINDS = new Set(['wire', 'rail', 'truck_route', 'paint']);
+// 調べる対象の優先順位（1.0.0 仕様 7.3）: 施設 > 駅 > 乗り物 > 資源 > 電線などのオブジェクト。小さいほど先
+const STATION_KINDS = new Set(['station', 'truck_terminal', 'cargo_platform']);
+const OBJECT_KINDS = new Set(['pole', 'pipe', 'pump', 'fence', 'transformer', 'repeater', 'gate', 'collector', 'dispenser']);
+function targetRank(candidate) {
+  switch (candidate.kind) {
+    case 'hub':
+      return 1;
+    case 'building': {
+      const kind = candidate.building ? candidate.def?.kind : null;
+      if (STATION_KINDS.has(kind)) return 2;
+      if (OBJECT_KINDS.has(kind)) return 5;
+      return 1;
+    }
+    case 'train':
+    case 'trainDrive':
+    case 'vehicle':
+      return 3;
+    case 'node':
+      return 4;
+    case 'farmAction':
+      return candidate.building ? 5 : 4;
+    default:
+      return 4;
+  }
+}
 const TRANSFORMER_MODE_NAMES = { on: '常に出す', off: '止める', pulse: '時計（点滅）' };
 import { FarmRenderer } from './render/farmRenderer.js';
 import { migrateSaveVersion } from './systems/migrations07.js';
@@ -75,7 +115,7 @@ function sizeNameOf(worldBase, side) {
 }
 
 /** 攻撃ボタンで使う武器の種類（それ以外の装備は「使う」ボタン） */
-const WEAPON_TYPES = new Set(['melee', 'thrust', 'single', 'shotgun', 'auto']);
+const WEAPON_TYPES = new Set(['melee', 'thrust', 'single', 'shotgun', 'auto', 'bow']);
 
 class Game {
   /**
@@ -84,6 +124,7 @@ class Game {
   constructor(data, canvas, uiRoot, options = {}) {
     this.data = data;
     this.canvas = canvas;
+    this.benchmarkMode = Boolean(options.benchmark); // ベンチマーク（src/systems/benchmark.js）。セーブしない
     // 起動するワールド: タイトルで選んだもの > 切り替え待ち（新規・別シードの読み込み）> ブラウザ内セーブ > 初期設定
     this.pendingWorld = options.pending ?? readPendingWorld();
     clearPendingWorld();
@@ -91,7 +132,7 @@ class Game {
     // URL の ?seed= で決まったシードのワールドも開ける（同じシードなら同じ地形）
     const urlSeed = new URLSearchParams(location.search).get('seed');
     const settings = this.pendingWorld?.settings
-      ?? browserSaveWorld(data.config.save.storageKey)
+      ?? browserSaveWorld()
       ?? { seed: urlSeed !== null ? seedFromText(urlSeed) : seedFromText('') };
     this.worldConfig = makeWorldConfig(data.config.world, settings);
     this.events = new EventBus();
@@ -126,9 +167,18 @@ class Game {
     else this.factory.setResourceNodes(this.layout.resourceNodes);
     this.mining = new ManualMining(data, this.inventory, this.events);
     this.hub = new HubSystem(data, this.inventory, this.factory, this.events, this.worldConfig.seed);
+    this.sink = new SinkSystem(data, this.hub, this.events);
+    this.mapPoints = new MapPoints(this.events);
+    this.dayClock = new DayClock(data, this.events); // 昼夜（仕様 13.5）
+    this.factory.hubDelivery = this.hub;
+    this.factory.sink = this.sink;
     this.handcraft = new Handcraft(data, this.inventory, this.events);
     /** 装備作業場での手作り（装備だけ。作業場の画面を開いている間だけ進む） */
     this.equipCraft = new Handcraft(data, this.inventory, this.events, EQUIPMENT_STATION);
+    // 銃作業台（1.0.0）: アタッチメントの手作りと、銃への付け替え
+    this.gunCraft = new Handcraft(data, this.inventory, this.events, GUN_STATION);
+    this.gunsmith = new Gunsmith(data, this.inventory, this.events);
+    this.fishing = new Fishing(this);
     this.player = new Player(data.config.player, this.grid, (x, z) => this.factory.groundLevel(x, z));
     // 宙に浮いた土台の下も歩けるよう、自分の高さから見た床に立つ（2026-12-03）
     this.player.surfaceAt = (x, z, ref = Infinity) => this.factory.floorBelow(x, z, ref);
@@ -137,8 +187,12 @@ class Game {
     this.player.ceilingAt = (cx, cz, a, b) => this.factory.solidInSpan(cx, cz, a, b);
     this.player.onDamage = (amount, reason) => this.onPlayerDamage(amount, reason);
     this.hotbar = new Hotbar(data, this.inventory, this.events);
+    this.hotbar.gunsmith = this.gunsmith; // 銃の性能はアタッチメント込みで返す
     /** 装備枠の道具（ピッケル・斧）。2026-12-03 ユーザー指示 */
     this.gear = new Gear(data, this.inventory, this.events);
+    // パラシュート（仕様 4-5）: 装備枠に入っていれば空中のジャンプで開く
+    this.events.on('gear:changed', () => { this.player.hasParachute = this.gear.has('parachute'); });
+    this.player.onParachute = (open) => this.renderer.setParachute(open);
     this.deathCrates = new DeathCrates(this); // 倒れたときの落とし物ボックス（2026-12-03）
     this.sonar = new Sonar(data, this.factory, this.events);
     this.combat = new Combat(data, this.factory, this.player, this.inventory, this.events);
@@ -166,6 +220,18 @@ class Game {
     this.farmRenderer = new FarmRenderer(this.scene, this);
     this.playerModel = this.renderer.createPlayer();
     this.cameraRig = new CameraRig(this.scene, this.engine, data.config.camera);
+    // 1.0.0 段階7b: Logi の通信・ロアの記録（story）と、記録の在りかの見た目
+    this.story = new StorySystem(this);
+    // 1.0.0 段階7c: エリア判定（家・町・牧場）と BGM
+    this.areas = new AreaSystem(this);
+    // 1.0.0 段階7d: 打ち上げの瞬間、近くにいれば画面が揺れる
+    this.events.on('hub:launchStage', (id) => {
+      if (id !== 'liftoff' || !this.hubBuilding) return;
+      const p = this.player.position;
+      const d = Math.hypot(p.x - this.hubBuilding.x - 4, p.z - this.hubBuilding.z - 4);
+      if (d < 40) this.cameraRig.shake(1.2 * (1 - d / 40) + 0.2);
+    });
+    this.bgm = new BgmSystem(this);
     this.events.on('building:placed', (building) => {
       this.renderer.addBuilding(building);
       // 建築モードでプレイヤーが置いたときだけ演出する（ロードや自動配置では出さない）
@@ -207,6 +273,19 @@ class Game {
     this.renderer.surfaceAt = (x, z) => this.factory.surfaceHeight(x, z);
     // カメラの地形よけ（2026-12-04: カメラが山・崖の裏や地面の中に入る不具合の修正）
     this.cameraRig.heightAt = (x, z) => this.factory.surfaceHeight(x, z);
+    // マップの目印のうち「光の柱」をフィールドに立てる（1.0.0）
+    // アタッチメントを付け替えて弾数が減ったら、はみ出た弾を持ち物へ戻す
+    this.events.on('gunsmith:changed', () => {
+      for (const [item, loaded] of this.ammo) {
+        const base = this.data.items.get(item)?.equip;
+        if (!base?.magazine) continue;
+        const equip = this.gunsmith.apply(item, base);
+        if (loaded <= equip.magazine) continue;
+        if (base.ammo && !this.creative) this.inventory.add(base.ammo, loaded - equip.magazine);
+        this.ammo.set(item, equip.magazine);
+      }
+    });
+    this.events.on('mapPoints:changed', (points) => this.renderer.effects?.setBeacons(points, (x, z) => this.factory.surfaceHeight(x, z)));
     this.renderer.floorAt = (x, z, ref) => this.factory.floorBelow(x, z, ref);
     this.events.on('tree:depleted', (tree) => this.cutTree(tree.id));
 
@@ -227,6 +306,7 @@ class Game {
     this.hud.refreshMute();
     this.panels = new Panels(this, uiRoot);
     this.miningDialog = new MiningDialog(this, uiRoot);
+    this.logiComms = new LogiComms(this, uiRoot);
     // 採掘で押したとき: キャラが振り下ろし、画面を揺らして押したことを伝える（成功は強め、ずれは弱め）
     this.events.on('mining:press', ({ hit }) => {
       this.playerModel.swing(hit);
@@ -263,6 +343,8 @@ class Game {
       } catch (error) {
         this.hud.toast(error.message, 'warn');
       }
+    } else if (this.benchmarkMode) {
+      // ベンチマーク用のワールド: 前のセーブには触らない
     } else if (this.pendingWorld?.settings) {
       // 新しいワールド。前のワールドのブラウザ内セーブを上書きしておく
       this.saveSystem.saveToBrowser();
@@ -271,6 +353,9 @@ class Game {
     } else {
       this.tryContinueFromBrowserSave();
     }
+    // 1.0.0 段階7b: 新しいワールドは着陸シーンから（start() で始める）。それ以外（読み込み・ベンチマーク）は着陸済み
+    this.introPending = Boolean(this.pendingWorld?.settings && !this.pendingWorld?.saveText && !this.benchmarkMode && !this.story.introDone);
+    if (!this.introPending) this.story.introDone = true;
     // URL に ?creative=1 を付けると最初からクリエイティブモード
     if (new URLSearchParams(location.search).get('creative') === '1') this.setCreative(true, { silent: true });
     this.hud.renderTask();
@@ -332,6 +417,8 @@ class Game {
     this.factory.creative = on;
     this.handcraft.creative = on;
     this.equipCraft.creative = on;
+    this.gunCraft.creative = on;
+    this.gunsmith.creative = on;
     document.body.classList.toggle('is-creative', on);
     this.hud?.renderTask();
     this.hud?.renderBuildPalette();
@@ -353,9 +440,15 @@ class Game {
     this.inventory.loadFrom({});
     for (const entry of this.data.config.startInventory?.items ?? []) this.inventory.add(entry.item, entry.amount);
     this.hub.loadFrom({});
+    this.sink.loadFrom({});
+    this.mapPoints.loadFrom({});
+    this.story?.loadFrom({ fresh: true });
+    this.dayClock.loadFrom(null);
     this.factory.setCloud({});
     this.handcraft.loadFrom({});
     this.equipCraft.loadFrom({});
+    this.gunCraft.loadFrom({});
+    this.gunsmith.loadFrom({});
     this.resetActionState();
     this.hotbar.loadFrom({});
     this.gear.loadFrom(null);
@@ -430,6 +523,46 @@ class Game {
   playerFloor() {
     const position = this.player.position;
     return this.factory.floorBelow(position.x, position.z, position.y + 0.3);
+  }
+
+  /**
+   * 深い水（沖・大河。仕様2.3「深すぎて絶対に泳げず、ダメージを食らう」）: 入っている間ずっと体力が減り、岸へ押し戻される
+   */
+  updateDeepWater(player, dt) {
+    const terrain = this.factory.terrain;
+    if (!player.swimming || this.creative || !terrain?.isDeep) {
+      this.deepWaterTimer = 0;
+      return;
+    }
+    const x = Math.floor(player.position.x);
+    const z = Math.floor(player.position.z);
+    if (!terrain.isDeep(x, z)) {
+      this.deepWaterTimer = 0;
+      return;
+    }
+    if (!this.deepWaterWarned || performance.now() - this.deepWaterWarned > 6000) {
+      this.deepWaterWarned = performance.now();
+      this.hud.toast('深すぎて泳げません。岸へ戻ってください');
+    }
+    // 近い浅い水か陸の方へ押し戻す
+    let best = null;
+    for (let r = 1; r <= 12 && !best; r += 1) {
+      for (let dx = -r; dx <= r; dx += 1) for (let dz = -r; dz <= r; dz += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || terrain.isDeep(x + dx, z + dz)) continue;
+        const d = dx * dx + dz * dz;
+        if (!best || d < best.d) best = { dx, dz, d };
+      }
+    }
+    if (best) {
+      const len = Math.hypot(best.dx, best.dz) || 1;
+      player.position.x += (best.dx / len) * 2.4 * dt;
+      player.position.z += (best.dz / len) * 2.4 * dt;
+    }
+    this.deepWaterTimer = (this.deepWaterTimer ?? 0) + dt;
+    if (this.deepWaterTimer >= 0.5) {
+      this.deepWaterTimer -= 0.5;
+      player.damage(this.data.config.player?.deepWaterDamage ?? 5, 'drown');
+    }
   }
 
   onPlayerDamage(amount, reason) {
@@ -543,19 +676,29 @@ class Game {
     this.vehicles.loadFrom(saved.vehicles);
     this.rail.loadFrom(saved.trains);
     this.timing.loadFrom(saved.timing);
+    // バッグを着けたセーブは、増えた枠ごと読み込む（仕様 4-5）
+    this.inventory.resize(this.gear.stacksFor(this.gear.fits('back', saved.gear?.back) ? saved.gear.back : null));
     this.inventory.loadFrom(saved.inventory, saved.inventoryLayout);
     this.refundUnplaced(refunds);
     migrateSaveVersion(saved, this);
     this.hub.loadFrom(saved.hub);
+    this.sink.loadFrom(saved.sink ?? {});
+    this.mapPoints.loadFrom(saved.mapPoints ?? {});
+    this.story.loadFrom(saved.story ?? null);
+    this.areas.reset();
+    this.dayClock.loadFrom(saved.dayClock ?? null);
     this.factory.setCloud(saved.cloud ?? {});
     this.returnUnusableHubFuel();
     this.handcraft.loadFrom(saved.handcraft);
     this.equipCraft.loadFrom(saved.equipCraft ?? {});
+    this.gunCraft.loadFrom(saved.gunCraft ?? {});
+    this.gunsmith.loadFrom(saved.gunsmith ?? {});
     this.resetActionState();
     this.hotbar.loadFrom(saved.hotbar ?? {});
     this.gear.loadFrom(saved.gear ?? null); // この仕組みより前のセーブは、ピッケル・斧を両方装備した状態にする
     this.loadGuard.loadFrom(saved.loadGuard);
     this.chainsaw.loadFrom(saved.chainsaw);
+    this.ammo = new Map(Object.entries(saved.ammo ?? {}));
     this.setCreative(Boolean(saved.creative), { silent: true });
     this.restoreTrees(saved.world?.cutTrees ?? [], saved.world?.treeWood ?? {});
     this.player.loadFrom(saved.player);
@@ -588,6 +731,8 @@ class Game {
       this.player.position.z = pose.z;
     }
     this.player.tick(this.tickSeconds, this.moveDirection, this.wantsDash);
+    // 生産の間引きの中心（仕様10.6）。スマホだけ（ユーザー「あくまでスマホ時」）。PCは全部を毎回計算する
+    this.factory.lodCenter = this.touch?.enabled || document.body.classList.contains('is-touch') ? this.player.position : null;
     this.factory.tick();
     this.farm.tick();
     this.mining.tick();
@@ -597,6 +742,7 @@ class Game {
     // 作業台の画面（Hubの作業台タブ・装備作業場）を開いている間だけ、製作ボタンの長押しで手作りが進む
     this.handcraft.tick(this.panels.benchCraft === this.handcraft && this.isNearHub());
     this.equipCraft.tick(this.panels.benchCraft === this.equipCraft);
+    this.gunCraft.tick(this.panels.benchCraft === this.gunCraft);
     this.saveSystem.tick();
   }
 
@@ -622,6 +768,62 @@ class Game {
     const rest = fuel.amount - toCloud;
     if (rest > 0) this.inventory.add(fuel.item, rest);
     hub.fuel = null;
+  }
+
+  /** セーブしてタイトル画面へ戻る（ページを開き直す。?title=0・?seed= は外す） */
+  async returnToTitle() {
+    try {
+      this.saveSystem.saveToBrowser();
+      await Promise.race([this.saveSystem.lastWrite?.done, new Promise((resolve) => setTimeout(resolve, 4000))]);
+    } catch (error) {
+      console.warn('[title] セーブに失敗しました', error);
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.delete('title');
+    url.searchParams.delete('seed');
+    try {
+      window.sessionStorage.removeItem('factory-proto-pending-world');
+    } catch {}
+    window.location.replace(url.toString());
+  }
+
+  /** プレイヤーから Hub の中心までの距離（Hub が無ければ Infinity） */
+  /** 弓の引き絞り（0〜1）。押していた時間 / chargeSeconds */
+  chargeOf(equip, startedAt) {
+    return Math.max(0, Math.min(1, (performance.now() - (startedAt ?? performance.now())) / 1000 / (equip.chargeSeconds ?? 1)));
+  }
+
+  /** 弓の飛ぶ距離: 引き絞るほど minRange から range まで伸びる */
+  bowRange(equip, charge) {
+    const min = equip.minRange ?? equip.range * 0.3;
+    return min + (equip.range - min) * charge;
+  }
+
+  /** 構える（1.0.0: サイトを付けた銃だけ）。もう一度でやめる */
+  toggleAim(force = null) {
+    const equip = this.hotbar.equipOf(this.hotbar.selectedEntry);
+    const can = Boolean(equip?.zoom) && !this.buildMode.active && !this.driving && !this.riding && !this.panels.isOpen;
+    const next = force ?? !this.aiming;
+    if (next && !can) {
+      if (force === null && equip?.ammo) this.hud.toast('構えるには銃作業台でサイトを付けます');
+      this.aiming = null;
+    } else this.aiming = next ? equip : null;
+    this.cameraRig.adsTarget = this.aiming ? this.aiming.zoom : 1;
+    document.body.classList.toggle('is-aiming', Boolean(this.aiming));
+  }
+
+  /** 毎フレーム: 持ち替え・建築・乗車などで構えを外す */
+  updateAim() {
+    if (!this.aiming) return;
+    const equip = this.hotbar.equipOf(this.hotbar.selectedEntry);
+    if (equip !== this.aiming || this.buildMode.active || this.driving || this.riding || this.panels.isOpen || this.mining.active) this.toggleAim(false);
+  }
+
+  distanceToHub() {
+    const hub = this.hubBuilding;
+    if (!hub) return Infinity;
+    const def = this.data.buildings.get('hub');
+    return Math.hypot(this.player.position.x - (hub.x + def.size.width / 2), this.player.position.z - (hub.z + def.size.depth / 2));
   }
 
   get hubBuilding() {
@@ -658,12 +860,12 @@ class Game {
       // ベルト・分岐機などは近づくだけでは案内しない（クリック・タップで開く）
       if (def.kind === 'belt' || def.kind === 'splitter' || def.kind === 'merger') continue;
       // 壁・柵・銅線・土台は調べる対象にしない（2026-12-05）
-      if (FARM_SILENT_KINDS.has(def.kind) || (def.kind === 'fence' && !def.gate)) continue;
+      if ((FARM_SILENT_KINDS.has(def.kind) && !(def.kind === 'wall' && def.gate)) || TARGET_EXCLUDED_KINDS.has(def.kind) || (def.kind === 'fence' && !def.gate)) continue;
       const size = rotatedSize(def.size, building.rotation);
       // 占有範囲の長方形までの距離
       const dx = Math.max(building.x - position.x, 0, position.x - (building.x + size.width));
       const dz = Math.max(building.z - position.z, 0, position.z - (building.z + size.depth));
-      const center = footprintCenter(building.x, building.z, def.size, building.rotation);
+      const center = def.kind === 'wall' ? (({ cx, cz }) => ({ x: cx, z: cz }))(wallBox(def, building)) : footprintCenter(building.x, building.z, def.size, building.rotation);
       const farmAction = this.farmBuildingAction(building, def);
       if (farmAction) {
         consider({
@@ -681,6 +883,7 @@ class Game {
         key: `b:${building.id}`,
         kind: def.kind === 'hub' ? 'hub' : 'building',
         building,
+        def,
         distance: Math.hypot(dx, dz),
         range: def.kind === 'hub' ? range : range * 0.7,
         label: def.kind === 'hub' ? 'Hubを開く（納品・作業台）' : `${def.name}を開く`,
@@ -761,12 +964,14 @@ class Game {
       });
     }
     this.farmCandidates(position, consider);
-    return list.sort((a, b) => a.distance - b.distance);
+    for (const candidate of list) candidate.rank = targetRank(candidate);
+    return list.sort((a, b) => a.rank - b.rank || a.distance - b.distance);
   }
 
   /** 柵の扉・変圧器・中継器はその場で切り替える（パネルを開かない） */
   farmBuildingAction(building, def) {
     if (def.kind === 'fence' && def.gate) return { action: 'gate', label: building.open ? '柵の扉を閉める' : '柵の扉を開ける' };
+    if (def.kind === 'wall' && def.gate) return { action: 'gate', label: building.open ? '扉を閉める' : '扉を開ける' };
     if (def.kind === 'transformer') return { action: 'transformer', label: `変圧器の切替（今: ${TRANSFORMER_MODE_NAMES[building.mode ?? 'on']}）` };
     if (def.kind === 'repeater') return { action: 'repeater', label: `中継器の遅れ（今: ${building.delay ?? 1}）` };
     return null;
@@ -1058,10 +1263,39 @@ class Game {
       const mouseOrbit = !isTouch && (event.button === 1 || event.button === 2);
       // 2026-12-05 ユーザー: 画面タップで使う動作は廃止したので、道具・武器を持っていても1本指ドラッグは常にカメラ
       const touchOrbit = isTouch && !this.buildMode.active;
+      // 建築モードのスマホ: なぞって敷く物以外は、1本指のスライドで見る場所を動かす（1.0.0 仕様 6.2）
+      if (isTouch && this.buildMode.active && this.buildMode.touchPans) {
+        this.buildPan = { id: event.pointerId, start: point, last: point, moved: false };
+        try { this.canvas.setPointerCapture?.(event.pointerId); } catch { /* 指がもう離れている */ }
+        return;
+      }
       if (!mouseOrbit && !touchOrbit) return;
       if (event.button === 1) event.preventDefault(); // 中ボタンの自動スクロールを止める
       this.cameraDrag = { id: event.pointerId, start: point, last: point, moved: false };
       this.canvas.setPointerCapture?.(event.pointerId);
+    });
+    this.input.onPointer('move', (point, event) => {
+      const pan = this.buildPan;
+      if (!pan || pan.id !== event.pointerId) return;
+      if (this.input.pinching) {
+        pan.moved = true;
+        pan.last = point;
+        return;
+      }
+      if (!pan.moved && Math.hypot(point.x - pan.start.x, point.y - pan.start.y) > DRAG_THRESHOLD_PX) pan.moved = true;
+      if (pan.moved) {
+        const rig = this.cameraRig;
+        const w = this.canvas.clientWidth || 1;
+        const h = this.canvas.clientHeight || 1;
+        const perPixel = w < h ? (rig.zoom * 0.8) / w : rig.zoom / h;
+        const forward = rig.groundForward();
+        const right = rig.groundRight();
+        const dx = (point.x - pan.last.x) * perPixel;
+        const dy = (point.y - pan.last.y) * perPixel;
+        this.buildMode.focus.x += -right.x * dx + forward.x * dy;
+        this.buildMode.focus.z += -right.z * dx + forward.z * dy;
+      }
+      pan.last = point;
     });
     this.input.onPointer('move', (point, event) => {
       const drag = this.cameraDrag;
@@ -1084,6 +1318,11 @@ class Game {
       drag.last = point;
     });
     const end = (point, event) => {
+      const pan = this.buildPan;
+      if (pan && pan.id === event.pointerId) {
+        this.pointerWasCameraDrag = pan.moved || this.input.pinching;
+        this.buildPan = null;
+      }
       const drag = this.cameraDrag;
       if (!drag || drag.id !== event.pointerId) return;
       this.pointerWasCameraDrag = drag.moved || this.input.pinching;
@@ -1106,7 +1345,8 @@ class Game {
     this.input.onPointer('down', (point, event) => {
       if (!this.buildMode.active) return;
       this.buildMode.pointerIsTouch = event.pointerType === 'touch';
-      if (event.pointerType === 'touch') this.buildMode.onPointerMove(point);
+      // スライドで動かすときは、指を置いただけでは置き場所を動かさない（離したときにタップなら選ぶ）
+      if (event.pointerType === 'touch' && !this.buildMode.touchPans) this.buildMode.onPointerMove(point);
       this.buildMode.onPointerDown(point, event);
     });
     this.input.onPointer('move', (point, event) => {
@@ -1138,7 +1378,9 @@ class Game {
       // 2026-12-05 ユーザー: クリック・タップで直接選んだら、そのまま実行（↓もそこへ移す）
       const target = this.targetAtPointer(point);
       if (!target) return;
-      if (target.distance > target.range) {
+      // 1.0.0 E4: 見えている設備を直接タップしたときは、調べるキーより少し遠くまで届く（大きい設備で届かなかった）
+      const tapRange = target.kind === 'building' || target.kind === 'hub' ? target.range * 1.6 : target.range;
+      if (target.distance > tapRange) {
         this.hud.toast('もっと近づいてください');
         return;
       }
@@ -1197,7 +1439,7 @@ class Game {
         this.useItemDown(); // 選んでいる畑か一番近い畑へ
         return;
       }
-      if (equip.type === 'food' || equip.type === 'scanner') {
+      if (equip.type === 'food' || equip.type === 'scanner' || equip.type === 'fishing') {
         this.useSelectedTool();
         return;
       }
@@ -1211,6 +1453,10 @@ class Game {
       if (!action || action.pointerId !== event.pointerId) return;
       this.action = null;
       if (action.equip.type === 'chainsaw') this.chainsaw.stop();
+      if (action.equip.type === 'bow') {
+        this.bowCharge = this.chargeOf(action.equip, action.startedAt);
+        this.attack(action.equip, point ?? action.point);
+      }
       if (action.equip.type === 'single' || action.equip.type === 'shotgun') this.attack(action.equip, point ?? action.point);
       if (action.equip.type === 'detonator' && !action.fired) {
         const aim = this.aimPointFrom(point ?? action.point);
@@ -1231,6 +1477,10 @@ class Game {
     const equip = this.hotbar.equipOf(entry);
     if (equip?.type === 'scanner') {
       this.panels.open('scanner');
+      return;
+    }
+    if (equip?.type === 'fishing') {
+      this.fishing.use(equip);
       return;
     }
     if (equip?.type !== 'food') return;
@@ -1323,7 +1573,7 @@ class Game {
       return;
     }
     if (equip.type === 'auto') this.useHeld = equip;
-    else if (equip.type === 'single' || equip.type === 'shotgun') this.aimHold = { equip, item: entry.item, dir: null };
+    else if (equip.type === 'single' || equip.type === 'shotgun' || equip.type === 'bow') this.aimHold = { equip, item: entry.item, dir: null, startedAt: performance.now() };
     else this.attackAt(equip, this.autoAimPoint(equip));
   }
 
@@ -1342,6 +1592,10 @@ class Game {
     }
     if (!this.hotbar.isAvailable(entry)) {
       this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
+      return;
+    }
+    if (equip.type === 'fishing') {
+      this.useSelectedTool();
       return;
     }
     // 種: 選んでいる畑（なければ一番近い蒔ける畑）に蒔く
@@ -1407,6 +1661,7 @@ class Game {
       if (entry?.item === hold.item && !this.panels.isOpen) {
         const dir = hold.dir ?? this.aimHoldDirection();
         const position = this.player.position;
+        if (hold.equip.type === 'bow') this.bowCharge = this.chargeOf(hold.equip, hold.startedAt);
         this.attackAt(hold.equip, { x: position.x + dir.x * hold.equip.range, z: position.z + dir.z * hold.equip.range });
       }
     }
@@ -1523,6 +1778,14 @@ class Game {
       if (equip.type === 'shotgun' && this.ammoLeft(this.reloadState.item, equip) > 0) this.stopReload();
       else return;
     }
+    if (equip.type === 'bow' && !this.creative && this.inventory.count(equip.ammo) <= 0) {
+      this.combat.setCooldown(tick, { cooldownSeconds: 0.3 });
+      if (performance.now() - (this.dryHintAt ?? -1e9) > 3000) {
+        this.dryHintAt = performance.now();
+        this.hud.toast('矢がありません。装備作業場で作れます（鉄のロッド＋羽根）', 'warn');
+      }
+      return;
+    }
     if (equip.magazine && this.ammoLeft(this.hotbar.selectedEntry?.item, equip) <= 0) {
       // 引き金を引くたびに1回だけ（押しっぱなしで鳴り続けない）
       if (this.dryFired) return;
@@ -1579,6 +1842,14 @@ class Game {
     if (equip.type === 'shotgun') {
       this.fireShotgun(equip, origin, angle, tick);
       return;
+    }
+    if (equip.type === 'bow') {
+      // 弓（1.0.0 仕様 7.7）: 引き絞った時間で飛ぶ距離と威力が決まる。矢を1本使う
+      const charge = this.bowCharge ?? 1;
+      this.bowCharge = null;
+      equip = { ...equip, range: this.bowRange(equip, charge), damage: Math.max(1, Math.round(equip.damage * (0.4 + 0.6 * charge))) };
+      this.takeAmmo(equip, 1);
+      this.hud.renderHotbar();
     }
     angle += (((Math.random() * 2 - 1) * (equip.spreadDegrees ?? 0)) * Math.PI) / 180;
     const end = { x: origin.x + Math.sin(angle) * equip.range, y: origin.y, z: origin.z + Math.cos(angle) * equip.range };
@@ -1648,7 +1919,8 @@ class Game {
   /** 弾倉の残り（初めて使う銃は満タン） */
   ammoLeft(item, equip) {
     if (!item || !equip?.magazine) return Infinity;
-    if (!this.ammo.has(item)) this.ammo.set(item, equip.magazine);
+    // 作った直後は空（1.0.0 仕様 6.5: 作成後すぐに弾が込められている仕様を廃止。リロードで込める）
+    if (!this.ammo.has(item)) this.ammo.set(item, 0);
     return this.ammo.get(item);
   }
 
@@ -1751,7 +2023,7 @@ class Game {
       && this.ammoLeft(entry?.item, weapon) > 0 && (this.playerModel.aimWeight ?? 1) >= 0.8;
     this.audio?.setLoop('rifleLoop', firingAuto ? 1 : 0);
     // 銃は押している間・撃つ直前に構える
-    const gun = weapon && (weapon.type === 'single' || weapon.type === 'auto' || weapon.type === 'shotgun');
+    const gun = weapon && (weapon.type === 'single' || weapon.type === 'auto' || weapon.type === 'shotgun' || weapon.type === 'bow');
     if (this.aimHold && this.aimHold.equip !== weapon) this.aimHold = null;
     this.playerModel.setAiming?.(Boolean(gun && (this.action || this.useHeld || this.pendingShot || this.aimHold)));
     if (this.aimHold) {
@@ -1759,7 +2031,8 @@ class Game {
       const dir = this.aimHoldDirection();
       const position = this.player.position;
       const origin = { x: position.x, y: this.playerFloor() + this.data.config.combat.aimHeight, z: position.z };
-      this.renderer.effects.showAim(origin, { x: origin.x + dir.x * weapon.range, z: origin.z + dir.z * weapon.range }, true);
+      const reach = weapon.type === 'bow' ? this.bowRange(weapon, this.chargeOf(weapon, this.aimHold.startedAt)) : weapon.range;
+      this.renderer.effects.showAim(origin, { x: origin.x + dir.x * reach, z: origin.z + dir.z * reach }, true);
       if (this.aimHold.dir) this.player.faceTowards(normalizeAngle(Math.atan2(dir.x, dir.z) + Math.PI), this.data.config.combat.facingHoldSeconds);
       return;
     }
@@ -1794,7 +2067,8 @@ class Game {
     const dx = aim.x - origin.x;
     const dz = aim.z - origin.z;
     const length = Math.hypot(dx, dz) || 1;
-    const reach = Math.min(length, weapon.range);
+    const maxReach = weapon.type === 'bow' ? this.bowRange(weapon, this.action ? this.chargeOf(weapon, this.action.startedAt) : 0) : weapon.range;
+    const reach = weapon.type === 'bow' ? maxReach : Math.min(length, maxReach);
     this.renderer.effects.showAim(origin, { x: origin.x + (dx / length) * reach, z: origin.z + (dz / length) * reach }, Boolean(this.action));
     // 銃を構えている間は狙う方向を向く
     if (this.action && gun) this.player.faceTowards(normalizeAngle(Math.atan2(dx, dz) + Math.PI), this.data.config.combat.facingHoldSeconds);
@@ -1867,6 +2141,15 @@ class Game {
       this.settings.set('showPerf', this.hud.showPerf);
     }
 
+    // 着陸シーン中（1.0.0 段階7b）: 操作を止める（ハッチから出て歩く動きだけシーンが渡す）
+    if (this.landing?.blocksInput) {
+      this.moveDirection = { ...this.landing.moveDirection };
+      this.wantsDash = false;
+      this.driveControls = { throttle: 0, steer: 0, brake: true };
+      if (input.wasPressed('cancel')) this.landing.skip();
+      return;
+    }
+
     // 緊急停止中（仕様24-4）: ダイアログの操作だけ受け付ける
     if (this.loadGuard.paused) {
       this.moveDirection = { x: 0, z: 0 };
@@ -1886,13 +2169,21 @@ class Game {
     if (this.panels.isOpen) {
       this.driveControls = { throttle: 0, steer: 0, brake: true };
       if (input.wasPressed('cancel') || input.wasPressed('inventory') && this.panels.current.kind === 'inventory'
-        || input.wasPressed('sonar') && this.panels.current.kind === 'sonar') this.panels.close();
+        || input.wasPressed('sonar') && this.panels.current.kind === 'sonar'
+        || input.wasPressed('map') && this.panels.current.kind === 'map') this.panels.close();
       // 作業台: Space で製作ボタンの押しっぱなしを切り替え
       else if (input.wasPressed('jump') && this.panels.benchCraft) this.panels.benchCraft.toggleHolding();
       this.moveDirection = { x: 0, z: 0 };
       return;
     }
 
+    // マップ（1.0.0）: M キー。開いている間は M でも閉じる（上のパネル表示中の処理）
+    if (input.wasPressed('map')) {
+      this.panels.open('map');
+      this.moveDirection = { x: 0, z: 0 };
+      return;
+    }
+    if (input.wasPressed('aim')) this.toggleAim();
     if (input.wasPressed('cameraLeft')) rig.rotate(-1); // 画面右上の回転ボタン（十字キーからは外した。2026-12-05）
     if (input.wasPressed('cameraRight')) rig.rotate(1);
     if (input.wasPressed('zoomIn')) rig.zoomBy(-2);
@@ -1985,7 +2276,7 @@ class Game {
       if (input.wasPressed('liftMode')) this.buildMode.toggleLiftMode();
       if (input.wasPressed('slide')) this.buildMode.cycleCurveMode(); // C: ベルトのカーブ（建築中はスライドしない）
       const digit = input.consumeDigit();
-      if (digit) {
+      if (digit > 0) {
         const def = this.buildMode.typesInCategory()[digit - 1];
         if (def && this.factory.isUnlocked(def.id)) this.buildMode.select(def.id);
       }
@@ -2034,7 +2325,8 @@ class Game {
     const wheel = input.consumeWheel();
     if (wheel) rig.zoomBy(wheel * 1.5);
     const digit = input.consumeDigit();
-    if (digit) this.hud.selectSlot(digit - 1);
+    if (digit === 0) this.hotbar.holster();
+    else if (digit) this.hud.selectSlot(digit - 1);
 
     // 画面基準の入力 → ワールド方向（カメラの向きに合わせる）
     const forward = rig.groundForward();
@@ -2092,6 +2384,22 @@ class Game {
     this.frameScheduler = new FrameScheduler(this.engine, () => this.frame());
     this.frameScheduler.configure({ vsync: this.settings.get('vsync'), fpsLimit: this.settings.get('fpsLimit') });
     this.frameScheduler.start();
+    // 1.0.0 段階7b: 新しいワールドは着陸シーンから
+    if (this.introPending) {
+      this.introPending = false;
+      this.landing = new LandingScene(this).start();
+    }
+    // 1.0.0 段階6（仕様10.7）: スマホでは、遠くの工場の計算を間引いていることを最初に知らせる
+    if (this.touch?.enabled || window.matchMedia?.('(pointer: coarse)').matches) {
+      setTimeout(() => this.hud?.toast('スマホでは、遠くの工場の計算を間引いてまとめて行います（生産量は変わりません）'), 2500);
+    }
+    // 2026-12-08: タブを切り替える・アプリを閉じるときにも保存する（自動保存の間に閉じても進みが消えないように）。
+    // 前の保存から20秒以上たっているときだけ
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'hidden') return;
+      const last = this.saveSystem.lastSavedAt?.getTime() ?? 0;
+      if (Date.now() - last >= 20000 && this.saveSystem.saveToBrowser()) this.saveSystem.ticksSinceAutosave = 0;
+    });
   }
 
   frame() {
@@ -2109,6 +2417,12 @@ class Game {
 
     this.handleFrameInput(deltaSeconds);
     this.loop.advance(deltaMs);
+    this.benchmark?.frame(deltaSeconds); // ベンチマーク中: 自動で歩かせて数値を取る
+    this.landing?.update(deltaSeconds);
+    this.story.update(deltaSeconds);
+    this.areas.update(deltaSeconds);
+    this.bgm.update(deltaSeconds);
+    this.logiComms.update(deltaSeconds);
 
     // ---- 描画への反映 ----
     const player = this.player;
@@ -2116,6 +2430,7 @@ class Game {
     // 泳ぐ（2026-12-05）: 水面のセルにいて地面の高さなら、体を水に沈めて半分の速さ
     player.swimming = player.onGround && player.position.y < 0.05 && this.factory.isWaterCell(Math.floor(player.position.x), Math.floor(player.position.z));
     if (player.swimming) this.playerModel.root.position.y -= 1.05;
+    this.updateDeepWater(player, deltaSeconds);
     // 選んでいる道具・武器を背負う（採掘中は鉱石=ツルハシ・木=斧を手に持つ）
     if (!this.mining.active) {
       const selected = this.hotbar.selectedEntry;
@@ -2139,7 +2454,10 @@ class Game {
 
     const driven = this.driving ? this.vehicles.vehicles.get(this.driving) : null;
     const riddenTrain = this.riding ? this.rail.trains.get(this.riding) : null;
-    if (riddenTrain) {
+    const landingTarget = this.landing?.cameraTarget();
+    if (landingTarget) {
+      this.cameraRig.follow(landingTarget);
+    } else if (riddenTrain) {
       const pose = this.ridePose(riddenTrain);
       this.cameraRig.follow(new BABYLON.Vector3(pose.x, pose.y ?? 0, pose.z));
     } else if (driven) {
@@ -2152,15 +2470,31 @@ class Game {
       // 進む方向を少し広く映す（先読み）。急に向きを変えても画面が跳ねないよう、先読み量もなめらかに追う
       const leadRate = 1 - Math.exp(-deltaSeconds * 3);
       this.cameraLead ??= { x: 0, z: 0 };
-      this.cameraLead.x += (player.velocity.x * 0.22 - this.cameraLead.x) * leadRate;
-      this.cameraLead.z += (player.velocity.z * 0.22 - this.cameraLead.z) * leadRate;
+      // 構えている間は、狙う方向（画面の上）の先を映す
+      let aimLeadX = 0;
+      let aimLeadZ = 0;
+      if (this.aiming) {
+        const forward = this.cameraRig.groundForward();
+        const reach = Math.min(12, (this.aiming.range ?? 20) * 0.35);
+        aimLeadX = forward.x * reach;
+        aimLeadZ = forward.z * reach;
+      }
+      // 1.0.0 E8: 止まったとき・向きを変えたときに先読みが残って画面が行き過ぎて戻っていた。
+      // 先読みを小さめにし、縮むとき（止まる・切り返す）は速く戻す
+      const wantX = player.velocity.x * 0.16 + aimLeadX;
+      const wantZ = player.velocity.z * 0.16 + aimLeadZ;
+      const shrinking = Math.hypot(wantX, wantZ) < Math.hypot(this.cameraLead.x, this.cameraLead.z) - 0.05
+        || wantX * this.cameraLead.x + wantZ * this.cameraLead.z < 0;
+      const rate = shrinking ? 1 - Math.exp(-deltaSeconds * 8) : leadRate;
+      this.cameraLead.x += (wantX - this.cameraLead.x) * rate;
+      this.cameraLead.z += (wantZ - this.cameraLead.z) * rate;
       this.cameraRig.follow(new BABYLON.Vector3(player.position.x + this.cameraLead.x, this.playerFloor(), player.position.z + this.cameraLead.z));
     }
     this.cameraRig.update(deltaSeconds);
 
     this.renderer.update(deltaSeconds, (buildingId) => {
       const building = this.factory.buildings.get(buildingId);
-      if (building?.typeId === 'hub') return { shuttleProgress: this.hub.shuttleProgress, generating: building.generating ?? 0 };
+      if (building?.typeId === 'hub') return { shuttleProgress: this.hub.shuttleProgress, launchStage: this.hub.launchStage, ready: this.hub.state === 'ready', filled: Object.keys(this.hub.delivered).length > 0, generating: building.generating ?? 0, roundTripSeconds: this.hub.roundTripTicks / this.hub.tps, growth: this.hub.growthStage };
       if (building?.typeId === 'space_elevator') return { shuttleProgress: this.hub.elevator.shuttleProgress };
       if (building?.typeId === 'target_dummy') return { down: this.combat.down.has(buildingId), hitAge: building.lastHitTick === undefined ? 9 : (this.loop.tickCount - building.lastHitTick) / 60 };
       const def = building ? this.data.buildings.get(building.typeId) : null;
@@ -2200,6 +2534,10 @@ class Game {
     }
     this.renderer.vehicleDockArrows.animate();
     this.updateActions();
+    this.updateAim();
+    this.fishing.update();
+    this.dayClock.update(deltaSeconds);
+    this.renderer.applyDaylight(this.dayClock.sunElevation(), this.dayClock.fraction, this.data.config.dayNight?.nightLight);
     this.renderer.effects.update(deltaSeconds);
     this.overlay.update(deltaSeconds);
 
@@ -2209,7 +2547,7 @@ class Game {
     this.targeting.update();
     const busy = this.buildMode.active || this.mining.active || this.driving;
     this.interactionTarget = busy ? null : this.targeting.current;
-    this.renderer.showTargetMarker(this.interactionTarget?.markerPosition ?? null);
+    this.renderer.showTargetMarker(this.landing?.blocksInput ? null : this.interactionTarget?.markerPosition ?? null);
 
     this.hud.updateFrame();
     this.panels.updateFrame();
@@ -2272,6 +2610,11 @@ class Game {
  * ゲーム内で新規作成・別ワールドの読み込みをして開き直したとき・?seed=・?title=0 はタイトルを出さずにすぐ読み込む。
  */
 function launch() {
+  saveStore.init(); // ブラウザ内セーブ（この端末・クラウド）を先に読み始める（2026-12-08）
+  if (new URLSearchParams(location.search).get('benchmark') === '1') {
+    boot({ kind: 'benchmark' });
+    return;
+  }
   if (shouldSkipTitle(readPendingWorld())) {
     boot();
     return;
@@ -2293,6 +2636,7 @@ function launch() {
  * @param {AudioSystem} [audio] タイトルで作った効果音（作り直さずに使う）
  */
 async function boot(start = null, audio = null) {
+  const bootStart = performance.now();
   const loading = document.getElementById('loading');
   // 読み込みバー: 段階ごとに全体のどこからどこまでかを決めて進める
   const fill = loading?.querySelector('[data-fill]');
@@ -2314,6 +2658,8 @@ async function boot(start = null, audio = null) {
     if (typeof BABYLON === 'undefined') throw new Error('Babylon.js を読み込めませんでした。ネットワーク接続を確認してください。');
     setProgress(0.02, 'データを読み込んでいます…');
     const data = await loadGameData();
+    setProgress(0.08, 'セーブデータを確認しています…');
+    await saveStore.init();
     setProgress(0.1, 'アイテムを準備しています…');
     await paint();
     await generateItemIcons(data);
@@ -2321,20 +2667,28 @@ async function boot(start = null, audio = null) {
     await paint();
     // タイトルで選んだ始め方 → 始めるワールド。ロードはセーブのワールド（大きさ・シード・地形の版）で作ってから読み込む
     let pending = null;
-    if (start?.kind === 'new') pending = { settings: start.settings };
+    const benchmark = start?.kind === 'benchmark';
+    if (benchmark) pending = { settings: { size: 'giant', seed: BENCHMARK_SEED, generator: BENCHMARK_GENERATOR } };
+    else if (start?.kind === 'new') pending = { settings: start.settings };
     else if (start?.kind === 'load') {
       const world = JSON.parse(start.saveText)?.world ?? {};
       pending = { settings: { size: world.size ?? sizeNameOf(data.config.world, world.sizeX), seed: world.seed, generator: world.generator ?? 1 }, saveText: start.saveText };
     }
-    const game = new Game(data, document.getElementById('game-canvas'), document.getElementById('ui-root'), { pending, audio });
+    const game = new Game(data, document.getElementById('game-canvas'), document.getElementById('ui-root'), { pending, audio, benchmark });
     window.game = game; // デバッグ用（ブラウザのコンソールから参照できる）
     const seedText = `シード ${game.worldConfig.seed}`;
     setProgress(0.35, `地形をつくっています…（${seedText}）`);
     await paint();
     const worldStage = stage(0.35, 0.97);
+    const worldGenStart = performance.now();
     await game.prepareWorld((ratio, text) => worldStage(ratio, text ? `${text}（${seedText}）` : text));
+    const worldGenMs = performance.now() - worldGenStart;
     setProgress(1, '完了');
     game.start();
+    if (benchmark) {
+      const loadMs = performance.now() - bootStart;
+      setTimeout(() => new Benchmark(game, { worldGenMs, loadMs }).run().catch((error) => console.error('[benchmark]', error)), 400);
+    }
     await paint();
     loading?.classList.add('is-done');
     setTimeout(() => loading?.remove(), 350);

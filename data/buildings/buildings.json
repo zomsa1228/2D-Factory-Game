@@ -1,5 +1,5 @@
 {
-  "_comment": "設備定義。サイズとコストは仮値。速度・電力も仮値。採掘速度(個/分) = 純度倍率 × クロック速度 × 基本速度（純度倍率: 低0.5／通常1／高2）。加工設備はレシピ時間 ÷ クロック速度。消費電力(MW) = 基本電力 × クロック速度^1.321928。ports は回転0（正面=南）のローカル座標（x: 西→東, z: 南→北）。category は建築メニューの分類。",
+  "_comment": "設備定義。サイズとコストは仮値。速度・電力も仮値。採掘速度(個/分) = 純度倍率 × クロック速度 × 基本速度（純度倍率: 低0.5／通常1／高2）。加工設備はレシピ時間 ÷ クロック速度。消費電力(MW) = 基本電力 × クロック速度^1.321928。ports は回転0（正面=南）のローカル座標（x: 西→東, z: 南→北）。category は建築メニューの分類。 2026-12-09（1.0.0）: 鋳造炉・銃作業台・シンク・スマート分配器を追加。精製機にベルトの入口を追加（アルミナ溶液用）。",
   "buildings": [
     {
       "id": "miner",
@@ -646,7 +646,7 @@
         }
       ],
       "unlockedAtStart": true,
-      "description": "電柱→電柱、または電柱→設備の接続口（電線モードで矢印が出る所）を1本の線で結ぶ。地面には置けず、設備どうしも直接はつなげない。1本にワイヤー×1。"
+      "description": "電柱→電柱、または電柱→設備の接続口（電線モードで矢印が出る所）を1本の線で結ぶ。地面には置けず、設備どうしも直接はつなげない。1本にワイヤー×1。つないだ後は、次の線を引くときに始点を選び直す。"
     },
     {
       "id": "biomass_burner",
@@ -804,7 +804,7 @@
       "buildable": true,
       "cost": [],
       "unlockedAtStart": true,
-      "description": "納品・技術解放の拠点。作業台・発電所（バイオマス発電機と同じ。木材・バイオマス・固形バイオ燃料で最大30MW。背面の接続口に電柱から電線をつなぐと送電）・アイテム保管を内蔵する。解体して別の場所に置き直せる（保管アイテムはクラウドで管理されるので失われない）。ワールドに1つだけ。",
+      "description": "納品・技術解放の拠点。納品物はロケットの横の倉庫に入り、揃ったら打ち上げボタンで送る。後ろの2つの搬入口にベルトをつなぐと、今の課題の品物を自動で倉庫へ入れる。作業台・発電所（バイオマス発電機と同じ。木材・バイオマス・固形バイオ燃料で最大30MW。背面の接続口に電柱から電線をつなぐと送電）・アイテム保管を内蔵する。解体して別の場所に置き直せる（保管アイテムはクラウドで管理されるので失われない）。ワールドに1つだけ。",
       "category": "special",
       "generatorMW": 30,
       "fuelSlots": 1,
@@ -822,7 +822,25 @@
           "energyMJ": 450
         }
       ],
-      "generatorSameAs": "biomass_burner"
+      "generatorSameAs": "biomass_burner",
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 1,
+          "z": 4,
+          "side": "back",
+          "role": "delivery"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 3,
+          "z": 4,
+          "side": "back",
+          "role": "delivery"
+        }
+      ]
     },
     {
       "id": "death_crate",
@@ -2542,6 +2560,44 @@
       "description": "液体を2400m³まで貯める。前後の液体口のどちらからでも出し入れする。"
     },
     {
+      "id": "geyser_power_plant",
+      "name": "間欠泉発電所",
+      "kind": "generator",
+      "category": "power",
+      "model": "geyser_power_plant",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2.4
+      },
+      "placement": "resource_node",
+      "nodeResources": [
+        "geyser"
+      ],
+      "generatorMW": 200,
+      "geothermal": {
+        "low": 0.5,
+        "normal": 1,
+        "high": 2
+      },
+      "ports": [],
+      "cost": [
+        {
+          "item": "steel_beam",
+          "amount": 20
+        },
+        {
+          "item": "steel_pipe",
+          "amount": 20
+        },
+        {
+          "item": "circuit_board",
+          "amount": 10
+        }
+      ],
+      "description": "間欠泉の上に建てる発電所（1.0.0）。燃料は要らず、通常の間欠泉で最大200MW（低い間欠泉は半分、高い間欠泉は2倍）。間欠泉は間欠泉バイオームに湧く。"
+    },
+    {
       "id": "water_pump",
       "name": "揚水ポンプ",
       "kind": "fluid_extractor",
@@ -2708,6 +2764,13 @@
         },
         {
           "kind": "item",
+          "io": "in",
+          "x": 1,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "item",
           "io": "out",
           "x": 0,
           "z": 0,
@@ -2731,7 +2794,7 @@
           "amount": 40
         }
       ],
-      "description": "原油から燃料・プラスチック・ゴム・廃重油・石油コークスを作る。液体の入口は後ろ。出口は正面の左がベルト（品物）、右が液体。プラスチックやゴムは廃重油も同時に出る。"
+      "description": "原油から燃料・プラスチック・ゴム・廃重油・石油コークスを、ボーキサイトと水からアルミナ溶液を作る。後ろの左が液体、右がベルトの入口。出口は正面の左がベルト（品物）、右が液体。"
     },
     {
       "id": "filler",
@@ -2869,8 +2932,8 @@
           "amount": 10
         },
         {
-          "item": "computer",
-          "amount": 2
+          "item": "motor",
+          "amount": 4
         }
       ],
       "description": "液体2種類とベルトの品物2種類を混ぜる。後ろの左2つが液体、右2つがベルトの入口。正面の左が液体、右がベルトの出口。",
@@ -2986,7 +3049,7 @@
           "amount": 60
         }
       ],
-      "description": "宇宙へ物資を送る塔。全フェーズを終えると解放されるやり込み要素。便ごとに納品物と数量がランダムで決まる納品をここで行う。ワールドに1つだけ。",
+      "description": "宇宙へ物資を送る塔。チュートリアルを終えると解放される。便ごとに納品物と数量がランダムで決まり、送るとチケットがもらえる（チケットはHubのショップで使う）。ワールドに1つだけ。",
       "modelSize": {
         "width": 4,
         "depth": 4,
@@ -3023,6 +3086,10 @@
         {
           "item": "plastic",
           "amount": 10
+        },
+        {
+          "item": "gpu",
+          "amount": 1
         }
       ],
       "description": "ベルトで受け取ったアイテムをクラウドストレージ（Hubの保管）へ送る。",
@@ -3062,6 +3129,10 @@
         {
           "item": "plastic",
           "amount": 10
+        },
+        {
+          "item": "gpu",
+          "amount": 1
         }
       ],
       "description": "クラウドストレージから選んだアイテムを取り出してベルトへ送る。",
@@ -3366,6 +3437,30 @@
       ],
       "unlockedAtStart": true,
       "description": "幅1の壁。グリッドの縁に付く。"
+    },
+    {
+      "id": "door",
+      "name": "扉",
+      "kind": "wall",
+      "gate": true,
+      "category": "wall",
+      "model": "door",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 2
+      },
+      "placement": "edge",
+      "span": 1,
+      "wallHeight": 2,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "壁と同じくグリッドの縁に付く扉（幅1）。調べる（F）・タップで開け閉めする。壁で囲って扉を付けると「家」になり、家が2軒以上集まると「町」になる。"
     },
     {
       "id": "wall_low",
@@ -3744,6 +3839,179 @@
         }
       ],
       "description": "信号がオンになるたびに中の品物を正面へ使う。水パックなら信号がオンの間だけ水を流し、種・人参・ジャガイモなら畑に植え、肥料なら作物を育て、餌なら家畜にやる。その他は地面に出す。後ろのベルトから補充できる。"
+    },
+    {
+      "name": "鋳造炉",
+      "kind": "processor",
+      "category": "production",
+      "model": "foundry",
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 2
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "defaultRecipe": "steel_ingot",
+      "powerMW": 16,
+      "defaultClockSpeed": 1.0,
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 1,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "modular_frame",
+          "amount": 5
+        },
+        {
+          "item": "rotor",
+          "amount": 10
+        },
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 10
+        }
+      ],
+      "description": "2種類の素材を一緒に溶かす炉。鉄鉱石＋石炭で鋼鉄インゴット、アルミくずでアルミインゴット。入口は後ろに2つ、出口は正面の左。",
+      "modelSize": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      },
+      "id": "foundry"
+    },
+    {
+      "name": "銃作業台",
+      "kind": "gunsmith",
+      "category": "special",
+      "model": "gun_workbench",
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 2
+      },
+      "placement": "ground",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 20
+        },
+        {
+          "item": "iron_rod",
+          "amount": 20
+        },
+        {
+          "item": "screw",
+          "amount": 40
+        }
+      ],
+      "description": "銃のアタッチメント（マズル・バレル・サイト・マガジン）を作り、銃に付け替える台。良い部品ほどコストが高く、銃ごとのコスト上限に収める。電気は要らない。",
+      "modelSize": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      },
+      "id": "gun_workbench"
+    },
+    {
+      "name": "シンク",
+      "kind": "sink",
+      "category": "special",
+      "model": "sink",
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 2
+      },
+      "placement": "ground",
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 1,
+          "z": 2,
+          "side": "back"
+        }
+      ],
+      "cost": [
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 15
+        },
+        {
+          "item": "cable",
+          "amount": 30
+        },
+        {
+          "item": "iron_plate",
+          "amount": 40
+        }
+      ],
+      "description": "余ったアイテムを投入すると消えて、品物の価値に応じたポイントがたまる。ポイントが一定を超えるたびにチケットが1枚出る（出すほど次に必要なポイントが増える）。後ろのベルトか手で入れる。電気は要らない。",
+      "modelSize": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      },
+      "id": "sink"
+    },
+    {
+      "name": "スマート分配器",
+      "kind": "splitter",
+      "category": "logistics",
+      "model": "splitter_smart",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "ground",
+      "smart": true,
+      "powerMW": 0,
+      "cost": [
+        {
+          "item": "computer",
+          "amount": 1
+        },
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 2
+        },
+        {
+          "item": "rotor",
+          "amount": 2
+        }
+      ],
+      "description": "出口ごとに通す品物を選べる分配器。左・正面・右の出口それぞれに「何でも」「選んだ品物」「それ以外」「止める」を設定する。",
+      "id": "splitter_smart"
     }
   ],
   "_sizeRule": "設備の大きさ（2026-12-05 改定）: 単純な装置ほど小さい段にする。段は 1×1 → 1×2 → 2×3 → 3×3 → 3×4 → 4×5 → 5×5（→ 5×6 → 6×7 → 7×7）。入口は後ろの短い辺に同じ向きでそろえ、出口は正面の短い辺にそろえる（横の辺には置かない）。出入口が辺の長さより少ないときは真ん中寄せ。例外: 蓄電池 2×2、液体タンク Mk.1 1×1 / Mk.2 2×2 / Mk.3 3×3、倉庫・採掘機・抽出機・駅・乗り物。modelSize はモデルを作ったときの大きさで、描画はここから合わせる。"

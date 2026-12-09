@@ -212,6 +212,33 @@ export class Inventory {
     return Object.fromEntries(this.counts);
   }
 
+  /**
+   * 枠数を変える（バッグの着け外し。仕様 4-5）。
+   * 減らすときは、はみ出す枠の中身を前の空き枠へ詰め直す。入りきらなければ何も変えずに false。
+   */
+  resize(count) {
+    count = Math.max(1, Math.floor(count));
+    if (count === this.maxStacks) return true;
+    if (count > this.maxStacks) {
+      this.slots.length = count;
+      this.slots.fill(null, this.maxStacks);
+      this.maxStacks = count;
+      this.notify();
+      return true;
+    }
+    const extra = this.slots.slice(count).filter(Boolean);
+    const trial = new Inventory(count, this.stackSizeOf);
+    trial.slots = this.slots.slice(0, count).map((slot) => (slot ? { ...slot } : null));
+    for (const slot of extra) {
+      if (trial.spaceFor(slot.itemId) < slot.amount) return false;
+      trial.add(slot.itemId, slot.amount);
+    }
+    this.slots = trial.slots;
+    this.maxStacks = count;
+    this.notify();
+    return true;
+  }
+
   layoutJSON() {
     return this.slots.map((slot) => (slot ? [slot.itemId, slot.amount] : null));
   }

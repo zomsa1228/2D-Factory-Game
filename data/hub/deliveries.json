@@ -1,5 +1,5 @@
 {
-  "_comment": "Hubのチュートリアル（フェーズ0）。6段階の一本道・個別納品。構成・納品数・解放はユーザー指定（2026-11-27）。分岐機・合流機・倉庫（ベルト接続可）は0-4（バイオマス発電）完了で解放（2026-12-02ユーザー指定）。0-6 は Hub に鉄のロッドを納品（2026-12-03 ユーザー指示で軌道エレベーターはエンドコンテンツになり、チュートリアルから外した）。チュートリアル後のフェーズの納品は data/phases/phases.json。",
+  "_comment": "Hubのチュートリアル（フェーズ0）。6段階の一本道（2026-12-09 1.0.0 仕様 3.2: 0-1で溶鉱炉（製錬炉）も解放、発電を自動化の前に、0-3 発電＝鉄のロッド×20、0-4 自動化＝ケーブル×10・ワイヤー×10、0-5 装備＝短剣、0-6 仕上げ＝ロッド・鉄板・ケーブル・ワイヤー（数量は仮値））。解放は段階を終えたとき。0-6 で軌道エレベーター・シンクが解放される。",
   "_skipComment": "各段階の builds は、その段階で建てる想定の設備と数（仮値、Claude判断 2026-12-03）。チュートリアルをスキップすると、まだ終えていない段階の builds の建設コスト（buildings.json の cost）の合計を持ち物に渡す（入りきらない分はHubの保管へ）。0-2の電線3本分のワイヤーは初期持ち物（config.startInventory）で渡しているので数えない。ベルトは1マスごとのコスト×10マス。",
   "shuttleRoundTripSeconds": 12,
   "tutorial": [
@@ -7,8 +7,8 @@
       "id": "phase0_1",
       "stage": "0-1",
       "title": "手動加工",
-      "description": "鉄鉱石を手で掘り、Hubの作業台で鉄インゴット、鉄板の順に手作りして納品する。",
-      "hint": "鉄鉱石に近づいて F（スマホはタップ）で採掘。Hub → 作業台タブで作ります。",
+      "description": "鉄鉱石を手で掘り、Hub の作業台で鉄インゴット、鉄板の順に手作りして納品する。作業台は Hub の中にしかありません。",
+      "hint": "鉄鉱石に近づいて F（スマホはタップ）で採掘。Hub を開いて「作業台」タブで作ります（作業台は Hub にしかありません）。納品は「納品」タブで倉庫に入れ、揃ったら打ち上げボタンを押します。",
       "requirements": [
         {
           "item": "iron_plate",
@@ -17,7 +17,8 @@
       ],
       "builds": [],
       "unlocks": [
-        "constructor"
+        "constructor",
+        "smelter"
       ]
     },
     {
@@ -38,27 +39,63 @@
           "count": 1
         },
         {
+          "building": "smelter",
+          "count": 1
+        },
+        {
           "building": "power_pole",
           "count": 2
         }
       ],
       "unlocks": [
         "miner",
-        "smelter",
         "belt_mk1",
-        "conveyor_lift_mk1"
+        "conveyor_lift_mk1",
+        "biomass_burner"
       ]
     },
     {
       "id": "phase0_3",
       "stage": "0-3",
-      "title": "自動化をしてみよう",
-      "description": "採掘機・製錬炉・製作機をベルトコンベアでつなぎ、手を使わずに鉄板を作る。",
-      "hint": "採掘機は鉱床に近づけると吸着します。搬出口（橙）から搬入口（青緑）へベルトをなぞって敷きます。",
+      "title": "発電をしてみよう",
+      "description": "バイオマス発電機を置いて電力を増やす。木材を入れると発電し、電柱と電線で設備へ送る。",
+      "hint": "発電機は木材・バイオマス・固形バイオ燃料で動きます。電柱を立て、電線で「発電機の接続口 → 電柱 → 設備」とつなぎます。",
       "requirements": [
         {
-          "item": "iron_plate",
-          "amount": 30
+          "item": "iron_rod",
+          "amount": 20
+        }
+      ],
+      "builds": [
+        {
+          "building": "biomass_burner",
+          "count": 1
+        },
+        {
+          "building": "power_pole",
+          "count": 2
+        },
+        {
+          "building": "power_wire",
+          "count": 4
+        }
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "phase0_4",
+      "stage": "0-4",
+      "title": "自動化をしてみよう",
+      "description": "採掘機・製錬炉・製作機をベルトコンベアでつなぎ、手を使わずにケーブルとワイヤーを作る。",
+      "hint": "採掘機は鉱床に近づけると吸着します。搬出口（橙）から搬入口（青緑）へベルトをなぞって敷きます。銅鉱石からワイヤー、ワイヤーからケーブルを作ります。",
+      "requirements": [
+        {
+          "item": "cable",
+          "amount": 10
+        },
+        {
+          "item": "wire",
+          "amount": 10
         }
       ],
       "builds": [
@@ -76,36 +113,6 @@
         }
       ],
       "unlocks": [
-        "biomass_burner"
-      ]
-    },
-    {
-      "id": "phase0_4",
-      "stage": "0-4",
-      "title": "発電機を使おう",
-      "description": "バイオマス発電機を置いて木材で発電し、電柱と電線で設備につなぐ。Hubから電気を引かなくても工場が動くようにする。",
-      "hint": "木に近づいて F で木材を採取。発電機に木材を入れるか、ベルトで送ります。",
-      "requirements": [
-        {
-          "item": "iron_plate",
-          "amount": 30
-        }
-      ],
-      "builds": [
-        {
-          "building": "biomass_burner",
-          "count": 1
-        },
-        {
-          "building": "power_pole",
-          "count": 2
-        },
-        {
-          "building": "power_wire",
-          "count": 4
-        }
-      ],
-      "unlocks": [
         "equipment_workshop",
         "splitter",
         "merger",
@@ -116,11 +123,11 @@
       "id": "phase0_5",
       "stage": "0-5",
       "title": "装備を作ろう",
-      "description": "装備作業場を置いて、ボルトアクションライフルを手で作って納品する。",
-      "hint": "建築 → Hub・特殊 → 装備作業場。開いて作りたい装備を選びます（画面を開いている間だけ進みます）。ボルトアクションライフルにはネジが要ります。",
+      "description": "装備作業場を置いて、短剣を作って納品する。",
+      "hint": "装備作業場は電気が要りません。画面を開いて短剣を選び、製作ボタンを押します。",
       "requirements": [
         {
-          "item": "pistol",
+          "item": "dagger",
           "amount": 1
         }
       ],
@@ -136,11 +143,23 @@
       "id": "phase0_6",
       "stage": "0-6",
       "title": "仕上げの納品",
-      "description": "鉄のロッドを10個、Hubに納品する。これでチュートリアルは終わり。次からはフェーズごとの納品で技術を解放する。",
-      "hint": "鉄のロッドは製作機か Hub の作業台で鉄インゴットから作れます。",
+      "description": "チュートリアルの仕上げ。これまでに作った物をまとめて納品する。終えると軌道エレベーター（チケットがもらえる）とシンクが解放される。",
+      "hint": "数が多いので、自動化したラインで作りましょう。",
       "requirements": [
         {
           "item": "iron_rod",
+          "amount": 20
+        },
+        {
+          "item": "iron_plate",
+          "amount": 20
+        },
+        {
+          "item": "cable",
+          "amount": 10
+        },
+        {
+          "item": "wire",
           "amount": 10
         }
       ],
@@ -149,7 +168,10 @@
         "splitter_priority",
         "merger_priority",
         "battery",
-        "storage_small"
+        "storage_small",
+        "space_elevator",
+        "sink",
+        "gun_workbench"
       ]
     }
   ]

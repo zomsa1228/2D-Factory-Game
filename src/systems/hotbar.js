@@ -48,7 +48,9 @@ export class Hotbar {
 
   /** スロットの装備の性能（items.json の equip）。道具なら null */
   equipOf(entry) {
-    return entry?.item ? this.data.items.get(entry.item)?.equip ?? null : null;
+    const equip = entry?.item ? this.data.items.get(entry.item)?.equip ?? null : null;
+    // 銃はアタッチメント込みの性能（1.0.0 銃作業台）
+    return equip && this.gunsmith ? this.gunsmith.apply(entry.item, equip) : equip;
   }
 
   /** 使える状態か（装備は持っている間だけ） */
@@ -75,6 +77,16 @@ export class Hotbar {
   select(index) {
     this.selected = (index + HOTBAR_SIZE) % HOTBAR_SIZE;
     this.events.emit('hotbar:changed', null);
+  }
+
+  /** しまう（1.0.0 仕様 6.5）: 何も手に持っていない状態にする（selected = -1）。もう一度でも素手のまま */
+  holster() {
+    this.selected = -1;
+    this.events.emit('hotbar:changed', null);
+  }
+
+  get holstered() {
+    return this.selected < 0;
   }
 
   /** 新しく手に入れた装備を空きスロットへ入れる */

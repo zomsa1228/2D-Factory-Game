@@ -52,6 +52,46 @@ export class EffectsRenderer {
     this.slashMaterial = glowMaterial(scene, 'slash_mat', '#e9f6ff', 0.6);
   }
 
+  /* ---------------- マップの目印の光の柱（1.0.0） ---------------- */
+  /**
+   * 「光の柱を立てる」目印: 遠くからでも見える太めの柱と、足元の輪。目印ごとに1組（数は少ない）。
+   * heightAt(x, z) で地面の高さを合わせる。
+   */
+  setBeacons(points, heightAt) {
+    this.beacons ??= new Map();
+    const keep = new Set();
+    for (const point of points) {
+      if (point.mode !== 'beacon') continue;
+      const key = `${point.id}:${point.color}`;
+      keep.add(key);
+      let entry = this.beacons.get(key);
+      if (!entry) {
+        const beam = MeshBuilder.CreateCylinder(`beacon_${point.id}`, { height: 80, diameterTop: 0.5, diameterBottom: 1.4, tessellation: 10, cap: 0 }, this.scene);
+        beam.material = glowMaterial(this.scene, `beacon_mat_${point.color}`, point.color, 0.45);
+        const core = MeshBuilder.CreateCylinder(`beacon_core_${point.id}`, { height: 80, diameterTop: 0.12, diameterBottom: 0.3, tessellation: 6, cap: 0 }, this.scene);
+        core.material = glowMaterial(this.scene, `beacon_core_mat_${point.color}`, mixHex(point.color, '#ffffff', 0.5), 0.9);
+        const ring = MeshBuilder.CreateTorus(`beacon_ring_${point.id}`, { diameter: 3, thickness: 0.14, tessellation: 32 }, this.scene);
+        ring.material = glowMaterial(this.scene, `beacon_ring_mat_${point.color}`, point.color, 0.8);
+        for (const mesh of [beam, core, ring]) {
+          mesh.isPickable = false;
+          mesh.alwaysSelectAsActiveMesh = true;
+          mesh.metadata = { noShadow: true };
+        }
+        entry = { beam, core, ring };
+        this.beacons.set(key, entry);
+      }
+      const y = heightAt?.(point.x, point.z) ?? 0;
+      entry.beam.position.set(point.x + 0.5, y + 40, point.z + 0.5);
+      entry.core.position.set(point.x + 0.5, y + 40, point.z + 0.5);
+      entry.ring.position.set(point.x + 0.5, y + 0.12, point.z + 0.5);
+    }
+    for (const [key, entry] of this.beacons) {
+      if (keep.has(key)) continue;
+      for (const mesh of [entry.beam, entry.core, entry.ring]) mesh.dispose();
+      this.beacons.delete(key);
+    }
+  }
+
   /* ---------------- ソナー ---------------- */
   /**
    * 見つけた資源の目印: 鉱床から立つ細い光の柱と、足元の輪。資源の色ごとに thin instance でまとめる。

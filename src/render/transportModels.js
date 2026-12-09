@@ -296,7 +296,7 @@ export class TransportModels {
       kit.chamferBox(PALETTE.frame, 0.86, 0.5, 0.86, 0.2, 0, 0.06, 0);
       kit.chamferBox(PALETTE.panel, 0.7, 0.14, 0.7, 0.16, 0, 0.56, 0);
       // 上面の菱形は暗くして、その上の矢印（青緑・橙）を目立たせる。優先型は縁を橙に
-      kit.box(def.priority ? PALETTE.orange : PALETTE.yellow, 0.72, 0.05, 0.72, 0, 0.7, 0, { ry: Math.PI / 4, sx: 0.7, sz: 0.7 });
+      kit.box(def.smart ? '#4fd1b8' : def.priority ? PALETTE.orange : PALETTE.yellow, 0.72, 0.05, 0.72, 0, 0.7, 0, { ry: Math.PI / 4, sx: 0.7, sz: 0.7 });
       kit.box('#23272d', 0.6, 0.06, 0.6, 0, 0.7, 0, { ry: Math.PI / 4, sx: 0.7, sz: 0.7 });
       // 開口部（2026-12-03 入口・出口を色分け）。正面=-Z、背面=+Z、左右=±X
       // 分岐機: 背面から入り、正面・左・右へ出る（入1出3）
@@ -463,7 +463,7 @@ export class BeltItemRenderer {
    * conveyor.forEachItem を読み、アイテムの種類ごとに位置と向きを書き込む。
    * 向き = ベルトの進む向き（カーブは接線、階段は傾き、リフトの縦の区間は設備の正面向きのまま）
    */
-  update(conveyor) {
+  update(conveyor, filter = null) {
     const items = this.scratchItems;
     items.length = 0;
     let floats = this.scratchFloats;
@@ -496,7 +496,7 @@ export class BeltItemRenderer {
       floats[o + 3] = fx; floats[o + 4] = fy; floats[o + 5] = fz;
       items.push(item);
       n += 1;
-    });
+    }, filter);
 
     for (const kind of this.kinds.values()) kind.count = 0;
     // 上限を超えたら間引いて代表表示

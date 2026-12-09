@@ -7,6 +7,7 @@
 import { formatTime } from '../systems/timing.js';
 import { el, itemIcon, toolIcon, formatNumber } from './dom.js';
 import { icon } from './icons.js';
+import { CompassBar } from './compassBar.js';
 import { padGlyph, padHint, padText, padActionHint, keyActionText, padButtonFor } from './padGlyphs.js';
 
 /** アイコン付きのボタン（スマホでは名前を隠してアイコンだけにする。名前は aria-label に残す） */
@@ -35,6 +36,10 @@ export class Hud {
   constructor(game, root) {
     this.game = game;
     this.root = root;
+    document.addEventListener('pointerdown', (event) => {
+      const button = event.target?.closest?.('button, [role="button"]');
+      this.lastPressed = button ? { button, at: performance.now() } : null;
+    }, true);
     this.showPerf = game.settings?.get('showPerf') ?? true;
 
     this.buildLayout();
@@ -52,12 +57,15 @@ export class Hud {
     this.modeLabel = el('div', { class: 'hud-mode' });
     // 今いる所のバイオームと、そこで多く採れる資源（2026-11-30 ユーザー指定「バイオーム単位で資源が変わる」）
     this.biomeLabel = el('div', { class: 'hud-biome' });
+    // 時計（仕様 13.5）: ゲーム内の時刻と日数
+    this.clockLabel = el('div', { class: 'hud-clock', title: 'ゲーム内の時刻（現実の70分で1日）' });
     this.biomeKey = null;
     const menuButtons = el('div', { class: 'hud-menu' }, [
       padHint('MENU', 'オプション', 'hud-menu__pad'),
       iconButton('rotate-ccw', 'カメラを左に回転', { key: 'Q', iconOnly: true, onclick: () => game.cameraRig.rotate(-1) }),
       iconButton('rotate-cw', 'カメラを右に回転', { key: 'E', iconOnly: true, onclick: () => game.cameraRig.rotate(1) }),
       this.muteButton = iconButton('volume-2', '音を消す', { iconOnly: true, className: 'btn--sound', onclick: () => this.refreshMute(game.audio.toggleMute()) }),
+      iconButton('map', 'マップ', { key: '@map', iconOnly: true, className: 'btn--map', onclick: () => game.panels.toggle('map') }),
       iconButton('hammer', '建築', { key: '@build', pad: '@build', onclick: () => game.toggleBuildMode() }),
       iconButton('backpack', '持ち物', { key: '@inventory', pad: '@inventory', onclick: () => game.panels.toggle('inventory') }),
       iconButton('save', 'セーブ', { onclick: () => game.panels.toggle('save') }),
@@ -65,7 +73,7 @@ export class Hud {
       // オプション（設定・操作の割り当て・操作説明・Mod）。PC は Esc、コントローラーは ≡ でも開く（2026-12-03 ユーザー指示）
       iconButton('settings', 'オプション', { key: 'Esc', className: 'btn--options', onclick: () => game.panels.toggle('options') }),
     ]);
-    this.topRight = el('div', { class: 'hud-topright' }, [el('div', { class: 'hud-topright__row' }, [this.biomeLabel, this.compass, this.modeLabel]), menuButtons]);
+    this.topRight = el('div', { class: 'hud-topright' }, [el('div', { class: 'hud-topright__row' }, [this.clockLabel, this.biomeLabel, this.modeLabel]), menuButtons]);
 
     // 負荷モニター
     this.perf = el('div', { class: 'hud-perf' });
@@ -86,6 +94,9 @@ export class Hud {
       this.hotbarSlots.push(slot);
       hotbar.append(slot);
     }
+    // しまうボタン（何も手に持っていない状態へ。キーボードは 0）
+    this.holsterButton = el('button', { class: 'hotbar-slot hotbar-slot--holster', type: 'button', title: 'しまう（素手にする・0）', 'aria-label': 'しまう', onclick: () => game.hotbar.holster() }, [icon('hand', { size: 18 }), el('span', { class: 'hotbar-slot__key kb-only', text: '0' })]);
+    hotbar.append(this.holsterButton);
     this.hotbarLabel = el('div', { class: 'hud-hotbar-label' });
     // コントローラー操作中は、ホットバーの両端に LB / RB を出す
     hotbar.prepend(padActionHint('hotbarPrev', null, 'hotbar-pad'));
@@ -94,6 +105,11 @@ export class Hud {
 
     // 建築メニュー（建築モード中だけ表示）
     this.buildPalette = el('div', { class: 'build-palette', hidden: true });
+    // 建築モードのカメラ: 手では回さず、90°回転ボタンで回す（1.0.0。PCは右下、スマホは調べる対象ボタンの上）
+    this.buildCamera = el('div', { class: 'build-camera', hidden: true }, [
+      iconButton('rotate-ccw', 'カメラを左に90°', { iconOnly: true, onclick: () => game.cameraRig.rotate(-1) }),
+      iconButton('rotate-cw', 'カメラを右に90°', { iconOnly: true, onclick: () => game.cameraRig.rotate(1) }),
+    ]);
 
     // 操作対象の案内
     this.prompt = el('button', { class: 'hud-prompt', type: 'button', hidden: true, onclick: () => game.interact() });
@@ -118,23 +134,40 @@ export class Hud {
         el('button', { class: 'btn btn--primary', type: 'button', onclick: () => (game.riding ? game.exitTrain() : game.exitVehicle()) }, ['降りる', keyActionText('vehicle', 'drive-bar__key kb-only', (key) => ` ${key}`), padActionHint('interact', null, 'btn__pad')]),
       ]),
     ]);
-    this.root.append(this.taskCard, this.topRight, this.perf, this.bottomBar, this.buildPalette, this.prompt, this.toastArea, this.driveBar);
+    // 画面上の帯型コンパス（1.0.0。Hub はいつも出る）
+    this.compassBar = new CompassBar(game, this.root);
+    // スマホは右上の列を出さないので、時計だけコンパスの横に出す
+    this.mobileClock = el('div', { class: 'hud-clock hud-clock--mobile' });
+    this.root.append(this.mobileClock);
+    this.root.append(this.taskCard, this.topRight, this.perf, this.bottomBar, this.buildPalette, this.buildCamera, this.prompt, this.toastArea, this.driveBar);
     this.renderHotbar();
   }
 
   bindEvents() {
     const events = this.game.events;
     events.on('hub:changed', () => this.renderTask());
-    events.on('hub:shuttleLaunched', (task) => this.toast(`「${task.title}」を納品しました。シャトルが出発します`, 'good'));
+    events.on('hub:shuttleLaunched', (task) => this.toast(`「${task.title}」を打ち上げました`, 'good'));
+    events.on('hub:ready', (task) => this.toast(`「${task.title}」の納品が揃いました。Hub で打ち上げできます`, 'good'));
+    events.on('hub:tickets', ({ count, reason }) => this.toast(`チケットを${count}枚もらいました${reason ? `（${reason}）` : ''}`, 'good'));
     events.on('hub:taskCompleted', (task) => {
-      const names = (task.unlocks ?? []).map((id) => this.game.data.buildings.get(id)?.name).filter(Boolean);
-      const unlockText = names.length ? `${names.join('、')}が解放されました。` : '';
+      const names = task.tutorial ? (task.unlocks ?? []).map((id) => this.game.data.buildings.get(id)?.name).filter(Boolean) : [];
+      const unlockText = names.length ? `${names.join('、')}が解放されました。` : `「${task.title}」完了。`;
       this.toast(`シャトルが帰還しました。${unlockText}`, 'good');
       this.renderBuildPalette();
     });
     events.on('build:changed', () => this.renderBuildPalette());
     events.on('hotbar:changed', () => this.renderHotbar());
     events.on('save:autosaved', () => this.toast('自動保存しました'));
+    // 1.0.0 E6: 採掘機が満杯で止まったら知らせる（読み込み直後と、続けて何台も止まったときはまとめて1回）
+    this.hudStartedAt = performance.now();
+    events.on('miner:full', ({ building, resource }) => {
+      const now = performance.now();
+      if (now - this.hudStartedAt < 15000 || now - (this.minerFullAt ?? -1e9) < 30000) return;
+      this.minerFullAt = now;
+      const game = this.game;
+      const where = game.player ? Math.round(Math.hypot(building.x - game.player.position.x, building.z - game.player.position.z)) : null;
+      this.toast(`採掘機（${game.data.itemName(resource)}）が満杯で止まりました${where != null ? `（${where}m 先）` : ''}。排出口にベルトをつなぐか、中身を取り出してください`, 'warn');
+    });
     this.game.inventory.onChange(() => {
       this.renderTask();
       this.renderHotbar();
@@ -173,6 +206,8 @@ export class Hud {
       single: touch ? '「射撃」ボタンを押したまま指をずらして狙い、離すと発射' : '押して狙い、離すと発射（カーソルで照準）',
       shotgun: touch ? '「射撃」ボタンを押したまま指をずらして狙い、離すと発射' : '押して狙い、離すと発射（カーソルで照準）',
       auto: touch ? '「連射」ボタンを押し続ける' : '押している間、連射（カーソルで照準）',
+      bow: touch ? '「射撃」ボタンを長く押すほど遠くへ飛ぶ。指をずらして狙い、離して放つ' : '長く押すほど遠くへ飛ぶ。離して放つ（カーソルで照準）',
+      fishing: touch ? '水辺で「使う」で投げ、浮きが沈んだら「使う」' : '水辺でクリックして投げ、浮きが沈んだらクリック',
       food: touch ? '「食べる」ボタンで食べる（餌にする家畜を選んでいればあげる）' : 'クリックで食べる（家畜・畑を押せばそちらに使う）',
       seed: touch ? '畑土台の近くで「蒔く」ボタン' : '畑土台をクリックして蒔く',
       chainsaw: touch ? '「切る」ボタンを押している間、周りの木をまとめて切る' : '押している間、周りの木をまとめて切る（燃料: 固形バイオ燃料）',
@@ -184,8 +219,10 @@ export class Hud {
     const ammo = this.game.ammoText?.(selected) ?? '';
     const labelText = selected && selected.tool !== 'hand_tool' ? `${hotbar.nameOf(selected)}${ammo ? `［${ammo}］` : ''}${hint ? `：${hint}` : ''}` : '';
     this.game.touch?.setReloadVisible?.(Boolean(this.game.canReload?.()));
+    this.game.touch?.setAimVisible?.(Boolean(this.game.hotbar.equipOf(this.game.hotbar.selectedEntry)?.zoom), Boolean(this.game.aiming));
     this.hotbarLabel.hidden = !labelText;
     this.hotbarLabel.textContent = labelText;
+    this.holsterButton?.classList.toggle('is-selected', hotbar.selected < 0);
     this.hotbarSlots.forEach((slot, index) => {
       const entry = hotbar.entry(index);
       const available = hotbar.isAvailable(entry);
@@ -213,6 +250,14 @@ export class Hud {
 
   /* ---------------- 通知 ---------------- */
   toast(message, tone = 'info') {
+    // 1.0.0 E13: 押したボタンの操作ができなかったときは、そのボタンを小さく揺らす（無反応にしない）
+    if (tone === 'warn' && this.lastPressed && performance.now() - this.lastPressed.at < 450 && this.lastPressed.button.isConnected) {
+      const button = this.lastPressed.button;
+      button.classList.remove('is-denied');
+      void button.offsetWidth;
+      button.classList.add('is-denied');
+      this.lastPressed = null;
+    }
     if (tone === 'warn') this.game.audio?.play('error');
     else if (tone === 'good') this.game.audio?.play('success');
     const toast = el('div', { class: `toast toast--${tone}`, text: message });
@@ -227,24 +272,38 @@ export class Hud {
     const { hub, data, inventory } = this.game;
     const task = hub.currentTask;
     this.taskCard.replaceChildren();
+    this.taskStatus = null;
 
     if (hub.state === HubState.ALL_DONE) {
       this.taskCard.append(
         el('div', { class: 'hud-task__eyebrow', text: 'Hub 課題' }),
         el('div', { class: 'hud-task__title', text: 'すべてのフェーズを完了' }),
-        el('p', { class: 'hud-task__note', text: '軌道エレベーターが解放されました。建てると、ランダムで決まる納品に挑戦できます。' }),
+        el('p', { class: 'hud-task__note', text: '軌道エレベーターでチケットを集めて、ショップで使えます。' }),
       );
       return;
     }
-    if (!task) return;
+    if (!task || hub.isDone(task.id) || hub.shuttle?.taskId === task.id) {
+      this.taskCard.append(
+        el('div', { class: 'hud-task__eyebrow', text: hub.inTutorial ? 'フェーズ0（チュートリアル）' : 'Hub 課題' }),
+        el('div', { class: 'hud-task__title', text: '次の作業を選んでください' }),
+      );
+      this.taskStatus = el('p', { class: 'hud-task__note' });
+      this.taskCard.append(this.taskStatus);
+      this.updateTaskStatus();
+      return;
+    }
 
-    const tutorialCount = hub.tutorial.length;
-    const eyebrowText = hub.taskIndex < tutorialCount
-      ? `フェーズ0（チュートリアル） ${task.stage ?? hub.taskIndex + 1}`
-      : `PHASE ${task.phase ?? '-'} ・ TASK ${String(hub.taskIndex - tutorialCount + 1).padStart(2, '0')}`;
+    const eyebrowText = task.tutorial ? `フェーズ0（チュートリアル） ${task.stage}` : `フェーズ${task.phaseNumber}「${task.phaseName}」 ${task.stage}`;
     const eyebrow = el('div', { class: 'hud-task__eyebrow', text: eyebrowText });
     const title = el('div', { class: 'hud-task__title', text: task.title });
     const list = el('ul', { class: 'hud-task__list' });
+    if (task.rate) {
+      list.append(el('li', {}, [
+        itemIcon(data, task.rate.item, 'sm'),
+        el('span', { class: 'hud-task__name', text: `${data.itemName(task.rate.item)} 毎分${task.rate.perMinute}個を${task.rate.minutes}分` }),
+        (this.rateCount = el('span', { class: 'hud-task__count', text: '' })),
+      ]));
+    }
     for (const requirement of task.requirements) {
       const delivered = hub.delivered[requirement.item] ?? 0;
       const have = inventory.count(requirement.item);
@@ -253,24 +312,127 @@ export class Hud {
         el('li', { class: done ? 'is-done' : '' }, [
           itemIcon(data, requirement.item, 'sm'),
           el('span', { class: 'hud-task__name', text: data.itemName(requirement.item) }),
-          el('span', { class: 'hud-task__count', text: `${delivered}/${requirement.amount}` }),
+          this.tweenCount(el('span', { class: 'hud-task__count', text: `${delivered}/${requirement.amount}` }), `${task.stage}:${requirement.item}`, delivered, requirement.amount),
           !done && have > 0 ? el('span', { class: 'hud-task__have', text: `所持${have}` }) : null,
         ]),
       );
     }
     this.taskCard.append(eyebrow, title, list);
+    // 1.0.0 E11: チュートリアルは、残りの納品に要る原料の合計も出す（鉄板×10 → 鉄鉱石×10 など）
+    if (task.tutorial) {
+      const raw = this.rawTotals(task.requirements.map((requirement) => ({ item: requirement.item, amount: Math.max(0, requirement.amount - (hub.delivered[requirement.item] ?? 0)) })));
+      const entries = [...raw.entries()].filter(([item, amount]) => amount > 0 && !task.requirements.some((requirement) => requirement.item === item));
+      if (entries.length) title.append(el('span', { class: 'hud-task__raw', text: `原料 ${entries.map(([item, amount]) => `${data.itemName(item)}×${Math.ceil(amount)}`).join('・')}` }));
+    }
     this.taskStatus = el('p', { class: 'hud-task__note' });
     this.taskCard.append(this.taskStatus);
     this.updateTaskStatus();
   }
 
+  /**
+   * 1.0.0 段階7c（E18⑤）: 納品数は一気に切り替えず、前の数から数え上げる（増えたときだけ、少し跳ねる）
+   * @returns {HTMLElement} span（そのまま並べられるように返す）
+   */
+  tweenCount(span, key, value, total) {
+    this.shownCounts ??= new Map();
+    const from = this.shownCounts.get(key);
+    this.shownCounts.set(key, value);
+    if (from === undefined || from >= value) return span;
+    span.textContent = `${from}/${total}`;
+    span.classList.add('is-bump');
+    const start = performance.now();
+    const duration = Math.min(600, 200 + (value - from) * 40);
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - (1 - t) ** 3;
+      span.textContent = `${Math.round(from + (value - from) * eased)}/${total}`;
+      if (t < 1) requestAnimationFrame(step);
+      else span.classList.remove('is-bump');
+    };
+    requestAnimationFrame(step);
+    return span;
+  }
+
+  /** 品物の一覧 → 原料（作り方の無い物・鉱石など）の合計。作り方はふつうのレシピ（最初に見つかったもの）をたどる */
+  rawTotals(list, depth = 0, totals = new Map()) {
+    const data = this.game.data;
+    if (!this.recipeByOutput) {
+      this.recipeByOutput = new Map();
+      for (const recipe of data.recipes.values()) {
+        const out = recipe.outputs?.[0]?.item;
+        if (out && !this.recipeByOutput.has(out) && !/alt|alternate|代替/.test(recipe.id)) this.recipeByOutput.set(out, recipe);
+      }
+    }
+    for (const { item, amount } of list) {
+      if (amount <= 0) continue;
+      const recipe = depth < 8 ? this.recipeByOutput.get(item) : null;
+      if (!recipe) {
+        totals.set(item, (totals.get(item) ?? 0) + amount);
+        continue;
+      }
+      const made = recipe.outputs[0].amount || 1;
+      const batches = amount / made;
+      this.rawTotals(recipe.inputs.map((input) => ({ item: input.item, amount: input.amount * batches })), depth + 1, totals);
+    }
+    return totals;
+  }
+
   updateTaskStatus() {
-    if (!this.taskStatus) return;
     const hub = this.game.hub;
-    let text = hub.blockedByElevator ? '必要な建物を建てると納品できます。' : 'Hubの納品端末で納品できます。';
-    if (hub.state === HubState.SHUTTLE) text = `シャトル往復中… 残り${hub.shuttleSecondsLeft}秒`;
-    if (hub.state === HubState.AWAITING_SELECTION) text = 'Hubで次の課題を選んでください。';
+    this.updateShuttleBanner();
+    this.updateLaunchButton();
+    if (!this.taskStatus) return;
+    let text = 'Hub の「納品」で倉庫に入れます（後ろの搬入口にベルトをつないでも入ります）。';
+    if (hub.state === HubState.READY) text = hub.shuttle ? 'シャトルの帰還を待っています。戻ったら打ち上げられます。' : '揃いました。Hub で打ち上げボタンを押してください。';
+    if (hub.state === HubState.LAUNCHING) text = '打ち上げ中…';
+    if (hub.state === HubState.SHUTTLE || hub.state === HubState.AWAITING_SELECTION) text = 'Hub で次の作業を選べます（シャトルが飛んでいる間も選べます）。';
+    const task = hub.currentTask;
+    if (task?.rate && this.rateCount) {
+      const sustain = Math.floor((hub.rate?.sustainTicks ?? 0) / hub.tps);
+      const rateText = `毎分${hub.ratePerMinute}・維持${Math.floor(sustain / 60)}:${String(sustain % 60).padStart(2, '0')}`;
+      if (this.rateCount.textContent !== rateText) this.rateCount.textContent = rateText;
+    }
     if (this.taskStatus.textContent !== text) this.taskStatus.textContent = text;
+  }
+
+  /** 画面上部: シャトルの帰還までのカウントダウン（1.0.0 仕様 3.10） */
+  updateShuttleBanner() {
+    const hub = this.game.hub;
+    if (!this.shuttleBanner) {
+      this.shuttleBannerText = el('span', { class: 'shuttle-banner__text' });
+      this.shuttleBannerFill = el('span', { class: 'shuttle-banner__fill' });
+      this.shuttleBanner = el('div', { class: 'shuttle-banner', hidden: true, 'aria-live': 'off' }, [icon('rocket', { size: 16 }), this.shuttleBannerText, el('span', { class: 'shuttle-banner__bar' }, [this.shuttleBannerFill])]);
+      this.root.append(this.shuttleBanner);
+    }
+    const stage = hub.launchStage;
+    let text = '';
+    let ratio = 0;
+    if (stage) {
+      const words = { alarm: '打ち上げ準備', close: 'コンテナを閉鎖', convey: 'コンテナを搬入', lock: 'ロック', door: '扉を閉鎖', countdown: `カウントダウン ${Math.max(1, 3 - Math.floor(stage.t * 3))}`, liftoff: '打ち上げ' };
+      text = words[stage.id] ?? '打ち上げ';
+      ratio = 0;
+    } else if (hub.shuttle) {
+      text = `シャトル帰還まで ${hub.shuttleSecondsLeft}秒`;
+      ratio = hub.shuttleProgress ?? 0;
+    }
+    this.shuttleBanner.hidden = !text;
+    if (this.shuttleBannerText.textContent !== text) this.shuttleBannerText.textContent = text;
+    this.shuttleBannerFill.style.transform = `scaleX(${ratio})`;
+  }
+
+  /** 納品が揃ったら Hub の近くに大きな打ち上げボタン（1.0.0 仕様 5.4） */
+  updateLaunchButton() {
+    const game = this.game;
+    const hub = game.hub;
+    if (!this.launchButton) {
+      this.launchButton = el('button', { class: 'launch-button', type: 'button', hidden: true, onclick: () => game.hub.pressLaunch() }, [
+        icon('rocket', { size: 28 }), el('span', { class: 'launch-button__text', text: '打ち上げ' }),
+      ]);
+      this.root.append(this.launchButton);
+    }
+    const near = game.distanceToHub?.() ?? 0;
+    const show = hub.canLaunch && near < 16 && !game.buildMode?.active && !game.panels?.isOpen;
+    if (this.launchButton.hidden === show) this.launchButton.hidden = !show;
   }
 
   /* ---------------- 建築メニュー ---------------- */
@@ -278,6 +440,7 @@ export class Hud {
     const game = this.game;
     const buildMode = game.buildMode;
     this.buildPalette.hidden = !buildMode.active;
+    this.buildCamera.hidden = !buildMode.active;
     this.bottomBar.hidden = buildMode.active;
     if (!buildMode.active) return;
 
@@ -367,6 +530,7 @@ export class Hud {
       iconButton('rotate-cw', '回転', { key: 'R', pad: 'X', onclick: () => buildMode.rotate() }),
       iconButton('trash', '撤去', { key: 'X', pad: 'Y', className: buildMode.removeMode ? 'is-active' : '', onclick: () => buildMode.toggleRemoveMode() }),
       ...levelTools,
+      iconButton('layers', buildMode.sliceOn ? 'スライス: 入' : 'スライス: 切', { title: '縦スライス: いま置く高さの1段上より上を隠して、その層の全体を見る（高さ T/G に付いてくる）', className: buildMode.sliceOn ? 'is-active' : '', onclick: () => buildMode.toggleSlice() }),
       isLine && buildMode.lineStart ? iconButton('undo-2', '取消', { key: 'Esc', pad: 'B', onclick: () => buildMode.cancelLine() }) : null,
       isTouch ? iconButton(buildMode.removeMode ? 'trash' : 'check', confirmText, { pad: 'A', className: 'btn--primary', onclick: () => buildMode.confirm() }) : null,
       iconButton('log-out', '終了', { key: 'B', pad: buildMode.lineStart ? 'MENU' : 'B', onclick: () => game.toggleBuildMode() }),
@@ -376,7 +540,7 @@ export class Hud {
     if (buildMode.removeMode) hintText = '撤去する設備をクリック（タップ）。素材と中身は持ち物に戻ります。';
     else if (def?.placement === 'wire') {
       hintText = buildMode.lineStart
-        ? 'つなぐ先の電柱か設備の接続口（矢印）をクリック（タップ→決定）。続けて次の電線を引けます。Esc で終了。設備どうしは直接つなげません。'
+        ? 'つなぐ先の電柱か設備の接続口（矢印）をクリック（タップ→決定）。1本つなぐと終わるので、次の電線はもう一度始点から選びます。設備どうしは直接つなげません。'
         : '電柱か設備の接続口（黄色の矢印）をクリック（タップ→決定）。電線は電柱→電柱、電柱→設備だけで、地面には置けません。1本にワイヤー×1。';
     } else if (isArea) {
       hintText = def.placement === 'paint'
@@ -398,7 +562,7 @@ export class Hud {
       hintText = buildMode.lineStart
         ? `${isTouch ? '終点をタップして「終点を決定」' : '終点をクリック'}。高さを変えると${buildMode.liftMode === 'stair' ? '階段式（3ブロックで1段）' : '垂直式（リフト）'}で上下します。右クリック／Escで取り消し。`
         : `${isTouch ? '指でなぞった向きに敷く（スティックは視点の移動だけ）、または始点をタップして「始点を決定」' : 'ドラッグでなぞった向きに敷く、または始点をクリック'}。${buildMode.canCurve ? (buildMode.curveMode ? `カーブ中: 1マスなら${buildMode.curveMode === 1 ? '左' : '右'}に曲がる角を置き、曲がり角は必ずカーブになります（R で向き）。` : '「カーブ」で角のベルトを置けます。') : ''}${def?.kind === 'pipe' && !def.junction ? '設備の液体口やパイプの端から引くとつながり、曲がり角はなめらかに曲がります（隣に置いただけではつながりません）。' : ''}`;
-    } else if (isTouch) hintText = '置きたい場所をタップしてから「設置する」。スティックは視点の移動だけで、置く場所は動きません。';
+    } else if (isTouch) hintText = '置きたい場所をタップしてから「設置する」。画面を1本指でスライドすると見る場所が動きます（2本指で拡大・縮小）。';
     else hintText = 'クリックで設置、右クリックで撤去。WASDで視点移動、ホイールでズーム。ベルトの端の近くでは搬入出口がそろう位置に吸着します。';
     const hint = el('p', { class: 'palette-hint kb-only', text: hintText });
     // コントローラー操作中の案内（画面中央の照準に置く。gamepad.js の割り当てと合わせる）
@@ -412,6 +576,22 @@ export class Hud {
     ]);
     this.buildPalette.replaceChildren(tabs, el('div', { class: 'palette-items' }, items), tools, hint, padHelp);
     this.lastPaletteSelection = buildMode.selectedTypeId;
+  }
+
+  /** 時計: 分が変わったときだけ書き換える */
+  updateClock() {
+    const clock = this.game.dayClock;
+    if (!clock) return;
+    if (this.mobileClock && this.compassBar) this.mobileClock.hidden = this.compassBar.node.hidden;
+    const text = `${clock.isNight ? '☾' : '☀'} ${clock.label()}`;
+    if (text === this.clockText) return;
+    this.clockText = text;
+    for (const label of [this.clockLabel, this.mobileClock]) {
+      if (!label) continue;
+      label.textContent = text;
+      label.classList.toggle('is-night', clock.isNight);
+    }
+    this.clockLabel.title = `${clock.day + 1}日目 ${clock.label()}（現実の70分で1日）`;
   }
 
   /** 今いるバイオームの名前と資源（多い順に3つ）。バイオームが変わったときだけ書き換える */
@@ -490,7 +670,7 @@ export class Hud {
     const equip = selected ? game.hotbar.equipOf(selected) : null;
     const type = equip?.type;
     // 攻撃・使う（1つのボタン。選んでいる物で変わる）
-    const attackLabels = { melee: '攻撃', thrust: '攻撃', single: '射撃', shotgun: '射撃', auto: '連射' };
+    const attackLabels = { melee: '攻撃', thrust: '攻撃', single: '射撃', shotgun: '射撃', auto: '連射', bow: '射撃', fishing: '釣る' };
     let attack = { text: '使う', ready: false };
     if (attackLabels[type]) attack = { text: attackLabels[type], ready: true };
     else if (type === 'food') attack = { text: target?.kind === 'farmAction' && target.action === 'feed' && target.item === selected.item && reach(target) ? 'あげる' : '食べる', ready: true };
@@ -544,14 +724,14 @@ export class Hud {
     this.updateAmmo();
 
     // 方角とモード
-    const compassText = `${game.cameraRig.directionName}向き`;
-    if (this.compass.textContent !== compassText) this.compass.textContent = compassText;
+    this.compassBar?.update();
     const mode = game.mining.active ? '採掘中' : game.buildMode.active ? '建築モード' : game.driving ? '運転中' : game.riding ? '乗車中' : '探索';
     this.updateDriveBar();
     // クリエイティブ中はメニューの「クリエイティブ」ボタンを点灯させて示す
     this.creativeButton.classList.toggle('is-active', game.creative);
     if (this.modeLabel.textContent !== mode) this.modeLabel.textContent = mode;
     this.updateBiomeLabel();
+    this.updateClock();
 
     this.updateTaskStatus();
 
@@ -579,6 +759,14 @@ export class Hud {
         if (many) {
           if (usingPad && switchButton) parts.push(el('span', { class: 'hud-prompt__switch' }, [padGlyph(switchButton), el('span', { text: '切替' })]));
           else if (!usingPad && !touch && switchKey) parts.push(el('span', { class: 'hud-prompt__switch', text: `${switchKey} 切替` }));
+        }
+        // 1.0.0 E3: スマホは対象の名前の右に ✕（選ぶのをやめる）。十字キーの ↓ と同じ
+        if (touch) {
+          parts.push(el('span', { class: 'hud-prompt__close', role: 'button', 'aria-label': '選ぶのをやめる', title: '選ぶのをやめる', text: '✕', onpointerdown: (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            game.targeting?.clear();
+          }, onclick: (event) => event.stopPropagation() }));
         }
         this.prompt.replaceChildren(...parts);
       }

@@ -2,7 +2,8 @@
   "_comment": "システム設定。ここにある数値はすべてプロトタイプ用の仮値（仕様27の未確定事項を含む）。",
   "simulation": {
     "ticksPerSecond": 60,
-    "maxTicksPerFrame": 240
+    "maxTicksPerFrame": 8,
+    "_maxTicksComment": "1.0.0 段階6（仕様10.8-2）: 1フレームで追いつく最大Tick数。重いときに追いつきTickが積み上がって更に重くなるのを防ぎ、超えた分はゲーム内時間を遅らせる（旧240）"
   },
   "world": {
     "_comment": "ワールド生成（仮値。仕様27「ワールド生成アルゴリズム」は未確定）。sizes の値は1辺のブロック数。id infinite は古いセーブとの互換のため残しているが、中身は320×320の有限ワールドなので表示名は「特大」（2026-12-03 ユーザー指示「無限は嘘なので変える」）。本当の無限は id endless。",
@@ -62,6 +63,7 @@
       "maxCachedChunks": 400,
       "slopeScale": 160,
       "slopeThreshold": 0.47,
+      "slopeThresholdV3": 0.3,
       "_slopeComment": "斜面（1段の段差の下を坂にする）が出る地域の広さと割合。slopeThreshold を上げると斜面が減り段々が増える（1以上で斜面なし）"
     },
     "biomeScale": 0.035,
@@ -82,6 +84,13 @@
       "limestone",
       "coal"
     ],
+    "resourceBands": {
+      "_comment": "1.0.0 生成3（仕様2.2・2.3）: 進行に要る遠くの資源は、スポーンからこの距離帯（ブロック）に必ず2か所置き、内側には出さない。小さいワールドは外周の内側に縮める。仮値",
+      "crude_oil": [320, 700],
+      "bauxite": [280, 620],
+      "quartz": [240, 560],
+      "sulfur": [380, 820]
+    },
     "guaranteedNodes": [
       "water",
       "crude_oil"
@@ -133,7 +142,9 @@
     "_zoomMinComment": "2026-12-03 ユーザー指示: 既定の距離より近づけない（キャラを寄りで見せず雰囲気で見せる）→ zoomMin = zoomDefault",
     "zoomMin": 17,
     "zoomMax": 44,
-    "buildZoom": 21,
+    "_buildZoomComment": "1.0.0: 建築モードはかなり近づける（キャラは隠して球のマーカー）。buildZoomMin まで寄れる",
+    "buildZoom": 12,
+    "buildZoomMin": 7,
     "_terrainComment": "2026-12-04 カメラの地形よけ（カメラが地形の裏・地面の中に回る不具合の修正）: 見ている点とカメラの間に地形があると見下ろし角を自動で上げる。terrainMargin=視線と地面の余白（ブロック）、avoidPitchMax=上げる上限（度）。仮値",
     "terrainMargin": 1.2,
     "avoidPitchMax": 84,
@@ -156,6 +167,7 @@
     "maxHealth": 100,
     "interactRange": 3.0,
     "safeFallHeight": 3,
+    "parachuteFallSpeed": 2.4,
     "fallDamagePerBlock": 5,
     "stepHeight": 0.35,
     "_fallComment": "（2026-12-03ユーザー指示）。ダメージ = ceil(落下ブロック数 - safeFallHeight) × fallDamagePerBlock。HP20基準の1ポイントを体力100に換算して5。1ブロック=1マス"
@@ -602,5 +614,11 @@
       "gpuFrameMsAbove": 80,
       "gpuMemoryMBAbove": 1536
     }
+  },
+  "dayNight": {
+    "_comment": "1.0.0 仕様 13.5（2026-12-08）: 現実70分でゲーム内1日。6:00日の出・18:00日の入り。nightLight は夜の明るさの下限（0〜1）",
+    "realMinutesPerDay": 70,
+    "startHour": 7,
+    "nightLight": 0.32
   }
 }

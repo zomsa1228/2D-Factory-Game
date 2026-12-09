@@ -33,6 +33,8 @@ const GAIT = { walk: 1.066, run: 3.763, sprint: 4.039 };
 /** 足の回転の上限（周期/秒）。これより速く走るときは少し滑らせる（毎分240歩。人の全力疾走は毎分190〜220歩ほど） */
 const MAX_CYCLE_RATE = 2.0;
 /** 振り: 振り上げが終わる時刻・当たる時刻（秒）。連続で振るときは振り上げた姿勢から始める */
+/** 前かがみになる回転の向き（root の X 軸回り）。検査で決めた符号 */
+const LEAN_SIGN = 1;
 const SWING = { lift: { pickaxe: 0.233, axe: 0.2 }, hit: { pickaxe: 0.433, axe: 0.4 }, hold: 0.9, fade: 0.35 };
 const UPPER = new Set(['spine', 'chest', 'upper_chest', 'neck', 'head', 'shoulder.L', 'shoulder.R', 'upper_arm.L', 'upper_arm.R',
   'forearm.L', 'forearm.R', 'hand.L', 'hand.R']);
@@ -742,6 +744,18 @@ export function buildHeroModel(scene, options = {}) {
       };
       // root の座標: -Z が正面、+X がキャラの左（ゲームの向き）
       addRot('spine', new Vector3(0, 0, 1), -st.lean);
+      // 1.0.0 段階7d: 走り出しは前へ倒れ込み、急に止まると体が前へ流れてから戻る（加速度で前後に傾ける）
+      const accel = dt > 0 ? (speed - (st.prevSpeed ?? speed)) / dt : 0;
+      st.prevSpeed = speed;
+      st.pitchLean = st.pitchLean ?? 0;
+      st.pitchVel = st.pitchVel ?? 0;
+      const pitchTarget = grounded ? clamp(accel * 0.012, -0.16, 0.2) : 0;
+      // 少し行き過ぎて戻るばね（減衰不足）
+      st.pitchVel += ((pitchTarget - st.pitchLean) * 120 - st.pitchVel * 14) * dt;
+      st.pitchLean += st.pitchVel * dt;
+      if (st.leanOverride !== undefined) st.pitchLean = st.leanOverride; // 検査用
+      addRot('spine', new Vector3(1, 0, 0), LEAN_SIGN * st.pitchLean);
+      addRot('neck', new Vector3(1, 0, 0), -LEAN_SIGN * st.pitchLean * 0.5);
       addRot('hips', new Vector3(0, 0, 1), -st.lean * 0.4);
       addRot('neck', new Vector3(0, 1, 0), st.headLead * 0.4);
       addRot('head', new Vector3(0, 1, 0), st.headLead * 0.6);

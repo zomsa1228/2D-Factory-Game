@@ -141,7 +141,7 @@ export class ModelInstancer {
    * 作ったモデルの動かない部品を、原型のインスタンスに置き換える
    * @returns {number} 置き換えた部品の数
    */
-  apply(key, model) {
+  apply(key, model, { batch = false } = {}) {
     const info = this.kinds.get(key);
     if (!info) return 0;
     if (info.animatedNodes) {
@@ -154,10 +154,23 @@ export class ModelInstancer {
     const list = model.root.getChildMeshes(false);
     if (list.length !== info.templates.length) return 0;
     let replaced = 0;
+    // 1.0.0 段階6: batch のときは、動く節の下にない部品を thin instance のまとめ描き用に渡す（model.batchParts）。
+    // 置き方は root から見た行列。インスタンスも作らない（毎フレーム調べる物を減らす）
+    const root = model.root;
+    const underAnimated = (node) => { for (let n = node.parent; n && n !== root; n = n.parent) if (n.metadata?.animated) return true; return false; };
+    let rootInverse = null;
     for (let i = 0; i < list.length; i += 1) {
       const template = info.templates[i];
       const mesh = list[i];
       if (!template || template.isDisposed() || mesh.getTotalVertices() !== template.getTotalVertices()) continue;
+      if (batch && !underAnimated(mesh)) {
+        rootInverse ??= root.computeWorldMatrix(true).clone().invert();
+        const local = mesh.computeWorldMatrix(true).multiply(rootInverse);
+        (model.batchParts ??= []).push({ proto: template, local });
+        mesh.dispose(false, false);
+        replaced += 1;
+        continue;
+      }
       const instance = template.createInstance(mesh.name);
       instance.parent = mesh.parent;
       instance.position.copyFrom(mesh.position);

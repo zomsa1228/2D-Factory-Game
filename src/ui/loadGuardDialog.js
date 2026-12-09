@@ -41,9 +41,10 @@ export class LoadGuardDialog {
         }, text: 'ブラウザ内に保存' }),
         el('button', { class: 'btn', type: 'button', onclick: () => {
           const text = game.saveSystem.exportText();
-          game.saveSystem.tryDownload(text);
-          status.textContent = 'JSONを書き出しました';
-          status.dataset.tone = 'good';
+          game.saveSystem.download(text).then((result) => {
+            status.textContent = result === 'saved' ? 'JSONを書き出しました' : 'ファイルに保存できませんでした。セーブ画面の「コピー」で残してください';
+            status.dataset.tone = result === 'saved' ? 'good' : 'warn';
+          });
         }, text: 'JSONを書き出す' }),
       ]),
       el('label', { class: 'guard-dialog__agree', for: 'guard-agree' }, [agree, el('span', { text: '負荷を無視して再開すると、正常な動作・安定した動作・データの完全な保全は保証されません。これに同意します。' })]),

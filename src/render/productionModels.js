@@ -191,7 +191,118 @@ export function buildBlenderModel(scene) {
   };
 }
 
+
+/* ================================================================== */
+/* 鋳造炉（2×3）: 2つの投入口から炉へ。煙突と赤く光る炉口             */
+/* ================================================================== */
+export function buildFoundryModel(scene) {
+  const root = new TransformNode('foundry_root', scene);
+  const kit = new ModelKit(scene, 'foundry');
+  base(kit, 2, 2);
+  intakes(kit, 2, 2, [-0.5, 0.5], '#4fd1b8');
+  kit.chamferBox(PALETTE.frame, 1.7, 0.4, 1.3, 0.2, 0, 0.14, -0.15);
+  kit.chamferBox(PALETTE.concrete, 1.5, 0.9, 1.1, 0.3, 0, 0.54, -0.15);
+  kit.chamferBox(PALETTE.panelShade, 1.56, 0.14, 1.16, 0.3, 0, 1.44, -0.15);
+  for (const x of [-0.45, 0.45]) {
+    kit.cylinder(PALETTE.frameLight, 0.8, 0.3, 0.24, x, 1.58, 0.1, { tessellation: 10 });
+    kit.cylinder(PALETTE.rubber, 0.08, 0.3, 0.3, x, 2.36, 0.1, { tessellation: 10 });
+  }
+  kit.hazardStripe(1.5, 0.06, 0.05, 0, 1.0, -0.72, 'x', 6);
+  kit.build(root);
+  const mouth = glowBox(scene, glow(scene, 'foundry_mouth', PALETTE.glowOrange), 0.7, 0.34, 0.02, 0, 0.62, -0.71, root);
+  let phase = 0;
+  return {
+    root,
+    animate(dt, state) {
+      phase += dt * (state.running ? 6 : 1);
+      mouth.visibility = state.running ? 0.75 + Math.sin(phase) * 0.25 : 0.35;
+    },
+  };
+}
+
+/* ================================================================== */
+/* 銃作業台（2×3）: 工具を吊るした作業台と万力                         */
+/* ================================================================== */
+export function buildGunWorkbenchModel(scene) {
+  const root = new TransformNode('gun_workbench_root', scene);
+  const kit = new ModelKit(scene, 'gun_workbench');
+  base(kit, 2, 2);
+  kit.chamferBox(PALETTE.frame, 1.8, 0.7, 0.9, 0.15, 0, 0.14, -0.2);
+  kit.chamferBox('#7a5a3c', 1.86, 0.08, 0.96, 0.1, 0, 0.84, -0.2);
+  kit.box(PALETTE.panel, 1.8, 1.2, 0.08, 0, 0.92, 0.38);
+  kit.box(PALETTE.frameLight, 1.6, 0.04, 0.04, 0, 1.7, 0.33);
+  for (const x of [-0.6, -0.2, 0.25, 0.6]) kit.box(PALETTE.steel, 0.05, 0.3 + Math.abs(x) * 0.2, 0.03, x, 1.32, 0.31);
+  kit.box(PALETTE.steel, 0.22, 0.18, 0.2, -0.6, 0.92, -0.3);
+  kit.box(PALETTE.rubber, 0.7, 0.08, 0.12, 0.2, 0.94, -0.3);
+  kit.box(PALETTE.frame, 0.3, 0.1, 0.08, 0.35, 0.96, -0.3);
+  kit.box(PALETTE.orange, 1.8, 0.08, 0.1, 0, 2.08, 0.38);
+  kit.build(root);
+  glowBox(scene, glow(scene, 'gun_workbench_lamp', PALETTE.glowTeal), 1.2, 0.04, 0.06, 0, 1.92, 0.3, root);
+  return { root };
+}
+
+/* ================================================================== */
+/* シンク（2×3）: 投入口から品物を飲み込む大きな漏斗                   */
+/* ================================================================== */
+export function buildSinkModel(scene) {
+  const root = new TransformNode('sink_root', scene);
+  const kit = new ModelKit(scene, 'sink');
+  base(kit, 2, 2);
+  intakes(kit, 2, 2, [-0.5, 0.5], '#4fd1b8');
+  kit.chamferBox(PALETTE.frame, 1.6, 0.6, 1.4, 0.2, 0, 0.14, -0.1);
+  kit.cylinder(PALETTE.panel, 0.9, 1.0, 1.6, 0, 0.74, -0.1, { tessellation: 16 });
+  kit.cylinder(PALETTE.rubber, 0.05, 1.4, 1.4, 0, 1.62, -0.1, { tessellation: 16 });
+  kit.cylinder(PALETTE.yellow, 0.08, 1.66, 1.66, 0, 1.6, -0.1, { tessellation: 16 });
+  kit.build(root);
+  const ring = MeshBuilder.CreateTorus('sink_ring', { diameter: 1.1, thickness: 0.05, tessellation: 24 }, scene);
+  ring.material = glow(scene, 'sink_glow', '#a77bff');
+  ring.position.set(0, 1.68, -0.1);
+  ring.parent = root;
+  ring.metadata = { noShadow: true };
+  return {
+    root,
+    animate(dt, state) {
+      if (state.running) ring.rotation.y += dt * 2;
+    },
+  };
+}
+
+/** 間欠泉発電所（1.0.0）: 2×2。中央の井戸を覆うタービン塔と、上から湯気を出す煙突 */
+export function buildGeyserPlantModel(scene) {
+  const root = new TransformNode('geyser_plant_root', scene);
+  const kit = new ModelKit(scene, 'geyser_plant');
+  base(kit, 2, 2);
+  kit.chamferBox(PALETTE.frame, 1.7, 0.5, 1.7, 0.15, 0, 0.12, 0);
+  kit.cylinder(PALETTE.panel, 1.2, 1.1, 1.3, 0, 0.62, 0, { tessellation: 12 });
+  kit.cylinder(PALETTE.yellow, 0.08, 1.36, 1.36, 0, 1.2, 0, { tessellation: 12 });
+  kit.cylinder(PALETTE.metal ?? PALETTE.frame, 0.9, 0.36, 0.42, 0.45, 1.65, 0.45, { tessellation: 10 });
+  kit.box(PALETTE.rubber, 0.5, 0.35, 0.3, -0.55, 0.55, -0.72);
+  kit.build(root);
+  const steam = MeshBuilder.CreateCylinder('geyser_plant_steam', { height: 1.4, diameterTop: 0.9, diameterBottom: 0.3, tessellation: 8 }, scene);
+  const mat = glow(scene, 'geyser_plant_steam_mat', '#eef6f7');
+  mat.alpha = 0.3;
+  steam.material = mat;
+  steam.position.set(0.45, 2.85, 0.45);
+  steam.parent = root;
+  steam.isPickable = false;
+  steam.metadata = { noShadow: true };
+  let t = 0;
+  return {
+    root,
+    animate(dt, state) {
+      t += dt;
+      const on = state.running !== false;
+      steam.setEnabled(on);
+      if (on) steam.scaling.y = 0.85 + Math.sin(t * 2.2) * 0.15;
+    },
+  };
+}
+
 export const PRODUCTION_MODEL_FACTORIES = {
+  geyser_power_plant: buildGeyserPlantModel,
+  foundry: buildFoundryModel,
+  gun_workbench: buildGunWorkbenchModel,
+  sink: buildSinkModel,
   assembler: buildAssemblerModel,
   manufacturer: buildManufacturerModel,
   blender: buildBlenderModel,

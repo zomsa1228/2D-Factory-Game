@@ -5,6 +5,7 @@
  * - 置き方: rotation が偶数なら「横の線」 z = building.z に沿って x 方向へ span マス、奇数なら「縦の線」 x = building.x に沿って z 方向へ span マス。
  * - 1マス分の縁を「区間」と呼び、キー h:x:z（横の線、x〜x+1） / v:x:z（縦の線、z〜z+1）で高さの範囲 [y0, y1) を持つ。
  * - 人（背の高い壁だけ）・家畜・水・落とし物が縁をまたぐのを止める。低い壁（高さ0.5）は人は乗り越えられる。
+ * - 扉（def.gate、1.0.0 段階7c）は開いている間だけ通れる。
  */
 export function wallAxis(building) {
   return (building.rotation ?? 0) % 2 === 0 ? 'h' : 'v';
@@ -63,7 +64,7 @@ export class WallSystem {
     for (const segment of wallSegments(def, building)) {
       const key = keyOf(segment);
       const list = this.edges.get(key) ?? [];
-      list.push({ id: building.id, y0, y1: y0 + height, low: height < 1 });
+      list.push({ id: building.id, y0, y1: y0 + height, low: height < 1, door: def.gate ? building : null });
       this.edges.set(key, list);
     }
   }
@@ -77,11 +78,11 @@ export class WallSystem {
     }
   }
 
-  /** 区間に、高さ a〜b と重なる壁があるか（low: 低い壁も数えるか） */
-  segmentBlocks(key, a, b, { low = true } = {}) {
+  /** 区間に、高さ a〜b と重なる壁があるか（low: 低い壁も数えるか。開いた扉は数えない。closedDoors: 扉は開いていても壁として数える） */
+  segmentBlocks(key, a, b, { low = true, closedDoors = false } = {}) {
     const list = this.edges.get(key);
     if (!list) return false;
-    return list.some((entry) => (low || !entry.low) && entry.y1 > a + 1e-6 && entry.y0 < b - 1e-6);
+    return list.some((entry) => (low || !entry.low) && !(entry.door?.open && !closedDoors) && entry.y1 > a + 1e-6 && entry.y0 < b - 1e-6);
   }
 
   /** 隣のマスへ水・落とし物・家畜が移れないか（高さ y の床の上） */
@@ -97,7 +98,7 @@ export class WallSystem {
       const list = this.edges.get(key);
       if (!list) continue;
       // 足を上げて越えられる高さ（step）より上まである壁だけが体を止める
-      if (list.some((entry) => entry.y1 > feet + step + 0.05 && entry.y0 < feet + height)) return true;
+      if (list.some((entry) => !entry.door?.open && entry.y1 > feet + step + 0.05 && entry.y0 < feet + height)) return true;
     }
     return false;
   }
@@ -112,7 +113,7 @@ export class WallSystem {
     }
     if (!Number.isFinite(y)) y = 0;
     for (let guard = 0; guard < 64; guard += 1) {
-      const stacked = wallSegments(def, probe).some((segment) => this.segmentBlocks(keyOf(segment), y, y + 0.01));
+      const stacked = wallSegments(def, probe).some((segment) => this.segmentBlocks(keyOf(segment), y, y + 0.01, { closedDoors: true }));
       if (!stacked) break;
       const top = Math.max(...wallSegments(def, probe).flatMap((segment) => (this.edges.get(keyOf(segment)) ?? []).filter((entry) => entry.y0 <= y + 1e-6 && entry.y1 > y).map((entry) => entry.y1)));
       y = top;
@@ -126,7 +127,7 @@ export class WallSystem {
     const height = def.wallHeight ?? 2;
     for (const segment of wallSegments(def, { x, z, rotation })) {
       if (!factory.grid.isInside(segment.x, segment.z)) return { ok: false, reason: 'ワールドの外です' };
-      if (this.segmentBlocks(keyOf(segment), level, level + height)) return { ok: false, reason: 'ほかの壁と重なっています' };
+      if (this.segmentBlocks(keyOf(segment), level, level + height, { closedDoors: true })) return { ok: false, reason: 'ほかの壁と重なっています' };
     }
     const terrain = Math.min(...wallSegments(def, { x, z, rotation }).map((segment) => factory.terrainLevel(segment.x, segment.z)));
     if (level - terrain > factory.buildConfig.maxLevel) return { ok: false, reason: `地面から高さ${factory.buildConfig.maxLevel}より上には置けません` };

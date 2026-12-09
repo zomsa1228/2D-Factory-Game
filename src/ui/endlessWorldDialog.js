@@ -45,6 +45,7 @@ export function showEndlessWorldDialog(game, root, onConfirm) {
   agree.addEventListener('change', () => { create.disabled = !agree.checked; });
 
   const dialog = el('div', { class: 'guard-dialog endless-dialog' }, [
+    el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じる', title: '閉じる', onclick: () => close() }, [icon('x', { size: 18 })]),
     el('div', { class: 'guard-dialog__eyebrow endless-dialog__eyebrow' }, [icon('triangle-alert', { size: 14 }), el('span', { text: 'WARNING · ENDLESS WORLD' })]),
     el('h2', { class: 'guard-dialog__title', id: 'endless-title', text: '無限ワールドは重く、不安定になることがあります' }),
     el('p', { class: 'guard-dialog__text', id: 'endless-lead', text: '端の無いワールドです。歩いた先の地形をその場で作り続け、離れた所は捨てて、戻ってきたら同じ形に作り直します。次のことを確かめてから作ってください。' }),
@@ -57,9 +58,10 @@ export function showEndlessWorldDialog(game, root, onConfirm) {
     game ? el('div', { class: 'panel__actions' }, [
       el('button', { class: 'btn', type: 'button', onclick: () => {
         const text = game.saveSystem.exportText();
-        game.saveSystem.tryDownload(text);
-        status.textContent = '今のワールドをJSONに書き出しました';
-        status.dataset.tone = 'good';
+        game.saveSystem.download(text).then((result) => {
+          status.textContent = result === 'saved' ? '今のワールドをJSONに書き出しました' : 'ファイルに保存できませんでした。セーブ画面の「コピー」で残してください';
+          status.dataset.tone = result === 'saved' ? 'good' : 'warn';
+        });
       }, text: '今のワールドをJSONに書き出す' }),
     ]) : null,
     el('label', { class: 'guard-dialog__agree', for: 'endless-agree' }, [agree, el('span', { text: '上の危険を理解しました。動作が重くなったり、データが消えたりしても自分の責任で遊びます。' })]),
