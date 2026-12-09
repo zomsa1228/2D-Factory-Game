@@ -207,42 +207,160 @@ export class FarmRenderer {
     for (const [item, list] of byItem) fill(this.pileMesh(item), list);
   }
 
+  /**
+   * 家畜のモデル（1.0.0 段階7d・E9: 箱の積み重ねから、丸みのあるローポリに作り直し）。
+   * 体・頭・脚・しっぽを別の部品にして、歩くと脚が交互に振れ、止まると草をはむように頭を下げる。
+   * 部品ごとに1つの元メッシュを作り、各頭はそのインスタンスを並べる（頭数が増えても描画が軽い）。
+   * 座標: 正面は -Z、底面 y=0。部品の原点は回す軸（脚 = 付け根、頭 = 首、しっぽ = 付け根）。
+   */
   animalProto(type) {
     if (this.animalProtos.has(type)) return this.animalProtos.get(type);
     const scene = this.scene;
-    const kit = new ModelKit(scene, `animal_${type}`);
-    const colors = {
-      cow: { body: '#f2efe8', spot: '#3a302a', head: '#f2efe8', leg: '#2a2622', nose: '#e0a6a0' },
-      sheep: { body: '#ecebe6', spot: '#d8d6cf', head: '#3a3532', leg: '#3a3532', nose: '#3a3532' },
-      pig: { body: '#eba7a0', spot: '#d98b84', head: '#eba7a0', leg: '#d98b84', nose: '#d07a74' },
-      chicken: { body: '#f6f6f2', spot: '#e5e3dd', head: '#f6f6f2', leg: '#e8b33a', nose: '#e8b33a' },
+    const C = {
+      cow: { body: '#f2efe8', spot: '#3a302a', head: '#f2efe8', leg: '#efe9df', hoof: '#2a2622', nose: '#e8b0a8', horn: '#e2d7bd' },
+      sheep: { body: '#efeee8', spot: '#dedcd4', head: '#3a3532', leg: '#3a3532', hoof: '#221f1d', nose: '#2c2826' },
+      pig: { body: '#eeaca4', spot: '#e09a92', head: '#eeaca4', leg: '#e6a097', hoof: '#a8665f', nose: '#d9827a' },
+      chicken: { body: '#f7f6f1', spot: '#e4e1d8', head: '#f7f6f1', leg: '#e8b33a', hoof: '#e8b33a', nose: '#e8a83a' },
     }[type];
+    const part = (name, build) => {
+      const kit = new ModelKit(scene, `animal_${type}_${name}`);
+      build(kit);
+      const mesh = kit.build(null);
+      mesh.isVisible = false;
+      mesh.isPickable = false;
+      return mesh;
+    };
+    const eye = (k, x, y, z, r = 0.035) => {
+      k.blob('#ffffff', r * 1.25, x, y, z, { subdivisions: 1 });
+      k.blob('#141414', r, x * 1.08, y, z - r * 0.5, { subdivisions: 1 });
+    };
+    let proto;
     if (type === 'chicken') {
-      kit.box(colors.body, 0.34, 0.3, 0.42, 0, 0.18, 0);
-      kit.box(colors.head, 0.22, 0.26, 0.2, 0, 0.42, -0.22);
-      kit.box(colors.nose, 0.08, 0.06, 0.1, 0, 0.5, -0.36);
-      kit.box('#d33a2c', 0.06, 0.1, 0.12, 0, 0.6, -0.22);
-      kit.box(colors.spot, 0.06, 0.2, 0.3, -0.19, 0.24, 0.02);
-      kit.box(colors.spot, 0.06, 0.2, 0.3, 0.19, 0.24, 0.02);
-      for (const x of [-0.08, 0.08]) kit.box(colors.leg, 0.04, 0.18, 0.04, x, 0, 0);
+      proto = {
+        legH: 0.18,
+        body: part('body', (k) => {
+          k.blob(C.body, 0.2, 0, 0.21, 0.02, { subdivisions: 2, sx: 0.95, sy: 0.9, sz: 1.15 });
+          for (const x of [-1, 1]) k.blob(C.spot, 0.12, x * 0.17, 0.22, 0.05, { subdivisions: 1, sx: 0.35, sy: 0.75, sz: 1.2 });
+          k.blob(C.spot, 0.11, 0, 0.3, 0.2, { subdivisions: 1, sx: 0.7, sy: 1.1, sz: 0.6, rx: -0.5 });
+        }),
+        head: part('head', (k) => {
+          k.blob(C.head, 0.11, 0, 0.1, -0.03, { subdivisions: 2, sy: 1.1 });
+          k.cylinder(C.nose, 0.07, 0.06, 0.0, 0, 0.08, -0.13, { tessellation: 4, rx: -Math.PI / 2 });
+          k.blob('#d33a2c', 0.045, 0, 0.21, -0.03, { subdivisions: 1, sx: 0.5, sz: 1.3 });
+          k.blob('#d33a2c', 0.03, 0, 0.02, -0.11, { subdivisions: 1, sx: 0.6, sy: 1.3 });
+          for (const x of [-0.07, 0.07]) eye(k, x, 0.13, -0.07, 0.02);
+        }),
+        headAt: [0, 0.36, -0.17],
+        legs: [-0.07, 0.07].map((x) => ({ at: [x, 0.18, 0.02] })),
+        leg: part('leg', (k) => {
+          k.cylinder(C.leg, 0.18, 0.03, 0.035, 0, -0.18, 0, { tessellation: 5 });
+          k.box(C.leg, 0.08, 0.015, 0.09, 0, -0.18, -0.02);
+        }),
+        tail: part('tail', (k) => k.blob(C.body, 0.08, 0, 0.06, 0.04, { subdivisions: 1, sx: 0.4, sy: 1.2, sz: 0.8, rx: 0.4 })),
+        tailAt: [0, 0.3, 0.2],
+      };
     } else {
-      const s = { cow: [0.7, 0.6, 1.3], sheep: [0.72, 0.6, 1.0], pig: [0.62, 0.48, 1.0] }[type];
-      const legH = { cow: 0.5, sheep: 0.38, pig: 0.28 }[type];
-      kit.box(colors.body, s[0], s[1], s[2], 0, legH, 0);
-      if (type === 'cow') {
-        kit.box(colors.spot, s[0] + 0.01, 0.3, 0.4, 0, legH + 0.2, 0.2);
-        kit.box(colors.spot, 0.3, 0.3, 0.3, 0.2, legH + 0.25, -0.35);
-      }
-      kit.box(colors.head, 0.42, 0.42, 0.4, 0, legH + s[1] * 0.55, -s[2] / 2 - 0.15);
-      kit.box(colors.nose, 0.3, 0.16, 0.08, 0, legH + s[1] * 0.55, -s[2] / 2 - 0.37);
-      if (type === 'cow') for (const x of [-0.22, 0.22]) kit.box('#d8d0b8', 0.06, 0.12, 0.06, x, legH + s[1] * 0.55 + 0.38, -s[2] / 2 - 0.12);
-      for (const x of [-s[0] / 2 + 0.12, s[0] / 2 - 0.12]) for (const z of [-s[2] / 2 + 0.14, s[2] / 2 - 0.14]) kit.box(colors.leg, 0.16, legH, 0.16, x, 0, z);
+      const s = { cow: [0.72, 0.62, 1.3], sheep: [0.78, 0.66, 1.0], pig: [0.64, 0.52, 1.0] }[type];
+      const legH = { cow: 0.5, sheep: 0.36, pig: 0.26 }[type];
+      const legW = { cow: 0.15, sheep: 0.11, pig: 0.13 }[type];
+      const headR = { cow: 0.24, sheep: 0.19, pig: 0.23 }[type];
+      proto = {
+        legH,
+        body: part('body', (k) => {
+          const cy = legH + s[1] / 2;
+          if (type === 'sheep') {
+            // もこもこの毛: 小さな玉を重ねる
+            k.blob(C.body, 0.5, 0, cy, 0, { subdivisions: 2, sx: s[0], sy: s[1], sz: s[2] });
+            for (let i = 0; i < 10; i += 1) {
+              const a = i * 2.39;
+              k.blob(i % 2 ? C.spot : C.body, 0.16, Math.cos(a) * s[0] * 0.4, cy + 0.12 + Math.sin(i * 1.7) * 0.1, Math.sin(a) * s[2] * 0.38, { subdivisions: 1 });
+            }
+          } else {
+            k.blob(C.body, 0.5, 0, cy, 0, { subdivisions: 2, sx: s[0], sy: s[1], sz: s[2] });
+            if (type === 'cow') {
+              k.blob(C.spot, 0.2, s[0] * 0.33, cy + 0.08, 0.2, { subdivisions: 1, sx: 0.5, sy: 1.0, sz: 1.3 });
+              k.blob(C.spot, 0.17, -s[0] * 0.34, cy + 0.02, -0.25, { subdivisions: 1, sx: 0.45, sy: 1.0, sz: 1.2 });
+              k.blob(C.spot, 0.14, 0, cy + s[1] * 0.42, 0.35, { subdivisions: 1, sx: 1.2, sy: 0.4, sz: 1.0 });
+              k.blob('#f0c4bc', 0.1, 0, legH + 0.02, 0.3, { subdivisions: 1, sx: 1.2, sy: 0.6 }); // 乳
+            }
+          }
+        }),
+        head: part('head', (k) => {
+          const r = headR;
+          k.blob(C.head, r, 0, 0, -r * 0.4, { subdivisions: 2, sx: 0.95, sy: 0.95, sz: 1.15 });
+          if (type === 'pig') {
+            k.cylinder(C.nose, 0.08, r * 0.9, r * 0.9, 0, 0, -r * 1.35, { tessellation: 10, rx: Math.PI / 2 });
+            for (const x of [-0.04, 0.04]) k.blob('#7a3f3a', 0.022, x, 0.0, -r * 1.75, { subdivisions: 0 });
+            for (const x of [-1, 1]) k.blob(C.spot, 0.09, x * r * 0.62, r * 0.75, -r * 0.2, { subdivisions: 1, sx: 0.8, sy: 0.25, sz: 1.0, rz: x * 0.5, rx: -0.6 });
+          } else {
+            k.blob(C.nose, r * 0.62, 0, -r * 0.3, -r * 1.05, { subdivisions: 1, sx: 1.2, sy: 0.75, sz: 0.9 });
+            for (const x of [-0.05, 0.05]) k.blob('#3a2a28', 0.02, x * (r / 0.2), -r * 0.25, -r * 1.55, { subdivisions: 0 });
+            for (const x of [-1, 1]) k.blob(type === 'sheep' ? C.head : C.body, 0.08, x * r * 1.05, r * 0.25, -r * 0.1, { subdivisions: 1, sx: 1.4, sy: 0.4, sz: 0.7, rz: x * -0.3 });
+            if (type === 'cow') for (const x of [-1, 1]) k.cylinder(C.horn, 0.16, 0.06, 0.02, x * r * 0.6, r * 0.7, -r * 0.1, { tessellation: 6, rz: x * -0.7 });
+            if (type === 'sheep') k.blob(C.body, r * 0.75, 0, r * 0.75, -r * 0.1, { subdivisions: 1, sx: 1.2, sy: 0.6, sz: 1.0 }); // 頭の毛
+          }
+          for (const x of [-1, 1]) eye(k, x * r * 0.52, r * 0.28, -r * 1.0, r * 0.16);
+        }),
+        headAt: [0, legH + s[1] * 0.78, -s[2] / 2 + 0.05],
+        // 脚の付け根は体（楕円）の中に埋める。体の下の面は端ほど上がるので、内側に寄せる
+        legs: [-1, 1].flatMap((x) => [-1, 1].map((z) => ({ at: [x * s[0] * 0.27, legH + s[1] * 0.3, z * s[2] * 0.3], back: z > 0 }))),
+        leg: part('leg', (k) => {
+          const len = legH + s[1] * 0.3;
+          k.cylinder(C.leg, len, legW * 0.85, legW * 1.1, 0, -len, 0, { tessellation: 7 });
+          k.cylinder(C.hoof, 0.07, legW * 0.95, legW * 0.85, 0, -len, 0, { tessellation: 7 });
+        }),
+        tail: part('tail', (k) => {
+          if (type === 'pig') {
+            k.pipe(C.spot, 0.08, 0.03, 0, 0.0, 0.04, 'z');
+            k.blob(C.spot, 0.03, 0, 0.03, 0.08, { subdivisions: 1 });
+          }
+          else if (type === 'sheep') k.blob(C.body, 0.1, 0, -0.02, 0.05, { subdivisions: 1 });
+          else {
+            k.cylinder(C.body, 0.42, 0.03, 0.035, 0, -0.42, 0, { tessellation: 5 });
+            k.blob(C.spot, 0.05, 0, -0.45, 0, { subdivisions: 1, sy: 1.5 });
+          }
+        }),
+        tailAt: [0, legH + s[1] * 0.75, s[2] / 2 - 0.02],
+      };
     }
-    const mesh = kit.build(null);
-    mesh.isVisible = false;
-    mesh.isPickable = false;
-    this.animalProtos.set(type, mesh);
-    return mesh;
+    this.animalProtos.set(type, proto);
+    return proto;
+  }
+
+  /** 1頭分の部品を組む（部品ごとにインスタンス、回す軸ごとに TransformNode） */
+  makeAnimalNode(animal) {
+    const proto = this.animalProto(animal.type);
+    const scene = this.scene;
+    const root = new TransformNode(`animal_root_${animal.id}`, scene);
+    const instances = [];
+    const add = (mesh, parent, name) => {
+      const instance = mesh.createInstance(`animal_${animal.id}_${name}`);
+      instance.isPickable = false;
+      instance.parent = parent;
+      instances.push(instance);
+      return instance;
+    };
+    const pivot = (name, at) => {
+      const node = new TransformNode(`animal_${animal.id}_${name}`, scene);
+      node.parent = root;
+      node.position.set(at[0], at[1], at[2]);
+      return node;
+    };
+    // 体は脚の付け根を中心に少し上下・前後に揺らすので、体用の節を挟む
+    const body = pivot('body', [0, 0, 0]);
+    add(proto.body, body, 'body');
+    const head = pivot('head', proto.headAt);
+    head.parent = body;
+    add(proto.head, head, 'head');
+    const tail = pivot('tail', proto.tailAt);
+    tail.parent = body;
+    add(proto.tail, tail, 'tail');
+    const legs = proto.legs.map((leg, i) => {
+      const node = pivot(`leg${i}`, leg.at);
+      add(proto.leg, node, `leg${i}`);
+      return { node, back: leg.back, side: leg.at[0] < 0 ? -1 : 1 };
+    });
+    return { root, body, head, tail, legs, instances, x: animal.x, z: animal.z, y: animal.y, heading: animal.heading, phase: Math.random() * 6, life: Math.random() * 100, graze: 0, walk: 0 };
   }
 
   updateAnimals(dt) {
@@ -253,11 +371,7 @@ export class FarmRenderer {
       alive.add(animal.id);
       let node = this.animalNodes.get(animal.id);
       if (!node) {
-        const instance = this.animalProto(animal.type).createInstance(`animal_${animal.id}`);
-        instance.isPickable = false;
-        const root = new TransformNode(`animal_root_${animal.id}`, this.scene);
-        instance.parent = root;
-        node = { root, instance, x: animal.x, z: animal.z, y: animal.y, heading: animal.heading, phase: Math.random() * 6 };
+        node = this.makeAnimalNode(animal);
         this.animalNodes.set(animal.id, node);
       }
       const rate = Math.min(1, dt * 12);
@@ -267,19 +381,45 @@ export class FarmRenderer {
       let diff = animal.heading - node.heading;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       node.heading += diff * Math.min(1, dt * 8);
-      if (animal.moving) node.phase += dt * (now < animal.fleeUntil ? 18 : 9);
+      const fleeing = now < animal.fleeUntil;
+      if (animal.moving) node.phase += dt * (fleeing ? 16 : 8);
+      node.life += dt;
+      // 歩きの強さ（止まるときは脚がすっと戻る）
+      node.walk += ((animal.moving ? 1 : 0) - node.walk) * Math.min(1, dt * 8);
       const size = ANIMALS[animal.type].size;
       const scale = animals.isAdult(animal) ? 1 : 0.55;
+      const chicken = animal.type === 'chicken';
       node.root.scaling.setAll(scale);
-      node.root.position.set(node.x, node.y + FOUNDATION_TOP * 0 + (animal.moving ? Math.abs(Math.sin(node.phase)) * 0.05 * size : 0), node.z);
+      node.root.position.set(node.x, node.y, node.z);
       // モデルの正面は -Z。heading は進む向き（+Z 基準）なので半回転
       node.root.rotation.y = node.heading + Math.PI;
-      // 当たった直後は少し傾ける
+      // 当たった直後は少し傾ける（ひるみ）
       node.root.rotation.z = now - animal.hitAt < 0.25 ? 0.25 : 0;
+      const swing = Math.sin(node.phase) * node.walk * (fleeing ? 0.75 : 0.5);
+      // 脚: 対角の脚が同じ向きに振れる（ニワトリは左右交互）
+      for (const leg of node.legs) {
+        const sign = chicken ? leg.side : (leg.back ? 1 : -1) * leg.side;
+        leg.node.rotation.x = swing * sign * (chicken ? 1.3 : 1);
+      }
+      // 体: 一歩ごとに小さく弾む。止まっている間はゆっくり呼吸
+      const bob = Math.abs(Math.sin(node.phase)) * 0.045 * size * node.walk;
+      const breathe = Math.sin(node.life * 2.2) * 0.012 * (1 - node.walk);
+      node.body.position.y = bob;
+      node.body.scaling.set(1 + breathe, 1 - breathe * 0.5, 1 + breathe);
+      // 頭: 止まっているときは時々草をはむ（ニワトリはつつく）。歩くときは前後に揺れる
+      const cycle = (node.life + node.phase * 0.1) % (chicken ? 3.5 : 9);
+      const wantGraze = !animal.moving && !fleeing && (chicken ? cycle > 2.6 : cycle > 5);
+      node.graze += ((wantGraze ? 1 : 0) - node.graze) * Math.min(1, dt * (chicken ? 10 : 3));
+      const peck = chicken && wantGraze ? Math.max(0, Math.sin(node.life * 14)) * 0.4 : 0;
+      const chew = !chicken && wantGraze ? Math.sin(node.life * 7) * 0.05 : 0;
+      node.head.rotation.x = node.graze * (chicken ? 0.9 : 0.75) + peck + chew + Math.sin(node.phase * 2) * 0.06 * node.walk;
+      node.head.rotation.y = (1 - node.graze) * Math.sin(node.life * 0.7 + node.phase) * 0.18 * (1 - node.walk);
+      // しっぽ: いつもゆらゆら、歩くと速く
+      node.tail.rotation.z = Math.sin(node.life * (animal.moving ? 9 : 3)) * (animal.type === 'cow' ? 0.35 : 0.2);
     }
     for (const [id, node] of this.animalNodes) {
       if (alive.has(id)) continue;
-      node.instance.dispose();
+      for (const instance of node.instances) instance.dispose();
       node.root.dispose();
       this.animalNodes.delete(id);
     }

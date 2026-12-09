@@ -666,6 +666,150 @@ const BUILDERS = {
     k.box(shade(c, 1.1), 0.1, 0.03, 0.02, 0, 0.01, -0.105);
     k.box(shade(c, 1.1), 0.1, 0.03, 0.02, 0, 0.01, 0.105);
   },
+  // ---- 1.0.0 段階7d: 仮の箱だった新アイテム ----
+  aluminum_scrap: (k, c) => {
+    const bits = [[-0.06, 0.02, 0.4], [0.05, -0.04, -0.6], [0.0, 0.07, 1.1], [0.07, 0.06, 0.2], [-0.05, -0.07, -1.2]];
+    bits.forEach(([x, z, r], i) => k.prism(i % 2 ? shade(c, 0.85) : c, [[-0.05, -0.02], [0.05, -0.03], [0.04, 0.03], [-0.03, 0.025]], 0.012, x, 0.004 + i * 0.006, z, { ry: r, rx: 0.15 * (i - 2) }));
+    k.pipe(shade(c, 1.1), 0.12, 0.02, 0.0, 0.03, -0.01, 'x', { tessellation: 6, ry: 0.7 });
+  },
+  alclad_sheet: (k, c) => {
+    k.slab(shade(c, 0.88), 0.24, 0.014, 0.25, 0.02, 0, 0, 0, { ry: -0.08 });
+    k.slab('#e9eef2', 0.24, 0.014, 0.25, 0.02, 0, 0.015, 0);
+    k.slab(c, 0.24, 0.014, 0.25, 0.02, 0, 0.03, 0, { ry: 0.06 });
+    for (const z of [-0.08, 0, 0.08]) k.box(shade(c, 0.75), 0.2, 0.003, 0.008, 0, 0.044, z);
+  },
+  aluminum_casing: (k, c) => {
+    k.cylinder(c, 0.16, 0.15, 0.15, 0, 0, 0, { tessellation: 10 });
+    k.cylinder(shade(c, 0.8), 0.02, 0.156, 0.156, 0, 0.02, 0, { tessellation: 10 });
+    k.cylinder(shade(c, 0.8), 0.02, 0.156, 0.156, 0, 0.12, 0, { tessellation: 10 });
+    k.cylinder(shade(c, 0.65), 0.01, 0.11, 0.11, 0, 0.16, 0, { tessellation: 10 });
+  },
+  processor: (k, c) => {
+    k.slab('#1d5a3a', 0.2, 0.014, 0.2, 0.012, 0, 0, 0);
+    k.slab(STEEL, 0.13, 0.02, 0.13, 0.01, 0, 0.014, 0);
+    k.box(c, 0.08, 0.004, 0.08, 0, 0.034, 0);
+    for (let i = 0; i < 7; i += 1) for (const s of [-1, 1]) {
+      k.box(BRASS, 0.006, 0.004, 0.02, -0.075 + i * 0.025, 0.012, s * 0.085);
+      k.box(BRASS, 0.02, 0.004, 0.006, s * 0.085, 0.012, -0.075 + i * 0.025);
+    }
+  },
+  memory: (k, c) => {
+    k.box('#1d5a3a', 0.016, 0.07, 0.28, 0, 0, 0);
+    for (let i = 0; i < 4; i += 1) k.box(c, 0.022, 0.04, 0.05, 0, 0.018, -0.1 + i * 0.066);
+    k.box(BRASS, 0.018, 0.012, 0.24, 0, 0, 0);
+    k.box(DARK, 0.01, 0.02, 0.02, 0, 0.002, 0.04);
+  },
+  storage_drive: (k, c) => {
+    k.slab(c, 0.16, 0.04, 0.22, 0.012, 0, 0, 0);
+    k.box(GUNMETAL, 0.12, 0.004, 0.16, 0, 0.04, 0.0);
+    k.box(DARK, 0.1, 0.02, 0.008, 0, 0.01, 0.108);
+    k.box(CYAN, 0.014, 0.008, 0.004, 0.06, 0.02, -0.11);
+    k.cylinder(shade(c, 1.15), 0.004, 0.08, 0.08, 0, 0.042, -0.02, { tessellation: 12 });
+  },
+  gpu: (k, c) => {
+    k.slab(DARK, 0.18, 0.05, 0.28, 0.015, 0, 0, 0);
+    k.box(c, 0.184, 0.012, 0.284, 0, 0.05, 0);
+    for (const z of [-0.07, 0.07]) {
+      k.cylinder('#16181b', 0.006, 0.11, 0.11, 0, 0.062, z, { tessellation: 12 });
+      k.cylinder(GUNMETAL, 0.01, 0.03, 0.03, 0, 0.064, z, { tessellation: 8 });
+    }
+    k.box(BRASS, 0.012, 0.01, 0.16, -0.095, 0.0, 0.03);
+    k.box(STEEL, 0.19, 0.04, 0.012, 0, 0.005, -0.145);
+  },
+  fish: (k, c) => {
+    k.blob(c, 0.06, 0, 0.045, 0, { subdivisions: 1, sx: 0.7, sy: 0.8, sz: 2.0 });
+    k.blob(shade(c, 1.25), 0.05, 0, 0.032, 0.01, { subdivisions: 1, sx: 0.6, sy: 0.45, sz: 1.8 });
+    k.prism(shade(c, 0.8), [[0, 0], [0.04, -0.06], [-0.04, -0.06]], 0.012, 0, 0.04, -0.105, { rz: Math.PI / 2 });
+    k.box(shade(c, 0.8), 0.008, 0.035, 0.05, 0, 0.085, 0.0);
+    for (const x of [-0.03, 0.03]) k.blob('#111111', 0.008, x, 0.055, 0.085, { subdivisions: 0 });
+  },
+  cooked_fish: (k, c) => {
+    k.cylinder('#d8d2c4', 0.012, 0.26, 0.26, 0, 0, 0, { tessellation: 12, sz: 0.65 });
+    k.blob(c, 0.06, 0, 0.05, 0, { subdivisions: 1, sx: 0.7, sy: 0.7, sz: 2.0 });
+    k.prism(shade(c, 0.75), [[0, 0], [0.04, -0.06], [-0.04, -0.06]], 0.012, 0, 0.045, -0.105, { rz: Math.PI / 2 });
+    for (const z of [-0.04, 0.0, 0.04]) k.box('#3a2414', 0.11, 0.004, 0.008, 0, 0.088, z, { ry: 0.5 });
+  },
+  fried_egg: (k, c) => {
+    k.cylinder('#d8d2c4', 0.012, 0.26, 0.26, 0, 0, 0, { tessellation: 12 });
+    k.blob('#f7f3ea', 0.09, -0.01, 0.006, 0.0, { subdivisions: 1, sx: 1.1, sy: 0.12, sz: 0.9 });
+    k.blob(c, 0.035, 0.015, 0.018, 0.01, { subdivisions: 1, sy: 0.6 });
+  },
+  arrow: (k, c) => {
+    k.pipe('#a8784a', 0.3, 0.012, 0, 0.02, 0, 'z', { tessellation: 5 });
+    k.cylinder(STEEL, 0.05, 0.026, 0.0, 0, 0.02, 0.17, { tessellation: 4, rx: Math.PI / 2 });
+    for (const r of [0, 2.1, 4.2]) k.box(c, 0.002, 0.03, 0.06, Math.sin(r) * 0.012, 0.02 + Math.cos(r) * 0.012, -0.12, { rz: r });
+  },
+  bow: (k, c) => {
+    // 寝かせた弓（上から見て弧になる）
+    const WOOD = '#7a4f2c';
+    for (let i = -3; i <= 3; i += 1) {
+      const a = i * 0.24;
+      k.box(i === 0 ? '#3a2a20' : WOOD, 0.026, 0.026, 0.075, 0.1 - Math.cos(a) * 0.1, 0.01, Math.sin(a) * 0.24, { ry: a });
+    }
+    k.box('#e8e0cc', 0.005, 0.005, 0.4, 0.045, 0.02, 0);
+  },
+  fishing_rod: (k, c) => {
+    k.pipe('#3a2a20', 0.09, 0.022, 0, 0.02, -0.17, 'z', { tessellation: 6 });
+    k.pipe(c, 0.34, 0.012, 0, 0.03, 0.04, 'z', { tessellation: 5, rx: -0.12 });
+    k.cylinder(GUNMETAL, 0.018, 0.04, 0.04, 0.02, 0.022, -0.12, { tessellation: 10, rz: Math.PI / 2 });
+    k.box('#e8e0cc', 0.002, 0.002, 0.3, 0, 0.04, 0.04);
+    k.blob('#e05a4f', 0.012, 0, 0.02, 0.21, { subdivisions: 0 });
+  },
+  parachute: (k, c) => {
+    k.slab(c, 0.18, 0.12, 0.13, 0.03, 0, 0, 0);
+    k.box(shade(c, 0.75), 0.184, 0.02, 0.134, 0, 0.09, 0);
+    for (const x of [-0.06, 0.06]) k.box(DARK, 0.022, 0.13, 0.012, x, 0, -0.07);
+    k.box('#e05a4f', 0.03, 0.03, 0.02, 0, 0.04, 0.07);
+  },
+  backpack: (k, c) => {
+    k.slab(c, 0.2, 0.2, 0.12, 0.035, 0, 0, 0);
+    k.slab(shade(c, 0.82), 0.16, 0.08, 0.04, 0.015, 0, 0.03, 0.07);
+    k.box(shade(c, 0.7), 0.204, 0.03, 0.124, 0, 0.17, 0);
+    for (const x of [-0.06, 0.06]) k.box(DARK, 0.025, 0.18, 0.012, x, 0.01, -0.066);
+    k.box(BRASS, 0.02, 0.02, 0.01, 0, 0.12, 0.092);
+  },
+  att_suppressor: (k, c) => {
+    k.pipe(c, 0.22, 0.06, 0, 0.03, 0, 'z', { tessellation: 10 });
+    k.pipe(shade(c, 0.7), 0.02, 0.064, 0, 0.03, -0.1, 'z', { tessellation: 10 });
+    k.pipe(DARK, 0.004, 0.02, 0, 0.03, 0.111, 'z', { tessellation: 8 });
+  },
+  att_muzzle_brake: (k, c) => {
+    k.slab(c, 0.05, 0.05, 0.1, 0.012, 0, 0.005, 0);
+    for (const z of [-0.025, 0.0, 0.025]) for (const x of [-1, 1]) k.box(DARK, 0.006, 0.026, 0.012, x * 0.024, 0.017, z);
+  },
+  att_long_barrel: (k, c) => {
+    k.pipe(c, 0.3, 0.03, 0, 0.02, 0, 'z', { tessellation: 8 });
+    k.pipe(shade(c, 0.7), 0.03, 0.036, 0, 0.02, -0.13, 'z', { tessellation: 8 });
+    k.box(DARK, 0.008, 0.016, 0.012, 0, 0.034, 0.13);
+  },
+  att_short_barrel: (k, c) => {
+    k.pipe(c, 0.14, 0.032, 0, 0.02, 0, 'z', { tessellation: 8 });
+    k.pipe(shade(c, 0.7), 0.03, 0.038, 0, 0.02, -0.06, 'z', { tessellation: 8 });
+  },
+  att_red_dot: (k, c) => {
+    k.box(DARK, 0.05, 0.012, 0.09, 0, 0, 0);
+    k.slab(c, 0.05, 0.06, 0.05, 0.012, 0, 0.012, 0);
+    k.box('#88d8ff', 0.036, 0.036, 0.004, 0, 0.024, 0.026);
+    k.blob('#ff3a3a', 0.005, 0, 0.044, 0.02, { subdivisions: 0 });
+  },
+  att_scope: (k, c) => {
+    k.pipe(c, 0.22, 0.04, 0, 0.06, 0, 'z', { tessellation: 10 });
+    for (const z of [-0.1, 0.1]) k.pipe(shade(c, 0.8), 0.04, 0.056, 0, 0.06, z, 'z', { tessellation: 10 });
+    k.cylinder(shade(c, 0.8), 0.03, 0.026, 0.026, 0, 0.07, 0, { tessellation: 8 });
+    for (const z of [-0.05, 0.05]) k.box(DARK, 0.03, 0.04, 0.02, 0, 0, z);
+    k.pipe('#88d8ff', 0.004, 0.05, 0, 0.06, 0.122, 'z', { tessellation: 10 });
+  },
+  att_ext_mag: (k, c) => {
+    k.box(c, 0.04, 0.2, 0.06, 0, 0, 0, { rx: 0.15 });
+    k.box(shade(c, 1.3), 0.042, 0.012, 0.062, 0, 0.0, 0.0, { rx: 0.15 });
+    k.box(BRASS, 0.016, 0.01, 0.03, 0, 0.198, -0.02);
+  },
+  att_quick_mag: (k, c) => {
+    k.box(c, 0.04, 0.13, 0.06, 0, 0, 0, { rx: 0.1 });
+    k.box('#e2a23b', 0.044, 0.025, 0.064, 0, 0.0, 0.0, { rx: 0.1 });
+    k.box(DARK, 0.03, 0.02, 0.012, 0, 0.0, -0.04);
+    k.box(BRASS, 0.016, 0.01, 0.03, 0, 0.128, -0.01);
+  },
 };
 
 /** 定義の無いアイテム用: アイテムの色の箱（角に金具） */
@@ -697,6 +841,19 @@ export const ICON_VIEWS = {
   object_scanner: SIDE,
   chainsaw: SIDE,
   iron_rod: { alpha: -Math.PI / 2 - 0.9, beta: 0.8 },
+  bow: TOP_DIAGONAL,
+  fish: SIDE,
+  cooked_fish: { alpha: -Math.PI / 2 - 0.6, beta: 0.75 },
+  fishing_rod: SIDE,
+  arrow: TOP_DIAGONAL,
+  att_suppressor: SIDE,
+  att_long_barrel: SIDE,
+  att_short_barrel: SIDE,
+  att_scope: SIDE,
+  att_red_dot: SIDE,
+  att_ext_mag: SIDE,
+  att_quick_mag: SIDE,
+  memory: SIDE,
 };
 
 /** 3Dモデルのあるアイテムか（Mod の新アイテムは false） */
