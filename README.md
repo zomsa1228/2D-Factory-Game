@@ -371,6 +371,24 @@ DESIGN.md             UI のデザインルール（色・文字・形・動き�
 | chainsaw-bite / chainsaw-stop | チェーンソーで松の木を切断（chainsaw-cut1）の切り抜ける部分、chainsaw-loop を回転が落ちるように遅くしたもの | 木を切り倒す瞬間、チェーンソーを止めたとき |
 
 
+### BGM
+
+BGM はすべて **PeriTune**（https://peritune.com/ ）の曲です（CC BY 4.0、`music/` にビットレートを下げて入れています）。
+
+| ファイル | 曲名 | 流れる場所 |
+|---|---|---|
+| prairie | Prairie | 草原・台地・丘陵 |
+| desert2 / desert3 | Desert2 / Desert3 | 荒地・間欠泉 |
+| sketch_forest / forest_sage | Sketch_Forest / Forest_Sage | 森林・疎林 |
+| limpid_water | Limpid_Water | 湿地 |
+| deep_sea | Deep_Sea | 浅瀬 |
+| sea_breeze | Sea_Breeze | 海辺 |
+| pastorale3 | Pastorale3 | 草原系の町 |
+| resort | Resort | 海辺の町 |
+| realm_daytime / realm_nighttime | Realm_Daytime / Realm_Nighttime | 旅客駅のある町（昼 / 夜） |
+
+山岳では風の音（効果音ラボ「風が吹く1」をループに加工）、沖では波の音（同「海岸1」）だけが鳴ります。守ること: Content ID に登録しない。曲のファイルだけを取り出して再配布しない。
+
 ### 声
 
 主人公の声は、声素材「ゲームの戦闘」の **僧侶見習いの女の子**（CV: **藤堂れんげ**）を使っています（`sounds/voice-*`）。いまは一旦鳴らさない設定です（`src/core/audio.js` の `VOICE_ENABLED = false`）。

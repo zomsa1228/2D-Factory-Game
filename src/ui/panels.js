@@ -20,6 +20,7 @@ import { showEndlessWorldDialog } from './endlessWorldDialog.js';
 import { LINE_KINDS } from '../systems/lines.js';
 import { insertWagon, canRunBothWays } from '../systems/rail.js';
 import { AUDIO_BUSES } from '../core/audio.js';
+import { BGM_CREDITS } from '../systems/bgm.js';
 import { icon } from './icons.js';
 import { padHint, padText, padGlyph } from './padGlyphs.js';
 import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey } from '../systems/gameSettings.js';
@@ -2682,11 +2683,13 @@ export class Panels {
           audio.setVolume(bus.id, Number(event.target.value) / 100);
           value.textContent = event.target.value;
         }, onchange: () => {
+          if (bus.id === 'music') return; // BGM は確認音を鳴らさない（流れている曲の音量がそのまま変わる）
           audio.play(bus.id === 'ui' ? 'click' : bus.id === 'ambient' ? 'container' : bus.id === 'voice' ? 'voiceAttack' : 'place');
         } });
         return el('label', { class: 'field sound-settings__row' }, [el('span', { text: bus.label }), slider, value]);
       }),
       el('p', { class: 'save-note', text: '効果音: 効果音ラボ（soundeffect-lab.info）' }),
+      el('p', { class: 'save-note', text: `BGM: PeriTune（peritune.com） ${BGM_CREDITS.join(' / ')}` }),
     ]);
   }
 

@@ -666,3 +666,7 @@ body.is-touch .logi-comms.is-dialog .logi-comms__text { font-size: 14px; }
   body.is-touch .logi-comms:not(.is-dialog) { bottom: calc(154px + var(--safe-bottom, 0px)); width: min(400px, calc(100% - 340px)); }
   body.is-touch .logi-comms:not(.is-dialog) .logi-comms__card { padding: 5px 10px; }
 }
+
+/* 1.0.0 段階7c（E18⑤）: 納品数が増えたとき、数字が少し跳ねる */
+.hud-task__count.is-bump { display: inline-block; animation: hud-count-bump 0.32s cubic-bezier(.34,1.56,.64,1); color: #ffd36b; }
+@keyframes hud-count-bump { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }

@@ -312,7 +312,7 @@ export class Hud {
         el('li', { class: done ? 'is-done' : '' }, [
           itemIcon(data, requirement.item, 'sm'),
           el('span', { class: 'hud-task__name', text: data.itemName(requirement.item) }),
-          el('span', { class: 'hud-task__count', text: `${delivered}/${requirement.amount}` }),
+          this.tweenCount(el('span', { class: 'hud-task__count', text: `${delivered}/${requirement.amount}` }), `${task.stage}:${requirement.item}`, delivered, requirement.amount),
           !done && have > 0 ? el('span', { class: 'hud-task__have', text: `所持${have}` }) : null,
         ]),
       );
@@ -327,6 +327,30 @@ export class Hud {
     this.taskStatus = el('p', { class: 'hud-task__note' });
     this.taskCard.append(this.taskStatus);
     this.updateTaskStatus();
+  }
+
+  /**
+   * 1.0.0 段階7c（E18⑤）: 納品数は一気に切り替えず、前の数から数え上げる（増えたときだけ、少し跳ねる）
+   * @returns {HTMLElement} span（そのまま並べられるように返す）
+   */
+  tweenCount(span, key, value, total) {
+    this.shownCounts ??= new Map();
+    const from = this.shownCounts.get(key);
+    this.shownCounts.set(key, value);
+    if (from === undefined || from >= value) return span;
+    span.textContent = `${from}/${total}`;
+    span.classList.add('is-bump');
+    const start = performance.now();
+    const duration = Math.min(600, 200 + (value - from) * 40);
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - (1 - t) ** 3;
+      span.textContent = `${Math.round(from + (value - from) * eased)}/${total}`;
+      if (t < 1) requestAnimationFrame(step);
+      else span.classList.remove('is-bump');
+    };
+    requestAnimationFrame(step);
+    return span;
   }
 
   /** 品物の一覧 → 原料（作り方の無い物・鉱石など）の合計。作り方はふつうのレシピ（最初に見つかったもの）をたどる */

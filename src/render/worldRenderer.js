@@ -12,6 +12,7 @@
  * 見た目（仕様6）: 暖かい日差しと青みの環境光、硬めの影、軽いコントラストと周辺減光。
  * ライティング・影の方式は仕様27で未確定のため、ここでの設定はすべて仮。
  */
+import { placeWeight } from '../systems/soundHooks.js';
 import { FARM_MODEL_FACTORIES } from './farmModels.js';
 import { wallBox } from '../systems/walls.js';
 import { MaterialLibrary } from './primitives.js';
@@ -1247,7 +1248,9 @@ export class WorldRenderer {
     if (!(root instanceof BABYLON.TransformNode)) return;
     this.popAnims ??= new Map();
     unfreezeStatic(root);
-    this.popAnims.set(root, { age: 0, baseY: root.position.y });
+    const weight = placeWeight(def);
+    const feel = { light: [0.12, 0.1, 0.34, 0.45], medium: [0.16, 0.16, 0.42, 0.7], heavy: [0.2, 0.2, 0.5, 0.9], huge: [0.24, 0.24, 0.6, 1.1] }[weight];
+    this.popAnims.set(root, { age: 0, baseY: root.position.y, strength: feel[0], fall: feel[1], settle: feel[2], height: feel[3] });
   }
 
   /** 撤去の演出: 縮みながら沈んで消える */
@@ -1258,7 +1261,19 @@ export class WorldRenderer {
     if (this.burstBudget >= 0) this.effects?.placeBurst(center.x, building.y ?? 0, center.z, size.width, size.depth, true);
   }
 
+  /** 設置プレビューの吸着の動き（毎フレーム） */
+  updateGhostSnap(deltaSeconds) {
+    if (!this.ghost?.isVisible || !this.ghostBase || this.ghostSnapAge === undefined || this.ghostSnapAge > 0.2) return;
+    this.ghostSnapAge += deltaSeconds;
+    const t = Math.min(1, this.ghostSnapAge / 0.16);
+    const k = 0.07 * Math.sin(t * Math.PI);
+    const base = this.ghostBase;
+    this.ghost.scaling.set(base.sx * (1 + k), base.sy * (1 - k * 0.6), base.sz * (1 + k));
+    this.ghost.position.y = base.y + (base.sy * (1 - k * 0.6)) / 2;
+  }
+
   updatePopAnims(deltaSeconds) {
+    this.updateGhostSnap(deltaSeconds);
     this.burstBudget = 12;
     if (this.popAnims?.size) {
       for (const [root, anim] of this.popAnims) {
@@ -1267,11 +1282,14 @@ export class WorldRenderer {
           this.popAnims.delete(root);
           continue;
         }
-        const t = Math.min(1, anim.age / 0.36);
-        const fall = Math.min(1, t / 0.45);
-        const drop = (1 - fall) ** 2 * 0.7; // 加速しながら落ちる
-        const after = Math.max(0, (t - 0.45) / 0.55);
-        const squash = after > 0 ? Math.sin(after * Math.PI) * (1 - after) * 0.16 : 0;
+        // 1.0.0 段階7c（E19）: 落ちてきて着地で潰れ、少し伸びて行き過ぎてから収まる（減衰するばね）。重い物ほど深く・ゆっくり
+        const fallTime = anim.fall ?? 0.16;
+        const total = fallTime + (anim.settle ?? 0.42);
+        const t = Math.min(1, anim.age / total);
+        const fall = Math.min(1, anim.age / fallTime);
+        const drop = (1 - fall) ** 2 * (anim.height ?? 0.7); // 加速しながら落ちる
+        const after = Math.max(0, anim.age - fallTime);
+        const squash = after > 0 ? (anim.strength ?? 0.16) * Math.exp(-after * 9) * Math.cos(after * 26) : 0;
         root.position.y = anim.baseY + drop;
         root.scaling.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5);
         if (t >= 1) {
@@ -1470,8 +1488,16 @@ export class WorldRenderer {
     const size = rotatedSize(def.size, rotation);
     const center = footprintCenter(x, z, def.size, rotation);
     const height = def.size.height ?? 1;
-    this.ghost.scaling.set(size.width - 0.04, height, size.depth - 0.04);
+    // 1.0.0 段階7c（E19）: プレビューが次のマスへ吸着した瞬間に、少しふくらんで戻る（動きは updateGhostSnap）
+    const cellKey = `${def.id},${x},${z},${rotation},${y}`;
+    if (cellKey !== this.ghostCellKey) {
+      this.ghostCellKey = cellKey;
+      this.ghostSnapAge = 0;
+    }
+    this.ghostBase = { sx: size.width - 0.04, sy: height, sz: size.depth - 0.04, y };
+    this.ghost.scaling.set(this.ghostBase.sx, height, this.ghostBase.sz);
     this.ghost.position.set(center.x, y + height / 2, center.z);
+    this.updateGhostSnap(0);
     this.ghost.material = isValid ? this.ghostValidMat : this.ghostInvalidMat;
     this.ghost.isVisible = true;
 

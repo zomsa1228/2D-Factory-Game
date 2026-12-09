@@ -3439,6 +3439,30 @@
       "description": "幅1の壁。グリッドの縁に付く。"
     },
     {
+      "id": "door",
+      "name": "扉",
+      "kind": "wall",
+      "gate": true,
+      "category": "wall",
+      "model": "door",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 2
+      },
+      "placement": "edge",
+      "span": 1,
+      "wallHeight": 2,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "壁と同じくグリッドの縁に付く扉（幅1）。調べる（F）・タップで開け閉めする。壁で囲って扉を付けると「家」になり、家が2軒以上集まると「町」になる。"
+    },
+    {
       "id": "wall_low",
       "name": "低い壁",
       "kind": "wall",

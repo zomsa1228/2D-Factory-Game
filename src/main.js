@@ -71,6 +71,9 @@ import { migrateLegacyPipes } from './systems/pipeLinks.js';
 import { migrateFluidFuels } from './systems/fuelMigration.js';
 import { FarmWorld, CROPS, PLANTABLE } from './systems/farmWorld.js';
 import { ANIMALS } from './systems/animals.js';
+import { wallBox } from './systems/walls.js';
+import { AreaSystem } from './systems/areas.js';
+import { BgmSystem } from './systems/bgm.js';
 const FARM_SILENT_KINDS = new Set(['wall', 'signal_wire', 'foundation', 'water_trough']);
 // 調べる対象から外す物（1.0.0 仕様 7.4: ターゲットしても無駄な物）。電線・線路・道・塗装
 const TARGET_EXCLUDED_KINDS = new Set(['wire', 'rail', 'truck_route', 'paint']);
@@ -219,6 +222,9 @@ class Game {
     this.cameraRig = new CameraRig(this.scene, this.engine, data.config.camera);
     // 1.0.0 段階7b: Logi の通信・ロアの記録（story）と、記録の在りかの見た目
     this.story = new StorySystem(this);
+    // 1.0.0 段階7c: エリア判定（家・町・牧場）と BGM
+    this.areas = new AreaSystem(this);
+    this.bgm = new BgmSystem(this);
     this.events.on('building:placed', (building) => {
       this.renderer.addBuilding(building);
       // 建築モードでプレイヤーが置いたときだけ演出する（ロードや自動配置では出さない）
@@ -672,6 +678,7 @@ class Game {
     this.sink.loadFrom(saved.sink ?? {});
     this.mapPoints.loadFrom(saved.mapPoints ?? {});
     this.story.loadFrom(saved.story ?? null);
+    this.areas.reset();
     this.dayClock.loadFrom(saved.dayClock ?? null);
     this.factory.setCloud(saved.cloud ?? {});
     this.returnUnusableHubFuel();
@@ -846,12 +853,12 @@ class Game {
       // ベルト・分岐機などは近づくだけでは案内しない（クリック・タップで開く）
       if (def.kind === 'belt' || def.kind === 'splitter' || def.kind === 'merger') continue;
       // 壁・柵・銅線・土台は調べる対象にしない（2026-12-05）
-      if (FARM_SILENT_KINDS.has(def.kind) || TARGET_EXCLUDED_KINDS.has(def.kind) || (def.kind === 'fence' && !def.gate)) continue;
+      if ((FARM_SILENT_KINDS.has(def.kind) && !(def.kind === 'wall' && def.gate)) || TARGET_EXCLUDED_KINDS.has(def.kind) || (def.kind === 'fence' && !def.gate)) continue;
       const size = rotatedSize(def.size, building.rotation);
       // 占有範囲の長方形までの距離
       const dx = Math.max(building.x - position.x, 0, position.x - (building.x + size.width));
       const dz = Math.max(building.z - position.z, 0, position.z - (building.z + size.depth));
-      const center = footprintCenter(building.x, building.z, def.size, building.rotation);
+      const center = def.kind === 'wall' ? (({ cx, cz }) => ({ x: cx, z: cz }))(wallBox(def, building)) : footprintCenter(building.x, building.z, def.size, building.rotation);
       const farmAction = this.farmBuildingAction(building, def);
       if (farmAction) {
         consider({
@@ -957,6 +964,7 @@ class Game {
   /** 柵の扉・変圧器・中継器はその場で切り替える（パネルを開かない） */
   farmBuildingAction(building, def) {
     if (def.kind === 'fence' && def.gate) return { action: 'gate', label: building.open ? '柵の扉を閉める' : '柵の扉を開ける' };
+    if (def.kind === 'wall' && def.gate) return { action: 'gate', label: building.open ? '扉を閉める' : '扉を開ける' };
     if (def.kind === 'transformer') return { action: 'transformer', label: `変圧器の切替（今: ${TRANSFORMER_MODE_NAMES[building.mode ?? 'on']}）` };
     if (def.kind === 'repeater') return { action: 'repeater', label: `中継器の遅れ（今: ${building.delay ?? 1}）` };
     return null;
@@ -2405,6 +2413,8 @@ class Game {
     this.benchmark?.frame(deltaSeconds); // ベンチマーク中: 自動で歩かせて数値を取る
     this.landing?.update(deltaSeconds);
     this.story.update(deltaSeconds);
+    this.areas.update(deltaSeconds);
+    this.bgm.update(deltaSeconds);
     this.logiComms.update(deltaSeconds);
 
     // ---- 描画への反映 ----

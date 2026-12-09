@@ -142,6 +142,14 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 - クレジット表記は規約上は任意ですが、README の「クレジット」に全素材を載せています。
 - 規約により、`sounds/` の音のファイルだけを取り出して再配布すること・直リンク・AI の学習データにすること・Content ID などへの登録は禁止です。
 
+## PeriTune（BGM）
+
+- https://peritune.com/ ・ 利用規約: https://peritune.com/about/
+- 使用曲（すべて2026年2月以前の公開曲で、CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ が適用されます）:
+  Prairie / Desert2 / Desert3 / Sketch_Forest / Forest_Sage / Limpid_Water / Deep_Sea / Sea_Breeze / Pastorale3 / Resort / Realm_Daytime / Realm_Nighttime — Music by PeriTune
+- `music/` の曲は、ビットレートを下げて再圧縮しています（ループ版はループ版をそのまま使用）。
+- 作者の規約により、YouTube の Content ID への登録・楽曲ファイル単体の再配布は禁止です。曲はゲームの背景（BGM）としてだけ使っています。
+
 ---
 
 ## Apache License 2.0（本文）
