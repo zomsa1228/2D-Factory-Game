@@ -148,6 +148,36 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 
 ---
 
+
+## Poly Pizza の3Dモデル（銃）
+
+`assets/guns/gunGlbData.js` の銃のモデルは Poly Pizza（https://poly.pizza/ ）から入手しました。面を減らし、大きさ・向き・材質を変え、テクスチャを単色にした物があります。
+
+- **Assault Rifle** — Quaternius（https://quaternius.com/ ）。CC0 1.0 Universal（パブリックドメイン、https://creativecommons.org/publicdomain/zero/1.0/ ）。https://poly.pizza/m/Bgvuu4CUMV
+- **AKM** — J-Toastie。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
+  - AKM by J-Toastie [CC-BY] via Poly Pizza（https://poly.pizza/m/ZBBoDqAn0A ）
+- **Scar-H** — Kristian M。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
+  - Scar-H by Kristian M [CC-BY] via Poly Pizza（https://poly.pizza/m/9A4jh0k82NZ ）
+- **MPX** — austincford。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
+  - MPX by austincford [CC-BY] via Poly Pizza（https://poly.pizza/m/p7sAqeuUWR ）
+- **MK14** — austincford。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
+  - MK14 by austincford [CC-BY] via Poly Pizza（https://poly.pizza/m/lNGPW2NGPZ ）
+- **Kar98k** — AdamKokrito。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
+  - Kar98k by AdamKokrito [CC-BY] via Poly Pizza（https://poly.pizza/m/ntijptIGIw ）
+- **Sniper Rifle** — Quaternius（https://quaternius.com/ ）。CC0 1.0 Universal（パブリックドメイン、https://creativecommons.org/publicdomain/zero/1.0/ ）。https://poly.pizza/m/ASOMZIErq3
+- **Precision Rifle Chassis** — austincford。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
+  - Precision Rifle Chassis by austincford [CC-BY] via Poly Pizza（https://poly.pizza/m/XAhFlZjqoy ）
+- **Mossberg 590A1** — J-Toastie。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
+  - Mossberg 590A1 by J-Toastie [CC-BY] via Poly Pizza（https://poly.pizza/m/eAh1oHY32T ）
+- **Spas12 shotgun** — AdamKokrito。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
+  - Spas12 shotgun by AdamKokrito [CC-BY] via Poly Pizza（https://poly.pizza/m/nG2RqClIj2 ）
+- **Double Barrel Shotgun** — J-Toastie。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
+  - Double Barrel Shotgun by J-Toastie [CC-BY] via Poly Pizza（https://poly.pizza/m/Emvvx56omx ）
+- **9mm Pistol** — Quaternius。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
+  - 9mm Pistol by Quaternius [CC-BY] via Poly Pizza（https://poly.pizza/m/BoZWhFdsj4 ）
+- **Rigged Desert Eagle** — PuKkBuMXDD。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
+  - Rigged Desert Eagle by PuKkBuMXDD [CC-BY] via Poly Pizza（https://poly.pizza/m/e9k4dwOzCX ）
+- **Revolver** — Quaternius（https://quaternius.com/ ）。CC0 1.0 Universal（パブリックドメイン、https://creativecommons.org/publicdomain/zero/1.0/ ）。https://poly.pizza/m/9C26wSpMS0
 ## 効果音ラボ（効果音）
 
 - https://soundeffect-lab.info/ ・ 利用規約: https://soundeffect-lab.info/agreement/

@@ -1299,8 +1299,7 @@ export class Factory {
     if (isStorageDef(def)) return storageCanAccept(this, building, def, item);
     if (def.kind === 'cloud_io') return def.cloudIo === 'in' && this.cloud.spaceFor(item) > 0;
     if (def.kind === 'dispenser') return this.farm?.dispenserCanAccept(building, item) ?? false;
-    // Hub の後ろの搬入口: 今の課題の品物だけ、ロケットの横の倉庫へ（1.0.0）
-    if (def.kind === 'hub') return slot !== null && def.ports?.[slot]?.role === 'delivery' ? this.hubDelivery?.canAcceptFromBelt(item) ?? false : false;
+    // Hub にはベルトの搬入口がない（自動納品はしない。2026-12-09 ユーザー）。古いセーブでHubへ向いたベルトは端で止まる
     if (def.kind === 'sink') return this.sink?.canAccept(item) ?? false;
     if (def.generatorMW) {
       if (!this.power.fuelEnergyOf(def, item)) return false;
@@ -1357,10 +1356,6 @@ export class Factory {
     }
     if (def.kind === 'dispenser') {
       this.farm?.dispenserInsert(building, item, 1);
-      return;
-    }
-    if (def.kind === 'hub') {
-      this.hubDelivery?.acceptFromBelt(item);
       return;
     }
     if (def.kind === 'sink') {

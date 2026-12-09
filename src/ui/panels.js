@@ -2227,13 +2227,13 @@ export class Panels {
     const done = hub.isDone(picked.id);
     const flying = hub.shuttle?.taskId === picked.id || hub.launch?.taskId === picked.id;
     const rows = [];
-    if (picked.rate) {
-      const sustain = isSelected ? Math.floor((hub.rate?.sustainTicks ?? 0) / hub.tps) : 0;
-      rows.push(el('li', { class: `req-tile${done ? ' is-done' : ''}` }, [
-        itemIcon(data, picked.rate.item),
-        el('span', { class: 'req-tile__count', text: `毎分${picked.rate.perMinute}` }),
-        el('span', { class: 'req-tile__name', text: `${data.itemName(picked.rate.item)}・${picked.rate.minutes}分維持` }),
-        isSelected ? el('span', { class: 'req-tile__have', dataset: { live: 'rate' }, text: `今 毎分${hub.ratePerMinute}・維持${Math.floor(sustain / 60)}:${String(sustain % 60).padStart(2, '0')}` }) : null,
+    if (picked.sinkPoints) {
+      const points = done || flying ? picked.sinkPoints : isSelected ? hub.sinkProgress : 0;
+      rows.push(el('li', { class: `req-tile${points >= picked.sinkPoints ? ' is-done' : ''}`, title: `シンクで貯めたポイント ${points} / ${picked.sinkPoints}` }, [
+        icon('recycle', { size: 22 }),
+        el('span', { class: 'req-tile__count', text: `${formatNumber(points)}/${formatNumber(picked.sinkPoints)}` }),
+        el('span', { class: 'req-tile__name', text: 'シンクのポイント' }),
+        el('span', { class: 'req-tile__bar' }, [el('span', { class: 'req-tile__fill', style: `transform: scaleX(${Math.min(1, points / picked.sinkPoints)})` })]),
       ]));
     }
     for (const requirement of picked.requirements) {
@@ -2283,8 +2283,8 @@ export class Panels {
       }));
     } else {
       const state = hub.state;
-      const canDeliver = state === 'active' && !picked.rate && picked.requirements.some((req) => hub.remainingFor(req) > 0 && inventory.count(req.item) > 0);
-      if (state === 'active' && !picked.rate) {
+      const canDeliver = state === 'active' && !picked.sinkPoints && picked.requirements.some((req) => hub.remainingFor(req) > 0 && inventory.count(req.item) > 0);
+      if (state === 'active' && !picked.sinkPoints) {
         actions.append(el('button', {
           class: 'btn btn--primary',
           type: 'button',
@@ -3272,8 +3272,8 @@ export class Panels {
     }
     if (this.current.kind === 'hub') {
       const hub = this.game.hub;
-      // 状態（打ち上げ・帰還・レート）が変わったら作り直す
-      const signature = `${hub.state}|${hub.launch ? 1 : 0}|${hub.shuttle ? 1 : 0}|${hub.history.length}|${hub.tickets}|${hub.ratePerMinute}`;
+      // 状態（打ち上げ・帰還・シンクのポイント）が変わったら作り直す
+      const signature = `${hub.state}|${hub.launch ? 1 : 0}|${hub.shuttle ? 1 : 0}|${hub.history.length}|${hub.tickets}|${hub.sinkProgress}`;
       if (this.hubSignature !== signature && !this.transfer.dragging) {
         this.hubSignature = signature;
         if (this.hubTab === 'deliver' || this.hubTab === 'shop') this.render();
