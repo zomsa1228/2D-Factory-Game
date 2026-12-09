@@ -424,10 +424,9 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 .gunsmith__slot.is-selected { border-color: var(--amber, #f2b233); box-shadow: 0 0 0 2px rgba(242, 178, 51, 0.35); }
 .gunsmith__slot-name { font-weight: 700; color: var(--amber, #f2b233); }
 .gunsmith__slot-item { color: var(--ink-dim, #b9c0c6); line-height: 1.2; }
-.gunsmith__slot--sight { left: 30%; top: 15%; }
-.gunsmith__slot--muzzle { left: 86%; top: 50%; }
-.gunsmith__slot--barrel { left: 72%; top: 15%; }
-.gunsmith__slot--magazine { left: 50%; top: 87%; }
+.gunsmith__slot--sight { left: 50%; top: 14%; }
+.gunsmith__slot--muzzle { left: 85%; top: 50%; }
+.gunsmith__slot--underbarrel { left: 50%; top: 86%; }
 .gunsmith__stats { display: grid; gap: 4px; }
 .gunsmith__stat { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid rgba(227, 230, 232, 0.08); font-size: 13px; }
 .gunsmith__stat-label { color: var(--ink-dim, #b9c0c6); }
@@ -746,3 +745,28 @@ body.is-touch .logi-comms.is-dialog .logi-comms__text { font-size: 14px; }
 /* 1.0.0 段階7c（E18⑤）: 納品数が増えたとき、数字が少し跳ねる */
 .hud-task__count.is-bump { display: inline-block; animation: hud-count-bump 0.32s cubic-bezier(.34,1.56,.64,1); color: #ffd36b; }
 @keyframes hud-count-bump { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }
+/* 覗いたときのサイトの絵（2026-12-10 銃とサイトの置き換え、sights/*.svg） */
+.fp-sight {
+  --kick: 0px;
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  display: none;
+  overflow: hidden;
+}
+.fp-sight.is-on { display: block; }
+.fp-sight__img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  user-select: none;
+}
+/* スコープ: 画面の短い辺いっぱいの円。横の余りは黒 */
+.fp-sight.is-scope { background: linear-gradient(90deg, #000 calc(50% - 50vmin), transparent calc(50% - 50vmin), transparent calc(50% + 50vmin), #000 calc(50% + 50vmin)); }
+.fp-sight.is-scope .fp-sight__img { width: 100vmin; height: 100vmin; transform: translate(-50%, calc(-50% + var(--kick))); }
+/* ドット・ホロ: 中央の窓 */
+.fp-sight.is-window .fp-sight__img { width: 46vmin; height: 46vmin; transform: translate(-50%, calc(-50% + var(--kick))); }
+/* アイアンサイト: 前の柱の先（絵の上から 47%）を画面の中央に */
+.fp-sight.is-iron .fp-sight__img { width: 70vmin; height: 70vmin; transform: translate(-50%, calc(-47% + var(--kick))); }
+.fp-crosshair.is-sighted { display: none; }

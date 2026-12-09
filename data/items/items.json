@@ -459,43 +459,1406 @@
       }
     },
     {
-      "id": "pistol",
-      "name": "ボルトアクションライフル",
+      "id": "gun_m38",
+      "name": "M38",
       "category": "equipment",
-      "color": "#6d7884",
-      "stackSize": 1,
-      "equip": {
-        "type": "single",
-        "damage": 45,
-        "range": 28,
-        "cooldownSeconds": 1.0,
-        "spreadDegrees": 0,
-        "ammo": "bullet",
-        "magazine": 20,
-        "clipSize": 5,
-        "clipSeconds": 0.8,
-        "reloadSeconds": 0.85,
-        "costLimit": 10
-      },
-      "note": "ボルトアクションの単発ライフル。1発ずつボルトを操作する。弾倉20発、リロードは5発のクリップで込める"
-    },
-    {
-      "id": "rifle",
-      "name": "アサルトライフル",
-      "category": "equipment",
-      "color": "#4f5a64",
+      "color": "#3c4248",
       "stackSize": 1,
       "equip": {
         "type": "auto",
-        "damage": 8,
-        "range": 24,
-        "cooldownSeconds": 0.087,
+        "gunClass": "ar",
+        "model": "m38",
+        "fireMode": "auto",
+        "damage": 26,
+        "rpm": 830,
+        "cooldownSeconds": 0.0723,
+        "range": 34,
+        "recoil": {
+          "vertical": 0.79,
+          "horizontal": 41.4
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.2,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_ar",
+        "magazine": 30,
+        "reloadStyle": "mag",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "reloadSeconds": 2.0
+      },
+      "note": "アサルトライフル。フルオート・マガジン交換。ダメージ26・レート830・マガジン30"
+    },
+    {
+      "id": "gun_ak214",
+      "name": "AK-214",
+      "category": "equipment",
+      "color": "#3c4248",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "ar",
+        "model": "akm",
+        "fireMode": "auto",
+        "damage": 20,
+        "rpm": 720,
+        "cooldownSeconds": 0.0833,
+        "range": 34,
+        "recoil": {
+          "vertical": 0.51,
+          "horizontal": 7.4
+        },
+        "spreadHip": 6.36,
+        "spreadAds": 0.48,
+        "spreadDegrees": 6.36,
+        "ammo": "ammo_ar",
+        "magazine": 30,
+        "reloadStyle": "mag_ak",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "reloadSeconds": 2.0
+      },
+      "note": "アサルトライフル。フルオート・マガジン交換（AK式）。ダメージ20・レート720・マガジン30"
+    },
+    {
+      "id": "gun_scr17",
+      "name": "SCR-17",
+      "category": "equipment",
+      "color": "#8a7350",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "br",
+        "model": "scar",
+        "fireMode": "burst",
+        "damage": 35,
+        "rpm": 720,
+        "cooldownSeconds": 0.0833,
+        "range": 38,
+        "recoil": {
+          "vertical": 1.16,
+          "horizontal": 40.8
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.32,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_br",
         "magazine": 20,
-        "reloadSeconds": 1.8,
-        "spreadDegrees": 4,
-        "ammo": "bullet",
-        "costLimit": 12
-      }
+        "reloadStyle": "mag",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "burst": 3,
+        "burstGapSeconds": 0.35,
+        "reloadSeconds": 2.5
+      },
+      "note": "バトルライフル。バースト（3発）・マガジン交換。ダメージ35・レート720・マガジン20"
+    },
+    {
+      "id": "gun_ak6d",
+      "name": "Ak 6D",
+      "category": "equipment",
+      "color": "#8a7350",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "br",
+        "model": "akm",
+        "fireMode": "auto",
+        "damage": 35,
+        "rpm": 514,
+        "cooldownSeconds": 0.1167,
+        "range": 38,
+        "recoil": {
+          "vertical": 0.85,
+          "horizontal": 20
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.0,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_br",
+        "magazine": 20,
+        "reloadStyle": "mag_ak",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "reloadSeconds": 2.3,
+        "tint": "#2e3032"
+      },
+      "note": "バトルライフル。フルオート・マガジン交換（AK式）。ダメージ35・レート514・マガジン20"
+    },
+    {
+      "id": "gun_mp46",
+      "name": "MP-46",
+      "category": "equipment",
+      "color": "#2f3338",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "smg",
+        "model": "mpx",
+        "fireMode": "auto",
+        "damage": 26,
+        "rpm": 830,
+        "cooldownSeconds": 0.0723,
+        "range": 24,
+        "recoil": {
+          "vertical": 0.6,
+          "horizontal": 31.7
+        },
+        "spreadHip": 6.36,
+        "spreadAds": 2.8,
+        "spreadDegrees": 6.36,
+        "ammo": "ammo_smg",
+        "magazine": 30,
+        "reloadStyle": "mag",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "reloadSeconds": 1.5
+      },
+      "note": "SMG。フルオート・マガジン交換。ダメージ26・レート830・マガジン30"
+    },
+    {
+      "id": "gun_mk22",
+      "name": "Mk 22 EBR",
+      "category": "equipment",
+      "color": "#3a3f44",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "dmr",
+        "model": "mk14",
+        "fireMode": "single",
+        "damage": 41,
+        "rpm": 257,
+        "cooldownSeconds": 0.2335,
+        "range": 50,
+        "recoil": {
+          "vertical": 1.75,
+          "horizontal": 8
+        },
+        "spreadHip": 7.92,
+        "spreadAds": 1.4,
+        "spreadDegrees": 7.92,
+        "ammo": "ammo_dmr",
+        "magazine": 20,
+        "reloadStyle": "mag_ak",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "reloadSeconds": 2.6
+      },
+      "note": "DMR。単発・マガジン交換（AK式）。ダメージ41・レート257・マガジン20"
+    },
+    {
+      "id": "gun_svdt",
+      "name": "SVD-T",
+      "category": "equipment",
+      "color": "#3a3f44",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "dmr",
+        "model": "mk14",
+        "fireMode": "single",
+        "damage": 41,
+        "rpm": 300,
+        "cooldownSeconds": 0.2,
+        "range": 50,
+        "recoil": {
+          "vertical": 1.57,
+          "horizontal": 10
+        },
+        "spreadHip": 7.92,
+        "spreadAds": 1.8,
+        "spreadDegrees": 7.92,
+        "ammo": "ammo_dmr",
+        "magazine": 10,
+        "reloadStyle": "mag_ak",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "reloadSeconds": 2.6,
+        "tint": "#4a3a2c"
+      },
+      "note": "DMR。単発・マガジン交換（AK式）。ダメージ41・レート300・マガジン10"
+    },
+    {
+      "id": "gun_sv96",
+      "name": "SV-96",
+      "category": "equipment",
+      "color": "#4a4f38",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "sniper",
+        "model": "kar98",
+        "fireMode": "single",
+        "damage": 100,
+        "rpm": 38,
+        "cooldownSeconds": 1.5789,
+        "range": 80,
+        "recoil": {
+          "vertical": 1.25,
+          "horizontal": 10
+        },
+        "spreadHip": 7.92,
+        "spreadAds": 0.0,
+        "spreadDegrees": 7.92,
+        "ammo": "ammo_sniper",
+        "magazine": 10,
+        "reloadStyle": "bolt_mag",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "boltAction": true,
+        "reloadSeconds": 3.0
+      },
+      "note": "スナイパーライフル。単発・ボルト＋マガジン。ダメージ100・レート38・マガジン10"
+    },
+    {
+      "id": "gun_m2018",
+      "name": "M2018 ESR",
+      "category": "equipment",
+      "color": "#4a4f38",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "sniper",
+        "model": "sniper",
+        "fireMode": "single",
+        "damage": 100,
+        "rpm": 43,
+        "cooldownSeconds": 1.3953,
+        "range": 80,
+        "recoil": {
+          "vertical": 1.5,
+          "horizontal": 10
+        },
+        "spreadHip": 7.92,
+        "spreadAds": 0.0,
+        "spreadDegrees": 7.92,
+        "ammo": "ammo_sniper",
+        "magazine": 5,
+        "reloadStyle": "bolt_mag",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "boltAction": true,
+        "reloadSeconds": 3.0
+      },
+      "note": "スナイパーライフル。単発・ボルト＋マガジン。ダメージ100・レート43・マガジン5"
+    },
+    {
+      "id": "gun_rsr1",
+      "name": "RSR-1",
+      "category": "equipment",
+      "color": "#4a4f38",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "sniper",
+        "model": "prc",
+        "fireMode": "single",
+        "damage": 100,
+        "rpm": 38,
+        "cooldownSeconds": 1.5789,
+        "range": 80,
+        "recoil": {
+          "vertical": 1.8,
+          "horizontal": 12
+        },
+        "spreadHip": 8.52,
+        "spreadAds": 0.0,
+        "spreadDegrees": 8.52,
+        "ammo": "ammo_sniper",
+        "magazine": 10,
+        "reloadStyle": "bolt_mag",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "boltAction": true,
+        "reloadSeconds": 3.0
+      },
+      "note": "スナイパーライフル。単発・ボルト＋マガジン。ダメージ100・レート38・マガジン10"
+    },
+    {
+      "id": "gun_m37a1",
+      "name": "M37A1",
+      "category": "equipment",
+      "color": "#3d3a36",
+      "stackSize": 1,
+      "equip": {
+        "type": "shotgun",
+        "gunClass": "shotgun",
+        "model": "mossberg",
+        "fireMode": "single",
+        "damage": 134,
+        "rpm": 94,
+        "cooldownSeconds": 0.6383,
+        "range": 14,
+        "recoil": {
+          "vertical": 3.61,
+          "horizontal": 12
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.6,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_shotgun",
+        "magazine": 8,
+        "reloadStyle": "tube_pump",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "pellets": 8,
+        "pelletSpread": 10,
+        "falloffRange": 7,
+        "pumpAction": true,
+        "perRoundSeconds": 0.5,
+        "openSeconds": 0.3,
+        "closeSeconds": 0.45
+      },
+      "note": "ショットガン。単発・ポンプ＋1発ずつ。ダメージ134・レート94・マガジン8"
+    },
+    {
+      "id": "gun_m1018",
+      "name": "M1018",
+      "category": "equipment",
+      "color": "#3d3a36",
+      "stackSize": 1,
+      "equip": {
+        "type": "shotgun",
+        "gunClass": "shotgun",
+        "model": "spas",
+        "fireMode": "single",
+        "damage": 115,
+        "rpm": 200,
+        "cooldownSeconds": 0.3,
+        "range": 14,
+        "recoil": {
+          "vertical": 2.41,
+          "horizontal": 15
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.6,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_shotgun",
+        "magazine": 7,
+        "reloadStyle": "tube_semi",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "pellets": 8,
+        "pelletSpread": 10,
+        "falloffRange": 7,
+        "perRoundSeconds": 0.45,
+        "openSeconds": 0.3,
+        "closeSeconds": 0.4
+      },
+      "note": "ショットガン。単発・1発ずつ（セミオート）。ダメージ115・レート200・マガジン7"
+    },
+    {
+      "id": "gun_ss12",
+      "name": "SS-12",
+      "category": "equipment",
+      "color": "#3d3a36",
+      "stackSize": 1,
+      "equip": {
+        "type": "shotgun",
+        "gunClass": "shotgun",
+        "model": "dbs",
+        "fireMode": "single",
+        "damage": 89,
+        "rpm": 150,
+        "cooldownSeconds": 0.4,
+        "range": 14,
+        "recoil": {
+          "vertical": 2.71,
+          "horizontal": 15
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.76,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_shotgun",
+        "magazine": 2,
+        "reloadStyle": "break",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "pellets": 8,
+        "pelletSpread": 8,
+        "falloffRange": 7,
+        "reloadSeconds": 2.2
+      },
+      "note": "ショットガン。単発・中折れ（2発）。ダメージ89・レート150・マガジン2"
+    },
+    {
+      "id": "gun_p16",
+      "name": "P16",
+      "category": "equipment",
+      "color": "#2c2f33",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "pistol",
+        "model": "pistol9",
+        "fireMode": "single",
+        "damage": 25,
+        "rpm": 400,
+        "cooldownSeconds": 0.15,
+        "range": 22,
+        "recoil": {
+          "vertical": 1.2,
+          "horizontal": 15
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.04,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_pistol",
+        "magazine": 17,
+        "reloadStyle": "mag",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "handgun": true,
+        "reloadSeconds": 1.5
+      },
+      "note": "ピストル。単発・マガジン交換。ダメージ25・レート400・マガジン17"
+    },
+    {
+      "id": "gun_m1911a3",
+      "name": "M1911A3",
+      "category": "equipment",
+      "color": "#2c2f33",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "pistol",
+        "model": "deagle",
+        "fireMode": "single",
+        "damage": 33,
+        "rpm": 327,
+        "cooldownSeconds": 0.1835,
+        "range": 22,
+        "recoil": {
+          "vertical": 1.67,
+          "horizontal": 12
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 1.84,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_pistol",
+        "magazine": 7,
+        "reloadStyle": "mag",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "handgun": true,
+        "reloadSeconds": 1.9
+      },
+      "note": "ピストル。単発・マガジン交換。ダメージ33・レート327・マガジン7"
+    },
+    {
+      "id": "gun_mr44",
+      "name": "MR-44",
+      "category": "equipment",
+      "color": "#3b3530",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "revolver",
+        "model": "revolver",
+        "fireMode": "single",
+        "damage": 66,
+        "rpm": 163,
+        "cooldownSeconds": 0.3681,
+        "range": 26,
+        "recoil": {
+          "vertical": 6,
+          "horizontal": 12
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 3.04,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_revolver",
+        "magazine": 6,
+        "reloadStyle": "cylinder",
+        "slots": {
+          "muzzle": 1,
+          "underbarrel": 1,
+          "sight": 1
+        },
+        "handgun": true,
+        "perRoundSeconds": 0.4,
+        "openSeconds": 0.6,
+        "closeSeconds": 0.35
+      },
+      "note": "リボルバー。単発・シリンダー（1発ずつ）。ダメージ66・レート163・マガジン6"
+    },
+    {
+      "id": "ammo_ar",
+      "name": "アサルトライフル弾",
+      "category": "ammo",
+      "color": "#d6b04a",
+      "stackSize": 100,
+      "note": "M38・AK-214の弾。1発で1個使う"
+    },
+    {
+      "id": "ammo_br",
+      "name": "バトルライフル弾",
+      "category": "ammo",
+      "color": "#c99a3a",
+      "stackSize": 100,
+      "note": "SCR-17・Ak 6Dの弾。1発で1個使う"
+    },
+    {
+      "id": "ammo_smg",
+      "name": "SMG弾",
+      "category": "ammo",
+      "color": "#e0c070",
+      "stackSize": 100,
+      "note": "MP-46の弾。1発で1個使う"
+    },
+    {
+      "id": "ammo_dmr",
+      "name": "DMR弾",
+      "category": "ammo",
+      "color": "#b8862e",
+      "stackSize": 100,
+      "note": "Mk 22 EBR・SVD-Tの弾。1発で1個使う"
+    },
+    {
+      "id": "ammo_sniper",
+      "name": "スナイパー弾",
+      "category": "ammo",
+      "color": "#a87428",
+      "stackSize": 100,
+      "note": "SV-96・M2018 ESR・RSR-1の弾。1発で1個使う"
+    },
+    {
+      "id": "ammo_shotgun",
+      "name": "ショットガン弾",
+      "category": "ammo",
+      "color": "#c8463c",
+      "stackSize": 100,
+      "note": "M37A1・M1018・SS-12の弾。1発で1個使う"
+    },
+    {
+      "id": "ammo_pistol",
+      "name": "ピストル弾",
+      "category": "ammo",
+      "color": "#e6cf8a",
+      "stackSize": 100,
+      "note": "P16・M1911A3の弾。1発で1個使う"
+    },
+    {
+      "id": "ammo_revolver",
+      "name": "リボルバー弾",
+      "category": "ammo",
+      "color": "#d4b060",
+      "stackSize": 100,
+      "note": "MR-44の弾。1発で1個使う"
+    },
+    {
+      "id": "sight_iron_aperture",
+      "name": "アイアンサイト（アパーチャー）",
+      "category": "attachment",
+      "color": "#2a2f35",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 1,
+        "sightType": "iron",
+        "reticle": "sights/iron-1-aperture.svg"
+      },
+      "note": "サイト。倍率1倍"
+    },
+    {
+      "id": "sight_iron_notch",
+      "name": "アイアンサイト（ノッチ）",
+      "category": "attachment",
+      "color": "#2a2f35",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 1,
+        "sightType": "iron",
+        "reticle": "sights/iron-2-notch.svg"
+      },
+      "note": "サイト。倍率1倍"
+    },
+    {
+      "id": "sight_iron_pistol",
+      "name": "アイアンサイト（ピストル型）",
+      "category": "attachment",
+      "color": "#2a2f35",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 1,
+        "sightType": "iron",
+        "reticle": "sights/iron-3-pistol.svg"
+      },
+      "note": "サイト。倍率1倍"
+    },
+    {
+      "id": "sight_reddot_dot",
+      "name": "レッドドット（点）",
+      "category": "attachment",
+      "color": "#2a2f35",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 1,
+        "sightType": "window",
+        "reticle": "sights/reddot-1-dot.svg"
+      },
+      "note": "サイト。倍率1倍"
+    },
+    {
+      "id": "sight_reddot_circle",
+      "name": "レッドドット（点＋円）",
+      "category": "attachment",
+      "color": "#2a2f35",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 1,
+        "sightType": "window",
+        "reticle": "sights/reddot-2-circle.svg"
+      },
+      "note": "サイト。倍率1倍"
+    },
+    {
+      "id": "sight_reddot_cross",
+      "name": "レッドドット（十字）",
+      "category": "attachment",
+      "color": "#2a2f35",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 1,
+        "sightType": "window",
+        "reticle": "sights/reddot-3-cross.svg"
+      },
+      "note": "サイト。倍率1倍"
+    },
+    {
+      "id": "sight_holo_ring",
+      "name": "ホロサイト（円）",
+      "category": "attachment",
+      "color": "#2a2f35",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 1,
+        "sightType": "window",
+        "reticle": "sights/holo-1-ring.svg"
+      },
+      "note": "サイト。倍率1倍"
+    },
+    {
+      "id": "sight_holo_twodot",
+      "name": "ホロサイト（2点）",
+      "category": "attachment",
+      "color": "#2a2f35",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 1,
+        "sightType": "window",
+        "reticle": "sights/holo-2-twodot.svg"
+      },
+      "note": "サイト。倍率1倍"
+    },
+    {
+      "id": "scope_1_5x_cross",
+      "name": "1.5倍スコープ（十字）",
+      "category": "attachment",
+      "color": "#30363c",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 1.5,
+        "sightType": "scope",
+        "reticle": "sights/zoom-1.5x-cross.svg"
+      },
+      "note": "サイト。倍率1.5倍"
+    },
+    {
+      "id": "scope_1_5x_chevron",
+      "name": "1.5倍スコープ（シェブロン）",
+      "category": "attachment",
+      "color": "#30363c",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 1.5,
+        "sightType": "scope",
+        "reticle": "sights/zoom-1.5x-chevron.svg"
+      },
+      "note": "サイト。倍率1.5倍"
+    },
+    {
+      "id": "scope_1_5x_german",
+      "name": "1.5倍スコープ（ドイツ式）",
+      "category": "attachment",
+      "color": "#30363c",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 1.5,
+        "sightType": "scope",
+        "reticle": "sights/zoom-1.5x-german.svg"
+      },
+      "note": "サイト。倍率1.5倍"
+    },
+    {
+      "id": "scope_2x_cross",
+      "name": "2倍スコープ（十字）",
+      "category": "attachment",
+      "color": "#30363c",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 2,
+        "sightType": "scope",
+        "reticle": "sights/zoom-2x-cross.svg"
+      },
+      "note": "サイト。倍率2倍"
+    },
+    {
+      "id": "scope_2x_chevron",
+      "name": "2倍スコープ（シェブロン）",
+      "category": "attachment",
+      "color": "#30363c",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 2,
+        "sightType": "scope",
+        "reticle": "sights/zoom-2x-chevron.svg"
+      },
+      "note": "サイト。倍率2倍"
+    },
+    {
+      "id": "scope_2x_german",
+      "name": "2倍スコープ（ドイツ式）",
+      "category": "attachment",
+      "color": "#30363c",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 2,
+        "sightType": "scope",
+        "reticle": "sights/zoom-2x-german.svg"
+      },
+      "note": "サイト。倍率2倍"
+    },
+    {
+      "id": "scope_2_5x_cross",
+      "name": "2.5倍スコープ（十字）",
+      "category": "attachment",
+      "color": "#262b30",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 2.5,
+        "sightType": "scope",
+        "reticle": "sights/zoom-2.5x-cross.svg"
+      },
+      "note": "サイト。倍率2.5倍"
+    },
+    {
+      "id": "scope_2_5x_chevron",
+      "name": "2.5倍スコープ（シェブロン）",
+      "category": "attachment",
+      "color": "#262b30",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 2.5,
+        "sightType": "scope",
+        "reticle": "sights/zoom-2.5x-chevron.svg"
+      },
+      "note": "サイト。倍率2.5倍"
+    },
+    {
+      "id": "scope_2_5x_german",
+      "name": "2.5倍スコープ（ドイツ式）",
+      "category": "attachment",
+      "color": "#262b30",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 2.5,
+        "sightType": "scope",
+        "reticle": "sights/zoom-2.5x-german.svg"
+      },
+      "note": "サイト。倍率2.5倍"
+    },
+    {
+      "id": "scope_3x_cross",
+      "name": "3倍スコープ（十字）",
+      "category": "attachment",
+      "color": "#262b30",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 3,
+        "sightType": "scope",
+        "reticle": "sights/zoom-3x-cross.svg"
+      },
+      "note": "サイト。倍率3倍"
+    },
+    {
+      "id": "scope_3x_chevron",
+      "name": "3倍スコープ（シェブロン）",
+      "category": "attachment",
+      "color": "#262b30",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 3,
+        "sightType": "scope",
+        "reticle": "sights/zoom-3x-chevron.svg"
+      },
+      "note": "サイト。倍率3倍"
+    },
+    {
+      "id": "scope_3x_german",
+      "name": "3倍スコープ（ドイツ式）",
+      "category": "attachment",
+      "color": "#262b30",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 3,
+        "sightType": "scope",
+        "reticle": "sights/zoom-3x-german.svg"
+      },
+      "note": "サイト。倍率3倍"
+    },
+    {
+      "id": "scope_4x_chevron",
+      "name": "4倍スコープ（シェブロン）",
+      "category": "attachment",
+      "color": "#262b30",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 4,
+        "sightType": "scope",
+        "reticle": "sights/scope4-1-chevron.svg"
+      },
+      "note": "サイト。倍率4倍"
+    },
+    {
+      "id": "scope_4x_cross",
+      "name": "4倍スコープ（十字）",
+      "category": "attachment",
+      "color": "#262b30",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 4,
+        "sightType": "scope",
+        "reticle": "sights/scope4-2-cross.svg"
+      },
+      "note": "サイト。倍率4倍"
+    },
+    {
+      "id": "scope_4x_german",
+      "name": "4倍スコープ（ドイツ式）",
+      "category": "attachment",
+      "color": "#262b30",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 4,
+        "sightType": "scope",
+        "reticle": "sights/scope4-3-german4.svg"
+      },
+      "note": "サイト。倍率4倍"
+    },
+    {
+      "id": "scope_5x_mildot",
+      "name": "5倍スコープ（ミルドット）",
+      "category": "attachment",
+      "color": "#1e2226",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 5,
+        "sightType": "scope",
+        "reticle": "sights/zoom-5x-mildot.svg"
+      },
+      "note": "サイト。倍率5倍"
+    },
+    {
+      "id": "scope_5x_duplex",
+      "name": "5倍スコープ（デュプレックス）",
+      "category": "attachment",
+      "color": "#1e2226",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 5,
+        "sightType": "scope",
+        "reticle": "sights/zoom-5x-duplex.svg"
+      },
+      "note": "サイト。倍率5倍"
+    },
+    {
+      "id": "scope_5x_ladder",
+      "name": "5倍スコープ（BDCラダー）",
+      "category": "attachment",
+      "color": "#1e2226",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 5,
+        "sightType": "scope",
+        "reticle": "sights/zoom-5x-ladder.svg"
+      },
+      "note": "サイト。倍率5倍"
+    },
+    {
+      "id": "scope_6x_mildot",
+      "name": "6倍スコープ（ミルドット）",
+      "category": "attachment",
+      "color": "#1e2226",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 6,
+        "sightType": "scope",
+        "reticle": "sights/zoom-6x-mildot.svg"
+      },
+      "note": "サイト。倍率6倍"
+    },
+    {
+      "id": "scope_6x_duplex",
+      "name": "6倍スコープ（デュプレックス）",
+      "category": "attachment",
+      "color": "#1e2226",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 6,
+        "sightType": "scope",
+        "reticle": "sights/zoom-6x-duplex.svg"
+      },
+      "note": "サイト。倍率6倍"
+    },
+    {
+      "id": "scope_6x_ladder",
+      "name": "6倍スコープ（BDCラダー）",
+      "category": "attachment",
+      "color": "#1e2226",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 6,
+        "sightType": "scope",
+        "reticle": "sights/zoom-6x-ladder.svg"
+      },
+      "note": "サイト。倍率6倍"
+    },
+    {
+      "id": "scope_7x_mildot",
+      "name": "7倍スコープ（ミルドット）",
+      "category": "attachment",
+      "color": "#181b1e",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 7,
+        "sightType": "scope",
+        "reticle": "sights/zoom-7x-mildot.svg"
+      },
+      "note": "サイト。倍率7倍"
+    },
+    {
+      "id": "scope_7x_duplex",
+      "name": "7倍スコープ（デュプレックス）",
+      "category": "attachment",
+      "color": "#181b1e",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 7,
+        "sightType": "scope",
+        "reticle": "sights/zoom-7x-duplex.svg"
+      },
+      "note": "サイト。倍率7倍"
+    },
+    {
+      "id": "scope_7x_ladder",
+      "name": "7倍スコープ（BDCラダー）",
+      "category": "attachment",
+      "color": "#181b1e",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 7,
+        "sightType": "scope",
+        "reticle": "sights/zoom-7x-ladder.svg"
+      },
+      "note": "サイト。倍率7倍"
+    },
+    {
+      "id": "scope_8x_mildot",
+      "name": "8倍スコープ（ミルドット）",
+      "category": "attachment",
+      "color": "#181b1e",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 8,
+        "sightType": "scope",
+        "reticle": "sights/zoom-8x-mildot.svg"
+      },
+      "note": "サイト。倍率8倍"
+    },
+    {
+      "id": "scope_8x_duplex",
+      "name": "8倍スコープ（デュプレックス）",
+      "category": "attachment",
+      "color": "#181b1e",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 8,
+        "sightType": "scope",
+        "reticle": "sights/zoom-8x-duplex.svg"
+      },
+      "note": "サイト。倍率8倍"
+    },
+    {
+      "id": "scope_8x_ladder",
+      "name": "8倍スコープ（BDCラダー）",
+      "category": "attachment",
+      "color": "#181b1e",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "sight",
+        "zoom": 8,
+        "sightType": "scope",
+        "reticle": "sights/zoom-8x-ladder.svg"
+      },
+      "note": "サイト。倍率8倍"
+    },
+    {
+      "id": "muzzle_flash_hider",
+      "name": "フラッシュハイダー",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "muzzle",
+        "noticeRange": 45,
+        "flash": 0.4
+      },
+      "note": "マズル。見つかりにくさ小・マズルフラッシュ減少。発砲に気づかれる距離45マス"
+    },
+    {
+      "id": "muzzle_standard",
+      "name": "標準サプレッサー",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "muzzle",
+        "noticeRange": 30,
+        "hipSpread": 0.15
+      },
+      "note": "マズル。見つかりにくさ中・腰撃ち精度低下。発砲に気づかれる距離30マス"
+    },
+    {
+      "id": "muzzle_cqb",
+      "name": "近接戦用サプレッサー",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "muzzle",
+        "noticeRange": 30
+      },
+      "note": "マズル。見つかりにくさ中。発砲に気づかれる距離30マス"
+    },
+    {
+      "id": "muzzle_light",
+      "name": "軽量サプレッサー",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "muzzle",
+        "noticeRange": 25,
+        "recoil": -0.05,
+        "recoilRecovery": 0.25,
+        "hipSpread": 0.15
+      },
+      "note": "マズル。見つかりにくさ大・反動の増え方減少・反動の戻り向上・腰撃ち精度低下。発砲に気づかれる距離25マス"
+    },
+    {
+      "id": "muzzle_long",
+      "name": "ロングサプレッサー",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "muzzle",
+        "noticeRange": 20,
+        "recoil": -0.05,
+        "recoilRecovery": 0.25,
+        "hipSpread": 0.15,
+        "adsSpread": 0.1
+      },
+      "note": "マズル。見つかりにくさ大・反動の増え方減少・反動の戻り向上・腰撃ち精度低下・構え時のブレ増加。発砲に気づかれる距離20マス"
+    },
+    {
+      "id": "muzzle_composite",
+      "name": "複合サプレッサー",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "muzzle",
+        "noticeRange": 15,
+        "recoil": -0.15,
+        "recoilRecovery": 0.25,
+        "hipSpread": 0.1
+      },
+      "note": "マズル。見つかりにくさ大・反動減少・反動の増え方減少・反動の戻り向上・腰撃ち精度低下。発砲に気づかれる距離15マス"
+    },
+    {
+      "id": "grip_folding_vertical",
+      "name": "折りたたみバーティカルグリップ",
+      "category": "attachment",
+      "color": "#4a4f55",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "family": "vertical",
+        "recoil": -0.1,
+        "adsMoveSpread": 0.25
+      },
+      "note": "アンダーバレル（バーティカル）。反動軽減小（10％）・移動中のADS精度低下"
+    },
+    {
+      "id": "grip_alloy_vertical",
+      "name": "合金製バーティカルグリップ",
+      "category": "attachment",
+      "color": "#4a4f55",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "family": "vertical",
+        "recoil": -0.1
+      },
+      "note": "アンダーバレル（バーティカル）。反動軽減小（10％）"
+    },
+    {
+      "id": "grip_ribbed_vertical",
+      "name": "リブ付きバーティカルグリップ",
+      "category": "attachment",
+      "color": "#4a4f55",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "family": "vertical",
+        "recoil": -0.2,
+        "adsMoveSpread": 0.25
+      },
+      "note": "アンダーバレル（バーティカル）。反動軽減中（20％）・移動中のADS精度低下"
+    },
+    {
+      "id": "grip_large_vertical",
+      "name": "大型バーティカルグリップ",
+      "category": "attachment",
+      "color": "#4a4f55",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "family": "vertical",
+        "recoil": -0.3,
+        "adsMoveSpeed": -0.15,
+        "adsMoveSpread": 0.25
+      },
+      "note": "アンダーバレル（バーティカル）。反動軽減大（30％）・ADS中の移動速度低下・移動中のADS精度低下"
+    },
+    {
+      "id": "grip_classic_vertical",
+      "name": "旧型バーティカルグリップ",
+      "category": "attachment",
+      "color": "#4a4f55",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "family": "vertical",
+        "recoil": -0.4,
+        "adsMoveSpeed": -0.15,
+        "adsMoveSpread": 0.25
+      },
+      "note": "アンダーバレル（バーティカル）。反動軽減特大（40％）・ADS中の移動速度低下・移動中のADS精度低下"
+    },
+    {
+      "id": "grip_folding_stubby",
+      "name": "折りたたみスタビーグリップ",
+      "category": "attachment",
+      "color": "#4a4f55",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "family": "stubby",
+        "recoil": -0.1,
+        "aimSpeed": 0.05,
+        "adsMoveSpread": 0.25
+      },
+      "note": "アンダーバレル（スタビー）。反動軽減小（10％）・照準時間短縮・移動中のADS精度低下"
+    },
+    {
+      "id": "grip_ribbed_stubby",
+      "name": "リブ付きスタビーグリップ",
+      "category": "attachment",
+      "color": "#4a4f55",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "family": "stubby",
+        "recoil": -0.1,
+        "aimSpeed": 0.05
+      },
+      "note": "アンダーバレル（スタビー）。反動軽減小（10％）・照準時間短縮"
+    },
+    {
+      "id": "grip_offset_stubby",
+      "name": "オフセットスタビーグリップ",
+      "category": "attachment",
+      "color": "#4a4f55",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "family": "stubby",
+        "recoil": -0.2,
+        "aimSpeed": 0.1,
+        "adsMoveSpread": 0.25
+      },
+      "note": "アンダーバレル（スタビー）。反動軽減中（20％）・照準時間短縮・移動中のADS精度低下"
+    },
+    {
+      "id": "grip_stepped_stubby",
+      "name": "段付きスタビーグリップ",
+      "category": "attachment",
+      "color": "#4a4f55",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "family": "stubby",
+        "recoil": -0.3,
+        "aimSpeed": 0.15,
+        "adsMoveSpeed": -0.15,
+        "adsMoveSpread": 0.25
+      },
+      "note": "アンダーバレル（スタビー）。反動軽減大（30％）・照準時間短縮・ADS中の移動速度低下・移動中のADS精度低下"
+    },
+    {
+      "id": "grip_slim_stubby",
+      "name": "薄型スタビーグリップ",
+      "category": "attachment",
+      "color": "#4a4f55",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "family": "stubby",
+        "recoil": -0.4,
+        "aimSpeed": 0.2,
+        "adsMoveSpeed": -0.15,
+        "adsMoveSpread": 0.25
+      },
+      "note": "アンダーバレル（スタビー）。反動軽減特大（40％）・照準時間短縮・ADS中の移動速度低下・移動中のADS精度低下"
+    },
+    {
+      "id": "grip_adjustable_angled",
+      "name": "調整式アングルグリップ",
+      "category": "attachment",
+      "color": "#4a4f55",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "family": "angled",
+        "recoil": -0.1,
+        "aimSpeed": 0.05,
+        "raiseSpeed": 0.1,
+        "adsMoveSpread": 0.25
+      },
+      "note": "アンダーバレル（アングルド）。反動軽減小（10％）・構え速度上昇（小）・照準時間短縮・移動中のADS精度低下"
+    },
+    {
+      "id": "grip_slim_angled",
+      "name": "細型アングルグリップ",
+      "category": "attachment",
+      "color": "#4a4f55",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "family": "angled",
+        "recoil": -0.1,
+        "aimSpeed": 0.05,
+        "raiseSpeed": 0.1
+      },
+      "note": "アンダーバレル（アングルド）。反動軽減小（10％）・構え速度上昇（小）・照準時間短縮"
+    },
+    {
+      "id": "grip_large_angled",
+      "name": "大型アングルグリップ",
+      "category": "attachment",
+      "color": "#4a4f55",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "family": "angled",
+        "recoil": -0.2,
+        "aimSpeed": 0.1,
+        "raiseSpeed": 0.2,
+        "adsMoveSpread": 0.25
+      },
+      "note": "アンダーバレル（アングルド）。反動軽減中（20％）・構え速度上昇（中）・照準時間短縮・移動中のADS精度低下"
     },
     {
       "id": "object_scanner",
@@ -716,22 +2079,6 @@
       "stackSize": 100
     },
     {
-      "id": "bullet",
-      "name": "銃弾",
-      "category": "ammo",
-      "color": "#d6b04a",
-      "stackSize": 100,
-      "note": "ボルトアクションライフル・アサルトライフルの弾。1発で1個使う"
-    },
-    {
-      "id": "shell",
-      "name": "散弾シェル",
-      "category": "ammo",
-      "color": "#c8463c",
-      "stackSize": 100,
-      "note": "ショットガンの弾。1発で1個使う"
-    },
-    {
       "id": "spear",
       "name": "槍",
       "category": "equipment",
@@ -743,27 +2090,6 @@
         "range": 3.5,
         "width": 0.4,
         "cooldownSeconds": 0.7
-      }
-    },
-    {
-      "id": "shotgun",
-      "name": "ショットガン",
-      "category": "equipment",
-      "color": "#5b4636",
-      "stackSize": 1,
-      "equip": {
-        "type": "shotgun",
-        "damage": 9,
-        "pellets": 8,
-        "range": 12,
-        "falloffRange": 6,
-        "cooldownSeconds": 0.9,
-        "magazine": 6,
-        "reloadPerShellSeconds": 0.5,
-        "pumpSeconds": 0.4,
-        "spreadDegrees": 12,
-        "ammo": "shell",
-        "costLimit": 8
       }
     },
     {
@@ -910,110 +2236,6 @@
       "stackSize": 1,
       "gearSlot": "back",
       "note": "装備枠に入れると持ち物が9枠増える"
-    },
-    {
-      "id": "att_suppressor",
-      "name": "サプレッサー",
-      "category": "attachment",
-      "color": "#3a3f45",
-      "stackSize": 1,
-      "attachment": {
-        "slot": "muzzle",
-        "cost": 3,
-        "noise": -0.6,
-        "damage": -0.05
-      }
-    },
-    {
-      "id": "att_muzzle_brake",
-      "name": "マズルブレーキ",
-      "category": "attachment",
-      "color": "#6a7078",
-      "stackSize": 1,
-      "attachment": {
-        "slot": "muzzle",
-        "cost": 2,
-        "noise": 0.3,
-        "spread": -0.3
-      }
-    },
-    {
-      "id": "att_long_barrel",
-      "name": "長銃身",
-      "category": "attachment",
-      "color": "#4a525b",
-      "stackSize": 1,
-      "attachment": {
-        "slot": "barrel",
-        "cost": 4,
-        "range": 0.4,
-        "fireRate": -0.1
-      }
-    },
-    {
-      "id": "att_short_barrel",
-      "name": "短銃身",
-      "category": "attachment",
-      "color": "#5a626b",
-      "stackSize": 1,
-      "attachment": {
-        "slot": "barrel",
-        "cost": 1,
-        "range": -0.25,
-        "fireRate": 0.1
-      }
-    },
-    {
-      "id": "att_red_dot",
-      "name": "ドットサイト",
-      "category": "attachment",
-      "color": "#2a2f35",
-      "stackSize": 1,
-      "attachment": {
-        "slot": "sight",
-        "cost": 2,
-        "zoom": 1.4,
-        "spread": -0.2
-      }
-    },
-    {
-      "id": "att_scope",
-      "name": "スコープ",
-      "category": "attachment",
-      "color": "#1e2226",
-      "stackSize": 1,
-      "attachment": {
-        "slot": "sight",
-        "cost": 5,
-        "zoom": 3,
-        "spread": -0.5
-      }
-    },
-    {
-      "id": "att_ext_mag",
-      "name": "拡張マガジン",
-      "category": "attachment",
-      "color": "#4a3f35",
-      "stackSize": 1,
-      "attachment": {
-        "slot": "magazine",
-        "cost": 3,
-        "magazine": 0.5,
-        "reload": 0.2
-      }
-    },
-    {
-      "id": "att_quick_mag",
-      "name": "クイックマガジン",
-      "category": "attachment",
-      "color": "#5a4f3a",
-      "stackSize": 1,
-      "attachment": {
-        "slot": "magazine",
-        "cost": 2,
-        "magazine": 0,
-        "reload": -0.35
-      }
     }
   ]
 }

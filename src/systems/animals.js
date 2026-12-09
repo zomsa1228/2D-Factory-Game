@@ -152,6 +152,27 @@ export class AnimalSystem {
     return true;
   }
 
+  /**
+   * 発砲の音（銃とサイトの置き換え 2026-12-10）: 気づかれる距離（マス）の中の家畜は音から離れるように逃げる。
+   * 距離はマズルのアタッチメントで変わる（何も付けないと60、サプレッサーで短くなる）
+   */
+  hearShot(from, range) {
+    if (!from || !(range > 0)) return 0;
+    let count = 0;
+    for (const animal of this.list.values()) {
+      const dx = animal.x - from.x;
+      const dz = animal.z - from.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance > range) continue;
+      const length = distance || 1;
+      animal.flee = { x: dx / length, z: dz / length };
+      animal.fleeUntil = Math.max(animal.fleeUntil ?? 0, this.now + 1.5 + (1 - distance / range) * 1.5);
+      animal.target = null;
+      count += 1;
+    }
+    return count;
+  }
+
   /** ダメージ。倒れたら品物を落とす */
   damage(animal, amount, from) {
     animal.hp -= amount;

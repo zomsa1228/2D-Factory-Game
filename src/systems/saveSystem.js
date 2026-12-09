@@ -10,6 +10,7 @@
  *
  * 地形・鉱床はシード値から再生成するため、セーブにはシード値と変化した部分だけを入れる。
  */
+import { migrateGunIds } from './gunMigration.js';
 import { saveStore } from '../core/saveStore.js';
 
 export const SAVE_FORMAT = 'factory-prototype-world';
@@ -169,6 +170,7 @@ export class SaveSystem {
       ammo: Object.fromEntries(game.ammo ?? []),
       farm: game.farm?.toJSON() ?? null,
       gameVersion: '0.7.1',
+      gunsVersion: 2, // 銃とサイトの置き換え（2026-12-10）後のセーブ。無いセーブは gunMigration.js で旧い銃のIDを付け替える
       sizeVersion: 2, // 1.4.1: 製錬炉などを見た目の大きさ（2×2 など）に広げた後のセーブ。無いセーブは古い大きさで置いてある
       creative: game.creative,
       mods: game.data.mods.active,
@@ -186,7 +188,7 @@ export class SaveSystem {
     }
     if (saved?.format !== SAVE_FORMAT) throw new Error('このゲームのセーブデータではありません。');
     if (saved.version > SAVE_VERSION) throw new Error('新しい版のセーブデータのため読み込めません。');
-    return saved;
+    return migrateGunIds(saved);
   }
 
   /* ---------- ブラウザ内保存 ---------- */

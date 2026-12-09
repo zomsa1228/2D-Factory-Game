@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>銃のアイコンを作る</title></head>
+<body style="background:#222;color:#ddd;font-family:sans-serif">
+<p>銃のアイコン（assets/guns/gunIcons.js）を作る道具。開くと全部の銃を撮り、下に並べて window.gunIcons に入れる。</p>
+<div id="out"></div>
+<script src="../vendor/babylonjs/babylon.js"></script>
+<script src="../vendor/babylonjs/babylonjs.loaders.min.js"></script>
+<script type="module">
+import { GunGlbLibrary } from '../src/render/gunGlb.js';
+const SIZE = 96;
+const items = (await (await fetch('../data/items/items.json')).json()).items.filter((item) => item.equip?.model);
+const canvas = document.createElement('canvas');
+canvas.width = SIZE; canvas.height = SIZE;
+const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, premultipliedAlpha: false, stencil: false, alpha: true });
+engine.setSize(SIZE, SIZE);
+const scene = new BABYLON.Scene(engine);
+scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
+scene.ambientColor = new BABYLON.Color3(0.3, 0.3, 0.3);
+const hemi = new BABYLON.HemisphericLight('sky', new BABYLON.Vector3(0, 1, 0), scene);
+hemi.intensity = 0.8; hemi.groundColor = new BABYLON.Color3(0.25, 0.27, 0.3);
+const key = new BABYLON.DirectionalLight('key', new BABYLON.Vector3(0.5, -1, 0.35), scene); key.intensity = 0.9;
+const fill = new BABYLON.DirectionalLight('fill', new BABYLON.Vector3(0, -1, 0), scene); fill.intensity = 0.55; fill.specular = BABYLON.Color3.Black();
+const camera = new BABYLON.ArcRotateCamera('cam', 0.18, 1.32, 1, BABYLON.Vector3.Zero(), scene);
+camera.fov = 0.42; camera.minZ = 0.01; scene.activeCamera = camera;
+const lib = new GunGlbLibrary(scene);
+await lib.load();
+function outlined(source) {
+  const out = document.createElement('canvas'); out.width = SIZE; out.height = SIZE;
+  const ctx = out.getContext('2d');
+  const sil = document.createElement('canvas'); sil.width = SIZE; sil.height = SIZE;
+  const sctx = sil.getContext('2d');
+  sctx.drawImage(source, 0, 0, SIZE, SIZE);
+  sctx.globalCompositeOperation = 'source-in'; sctx.fillStyle = 'rgba(6,8,10,0.92)'; sctx.fillRect(0, 0, SIZE, SIZE);
+  for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) ctx.drawImage(sil, dx, dy);
+  ctx.drawImage(source, 0, 0, SIZE, SIZE);
+  return out.toDataURL('image/png');
+}
+const icons = {};
+for (const item of items) {
+  const root = lib.instantiate(item.equip.model, `icon_${item.id}`, { tint: item.equip.tint });
+  // 横から撮る（+X 側から見ると銃口が右）
+  root.rotation.y = 0;
+  root.computeWorldMatrix(true);
+  const { min, max } = root.getHierarchyBoundingVectors(true);
+  const center = min.add(max).scale(0.5);
+  const radius = max.subtract(min).length() / 2;
+  camera.target = center;
+  camera.alpha = 0.18 - Math.PI; camera.beta = 1.32;
+  camera.radius = (radius / Math.sin(camera.fov / 2)) * 0.9;
+  camera.getViewMatrix(true);
+  fill.direction = camera.target.subtract(camera.position).normalize();
+  await scene.whenReadyAsync();
+  scene.render(); scene.render();
+  icons[item.id] = outlined(canvas);
+  const img = document.createElement('img'); img.src = icons[item.id]; img.title = item.name; document.getElementById('out').appendChild(img);
+  root.dispose();
+}
+window.gunIcons = icons;
+</script>
+</body></html>

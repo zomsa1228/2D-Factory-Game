@@ -1,7 +1,7 @@
 /**
  * firstPersonAim.js — 構え＝一人称視点（2026-12-09 ユーザー「武器の構える操作はFPS視点でFPSゲームのようにする」「構え操作はFPSと同じ」）。
  *
- * - 銃（ボルトアクションライフル・ライフル・ショットガン）と弓を持っている間に構えると、カメラが目の高さへ移って一人称になる。
+ * - 銃（16種、2026-12-10 置き換え）と弓を持っている間に構えると、カメラが目の高さへ移って一人称になる。
  *   画面の中央に照準、手前に腕と武器（ビューモデル）を出す。撃つ向きはいつも画面の中央（自分で狙って当てる。ロックオンはしない）。
  * - 構える操作:
  *     PC        右クリックを押している間（B キーは押すたびに切り替え）。構えている間はマウスで視点、左クリックで撃つ
@@ -15,6 +15,8 @@
  */
 import { buildItemModel } from '../render/itemModels.js';
 import { WEAPON_SPECS } from '../render/hero/heroWeapons.js';
+import { buildWeaponModel, weaponModelKey } from '../render/weaponModels.js';
+import { reloadPose, cyclePose } from './fpGunAnim.js';
 
 const { Vector3, Quaternion, TransformNode, MeshBuilder, StandardMaterial, Color3 } = BABYLON;
 
@@ -28,7 +30,12 @@ const TOUCH_RAD_PER_PX = 0.0048; // スマホのなぞり 1px あたり
 const PAD_YAW_SPEED = 2.4; // 右スティックいっぱいでの回転（ラジアン/秒）
 const PAD_PITCH_SPEED = 1.7;
 const PITCH_LIMIT = (82 * Math.PI) / 180;
-const NO_SIGHT_ZOOM = 1.25; // サイトなしの寄り
+const NO_SIGHT_ZOOM = 1.1; // サイトなしの寄り（仮値）
+const OPEN_SIGHT_ZOOM = 1.2; // アイアンサイト・ドット・ホロの最低の寄り（仮値）
+/** 覗くまでの秒数（種類ごとの仮値。アタッチメントのエイム速度で速くなる） */
+const ADS_SECONDS = { pistol: 0.14, revolver: 0.16, smg: 0.17, ar: 0.21, br: 0.23, shotgun: 0.24, dmr: 0.28, sniper: 0.34 };
+const RECOIL_RECOVER = 0.2; // 反動で上がった視点が戻る速さ（ラジアン/秒、回復力の倍率を掛ける）
+const RECOIL_RETURN = 0.65; // 上がった分のうち戻る割合
 const AIM_WALK_SCALE = 0.6; // 構えている間の歩く速さ
 const SKIN = '#c98f6b';
 const VIEW_FOV = (58 * Math.PI) / 180; // 手前の武器を作った基準の縦の画角
@@ -64,6 +71,15 @@ function limb(scene, name, from, to, topDiameter, bottomDiameter, mat, parent) {
   return mesh;
 }
 
+/** 高さ1の円柱を from から to へ伸ばして置く */
+function stretch(mesh, from, to) {
+  const dir = to.subtract(from);
+  const length = Math.max(1e-4, dir.length());
+  mesh.position.copyFrom(from.add(dir.scale(0.5)));
+  mesh.scaling.y = length;
+  Quaternion.FromUnitVectorsToRef(Vector3.Up(), dir.scale(1 / length), mesh.rotationQuaternion);
+}
+
 export class FirstPersonAim {
   constructor(game) {
     this.game = game;
@@ -77,7 +93,13 @@ export class FirstPersonAim {
     this.bobTime = 0;
     this.hitFlash = 0;
     this.view = null; // { root, weaponId, muzzle, arrow }
+    this.ads = 0; // 覗く度合い（0〜1）
+    this.recoverPitch = 0; // 反動で上がって、これから戻る分（ラジアン）
+    this.recoveryRate = 1;
+    this.cycle = null; // 撃つたびの操作（ボルト・ポンプ・スライド）{ equip, start }
+    this.sightShown = false;
     this.buildCrosshair();
+    this.buildSight();
     this.bindMouse();
   }
 
@@ -104,7 +126,17 @@ export class FirstPersonAim {
   /** ズーム倍率: サイトの倍率（なければ少しだけ） */
   zoom() {
     const equip = this.weapon();
-    return equip?.zoom ? Math.max(1, equip.zoom) : NO_SIGHT_ZOOM;
+    if (!equip) return 1;
+    if (!equip.zoom) return NO_SIGHT_ZOOM;
+    if (equip.sightType === 'scope') return Math.max(1, equip.zoom);
+    return Math.max(OPEN_SIGHT_ZOOM, equip.zoom);
+  }
+
+  /** 今の寄り（覗いている度合いで） */
+  currentZoom() {
+    const equip = this.weapon();
+    if (!equip?.gunClass) return this.zoom();
+    return 1 + (this.zoom() - 1) * this.ads;
   }
 
   setHeld(source, down) {
@@ -205,7 +237,7 @@ export class FirstPersonAim {
 
   /** 倍率が高いほど回りを遅くする（覗いたときに照準がぶれない） */
   zoomSensitivityDivisor() {
-    return Math.max(1, this.zoom() * 0.85);
+    return Math.max(1, this.currentZoom() * 0.85);
   }
 
   /** 視点を回す。yaw は右回りが +、pitch は上が +（ラジアン） */
@@ -265,11 +297,17 @@ export class FirstPersonAim {
   }
 
   /** ばらつき（度）の円錐の中で向きを少しずらす */
-  spreadDirection(degrees) {
-    if (!degrees) return this.direction();
+  spreadDirection(degrees, center = null) {
+    const off = this.spreadOffset(degrees);
+    return this.direction(off.yaw + (center?.yaw ?? 0), off.pitch + (center?.pitch ?? 0));
+  }
+
+  /** ばらつきの円錐の中のずれ { yaw, pitch }（ショットガンの粒を、ずれた中心の周りに散らすため） */
+  spreadOffset(degrees) {
+    if (!degrees) return { yaw: 0, pitch: 0 };
     const r = ((degrees * Math.PI) / 180) * Math.sqrt(Math.random());
     const a = Math.random() * Math.PI * 2;
-    return this.direction(Math.cos(a) * r, Math.sin(a) * r);
+    return { yaw: Math.cos(a) * r, pitch: Math.sin(a) * r };
   }
 
   /**
@@ -319,15 +357,23 @@ export class FirstPersonAim {
     return { x: p.x, y: p.y, z: p.z };
   }
 
-  /** 撃ったとき: 反動（武器が跳ねて視点も少し上がる）と銃口の光 */
+  /** 撃ったとき: 反動（視点が上がって左右にぶれる。回復力の分だけ戻る）と銃口の光、撃つたびの操作 */
   kick(equip) {
-    const strength = equip?.type === 'shotgun' ? 1 : equip?.type === 'single' ? 0.8 : equip?.type === 'bow' ? 0.25 : 0.35;
-    this.kickAmount = Math.min(1, this.kickAmount + strength);
-    this.pitch = Math.min(PITCH_LIMIT, this.pitch + strength * 0.012);
-    this.game.cameraRig.camera.alpha -= (Math.random() - 0.5) * strength * 0.006;
-    if (this.view?.flash && equip?.type !== 'bow') {
+    const deg = Math.PI / 180;
+    const vertical = equip?.recoil?.vertical ?? (equip?.type === 'bow' ? 0.3 : 1);
+    const horizontal = equip?.recoil?.horizontal ?? 10; // 縦の何％ぶん横へぶれるか
+    const up = vertical * deg;
+    this.pitch = Math.min(PITCH_LIMIT, this.pitch + up);
+    this.recoverPitch = Math.min(0.5, this.recoverPitch + up * RECOIL_RETURN);
+    this.recoveryRate = equip?.recoilRecovery ?? 1;
+    this.game.cameraRig.camera.alpha -= (Math.random() * 2 - 1) * up * (horizontal / 100);
+    this.kickAmount = Math.min(1, this.kickAmount + Math.min(1, 0.25 + vertical * 0.18));
+    if (equip?.gunClass) this.cycle = { equip, start: performance.now() };
+    const flashScale = equip?.flashScale ?? 1;
+    if (this.view?.flash && equip?.type !== 'bow' && flashScale > 0.05) {
       this.view.flash.setEnabled(true);
       this.view.flash.rotation.z = Math.random() * Math.PI;
+      this.view.flash.scaling.setAll(flashScale);
       this.flashTime = 0.05;
     }
   }
@@ -352,15 +398,15 @@ export class FirstPersonAim {
     if (want && !this.active) this.enter();
     else if (!want && this.active) this.exit();
 
-    // カメラの切り替え（0.18 秒ほど）
-    const speed = deltaSeconds / 0.18;
+    // カメラの切り替え（0.18 秒ほど。アタッチメントの「構える速さ」で速くなる）
+    const speed = (deltaSeconds / 0.18) * Math.max(0.3, this.weapon()?.raiseSpeed ?? 1);
     this.blend = this.active ? Math.min(1, this.blend + speed) : Math.max(0, this.blend - speed);
     const rig = game.cameraRig;
     rig.fpBlend = this.blend;
     if (this.blend > 0) {
       rig.fpEye = this.eye();
       rig.fpPitch = this.pitch;
-      rig.fpZoom = this.active ? this.zoom() : rig.fpZoom ?? 1;
+      rig.fpZoom = this.active ? this.currentZoom() : rig.fpZoom ?? 1;
     }
 
     // キャラは一人称の間は消す（カメラが頭の中に入るため）。乗り物などで消しているときは触らない
@@ -370,13 +416,23 @@ export class FirstPersonAim {
       if (!game.driving && !game.riding) game.playerModel.root.setEnabled(!hideBody);
     }
 
+    // 反動で上がった視点を戻す
+    if (this.recoverPitch > 0) {
+      const back = Math.min(this.recoverPitch, deltaSeconds * RECOIL_RECOVER * this.recoveryRate);
+      this.recoverPitch -= back;
+      if (this.active) this.pitch = Math.max(-PITCH_LIMIT, this.pitch - back);
+    }
+    if (!this.active) this.ads = 0;
     if (this.active) {
+      // 構えている間の歩く速さ（アンダーバレルの「ADS中の移動速度」を掛ける）
+      game.player.speedScale = AIM_WALK_SCALE * (this.weapon()?.adsMoveSpeed ?? 1);
       // キャラはカメラの向きを向く。照準はマウスの代わりに画面の中央
       game.player.faceTowards(rig.yaw + Math.PI, 0.3);
       if (!game.touch?.enabled) game.mousePoint = { x: game.canvas.clientWidth / 2, y: game.canvas.clientHeight / 2 };
     }
     this.updateView(deltaSeconds);
     this.updateCrosshair(deltaSeconds);
+    this.updateSight();
   }
 
   enter() {
@@ -404,8 +460,154 @@ export class FirstPersonAim {
 
   /* ---------------- 手前の腕と武器 ---------------- */
 
-  buildView(weaponId) {
+  buildView(weaponId, key) {
     this.disposeView();
+    if (weaponId === 'bow' || !this.game.data.items.get(weaponId)?.equip?.gunClass) this.buildBowView(weaponId);
+    else this.buildGunView(weaponId);
+    if (this.view) this.view.key = key;
+  }
+
+  /** ビューモデルの共通の仕上げ: 手前のグループで描く。影・選択・視錐台の外し判定は使わない */
+  finishView(root) {
+    for (const mesh of root.getChildMeshes(false)) {
+      mesh.renderingGroupId = VIEW_GROUP;
+      mesh.isPickable = false;
+      mesh.alwaysSelectAsActiveMesh = true;
+      mesh.receiveShadows = false;
+    }
+  }
+
+  /**
+   * 銃（2026-12-10 銃とサイトの置き換え）: キャラが持つのと同じモデル（weaponModels、GLB＋付けたアタッチメント）を手前に出す。
+   * 右手は握り、左手は装填の動き（fpGunAnim）に合わせて先台・マガジン・ボルト・ポンプなどへ動く。
+   * 動く部品（マガジン・ボルト・スライド・ポンプ・中折れの銃身）はその点に置いた支点（pivot）へ付け替えて、銃の座標で動かす。
+   */
+  buildGunView(weaponId) {
+    const game = this.game;
+    const scene = game.scene;
+    const camera = game.cameraRig.camera;
+    const equip = this.weapon();
+    const model = buildWeaponModel(game, weaponId);
+    const spec = model.metadata?.weaponSpec ?? {};
+    const glb = model.metadata?.gun ?? null;
+    const s = (spec.scale ?? 1) * VIEW_SCALE * (spec.handgun ? 1.15 : 1);
+    const gunNode = new TransformNode('fp_gun', scene);
+    model.parent = gunNode;
+    // 大きさ（銃の座標、m）は親を付ける前に測る
+    gunNode.computeWorldMatrix(true);
+    for (const node of [model, ...model.getDescendants(false)]) node.computeWorldMatrix?.(true);
+    const bounds = model.getHierarchyBoundingVectors(true);
+    const P = (a, fallback) => {
+      const v = a ?? fallback;
+      return new Vector3(v[0], v[1], v[2]);
+    };
+    const points = {
+      grip: P(spec.grip, [0, 0, 0]),
+      fore: P(spec.fore, [0, 0.05, 0.2]),
+      mag: P(spec.mag, [0, -0.04, 0.06]),
+      bolt: P(spec.bolt, [0.03, 0.06, 0]),
+      rail: P(spec.rail, [0, 0.08, 0.1]),
+      muzzle: P(spec.muzzle, [0, 0.08, 0.5]),
+    };
+    points.hinge = glb?.points?.hinge?.clone() ?? points.bolt.clone();
+    // 動く部品: 付け替えると骨（スキン）の付いたモデルが崩れるので、元の親のまま「銃の座標での動き」を親の座標へ直して掛ける
+    //   新しいローカル = 元のローカル × C × D × C⁻¹（C = 親 → 銃の座標、D = 銃の座標での動き）
+    const pivots = {};
+    const toGunSpace = BABYLON.Matrix.Invert(model.getWorldMatrix());
+    const pivotFor = (name, nodes, at) => {
+      const list = [nodes].flat().filter(Boolean);
+      if (!list.length) return;
+      const entries = list.map((node) => {
+        const parent = node.parent;
+        const C = parent ? parent.getWorldMatrix().multiply(toGunSpace) : toGunSpace.clone();
+        const rest = BABYLON.Matrix.Compose(node.scaling.clone(), node.rotationQuaternion?.clone() ?? Quaternion.FromEulerVector(node.rotation), node.position.clone());
+        if (!node.rotationQuaternion) node.rotationQuaternion = new Quaternion();
+        return { node, C, Cinv: BABYLON.Matrix.Invert(C), rest };
+      });
+      pivots[name] = { at: at.clone(), entries };
+    };
+    gunNode.scaling.setAll(s);
+    const root = new TransformNode('fp_view', scene);
+    root.parent = camera;
+    const holder = new TransformNode('fp_weapon', scene);
+    holder.parent = root;
+    gunNode.parent = holder;
+    // 銃口と光
+    const muzzle = new TransformNode('fp_muzzle', scene);
+    muzzle.parent = gunNode;
+    muzzle.position.copyFrom(points.muzzle);
+    const flash = MeshBuilder.CreatePlane('fp_flash', { size: 0.16 / s }, scene);
+    flash.material = emissive(scene, 'fp_flash_mat', '#ffd27a');
+    flash.parent = muzzle;
+    flash.position.z = 0.03 / s;
+    flash.setEnabled(false);
+    // 替えのマガジン（部品が分かれていない銃は、抜く・差す物をこれで見せる）と、手に持つ1発
+    const handgun = Boolean(spec.handgun);
+    const dark = material(scene, 'fp_mag_mat', '#2a2d30', 0.2);
+    const magSize = handgun ? { width: 0.022, height: 0.1, depth: 0.03 } : { width: 0.03, height: 0.15, depth: 0.07 };
+    const proxyMag = MeshBuilder.CreateBox('fp_proxy_mag', magSize, scene);
+    proxyMag.material = dark;
+    proxyMag.parent = gunNode;
+    proxyMag.setPivotPoint(new Vector3(0, magSize.height / 2, 0));
+    proxyMag.setEnabled(false);
+    const oldProxy = proxyMag.clone('fp_proxy_mag_old');
+    oldProxy.parent = gunNode;
+    oldProxy.setEnabled(false);
+    const shell = equip?.ammo === 'ammo_shotgun';
+    const round = MeshBuilder.CreateCylinder('fp_round', { height: shell ? 0.065 : 0.045, diameter: shell ? 0.022 : 0.011, tessellation: 8 }, scene);
+    round.material = material(scene, 'fp_round_mat', shell ? '#a8322b' : '#c9a04a', 0.5);
+    round.rotation.x = Math.PI / 2;
+    round.setEnabled(false);
+    // 出てくる空薬莢
+    const casing = MeshBuilder.CreateCylinder('fp_casing', { height: shell ? 0.06 : 0.035, diameter: shell ? 0.02 : 0.01, tessellation: 6 }, scene);
+    casing.material = material(scene, 'fp_casing_mat', shell ? '#a8322b' : '#d4ab52', 0.5);
+    casing.parent = holder;
+    casing.setEnabled(false);
+    // 腕（袖と手袋）。長さが変わるので高さ1の円柱を毎フレーム伸ばして置く
+    const sleeve = material(scene, 'fp_sleeve', '#5d6244');
+    const glove = material(scene, 'fp_glove', '#5a3a24');
+    const skin = material(scene, 'fp_skin', SKIN);
+    const a = VIEW_SCALE;
+    const unitLimb = (name, top, bottom) => {
+      const mesh = MeshBuilder.CreateCylinder(name, { height: 1, diameterTop: top * a, diameterBottom: bottom * a, tessellation: 10 }, scene);
+      mesh.material = sleeve;
+      mesh.parent = holder;
+      mesh.rotationQuaternion = new Quaternion();
+      return mesh;
+    };
+    const makeHand = (name, side) => {
+      const node = new TransformNode(name, scene);
+      node.parent = holder;
+      const hand = MeshBuilder.CreateBox(`${name}_glove`, { width: 0.07 * a, height: 0.085 * a, depth: 0.1 * a }, scene);
+      hand.material = glove;
+      hand.parent = node;
+      hand.position.set(side * 0.02 * a, -0.025 * a, 0);
+      const cuff = MeshBuilder.CreateCylinder(`${name}_cuff`, { height: 0.035 * a, diameter: 0.082 * a, tessellation: 10 }, scene);
+      cuff.material = skin;
+      cuff.parent = hand;
+      cuff.rotation.x = Math.PI / 2;
+      cuff.position.z = -0.065 * a;
+      return node;
+    };
+    const right = { hand: makeHand('fp_r_hand', 1), fore: unitLimb('fp_r_fore', 0.075, 0.085), upper: unitLimb('fp_r_upper', 0.09, 0.1), bend: new Vector3(0.07, -0.02, 0) };
+    const left = { hand: makeHand('fp_l_hand', -1), fore: unitLimb('fp_l_fore', 0.075, 0.085), upper: unitLimb('fp_l_upper', 0.09, 0.1), bend: new Vector3(-0.08, -0.04, 0) };
+    round.parent = left.hand;
+    round.position.set(0, 0.03 * a, 0.03 * a);
+    // 肩はホルダーの座標で決めておく（手の初めの位置から）。手が動いても肩は動かない
+    const toHolder = (p) => p.scale(s);
+    right.shoulder = toHolder(points.grip).add(new Vector3(0.16 * a, -0.52 * a, -0.06 * a));
+    left.shoulder = toHolder(points.fore).add(new Vector3(-0.16 * a, -0.52 * a, -0.2 * a));
+    if (handgun) left.shoulder = toHolder(points.grip).add(new Vector3(-0.2 * a, -0.5 * a, -0.08 * a));
+    this.finishView(root);
+    this.view = {
+      root, holder, gunNode, model, weaponId, muzzle, flash, isBow: false, isGun: true, handgun, s,
+      topY: bounds.max.y, backZ: bounds.min.z, points, pivots, proxyMag, oldProxy, round, casing, right, left,
+      hasMag: Boolean(pivots.mag), leftAt: null, casingLife: 0, casingVel: new Vector3(), lastEject: false,
+    };
+  }
+
+  /** 弓（と銃以外）: 以前の手作りのビューモデル */
+  buildBowView(weaponId) {
     const game = this.game;
     const scene = game.scene;
     const camera = game.cameraRig.camera;
@@ -417,12 +619,9 @@ export class FirstPersonAim {
     const spec = WEAPON_SPECS[weaponId] ?? { scale: 1.1, grip: [0, 0.02, -0.08], fore: [0, 0.07, 0.12], muzzle: [0, 0.12, 0.4] };
     const scale = (isBow ? 1.0 : spec.scale ?? 1.1) * VIEW_SCALE;
     const model = buildItemModel(scene, game.data, weaponId);
-    // 大きさから構えの位置を決める（親を付ける前に測る）: 銃床がカメラより前、照準（上の面）が画面の中央のすぐ下に来るように
     model.scaling.setAll(scale);
     model.computeWorldMatrix(true);
     const bounds = model.getHierarchyBoundingVectors(true);
-    const topY = bounds.max.y;
-    const backZ = bounds.min.z;
     if (isBow) {
       // 寝かせて作ってある弓を立てて、弦を手前に向ける（少し右へ傾ける）
       const stand = new TransformNode('fp_bow', scene);
@@ -431,18 +630,15 @@ export class FirstPersonAim {
       model.parent = stand;
       model.rotation.x = -Math.PI / 2;
     } else model.parent = holder;
-    const v = (a) => new Vector3(a[0] * scale, a[1] * scale, a[2] * scale);
-    // 銃口
+    const v = (p) => new Vector3(p[0] * scale, p[1] * scale, p[2] * scale);
     const muzzle = new TransformNode('fp_muzzle', scene);
     muzzle.parent = holder;
     muzzle.position = isBow ? new Vector3(0, 0, 0.38 * VIEW_SCALE) : v(spec.muzzle ?? [0, 0.12, 0.4]);
-    // 銃口の光
     const flash = MeshBuilder.CreatePlane('fp_flash', { size: 0.16 }, scene);
     flash.material = emissive(scene, 'fp_flash_mat', '#ffd27a');
     flash.parent = muzzle;
     flash.position.z = 0.03;
     flash.setEnabled(false);
-    // 弓は矢をつがえて見せる（引き絞るほど手前へ）
     let arrow = null;
     if (isBow) {
       arrow = new TransformNode('fp_arrow', scene);
@@ -457,9 +653,7 @@ export class FirstPersonAim {
       tip.parent = arrow;
       tip.rotation.x = Math.PI / 2;
       tip.position.z = 0.39;
-      // 弦をつかむ右手は矢の後ろ（画面の右下へ抜ける）
     }
-    // 腕: 袖（オリーブの上着）と革の手袋。手の位置は持ち方（grip / fore）から
     const sleeve = material(scene, 'fp_sleeve', '#5d6244');
     const glove = material(scene, 'fp_glove', '#5a3a24');
     const skin = material(scene, 'fp_skin', SKIN);
@@ -467,7 +661,6 @@ export class FirstPersonAim {
     const leftHand = isBow ? new Vector3(0, 0, 0.0) : v(spec.fore ?? [0, 0.07, 0.12]);
     const arms = new TransformNode('fp_arms', scene);
     arms.parent = holder;
-    // ひじ・肩は画面の下へ抜ける（カメラの後ろへ回すと手前で大きく映るので、前のまま下ろす）
     const a = VIEW_SCALE;
     const rElbow = rightHand.add(new Vector3(0.09 * a, -0.2 * a, -0.05 * a));
     const rShoulder = rElbow.add(new Vector3(0.07 * a, -0.32 * a, -0.03 * a));
@@ -490,20 +683,20 @@ export class FirstPersonAim {
       cuff.rotation.x = Math.PI / 2;
       cuff.position.z = -0.065 * a;
     }
-    // ビューモデルはすべて手前のグループで描く。影・選択・視錐台の外し判定は使わない
-    for (const mesh of root.getChildMeshes(false)) {
-      mesh.renderingGroupId = VIEW_GROUP;
-      mesh.isPickable = false;
-      mesh.alwaysSelectAsActiveMesh = true;
-      mesh.receiveShadows = false;
-    }
-    this.view = { root, holder, weaponId, muzzle, flash, arrow, rightArm, isBow, topY, backZ };
+    this.finishView(root);
+    this.view = { root, holder, weaponId, muzzle, flash, arrow, rightArm, isBow, isGun: false, topY: bounds.max.y, backZ: bounds.min.z };
   }
 
   disposeView() {
     if (!this.view) return;
     this.view.root.dispose(false, true);
     this.view = null;
+  }
+
+  /** 覗く速さ（秒）: 種類ごとの仮値をアタッチメントの「エイム速度」で割る */
+  adsSeconds(equip) {
+    const base = ADS_SECONDS[equip?.gunClass] ?? 0.2;
+    return base / Math.max(0.3, equip?.aimSpeed ?? 1);
   }
 
   updateView(deltaSeconds) {
@@ -513,57 +706,233 @@ export class FirstPersonAim {
     const weaponId = show && equip ? game.hotbar.selectedEntry?.item : null;
     if (!weaponId) {
       if (this.view) this.disposeView();
+      this.cycle = null;
       return;
     }
-    if (this.view?.weaponId !== weaponId) this.buildView(weaponId);
+    const key = weaponModelKey(game, weaponId);
+    if (!this.view || this.view.weaponId !== weaponId || this.view.key !== key) this.buildView(weaponId, key);
     const view = this.view;
-    // 構えの位置: 画面の中央やや下（照準を覗く）。切り替えの途中は右下から上げる
     const t = Math.min(1, (this.blend - 0.5) / 0.5);
     const ease = t * t * (3 - 2 * t);
-    const isBow = view.isBow;
-    // サイトあり: 照準を覗く（中央）。サイトなし: 右寄りで少し下（腰だめより上）。弓: 左手で前へ突き出す
-    const zBase = Math.max(0.22, -view.backZ + 0.08);
-    const aimPos = isBow ? new Vector3(-0.03, -0.05, 0.44)
-      : equip.zoom ? new Vector3(0, -view.topY - 0.004, zBase) : new Vector3(0.085, -view.topY - 0.06, zBase + 0.03);
-    const lowPos = new Vector3(0.22, -0.34, 0.24);
     // 歩くと少し揺れる
     const moving = game.player.horizontalSpeed > 0.3 && game.player.onGround;
     this.bobTime += deltaSeconds * (moving ? 9 : 0);
     const bob = moving ? 1 : 0;
-    // 撃った反動・視点の遅れは戻していく
     this.kickAmount *= Math.exp(-deltaSeconds * 14);
     this.sway.x *= Math.exp(-deltaSeconds * 10);
     this.sway.y *= Math.exp(-deltaSeconds * 10);
-    // リロード中は下げて傾ける
-    const reloading = game.reloadState ? 1 : 0;
-    this.reloadPose = (this.reloadPose ?? 0) + (reloading - (this.reloadPose ?? 0)) * (1 - Math.exp(-deltaSeconds * 10));
-    const pos = Vector3.Lerp(lowPos, aimPos, ease);
-    pos.x += this.sway.x + Math.sin(this.bobTime) * 0.006 * bob;
-    pos.y += this.sway.y + Math.abs(Math.cos(this.bobTime)) * 0.006 * bob - this.reloadPose * 0.12;
-    pos.z -= this.kickAmount * 0.06;
-    view.holder.position.copyFrom(pos);
     // 画角（ズーム）が変わっても手前の武器の見た目の大きさは変えない: 縦横だけ tan(画角/2) の比で縮める
-    // （カメラの原点を中心にした拡大縮小なので、照準と武器の位置関係はそのまま）
-    // 縦長の画面（スマホ縦）は横の幅で合わせる（はみ出さないように）
+    // （縦長の画面は横の幅で合わせる）
     const fov = game.cameraRig.camera.fov;
     const aspect = game.engine.getRenderWidth() / Math.max(1, game.engine.getRenderHeight());
     const k = (Math.tan(fov / 2) * Math.min(1, aspect)) / Math.tan(VIEW_FOV / 2);
     view.root.scaling.set(k, k, 1);
-    view.holder.rotation.set(-this.kickAmount * 0.12 + this.reloadPose * 0.5, (1 - ease) * -0.25, (1 - ease) * 0.35 + this.reloadPose * -0.4);
-    // 弓: 引き絞るほど矢と右手を手前へ
+    if (view.isGun) this.updateGunView(view, equip, ease, bob, deltaSeconds);
+    else this.updateBowView(view, equip, ease, bob, deltaSeconds);
+    if (this.flashTime > 0) {
+      this.flashTime -= deltaSeconds;
+      if (this.flashTime <= 0) view.flash.setEnabled(false);
+    }
+  }
+
+  updateBowView(view, equip, ease, bob, deltaSeconds) {
+    const game = this.game;
+    const zBase = Math.max(0.22, -view.backZ + 0.08);
+    const aimPos = view.isBow ? new Vector3(-0.03, -0.05, 0.44) : new Vector3(0.085, -view.topY - 0.06, zBase + 0.03);
+    const lowPos = new Vector3(0.22, -0.34, 0.24);
+    const reloading = game.reloadState ? 1 : 0;
+    this.reloadLower = (this.reloadLower ?? 0) + (reloading - (this.reloadLower ?? 0)) * (1 - Math.exp(-deltaSeconds * 10));
+    const pos = Vector3.Lerp(lowPos, aimPos, ease);
+    pos.x += this.sway.x + Math.sin(this.bobTime) * 0.006 * bob;
+    pos.y += this.sway.y + Math.abs(Math.cos(this.bobTime)) * 0.006 * bob - this.reloadLower * 0.12;
+    pos.z -= this.kickAmount * 0.06;
+    view.holder.position.copyFrom(pos);
+    view.holder.rotation.set(-this.kickAmount * 0.12 + this.reloadLower * 0.5, (1 - ease) * -0.25, (1 - ease) * 0.35 + this.reloadLower * -0.4);
     if (view.arrow) {
       const action = game.action;
       const charge = action?.pointerId === 'fp' && action.equip?.type === 'bow' ? game.chargeOf(action.equip, action.startedAt) : 0;
       const hasArrow = game.creative || game.inventory.count(equip.ammo ?? 'arrow') > 0;
       view.arrow.setEnabled(hasArrow);
       view.arrow.position.z = -charge * 0.1;
-      view.rightArm.position.set(0.035 + charge * 0.04, -0.03 - charge * 0.03, -charge * 0.08); // 弦を引く手は右下へ（画面をふさがない）
+      view.rightArm.position.set(0.035 + charge * 0.04, -0.03 - charge * 0.03, -charge * 0.08);
     }
-    // 倍率の高いサイト（スコープ）を覗ききったら、手前の武器は消してスコープの視界だけにする
-    view.root.setEnabled(!(equip.zoom >= 2 && ease >= 0.99));
-    if (this.flashTime > 0) {
-      this.flashTime -= deltaSeconds;
-      if (this.flashTime <= 0) view.flash.setEnabled(false);
+    view.root.setEnabled(true);
+  }
+
+  /** 銃の姿勢: 腰（構えの途中）→ 覗く。装填・撃つたびの操作は fpGunAnim の姿勢を足す */
+  updateGunView(view, equip, ease, bob, deltaSeconds) {
+    const game = this.game;
+    const now = performance.now();
+    const prevNow = this.lastViewNow ?? now;
+    this.lastViewNow = now;
+    // 装填中・撃つたびの操作
+    let pose = null;
+    const state = game.reloadState;
+    if (state && state.item === view.weaponId) {
+      const result = reloadPose(state, now, prevNow);
+      pose = result.pose;
+      for (const cue of result.cues) game.audio?.play(cue);
+      this.cycle = null;
+    } else if (this.cycle) {
+      const age = (now - this.cycle.start) / 1000;
+      const result = cyclePose(this.cycle.equip, age, (prevNow - this.cycle.start) / 1000);
+      pose = result.pose;
+      for (const cue of result.cues) game.audio?.play(cue);
+      if (result.done) this.cycle = null;
+    }
+    const lower = pose?.lower ?? 0;
+    // 覗く度合い: 装填中は覗くのをやめる
+    const wantAds = this.active && !(state && state.item === view.weaponId) && lower < 0.2 ? 1 : 0;
+    const adsStep = deltaSeconds / this.adsSeconds(equip);
+    this.ads = wantAds ? Math.min(1, this.ads + adsStep) : Math.max(0, this.ads - adsStep * 1.5);
+    const adsEase = this.ads * this.ads * (3 - 2 * this.ads);
+    const { s, points } = view;
+    const handgun = view.handgun;
+    // 腰の位置（右下）と覗く位置（照準が画面の中央）
+    const hip = handgun ? new Vector3(0.1, -0.09, 0.36) : new Vector3(0.13, -0.11, 0.38); // 画面の下のホットバーより上に見える高さ
+    let adsPos;
+    const railZ = points.rail.z * s;
+    if (equip.sightType === 'scope') adsPos = new Vector3(-points.rail.x * s, -(points.rail.y + 0.05) * s, 0.12 - railZ);
+    else if (equip.sightType === 'window') adsPos = new Vector3(-points.rail.x * s, -view.topY * s - 0.045, 0.22 - railZ);
+    else if (equip.sightType === 'iron') adsPos = new Vector3(0, -view.topY * s - 0.004, (handgun ? 0.34 : 0.2) - railZ);
+    else adsPos = new Vector3(0.055, -view.topY * s - 0.035, (handgun ? 0.36 : 0.24) - railZ);
+    const lowPos = new Vector3(0.22, -0.34, 0.24);
+    const pos = Vector3.Lerp(lowPos, Vector3.Lerp(hip, adsPos, adsEase), ease);
+    // 構えを解く（装填）: 下げて少し中央へ・手前へ
+    // 構えを解く（装填）: 画面の中央寄りへ持ち上げ、銃口を左へ向けて傾け、マガジンの口を見せる
+    pos.x += -lower * 0.06;
+    pos.y += lower * 0.03;
+    pos.z += lower * 0.07;
+    const steady = 1 - adsEase * 0.7;
+    pos.x += this.sway.x * steady + Math.sin(this.bobTime) * 0.006 * bob * steady;
+    pos.y += this.sway.y * steady + Math.abs(Math.cos(this.bobTime)) * 0.006 * bob * steady;
+    pos.z -= this.kickAmount * (handgun ? 0.03 : 0.05);
+    view.holder.position.copyFrom(pos);
+    view.holder.rotation.set(0, (1 - ease) * -0.25, (1 - ease) * 0.35);
+    // 銃そのものの傾き（握りを中心に）。反動は銃口が上へ跳ねる
+    const g = view.gunNode;
+    g.rotation.set(-(pose?.pitch ?? 0) - this.kickAmount * (handgun ? 0.25 : 0.1) - lower * 0.1, (pose?.yaw ?? 0) - lower * 0.28, -(pose?.roll ?? 0) - lower * 0.15);
+    this.applyGunParts(view, pose, equip);
+    this.updateArms(view, pose, deltaSeconds);
+    this.updateCasing(view, pose, deltaSeconds);
+    // スコープとアイアンサイトは覗ききったらサイトの絵（sights/*.svg）だけにする。ドット・ホロは銃を下に見せる
+    this.sightShown = Boolean(equip.reticle) && this.active && adsEase > 0.92 && ease >= 0.99;
+    view.root.setEnabled(!(this.sightShown && (equip.sightType === 'scope' || equip.sightType === 'iron')));
+  }
+
+  /** 動く部品と、替えのマガジン・手に持つ1発 */
+  applyGunParts(view, pose, equip) {
+    const { pivots, points, proxyMag, oldProxy } = view;
+    const size = view.handgun ? 0.35 : 1;
+    const M = BABYLON.Matrix;
+    const scratch = { s: new Vector3(), p: new Vector3() };
+    // 支点 at の周りに rx/rz だけ回して (dx, dy, dz) ずらす（hide = 見えないほど小さく）
+    const set = (name, dx, dy, dz, rx = 0, rz = 0, hide = false) => {
+      const pv = pivots[name];
+      if (!pv) return;
+      const at = pv.at;
+      const D = M.Translation(-at.x, -at.y, -at.z)
+        .multiply(M.Scaling(hide ? 1e-4 : 1, hide ? 1e-4 : 1, hide ? 1e-4 : 1))
+        .multiply(M.RotationX(rx)).multiply(M.RotationZ(rz))
+        .multiply(M.Translation(at.x + dx, at.y + dy, at.z + dz));
+      for (const e of pv.entries) {
+        const local = e.rest.multiply(e.C).multiply(D).multiply(e.Cinv);
+        local.decompose(scratch.s, e.node.rotationQuaternion, scratch.p);
+        e.node.scaling.copyFrom(scratch.s);
+        e.node.position.copyFrom(scratch.p);
+      }
+    };
+    set('bolt', 0, 0.008 * (pose?.boltUp ?? 0), -0.07 * (pose?.bolt ?? 0), 0, -0.9 * (pose?.boltUp ?? 0));
+    set('slide', 0, 0, -0.03 * (pose?.slide ?? 0) * (view.handgun ? 1 : 0.5));
+    set('pump', 0, 0, -0.08 * (pose?.pump ?? 0));
+    set('barrel', 0, 0, 0, 0.5 * (pose?.barrelOpen ?? 0));
+    const oldMag = pose?.oldMag;
+    const newMag = pose?.newMag;
+    const between = Boolean(pose && pose.magHidden);
+    if (view.hasMag) {
+      const m = oldMag ?? newMag;
+      if (m) set('mag', 0, m.dy * size, m.dz * size, m.rx);
+      else set('mag', 0, 0, 0, 0, 0, between);
+      proxyMag.setEnabled(false);
+      oldProxy.setEnabled(false);
+    } else {
+      // 部品が分かれていない銃: 抜く物・差す物を替えのマガジンで見せる（差し込み切ったら消す）
+      const place = (mesh, m) => {
+        mesh.setEnabled(Boolean(m) && m.dy < -0.01);
+        if (!m) return;
+        mesh.position.set(points.mag.x, points.mag.y - (view.handgun ? 0.05 : 0.075) + m.dy * size, points.mag.z + m.dz * size);
+        mesh.rotation.x = m.rx;
+      };
+      place(oldProxy, oldMag);
+      place(proxyMag, newMag);
+    }
+    view.round.setEnabled(pose?.round != null);
+  }
+
+  /** 左手の行き先（ホルダーの座標）。fpGunAnim の hand は銃の点の名前 */
+  leftTarget(view, pose) {
+    const { points } = view;
+    const p = pose ?? {};
+    const size = view.handgun ? 0.35 : 1;
+    const gun = (v) => Vector3.TransformCoordinates(v, view.gunNode.getWorldMatrix().multiply(BABYLON.Matrix.Invert(view.holder.getWorldMatrix())));
+    const add = (v, x, y, z) => v.add(new Vector3(x, y, z));
+    switch (p.hand) {
+      case 'mag': return gun(add(points.mag, 0, -0.05 * size + (p.oldMag?.dy ?? 0) * size, 0));
+      case 'magLow': return gun(add(points.mag, 0, -0.06 * size + (p.newMag?.dy ?? 0) * size, 0));
+      case 'pouch': return new Vector3(-0.1, -0.36, 0.16);
+      case 'bolt': return gun(add(points.bolt, 0.02, 0.008 * (p.boltUp ?? 0), -0.07 * (p.bolt ?? 0)));
+      case 'slide': return gun(add(points.bolt, 0, 0.01, -0.03 * (p.slide ?? 0)));
+      case 'port': return gun(add(points.mag, 0, -0.035, 0.04));
+      case 'pump': return gun(add(points.fore, 0, -0.01, -0.08 * (p.pump ?? 0)));
+      case 'breech': return gun(add(points.hinge, 0, 0.01, 0.02));
+      case 'cylinder': return gun(add(points.mag, -0.035, -0.01, 0));
+      case 'barrel':
+      case 'fore':
+      default: return gun(view.handgun ? add(points.fore, -0.01, 0, 0) : points.fore);
+    }
+  }
+
+  updateArms(view, pose, deltaSeconds) {
+    view.root.computeWorldMatrix(true);
+    view.holder.computeWorldMatrix(true);
+    view.gunNode.computeWorldMatrix(true);
+    const toHolder = BABYLON.Matrix.Invert(view.holder.getWorldMatrix());
+    const rightAt = Vector3.TransformCoordinates(view.points.grip, view.gunNode.getWorldMatrix().multiply(toHolder));
+    const target = this.leftTarget(view, pose);
+    // 左手は点から点へなめらかに移る（行き先が急に変わっても飛ばない）
+    if (!view.leftAt) view.leftAt = target.clone();
+    else view.leftAt = Vector3.Lerp(view.leftAt, target, 1 - Math.exp(-deltaSeconds * 22));
+    this.placeArm(view.right, rightAt);
+    this.placeArm(view.left, view.leftAt);
+  }
+
+  placeArm(arm, handAt) {
+    arm.hand.position.copyFrom(handAt);
+    const a = VIEW_SCALE;
+    const elbow = Vector3.Lerp(handAt, arm.shoulder, 0.42).add(arm.bend.scale(a));
+    stretch(arm.fore, handAt, elbow);
+    stretch(arm.upper, elbow, arm.shoulder);
+  }
+
+  /** 空薬莢: 排莢の瞬間に右上へ飛ばす */
+  updateCasing(view, pose, deltaSeconds) {
+    const eject = Boolean(pose?.eject);
+    if (eject && !view.lastEject) {
+      view.holder.computeWorldMatrix(true);
+      const toHolder = BABYLON.Matrix.Invert(view.holder.getWorldMatrix());
+      const from = Vector3.TransformCoordinates(view.points.bolt, view.gunNode.getWorldMatrix().multiply(toHolder));
+      view.casing.position.copyFrom(from);
+      view.casingVel.set(0.9 + Math.random() * 0.3, 0.8 + Math.random() * 0.3, -0.2);
+      view.casingLife = 0.45;
+      view.casing.setEnabled(true);
+    }
+    view.lastEject = eject;
+    if (view.casingLife > 0) {
+      view.casingLife -= deltaSeconds;
+      view.casingVel.y -= 6 * deltaSeconds;
+      view.casing.position.addInPlace(view.casingVel.scale(deltaSeconds));
+      view.casing.rotation.z += deltaSeconds * 18;
+      if (view.casingLife <= 0) view.casing.setEnabled(false);
     }
   }
 
@@ -595,10 +964,50 @@ export class FirstPersonAim {
     const charge = action?.pointerId === 'fp' && equip?.type === 'bow' ? game.chargeOf(equip, action.startedAt) : 0;
     el.style.setProperty('--charge', charge.toFixed(3));
     el.classList.toggle('is-charging', charge > 0);
-    el.classList.toggle('is-scope', Boolean(equip?.zoom && equip.zoom >= 2));
+    el.classList.toggle('is-scope', Boolean(equip?.sightType === 'scope' && this.sightShown));
+    el.classList.toggle('is-sighted', Boolean(this.sightShown));
     if (this.hitFlash > 0) {
       this.hitFlash -= deltaSeconds;
       if (this.hitFlash <= 0) el.classList.remove('is-hit', 'is-kill');
     }
+  }
+
+  /* ---------------- サイトの絵（覗いたときの見え方） ---------------- */
+
+  /**
+   * 覗ききったときのサイトの絵（sights/*.svg、ユーザー提供）。
+   * スコープ = 画面いっぱい（円の外は黒、横の余りも黒）。ドット・ホロ = 中央に窓。アイアンサイト = 前の柱の先が画面の中央に来るよう置く
+   */
+  buildSight() {
+    const el = document.createElement('div');
+    el.className = 'fp-sight';
+    el.setAttribute('aria-hidden', 'true');
+    const img = document.createElement('img');
+    img.className = 'fp-sight__img';
+    img.alt = '';
+    img.draggable = false;
+    el.appendChild(img);
+    document.body.appendChild(el);
+    this.sight = el;
+    this.sightImg = img;
+  }
+
+  updateSight() {
+    const el = this.sight;
+    const equip = this.weapon();
+    const on = Boolean(this.sightShown && this.active && equip?.reticle);
+    el.classList.toggle('is-on', on);
+    if (!on) return;
+    if (this.sightSrc !== equip.reticle) {
+      this.sightSrc = equip.reticle;
+      this.sightImg.src = equip.reticle;
+    }
+    if (this.sightType !== equip.sightType) {
+      el.classList.remove('is-scope', 'is-window', 'is-iron');
+      this.sightType = equip.sightType;
+      el.classList.add(`is-${equip.sightType}`);
+    }
+    // 撃った直後は少し跳ねる
+    el.style.setProperty('--kick', `${(this.kickAmount * 10).toFixed(2)}px`);
   }
 }

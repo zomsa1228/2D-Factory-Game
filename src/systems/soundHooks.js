@@ -81,7 +81,8 @@ export class SoundHooks {
       else if (equip.type === 'bow') audio.play('whip', { rate: 1.45, volume: 0.6 });
       else if (equip.type === 'shotgun') {
         audio.play('shotgun');
-        setTimeout(() => audio.play('shotgunPump'), (equip.pumpDelaySeconds ?? 0.35) * 1000);
+        // ポンプを引く音はポンプ式だけ（セミオート・中折れは鳴らさない）
+        if (equip.pumpAction) setTimeout(() => audio.play('shotgunPump'), (equip.pumpDelaySeconds ?? 0.2) * 1000);
       }
       // 連射（ライフル）は撃っている間ループを鳴らす（main.updateActions の rifleLoop）
       if (equip.type !== 'melee' && equip.type !== 'thrust' && equip.type !== 'bow' && !hit && Math.random() < 0.2) audio.play('ricochet');

@@ -812,6 +812,93 @@ const BUILDERS = {
   },
 };
 
+/**
+ * 銃とサイトの置き換え（2026-12-10）の品物: 種類から作る（銃は GLB をアイコンにするので、ここは読み込み前の代わり）
+ */
+function builderFor(item) {
+  if (!item) return null;
+  const equip = item.equip;
+  if (equip?.gunClass) {
+    if (equip.handgun) return handgunModel;
+    return BUILDERS[{ sniper: 'pistol', dmr: 'pistol', shotgun: 'shotgun' }[equip.gunClass] ?? 'rifle'];
+  }
+  if (item.category === 'ammo' && item.id.startsWith('ammo_')) return item.id === 'ammo_shotgun' ? BUILDERS.shell : BUILDERS.bullet;
+  const att = item.attachment;
+  if (!att) return null;
+  if (att.slot === 'sight') {
+    if (att.sightType === 'iron') return ironSightModel;
+    if (att.sightType === 'window') return item.id.startsWith('sight_holo') ? holoSightModel : BUILDERS.att_red_dot;
+    return scopeModel(att.zoom);
+  }
+  if (att.slot === 'muzzle') return item.id === 'muzzle_flash_hider' ? flashHiderModel : suppressorModel(item.id);
+  if (att.slot === 'underbarrel') return gripModel(att.family, item.id);
+  return null;
+}
+
+function handgunModel(k, c) {
+  // 拳銃の代わりの形（横から見た形、+Z が銃口）
+  k.slab(c, 0.03, 0.035, 0.19, 0.006, 0, 0.07, 0.04);
+  k.box(DARK, 0.028, 0.1, 0.04, 0, 0.0, -0.03, { rx: -0.25 });
+  k.box(DARK, 0.006, 0.025, 0.04, 0, 0.045, 0.02);
+  k.box(GUNMETAL, 0.02, 0.012, 0.012, 0, 0.095, 0.12);
+}
+
+function ironSightModel(k) {
+  k.box(DARK, 0.03, 0.012, 0.05, 0, 0, 0);
+  k.box(DARK, 0.03, 0.04, 0.008, 0, 0.02, -0.02);
+  k.ring(GUNMETAL, 0.022, 0.006, 0, 0.04, -0.02, { rx: Math.PI / 2 });
+}
+
+function holoSightModel(k, c) {
+  k.box(DARK, 0.055, 0.014, 0.1, 0, 0, 0);
+  k.slab(c, 0.06, 0.06, 0.07, 0.01, 0, 0.014, -0.01);
+  k.box('#88d8ff', 0.045, 0.04, 0.004, 0, 0.026, 0.026);
+  k.blob('#ff3a3a', 0.005, 0, 0.046, 0.02, { subdivisions: 0 });
+}
+
+function scopeModel(zoom) {
+  // 倍率が高いほど長く太い
+  const length = 0.12 + Math.min(8, zoom) * 0.025;
+  const tube = 0.032 + Math.min(8, zoom) * 0.003;
+  return (k, c) => {
+    k.pipe(c, length, tube, 0, 0.055, 0, 'z', { tessellation: 10 });
+    for (const z of [-length / 2, length / 2]) k.pipe(shade(c, 0.8), 0.035, tube * 1.35, 0, 0.055, z, 'z', { tessellation: 10 });
+    k.cylinder(shade(c, 0.8), 0.026, 0.022, 0.022, 0, 0.065, 0, { tessellation: 8 });
+    for (const z of [-length * 0.25, length * 0.25]) k.box(DARK, 0.026, 0.04, 0.018, 0, 0.0, z);
+    k.pipe('#88d8ff', 0.004, tube * 1.2, 0, 0.055, length / 2 + 0.018, 'z', { tessellation: 10 });
+  };
+}
+
+function flashHiderModel(k, c) {
+  k.pipe(c, 0.08, 0.034, 0, 0.03, 0, 'z', { tessellation: 8 });
+  for (let i = 0; i < 4; i += 1) k.box(DARK, 0.006, 0.036, 0.03, Math.cos(i * 1.57) * 0.012, 0.03 + Math.sin(i * 1.57) * 0.012, 0.025);
+}
+
+function suppressorModel(id) {
+  const thick = id === 'muzzle_composite' ? 0.07 : id === 'muzzle_light' ? 0.05 : 0.06;
+  return (k, c) => {
+    k.pipe(c, 0.22, thick, 0, 0.03, 0, 'z', { tessellation: 10 });
+    k.pipe(shade(c, 0.7), 0.02, thick + 0.004, 0, 0.03, -0.1, 'z', { tessellation: 10 });
+    if (id === 'muzzle_composite') k.pipe(shade(c, 1.3), 0.06, thick + 0.006, 0, 0.03, 0.04, 'z', { tessellation: 10 });
+    k.pipe(DARK, 0.004, 0.02, 0, 0.03, 0.111, 'z', { tessellation: 8 });
+  };
+}
+
+function gripModel(family, id) {
+  const large = /large|classic|stepped|slim_stubby/.test(id);
+  return (k, c) => {
+    k.box(DARK, 0.03, 0.012, 0.07, 0, 0, 0); // レールに付く台
+    if (family === 'angled') {
+      k.prism(c, [[-0.05, 0], [0.04, 0], [0.04, 0.012], [-0.03, -0.035]], 0.028, 0, -0.004, 0);
+      if (large) k.box(shade(c, 0.8), 0.03, 0.012, 0.03, 0, -0.03, 0.02);
+    } else {
+      const height = family === 'stubby' ? (large ? 0.05 : 0.035) : (large ? 0.1 : 0.08);
+      k.cylinder(c, height, 0.03, 0.026, 0, -height, 0, { tessellation: 8 });
+      if (/ribbed/.test(id)) for (let y = 0.02; y < height; y += 0.02) k.cylinder(shade(c, 0.75), 0.006, 0.032, 0.032, 0, -y, 0, { tessellation: 8 });
+    }
+  };
+}
+
 /** 定義の無いアイテム用: アイテムの色の箱（角に金具） */
 function fallbackCrate(k, c) {
   k.slab(c, 0.2, 0.15, 0.2, 0.02, 0, 0, 0);
@@ -855,6 +942,12 @@ export const ICON_VIEWS = {
   att_quick_mag: SIDE,
   memory: SIDE,
 };
+/** 銃・アタッチメント（2026-12-10）は横から撮る */
+export function iconViewFor(item) {
+  if (!item) return null;
+  if (item.equip?.gunClass || item.attachment) return SIDE;
+  return null;
+}
 
 /** 3Dモデルのあるアイテムか（Mod の新アイテムは false） */
 export function hasItemModel(itemId) {
@@ -869,7 +962,7 @@ export function buildItemModel(scene, gameData, itemId) {
   const item = gameData.items.get(itemId);
   const color = item?.color ?? '#999999';
   const kit = new ItemKit(scene, `item_${itemId}`);
-  (BUILDERS[itemId] ?? fallbackCrate)(kit, color);
+  (BUILDERS[itemId] ?? builderFor(item) ?? fallbackCrate)(kit, color, item);
   const mesh = kit.build(null, { textured: false });
   mesh.isPickable = false;
   return mesh;

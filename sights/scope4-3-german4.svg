@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><path fill="#000" fill-rule="evenodd" d="M0 0H1000V1000H0Z M500 500 m-470 0 a470 470 0 1 0 940 0 a470 470 0 1 0 -940 0Z"/><circle cx="500" cy="500" r="470" fill="none" stroke="#000" stroke-width="14"/>
+<rect x="60" y="478" width="300" height="44" fill="#111"/>
+<rect x="640" y="478" width="300" height="44" fill="#111"/>
+<rect x="478" y="640" width="44" height="300" fill="#111"/>
+<line x1="360" y1="500" x2="640" y2="500" stroke="#111" stroke-width="7"/>
+<line x1="500" y1="200" x2="500" y2="640" stroke="#111" stroke-width="7"/></svg>
