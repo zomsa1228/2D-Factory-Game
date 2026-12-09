@@ -1,7 +1,7 @@
 {
   "format": "factory-prototype-world",
   "version": 1,
-  "savedAt": "2026-12-09T13:02:38.935Z",
+  "savedAt": "2026-12-09T13:07:41.270Z",
   "world": {
     "seed": 12345,
     "size": "giant",
@@ -303,6 +303,66 @@
         "progress": 0,
         "clockSpeed": 1,
         "startupTicks": 0
+      },
+      {
+        "id": "b13",
+        "typeId": "fluid_tank_mk1",
+        "x": 2594,
+        "y": 0,
+        "z": 2557,
+        "rotation": 0,
+        "shape": null,
+        "fluidStore": {
+          "item": null,
+          "amount": 0
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b14",
+        "typeId": "fluid_tank",
+        "x": 2596,
+        "y": 0,
+        "z": 2556,
+        "rotation": 0,
+        "shape": null,
+        "fluidStore": {
+          "item": null,
+          "amount": 0
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b15",
+        "typeId": "fluid_tank_mk3",
+        "x": 2599,
+        "y": 0,
+        "z": 2556,
+        "rotation": 0,
+        "shape": null,
+        "fluidStore": {
+          "item": null,
+          "amount": 0
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
       }
     ]
   },
@@ -451,13 +511,16 @@
       "equipment_workshop",
       "coal_generator",
       "fuel_generator",
-      "manufacturer"
+      "manufacturer",
+      "fluid_tank_mk1",
+      "fluid_tank",
+      "fluid_tank_mk3"
     ],
     "farthest": 6,
     "introDone": true
   },
   "dayClock": {
-    "minutes": 420.32,
+    "minutes": 420.31,
     "day": 0
   },
   "ammo": {},
@@ -467,157 +530,157 @@
     "animals": [
       {
         "type": "cow",
-        "x": 2556.98,
-        "z": 2587.05,
+        "x": 2580,
+        "z": 2574.64,
         "y": 0,
         "hp": 40,
-        "heading": 3,
+        "heading": 6.22,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "cow",
-        "x": 2555.93,
-        "z": 2586.58,
+        "x": 2579.19,
+        "z": 2574.9,
         "y": 0,
         "hp": 40,
-        "heading": 0.59,
+        "heading": 0.39,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "cow",
-        "x": 2556.45,
-        "z": 2587.92,
+        "x": 2579.25,
+        "z": 2575.33,
         "y": 0,
         "hp": 40,
-        "heading": 3.97,
+        "heading": 3.19,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2579.43,
+        "z": 2574.46,
+        "y": 0,
+        "hp": 40,
+        "heading": 1.18,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "sheep",
-        "x": 2534.57,
-        "z": 2530.26,
+        "x": 2574.71,
+        "z": 2539.14,
         "y": 0,
         "hp": 40,
-        "heading": 4.8,
+        "heading": 1,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "sheep",
-        "x": 2534.94,
-        "z": 2528.83,
+        "x": 2574.18,
+        "z": 2538.04,
         "y": 0,
         "hp": 40,
-        "heading": 2.21,
+        "heading": -0.38,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "sheep",
-        "x": 2534.84,
-        "z": 2528.62,
+        "x": 2574.07,
+        "z": 2539.33,
         "y": 0,
         "hp": 40,
-        "heading": 3.89,
-        "grow": 0,
-        "breed": 0,
-        "egg": 0
-      },
-      {
-        "type": "sheep",
-        "x": 2534.49,
-        "z": 2530.5,
-        "y": 0,
-        "hp": 40,
-        "heading": 3.45,
+        "heading": 1.15,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "pig",
-        "x": 2565.54,
-        "z": 2588.82,
+        "x": 2587.71,
+        "z": 2569.65,
         "y": 0,
         "hp": 40,
-        "heading": 3.53,
+        "heading": 4,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "pig",
-        "x": 2565.13,
-        "z": 2589.35,
+        "x": 2587,
+        "z": 2568.92,
         "y": 0,
         "hp": 40,
-        "heading": 5.37,
+        "heading": 3.59,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "pig",
-        "x": 2565.31,
-        "z": 2588.56,
+        "x": 2588.29,
+        "z": 2570.34,
         "y": 0,
         "hp": 40,
-        "heading": 4.08,
+        "heading": 1.24,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "chicken",
-        "x": 2531.17,
-        "z": 2540.8,
+        "x": 2554.16,
+        "z": 2530.45,
         "y": 0,
         "hp": 16,
-        "heading": 3.09,
+        "heading": 4.65,
         "grow": 0,
         "breed": 0,
-        "egg": 335
+        "egg": 374
       },
       {
         "type": "chicken",
-        "x": 2531.04,
-        "z": 2541.64,
+        "x": 2555.2,
+        "z": 2529.96,
         "y": 0,
         "hp": 16,
-        "heading": 5.59,
+        "heading": 4.35,
         "grow": 0,
         "breed": 0,
-        "egg": 499
+        "egg": 431
       },
       {
         "type": "chicken",
-        "x": 2529.78,
-        "z": 2542.34,
+        "x": 2554.04,
+        "z": 2529.5,
         "y": 0,
         "hp": 16,
-        "heading": 1.9,
+        "heading": 2.67,
         "grow": 0,
         "breed": 0,
-        "egg": 535
+        "egg": 413
       },
       {
         "type": "chicken",
-        "x": 2529.69,
-        "z": 2540.51,
+        "x": 2553.83,
+        "z": 2528.98,
         "y": 0,
         "hp": 16,
-        "heading": 4.31,
+        "heading": 2.38,
         "grow": 0,
         "breed": 0,
-        "egg": 382
+        "egg": 408
       }
     ]
   },
