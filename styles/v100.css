@@ -531,7 +531,7 @@ body.is-aiming::after {
   background: rgba(20, 22, 25, 0.65);
 }
 @media (orientation: portrait) and (max-width: 600px) {
-  .is-touch .hud-perf:not([hidden]) { top: calc(196px + var(--safe-top)); }
+  .is-touch .hud-perf:not([hidden]) { top: calc(236px + var(--safe-top)); }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .is-touch .hud-perf:not([hidden]) { top: calc(166px + var(--safe-top)); left: calc(8px + var(--safe-left)); }
@@ -577,3 +577,14 @@ body.is-aiming::after {
 .bench-result__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .bench-result__text { width: 100%; height: 160px; margin-top: 8px; font: 11px/1.4 ui-monospace, monospace; }
 .bench-result__text[hidden] { display: none; }
+
+/* 1.0.0 E3: 調べる対象の名前の ✕（スマホ） */
+.hud-prompt__close {
+  pointer-events: auto; margin-left: 8px; width: 26px; height: 26px; padding: 0;
+  display: inline-grid; place-items: center; vertical-align: middle;
+  background: rgba(0, 0, 0, 0.25); color: inherit; border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 50%;
+  font-size: 13px; line-height: 1; position: relative;
+}
+.hud-prompt__close::after { content: ''; position: absolute; inset: -8px; }
+
+.hud-task__raw { margin-left: 10px; font-size: 11px; font-weight: 400; color: var(--ink-dim, #b9c0c6); white-space: nowrap; }

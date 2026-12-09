@@ -1419,6 +1419,7 @@ export class Factory {
     if (currentAmount >= capacity) {
       building.running = false; // 搬出先が満杯なら停止（仕様12-4と同じ考え方）
       building.wantsPower = false;
+      if (building.blockReason !== 'full' && !this.creative) this.events.emit('miner:full', { building, resource: node.resource }); // 1.0.0 E6: 満杯で止まったら知らせる
       building.blockReason = 'full';
       return;
     }

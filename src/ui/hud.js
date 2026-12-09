@@ -36,6 +36,10 @@ export class Hud {
   constructor(game, root) {
     this.game = game;
     this.root = root;
+    document.addEventListener('pointerdown', (event) => {
+      const button = event.target?.closest?.('button, [role="button"]');
+      this.lastPressed = button ? { button, at: performance.now() } : null;
+    }, true);
     this.showPerf = game.settings?.get('showPerf') ?? true;
 
     this.buildLayout();
@@ -154,6 +158,16 @@ export class Hud {
     events.on('build:changed', () => this.renderBuildPalette());
     events.on('hotbar:changed', () => this.renderHotbar());
     events.on('save:autosaved', () => this.toast('自動保存しました'));
+    // 1.0.0 E6: 採掘機が満杯で止まったら知らせる（読み込み直後と、続けて何台も止まったときはまとめて1回）
+    this.hudStartedAt = performance.now();
+    events.on('miner:full', ({ building, resource }) => {
+      const now = performance.now();
+      if (now - this.hudStartedAt < 15000 || now - (this.minerFullAt ?? -1e9) < 30000) return;
+      this.minerFullAt = now;
+      const game = this.game;
+      const where = game.player ? Math.round(Math.hypot(building.x - game.player.position.x, building.z - game.player.position.z)) : null;
+      this.toast(`採掘機（${game.data.itemName(resource)}）が満杯で止まりました${where != null ? `（${where}m 先）` : ''}。排出口にベルトをつなぐか、中身を取り出してください`, 'warn');
+    });
     this.game.inventory.onChange(() => {
       this.renderTask();
       this.renderHotbar();
@@ -236,6 +250,14 @@ export class Hud {
 
   /* ---------------- 通知 ---------------- */
   toast(message, tone = 'info') {
+    // 1.0.0 E13: 押したボタンの操作ができなかったときは、そのボタンを小さく揺らす（無反応にしない）
+    if (tone === 'warn' && this.lastPressed && performance.now() - this.lastPressed.at < 450 && this.lastPressed.button.isConnected) {
+      const button = this.lastPressed.button;
+      button.classList.remove('is-denied');
+      void button.offsetWidth;
+      button.classList.add('is-denied');
+      this.lastPressed = null;
+    }
     if (tone === 'warn') this.game.audio?.play('error');
     else if (tone === 'good') this.game.audio?.play('success');
     const toast = el('div', { class: `toast toast--${tone}`, text: message });
@@ -296,9 +318,39 @@ export class Hud {
       );
     }
     this.taskCard.append(eyebrow, title, list);
+    // 1.0.0 E11: チュートリアルは、残りの納品に要る原料の合計も出す（鉄板×10 → 鉄鉱石×10 など）
+    if (task.tutorial) {
+      const raw = this.rawTotals(task.requirements.map((requirement) => ({ item: requirement.item, amount: Math.max(0, requirement.amount - (hub.delivered[requirement.item] ?? 0)) })));
+      const entries = [...raw.entries()].filter(([item, amount]) => amount > 0 && !task.requirements.some((requirement) => requirement.item === item));
+      if (entries.length) title.append(el('span', { class: 'hud-task__raw', text: `原料 ${entries.map(([item, amount]) => `${data.itemName(item)}×${Math.ceil(amount)}`).join('・')}` }));
+    }
     this.taskStatus = el('p', { class: 'hud-task__note' });
     this.taskCard.append(this.taskStatus);
     this.updateTaskStatus();
+  }
+
+  /** 品物の一覧 → 原料（作り方の無い物・鉱石など）の合計。作り方はふつうのレシピ（最初に見つかったもの）をたどる */
+  rawTotals(list, depth = 0, totals = new Map()) {
+    const data = this.game.data;
+    if (!this.recipeByOutput) {
+      this.recipeByOutput = new Map();
+      for (const recipe of data.recipes.values()) {
+        const out = recipe.outputs?.[0]?.item;
+        if (out && !this.recipeByOutput.has(out) && !/alt|alternate|代替/.test(recipe.id)) this.recipeByOutput.set(out, recipe);
+      }
+    }
+    for (const { item, amount } of list) {
+      if (amount <= 0) continue;
+      const recipe = depth < 8 ? this.recipeByOutput.get(item) : null;
+      if (!recipe) {
+        totals.set(item, (totals.get(item) ?? 0) + amount);
+        continue;
+      }
+      const made = recipe.outputs[0].amount || 1;
+      const batches = amount / made;
+      this.rawTotals(recipe.inputs.map((input) => ({ item: input.item, amount: input.amount * batches })), depth + 1, totals);
+    }
+    return totals;
   }
 
   updateTaskStatus() {
@@ -683,6 +735,14 @@ export class Hud {
         if (many) {
           if (usingPad && switchButton) parts.push(el('span', { class: 'hud-prompt__switch' }, [padGlyph(switchButton), el('span', { text: '切替' })]));
           else if (!usingPad && !touch && switchKey) parts.push(el('span', { class: 'hud-prompt__switch', text: `${switchKey} 切替` }));
+        }
+        // 1.0.0 E3: スマホは対象の名前の右に ✕（選ぶのをやめる）。十字キーの ↓ と同じ
+        if (touch) {
+          parts.push(el('span', { class: 'hud-prompt__close', role: 'button', 'aria-label': '選ぶのをやめる', title: '選ぶのをやめる', text: '✕', onpointerdown: (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            game.targeting?.clear();
+          }, onclick: (event) => event.stopPropagation() }));
         }
         this.prompt.replaceChildren(...parts);
       }

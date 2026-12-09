@@ -122,8 +122,12 @@ export class Handcraft {
       return;
     }
     this.holdSeconds += 1 / this.tps;
-    this.progress = Math.min(1, this.progress + 1 / (this.durationOf(recipe) * this.tps));
-    if (this.progress < 1) return;
+    // 1.0.0 E7: 進み具合は tick の整数で数える（小数の足し算の誤差で1個あたり1tick余計にかかり、
+    // 長押しの時間と作れる数がずれていた）。1個 = round(製作時間 × TPS) tick ちょうど
+    const totalTicks = Math.max(1, Math.round(this.durationOf(recipe) * this.tps));
+    const doneTicks = Math.min(totalTicks, Math.round(this.progress * totalTicks) + 1);
+    this.progress = doneTicks / totalTicks;
+    if (doneTicks < totalTicks) return;
 
     // 完成: 材料を使い、完成品を持ち物へ（入らなければ止める）
     const output = recipe.outputs[0];

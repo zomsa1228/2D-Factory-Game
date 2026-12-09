@@ -1351,7 +1351,9 @@ class Game {
       // 2026-12-05 ユーザー: クリック・タップで直接選んだら、そのまま実行（↓もそこへ移す）
       const target = this.targetAtPointer(point);
       if (!target) return;
-      if (target.distance > target.range) {
+      // 1.0.0 E4: 見えている設備を直接タップしたときは、調べるキーより少し遠くまで届く（大きい設備で届かなかった）
+      const tapRange = target.kind === 'building' || target.kind === 'hub' ? target.range * 1.6 : target.range;
+      if (target.distance > tapRange) {
         this.hud.toast('もっと近づいてください');
         return;
       }
@@ -2428,8 +2430,15 @@ class Game {
         aimLeadX = forward.x * reach;
         aimLeadZ = forward.z * reach;
       }
-      this.cameraLead.x += (player.velocity.x * 0.22 + aimLeadX - this.cameraLead.x) * leadRate;
-      this.cameraLead.z += (player.velocity.z * 0.22 + aimLeadZ - this.cameraLead.z) * leadRate;
+      // 1.0.0 E8: 止まったとき・向きを変えたときに先読みが残って画面が行き過ぎて戻っていた。
+      // 先読みを小さめにし、縮むとき（止まる・切り返す）は速く戻す
+      const wantX = player.velocity.x * 0.16 + aimLeadX;
+      const wantZ = player.velocity.z * 0.16 + aimLeadZ;
+      const shrinking = Math.hypot(wantX, wantZ) < Math.hypot(this.cameraLead.x, this.cameraLead.z) - 0.05
+        || wantX * this.cameraLead.x + wantZ * this.cameraLead.z < 0;
+      const rate = shrinking ? 1 - Math.exp(-deltaSeconds * 8) : leadRate;
+      this.cameraLead.x += (wantX - this.cameraLead.x) * rate;
+      this.cameraLead.z += (wantZ - this.cameraLead.z) * rate;
       this.cameraRig.follow(new BABYLON.Vector3(player.position.x + this.cameraLead.x, this.playerFloor(), player.position.z + this.cameraLead.z));
     }
     this.cameraRig.update(deltaSeconds);

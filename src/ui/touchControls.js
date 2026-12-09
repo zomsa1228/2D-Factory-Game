@@ -47,8 +47,27 @@ export class TouchControls {
       button.addEventListener('pointerdown', (event) => {
         if (this.editing) return;
         event.preventDefault();
+        const before = game.targeting?.current?.key ?? null;
         this.input.pressTouchAction(action);
         this.flash(button);
+        // 1.0.0 E2/E13: 押した瞬間に反応を返す。対象が変わらなかったときは小さく揺らして「できない」と伝える
+        setTimeout(() => {
+          const after = game.targeting?.current?.key ?? null;
+          if (after === before && action !== 'targetClear') {
+            button.classList.remove('is-denied');
+            void button.offsetWidth;
+            button.classList.add('is-denied');
+          }
+        }, 60);
+        if (!this.dpadHinted) {
+          this.dpadHinted = true;
+          try {
+            if (!localStorage.getItem('logistories-dpad-hint')) {
+              localStorage.setItem('logistories-dpad-hint', '1');
+              game.hud?.toast('対象の十字キー: ↑ 一番近いものを選ぶ・← → 左右の隣へ・↓ 選ぶのをやめる（対象を直接タップしても調べられます）');
+            }
+          } catch { /* 保存できない環境 */ }
+        }
       });
       return button;
     };
@@ -321,7 +340,8 @@ export class TouchControls {
       this.resetStick();
     };
     for (const [target, floating] of [[this.moveZone, true], [this.joystick, false]]) {
-      target.addEventListener('pointerdown', (event) => begin(event, floating));
+      // 1.0.0 E20: 縦画面はパッドを固定し、パッドを囲む半円の中だけが移動（中心はパッド）。半円の外のスワイプは視点
+      target.addEventListener('pointerdown', (event) => begin(event, floating && !window.matchMedia?.('(orientation: portrait) and (max-width: 600px)').matches));
       target.addEventListener('pointermove', move);
       target.addEventListener('pointerup', release);
       target.addEventListener('pointercancel', release);
