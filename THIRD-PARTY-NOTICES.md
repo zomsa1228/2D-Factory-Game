@@ -136,6 +136,18 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 
 ---
 
+## Poly Pizza の3Dモデル（家畜）
+
+`assets/animals/animalGlbData.js` の家畜のモデルは Poly Pizza（https://poly.pizza/ ）から入手しました。使う動きだけ残し、大きさ・向き・材質を変えています。
+
+- **Cow / Sheep / Pig** — Quaternius（https://quaternius.com/ ）。CC0 1.0 Universal（パブリックドメイン、https://creativecommons.org/publicdomain/zero/1.0/ ）
+  - https://poly.pizza/m/5XSc2Fka3F ・ https://poly.pizza/m/C39AUXUUes ・ https://poly.pizza/m/TNvG3QUFlp
+- **Chicken** — jeremy。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
+  - Chicken by jeremy [CC-BY] via Poly Pizza（https://poly.pizza/m/1YE8U35HXsI ）
+  - 変更点: 大きさと向きをゲームに合わせ、材質をゲームの描き方に置き換えた。
+
+---
+
 ## 効果音ラボ（効果音）
 
 - https://soundeffect-lab.info/ ・ 利用規約: https://soundeffect-lab.info/agreement/
