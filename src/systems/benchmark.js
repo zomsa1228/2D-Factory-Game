@@ -83,7 +83,6 @@ export class Benchmark {
     game.benchmark = this;
     game.setCreative(true, { silent: true });
     if (game.loadGuard) game.loadGuard.suppressed = true; // 重さの自動一時停止は止める（測るのが目的）
-    game.factory.lodCenter = game.player.position;
     this.prevFrame = { vsync: game.frameScheduler.vsync, fpsLimit: game.frameScheduler.fpsLimit };
     game.frameScheduler.configure({ vsync: false, fpsLimit: 'uncapped' });
     try {

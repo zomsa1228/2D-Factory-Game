@@ -22,6 +22,7 @@ import { CHUNK as CHUNK_SIZE } from '../world/chunkWorld.js';
 import { createSeededRandom } from '../core/random.js';
 import { footprintCells, footprintCenter, rotatedSize, BuildGrid } from '../world/buildGrid.js';
 import { TransportModels, BeltItemRenderer } from './transportModels.js';
+import { ThinBatch } from './thinBatch.js';
 import { POWER_MODEL_FACTORIES, buildWireModel, buildNoPowerMarker, buildPowerConnectorModel, wireCurve } from './powerModels.js';
 import { connectorPoint, isPowerDef } from '../systems/power.js';
 import { STORAGE_MODEL_FACTORIES } from './storageModels.js';
@@ -934,7 +935,8 @@ export class WorldRenderer {
     // 動かない部品は種類ごとの原型のインスタンスにして、まとめて描く
     const instanceKey = factory ? `model:${def.model}` : `generic:${def.id}`;
     this.instancer.prepare(instanceKey, buildModel);
-    this.instancer.apply(instanceKey, model);
+    const batchStatic = this.data.config.rendering?.batchBuildings !== false;
+    this.instancer.apply(instanceKey, model, { batch: batchStatic });
     if (def.kind === 'pole') {
       model.root.position.set(building.x, building.y ?? 0, building.z);
       this.finishVertexModel(model, building);
@@ -957,12 +959,14 @@ export class WorldRenderer {
     }
     model.root.position.y = building.y ?? 0;
     this.addShadowCaster(model.root);
-    this.addPortMarkers(model.root, def, building);
-    if (isPowerDef(def)) this.addPowerConnector(model.root, def, building);
+    const batchList = batchStatic ? (model.batchParts ??= []) : null;
+    this.addPortMarkers(model.root, def, building, batchList);
+    if (isPowerDef(def)) this.addPowerConnector(model.root, def, building, batchList);
     const cells = groundCells(def, building);
     this.buildingModels.set(building.id, { model, def, cells });
     this.setGroundCoverHidden(cells, true);
     freezeStatic(model.root);
+    this.registerBatch(building.id, model);
     if (def.track) (def.gauge === 2 ? this.wideRails : this.rails).markDirty(); // 線路一体型のターミナル: 自分の線路と隣の線路のつながりを描き直す
     if (def.roadLane) this.roads.markDirty(); // 道が一体になったターミナル（2026-12-05）
   }
@@ -984,6 +988,16 @@ export class WorldRenderer {
     body.scaling.set(sx, sy, sz);
   }
 
+  /** 動かない部品・搬入口の印を thin instance のまとめ描きに入れる（1.0.0 段階6） */
+  registerBatch(buildingId, model) {
+    if (!model.batchParts?.length) return;
+    this.transportBatch ??= new ThinBatch(this.scene, this.shadowGenerator);
+    model.root.computeWorldMatrix(true);
+    this.transportBatch.addParts(buildingId, model.batchParts, model.root);
+    model.root.metadata = { ...(model.root.metadata ?? {}), batchedId: buildingId };
+    model.batchParts = null;
+  }
+
   /** 電柱・電線（セルを占有しない）のモデルを登録する */
   finishVertexModel(model, building) {
     for (const mesh of model.root.getChildMeshes()) {
@@ -993,6 +1007,7 @@ export class WorldRenderer {
     this.addShadowCaster(model.root);
     this.buildingModels.set(building.id, { model, def: this.data.buildings.get(building.typeId), cells: [] });
     freezeStatic(model.root);
+    this.registerBatch(building.id, model);
   }
 
   /**
@@ -1051,7 +1066,7 @@ export class WorldRenderer {
   }
 
   /** 電線の接続口を設備の背面の壁に付ける（power.connectorPoint と同じ位置） */
-  addPowerConnector(root, def, building) {
+  addPowerConnector(root, def, building, batchList = null) {
     if (!this.powerConnectorPrototype) {
       const { root: proto } = buildPowerConnectorModel(this.scene);
       this.powerConnectorPrototype = proto.getChildMeshes()[0] ?? null;
@@ -1065,11 +1080,20 @@ export class WorldRenderer {
     if (!this.powerConnectorPrototype) return;
     const center = footprintCenter(building.x, building.z, def.size, building.rotation);
     const point = connectorPoint(def, building);
+    const local = rotateToLocal(point.x - center.x, point.z - center.z, building.rotation);
+    const ly = point.y - (building.y ?? 0);
+    const ry = ((point.side - building.rotation) * Math.PI) / 2;
+    if (batchList) {
+      // まとめ描き（1.0.0 段階6）
+      const proto = this.powerConnectorPrototype;
+      proto.computeWorldMatrix(true);
+      batchList.push({ proto, local: proto.computeWorldMatrix(true).multiply(BABYLON.Matrix.RotationY(ry)).multiply(BABYLON.Matrix.Translation(local.x, ly, local.z)) });
+      return;
+    }
     const marker = this.powerConnectorPrototype.createInstance('power_connector_i');
     marker.parent = root;
-    const local = rotateToLocal(point.x - center.x, point.z - center.z, building.rotation);
-    marker.position.set(local.x, point.y - (building.y ?? 0), local.z);
-    marker.rotation.y = ((point.side - building.rotation) * Math.PI) / 2;
+    marker.position.set(local.x, ly, local.z);
+    marker.rotation.y = ry;
     marker.metadata = { pickType: 'building', buildingId: building.id };
   }
 
@@ -1129,20 +1153,28 @@ export class WorldRenderer {
   }
 
   /** 搬入口（青緑）・搬出口（橙）の枠と矢印を設備の外壁に付ける */
-  addPortMarkers(root, def, building) {
+  addPortMarkers(root, def, building, batchList = null) {
     if (!def.ports?.length) return;
     const center = footprintCenter(building.x, building.z, def.size, building.rotation);
     for (const port of worldPorts(def, building)) {
       const prototype = this.transportModels.portMarker(port.kind === 'fluid' ? 'fluid' : port.role === 'fuel' ? 'fuel' : port.io === 'in' ? 'in' : 'out');
-      const marker = prototype.createInstance('port_marker');
-      marker.parent = root;
       // ポートのセルの外側の面に置く（ワールド→ルートのローカルへ）
       const wx = port.x + 0.5 + DIRS[port.side].x * 0.5;
       const wz = port.z + 0.5 + DIRS[port.side].z * 0.5;
       const local = rotateToLocal(wx - center.x, wz - center.z, building.rotation);
-      marker.position.set(local.x, (port.y - (building.y ?? 0)) + 0.02, local.z);
+      const ly = (port.y - (building.y ?? 0)) + 0.02;
       // マーカーの正面(-Z)をポートの外向きに合わせる（ローカル座標での回転）
-      marker.rotation.y = ((port.side - building.rotation) * Math.PI) / 2;
+      const ry = ((port.side - building.rotation) * Math.PI) / 2;
+      if (batchList) {
+        // まとめ描き: root の子として置いたのと同じ行列（原型の置き方 × 回転 × 位置）
+        const m = prototype.computeWorldMatrix(true).multiply(BABYLON.Matrix.RotationY(ry)).multiply(BABYLON.Matrix.Translation(local.x, ly, local.z));
+        batchList.push({ proto: prototype, local: m });
+        continue;
+      }
+      const marker = prototype.createInstance('port_marker');
+      marker.parent = root;
+      marker.position.set(local.x, ly, local.z);
+      marker.rotation.y = ry;
       marker.isPickable = false;
     }
   }
@@ -1164,7 +1196,14 @@ export class WorldRenderer {
     } else {
       meshes = models.splitterOrMerger(def);
     }
-    models.instantiate(meshes, root, metadata);
+    // 1.0.0 段階6: thin instance にまとめて描く（ベルト1本ずつのインスタンスは CPU が重かった）。設定で切れる
+    const batched = this.data.config.rendering?.batchTransport !== false;
+    if (batched) {
+      this.transportBatch ??= new ThinBatch(this.scene, this.shadowGenerator);
+      root.computeWorldMatrix(true);
+      this.transportBatch.add(building.id, meshes, root);
+      root.metadata = { batchedId: building.id };
+    } else models.instantiate(meshes, root, metadata);
 
     // 高い位置にあるものは支柱で支える（見た目だけ）
     const cells = buildingCells(def, building);
@@ -1241,6 +1280,7 @@ export class WorldRenderer {
           this.popAnims.delete(root);
           freezeStatic(root);
         }
+        if (root.metadata?.batchedId != null) this.transportBatch?.sync(root.metadata.batchedId, root);
       }
     }
     if (this.dying?.length) {
@@ -1250,7 +1290,10 @@ export class WorldRenderer {
         const t = Math.min(1, item.age / 0.18);
         const ease = t * t;
         item.root.scaling.set(1 - ease * 0.35, 1 - ease * 0.9, 1 - ease * 0.35);
+        const batchedId = item.root.metadata?.batchedId;
+        if (batchedId != null) this.transportBatch?.sync(batchedId, item.root);
         if (t >= 1) {
+          if (batchedId != null) this.transportBatch?.remove(batchedId, item.root);
           item.root.dispose(false, false);
           this.dying.splice(index, 1);
         }
@@ -1267,7 +1310,10 @@ export class WorldRenderer {
       unfreezeStatic(entry.model.root);
       this.dying ??= [];
       this.dying.push({ root: entry.model.root, age: 0 });
-    } else entry.model.root.dispose(false, false);
+    } else {
+      entry.model.root.dispose(false, false);
+      this.transportBatch?.remove(buildingId);
+    }
     this.buildingModels.delete(buildingId);
     if (entry.def?.track) (entry.def.gauge === 2 ? this.wideRails : this.rails).markDirty();
     if (entry.def?.roadLane) this.roads.markDirty();
@@ -1668,6 +1714,7 @@ export class WorldRenderer {
         parts.push({ source, matrix: mesh.computeWorldMatrix(true).clone() });
       }
     }
+    if (!parts.length && this.transportBatch?.has(building.id)) parts.push(...this.transportBatch.partsOf(building.id));
     // パイプは thin instance でまとめ描きしている。何番目かを設備IDから探して、その行列で重ねる
     if (!parts.length && entry.def?.kind === 'pipe') {
       for (const mesh of this.scene.meshes) {
@@ -1781,6 +1828,7 @@ export class WorldRenderer {
   update(deltaSeconds, getBuildingVisualState, conveyor, buildings = null) {
     this.updateStreaming(this.scene.activeCamera, deltaSeconds);
     this.updatePopAnims(deltaSeconds);
+    this.transportBatch?.flush();
     this.animateBuildMarker(deltaSeconds);
     if (buildings) {
       const list = [...buildings];
@@ -1795,8 +1843,8 @@ export class WorldRenderer {
     const center = camera?.target ?? camera?.getTarget?.() ?? null;
     const rendering = this.data.config.rendering ?? {};
     const mobile = this.isMobileView ??= Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-    const itemRadius = (mobile ? rendering.beltItemRadiusMobile : rendering.beltItemRadius) ?? (mobile ? 70 : 120);
-    const animRadius = (mobile ? rendering.animateRadiusMobile : rendering.animateRadius) ?? (mobile ? 60 : 100);
+    const itemRadius = (mobile ? rendering.beltItemRadiusMobile : rendering.beltItemRadius) ?? (mobile ? 70 : Infinity); // PC は減らさない（ユーザー「あくまでスマホ時」）
+    const animRadius = (mobile ? rendering.animateRadiusMobile : rendering.animateRadius) ?? (mobile ? 60 : Infinity);
     if (conveyor) {
       this.transportModels.update(deltaSeconds, conveyor.spacing);
       const r2 = itemRadius * itemRadius;
@@ -1807,6 +1855,8 @@ export class WorldRenderer {
       } : null);
     }
     const a2 = animRadius * animRadius;
+    const puffs = this.scene.__puffField;
+    puffs?.begin();
     for (const [buildingId, entry] of this.buildingModels) {
       if (!entry.model.animate) continue;
       if (center) {
@@ -1819,6 +1869,7 @@ export class WorldRenderer {
       }
       entry.model.animate(deltaSeconds, getBuildingVisualState(buildingId));
     }
+    puffs?.end();
   }
 
   /** スクリーン座標から地面上の点を求める */

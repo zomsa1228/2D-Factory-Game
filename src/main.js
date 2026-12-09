@@ -706,7 +706,8 @@ class Game {
       this.player.position.z = pose.z;
     }
     this.player.tick(this.tickSeconds, this.moveDirection, this.wantsDash);
-    this.factory.lodCenter = this.player.position; // 生産の間引きの中心（仕様10.6）
+    // 生産の間引きの中心（仕様10.6）。スマホだけ（ユーザー「あくまでスマホ時」）。PCは全部を毎回計算する
+    this.factory.lodCenter = this.touch?.enabled || document.body.classList.contains('is-touch') ? this.player.position : null;
     this.factory.tick();
     this.farm.tick();
     this.mining.tick();

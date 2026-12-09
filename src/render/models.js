@@ -82,6 +82,7 @@ function glowBox(scene, material, width, height, depth, x, y, z, parent) {
   mesh.material = material;
   mesh.position.set(x, y + height / 2, z);
   mesh.parent = parent;
+  mesh.metadata = { ...(mesh.metadata ?? {}), noShadow: true }; // 光る面は薄いので影に入れない（影の描き込みを減らす）
   return mesh;
 }
 
@@ -238,20 +239,12 @@ export function buildSmelterModel(scene) {
   glowBox(scene, fire, 0.55, 0.42, 0.05, 0, 0.22, -0.81, root);
   glowBox(scene, glowMaterial(scene, PALETTE.glowTeal), 0.24, 0.12, 0.02, 0.72, 0.52, -0.715, root);
 
-  // 煙（小さな多面体を上昇させる、ローポリの煙）
-  const smokeMaterial = new StandardMaterial('smoke_mat', scene);
-  smokeMaterial.diffuseColor = Color3.FromHexString('#d6d3cc');
-  smokeMaterial.specularColor = Color3.Black();
-  smokeMaterial.emissiveColor = new Color3(0.35, 0.35, 0.35);
+  // 煙（小さな多面体を上昇させる、ローポリの煙）。1.0.0 段階6: 精錬炉ごとのメッシュをやめ、
+  // 全部の精錬炉の煙を1つの thin instance（puffField）にまとめて描く（スマホは1台3個、PCは5個）
+  const field = puffField(scene);
+  const puffCount = field.mobile ? 3 : 5;
   const puffs = [];
-  for (let i = 0; i < 5; i += 1) {
-    const puff = MeshBuilder.CreateIcoSphere('smoke', { radius: 0.18, subdivisions: 1, flat: true }, scene);
-    puff.material = smokeMaterial;
-    puff.parent = root;
-    puff.isPickable = false;
-    puff.metadata = { noShadow: true };
-    puffs.push({ mesh: puff, age: i / 5 });
-  }
+  for (let i = 0; i < puffCount; i += 1) puffs.push({ age: i / puffCount });
 
   let flicker = 0;
   return {
@@ -262,16 +255,13 @@ export function buildSmelterModel(scene) {
       const current = fire.emissiveColor.r + (target - fire.emissiveColor.r) * Math.min(1, deltaSeconds * 5);
       fire.emissiveColor.set(current, current * 0.42, current * 0.1);
 
+      const world = state.running ? root.getWorldMatrix() : null;
       for (const puff of puffs) {
         puff.age += deltaSeconds * 0.45;
         if (puff.age >= 1) puff.age -= 1;
-        const visible = state.running;
-        puff.mesh.isVisible = visible;
-        if (!visible) continue;
+        if (!world) continue;
         const t = puff.age;
-        puff.mesh.position.set(0.6 + Math.sin(t * 6 + flicker * 0.05) * 0.1, 2.65 + t * 1.6, 0.55 + t * 0.3);
-        puff.mesh.scaling.setAll(0.6 + t * 1.4 * (1 - t * 0.6));
-        puff.mesh.rotation.y = t * 3;
+        field.push(world, 0.6 + Math.sin(t * 6 + flicker * 0.05) * 0.1, 2.65 + t * 1.6, 0.55 + t * 0.3, 0.6 + t * 1.4 * (1 - t * 0.6), t * 3);
       }
     },
   };
@@ -727,3 +717,59 @@ export const BUILDING_MODEL_FACTORIES = {
 };
 
 export { paint };
+
+
+/**
+ * 精錬炉の煙をまとめて描く入れ物（1.0.0 段階6）。シーンに1つ。
+ * 毎フレーム begin() → 各精錬炉の animate が push() → end() で、その数だけ描く。
+ */
+export function puffField(scene) {
+  if (scene.__puffField) return scene.__puffField;
+  const material = new StandardMaterial('smoke_mat', scene);
+  material.diffuseColor = Color3.FromHexString('#d6d3cc');
+  material.specularColor = Color3.Black();
+  material.emissiveColor = new Color3(0.35, 0.35, 0.35);
+  const mesh = MeshBuilder.CreateIcoSphere('smoke_field', { radius: 0.18, subdivisions: 1, flat: true }, scene);
+  mesh.material = material;
+  mesh.isPickable = false;
+  mesh.metadata = { noShadow: true };
+  mesh.alwaysSelectAsActiveMesh = true;
+  mesh.doNotSyncBoundingInfo = true;
+  let capacity = 256;
+  let buffer = new Float32Array(capacity * 16);
+  mesh.thinInstanceSetBuffer('matrix', buffer, 16, false);
+  mesh.thinInstanceCount = 0;
+  const point = new BABYLON.Vector3();
+  const field = {
+    mesh,
+    count: 0,
+    mobile: Boolean(window.matchMedia?.('(pointer: coarse)').matches),
+    begin() { field.count = 0; },
+    /** world: 設備の root の行列、(x, y, z): root から見た位置 */
+    push(world, x, y, z, scale, rotY) {
+      if (field.count >= capacity) {
+        capacity *= 2;
+        const next = new Float32Array(capacity * 16);
+        next.set(buffer);
+        buffer = next;
+        mesh.thinInstanceSetBuffer('matrix', buffer, 16, false);
+      }
+      BABYLON.Vector3.TransformCoordinatesFromFloatsToRef(x, y, z, world, point);
+      const c = Math.cos(rotY) * scale;
+      const s = Math.sin(rotY) * scale;
+      const o = field.count * 16;
+      buffer[o] = c; buffer[o + 1] = 0; buffer[o + 2] = -s; buffer[o + 3] = 0;
+      buffer[o + 4] = 0; buffer[o + 5] = scale; buffer[o + 6] = 0; buffer[o + 7] = 0;
+      buffer[o + 8] = s; buffer[o + 9] = 0; buffer[o + 10] = c; buffer[o + 11] = 0;
+      buffer[o + 12] = point.x; buffer[o + 13] = point.y; buffer[o + 14] = point.z; buffer[o + 15] = 1;
+      field.count += 1;
+    },
+    end() {
+      mesh.thinInstanceCount = field.count;
+      mesh.isVisible = field.count > 0;
+      if (field.count) mesh.thinInstanceBufferUpdated('matrix');
+    },
+  };
+  scene.__puffField = field;
+  return field;
+}
