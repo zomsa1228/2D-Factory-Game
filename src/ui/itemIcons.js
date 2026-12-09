@@ -6,11 +6,12 @@
  * - 暗い背景でも形が読めるよう、2D キャンバスで黒い縁取りを付ける。
  * - 作った画像は同じ版のあいだ localStorage に保存し、次回の起動を速くする（保存できなくても動く）。
  */
-import { buildItemModel, TOOL_MODEL_IDS, ICON_VIEWS } from '../render/itemModels.js';
+import { buildItemModel, TOOL_MODEL_IDS, ICON_VIEWS, iconViewFor } from '../render/itemModels.js';
+import GUN_ICONS from '../../assets/guns/gunIcons.js';
 
 const SIZE = 96;
 const CACHE_KEY = 'factory-proto-item-icons';
-const CACHE_VERSION = 'v8'; // モデルや撮り方を変えたら上げる
+const CACHE_VERSION = 'v9'; // モデルや撮り方を変えたら上げる
 
 const urls = new Map();
 const DEFAULT_VIEW = { alpha: -Math.PI / 2 - 0.6, beta: 0.95 };
@@ -67,6 +68,8 @@ function outlined(source) {
 export async function generateItemIcons(gameData) {
   const ids = [...gameData.items.keys(), ...TOOL_MODEL_IDS];
   const signature = `${CACHE_VERSION}:${ids.map((id) => `${id}=${gameData.items.get(id)?.color}`).join(',')}`;
+  // 銃は GLB のモデルを前もって撮った絵（assets/guns/gunIcons.js、tools/gun-icons.html で作る）
+  for (const [id, url] of Object.entries(GUN_ICONS)) if (gameData.items.has(id)) urls.set(id, url);
   if (loadCache(signature)) return;
 
   let engine = null;
@@ -98,6 +101,7 @@ export async function generateItemIcons(gameData) {
 
     const started = performance.now();
     for (const id of ids) {
+      if (GUN_ICONS[id]) continue;
       // 遅い端末でも起動を止めすぎない（残りは色の四角のまま。次回の起動で作り直す）
       if (performance.now() - started > 15000) throw new Error('時間切れ');
       let mesh = null;
@@ -106,7 +110,7 @@ export async function generateItemIcons(gameData) {
         mesh.computeWorldMatrix(true);
         mesh.refreshBoundingInfo();
         const { boundingSphere } = mesh.getBoundingInfo();
-        const view = ICON_VIEWS[id] ?? DEFAULT_VIEW;
+        const view = ICON_VIEWS[id] ?? iconViewFor(gameData.items.get(id)) ?? DEFAULT_VIEW;
         // target を先に変える（ArcRotateCamera は target を変えると今の位置から角度を計算し直すため）
         camera.target = boundingSphere.centerWorld.clone();
         camera.alpha = view.alpha;

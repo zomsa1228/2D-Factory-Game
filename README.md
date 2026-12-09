@@ -51,11 +51,14 @@ Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）
 - **弾の表示**: 銃を持っている間、体力ゲージの左に「弾のアイコン 予備の弾数（マガジン換算）」「銃のアイコン 装填数/弾倉」を出します（例: 60(3)  10/20）
 - 上の装備枠にピッケル・斧を入れておくと、何を持っていても採取できます
 - ホットバー（1〜9）には武器・道具・携帯食を登録できます。武器や道具は使っていない間は背中に背負います
-- 装備作業場で作れるもの: 短剣、剣、槍、オブジェクトスキャナー、ボルトアクションライフル（単発）、ショットガン、アサルトライフル（連射）、起爆装置、チェーンソー、黒色火薬・銃弾・散弾シェル。携帯食は Hub の作業台で作ります
-- 武器は範囲と単体に分かれます。近接: 剣・短剣=前の範囲をまとめて斬る、槍=向いた方向へ一直線に突き、最初の1体だけ（届く3.5m）。銃: ショットガン=8粒が広がる、ボルトアクションライフル・アサルトライフル=1発ずつ
-- 弾倉: ボルトアクションライフルとアサルトライフルは20発、ショットガンは6発。ボルトアクションライフルは撃つたびにボルトを引き、リロードはボルトを開けて5発のクリップを足りない分だけ押し込みます
-- **弾は作ります**: 石炭1＋硫黄1 → 黒色火薬2、黒色火薬1＋鉄のロッド1 → 銃弾10、黒色火薬2＋鉄のロッド1 → 散弾シェル4（組立機・装備作業場）。ボルトアクションライフルとアサルトライフルは銃弾、ショットガンは散弾シェルを使います。ショットガンはシェルを1発ずつ込め、込めている途中でも撃てます。クリエイティブでは弾を使いません
-- 単発の銃（ボルトアクションライフル・ショットガン）の狙い: PCは左クリックを押したままカーソルの方向を決めて離すと発射、スマホは攻撃ボタンを押したまま指をずらして方向を決めて離すと発射、コントローラーは RT を押したまま右スティックで方向を決めて離すと発射。ずらさずに離すと向いている方向へ撃ちます
+- 装備作業場で作れるもの: 短剣、剣、槍、オブジェクトスキャナー、起爆装置、チェーンソー、黒色火薬・弾。携帯食は Hub の作業台で作ります
+- 武器は範囲と単体に分かれます。近接: 剣・短剣=前の範囲をまとめて斬る、槍=向いた方向へ一直線に突き、最初の1体だけ（届く3.5m）。銃: ショットガン=8粒が広がる、ほかは1発ずつ
+- **銃（16種）**: アサルトライフル（M38・AK-214）、バトルライフル（SCR-17・Ak 6D）、サブマシンガン（MP-46）、マークスマンライフル（Mk 22 EBR・SVD-T）、スナイパーライフル（SV-96・M2018 ESR・RSR-1）、ショットガン（M37A1・M1018・SS-12）、拳銃（P16・M1911A3）、リボルバー（MR-44）。銃とアタッチメントは**銃作業台だけ**で作れ、フェーズを進めると作れる物が増えます
+- 射撃モードは銃ごとに決まっています（フルオート・単発・3点バースト）。ボルトアクションは撃つたびにボルトを操作し、ポンプ式は撃つたびにポンプを引きます
+- **弾は8種類**（アサルトライフル弾・バトルライフル弾・SMG弾・DMR弾・狙撃弾・散弾・拳銃弾・リボルバー弾）で、銃の種類ごとに使う弾が決まっています。黒色火薬＋鉄のロッドから組立機・装備作業場で作ります。クリエイティブでは弾を使いません
+- **装填**は種類ごとに動きが違います: マガジン交換、AK式（前を引っ掛けて回してはめる）、ボルト＋マガジン、1発ずつ（ポンプ式・セミオートのショットガン、リボルバー）、中折れ（2発）。1発ずつ込める銃は、込めている途中でも撃てば止まります
+- **アタッチメント（銃作業台）**: サイト・マズル・アンダーバレルの3部位に、部位ごとの枠数（今は仮に各1）まで付けられます。サイトはアイアンサイト・ドットサイト・ホロサイト・スコープ（1.5〜8倍）で、覗くと倍率とレティクルが変わります。マズルは反動・ばらつきと「気づかれる距離」（何も付けないと60マス、コンポジットサプレッサーは15マス）を変え、グリップは反動を減らします（スタビーグリップは構える速さも上がります）。撃った音が届いた家畜は逃げます
+- 単発の銃の狙い: PCは左クリックを押したままカーソルの方向を決めて離すと発射、スマホは攻撃ボタンを押したまま指をずらして方向を決めて離すと発射、コントローラーは RT を押したまま右スティックで方向を決めて離すと発射。ずらさずに離すと向いている方向へ撃ちます
   - **ソナー**: いつでも使える常備機能です。探す資源を選ぶと近い鉱床を順に見つけます
   - **オブジェクトスキャナー**: 止まっている設備・未使用の鉱床・木・車両・標的のうち、一番近いものの方向と距離を出し続けます
   - **起爆装置**: 短く押すと爆薬を置き（最大3個）、長押しで起爆します。範囲の木を倒しますが、設備は壊しません
@@ -441,7 +444,7 @@ BGM はすべて **PeriTune**（https://peritune.com/ ）の曲です（CC BY 4.
 ### キャラクター・画像
 
 - 主人公のデザイン、持ち物画面の全身画像とタイトル画面の背景イラスト（`images/`）、サイトアイコン（`icons/`）の元のイラストは、このゲームの作者が用意したオリジナルです
-- 主人公の3Dモデル・アイテムや設備の3Dモデルはこのゲームのために作ったものです（主人公は Blender で制作、ほかは Babylon.js のコードで生成）。家畜だけは下の「3Dモデル（家畜）」の素材です
+- 主人公の3Dモデル・アイテムや設備の3Dモデルはこのゲームのために作ったものです（主人公は Blender で制作、ほかは Babylon.js のコードで生成）。家畜と銃は下の「3Dモデル（家畜）」「3Dモデル（銃）」の素材です
 
 ### 3Dモデル（家畜）
 
@@ -456,6 +459,43 @@ BGM はすべて **PeriTune**（https://peritune.com/ ）の曲です（CC BY 4.
 
 - Chicken by jeremy [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/1YE8U35HXsI ）。動きは付いていないので、歩く・つつく動きはゲーム側で付けています
 - 牛は元の動き（待機・歩き・走り）を使い、羊・豚は待機の動きに、脚と首の骨をゲーム側で動かして歩き・草を食べる動きを付けています
+
+### 3Dモデル（銃）
+
+銃のモデルは Poly Pizza（https://poly.pizza/ ）で公開されているものを使っています（`assets/guns/gunGlbData.js` に GLB をデータURLにして同梱。面を減らし、大きさ・向き・材質をゲームに合わせ、同じ形を色違いで使い回している物もあります）。マガジンなどの動きはゲーム側で付けています。
+
+| ゲームの銃 | モデル | 作者 | ライセンス |
+| --- | --- | --- | --- |
+| M38 | [Assault Rifle](https://poly.pizza/m/Bgvuu4CUMV) | Quaternius | CC0 1.0（パブリックドメイン） |
+| AK-214・Ak 6D | [AKM](https://poly.pizza/m/ZBBoDqAn0A) | J-Toastie | CC-BY 3.0 |
+| SCR-17 | [Scar-H](https://poly.pizza/m/9A4jh0k82NZ) | Kristian M | CC-BY 3.0 |
+| MP-46 | [MPX](https://poly.pizza/m/p7sAqeuUWR) | austincford | CC-BY 3.0 |
+| Mk 22 EBR・SVD-T | [MK14](https://poly.pizza/m/lNGPW2NGPZ) | austincford | CC-BY 3.0 |
+| SV-96 | [Kar98k](https://poly.pizza/m/ntijptIGIw) | AdamKokrito | CC-BY 3.0 |
+| M2018 ESR | [Sniper Rifle](https://poly.pizza/m/ASOMZIErq3) | Quaternius | CC0 1.0（パブリックドメイン） |
+| RSR-1 | [Precision Rifle Chassis](https://poly.pizza/m/XAhFlZjqoy) | austincford | CC-BY 3.0 |
+| M37A1 | [Mossberg 590A1](https://poly.pizza/m/eAh1oHY32T) | J-Toastie | CC-BY 3.0 |
+| M1018 | [Spas12 shotgun](https://poly.pizza/m/nG2RqClIj2) | AdamKokrito | CC-BY 3.0 |
+| SS-12 | [Double Barrel Shotgun](https://poly.pizza/m/Emvvx56omx) | J-Toastie | CC-BY 3.0 |
+| P16 | [9mm Pistol](https://poly.pizza/m/BoZWhFdsj4) | Quaternius | CC-BY 3.0 |
+| M1911A3 | [Rigged Desert Eagle](https://poly.pizza/m/e9k4dwOzCX) | PuKkBuMXDD | CC-BY 3.0 |
+| MR-44 | [Revolver](https://poly.pizza/m/9C26wSpMS0) | Quaternius | CC0 1.0（パブリックドメイン） |
+
+CC-BY 3.0（https://creativecommons.org/licenses/by/3.0/ ）のモデルの表記:
+
+- AKM by J-Toastie [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/ZBBoDqAn0A ）
+- Scar-H by Kristian M [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/9A4jh0k82NZ ）
+- MPX by austincford [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/p7sAqeuUWR ）
+- MK14 by austincford [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/lNGPW2NGPZ ）
+- Kar98k by AdamKokrito [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/ntijptIGIw ）
+- Precision Rifle Chassis by austincford [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/XAhFlZjqoy ）
+- Mossberg 590A1 by J-Toastie [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/eAh1oHY32T ）
+- Spas12 shotgun by AdamKokrito [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/nG2RqClIj2 ）
+- Double Barrel Shotgun by J-Toastie [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/Emvvx56omx ）
+- 9mm Pistol by Quaternius [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/BoZWhFdsj4 ）
+- Rigged Desert Eagle by PuKkBuMXDD [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/e9k4dwOzCX ）
+
+- サイトを覗いたときの絵（`sights/`）はこのゲームの作者が用意したオリジナルです
 
 ### 制作に使ったツール
 
@@ -531,6 +571,17 @@ BGM はすべて **PeriTune**（https://peritune.com/ ）の曲です（CC BY 4.
 - 古いセーブで Hub の搬入口につながっていたベルトは、Hub の手前で止まるだけで壊れない（品物はベルトの上に残る）
 - フェーズ6-3「生産レートへの挑戦」（Hub の搬入口へ毎分◯個を送り続ける）を「シンクでポイントを貯める」に変えた。ステップを選んでからシンクへ入れた品物のポイントが 20,000 点に届くと達成（点数は仮値）
 - 動作テスト用セーブ「1.5.0 Hub の搬入口なし・シンクのポイント課題」を追加
+
+## 2.0.0 で変わったもの
+
+- 銃をすべて新しい16種に置き換えた（クレジットは「3Dモデル（銃）」）。銃とアタッチメントは銃作業台だけで作り、フェーズで解放される
+- 弾を8種類にし、銃の種類ごとに使う弾を分けた
+- 銃作業台のアタッチメントを「コスト」ではなく「部位ごとの枠数」で制限するようにした（サイト・マズル・アンダーバレル、枠数は仮に各1）。サイト23種・マズル6種・グリップ13種などを追加
+- サイトは倍率（1〜8倍）とレティクルの種類で分け、覗くとサイトの絵（アイアンサイト・ドット・ホロ・スコープ）が出る
+- 射撃モード（フルオート・単発・3点バースト）、反動（縦・横と回復）、腰撃ち・構えたときのばらつき、気づかれる距離を銃・アタッチメントごとに持つ
+- 一人称の手前の銃を本物のモデルにし、装填（マガジン交換・AK式・ボルト・1発ずつ・中折れ・シリンダー）と撃つたびの操作（ボルト・ポンプ・スライド）の動きを付けた
+- 古いセーブの銃・弾・アタッチメントは近い新しい物に置き換わり、付けていたアタッチメントは持ち物（いっぱいなら Hub の保管）に戻る
+- 動作テスト用セーブ「2.0.0 銃とサイトの置き換え」を追加
 
 ## 今後の予定
 

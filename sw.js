@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '4dbaa884a3f1';
+const VERSION = 'a9199369a2b5';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -21,6 +21,7 @@ const PRECACHE = [
   "data/systems/config.json",
   "data/test-saves/car-drive-test.json",
   "data/test-saves/fps-aim-test.json",
+  "data/test-saves/guns-sights-test.json",
   "data/test-saves/hub-no-belt-test.json",
   "data/test-saves/hub-rocket-test.json",
   "data/test-saves/index.json",
@@ -219,6 +220,7 @@ const PRECACHE = [
   "src/render/farmModels.js",
   "src/render/farmRenderer.js",
   "src/render/fluidModels.js",
+  "src/render/gunGlb.js",
   "src/render/hero/face.js",
   "src/render/hero/geo.js",
   "src/render/hero/hair.js",
@@ -249,6 +251,7 @@ const PRECACHE = [
   "src/render/transportModels.js",
   "src/render/vehicleDockArrows.js",
   "src/render/vehicleModels.js",
+  "src/render/weaponModels.js",
   "src/render/worldRenderer.js",
   "src/systems/animals.js",
   "src/systems/areas.js",
@@ -266,9 +269,11 @@ const PRECACHE = [
   "src/systems/firstPersonAim.js",
   "src/systems/fishing.js",
   "src/systems/fluids.js",
+  "src/systems/fpGunAnim.js",
   "src/systems/fuelMigration.js",
   "src/systems/gameSettings.js",
   "src/systems/gear.js",
+  "src/systems/gunMigration.js",
   "src/systems/gunsmith.js",
   "src/systems/handcraft.js",
   "src/systems/hotbar.js",

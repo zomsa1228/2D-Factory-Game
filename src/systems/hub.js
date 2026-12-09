@@ -145,6 +145,16 @@ export class HubSystem {
     return main[index - 1].steps.every((step) => this.isDone(step.id));
   }
 
+  /**
+   * フェーズ番号（1〜6）まで進んだか（そのフェーズが選べるようになった）。銃作業台の銃・アタッチメントの解放に使う（2026-12-10）
+   */
+  phaseReached(number) {
+    if (!number || number < 1) return true;
+    const main = this.phases.filter((entry) => !entry.independent);
+    const phase = main[number - 1];
+    return phase ? this.phaseOpen(phase) : this.tutorialDone;
+  }
+
   /** 今選べるフェーズ（終えたフェーズは除く） */
   get openPhases() {
     return this.phases.filter((phase) => this.phaseOpen(phase) && phase.steps.some((step) => !this.isDone(step.id)));

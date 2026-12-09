@@ -37,10 +37,14 @@ export function replaceSideLoads(game) {
 export function migrateSaveVersion(saved, game) {
   if (saved.gameVersion) return;
   replaceSideLoads(game);
-  const guns = ['pistol', 'rifle'].reduce((sum, item) => sum + game.inventory.count(item), 0);
-  if (guns > 0) {
-    const added = game.inventory.add('bullet', guns * 50);
-    if (added < guns * 50) game.factory.cloud.add('bullet', guns * 50 - added);
-    game.hud?.toast(`銃の弾を作る仕組みになりました。持っている銃の分の銃弾 ${guns * 50} 個を渡しました`, 'info');
+  // 旧い銃のIDは読み込み時に新しい銃へ付け替え済み（gunMigration.js）。その銃の弾を渡す
+  let given = 0;
+  for (const [gun, ammo] of [['gun_sv96', 'ammo_sniper'], ['gun_m38', 'ammo_ar']]) {
+    const count = game.inventory.count(gun) * 50;
+    if (count <= 0) continue;
+    const added = game.inventory.add(ammo, count);
+    if (added < count) game.factory.cloud.add(ammo, count - added);
+    given += count;
   }
+  if (given > 0) game.hud?.toast(`銃の弾を作る仕組みになりました。持っている銃の分の弾 ${given} 個を渡しました`, 'info');
 }

@@ -725,10 +725,318 @@
       "handcraftHammers": 12
     },
     {
-      "id": "craft_pistol",
-      "name": "ボルトアクションライフル",
-      "building": "equipment_workshop",
-      "seconds": 4.0,
+      "id": "craft_gun_m38",
+      "name": "M38",
+      "building": "gun_workbench",
+      "seconds": 5.5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 6
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m38",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 21,
+      "phase": 3
+    },
+    {
+      "id": "craft_gun_ak214",
+      "name": "AK-214",
+      "building": "gun_workbench",
+      "seconds": 6.0,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 6
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_ak214",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 24,
+      "phase": 4
+    },
+    {
+      "id": "craft_gun_scr17",
+      "name": "SCR-17",
+      "building": "gun_workbench",
+      "seconds": 6.0,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 6
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 4
+        },
+        {
+          "item": "plastic",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_scr17",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 24,
+      "phase": 4
+    },
+    {
+      "id": "craft_gun_ak6d",
+      "name": "Ak 6D",
+      "building": "gun_workbench",
+      "seconds": 6.0,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 7
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_ak6d",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 24,
+      "phase": 4
+    },
+    {
+      "id": "craft_gun_mp46",
+      "name": "MP-46",
+      "building": "gun_workbench",
+      "seconds": 5.5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 4
+        },
+        {
+          "item": "iron_rod",
+          "amount": 3
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_mp46",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 21,
+      "phase": 3
+    },
+    {
+      "id": "craft_gun_mk22",
+      "name": "Mk 22 EBR",
+      "building": "gun_workbench",
+      "seconds": 6.0,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 5
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 5
+        },
+        {
+          "item": "heat_sink",
+          "amount": 1
+        },
+        {
+          "item": "plastic",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_mk22",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 24,
+      "phase": 4
+    },
+    {
+      "id": "craft_gun_svdt",
+      "name": "SVD-T",
+      "building": "gun_workbench",
+      "seconds": 6.5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 6
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 4
+        },
+        {
+          "item": "wood",
+          "amount": 2
+        },
+        {
+          "item": "processor",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_svdt",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 27,
+      "phase": 5
+    },
+    {
+      "id": "craft_gun_sv96",
+      "name": "SV-96",
+      "building": "gun_workbench",
+      "seconds": 6.5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 7
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 3
+        },
+        {
+          "item": "wood",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_sv96",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 27,
+      "phase": 5
+    },
+    {
+      "id": "craft_gun_m2018",
+      "name": "M2018 ESR",
+      "building": "gun_workbench",
+      "seconds": 7.0,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 8
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 6
+        },
+        {
+          "item": "processor",
+          "amount": 1
+        },
+        {
+          "item": "heat_sink",
+          "amount": 2
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m2018",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 30,
+      "phase": 6
+    },
+    {
+      "id": "craft_gun_rsr1",
+      "name": "RSR-1",
+      "building": "gun_workbench",
+      "seconds": 7.0,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 8
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 8
+        },
+        {
+          "item": "processor",
+          "amount": 2
+        },
+        {
+          "item": "memory",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_rsr1",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 30,
+      "phase": 6
+    },
+    {
+      "id": "craft_gun_m37a1",
+      "name": "M37A1",
+      "building": "gun_workbench",
+      "seconds": 5.0,
       "inputs": [
         {
           "item": "iron_plate",
@@ -736,47 +1044,2061 @@
         },
         {
           "item": "iron_rod",
+          "amount": 3
+        },
+        {
+          "item": "wood",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m37a1",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18,
+      "phase": 2
+    },
+    {
+      "id": "craft_gun_m1018",
+      "name": "M1018",
+      "building": "gun_workbench",
+      "seconds": 5.5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 6
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m1018",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 21,
+      "phase": 3
+    },
+    {
+      "id": "craft_gun_ss12",
+      "name": "SS-12",
+      "building": "gun_workbench",
+      "seconds": 5.0,
+      "inputs": [
+        {
+          "item": "wood",
+          "amount": 2
+        },
+        {
+          "item": "iron_plate",
+          "amount": 4
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_ss12",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18,
+      "phase": 2
+    },
+    {
+      "id": "craft_gun_p16",
+      "name": "P16",
+      "building": "gun_workbench",
+      "seconds": 4.5,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 4
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_p16",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 15,
+      "phase": 1
+    },
+    {
+      "id": "craft_gun_m1911a3",
+      "name": "M1911A3",
+      "building": "gun_workbench",
+      "seconds": 5.0,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 5
+        },
+        {
+          "item": "iron_rod",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m1911a3",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18,
+      "phase": 2
+    },
+    {
+      "id": "craft_gun_mr44",
+      "name": "MR-44",
+      "building": "gun_workbench",
+      "seconds": 4.5,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 5
+        },
+        {
+          "item": "iron_rod",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_mr44",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 15,
+      "phase": 1
+    },
+    {
+      "id": "ammo_ar",
+      "name": "アサルトライフル弾",
+      "building": "assembler",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 1
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_ar",
+          "amount": 10
+        }
+      ]
+    },
+    {
+      "id": "craft_ammo_ar",
+      "name": "アサルトライフル弾",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 1
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_ar",
+          "amount": 10
+        }
+      ],
+      "handcraftHammers": 4
+    },
+    {
+      "id": "ammo_br",
+      "name": "バトルライフル弾",
+      "building": "assembler",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_br",
+          "amount": 10
+        }
+      ]
+    },
+    {
+      "id": "craft_ammo_br",
+      "name": "バトルライフル弾",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_br",
+          "amount": 10
+        }
+      ],
+      "handcraftHammers": 4
+    },
+    {
+      "id": "ammo_smg",
+      "name": "SMG弾",
+      "building": "assembler",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 1
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_smg",
+          "amount": 12
+        }
+      ]
+    },
+    {
+      "id": "craft_ammo_smg",
+      "name": "SMG弾",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 1
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_smg",
+          "amount": 12
+        }
+      ],
+      "handcraftHammers": 4
+    },
+    {
+      "id": "ammo_dmr",
+      "name": "DMR弾",
+      "building": "assembler",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_dmr",
+          "amount": 8
+        }
+      ]
+    },
+    {
+      "id": "craft_ammo_dmr",
+      "name": "DMR弾",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_dmr",
+          "amount": 8
+        }
+      ],
+      "handcraftHammers": 4
+    },
+    {
+      "id": "ammo_sniper",
+      "name": "スナイパー弾",
+      "building": "assembler",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_sniper",
+          "amount": 5
+        }
+      ]
+    },
+    {
+      "id": "craft_ammo_sniper",
+      "name": "スナイパー弾",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_sniper",
+          "amount": 5
+        }
+      ],
+      "handcraftHammers": 4
+    },
+    {
+      "id": "ammo_shotgun",
+      "name": "ショットガン弾",
+      "building": "assembler",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_shotgun",
+          "amount": 4
+        }
+      ]
+    },
+    {
+      "id": "craft_ammo_shotgun",
+      "name": "ショットガン弾",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_shotgun",
+          "amount": 4
+        }
+      ],
+      "handcraftHammers": 4
+    },
+    {
+      "id": "ammo_pistol",
+      "name": "ピストル弾",
+      "building": "assembler",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 1
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_pistol",
+          "amount": 12
+        }
+      ]
+    },
+    {
+      "id": "craft_ammo_pistol",
+      "name": "ピストル弾",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 1
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_pistol",
+          "amount": 12
+        }
+      ],
+      "handcraftHammers": 4
+    },
+    {
+      "id": "ammo_revolver",
+      "name": "リボルバー弾",
+      "building": "assembler",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 1
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_revolver",
+          "amount": 8
+        }
+      ]
+    },
+    {
+      "id": "craft_ammo_revolver",
+      "name": "リボルバー弾",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 1
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_revolver",
+          "amount": 8
+        }
+      ],
+      "handcraftHammers": 4
+    },
+    {
+      "id": "craft_sight_iron_aperture",
+      "name": "アイアンサイト（アパーチャー）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
           "amount": 2
         },
         {
           "item": "screw",
-          "amount": 12
+          "amount": 4
         }
       ],
       "outputs": [
         {
-          "item": "pistol",
+          "item": "sight_iron_aperture",
           "amount": 1
         }
       ],
-      "handcraftHammers": 16
+      "handcraftHammers": 6,
+      "phase": 1
     },
     {
-      "id": "craft_rifle",
-      "name": "アサルトライフル",
-      "building": "equipment_workshop",
-      "seconds": 6.0,
+      "id": "craft_sight_iron_notch",
+      "name": "アイアンサイト（ノッチ）",
+      "building": "gun_workbench",
+      "seconds": 3,
       "inputs": [
         {
           "item": "iron_plate",
-          "amount": 10
+          "amount": 2
         },
         {
           "item": "screw",
-          "amount": 40
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "sight_iron_notch",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6,
+      "phase": 1
+    },
+    {
+      "id": "craft_sight_iron_pistol",
+      "name": "アイアンサイト（ピストル型）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "sight_iron_pistol",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6,
+      "phase": 1
+    },
+    {
+      "id": "craft_sight_reddot_dot",
+      "name": "レッドドット（点）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 2
         },
         {
           "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "quartz",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "sight_reddot_dot",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6,
+      "phase": 1
+    },
+    {
+      "id": "craft_sight_reddot_circle",
+      "name": "レッドドット（点＋円）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "quartz",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "sight_reddot_circle",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6,
+      "phase": 2
+    },
+    {
+      "id": "craft_sight_reddot_cross",
+      "name": "レッドドット（十字）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "quartz",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "sight_reddot_cross",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6,
+      "phase": 2
+    },
+    {
+      "id": "craft_sight_holo_ring",
+      "name": "ホロサイト（円）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "wire",
+          "amount": 6
+        },
+        {
+          "item": "quartz",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "sight_holo_ring",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6,
+      "phase": 2
+    },
+    {
+      "id": "craft_sight_holo_twodot",
+      "name": "ホロサイト（2点）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "wire",
+          "amount": 6
+        },
+        {
+          "item": "quartz",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "sight_holo_twodot",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6,
+      "phase": 2
+    },
+    {
+      "id": "craft_scope_1_5x_cross",
+      "name": "1.5倍スコープ（十字）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 4
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_1_5x_cross",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 9,
+      "phase": 3
+    },
+    {
+      "id": "craft_scope_1_5x_chevron",
+      "name": "1.5倍スコープ（シェブロン）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 4
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_1_5x_chevron",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 9,
+      "phase": 3
+    },
+    {
+      "id": "craft_scope_1_5x_german",
+      "name": "1.5倍スコープ（ドイツ式）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 4
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_1_5x_german",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 9,
+      "phase": 3
+    },
+    {
+      "id": "craft_scope_2x_cross",
+      "name": "2倍スコープ（十字）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 5
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_2x_cross",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 9,
+      "phase": 3
+    },
+    {
+      "id": "craft_scope_2x_chevron",
+      "name": "2倍スコープ（シェブロン）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 5
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_2x_chevron",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 9,
+      "phase": 3
+    },
+    {
+      "id": "craft_scope_2x_german",
+      "name": "2倍スコープ（ドイツ式）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 5
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_2x_german",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 9,
+      "phase": 3
+    },
+    {
+      "id": "craft_scope_2_5x_cross",
+      "name": "2.5倍スコープ（十字）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 6
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_2_5x_cross",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12,
+      "phase": 4
+    },
+    {
+      "id": "craft_scope_2_5x_chevron",
+      "name": "2.5倍スコープ（シェブロン）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 6
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_2_5x_chevron",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12,
+      "phase": 4
+    },
+    {
+      "id": "craft_scope_2_5x_german",
+      "name": "2.5倍スコープ（ドイツ式）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 6
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_2_5x_german",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12,
+      "phase": 4
+    },
+    {
+      "id": "craft_scope_3x_cross",
+      "name": "3倍スコープ（十字）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 7
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_3x_cross",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12,
+      "phase": 4
+    },
+    {
+      "id": "craft_scope_3x_chevron",
+      "name": "3倍スコープ（シェブロン）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 7
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_3x_chevron",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12,
+      "phase": 4
+    },
+    {
+      "id": "craft_scope_3x_german",
+      "name": "3倍スコープ（ドイツ式）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 7
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_3x_german",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12,
+      "phase": 4
+    },
+    {
+      "id": "craft_scope_4x_chevron",
+      "name": "4倍スコープ（シェブロン）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 8
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_4x_chevron",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12,
+      "phase": 4
+    },
+    {
+      "id": "craft_scope_4x_cross",
+      "name": "4倍スコープ（十字）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 8
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_4x_cross",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12,
+      "phase": 4
+    },
+    {
+      "id": "craft_scope_4x_german",
+      "name": "4倍スコープ（ドイツ式）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "quartz",
+          "amount": 8
+        },
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_4x_german",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12,
+      "phase": 4
+    },
+    {
+      "id": "craft_scope_5x_mildot",
+      "name": "5倍スコープ（ミルドット）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "quartz",
+          "amount": 10
+        },
+        {
+          "item": "circuit_board",
+          "amount": 2
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_5x_mildot",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 15,
+      "phase": 5
+    },
+    {
+      "id": "craft_scope_5x_duplex",
+      "name": "5倍スコープ（デュプレックス）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "quartz",
+          "amount": 10
+        },
+        {
+          "item": "circuit_board",
+          "amount": 2
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_5x_duplex",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 15,
+      "phase": 5
+    },
+    {
+      "id": "craft_scope_5x_ladder",
+      "name": "5倍スコープ（BDCラダー）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "quartz",
+          "amount": 10
+        },
+        {
+          "item": "circuit_board",
+          "amount": 2
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_5x_ladder",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 15,
+      "phase": 5
+    },
+    {
+      "id": "craft_scope_6x_mildot",
+      "name": "6倍スコープ（ミルドット）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "quartz",
+          "amount": 12
+        },
+        {
+          "item": "circuit_board",
+          "amount": 2
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_6x_mildot",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 15,
+      "phase": 5
+    },
+    {
+      "id": "craft_scope_6x_duplex",
+      "name": "6倍スコープ（デュプレックス）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "quartz",
+          "amount": 12
+        },
+        {
+          "item": "circuit_board",
+          "amount": 2
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_6x_duplex",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 15,
+      "phase": 5
+    },
+    {
+      "id": "craft_scope_6x_ladder",
+      "name": "6倍スコープ（BDCラダー）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "quartz",
+          "amount": 12
+        },
+        {
+          "item": "circuit_board",
+          "amount": 2
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_6x_ladder",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 15,
+      "phase": 5
+    },
+    {
+      "id": "craft_scope_7x_mildot",
+      "name": "7倍スコープ（ミルドット）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "quartz",
+          "amount": 14
+        },
+        {
+          "item": "circuit_board",
+          "amount": 2
+        },
+        {
+          "item": "crystal_oscillator",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_7x_mildot",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18,
+      "phase": 6
+    },
+    {
+      "id": "craft_scope_7x_duplex",
+      "name": "7倍スコープ（デュプレックス）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "quartz",
+          "amount": 14
+        },
+        {
+          "item": "circuit_board",
+          "amount": 2
+        },
+        {
+          "item": "crystal_oscillator",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_7x_duplex",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18,
+      "phase": 6
+    },
+    {
+      "id": "craft_scope_7x_ladder",
+      "name": "7倍スコープ（BDCラダー）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "quartz",
+          "amount": 14
+        },
+        {
+          "item": "circuit_board",
+          "amount": 2
+        },
+        {
+          "item": "crystal_oscillator",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_7x_ladder",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18,
+      "phase": 6
+    },
+    {
+      "id": "craft_scope_8x_mildot",
+      "name": "8倍スコープ（ミルドット）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "quartz",
+          "amount": 16
+        },
+        {
+          "item": "circuit_board",
+          "amount": 2
+        },
+        {
+          "item": "crystal_oscillator",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_8x_mildot",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18,
+      "phase": 6
+    },
+    {
+      "id": "craft_scope_8x_duplex",
+      "name": "8倍スコープ（デュプレックス）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "quartz",
+          "amount": 16
+        },
+        {
+          "item": "circuit_board",
+          "amount": 2
+        },
+        {
+          "item": "crystal_oscillator",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_8x_duplex",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18,
+      "phase": 6
+    },
+    {
+      "id": "craft_scope_8x_ladder",
+      "name": "8倍スコープ（BDCラダー）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "quartz",
+          "amount": 16
+        },
+        {
+          "item": "circuit_board",
+          "amount": 2
+        },
+        {
+          "item": "crystal_oscillator",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "scope_8x_ladder",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18,
+      "phase": 6
+    },
+    {
+      "id": "craft_muzzle_flash_hider",
+      "name": "フラッシュハイダー",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "muzzle_flash_hider",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6,
+      "phase": 2
+    },
+    {
+      "id": "craft_muzzle_standard",
+      "name": "標準サプレッサー",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "screw",
           "amount": 10
         }
       ],
       "outputs": [
         {
-          "item": "rifle",
+          "item": "muzzle_standard",
           "amount": 1
         }
       ],
-      "handcraftHammers": 24
+      "handcraftHammers": 8,
+      "phase": 3
+    },
+    {
+      "id": "craft_muzzle_cqb",
+      "name": "近接戦用サプレッサー",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "muzzle_cqb",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 10,
+      "phase": 4
+    },
+    {
+      "id": "craft_muzzle_light",
+      "name": "軽量サプレッサー",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "aluminum_casing",
+          "amount": 3
+        },
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "muzzle_light",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 10,
+      "phase": 4
+    },
+    {
+      "id": "craft_muzzle_long",
+      "name": "ロングサプレッサー",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 4
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 3
+        },
+        {
+          "item": "rubber",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "muzzle_long",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12,
+      "phase": 5
+    },
+    {
+      "id": "craft_muzzle_composite",
+      "name": "複合サプレッサー",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 4
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 4
+        },
+        {
+          "item": "heat_sink",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "muzzle_composite",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14,
+      "phase": 6
+    },
+    {
+      "id": "craft_grip_folding_vertical",
+      "name": "折りたたみバーティカルグリップ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "grip_folding_vertical",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6,
+      "phase": 2
+    },
+    {
+      "id": "craft_grip_alloy_vertical",
+      "name": "合金製バーティカルグリップ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "grip_alloy_vertical",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6,
+      "phase": 2
+    },
+    {
+      "id": "craft_grip_ribbed_vertical",
+      "name": "リブ付きバーティカルグリップ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "rubber",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "grip_ribbed_vertical",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 8,
+      "phase": 3
+    },
+    {
+      "id": "craft_grip_large_vertical",
+      "name": "大型バーティカルグリップ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 1
+        },
+        {
+          "item": "rubber",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "grip_large_vertical",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 10,
+      "phase": 4
+    },
+    {
+      "id": "craft_grip_classic_vertical",
+      "name": "旧型バーティカルグリップ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        },
+        {
+          "item": "rubber",
+          "amount": 3
+        },
+        {
+          "item": "heat_sink",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "grip_classic_vertical",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12,
+      "phase": 5
+    },
+    {
+      "id": "craft_grip_folding_stubby",
+      "name": "折りたたみスタビーグリップ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "grip_folding_stubby",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6,
+      "phase": 2
+    },
+    {
+      "id": "craft_grip_ribbed_stubby",
+      "name": "リブ付きスタビーグリップ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "grip_ribbed_stubby",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6,
+      "phase": 2
+    },
+    {
+      "id": "craft_grip_offset_stubby",
+      "name": "オフセットスタビーグリップ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "rubber",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "grip_offset_stubby",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 8,
+      "phase": 3
+    },
+    {
+      "id": "craft_grip_stepped_stubby",
+      "name": "段付きスタビーグリップ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 1
+        },
+        {
+          "item": "rubber",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "grip_stepped_stubby",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 10,
+      "phase": 4
+    },
+    {
+      "id": "craft_grip_slim_stubby",
+      "name": "薄型スタビーグリップ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        },
+        {
+          "item": "rubber",
+          "amount": 3
+        },
+        {
+          "item": "heat_sink",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "grip_slim_stubby",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12,
+      "phase": 5
+    },
+    {
+      "id": "craft_grip_adjustable_angled",
+      "name": "調整式アングルグリップ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "grip_adjustable_angled",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6,
+      "phase": 2
+    },
+    {
+      "id": "craft_grip_slim_angled",
+      "name": "細型アングルグリップ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "grip_slim_angled",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6,
+      "phase": 2
+    },
+    {
+      "id": "craft_grip_large_angled",
+      "name": "大型アングルグリップ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "rubber",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "grip_large_angled",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 8,
+      "phase": 3
     },
     {
       "id": "craft_object_scanner",
@@ -952,50 +3274,6 @@
       ]
     },
     {
-      "id": "bullet",
-      "name": "銃弾",
-      "building": "assembler",
-      "seconds": 4,
-      "inputs": [
-        {
-          "item": "black_powder",
-          "amount": 1
-        },
-        {
-          "item": "iron_rod",
-          "amount": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "bullet",
-          "amount": 10
-        }
-      ]
-    },
-    {
-      "id": "shell",
-      "name": "散弾シェル",
-      "building": "assembler",
-      "seconds": 4,
-      "inputs": [
-        {
-          "item": "black_powder",
-          "amount": 2
-        },
-        {
-          "item": "iron_rod",
-          "amount": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "shell",
-          "amount": 4
-        }
-      ]
-    },
-    {
       "id": "craft_black_powder",
       "name": "黒色火薬",
       "building": "equipment_workshop",
@@ -1014,52 +3292,6 @@
         {
           "item": "black_powder",
           "amount": 2
-        }
-      ],
-      "handcraftHammers": 4
-    },
-    {
-      "id": "craft_bullet",
-      "name": "銃弾",
-      "building": "equipment_workshop",
-      "seconds": 2,
-      "inputs": [
-        {
-          "item": "black_powder",
-          "amount": 1
-        },
-        {
-          "item": "iron_rod",
-          "amount": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "bullet",
-          "amount": 10
-        }
-      ],
-      "handcraftHammers": 4
-    },
-    {
-      "id": "craft_shell",
-      "name": "散弾シェル",
-      "building": "equipment_workshop",
-      "seconds": 2,
-      "inputs": [
-        {
-          "item": "black_powder",
-          "amount": 2
-        },
-        {
-          "item": "iron_rod",
-          "amount": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "shell",
-          "amount": 4
         }
       ],
       "handcraftHammers": 4
@@ -1086,33 +3318,6 @@
         }
       ],
       "handcraftHammers": 10
-    },
-    {
-      "id": "craft_shotgun",
-      "name": "ショットガン",
-      "building": "equipment_workshop",
-      "seconds": 4,
-      "inputs": [
-        {
-          "item": "iron_plate",
-          "amount": 6
-        },
-        {
-          "item": "iron_rod",
-          "amount": 4
-        },
-        {
-          "item": "screw",
-          "amount": 10
-        }
-      ],
-      "outputs": [
-        {
-          "item": "shotgun",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 16
     },
     {
       "id": "bread",
@@ -1783,198 +3988,6 @@
         }
       ],
       "handcraftHammers": 12
-    },
-    {
-      "id": "craft_att_suppressor",
-      "name": "サプレッサー",
-      "building": "gun_workbench",
-      "seconds": 3,
-      "inputs": [
-        {
-          "item": "steel_pipe",
-          "amount": 2
-        },
-        {
-          "item": "screw",
-          "amount": 10
-        }
-      ],
-      "outputs": [
-        {
-          "item": "att_suppressor",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 10
-    },
-    {
-      "id": "craft_att_muzzle_brake",
-      "name": "マズルブレーキ",
-      "building": "gun_workbench",
-      "seconds": 3,
-      "inputs": [
-        {
-          "item": "iron_plate",
-          "amount": 4
-        },
-        {
-          "item": "screw",
-          "amount": 8
-        }
-      ],
-      "outputs": [
-        {
-          "item": "att_muzzle_brake",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 6
-    },
-    {
-      "id": "craft_att_long_barrel",
-      "name": "長銃身",
-      "building": "gun_workbench",
-      "seconds": 3,
-      "inputs": [
-        {
-          "item": "steel_pipe",
-          "amount": 3
-        },
-        {
-          "item": "iron_rod",
-          "amount": 4
-        }
-      ],
-      "outputs": [
-        {
-          "item": "att_long_barrel",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 10
-    },
-    {
-      "id": "craft_att_short_barrel",
-      "name": "短銃身",
-      "building": "gun_workbench",
-      "seconds": 3,
-      "inputs": [
-        {
-          "item": "iron_rod",
-          "amount": 3
-        },
-        {
-          "item": "screw",
-          "amount": 6
-        }
-      ],
-      "outputs": [
-        {
-          "item": "att_short_barrel",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 4
-    },
-    {
-      "id": "craft_att_red_dot",
-      "name": "ドットサイト",
-      "building": "gun_workbench",
-      "seconds": 3,
-      "inputs": [
-        {
-          "item": "iron_plate",
-          "amount": 2
-        },
-        {
-          "item": "wire",
-          "amount": 4
-        },
-        {
-          "item": "quartz",
-          "amount": 2
-        }
-      ],
-      "outputs": [
-        {
-          "item": "att_red_dot",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 8
-    },
-    {
-      "id": "craft_att_scope",
-      "name": "スコープ",
-      "building": "gun_workbench",
-      "seconds": 3,
-      "inputs": [
-        {
-          "item": "steel_pipe",
-          "amount": 1
-        },
-        {
-          "item": "quartz",
-          "amount": 6
-        },
-        {
-          "item": "wire",
-          "amount": 6
-        }
-      ],
-      "outputs": [
-        {
-          "item": "att_scope",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 12
-    },
-    {
-      "id": "craft_att_ext_mag",
-      "name": "拡張マガジン",
-      "building": "gun_workbench",
-      "seconds": 3,
-      "inputs": [
-        {
-          "item": "iron_plate",
-          "amount": 6
-        },
-        {
-          "item": "screw",
-          "amount": 12
-        }
-      ],
-      "outputs": [
-        {
-          "item": "att_ext_mag",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 8
-    },
-    {
-      "id": "craft_att_quick_mag",
-      "name": "クイックマガジン",
-      "building": "gun_workbench",
-      "seconds": 3,
-      "inputs": [
-        {
-          "item": "iron_plate",
-          "amount": 4
-        },
-        {
-          "item": "rubber",
-          "amount": 2
-        }
-      ],
-      "outputs": [
-        {
-          "item": "att_quick_mag",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 6
     }
   ]
 }

@@ -58,6 +58,7 @@ import { EffectsRenderer } from './render/effects.js';
 import { buildItemModel } from './render/itemModels.js';
 import { FirstPersonAim } from './systems/firstPersonAim.js';
 import { WEAPON_SPECS } from './render/hero/heroWeapons.js';
+import { buildWeaponModel, isHeldWeapon, weaponModelKey } from './render/weaponModels.js';
 import { WorldOverlay } from './ui/worldOverlay.js';
 import { LoadGuard } from './systems/loadGuard.js';
 import { LoadGuardDialog } from './ui/loadGuardDialog.js';
@@ -192,6 +193,8 @@ class Game {
     this.equipCraft = new Handcraft(data, this.inventory, this.events, EQUIPMENT_STATION);
     // 銃作業台（1.0.0）: アタッチメントの手作りと、銃への付け替え
     this.gunCraft = new Handcraft(data, this.inventory, this.events, GUN_STATION);
+    // 銃・アタッチメントはフェーズで解放（銃とサイトの置き換え 2026-12-10）。Hub はこの後で作る
+    this.gunCraft.recipeAllowed = (recipe) => this.creative || Boolean(this.hub?.phaseReached(recipe.phase));
     this.gunsmith = new Gunsmith(data, this.inventory, this.events);
     this.fishing = new Fishing(this);
     this.player = new Player(data.config.player, this.grid, (x, z) => this.factory.groundLevel(x, z));
@@ -818,7 +821,12 @@ class Game {
     this.gear.loadFrom(saved.gear ?? null); // この仕組みより前のセーブは、ピッケル・斧を両方装備した状態にする
     this.loadGuard.loadFrom(saved.loadGuard);
     this.chainsaw.loadFrom(saved.chainsaw);
-    this.ammo = new Map(Object.entries(saved.ammo ?? {}));
+    // 弾倉に入っている弾（銃の置き換えで弾倉が小さくなった銃は、入る数までに減らす）
+    this.ammo = new Map(Object.entries(saved.ammo ?? {})
+      .filter(([item]) => this.data.items.get(item)?.equip?.magazine)
+      .map(([item, count]) => [item, Math.max(0, Math.min(Number(count) || 0, this.data.items.get(item).equip.magazine))]));
+    // 旧い銃（コスト制）に付けていたアタッチメントを持ち物へ戻す（gunMigration.js）
+    for (const id of saved.gunMigrationReturned ?? []) if (this.data.items.has(id) && this.inventory.add(id, 1) < 1) this.factory.cloud.add(id, 1);
     this.setCreative(Boolean(saved.creative), { silent: true });
     this.restoreTrees(saved.world?.cutTrees ?? [], saved.world?.treeWood ?? {});
     this.player.loadFrom(saved.player);
@@ -1937,8 +1945,10 @@ class Game {
       return;
     }
     // 銃: リロード中は撃てない（ショットガンは1発でも込めてあれば、込めるのをやめて撃てる）。弾切れなら引き金のカチッという音だけ
+    if (this.burst) return; // バーストの途中
     if (this.reloadState) {
-      if (equip.type === 'shotgun' && this.ammoLeft(this.reloadState.item, equip) > 0) this.stopReload();
+      // 1発ずつ込める銃（ショットガン・リボルバー）は、1発でも入っていれば込めるのをやめて撃てる
+      if (this.reloadState.perRound && this.ammoLeft(this.reloadState.item, equip) > 0) this.stopReload();
       else return;
     }
     if (equip.type === 'bow' && !this.creative && this.inventory.count(equip.ammo) <= 0) {
@@ -2018,22 +2028,21 @@ class Game {
       this.takeAmmo(equip, 1);
       this.hud.renderHotbar();
     }
-    angle += (((Math.random() * 2 - 1) * (equip.spreadDegrees ?? 0)) * Math.PI) / 180;
+    angle += (((Math.random() * 2 - 1) * (equip.spreadHip ?? equip.spreadDegrees ?? 0)) * Math.PI) / 180;
     const end = { x: origin.x + Math.sin(angle) * equip.range, y: origin.y, z: origin.z + Math.cos(angle) * equip.range };
     const hit = this.renderer.effects.screenHitTest(origin, end, this.combat.targets(), this.data.config.combat.hitTolerancePx);
     this.combat.setCooldown(tick, equip);
     if (hit) this.combat.damage(hit.target, equip.damage, tick);
     this.events.emit('combat:attack', { equip, origin, hit: Boolean(hit) });
     this.playerModel.fire?.();
-    // 単発銃は撃つたびにコッキング（ボルトを引いて戻す。音はキャラの動きから）。弾倉のある銃は1発減らす
-    if (equip.type === 'single') this.playerModel.cock?.();
+    // ボルトアクションは撃つたびにボルトを操作する（音はキャラの動きから）。弾倉のある銃は1発減らす
+    if (equip.boltAction) this.playerModel.cock?.();
     const item = this.hotbar.selectedEntry?.item;
     if (equip.magazine && item) {
       this.ammo.set(item, this.ammoLeft(item, equip) - 1);
-      // 1発込めのボルトアクションライフルは、撃ったあとのコッキングで手持ちの銃弾から次の1発を込める（2026-12-05）
-      if (equip.type === 'single' && equip.magazine === 1 && this.takeAmmo(equip, 1) > 0) this.ammo.set(item, 1);
       this.hud.renderHotbar();
     }
+    this.afterShot(equip, aim);
     const muzzle = this.playerModel.muzzle?.() ?? { x: origin.x + Math.sin(angle) * 0.4, y: origin.y, z: origin.z + Math.cos(angle) * 0.4 };
     const to = hit ? hit.point : { ...end, y: muzzle.y };
     this.renderer.effects.tracer(muzzle, to, Boolean(hit));
@@ -2057,11 +2066,15 @@ class Game {
     }
     const muzzle = fp.muzzle();
     let anyHit = false;
+    // 構えているので精度（ADS）のばらつき。動いていると広がるアタッチメントもある
+    const moving = this.player.horizontalSpeed > 0.3 ? 1 : 0;
+    const aimSpread = (equip.spreadAds ?? (equip.spreadDegrees ?? 0) * 0.5) * (1 + moving * (0.5 + (equip.adsMoveSpread ?? 0)));
     if (equip.type === 'shotgun') {
       // 粒を円錐に散らす。遠いほど弱い（三人称と同じ減り方）
       const pellets = equip.pellets ?? 8;
+      const center = fp.spreadOffset(aimSpread);
       for (let index = 0; index < pellets; index += 1) {
-        const shot = fp.hitScan(fp.spreadDirection((equip.spreadDegrees ?? 12) * 0.5), equip.range, targets);
+        const shot = fp.hitScan(fp.spreadDirection((equip.pelletSpread ?? 10) * 0.5, center), equip.range, targets);
         if (shot.target) {
           anyHit = true;
           const distance = Math.hypot(shot.target.center.x - origin.x, shot.target.center.z - origin.z);
@@ -2072,8 +2085,7 @@ class Game {
       }
       this.combat.setCooldown(tick, equip);
     } else {
-      // 構えているので、ばらつきは半分
-      const shot = fp.hitScan(fp.spreadDirection((equip.spreadDegrees ?? 0) * 0.5), equip.range, targets);
+      const shot = fp.hitScan(fp.spreadDirection(aimSpread), equip.range, targets);
       this.combat.setCooldown(tick, equip);
       if (shot.target) this.combat.damage(shot.target, equip.damage, tick);
       anyHit = Boolean(shot.target);
@@ -2084,15 +2096,53 @@ class Game {
     const item = this.hotbar.selectedEntry?.item;
     if (equip.magazine && item) {
       this.ammo.set(item, this.ammoLeft(item, equip) - 1);
-      if (equip.type === 'single' && equip.magazine === 1 && this.takeAmmo(equip, 1) > 0) this.ammo.set(item, 1);
       this.hud.renderHotbar();
     }
+    if (equip.type !== 'bow') this.afterShot(equip, null);
+  }
+
+  /**
+   * 撃ったあと（銃とサイトの置き換え 2026-12-10）:
+   * - 発砲の音で、気づかれる距離（マズルで変わる。何も付けないと60マス）の中の家畜が逃げる（敵が入ったら敵が寄ってくる距離）
+   * - バースト（SCR-17）は1回引くと3発。残りの弾はレートの間隔で続けて撃つ
+   */
+  afterShot(equip, aim) {
+    const position = this.player.position;
+    this.farm?.animals?.hearShot?.(position, equip.noticeRange ?? 60);
+    if (equip.fireMode !== 'burst') return;
+    if (this.burst?.equip === equip) {
+      this.burst.left -= 1;
+      if (this.burst.left <= 0) {
+        this.burst = null;
+        this.combat.setCooldown(this.loop.tickCount, { cooldownSeconds: equip.burstGapSeconds ?? 0.35 });
+      } else this.burst.next = performance.now() + equip.cooldownSeconds * 1000;
+      return;
+    }
+    this.burst = { equip, aim, left: (equip.burst ?? 3) - 1, next: performance.now() + equip.cooldownSeconds * 1000 };
+  }
+
+  /** バーストの続きの弾（毎フレーム） */
+  updateBurst() {
+    const burst = this.burst;
+    if (!burst) return;
+    const entry = this.hotbar.selectedEntry;
+    const equip = entry ? this.hotbar.equipOf(entry) : null;
+    if (equip !== burst.equip || this.reloadState) { this.burst = null; return; }
+    if (performance.now() < burst.next) return;
+    if (this.ammoLeft(entry.item, equip) <= 0) {
+      this.burst = null;
+      this.combat.setCooldown(this.loop.tickCount, { cooldownSeconds: equip.burstGapSeconds ?? 0.35 });
+      return;
+    }
+    if (this.fpAim?.active) this.fireShotFirstPerson(equip);
+    else this.fireShot(equip, burst.aim ?? this.autoAimPoint(equip));
   }
 
   /** ショットガン: 1発で粒を扇状に撃つ範囲攻撃（2026-12-05 ユーザー「ショットガンは範囲」）。遠いほど威力が落ちる */
   fireShotgun(equip, origin, angle, tick) {
     const pellets = equip.pellets ?? 8;
-    const spread = ((equip.spreadDegrees ?? 12) * Math.PI) / 180;
+    const spread = ((equip.pelletSpread ?? 10) * Math.PI) / 180;
+    angle += (((Math.random() * 2 - 1) * (equip.spreadHip ?? 0) * 0.5) * Math.PI) / 180;
     const targets = this.combat.targets();
     const muzzle = this.playerModel.muzzle?.() ?? { x: origin.x + Math.sin(angle) * 0.4, y: origin.y, z: origin.z + Math.cos(angle) * 0.4 };
     let anyHit = false;
@@ -2111,12 +2161,13 @@ class Game {
     this.combat.setCooldown(tick, equip);
     this.events.emit('combat:attack', { equip, origin, hit: anyHit });
     this.playerModel.fire?.();
-    this.playerModel.cock?.(); // ポンプを引く動き
+    if (equip.pumpAction) this.playerModel.cock?.(); // ポンプを引く動き
     const item = this.hotbar.selectedEntry?.item;
     if (item) {
       this.ammo.set(item, this.ammoLeft(item, equip) - 1);
       this.hud.renderHotbar();
     }
+    this.afterShot(equip, null);
   }
 
   /** 手持ちから弾を取る（クリエイティブでは減らない）。取れた数を返す */
@@ -2172,32 +2223,27 @@ class Game {
       this.hud.toast(`${this.data.itemName(equip.ammo)}がありません。組立機か装備作業場で作れます（黒色火薬＋鉄のロッド）`, 'warn');
       return;
     }
-    if (equip.type === 'shotgun') {
-      // シェルを下から1発ずつ込める（2026-12-05 ユーザー）。途中で撃てる
-      const per = equip.reloadPerShellSeconds ?? 0.5;
-      this.reloadState = { item: entry.item, equip, perShell: per, until: performance.now() + per * 1000 };
-      this.pendingShot = null;
-      this.playerModel.reload?.(per * (equip.magazine - this.ammoLeft(entry.item, equip)));
-      this.hud.renderHotbar();
-      return;
-    }
-    if (equip.clipSize) {
-      // ボルトアクションライフル（2026-12-05 ユーザー）: ボルトを開け、5発のクリップを足りない分だけ上から押し込んで閉じる
+    this.burst = null;
+    this.pendingShot = null;
+    const style = equip.reloadStyle ?? 'mag';
+    if (style === 'tube_pump' || style === 'tube_semi' || style === 'cylinder') {
+      // 1発ずつ込める（銃とサイトの置き換え 2026-12-10）: 構えを解く → 1発ずつ（1発ごとに区切り、途中で撃てる）→ 撃てる状態にする
+      //   ポンプ式はポンプを後ろ→前、セミオートはボルトハンドルを引く、リボルバーはシリンダーを振り出して空薬莢を落としてから込め、最後に戻す
+      const open = equip.openSeconds ?? 0.3;
+      const per = equip.perRoundSeconds ?? 0.5;
       const missing = equip.magazine - this.ammoLeft(entry.item, equip);
       const have = this.creative || !equip.ammo ? missing : Math.min(missing, this.inventory.count(equip.ammo));
-      const count = Math.max(1, Math.ceil(have / equip.clipSize));
-      const clips = { count, open: 0.45, seconds: equip.clipSeconds ?? 0.8 };
-      const seconds = (equip.reloadSeconds ?? 0.85) + clips.seconds * count;
-      this.reloadState = { item: entry.item, equip, until: performance.now() + seconds * 1000 };
-      this.pendingShot = null;
-      this.playerModel.reload?.(seconds, clips);
+      const now = performance.now();
+      this.reloadState = { item: entry.item, equip, style, perRound: per, phase: 'open', startedAt: now, rounds: 0, planned: have, until: now + open * 1000 };
+      this.playerModel.reload?.(open + per * have + (equip.closeSeconds ?? 0.4), { style, perRound: per, open, count: have });
       this.hud.renderHotbar();
       return;
     }
-    const seconds = equip.reloadSeconds ?? 1.8;
-    this.reloadState = { item: entry.item, equip, until: performance.now() + seconds * 1000 };
-    this.pendingShot = null;
-    this.playerModel.reload?.(seconds);
+    // マガジン交換・AK式・ボルト＋マガジン・中折れ: まとめて込める
+    const seconds = equip.reloadSeconds ?? 2;
+    const now = performance.now();
+    this.reloadState = { item: entry.item, equip, style, phase: 'full', startedAt: now, until: now + seconds * 1000 };
+    this.playerModel.reload?.(seconds, { style });
     this.hud.renderHotbar();
   }
 
@@ -2216,15 +2262,33 @@ class Game {
       } else if (performance.now() >= this.reloadState.until) {
         const state = this.reloadState;
         const left = this.ammoLeft(state.item, state.equip);
-        if (state.perShell) {
-          // 1発込めて、まだ入るなら次の1発
-          const got = this.takeAmmo(state.equip, 1);
-          if (got > 0) {
-            this.ammo.set(state.item, left + 1);
-            this.audio?.play('shellLoad');
+        const now = performance.now();
+        if (state.perRound) {
+          if (state.phase === 'open') {
+            // 構えを解いた（リボルバーはシリンダーを振り出して空薬莢を落とした）。ここから1発ずつ
+            state.phase = 'round';
+            state.phaseAt = now;
+            state.until = now + state.perRound * 1000;
+            if (state.style === 'cylinder') this.audio?.play('magOut');
+          } else if (state.phase === 'round') {
+            // 1発込めて、まだ入るなら次の1発。入らなければ撃てる状態にする（ポンプ・ボルトハンドル・シリンダーを戻す）
+            const got = this.takeAmmo(state.equip, 1);
+            if (got > 0) {
+              this.ammo.set(state.item, left + 1);
+              state.rounds += 1;
+              this.audio?.play('shellLoad');
+            }
+            const more = got > 0 && left + 1 < state.equip.magazine && (this.creative || !state.equip.ammo || this.inventory.count(state.equip.ammo) > 0);
+            if (more) state.until = now + state.perRound * 1000;
+            else {
+              state.phase = 'close';
+              state.phaseAt = now;
+              state.until = now + (state.equip.closeSeconds ?? 0.4) * 1000;
+            }
+          } else {
+            this.audio?.play(state.style === 'cylinder' ? 'magIn' : 'boltRelease');
+            this.stopReload();
           }
-          if (got > 0 && left + 1 < state.equip.magazine && (this.creative || !state.equip.ammo || this.inventory.count(state.equip.ammo) > 0)) state.until = performance.now() + state.perShell * 1000;
-          else this.stopReload();
         } else {
           const got = this.takeAmmo(state.equip, state.equip.magazine - left);
           this.ammo.set(state.item, left + got);
@@ -2233,8 +2297,9 @@ class Game {
         this.hud.renderHotbar();
       }
     }
-    if (!this.action && !this.useHeld) this.dryFired = false;
+    if (!this.action && !this.useHeld && !this.burst) this.dryFired = false;
     this.resolvePendingAttacks();
+    this.updateBurst();
     // ライフルの連射音: 撃っている間だけループで鳴らす
     const firingAuto = weapon?.type === 'auto' && (this.action || this.useHeld === weapon) && !this.reloadState
       && this.ammoLeft(entry?.item, weapon) > 0 && (this.playerModel.aimWeight ?? 1) >= 0.8;
@@ -2663,10 +2728,13 @@ class Game {
       const gearOnBack = this.gear.has('pickaxe') ? this.gear.itemIn('pickaxe') : this.gear.itemIn('axe');
       const carried = this.playerModel.setWeapon ? null : !selected && this.gear.has('pickaxe') ? 'pickaxe' : null;
       if (this.playerModel.toolName !== carried) this.playerModel.setTool(carried);
-      const weaponId = this.fpAim?.bodyHidden ? null : selected?.item && WEAPON_SPECS[selected.item] && this.hotbar.isAvailable(selected) ? selected.item
+      const weaponId = this.fpAim?.bodyHidden ? null : selected?.item && isHeldWeapon(this, selected.item) && this.hotbar.isAvailable(selected) ? selected.item
         : gearOnBack && WEAPON_SPECS[gearOnBack] ? gearOnBack : null;
-      if (this.playerModel.setWeapon && this.playerModel.weaponId !== weaponId) {
-        this.playerModel.setWeapon(weaponId, weaponId ? buildItemModel(this.scene, this.data, weaponId) : null);
+      // 銃は GLB の読み込み・アタッチメントの付け替えでも作り直す（2026-12-10）
+      const weaponKey = weaponModelKey(this, weaponId);
+      if (this.playerModel.setWeapon && (this.playerModel.weaponId !== weaponId || this.heroWeaponKey !== weaponKey)) {
+        this.heroWeaponKey = weaponKey;
+        this.playerModel.setWeapon(weaponId, weaponId ? buildWeaponModel(this, weaponId) : null);
       }
     }
     this.playerModel.animate(deltaSeconds, { horizontalSpeed: player.horizontalSpeed, isSliding: player.isSliding, onGround: player.onGround, verticalSpeed: player.velocity.y, facing: player.facingAngle, swimming: Boolean(player.swimming), crawl: Boolean(player.swimming && player.wantsDash), onStep: this.driving || player.swimming ? null : (run) => this.sounds.footstep(run), onLand: (strength) => this.sounds.land(strength) });

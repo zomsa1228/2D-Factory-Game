@@ -39,11 +39,21 @@ export class Handcraft {
     this.blockedReason = null;
     /** クリエイティブモード: 材料不要・即完成 */
     this.creative = false;
+    /** レシピの phase（解放フェーズ）を見て作れるか決める関数。null なら全部（銃作業台の銃・アタッチメント、2026-12-10） */
+    this.recipeAllowed = null;
   }
 
   recipes() {
     return [...this.data.recipes.values()].filter((recipe) => recipe.handcraftHammers > 0
-      && (this.station ? recipe.building === this.station : recipe.building !== EQUIPMENT_STATION && recipe.building !== GUN_STATION));
+      && (this.station ? recipe.building === this.station : recipe.building !== EQUIPMENT_STATION && recipe.building !== GUN_STATION)
+      && (!recipe.phase || !this.recipeAllowed || this.recipeAllowed(recipe)));
+  }
+
+  /** フェーズでまだ解放されていないレシピ（銃作業台の「フェーズNで解放」の表示用） */
+  lockedRecipes() {
+    if (!this.recipeAllowed || !this.station) return [];
+    return [...this.data.recipes.values()].filter((recipe) => recipe.handcraftHammers > 0 && recipe.building === this.station
+      && recipe.phase && !this.recipeAllowed(recipe));
   }
 
   /** 手作り1回の秒数 = ハンマー数 × 1ハンマーの秒数（クリエイティブは0.1秒） */
