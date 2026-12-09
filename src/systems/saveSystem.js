@@ -169,6 +169,7 @@ export class SaveSystem {
       ammo: Object.fromEntries(game.ammo ?? []),
       farm: game.farm?.toJSON() ?? null,
       gameVersion: '0.7.1',
+      sizeVersion: 2, // 1.4.1: 製錬炉などを見た目の大きさ（2×2 など）に広げた後のセーブ。無いセーブは古い大きさで置いてある
       creative: game.creative,
       mods: game.data.mods.active,
       loadGuard: game.loadGuard?.toJSON() ?? null,

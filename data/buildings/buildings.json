@@ -46,9 +46,9 @@
       "kind": "processor",
       "model": "smelter",
       "size": {
-        "width": 1,
-        "depth": 1,
-        "height": 1.0
+        "width": 2,
+        "depth": 2,
+        "height": 2
       },
       "placement": "ground",
       "inputSlots": 1,
@@ -64,7 +64,7 @@
           "kind": "item",
           "io": "in",
           "x": 0,
-          "z": 0,
+          "z": 1,
           "side": "back"
         },
         {
@@ -74,12 +74,7 @@
           "z": 0,
           "side": "front"
         }
-      ],
-      "modelSize": {
-        "width": 2,
-        "depth": 2,
-        "height": 2
-      }
+      ]
     },
     {
       "id": "constructor",
@@ -87,9 +82,9 @@
       "kind": "processor",
       "model": "constructor",
       "size": {
-        "width": 1,
-        "depth": 1,
-        "height": 1.0
+        "width": 2,
+        "depth": 3,
+        "height": 2
       },
       "placement": "ground",
       "inputSlots": 1,
@@ -105,7 +100,7 @@
           "kind": "item",
           "io": "in",
           "x": 0,
-          "z": 0,
+          "z": 2,
           "side": "back"
         },
         {
@@ -115,12 +110,7 @@
           "z": 0,
           "side": "front"
         }
-      ],
-      "modelSize": {
-        "width": 2,
-        "depth": 3,
-        "height": 2
-      }
+      ]
     },
     {
       "id": "assembler",
@@ -655,9 +645,9 @@
       "category": "power",
       "model": "biomass_burner",
       "size": {
-        "width": 1,
-        "depth": 1,
-        "height": 1.0
+        "width": 2,
+        "depth": 2,
+        "height": 2
       },
       "placement": "ground",
       "generatorMW": 30,
@@ -681,7 +671,7 @@
           "kind": "item",
           "io": "in",
           "x": 0,
-          "z": 0,
+          "z": 1,
           "side": "back"
         }
       ],
@@ -695,12 +685,7 @@
           "amount": 15
         }
       ],
-      "description": "木材・バイオマス・固形バイオ燃料を燃やして最大30MW。燃料は後ろのベルトか手で入れる（木材100MJ・バイオマス180MJ・固形バイオ燃料450MJ）。",
-      "modelSize": {
-        "width": 2,
-        "depth": 2,
-        "height": 2
-      }
+      "description": "木材・バイオマス・固形バイオ燃料を燃やして最大30MW。燃料は後ろのベルトか手で入れる（木材100MJ・バイオマス180MJ・固形バイオ燃料450MJ）。"
     },
     {
       "id": "coal_generator",
@@ -709,9 +694,9 @@
       "category": "power",
       "model": "coal_generator",
       "size": {
-        "width": 2,
-        "depth": 3,
-        "height": 2.25
+        "width": 3,
+        "depth": 4,
+        "height": 3
       },
       "placement": "ground",
       "generatorMW": 75,
@@ -736,14 +721,14 @@
           "kind": "item",
           "io": "in",
           "x": 0,
-          "z": 2,
+          "z": 3,
           "side": "back"
         },
         {
           "kind": "fluid",
           "io": "in",
           "x": 1,
-          "z": 2,
+          "z": 3,
           "side": "back"
         }
       ],
@@ -757,12 +742,7 @@
           "amount": 20
         }
       ],
-      "description": "石炭・石油コークスと水を両方使って最大75MW。後ろの辺の左がベルト（燃料）、右が液体口（水）。最大出力で水を毎分45m³使う。水が無いと発電しない。",
-      "modelSize": {
-        "width": 3,
-        "depth": 4,
-        "height": 3
-      }
+      "description": "石炭・石油コークスと水を両方使って最大75MW。後ろの辺の左がベルト（燃料）、右が液体口（水）。最大出力で水を毎分45m³使う。水が無いと発電しない。"
     },
     {
       "id": "battery",
@@ -3064,9 +3044,9 @@
       "category": "special",
       "model": "cloud_uploader",
       "size": {
-        "width": 1,
-        "depth": 1,
-        "height": 1.0
+        "width": 2,
+        "depth": 2,
+        "height": 2
       },
       "placement": "ground",
       "ports": [
@@ -3074,7 +3054,7 @@
           "kind": "item",
           "io": "in",
           "x": 0,
-          "z": 0,
+          "z": 1,
           "side": "back"
         }
       ],
@@ -3092,12 +3072,7 @@
           "amount": 1
         }
       ],
-      "description": "ベルトで受け取ったアイテムをクラウドストレージ（Hubの保管）へ送る。",
-      "modelSize": {
-        "width": 2,
-        "depth": 2,
-        "height": 2
-      }
+      "description": "ベルトで受け取ったアイテムをクラウドストレージ（Hubの保管）へ送る。"
     },
     {
       "id": "cloud_downloader",
@@ -3107,9 +3082,9 @@
       "category": "special",
       "model": "cloud_downloader",
       "size": {
-        "width": 1,
-        "depth": 1,
-        "height": 1.0
+        "width": 2,
+        "depth": 2,
+        "height": 2
       },
       "placement": "ground",
       "ports": [
@@ -3135,12 +3110,7 @@
           "amount": 1
         }
       ],
-      "description": "クラウドストレージから選んだアイテムを取り出してベルトへ送る。",
-      "modelSize": {
-        "width": 2,
-        "depth": 2,
-        "height": 2
-      }
+      "description": "クラウドストレージから選んだアイテムを取り出してベルトへ送る。"
     },
     {
       "id": "target_dummy",
@@ -3173,10 +3143,10 @@
       "name": "液体タンク Mk.1",
       "kind": "fluid_tank",
       "category": "fluid",
-      "model": "fluid_tank",
+      "model": "fluid_tank_mk1",
       "size": {
-        "width": 1,
-        "depth": 1,
+        "width": 2,
+        "depth": 2,
         "height": 1.5
       },
       "placement": "ground",
@@ -3192,8 +3162,8 @@
         {
           "kind": "fluid",
           "io": "both",
-          "x": 0,
-          "z": 0,
+          "x": 1,
+          "z": 1,
           "side": "back"
         }
       ],
@@ -3207,12 +3177,7 @@
           "amount": 5
         }
       ],
-      "description": "液体を400m³まで貯める小さなタンク（1×1）。前後の液体口のどちらからでも出し入れする。",
-      "modelSize": {
-        "width": 2,
-        "depth": 2,
-        "height": 3
-      }
+      "description": "液体を400m³まで貯める小さなタンク（2×2の低いタンク）。前後の液体口のどちらからでも出し入れする。"
     },
     {
       "id": "fluid_tank_mk3",
@@ -4009,5 +3974,5 @@
       "id": "splitter_smart"
     }
   ],
-  "_sizeRule": "設備の大きさ（2026-12-05 改定）: 単純な装置ほど小さい段にする。段は 1×1 → 1×2 → 2×3 → 3×3 → 3×4 → 4×5 → 5×5（→ 5×6 → 6×7 → 7×7）。入口は後ろの短い辺に同じ向きでそろえ、出口は正面の短い辺にそろえる（横の辺には置かない）。出入口が辺の長さより少ないときは真ん中寄せ。例外: 蓄電池 2×2、液体タンク Mk.1 1×1 / Mk.2 2×2 / Mk.3 3×3、倉庫・採掘機・抽出機・駅・乗り物。modelSize はモデルを作ったときの大きさで、描画はここから合わせる。"
+  "_sizeRule": "設備の大きさ（2026-12-05 改定）: 単純な装置ほど小さい段にする。段は 1×1 → 1×2 → 2×3 → 3×3 → 3×4 → 4×5 → 5×5（→ 5×6 → 6×7 → 7×7）。入口は後ろの短い辺に同じ向きでそろえ、出口は正面の短い辺にそろえる（横の辺には置かない）。出入口が辺の長さより少ないときは真ん中寄せ。例外: 蓄電池 2×2、液体タンク Mk.1 1×1 / Mk.2 2×2 / Mk.3 3×3、倉庫・採掘機・抽出機・駅・乗り物。modelSize はモデルを作ったときの大きさで、描画はここから合わせる。 1.4.1（2026-12-09 ユーザー「大きくなった方に合わせるのが正解」）: 製錬炉 2×2・製作機 2×3・バイオマス発電機 2×2・クラウド搬入機/搬出機 2×2・石炭発電機 3×4・液体タンク Mk.1 2×2（高さ1.5）に変更。"
 }

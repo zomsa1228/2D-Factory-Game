@@ -103,6 +103,35 @@ export function buildFluidTankModel(scene) {
   };
 }
 
+/** 液体タンク Mk.1（2×2、高さ1.5、1.4.1）。Mk.2 と同じ広さで背の低いずんぐりしたタンク。帯1本・窓1本・上に点検口 */
+export function buildFluidTankMk1Model(scene) {
+  const root = new TransformNode('tank1_root', scene);
+  const kit = new ModelKit(scene, 'tank1');
+  kit.chamferBox(PALETTE.concreteDark, 1.96, 0.14, 1.96, 0.3, 0, 0, 0);
+  kit.cylinder(PALETTE.panel, 1.0, 1.7, 1.7, 0, 0.14, 0, { tessellation: 12 });
+  kit.cylinder(PALETTE.frameLight, 0.08, 1.76, 1.76, 0, 0.62, 0, { tessellation: 12 });
+  kit.cylinder(PALETTE.frame, 0.24, 1.76, 1.2, 0, 1.14, 0, { tessellation: 12 });
+  kit.cylinder(PALETTE.frameLight, 0.1, 0.4, 0.4, 0, 1.38, 0, { tessellation: 8 });
+  kit.hazardStripe(1.2, 0.08, 0.06, 0, 0.22, -0.86, 'x', 6);
+  // 液体口（前・後）
+  kit.pipe(PIPE_COLOR, 0.3, 0.26, -0.5, PIPE_Y, -0.9, 'z');
+  kit.pipe(PIPE_COLOR, 0.3, 0.26, 0.5, PIPE_Y, 0.9, 'z');
+  kit.build(root);
+  const back = glow(scene, 'tank1_window_bg', '#1b2a30');
+  glowBox(scene, back, 0.22, 0.7, 0.02, 0.45, 0.32, -0.83, root);
+  const fluidMaterial = glow(scene, 'tank1_fluid', '#4a8fd0');
+  const level = glowBox(scene, fluidMaterial, 0.16, 0.7, 0.03, 0.45, 0.32, -0.84, root);
+  return {
+    root,
+    animate(dt, state) {
+      const ratio = Math.max(0.01, Math.min(1, state.fluidRatio ?? 0));
+      level.scaling.y = ratio;
+      level.position.y = 0.32 + (0.7 * ratio) / 2;
+      if (state.fluidColor) fluidMaterial.emissiveColor = Color3.FromHexString(state.fluidColor);
+    },
+  };
+}
+
 /**
  * 液体タンク Mk.3（3×3、高さ4、1.2.1）。Mk.2 の拡大ではなく別の形: 太い胴に帯3本、上は低い円錐の屋根と手すり、
  * 側面にはしご、窓は2本、正面の足元に黄黒の帯を2段。Mk.2 と並べて見分けられるようにした
@@ -346,6 +375,7 @@ export function buildFluidSourceModel(scene, resource, purity, random) {
 export const FLUID_MODEL_FACTORIES = {
   pump: buildPumpModel,
   fluid_tank: buildFluidTankModel,
+  fluid_tank_mk1: buildFluidTankMk1Model,
   fluid_tank_mk3: buildFluidTankMk3Model,
   water_extractor: buildWaterExtractorModel,
   water_pump: buildWaterPumpModel,
