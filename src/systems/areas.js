@@ -6,7 +6,8 @@
  *   （扉は開いていても壁として数える。2階建てなどの高さの違いは見ない）
  * - 町 = 家が2軒以上、互いに TOWN_LINK マス以内に集まっている。町の範囲は家を囲む長方形に TOWN_MARGIN マス足したもの。
  *   範囲（「一定範囲」）の広さは仕様で未定なので仮の値。旅客駅が範囲にあれば「駅のある町」。
- * - 牧場 = 柵・壁・設備などで囲われた範囲に家畜（友好Mob）がいる。家畜が自分で動ける範囲を塗りつぶして、外へ漏れなければ牧場。
+ * - 牧場 = 柵・壁・設備などで囲われた範囲に家畜（友好Mob）がいる。家畜が歩いて行ける範囲を塗りつぶして、
+ *   外へ漏れず、囲いの半分以上が柵・壁・設備なら牧場（木・岩・段差だけの自然のくぼみは牧場にしない、1.2.2）。
  * - 再計算は建物が変わったときだけ（家・町）。牧場は家畜が動くので数秒ごと。
  */
 import { edgeKeyBetween, wallAxis } from './walls.js';
@@ -194,8 +195,25 @@ export class AreaSystem {
     }
   }
 
+  /** マスが柵・設備でふさがっているか（床の高さ y から体の高さまで）。プレイヤーが置いた囲い */
+  pastureCellBuilt(x, z, y) {
+    const factory = this.factory;
+    if (factory.solidInSpan(x, z, y + 0.5, y + 1.0)) return true;
+    // 柵の扉は開いていても囲いとして数える（家の扉と同じ）
+    const id = factory.space.get(x, Math.floor(y), z);
+    const building = id ? factory.buildings.get(id) : null;
+    return !!building && this.game.data.buildings.get(building.typeId)?.kind === 'fence';
+  }
+
+  /**
+   * 牧場を探す（1.2.2 で作り直し）。家畜のいるマスから、家畜が歩いて行ける範囲をマスごとの床の高さで塗りつぶす。
+   * 外へ漏れず、しかも囲いの半分以上が柵・壁・設備（プレイヤーが置いた物）なら牧場。
+   * 木・岩・段差だけで閉じた自然のくぼみや、Hub の屋上は牧場にしない（初期Hubで「牧場に入りました」と出ていた不具合）。
+   * 柵のすき間に木が1本あるような囲いは牧場のまま。
+   */
   rebuildPastures() {
     const animals = this.game.farm?.animals;
+    const factory = this.factory;
     this.pastures = [];
     this.pastureCells.clear();
     if (!animals?.list?.size) return;
@@ -210,30 +228,44 @@ export class AreaSystem {
         known.animals += 1;
         continue;
       }
-      const y = animal.y ?? 0;
+      const startY = factory.floorBelow(animal.x, animal.z, (animal.y ?? 0) + 0.6);
       const seen = new Set([startKey]);
-      const queue = [[sx, sz]];
+      const queue = [[sx, sz, startY]];
       let escaped = false;
+      let built = 0;
+      let natural = 0;
       while (queue.length && !escaped) {
-        const [x, z] = queue.pop();
+        const [x, z, y] = queue.pop();
         for (const [dx, dz] of NEIGHBORS) {
           const nx = x + dx;
           const nz = z + dz;
           const key = cellKey(nx, nz);
-          if (seen.has(key) || open.has(key)) {
-            if (open.has(key)) escaped = true;
+          if (open.has(key)) {
+            escaped = true;
+            break;
+          }
+          if (seen.has(key)) continue;
+          if (animals.cellBlocked(x, z, nx, nz, y, false)) {
+            // ワールドの端は囲いではない（外とつながっている扱い）
+            if (!factory.grid.isInside(nx, nz)) {
+              escaped = true;
+              break;
+            }
+            const ny = factory.floorBelow(nx + 0.5, nz + 0.5, y + 0.6);
+            if (factory.walls.blocksFlow(x, z, nx, nz, y) || this.pastureCellBuilt(nx, nz, ny)) built += 1;
+            else natural += 1;
             continue;
           }
-          if (animals.cellBlocked(x, z, nx, nz, y, false)) continue;
           seen.add(key);
           if (seen.size > PASTURE_MAX_CELLS) {
             escaped = true;
             break;
           }
-          queue.push([nx, nz]);
+          // 床の高さはマスごとに見る（ゆるい坂を登り降りしても続けて塗る）
+          queue.push([nx, nz, factory.floorBelow(nx + 0.5, nz + 0.5, y + 0.6)]);
         }
       }
-      if (escaped) {
+      if (escaped || built < natural || built === 0) {
         for (const key of seen) open.add(key);
         continue;
       }
