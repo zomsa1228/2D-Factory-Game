@@ -303,11 +303,11 @@ export class Hud {
     const eyebrow = el('div', { class: 'hud-task__eyebrow', text: eyebrowText });
     const title = el('div', { class: 'hud-task__title', text: task.title });
     const list = el('ul', { class: 'hud-task__list' });
-    if (task.rate) {
-      list.append(el('li', {}, [
-        itemIcon(data, task.rate.item, 'sm'),
-        el('span', { class: 'hud-task__name', text: `${data.itemName(task.rate.item)} 毎分${task.rate.perMinute}個を${task.rate.minutes}分` }),
-        (this.rateCount = el('span', { class: 'hud-task__count', text: '' })),
+    if (task.sinkPoints) {
+      list.append(el('li', { class: hub.sinkProgress >= task.sinkPoints ? 'is-done' : '' }, [
+        icon('recycle', { size: 16 }),
+        el('span', { class: 'hud-task__name', text: 'シンクのポイント' }),
+        (this.sinkCount = el('span', { class: 'hud-task__count', text: '' })),
       ]));
     }
     for (const requirement of task.requirements) {
@@ -388,15 +388,14 @@ export class Hud {
     this.updateShuttleBanner();
     this.updateLaunchButton();
     if (!this.taskStatus) return;
-    let text = 'Hub の「納品」で倉庫に入れます（後ろの搬入口にベルトをつないでも入ります）。';
+    let text = hub.currentTask?.sinkPoints ? 'シンクに品物を入れるとポイントが貯まります（この作業を選んでいる間の分だけ）。' : 'Hub の「納品」で、持ち物から倉庫に入れます。';
     if (hub.state === HubState.READY) text = hub.shuttle ? 'シャトルの帰還を待っています。戻ったら打ち上げられます。' : '揃いました。Hub で打ち上げボタンを押してください。';
     if (hub.state === HubState.LAUNCHING) text = '打ち上げ中…';
     if (hub.state === HubState.SHUTTLE || hub.state === HubState.AWAITING_SELECTION) text = 'Hub で次の作業を選べます（シャトルが飛んでいる間も選べます）。';
     const task = hub.currentTask;
-    if (task?.rate && this.rateCount) {
-      const sustain = Math.floor((hub.rate?.sustainTicks ?? 0) / hub.tps);
-      const rateText = `毎分${hub.ratePerMinute}・維持${Math.floor(sustain / 60)}:${String(sustain % 60).padStart(2, '0')}`;
-      if (this.rateCount.textContent !== rateText) this.rateCount.textContent = rateText;
+    if (task?.sinkPoints && this.sinkCount) {
+      const pointText = `${formatNumber(hub.sinkProgress)} / ${formatNumber(task.sinkPoints)}`;
+      if (this.sinkCount.textContent !== pointText) this.sinkCount.textContent = pointText;
     }
     if (this.taskStatus.textContent !== text) this.taskStatus.textContent = text;
   }

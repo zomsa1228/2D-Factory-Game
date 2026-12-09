@@ -6,10 +6,10 @@
  * - フェーズ1からは選択式（data/phases/phases.json）。各フェーズに複数のステップがあり、好きな順に選んで進める。
  *   ステップを選んだ時点でそのステップの解放（unlocks・features）が使えるようになる（解放はステップ単位）。
  *   前のフェーズのステップを全部終えると次のフェーズが選べる。農業（independent）はチュートリアル後いつでも選べる。
- * - 納品先はロケットの横の倉庫（this.delivered）。持ち物から入れるか、Hub の後ろの搬入口にベルトでつなぐ（factory.hubDelivery）。
+ * - 納品先はロケットの横の倉庫（this.delivered）。持ち物から手で入れる（Hub へのベルトの自動納品はしない。2026-12-09 ユーザー）。
  *   揃うと「打ち上げ」ボタンが出て、プレイヤーが押すと打ち上げの演出（launchSeconds）→シャトル往復（shuttleRoundTipSeconds）。
  * - シャトルが飛んでいる間に次のステップを選んで倉庫へ入れておける（打ち上げはシャトルが戻ってから）。
- * - レート課題（rate）: Hub の搬入口へベルトで届いた品物の毎分の数が目標以上の状態を、決めた分数だけ続けると達成。
+ * - ポイント課題（sinkPoints）: 課題を選んでいる間にシンクへ投入した品物のポイントが目標に届くと達成（旧レート課題の置きかえ、2026-12-09）。
  * - チケット: 軌道エレベーターの便とシンクで手に入り、ショップ（data/hub/shop.json）で使う。
  */
 import { SpaceElevatorSystem } from './spaceElevator.js';
@@ -90,7 +90,7 @@ export class HubSystem {
     this.tutorialSkipped = false;
     this.tickets = 0;
     this.ticketsEarned = 0;
-    this.rate = null; // { window: [[tick, count]], sustainTicks }
+    this.sinkProgress = 0; // ポイント課題: 選んでからシンクで貯めたポイント
     this.tickCount = 0;
   }
 
@@ -202,14 +202,17 @@ export class HubSystem {
 
   isTaskComplete(task = this.currentTask) {
     if (!task) return false;
-    if (task.rate) return (this.rate?.sustainTicks ?? 0) >= task.rate.minutes * 60 * this.tps;
+    if (task.sinkPoints) return this.sinkProgress >= task.sinkPoints;
     return task.requirements.every((req) => this.remainingFor(req) === 0);
   }
 
-  /** 今の毎分の搬入数（レート課題）。直近60秒の合計 */
-  get ratePerMinute() {
-    if (!this.rate) return 0;
-    return this.rate.window.reduce((sum, [, count]) => sum + count, 0);
+  /** シンクに入った品物のポイント（sink.js から）。ポイント課題を選んで受付中なら貯める */
+  addSinkPoints(points) {
+    const task = this.currentTask;
+    if (!task?.sinkPoints || this.state !== HubState.ACTIVE || points <= 0) return;
+    this.sinkProgress = Math.min(task.sinkPoints, this.sinkProgress + points);
+    if (this.isTaskComplete()) this.events.emit('hub:ready', task);
+    this.events.emit('hub:changed', null);
   }
 
   /**
@@ -225,9 +228,11 @@ export class HubSystem {
       const phase = this.phases.find((entry) => entry.id === task.phaseId);
       if (!phase || !this.phaseOpen(phase)) return false;
     }
-    if (this.selectedId !== task.id) this.returnDelivered();
+    if (this.selectedId !== task.id) {
+      this.returnDelivered();
+      this.sinkProgress = 0;
+    }
     this.selectedId = task.id;
-    this.rate = task.rate ? { window: [], sustainTicks: 0 } : null;
     if (!task.tutorial) {
       if (!this.started.includes(task.id)) this.started.push(task.id);
       this.applyUnlocks(task);
@@ -246,7 +251,7 @@ export class HubSystem {
   /** インベントリから納品できるだけ倉庫へ入れる */
   deliver() {
     const task = this.currentTask;
-    if (!task || task.rate || this.state !== HubState.ACTIVE) return [];
+    if (!task || task.sinkPoints || this.state !== HubState.ACTIVE) return [];
     const moved = [];
     for (const requirement of task.requirements) {
       const taken = this.inventory.remove(requirement.item, this.remainingFor(requirement));
@@ -258,30 +263,6 @@ export class HubSystem {
     if (moved.length && this.isTaskComplete()) this.events.emit('hub:ready', task);
     this.events.emit('hub:changed', null);
     return moved;
-  }
-
-  /** ベルトから Hub の搬入口へ（factory から呼ばれる）。受け取れるか */
-  canAcceptFromBelt(item) {
-    const task = this.currentTask;
-    if (!task || this.state !== HubState.ACTIVE && !(task.rate && this.state === HubState.ACTIVE)) return false;
-    if (task.rate) return item === task.rate.item;
-    const requirement = task.requirements.find((req) => req.item === item);
-    return Boolean(requirement && this.remainingFor(requirement) > 0);
-  }
-
-  acceptFromBelt(item) {
-    const task = this.currentTask;
-    if (!task) return;
-    if (task.rate) {
-      const window = this.rate.window;
-      const last = window[window.length - 1];
-      if (last && last[0] === this.tickCount) last[1] += 1;
-      else window.push([this.tickCount, 1]);
-      return;
-    }
-    this.delivered[item] = (this.delivered[item] ?? 0) + 1;
-    if (this.isTaskComplete()) this.events.emit('hub:ready', task);
-    this.events.emit('hub:changed', null);
   }
 
   /** 打ち上げボタン（倉庫が揃っていて、シャトルが発射台にいるとき） */
@@ -301,21 +282,6 @@ export class HubSystem {
   tick() {
     this.tickCount += 1;
     this.elevator.tick();
-    if (this.rate) {
-      const window = this.rate.window;
-      const from = this.tickCount - 60 * this.tps;
-      while (window.length && window[0][0] <= from) window.shift();
-      const task = this.currentTask;
-      if (task?.rate && this.state === HubState.ACTIVE) {
-        const wasComplete = this.isTaskComplete();
-        if (this.ratePerMinute >= task.rate.perMinute) this.rate.sustainTicks += 1;
-        else this.rate.sustainTicks = 0;
-        if (!wasComplete && this.isTaskComplete()) {
-          this.events.emit('hub:ready', task);
-          this.events.emit('hub:changed', null);
-        }
-      }
-    }
     if (this.launch) {
       const before = this.launchStage?.id;
       this.launch.ticks += 1;
@@ -327,7 +293,7 @@ export class HubSystem {
         this.shuttle = { taskId, ticks: 0 };
         if (this.selectedId === taskId) {
           this.delivered = {};
-          this.rate = null;
+          this.sinkProgress = 0;
           this.selectedId = this.autoNextId(taskId);
         }
         this.events.emit('hub:shuttleLaunched', this.taskById(taskId));
@@ -452,7 +418,7 @@ export class HubSystem {
     if (this.launch?.taskId === task.id) this.launch = null;
     if (this.shuttle?.taskId === task.id) this.shuttle = null;
     this.delivered = {};
-    this.rate = null;
+    this.sinkProgress = 0;
     this.selectedId = this.autoNextId(task.id);
     this.completeTask(task.id);
     return true;
@@ -469,6 +435,7 @@ export class HubSystem {
       version: 2,
       selectedId: this.selectedId,
       delivered: this.delivered,
+      sinkProgress: this.sinkProgress,
       launch: this.launch,
       shuttle: this.shuttle,
       history: this.history,
@@ -495,7 +462,7 @@ export class HubSystem {
       this.delivered = saved.delivered ?? {};
       this.launch = saved.launch ?? null;
       this.shuttle = saved.shuttle ?? null;
-      if (this.currentTask?.rate) this.rate = { window: [], sustainTicks: 0 };
+      this.sinkProgress = this.currentTask?.sinkPoints ? Math.min(this.currentTask.sinkPoints, saved.sinkProgress ?? 0) : 0;
     } else if (saved.history || saved.taskIndex !== undefined) {
       this.migrateOld(saved);
     }

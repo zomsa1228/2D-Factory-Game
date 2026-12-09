@@ -68,6 +68,7 @@ export class SinkSystem {
       tickets += 1;
     }
     if (tickets) this.hub?.addTickets(tickets, 'シンク');
+    this.hub?.addSinkPoints?.(add); // ポイント課題（フェーズ6-3 など）
     this.events?.emit('sink:changed', null);
     return amount;
   }
