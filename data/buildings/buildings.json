@@ -711,7 +711,7 @@
       "size": {
         "width": 2,
         "depth": 3,
-        "height": 1.35
+        "height": 2.25
       },
       "placement": "ground",
       "generatorMW": 75,
@@ -2953,7 +2953,7 @@
       "size": {
         "width": 3,
         "depth": 3,
-        "height": 1.5
+        "height": 3
       },
       "placement": "ground",
       "generatorMW": 150,

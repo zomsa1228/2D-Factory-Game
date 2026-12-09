@@ -1,0 +1,630 @@
+{
+  "format": "factory-prototype-world",
+  "version": 1,
+  "savedAt": "2026-12-09T13:02:38.935Z",
+  "world": {
+    "seed": 12345,
+    "size": "giant",
+    "sizeX": 5120,
+    "sizeZ": 5120,
+    "generator": 3,
+    "cutTrees": [],
+    "treeWood": {}
+  },
+  "tick": 8,
+  "cameraDirection": 0,
+  "cameraYaw": 0,
+  "cameraPitch": 34,
+  "player": {
+    "x": 2559.5,
+    "y": 0,
+    "z": 2554,
+    "facingAngle": 0,
+    "health": 100
+  },
+  "inventory": {
+    "wood": 60,
+    "wire": 10
+  },
+  "inventoryLayout": [
+    [
+      "wood",
+      60
+    ],
+    [
+      "wire",
+      10
+    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "factory": {
+    "unlocked": [
+      "power_pole",
+      "power_wire",
+      "hub",
+      "foundation",
+      "ramp_foundation_1",
+      "ramp_corner_outer",
+      "ramp_corner_inner",
+      "ramp_foundation",
+      "paint_asphalt",
+      "paint_line_white",
+      "paint_line_yellow",
+      "paint_lane",
+      "paint_stop",
+      "paint_arrow",
+      "paint_start",
+      "paint_goal",
+      "paint_parking",
+      "paint_erase",
+      "target_dummy",
+      "foundation_2x2",
+      "wall",
+      "wall_half",
+      "door",
+      "wall_low",
+      "wall_low_half"
+    ],
+    "carriedContainers": [],
+    "buildings": [
+      {
+        "id": "b1",
+        "typeId": "hub",
+        "x": 2557,
+        "y": 0,
+        "z": 2557,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b2",
+        "typeId": "smelter",
+        "x": 2562,
+        "y": 0,
+        "z": 2556,
+        "rotation": 0,
+        "shape": null,
+        "fluidIn": null,
+        "nodeId": null,
+        "recipeId": "iron_ingot",
+        "input": null,
+        "inputs": {},
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b3",
+        "typeId": "constructor",
+        "x": 2564,
+        "y": 0,
+        "z": 2556,
+        "rotation": 0,
+        "shape": null,
+        "fluidIn": null,
+        "nodeId": null,
+        "recipeId": "iron_plate",
+        "input": null,
+        "inputs": {},
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b4",
+        "typeId": "biomass_burner",
+        "x": 2566,
+        "y": 0,
+        "z": 2556,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b5",
+        "typeId": "cloud_uploader",
+        "x": 2568,
+        "y": 0,
+        "z": 2556,
+        "rotation": 0,
+        "shape": null,
+        "cloudItem": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b6",
+        "typeId": "assembler",
+        "x": 2570,
+        "y": 0,
+        "z": 2556,
+        "rotation": 0,
+        "shape": null,
+        "fluidIn": null,
+        "nodeId": null,
+        "recipeId": "reinforced_iron_plate",
+        "input": null,
+        "inputs": {},
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b7",
+        "typeId": "foundry",
+        "x": 2573,
+        "y": 0,
+        "z": 2556,
+        "rotation": 0,
+        "shape": null,
+        "fluidIn": null,
+        "nodeId": null,
+        "recipeId": "steel_ingot",
+        "input": null,
+        "inputs": {},
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b8",
+        "typeId": "filler",
+        "x": 2576,
+        "y": 0,
+        "z": 2556,
+        "rotation": 0,
+        "shape": null,
+        "fluidIn": null,
+        "nodeId": null,
+        "recipeId": "pack_water",
+        "input": null,
+        "inputs": {},
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b9",
+        "typeId": "equipment_workshop",
+        "x": 2579,
+        "y": 0,
+        "z": 2558,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b10",
+        "typeId": "coal_generator",
+        "x": 2582,
+        "y": 0,
+        "z": 2556,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b11",
+        "typeId": "fuel_generator",
+        "x": 2585,
+        "y": 0,
+        "z": 2556,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b12",
+        "typeId": "manufacturer",
+        "x": 2589,
+        "y": 1,
+        "z": 2558,
+        "rotation": 0,
+        "shape": null,
+        "fluidIn": null,
+        "nodeId": null,
+        "recipeId": "computer",
+        "input": null,
+        "inputs": {},
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      }
+    ]
+  },
+  "lines": [],
+  "vehicles": [],
+  "trains": [],
+  "timing": {},
+  "hub": {
+    "version": 2,
+    "selectedId": "phase0_1",
+    "delivered": {},
+    "launch": null,
+    "shuttle": null,
+    "history": [],
+    "started": [],
+    "tutorialSkipped": false,
+    "tickets": 0,
+    "ticketsEarned": 0,
+    "features": [],
+    "elevator": {
+      "order": null,
+      "delivered": {},
+      "shuttleTicks": 0,
+      "shipping": false,
+      "shipped": 0,
+      "totals": {}
+    }
+  },
+  "cloud": {},
+  "handcraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "equipCraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "gunCraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "gunsmith": {
+    "loadouts": {}
+  },
+  "hotbar": {
+    "slots": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "dismissed": [],
+    "selected": 0
+  },
+  "gear": {
+    "pickaxe": "pickaxe",
+    "axe": "axe",
+    "back": null,
+    "parachute": null
+  },
+  "chainsaw": {
+    "fuelMJ": 0
+  },
+  "sink": {
+    "total": 0,
+    "lifetime": 0,
+    "issued": 0
+  },
+  "mapPoints": {
+    "nextId": 1,
+    "points": []
+  },
+  "story": {
+    "seen": [
+      "placed_smelter",
+      "placed_constructor",
+      "placed_burner",
+      "placed_assembler"
+    ],
+    "log": [
+      {
+        "speaker": "logi",
+        "text": "精錬炉です。効率は正直よくありません。設計した部署は「伝統の味」と言っています。"
+      },
+      {
+        "speaker": "logi",
+        "text": "製作機を設置しました。当社では今年だけで2、3回の死亡事故が起こっているので、動作中の機械に入るのはやめておいた方がいいでしょう。"
+      },
+      {
+        "speaker": "logi",
+        "text": "バイオマス発電機。燃料を切らすと工場が止まります。止まっても怒る人はここにはいません。私以外。"
+      },
+      {
+        "speaker": "logi",
+        "text": "組立機です。中に手を入れると部品が一つ増えるかもしれません。あなたの部品が一つ減ります。"
+      }
+    ],
+    "items": [
+      "wood",
+      "wire"
+    ],
+    "unlocks": [
+      "power_pole",
+      "power_wire",
+      "hub",
+      "foundation",
+      "ramp_foundation_1",
+      "ramp_corner_outer",
+      "ramp_corner_inner",
+      "ramp_foundation",
+      "paint_asphalt",
+      "paint_line_white",
+      "paint_line_yellow",
+      "paint_lane",
+      "paint_stop",
+      "paint_arrow",
+      "paint_start",
+      "paint_goal",
+      "paint_parking",
+      "paint_erase",
+      "target_dummy",
+      "foundation_2x2",
+      "wall",
+      "wall_half",
+      "door",
+      "wall_low",
+      "wall_low_half"
+    ],
+    "biomes": [
+      "plains"
+    ],
+    "placed": [
+      "hub",
+      "smelter",
+      "constructor",
+      "biomass_burner",
+      "cloud_uploader",
+      "assembler",
+      "foundry",
+      "filler",
+      "equipment_workshop",
+      "coal_generator",
+      "fuel_generator",
+      "manufacturer"
+    ],
+    "farthest": 6,
+    "introDone": true
+  },
+  "dayClock": {
+    "minutes": 420.32,
+    "day": 0
+  },
+  "ammo": {},
+  "farm": {
+    "crops": [],
+    "piles": [],
+    "animals": [
+      {
+        "type": "cow",
+        "x": 2556.98,
+        "z": 2587.05,
+        "y": 0,
+        "hp": 40,
+        "heading": 3,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2555.93,
+        "z": 2586.58,
+        "y": 0,
+        "hp": 40,
+        "heading": 0.59,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2556.45,
+        "z": 2587.92,
+        "y": 0,
+        "hp": 40,
+        "heading": 3.97,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2534.57,
+        "z": 2530.26,
+        "y": 0,
+        "hp": 40,
+        "heading": 4.8,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2534.94,
+        "z": 2528.83,
+        "y": 0,
+        "hp": 40,
+        "heading": 2.21,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2534.84,
+        "z": 2528.62,
+        "y": 0,
+        "hp": 40,
+        "heading": 3.89,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2534.49,
+        "z": 2530.5,
+        "y": 0,
+        "hp": 40,
+        "heading": 3.45,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2565.54,
+        "z": 2588.82,
+        "y": 0,
+        "hp": 40,
+        "heading": 3.53,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2565.13,
+        "z": 2589.35,
+        "y": 0,
+        "hp": 40,
+        "heading": 5.37,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2565.31,
+        "z": 2588.56,
+        "y": 0,
+        "hp": 40,
+        "heading": 4.08,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "chicken",
+        "x": 2531.17,
+        "z": 2540.8,
+        "y": 0,
+        "hp": 16,
+        "heading": 3.09,
+        "grow": 0,
+        "breed": 0,
+        "egg": 335
+      },
+      {
+        "type": "chicken",
+        "x": 2531.04,
+        "z": 2541.64,
+        "y": 0,
+        "hp": 16,
+        "heading": 5.59,
+        "grow": 0,
+        "breed": 0,
+        "egg": 499
+      },
+      {
+        "type": "chicken",
+        "x": 2529.78,
+        "z": 2542.34,
+        "y": 0,
+        "hp": 16,
+        "heading": 1.9,
+        "grow": 0,
+        "breed": 0,
+        "egg": 535
+      },
+      {
+        "type": "chicken",
+        "x": 2529.69,
+        "z": 2540.51,
+        "y": 0,
+        "hp": 16,
+        "heading": 4.31,
+        "grow": 0,
+        "breed": 0,
+        "egg": 382
+      }
+    ]
+  },
+  "gameVersion": "0.7.1",
+  "creative": true,
+  "mods": [],
+  "loadGuard": {
+    "suppressed": false
+  }
+}

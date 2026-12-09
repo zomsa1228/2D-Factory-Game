@@ -987,6 +987,12 @@ export class WorldRenderer {
     for (const child of model.root.getChildren()) child.parent = body;
     body.parent = model.root;
     body.scaling.set(sx, sy, sz);
+    // まとめ描き（thin instance）へ渡す部品の行列は instancer.apply の時点（縮める前）に root から見た置き方で作ってある。
+    // ここで同じ縮みを掛けないと、動かない部品だけ元の大きさ（modelSize）のまま描かれ、見た目が判定の枠からはみ出す（1.2.1）
+    if (model.batchParts?.length) {
+      const scale = Matrix.Scaling(sx, sy, sz);
+      for (const part of model.batchParts) part.local = part.local.multiply(scale);
+    }
   }
 
   /** 動かない部品・搬入口の印を thin instance のまとめ描きに入れる（1.0.0 段階6） */
