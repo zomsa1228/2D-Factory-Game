@@ -4,11 +4,12 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = 'c33a9039e46e';
+const VERSION = 'a1894871480e';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
   "./",
+  "assets/animals/animalGlbData.js",
   "assets/heroGlbData.js",
   "data/buildings/buildings.json",
   "data/hub/deliveries.json",
@@ -19,9 +20,12 @@ const PRECACHE = [
   "data/story/logi.json",
   "data/systems/config.json",
   "data/test-saves/car-drive-test.json",
+  "data/test-saves/fps-aim-test.json",
   "data/test-saves/hub-rocket-test.json",
   "data/test-saves/index.json",
   "data/test-saves/mining-tap-test.json",
+  "data/test-saves/old-size-migration-test.json",
+  "data/test-saves/pasture-hub-test.json",
   "data/test-saves/remove-highlight-test.json",
   "data/test-saves/save-persist-test.json",
   "data/test-saves/size-fit-test.json",
@@ -207,6 +211,7 @@ const PRECACHE = [
   "src/lib/jsqr.min.js",
   "src/lib/qrcode.min.js",
   "src/main.js",
+  "src/render/animalGlb.js",
   "src/render/cameraRig.js",
   "src/render/deathCrateModel.js",
   "src/render/effects.js",
@@ -257,6 +262,7 @@ const PRECACHE = [
   "src/systems/equipmentTools.js",
   "src/systems/factory.js",
   "src/systems/farmWorld.js",
+  "src/systems/firstPersonAim.js",
   "src/systems/fishing.js",
   "src/systems/fluids.js",
   "src/systems/fuelMigration.js",

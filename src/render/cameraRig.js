@@ -36,7 +36,8 @@ export class CameraRig {
     this.camera.mode = this.perspective ? Camera.PERSPECTIVE_CAMERA : Camera.ORTHOGRAPHIC_CAMERA;
     this.camera.fov = ((cameraConfig.fovDegrees ?? 40) * Math.PI) / 180;
     this.camera.lowerBetaLimit = 0.0001;
-    this.camera.upperBetaLimit = Math.PI / 2;
+    // 一人称（構え）で見上げられるよう、下からも見られる範囲にしておく（三人称は playBeta で π/2 までしか使わない）
+    this.camera.upperBetaLimit = Math.PI - 0.02;
     this.camera.minZ = this.perspective ? 0.3 : 0.5;
     this.camera.maxZ = cameraConfig.maxZ ?? (this.perspective ? 900 : 250);
 
@@ -56,6 +57,15 @@ export class CameraRig {
     // 上げた分は avoidPitch（度）で、プレイヤーの決めた pitchDegrees は変えない（離れれば元の角度に戻る）
     this.heightAt = null;
     this.avoidPitch = 0;
+
+    // 一人称（構え、2026-12-09）。firstPersonAim.js が毎フレーム入れる。
+    // fpBlend 0 = 三人称のまま、1 = 目の位置（fpEye）から fpPitch（上が +、ラジアン）の向きを見る。fpZoom は覗いた倍率
+    this.fpBlend = 0;
+    this.fpEye = null;
+    this.fpPitch = 0;
+    this.fpZoom = 1;
+    this.fpFovDegrees = cameraConfig.fpFovDegrees ?? 72; // 一人称の横の画角
+    this.tpTarget = null; // 三人称の見ている点（一人称の間もこちらで追従を続ける）
   }
 
   /** 実際に使う見下ろし角（度）。地形よけで上げた分を含む */
@@ -306,6 +316,34 @@ export class CameraRig {
     camera.radius = radius;
   }
 
+  /**
+   * 一人称へ寄せる（構え）。三人称の値を計算し終えたあとで、fpBlend の割合だけ目の位置・向き・画角へ動かす。
+   * ArcRotateCamera のまま、見ている点を目の 1 先・半径 1 にすると、カメラは目の位置に来る。
+   */
+  applyFirstPerson(aspect) {
+    const b = this.fpBlend;
+    const camera = this.camera;
+    if (!b || !this.fpEye) {
+      camera.minZ = 0.3;
+      return;
+    }
+    const k = easeInOutCubic(b);
+    const yaw = this.yaw;
+    const pitch = this.fpPitch;
+    const dir = new Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    const fpTarget = this.fpEye.add(dir);
+    camera.target.copyFrom(Vector3.Lerp(camera.target, fpTarget, k));
+    camera.radius += (1 - camera.radius) * k;
+    camera.beta += (Math.PI / 2 + pitch - camera.beta) * k;
+    // 画角: 横の画角 fpFovDegrees を縦に直す（縦長の画面で広がりすぎないよう 95° まで）。覗いた倍率で狭める
+    const half = Math.atan(Math.tan(((this.fpFovDegrees * Math.PI) / 180) / 2) / Math.max(0.3, aspect));
+    const vertical = Math.min((95 * Math.PI) / 180, half * 2);
+    const fpFov = 2 * Math.atan(Math.tan(vertical / 2) / Math.max(1, this.fpZoom ?? 1));
+    camera.fov += (fpFov - camera.fov) * k;
+    camera.minZ = 0.3 + (0.04 - 0.3) * k;
+    camera.targetScreenOffset.set(0, 0);
+  }
+
   /** 毎フレーム呼ぶ（描画側の処理） */
   update(deltaSeconds) {
     const camera = this.camera;
@@ -328,9 +366,13 @@ export class CameraRig {
     // 水平はきびきび、高さ（段差・土台）はゆっくり追って、段を上り下りしても画面が跳ねないようにする
     const followRate = 1 - Math.exp(-deltaSeconds * 9);
     const heightRate = 1 - Math.exp(-deltaSeconds * 5);
+    // 一人称の間は camera.target を目の前の点に書き換えるので、三人称の見ている点は tpTarget で持つ
+    if (!this.fpBlend || !this.tpTarget) this.tpTarget = camera.target.clone();
+    else camera.target.copyFrom(this.tpTarget);
     camera.target.x += (this.followTarget.x - camera.target.x) * followRate;
     camera.target.y += (this.followTarget.y - camera.target.y) * heightRate;
     camera.target.z += (this.followTarget.z - camera.target.z) * followRate;
+    this.tpTarget.copyFrom(camera.target);
 
     // 画面の揺れ（画面上のずらしで行い、追従の位置には影響させない）
     if (this.shakeState) {
@@ -364,6 +406,7 @@ export class CameraRig {
       camera.radius = halfHeight / Math.tan(this.baseFov / 2);
       camera.fov = 2 * Math.atan(Math.tan(this.baseFov / 2) / this.ads);
       this.clampRadiusAboveGround();
+      this.applyFirstPerson(aspect);
     } else {
       camera.orthoTop = halfHeight;
       camera.orthoBottom = -halfHeight;
