@@ -115,7 +115,7 @@ export function buildFluidTankMk1Model(scene) {
   kit.hazardStripe(1.2, 0.08, 0.06, 0, 0.22, -0.86, 'x', 6);
   // 液体口（前・後）
   kit.pipe(PIPE_COLOR, 0.3, 0.26, -0.5, PIPE_Y, -0.9, 'z');
-  kit.pipe(PIPE_COLOR, 0.3, 0.26, 0.5, PIPE_Y, 0.9, 'z');
+  kit.pipe(PIPE_COLOR, 0.3, 0.26, -0.5, PIPE_Y, 0.9, 'z');
   kit.build(root);
   const back = glow(scene, 'tank1_window_bg', '#1b2a30');
   glowBox(scene, back, 0.22, 0.7, 0.02, 0.45, 0.32, -0.83, root);

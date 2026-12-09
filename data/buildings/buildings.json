@@ -3162,7 +3162,7 @@
         {
           "kind": "fluid",
           "io": "both",
-          "x": 1,
+          "x": 0,
           "z": 1,
           "side": "back"
         }

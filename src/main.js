@@ -18,7 +18,7 @@ import { SoundHooks } from './systems/soundHooks.js';
 import { ObjectScanner, Detonator, Chainsaw } from './systems/equipmentTools.js';
 import { PerfMonitor } from './core/perfMonitor.js';
 import { BuildGrid, CellType, footprintCenter, rotatedSize } from './world/buildGrid.js';
-import { buildingCells } from './systems/shapes.js';
+import { buildingCells, localToWorldCell } from './systems/shapes.js';
 import { dockArrowsAround, trackTerminalArrows, roadTerminalArrows } from './render/vehicleDockArrows.js';
 import { generateWorld } from './world/worldGenerator.js';
 import { generateChunkedWorld } from './world/chunkWorld.js';
@@ -637,11 +637,27 @@ class Game {
     const frontEdge = (c) => (front.z < 0 ? c.z - building.z : front.z > 0 ? (building.z + was.depth) - (c.z + now.depth) : front.x < 0 ? c.x - building.x : (building.x + was.width) - (c.x + now.width));
     candidates.sort((a, b) => Math.abs(frontEdge(a)) - Math.abs(frontEdge(b)) || Math.abs(a.x - building.x) + Math.abs(a.z - building.z) - (Math.abs(b.x - building.x) + Math.abs(b.z - building.z)));
     const tryAt = (cell) => this.factory.place(building.typeId, cell.x, cell.z, building.rotation, { ...building, x: cell.x, z: cell.z, y: Math.max(building.y ?? 0, this.factory.baseLevelFor(def, cell.x, cell.z, building.rotation)) }).ok;
-    for (const cell of candidates) if (tryAt(cell)) return true;
-    // どこにも入らないとき: じゃまなのがベルト・パイプだけの位置なら、それを撤去して（素材と中身は返る）置く。
-    // 出入口の位置も変わったので、つなぎ直しは遊ぶ人がする
+    // まず「出入口がつながったままになる位置」: 設備のローカルの (0,0)（正面の左の角）を元と同じマスにそろえる。
+    // 出入口はどれも元と同じ列にあり、正面の出口は元の位置のまま、後ろの入口は奥へ下がる。
+    // 下がった分だけ設備の中に入るベルト・パイプは撤去し、その後ろのベルト・パイプが新しい入口につながる
+    const target = localToWorldCell({ size: old }, building, 0, 0);
+    const probe = localToWorldCell(def, { x: 0, z: 0, rotation: building.rotation }, 0, 0);
+    const anchor = { x: target.x - probe.x, z: target.z - probe.z };
+    if (tryAt(anchor) || this.clearAndPlace(def, building, anchor, refunds, tryAt)) return true;
+    // そこに入らないとき（横に別の設備がある等）は、元のマスを含むほかの位置へ。出入口がずれるので、つなぎ直しは遊ぶ人がする
+    const moved = () => {
+      this.widenedMoved = (this.widenedMoved ?? 0) + 1;
+      return true;
+    };
+    for (const cell of candidates) if (tryAt(cell)) return moved();
+    for (const cell of candidates) if (this.clearAndPlace(def, building, cell, refunds, tryAt)) return moved();
+    return false;
+  }
+
+  /** 置く位置にあるのがベルト・パイプだけなら、それを撤去して置く（返却は refundUnplaced で） */
+  clearAndPlace(def, building, cell, refunds, tryAt) {
     const removed = [];
-    for (const cell of candidates) {
+    {
       const y = Math.max(building.y ?? 0, this.factory.baseLevelFor(def, cell.x, cell.z, building.rotation));
       const ids = new Set();
       let other = false; // 木・岩・湖など、撤去できない物がある
@@ -653,14 +669,13 @@ class Game {
         else if (ground && ground.type !== CellType.NODE) other = true;
       }
       const blockers = [...ids].map((id) => this.factory.buildings.get(id)).filter(Boolean);
-      if (other || !blockers.every((b) => ['belt', 'pipe'].includes(this.data.buildings.get(b.typeId)?.kind))) continue;
+      if (other || !blockers.length || !blockers.every((b) => ['belt', 'pipe'].includes(this.data.buildings.get(b.typeId)?.kind))) return false;
       // 撤去の返却はこの後の持ち物の読み込みで上書きされるので、返すのは refundUnplaced に任せる
       for (const b of blockers) if (this.factory.remove(b.id)) removed.push(b);
       refunds.push(...removed.splice(0).map((b) => ({ typeId: b.typeId, shape: b.shape, path: b.path, quiet: true })));
       this.widenedRemovedBelts = (this.widenedRemovedBelts ?? 0) + blockers.length;
-      if (tryAt(cell)) return true;
+      return tryAt(cell);
     }
-    return false;
   }
 
   refundUnplaced(list) {
@@ -749,8 +764,12 @@ class Game {
     for (const building of widened.values()) {
       if (!this.placeWidened(building, refunds)) refunds.push(building);
     }
+    if (this.widenedMoved) {
+      this.hud.toast(`大きくなった製錬炉など ${this.widenedMoved} 台は、隣に物があって元の向きのまま広げられなかったので、位置をずらしました。出入口のベルト・パイプをつなぎ直してください`, 'warn');
+      this.widenedMoved = 0;
+    }
     if (this.widenedRemovedBelts) {
-      this.hud.toast(`製錬炉などの大きさが変わったので、重なったベルト・パイプ ${this.widenedRemovedBelts} 個を撤去して素材を返しました。出入口の位置も変わっています。つなぎ直してください`, 'warn');
+      this.hud.toast(`製錬炉などが大きくなったので、設備の中に入ったベルト・パイプ ${this.widenedRemovedBelts} 個を撤去して素材を返しました（その先のベルト・パイプは新しい出入口につながります）`, 'warn');
       this.widenedRemovedBelts = 0;
     }
     for (const building of widenedWires) {
