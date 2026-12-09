@@ -711,7 +711,7 @@
       "size": {
         "width": 2,
         "depth": 3,
-        "height": 1.35
+        "height": 2.25
       },
       "placement": "ground",
       "generatorMW": 75,
@@ -2953,7 +2953,7 @@
       "size": {
         "width": 3,
         "depth": 3,
-        "height": 1.5
+        "height": 3
       },
       "placement": "ground",
       "generatorMW": 150,
@@ -3219,7 +3219,7 @@
       "name": "液体タンク Mk.3",
       "kind": "fluid_tank",
       "category": "fluid",
-      "model": "fluid_tank",
+      "model": "fluid_tank_mk3",
       "size": {
         "width": 3,
         "depth": 3,
@@ -3257,12 +3257,7 @@
           "amount": 10
         }
       ],
-      "description": "液体を9600m³まで貯める大きなタンク（3×3）。前後の辺の真ん中の液体口から出し入れする。",
-      "modelSize": {
-        "width": 2,
-        "depth": 2,
-        "height": 3
-      }
+      "description": "液体を9600m³まで貯める大きなタンク（3×3）。前後の辺の真ん中の液体口から出し入れする。"
     },
     {
       "id": "foundation_2x2",
