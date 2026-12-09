@@ -17,7 +17,8 @@ import { AudioSystem } from './core/audio.js';
 import { SoundHooks } from './systems/soundHooks.js';
 import { ObjectScanner, Detonator, Chainsaw } from './systems/equipmentTools.js';
 import { PerfMonitor } from './core/perfMonitor.js';
-import { BuildGrid, footprintCenter, rotatedSize } from './world/buildGrid.js';
+import { BuildGrid, CellType, footprintCenter, rotatedSize } from './world/buildGrid.js';
+import { buildingCells, localToWorldCell } from './systems/shapes.js';
 import { dockArrowsAround, trackTerminalArrows, roadTerminalArrows } from './render/vehicleDockArrows.js';
 import { generateWorld } from './world/worldGenerator.js';
 import { generateChunkedWorld } from './world/chunkWorld.js';
@@ -119,6 +120,18 @@ function sizeNameOf(worldBase, side) {
 const WEAPON_TYPES = new Set(['melee', 'thrust', 'single', 'shotgun', 'auto', 'bow']);
 const FP_TYPES = new Set(['single', 'shotgun', 'auto', 'bow']); // 構え（一人称）で撃てる武器
 const isTouchDrag = (event) => event?.pointerType === 'touch';
+
+
+/** 1.4.1 で見た目の大きさに広げた設備の、それより前の大きさ（古いセーブの置き直し用） */
+const OLD_SIZES_123 = {
+  smelter: { width: 1, depth: 1 },
+  constructor: { width: 1, depth: 1 },
+  biomass_burner: { width: 1, depth: 1 },
+  cloud_uploader: { width: 1, depth: 1 },
+  cloud_downloader: { width: 1, depth: 1 },
+  coal_generator: { width: 2, depth: 3 },
+  fluid_tank_mk1: { width: 1, depth: 1 },
+};
 
 class Game {
   /**
@@ -604,21 +617,93 @@ class Game {
 
   /** セーブデータを適用する（saveSystem から呼ばれる） */
   /** 読み込みで置き直せなかった設備の素材を手持ち（入らなければ Hub のクラウド保管）へ返す */
+  /**
+   * 1.4.1 で広げた設備（古いセーブ）を置き直す。元の占有マスをすべて含む位置を、元の位置から近い順に試す
+   * （回転0で正面＝南。元の正面の辺をなるべく動かさない）
+   */
+  placeWidened(building, refunds) {
+    const def = this.data.buildings.get(building.typeId);
+    const old = Object.hasOwn(OLD_SIZES_123, building.typeId) ? OLD_SIZES_123[building.typeId] : null;
+    if (!def || !old) return false;
+    const now = rotatedSize(def.size, building.rotation);
+    const was = rotatedSize(old, building.rotation);
+    const candidates = [];
+    for (let dx = 0; dx <= now.width - was.width; dx += 1) {
+      for (let dz = 0; dz <= now.depth - was.depth; dz += 1) candidates.push({ x: building.x - dx, z: building.z - dz });
+    }
+    // 正面の辺（回転0=南=z の小さい側）が元の位置に近いものから
+    const front = [{ x: 0, z: -1 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 1, z: 0 }][building.rotation % 4];
+    const frontEdge = (c) => (front.z < 0 ? c.z - building.z : front.z > 0 ? (building.z + was.depth) - (c.z + now.depth) : front.x < 0 ? c.x - building.x : (building.x + was.width) - (c.x + now.width));
+    candidates.sort((a, b) => Math.abs(frontEdge(a)) - Math.abs(frontEdge(b)) || Math.abs(a.x - building.x) + Math.abs(a.z - building.z) - (Math.abs(b.x - building.x) + Math.abs(b.z - building.z)));
+    const tryAt = (cell) => this.factory.place(building.typeId, cell.x, cell.z, building.rotation, { ...building, x: cell.x, z: cell.z, y: Math.max(building.y ?? 0, this.factory.baseLevelFor(def, cell.x, cell.z, building.rotation)) }).ok;
+    // まず「出入口がつながったままになる位置」: 設備のローカルの (0,0)（正面の左の角）を元と同じマスにそろえる。
+    // 出入口はどれも元と同じ列にあり、正面の出口は元の位置のまま、後ろの入口は奥へ下がる。
+    // 下がった分だけ設備の中に入るベルト・パイプは撤去し、その後ろのベルト・パイプが新しい入口につながる
+    const target = localToWorldCell({ size: old }, building, 0, 0);
+    const probe = localToWorldCell(def, { x: 0, z: 0, rotation: building.rotation }, 0, 0);
+    const anchor = { x: target.x - probe.x, z: target.z - probe.z };
+    if (tryAt(anchor) || this.clearAndPlace(def, building, anchor, refunds, tryAt)) return true;
+    // そこに入らないとき（横に別の設備がある等）は、元のマスを含むほかの位置へ。出入口がずれるので、つなぎ直しは遊ぶ人がする
+    const moved = () => {
+      this.widenedMoved = (this.widenedMoved ?? 0) + 1;
+      return true;
+    };
+    for (const cell of candidates) if (tryAt(cell)) return moved();
+    for (const cell of candidates) if (this.clearAndPlace(def, building, cell, refunds, tryAt)) return moved();
+    return false;
+  }
+
+  /** 置く位置にあるのがベルト・パイプだけなら、それを撤去して置く（返却は refundUnplaced で） */
+  clearAndPlace(def, building, cell, refunds, tryAt) {
+    const removed = [];
+    {
+      const y = Math.max(building.y ?? 0, this.factory.baseLevelFor(def, cell.x, cell.z, building.rotation));
+      const ids = new Set();
+      let other = false; // 木・岩・湖など、撤去できない物がある
+      for (const c of buildingCells(def, { x: cell.x, z: cell.z, y, rotation: building.rotation })) {
+        const id = this.factory.space.get(c.x, c.y, c.z);
+        if (id) ids.add(id);
+        const ground = this.grid.get(c.x, c.z);
+        if (ground?.refId && this.factory.buildings.has(ground.refId)) ids.add(ground.refId);
+        else if (ground && ground.type !== CellType.NODE) other = true;
+      }
+      const blockers = [...ids].map((id) => this.factory.buildings.get(id)).filter(Boolean);
+      if (other || !blockers.length || !blockers.every((b) => ['belt', 'pipe'].includes(this.data.buildings.get(b.typeId)?.kind))) return false;
+      // 撤去の返却はこの後の持ち物の読み込みで上書きされるので、返すのは refundUnplaced に任せる
+      for (const b of blockers) if (this.factory.remove(b.id)) removed.push(b);
+      refunds.push(...removed.splice(0).map((b) => ({ typeId: b.typeId, shape: b.shape, path: b.path, quiet: true })));
+      this.widenedRemovedBelts = (this.widenedRemovedBelts ?? 0) + blockers.length;
+      return tryAt(cell);
+    }
+  }
+
   refundUnplaced(list) {
     if (!list.length) return;
     let toCloud = 0;
     for (const building of list) {
       const def = this.data.buildings.get(building.typeId);
-      for (const entry of this.factory.placementCost(def, building)) {
-        const added = this.inventory.add(entry.item, entry.amount);
-        if (added < entry.amount) {
-          this.factory.cloud.add(entry.item, entry.amount - added);
+      const give = (item, amount) => {
+        if (!(amount > 0) || !this.data.items.has(item)) return;
+        const added = this.inventory.add(item, amount);
+        if (added < amount) {
+          this.factory.cloud.add(item, amount - added);
           toCloud += 1;
+        }
+      };
+      for (const entry of this.factory.placementCost(def, building)) give(entry.item, entry.amount);
+      // 中身（材料の置き場・出口・燃料・保管）も返す（1.4.1）。液体は品物ではないので返せない
+      for (const field of ['inputs', 'output', 'fuel', 'storage', 'items']) {
+        const value = building[field];
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+          if (typeof value.item === 'string') give(value.item, value.amount ?? value.count ?? 0);
+          else for (const [item, amount] of Object.entries(value)) if (typeof amount === 'number') give(item, amount);
         }
       }
     }
-    const names = [...new Set(list.map((building) => this.data.buildings.get(building.typeId)?.name))].join('・');
-    this.hud.toast(`設備の大きさが変わり、置き直せなかった設備（${names} ${list.length}台）の素材を${toCloud ? '手持ちと Hub の保管' : '手持ち'}に戻しました`, 'warn');
+    const shown = list.filter((building) => !building.quiet); // 重なって撤去したベルト・パイプは別のお知らせで伝える
+    if (!shown.length) return;
+    const names = [...new Set(shown.map((building) => this.data.buildings.get(building.typeId)?.name))].join('・');
+    this.hud.toast(`設備の大きさが変わり、置き直せなかった設備（${names} ${shown.length}台）の素材と中身を${toCloud ? '手持ちと Hub の保管' : '手持ち'}に戻しました`, 'warn');
   }
 
   applySave(saved, text = null) {
@@ -650,7 +735,17 @@ class Game {
     const legacyFoundations = [];
     const legacyWires = [];
     const refunds = [];
+    // 1.4.1（2026-12-09）: 製錬炉などを見た目の大きさに広げた。それより前のセーブのこれらの設備は、ほかの設備を
+    // 全部置いてから、元のマスを含む位置にずらして置き直す（先に置くと、隣のベルトが重なって消えるため）。
+    // その設備につないだ電線も後で置く
+    const widened = (saved.sizeVersion ?? 1) < 2 ? new Map(saved.factory.buildings.filter((b) => Object.hasOwn(OLD_SIZES_123, b.typeId)).map((b) => [b.id, b])) : new Map();
+    const widenedWires = [];
     for (const building of saved.factory.buildings) {
+      if (widened.has(building.id)) continue;
+      if (widened.size && building.ends?.some((id) => widened.has(id))) {
+        widenedWires.push(building);
+        continue;
+      }
       // 2026-12-02 まで土台は2×2。古いセーブの土台は1×1の4枚に分ける（塗装は区画の模様を保つ）
       if (building.typeId === 'foundation' && building.tile === undefined) {
         legacyFoundations.push(building);
@@ -663,6 +758,21 @@ class Game {
       }
       const placed = this.factory.place(building.typeId, building.x, building.z, building.rotation, building);
       // 2026-12-05 設備の大きさを変えた。新しい大きさで重なって置けなかった設備は素材を返す
+      if (!placed.ok && this.data.buildings.has(building.typeId)) refunds.push(building);
+    }
+    for (const building of widened.values()) {
+      if (!this.placeWidened(building, refunds)) refunds.push(building);
+    }
+    if (this.widenedMoved) {
+      this.hud.toast(`大きくなった製錬炉など ${this.widenedMoved} 台は、隣に物があって元の向きのまま広げられなかったので、位置をずらしました。出入口のベルト・パイプをつなぎ直してください`, 'warn');
+      this.widenedMoved = 0;
+    }
+    if (this.widenedRemovedBelts) {
+      this.hud.toast(`製錬炉などが大きくなったので、設備の中に入ったベルト・パイプ ${this.widenedRemovedBelts} 個を撤去して素材を返しました（その先のベルト・パイプは新しい出入口につながります）`, 'warn');
+      this.widenedRemovedBelts = 0;
+    }
+    for (const building of widenedWires) {
+      const placed = this.factory.place(building.typeId, building.x, building.z, building.rotation, building);
       if (!placed.ok && this.data.buildings.has(building.typeId)) refunds.push(building);
     }
     // 2026-12-03 までのパイプは隣どうし全部つながっていた。口のつながり（曲がり・十字分岐）に直す
