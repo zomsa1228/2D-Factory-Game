@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = 'e68f140a9e4c';
+const VERSION = 'fc1226ccf50c';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -79,6 +79,8 @@ const PRECACHE = [
   "sounds/loop-generator.mp3",
   "sounds/loop-miner.mp3",
   "sounds/loop-production.mp3",
+  "sounds/loop-waves.mp3",
+  "sounds/loop-wind.mp3",
   "sounds/machine-loop.mp3",
   "sounds/machine-start.mp3",
   "sounds/machinegun-magazine-remove1.mp3",
@@ -214,7 +216,9 @@ const PRECACHE = [
   "src/render/vehicleModels.js",
   "src/render/worldRenderer.js",
   "src/systems/animals.js",
+  "src/systems/areas.js",
   "src/systems/benchmark.js",
+  "src/systems/bgm.js",
   "src/systems/buildMode.js",
   "src/systems/combat.js",
   "src/systems/containerSwap.js",
