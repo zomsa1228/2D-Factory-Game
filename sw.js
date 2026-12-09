@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '1300986d0f1a';
+const VERSION = '30afd522c0f3';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -16,6 +16,8 @@ const PRECACHE = [
   "data/items/items.json",
   "data/phases/phases.json",
   "data/recipes/recipes.json",
+  "data/story/logi.json",
+  "data/story/lore.json",
   "data/systems/config.json",
   "data/test-saves/car-drive-test.json",
   "data/test-saves/hub-rocket-test.json",
@@ -195,6 +197,7 @@ const PRECACHE = [
   "src/render/hero/toon.js",
   "src/render/impostors.js",
   "src/render/itemModels.js",
+  "src/render/loreSites.js",
   "src/render/modelInstancing.js",
   "src/render/modelKit.js",
   "src/render/models.js",
@@ -233,6 +236,7 @@ const PRECACHE = [
   "src/systems/hotbar.js",
   "src/systems/hub.js",
   "src/systems/inventory.js",
+  "src/systems/landingScene.js",
   "src/systems/lines.js",
   "src/systems/loadGuard.js",
   "src/systems/manualMining.js",
@@ -248,6 +252,7 @@ const PRECACHE = [
   "src/systems/soundHooks.js",
   "src/systems/spaceElevator.js",
   "src/systems/storage.js",
+  "src/systems/story.js",
   "src/systems/targeting.js",
   "src/systems/timing.js",
   "src/systems/vehicleFx.js",
@@ -261,11 +266,13 @@ const PRECACHE = [
   "src/ui/icons.js",
   "src/ui/itemIcons.js",
   "src/ui/loadGuardDialog.js",
+  "src/ui/logiComms.js",
   "src/ui/mapView.js",
   "src/ui/miningDialog.js",
   "src/ui/padGlyphs.js",
   "src/ui/panels.js",
   "src/ui/qrTransfer.js",
+  "src/ui/recordsView.js",
   "src/ui/stackTransfer.js",
   "src/ui/titleScreen.js",
   "src/ui/touchControls.js",
