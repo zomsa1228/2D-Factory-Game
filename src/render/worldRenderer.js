@@ -1893,7 +1893,16 @@ export class WorldRenderer {
           if (dx * dx + dz * dz > a2) continue;
         }
       }
-      entry.model.animate(deltaSeconds, getBuildingVisualState(buildingId));
+      const state = getBuildingVisualState(buildingId);
+      let dt = deltaSeconds;
+      if (typeof state.running === 'boolean') {
+        // 1.0.0 段階7d: 動き出しはゆっくり回り始め、止まるときは惰性で回ってから止まる（動く部品の速さを時間で寄せる）
+        const want = state.running ? 1 : 0;
+        entry.spin = entry.spin === undefined ? want : entry.spin + (want - entry.spin) * (1 - Math.exp(-deltaSeconds * (want ? 2.2 : 1.6)));
+        state.running = state.running || entry.spin > 0.12;
+        dt = deltaSeconds * (state.running ? Math.max(0.05, entry.spin) : 1);
+      }
+      entry.model.animate(dt, state);
     }
     puffs?.end();
   }

@@ -9,6 +9,26 @@ import { buildContainerModel } from './storageModels.js';
 
 const { TransformNode, MeshBuilder, StandardMaterial, Color3 } = BABYLON;
 
+/**
+ * 1.0.0 段階7d: サスペンションのばね。加減速で前後に、曲がると外へ傾き、少し行き過ぎてから収まる（減衰不足のばね）
+ * @returns {(dt:number, state:object) => {pitch:number, roll:number}}
+ */
+function makeSuspension(pitchGain, maxPitch, rollGain, maxRoll, stiffness = 90, damping = 9) {
+  const s = { pitch: 0, pv: 0, roll: 0, rv: 0 };
+  const clampTo = (v, m) => Math.max(-m, Math.min(m, v));
+  return (dt, state) => {
+    const d = Math.min(0.05, dt);
+    const speed = Math.abs(state.speed ?? 0);
+    const pitchTarget = clampTo((state.accel ?? 0) * -pitchGain, maxPitch);
+    const rollTarget = clampTo((state.steer ?? 0) * Math.min(1, speed / 18) * rollGain, maxRoll);
+    s.pv += ((pitchTarget - s.pitch) * stiffness - s.pv * damping) * d;
+    s.pitch += s.pv * d;
+    s.rv += ((rollTarget - s.roll) * stiffness * 0.8 - s.rv * damping) * d;
+    s.roll += s.rv * d;
+    return s;
+  };
+}
+
 function glow(scene, name, hex) {
   const material = new StandardMaterial(name, scene);
   const color = Color3.FromHexString(hex);
@@ -121,6 +141,7 @@ export function buildTruckModel(scene, options = {}) {
   let spin = 0;
   /** 演出（systems/vehicleFx.js が書き換える）: shake = エンジンの振動の強さ、lights = ヘッドライト 0〜1（null なら常に点灯） */
   const fx = { shake: 0, lights: null };
+  const suspension = makeSuspension(0.006, 0.06, 0.05, 0.05);
   return {
     root,
     exhaust,
@@ -130,14 +151,15 @@ export function buildTruckModel(scene, options = {}) {
       for (const wheel of wheels) wheel.rotation.x = spin;
       for (const pivot of front) pivot.rotation.y = -(state.steer ?? 0) * 0.45;
       // 加減速とぶつかったときの車体の揺れ
-      body.rotation.x = Math.max(-0.05, Math.min(0.05, (state.accel ?? 0) * -0.006));
+      const sus = suspension(dt, state);
+      body.rotation.x = sus.pitch;
       body.position.y = state.bumped ? Math.sin(performance.now() / 30) * 0.03 : 0;
       // エンジンの振動（始動中は強く、アイドリング中は細かく）
       if (fx.shake > 0) {
         const t = performance.now();
         body.position.y += Math.sin(t / 19) * 0.012 * fx.shake;
-        body.rotation.z = Math.sin(t / 27) * 0.008 * fx.shake;
-      } else body.rotation.z = 0;
+        body.rotation.z = sus.roll + Math.sin(t / 27) * 0.008 * fx.shake;
+      } else body.rotation.z = sus.roll;
       if (fx.lights !== null) head.emissiveColor = Color3.Lerp(headOff, headOn, fx.lights);
       if (cargo) {
         cargo.root.setEnabled(Boolean(state.cargo));
@@ -238,6 +260,7 @@ export function buildExplorerModel(scene) {
   const headOff = Color3.FromHexString('#4a4536');
   let spin = 0;
   const fx = { shake: 0, lights: null };
+  const suspension = makeSuspension(0.008, 0.09, 0.06, 0.06, 70, 7);
   return {
     root,
     exhaust,
@@ -247,13 +270,14 @@ export function buildExplorerModel(scene) {
       for (const wheel of wheels) wheel.rotation.x = spin;
       for (const pivot of front) pivot.rotation.y = -(state.steer ?? 0) * 0.5;
       // サスペンションが柔らかいので、加減速で大きめに前後へ傾く
-      body.rotation.x = Math.max(-0.08, Math.min(0.08, (state.accel ?? 0) * -0.008));
+      const sus = suspension(dt, state);
+      body.rotation.x = sus.pitch;
       body.position.y = state.bumped ? Math.sin(performance.now() / 30) * 0.04 : 0;
       if (fx.shake > 0) {
         const t = performance.now();
         body.position.y += Math.sin(t / 17) * 0.014 * fx.shake;
-        body.rotation.z = Math.sin(t / 23) * 0.01 * fx.shake;
-      } else body.rotation.z = (state.steer ?? 0) * Math.min(1, Math.abs(state.speed ?? 0) / 20) * 0.05; // 曲がるとき外へ傾く
+        body.rotation.z = sus.roll + Math.sin(t / 23) * 0.01 * fx.shake;
+      } else body.rotation.z = sus.roll; // 曲がるとき外へ傾く
       if (fx.lights !== null) head.emissiveColor = Color3.Lerp(headOff, headOn, fx.lights);
       tail.emissiveColor = state.braking ? Color3.FromHexString('#ff5040') : Color3.FromHexString('#7a1a14');
     },
