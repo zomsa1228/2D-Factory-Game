@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '30afd522c0f3';
+const VERSION = 'e68f140a9e4c';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -17,7 +17,6 @@ const PRECACHE = [
   "data/phases/phases.json",
   "data/recipes/recipes.json",
   "data/story/logi.json",
-  "data/story/lore.json",
   "data/systems/config.json",
   "data/test-saves/car-drive-test.json",
   "data/test-saves/hub-rocket-test.json",
@@ -197,7 +196,6 @@ const PRECACHE = [
   "src/render/hero/toon.js",
   "src/render/impostors.js",
   "src/render/itemModels.js",
-  "src/render/loreSites.js",
   "src/render/modelInstancing.js",
   "src/render/modelKit.js",
   "src/render/models.js",
@@ -272,7 +270,6 @@ const PRECACHE = [
   "src/ui/padGlyphs.js",
   "src/ui/panels.js",
   "src/ui/qrTransfer.js",
-  "src/ui/recordsView.js",
   "src/ui/stackTransfer.js",
   "src/ui/titleScreen.js",
   "src/ui/touchControls.js",
