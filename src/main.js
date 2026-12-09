@@ -186,7 +186,6 @@ class Game {
     this.sink = new SinkSystem(data, this.hub, this.events);
     this.mapPoints = new MapPoints(this.events);
     this.dayClock = new DayClock(data, this.events); // 昼夜（仕様 13.5）
-    this.factory.hubDelivery = this.hub;
     this.factory.sink = this.sink;
     this.handcraft = new Handcraft(data, this.inventory, this.events);
     /** 装備作業場での手作り（装備だけ。作業場の画面を開いている間だけ進む） */
