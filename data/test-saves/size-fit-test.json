@@ -1,7 +1,7 @@
 {
   "format": "factory-prototype-world",
   "version": 1,
-  "savedAt": "2026-12-09T13:07:41.270Z",
+  "savedAt": "2026-12-09T15:45:55.716Z",
   "world": {
     "seed": 12345,
     "size": "giant",
@@ -130,7 +130,7 @@
       {
         "id": "b3",
         "typeId": "constructor",
-        "x": 2564,
+        "x": 2565,
         "y": 0,
         "z": 2556,
         "rotation": 0,
@@ -148,7 +148,7 @@
       {
         "id": "b4",
         "typeId": "biomass_burner",
-        "x": 2566,
+        "x": 2568,
         "y": 0,
         "z": 2556,
         "rotation": 0,
@@ -166,7 +166,7 @@
       {
         "id": "b5",
         "typeId": "cloud_uploader",
-        "x": 2568,
+        "x": 2571,
         "y": 0,
         "z": 2556,
         "rotation": 0,
@@ -183,7 +183,7 @@
       {
         "id": "b6",
         "typeId": "assembler",
-        "x": 2570,
+        "x": 2574,
         "y": 0,
         "z": 2556,
         "rotation": 0,
@@ -201,7 +201,7 @@
       {
         "id": "b7",
         "typeId": "foundry",
-        "x": 2573,
+        "x": 2577,
         "y": 0,
         "z": 2556,
         "rotation": 0,
@@ -219,9 +219,9 @@
       {
         "id": "b8",
         "typeId": "filler",
-        "x": 2576,
+        "x": 2580,
         "y": 0,
-        "z": 2556,
+        "z": 2558,
         "rotation": 0,
         "shape": null,
         "fluidIn": null,
@@ -237,9 +237,9 @@
       {
         "id": "b9",
         "typeId": "equipment_workshop",
-        "x": 2579,
+        "x": 2583,
         "y": 0,
-        "z": 2558,
+        "z": 2556,
         "rotation": 0,
         "shape": null,
         "nodeId": null,
@@ -253,7 +253,7 @@
       {
         "id": "b10",
         "typeId": "coal_generator",
-        "x": 2582,
+        "x": 2586,
         "y": 0,
         "z": 2556,
         "rotation": 0,
@@ -271,9 +271,9 @@
       {
         "id": "b11",
         "typeId": "fuel_generator",
-        "x": 2585,
+        "x": 2590,
         "y": 0,
-        "z": 2556,
+        "z": 2558,
         "rotation": 0,
         "shape": null,
         "fuel": null,
@@ -289,9 +289,9 @@
       {
         "id": "b12",
         "typeId": "manufacturer",
-        "x": 2589,
+        "x": 2594,
         "y": 1,
-        "z": 2558,
+        "z": 2570,
         "rotation": 0,
         "shape": null,
         "fluidIn": null,
@@ -307,9 +307,9 @@
       {
         "id": "b13",
         "typeId": "fluid_tank_mk1",
-        "x": 2594,
+        "x": 2599,
         "y": 0,
-        "z": 2557,
+        "z": 2556,
         "rotation": 0,
         "shape": null,
         "fluidStore": {
@@ -327,7 +327,7 @@
       {
         "id": "b14",
         "typeId": "fluid_tank",
-        "x": 2596,
+        "x": 2602,
         "y": 0,
         "z": 2556,
         "rotation": 0,
@@ -347,7 +347,7 @@
       {
         "id": "b15",
         "typeId": "fluid_tank_mk3",
-        "x": 2599,
+        "x": 2605,
         "y": 0,
         "z": 2556,
         "rotation": 0,
@@ -520,7 +520,7 @@
     "introDone": true
   },
   "dayClock": {
-    "minutes": 420.31,
+    "minutes": 420.34,
     "day": 0
   },
   "ammo": {},
@@ -530,161 +530,162 @@
     "animals": [
       {
         "type": "cow",
-        "x": 2580,
-        "z": 2574.64,
+        "x": 2535.09,
+        "z": 2571.61,
         "y": 0,
         "hp": 40,
-        "heading": 6.22,
+        "heading": 3.15,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "cow",
-        "x": 2579.19,
-        "z": 2574.9,
+        "x": 2536.45,
+        "z": 2571.88,
         "y": 0,
         "hp": 40,
-        "heading": 0.39,
+        "heading": 0.29,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "cow",
-        "x": 2579.25,
-        "z": 2575.33,
+        "x": 2536,
+        "z": 2570.84,
         "y": 0,
         "hp": 40,
-        "heading": 3.19,
-        "grow": 0,
-        "breed": 0,
-        "egg": 0
-      },
-      {
-        "type": "cow",
-        "x": 2579.43,
-        "z": 2574.46,
-        "y": 0,
-        "hp": 40,
-        "heading": 1.18,
+        "heading": 1.06,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "sheep",
-        "x": 2574.71,
-        "z": 2539.14,
+        "x": 2553.12,
+        "z": 2539.69,
         "y": 0,
         "hp": 40,
-        "heading": 1,
+        "heading": 0.98,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "sheep",
-        "x": 2574.18,
-        "z": 2538.04,
+        "x": 2554.13,
+        "z": 2539.54,
         "y": 0,
         "hp": 40,
-        "heading": -0.38,
+        "heading": 2.29,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "sheep",
-        "x": 2574.07,
-        "z": 2539.33,
+        "x": 2552.97,
+        "z": 2540.05,
         "y": 0,
         "hp": 40,
-        "heading": 1.15,
+        "heading": 4.03,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2554.33,
+        "z": 2540.74,
+        "y": 0,
+        "hp": 40,
+        "heading": 4.5,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "pig",
-        "x": 2587.71,
-        "z": 2569.65,
+        "x": 2535.05,
+        "z": 2539.93,
         "y": 0,
         "hp": 40,
-        "heading": 4,
+        "heading": 0.02,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "pig",
-        "x": 2587,
-        "z": 2568.92,
+        "x": 2534.93,
+        "z": 2539.53,
         "y": 0,
         "hp": 40,
-        "heading": 3.59,
+        "heading": 0.01,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "pig",
-        "x": 2588.29,
-        "z": 2570.34,
+        "x": 2536.4,
+        "z": 2540.65,
         "y": 0,
         "hp": 40,
-        "heading": 1.24,
+        "heading": 1.63,
         "grow": 0,
         "breed": 0,
         "egg": 0
       },
       {
         "type": "chicken",
-        "x": 2554.16,
-        "z": 2530.45,
+        "x": 2568.32,
+        "z": 2572.77,
         "y": 0,
         "hp": 16,
-        "heading": 4.65,
+        "heading": 1.71,
         "grow": 0,
         "breed": 0,
-        "egg": 374
+        "egg": 349
       },
       {
         "type": "chicken",
-        "x": 2555.2,
-        "z": 2529.96,
+        "x": 2568.08,
+        "z": 2572.67,
         "y": 0,
         "hp": 16,
-        "heading": 4.35,
+        "heading": 4.6,
         "grow": 0,
         "breed": 0,
-        "egg": 431
+        "egg": 589
       },
       {
         "type": "chicken",
-        "x": 2554.04,
-        "z": 2529.5,
+        "x": 2568.29,
+        "z": 2572.74,
         "y": 0,
         "hp": 16,
-        "heading": 2.67,
+        "heading": 5.42,
         "grow": 0,
         "breed": 0,
-        "egg": 413
+        "egg": 384
       },
       {
         "type": "chicken",
-        "x": 2553.83,
-        "z": 2528.98,
+        "x": 2568.56,
+        "z": 2571.73,
         "y": 0,
         "hp": 16,
-        "heading": 2.38,
+        "heading": 4.81,
         "grow": 0,
         "breed": 0,
-        "egg": 408
+        "egg": 311
       }
     ]
   },
   "gameVersion": "0.7.1",
+  "sizeVersion": 2,
   "creative": true,
   "mods": [],
   "loadGuard": {
