@@ -61,6 +61,7 @@ import { Panels } from './ui/panels.js';
 import { MiningDialog } from './ui/miningDialog.js';
 import { TouchControls } from './ui/touchControls.js';
 import { TitleScreen, shouldSkipTitle } from './ui/titleScreen.js';
+import { Benchmark, BENCHMARK_SEED, BENCHMARK_GENERATOR } from './systems/benchmark.js';
 import { saveStore } from './core/saveStore.js';
 import { readPendingWorld, clearPendingWorld, browserSaveWorld, makeWorldConfig, reloadIntoWorld, seedFromText } from './systems/worldSession.js';
 import { migrateLegacyPipes } from './systems/pipeLinks.js';
@@ -117,6 +118,7 @@ class Game {
   constructor(data, canvas, uiRoot, options = {}) {
     this.data = data;
     this.canvas = canvas;
+    this.benchmarkMode = Boolean(options.benchmark); // ベンチマーク（src/systems/benchmark.js）。セーブしない
     // 起動するワールド: タイトルで選んだもの > 切り替え待ち（新規・別シードの読み込み）> ブラウザ内セーブ > 初期設定
     this.pendingWorld = options.pending ?? readPendingWorld();
     clearPendingWorld();
@@ -322,6 +324,8 @@ class Game {
       } catch (error) {
         this.hud.toast(error.message, 'warn');
       }
+    } else if (this.benchmarkMode) {
+      // ベンチマーク用のワールド: 前のセーブには触らない
     } else if (this.pendingWorld?.settings) {
       // 新しいワールド。前のワールドのブラウザ内セーブを上書きしておく
       this.saveSystem.saveToBrowser();
@@ -702,6 +706,7 @@ class Game {
       this.player.position.z = pose.z;
     }
     this.player.tick(this.tickSeconds, this.moveDirection, this.wantsDash);
+    this.factory.lodCenter = this.player.position; // 生産の間引きの中心（仕様10.6）
     this.factory.tick();
     this.farm.tick();
     this.mining.tick();
@@ -2341,6 +2346,10 @@ class Game {
     this.frameScheduler = new FrameScheduler(this.engine, () => this.frame());
     this.frameScheduler.configure({ vsync: this.settings.get('vsync'), fpsLimit: this.settings.get('fpsLimit') });
     this.frameScheduler.start();
+    // 1.0.0 段階6（仕様10.7）: スマホでは、遠くの工場の計算を間引いていることを最初に知らせる
+    if (this.touch?.enabled || window.matchMedia?.('(pointer: coarse)').matches) {
+      setTimeout(() => this.hud?.toast('スマホでは、遠くの工場の計算を間引いてまとめて行います（生産量は変わりません）'), 2500);
+    }
     // 2026-12-08: タブを切り替える・アプリを閉じるときにも保存する（自動保存の間に閉じても進みが消えないように）。
     // 前の保存から20秒以上たっているときだけ
     document.addEventListener('visibilitychange', () => {
@@ -2365,6 +2374,7 @@ class Game {
 
     this.handleFrameInput(deltaSeconds);
     this.loop.advance(deltaMs);
+    this.benchmark?.frame(deltaSeconds); // ベンチマーク中: 自動で歩かせて数値を取る
 
     // ---- 描画への反映 ----
     const player = this.player;
@@ -2543,6 +2553,10 @@ class Game {
  */
 function launch() {
   saveStore.init(); // ブラウザ内セーブ（この端末・クラウド）を先に読み始める（2026-12-08）
+  if (new URLSearchParams(location.search).get('benchmark') === '1') {
+    boot({ kind: 'benchmark' });
+    return;
+  }
   if (shouldSkipTitle(readPendingWorld())) {
     boot();
     return;
@@ -2564,6 +2578,7 @@ function launch() {
  * @param {AudioSystem} [audio] タイトルで作った効果音（作り直さずに使う）
  */
 async function boot(start = null, audio = null) {
+  const bootStart = performance.now();
   const loading = document.getElementById('loading');
   // 読み込みバー: 段階ごとに全体のどこからどこまでかを決めて進める
   const fill = loading?.querySelector('[data-fill]');
@@ -2594,20 +2609,28 @@ async function boot(start = null, audio = null) {
     await paint();
     // タイトルで選んだ始め方 → 始めるワールド。ロードはセーブのワールド（大きさ・シード・地形の版）で作ってから読み込む
     let pending = null;
-    if (start?.kind === 'new') pending = { settings: start.settings };
+    const benchmark = start?.kind === 'benchmark';
+    if (benchmark) pending = { settings: { size: 'giant', seed: BENCHMARK_SEED, generator: BENCHMARK_GENERATOR } };
+    else if (start?.kind === 'new') pending = { settings: start.settings };
     else if (start?.kind === 'load') {
       const world = JSON.parse(start.saveText)?.world ?? {};
       pending = { settings: { size: world.size ?? sizeNameOf(data.config.world, world.sizeX), seed: world.seed, generator: world.generator ?? 1 }, saveText: start.saveText };
     }
-    const game = new Game(data, document.getElementById('game-canvas'), document.getElementById('ui-root'), { pending, audio });
+    const game = new Game(data, document.getElementById('game-canvas'), document.getElementById('ui-root'), { pending, audio, benchmark });
     window.game = game; // デバッグ用（ブラウザのコンソールから参照できる）
     const seedText = `シード ${game.worldConfig.seed}`;
     setProgress(0.35, `地形をつくっています…（${seedText}）`);
     await paint();
     const worldStage = stage(0.35, 0.97);
+    const worldGenStart = performance.now();
     await game.prepareWorld((ratio, text) => worldStage(ratio, text ? `${text}（${seedText}）` : text));
+    const worldGenMs = performance.now() - worldGenStart;
     setProgress(1, '完了');
     game.start();
+    if (benchmark) {
+      const loadMs = performance.now() - bootStart;
+      setTimeout(() => new Benchmark(game, { worldGenMs, loadMs }).run().catch((error) => console.error('[benchmark]', error)), 400);
+    }
     await paint();
     loading?.classList.add('is-done');
     setTimeout(() => loading?.remove(), 350);

@@ -649,6 +649,7 @@ export class Panels {
           const kept = [];
           for (const entry of building.items) if (inventory.add(entry.item, 1) === 0) kept.push(entry);
           building.items = kept;
+          this.game.factory.conveyor.wake?.(building);
           this.render();
         }, text: 'ベルト上のアイテムを回収' }),
       ]),

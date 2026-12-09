@@ -35,7 +35,8 @@ export class FrameScheduler {
 
   /** 方式と上限を変える（動いている途中でもよい） */
   configure({ vsync = this.vsync, fpsLimit = this.fpsLimit } = {}) {
-    const limit = FPS_LIMITS.includes(Number(fpsLimit)) ? Number(fpsLimit) : 240;
+    // 'uncapped' はベンチマーク専用（垂直同期オフで上限なし。1ms 間隔＝実質無制限）
+    const limit = fpsLimit === 'uncapped' ? 1000 : FPS_LIMITS.includes(Number(fpsLimit)) ? Number(fpsLimit) : 240;
     if (vsync === this.vsync && limit === this.fpsLimit) return;
     this.vsync = Boolean(vsync);
     this.fpsLimit = limit;

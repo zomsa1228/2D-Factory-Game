@@ -63,6 +63,7 @@ export class TitleScreen {
       item('01', 'ニューゲーム', 'NEW GAME', () => this.showNewGame()),
       item('02', 'ロード', 'LOAD', () => this.showLoad()),
       item('03', 'オプション', 'OPTIONS', () => this.openOptions()),
+      item('04', 'ベンチマーク', 'BENCHMARK', () => this.start({ kind: 'benchmark' })),
     ]);
     this.sub = el('section', { class: 'title-newgame', hidden: true });
 

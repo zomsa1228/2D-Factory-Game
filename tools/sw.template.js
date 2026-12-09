@@ -41,6 +41,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.searchParams.has('bench')) return; // ベンチマークの通信速度測定はキャッシュを通さない
 
   event.respondWith((async () => {
     const network = fetch(request).then(async (response) => {

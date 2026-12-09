@@ -193,6 +193,7 @@ export class SaveSystem {
    * クラウドの書き込みは後から終わる（this.lastWrite.done）
    */
   saveToBrowser() {
+    if (this.game.benchmarkMode) return false; // ベンチマーク中は今のセーブを上書きしない
     let text;
     try {
       text = JSON.stringify(this.serialize());
@@ -244,8 +245,8 @@ export class SaveSystem {
    * Artifact の downloads 機能（保存の確認が出る）を使う。それ以外はふつうのダウンロード。
    * @returns {Promise<'saved'|'declined'|'failed'>}
    */
-  async download(text) {
-    const filename = `logistories-${this.game.worldConfig.seed}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}.json`;
+  async download(text, name = null) {
+    const filename = name ?? `logistories-${this.game.worldConfig.seed}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}.json`;
     const api = typeof window !== 'undefined' ? window.claude : null;
     if (api && typeof api.use === 'function') {
       try {

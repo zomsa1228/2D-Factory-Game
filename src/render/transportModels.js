@@ -463,7 +463,7 @@ export class BeltItemRenderer {
    * conveyor.forEachItem を読み、アイテムの種類ごとに位置と向きを書き込む。
    * 向き = ベルトの進む向き（カーブは接線、階段は傾き、リフトの縦の区間は設備の正面向きのまま）
    */
-  update(conveyor) {
+  update(conveyor, filter = null) {
     const items = this.scratchItems;
     items.length = 0;
     let floats = this.scratchFloats;
@@ -496,7 +496,7 @@ export class BeltItemRenderer {
       floats[o + 3] = fx; floats[o + 4] = fy; floats[o + 5] = fz;
       items.push(item);
       n += 1;
-    });
+    }, filter);
 
     for (const kind of this.kinds.values()) kind.count = 0;
     // 上限を超えたら間引いて代表表示

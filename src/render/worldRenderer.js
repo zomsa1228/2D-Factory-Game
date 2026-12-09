@@ -1790,12 +1790,34 @@ export class WorldRenderer {
       this.roads.rebuild(list);
       this.pipes.rebuild(list);
     }
+    // 1.0.0 段階6: ベルトの品物と設備の動きは、見ている所の近くだけ（遠くは描かない・止める。シミュレーションは変わらない）
+    const camera = this.scene.activeCamera;
+    const center = camera?.target ?? camera?.getTarget?.() ?? null;
+    const rendering = this.data.config.rendering ?? {};
+    const mobile = this.isMobileView ??= Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    const itemRadius = (mobile ? rendering.beltItemRadiusMobile : rendering.beltItemRadius) ?? (mobile ? 70 : 120);
+    const animRadius = (mobile ? rendering.animateRadiusMobile : rendering.animateRadius) ?? (mobile ? 60 : 100);
     if (conveyor) {
       this.transportModels.update(deltaSeconds, conveyor.spacing);
-      this.beltItems.update(conveyor);
+      const r2 = itemRadius * itemRadius;
+      this.beltItems.update(conveyor, center ? (building) => {
+        const dx = building.x + 0.5 - center.x;
+        const dz = building.z + 0.5 - center.z;
+        return dx * dx + dz * dz < r2;
+      } : null);
     }
+    const a2 = animRadius * animRadius;
     for (const [buildingId, entry] of this.buildingModels) {
-      entry.model.animate?.(deltaSeconds, getBuildingVisualState(buildingId));
+      if (!entry.model.animate) continue;
+      if (center) {
+        const p = entry.model.root?.position;
+        if (p) {
+          const dx = p.x - center.x;
+          const dz = p.z - center.z;
+          if (dx * dx + dz * dz > a2) continue;
+        }
+      }
+      entry.model.animate(deltaSeconds, getBuildingVisualState(buildingId));
     }
   }
 
