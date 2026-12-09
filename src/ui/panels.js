@@ -1977,6 +1977,7 @@ export class Panels {
         disabled: !affordable,
         onclick: () => {
           const result = hub.buy(entry.id);
+          if (result.ok) this.game.audio?.play('shopBuy');
           this.game.hud.toast(result.ok ? `${label} と交換しました` : result.reason, result.ok ? 'good' : 'warn');
           this.render();
         },

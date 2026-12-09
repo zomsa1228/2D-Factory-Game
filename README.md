@@ -314,7 +314,44 @@ DESIGN.md             UI のデザインルール（色・文字・形・動き�
 
 ### 効果音
 
-効果音と声はすべて **効果音ラボ**（https://soundeffect-lab.info/ ）の素材です。`sounds/` には短く切り出してモノラルにしたものを入れています。
+効果音は **Sonniss #GameAudioGDC 2026**（https://sonniss.com/gameaudiogdc ）と **効果音ラボ**（https://soundeffect-lab.info/ ）の素材です。`sounds/` には短く切り出したものを入れています。場所から鳴る音はゲームが左右に振るのでモノラル、UI・警報・打ち上げ・風はステレオのままです。
+
+#### Sonniss #GameAudioGDC 2026（`sounds/sn-*`）
+
+- ライセンス: Sonniss #GameAudioGDC Bundle Licensing Agreement（商用・非商用のゲームに組み込んで使える、クレジット不要。このゲームでは全素材を載せています）
+- 守ること: 音をそのままの形で売らない・再配布しない。原作者を名乗らない。AI の学習に使わない
+
+| ゲーム内のファイル | 元の素材（制作者 / ライブラリ） | 使う場面 |
+|---|---|---|
+| sn-ui-click | UIClick_UI Button Analog Vintage Double Click（Epic Stock Media / Board Game） | ボタン |
+| sn-ui-open / sn-ui-close | Action Inventory Open Flip Cloth Canvas Bag（Epic Stock Media / Fantasy Game 2）、Interface Percussion Snap（Cinematic Sound Design / Interface & Infographics） | 画面を開く・閉じる |
+| sn-ui-select / sn-ui-success / sn-ui-error / sn-ui-warn | Interface Pop High Short、Interface Accept Glassy Snap、Interface Deny Low Fat Dark、Deny Muted（Cinematic Sound Design） | 選択、完了、エラー、注意 |
+| sn-ui-rotate / sn-ui-mode | Mode Select Wheel、Power Button（Sonic Bat / Vintage Radio） | 建築の回転、撤去モードなどの切り替え |
+| sn-ui-build / sn-ui-marker / sn-ui-save / sn-ui-comms | Accept Boing Crunch、Button Arp Twinkle、Interface Plucks Happy、Interface Sci-Fi Ping Down（Cinematic Sound Design） | 建築メニュー、目印を置く、自動保存、Logi の通信 |
+| sn-task-done / sn-hub-ready / sn-celebrate / sn-welcome | Power Up Bright Positive Successful（Epic Stock Media / Anime Game）、Kalimba 3 Up（CB Sounddesign / Applicable Sounds）、Cofetti Whoosh Pluck Spill、Game Entry Happy Short（Cinematic Sound Design） | 課題の完了、納品がそろった・家畜が生まれた、軌道エレベーターの出荷、着陸が終わった |
+| sn-shop-buy / sn-tickets / sn-sink | Ting Coins、Foley Coin Flip Single Fast（Cinematic Sound Design）、Collect Scifi Futuristic Electronic Bass Burst（Epic Stock Media / Fantasy Game 2） | ショップで交換、チケットをもらう、シンクの点数 |
+| sn-glitch | Designed Glitch Corrupted Data Error（The Noisery / Rich Glitch） | 負荷が高すぎて一時停止 |
+| sn-alarm / sn-hub-alarm | Effective Trailer Alarms Vol. 2（Federico Soler） QuarterNotes_013 / HalfNotes_003 | 電力不足・緊急停止、打ち上げの警報 |
+| sn-launch / sn-boom-liftoff / sn-boom-touchdown | AEROJet Blast Off Clean（344 Audio / Air Designed）、Effective Trailer Booms Vol. 2 _011 / _075（Federico Soler） | ロケットの打ち上げ・轟音、着地 |
+| sn-crane / sn-hub-lock | Crane Onboard Ride Squeaks Motors（Victor Ermakov / Industrial Ambiences）、Click Deep Mechanism Latch（Epic Stock Media / HD Lock And Mechanism） | 打ち上げ前の搬入、ロック |
+| sn-door-open / sn-door-close | StairWellDoor01（InMotionAudio / USA Hotel） | 扉・着陸船のハッチ・Hub の扉 |
+| sn-container-open / sn-container | Suitcase Opening and Closing（344 Audio / Antique Luggage） | 収納を開ける、コンテナの受け渡し |
+| sn-craft / sn-pickup / sn-machine-start | Mechanism Counting Machine（Epic Stock Media / HD Lock And Mechanism）、Game Play Piece Action（Epic Stock Media / Board Game）、Tower Deploy Hitech Robot Motor（Epic Stock Media / Tower Defense Game） | 手作りの完成、アイテムを拾う、設備が動き出す |
+| sn-place-heavy / sn-remove / sn-target-down | Metal Hit Thud Thump Low Ring（The Noisery / Moaning Metal）、CaseDown_Concrete12（InMotionAudio / Instrument Case）、Metal Old File Impact（Epic Stock Media / HD Game Materials） | 大きい設備を置く、壊す、標的を倒す |
+| sn-switch / sn-wire / sn-power-up / sn-power-down | USA LightSwitch On05（InMotionAudio / USA Hotel）、ArcDesign15・ArcPowerUpDesign04（InMotionAudio / Arc）、Impact Electric Tonal Deep（Epic Stock Media / Elemental Mutation） | 変圧器などの切り替え、電線をつなぐ、電力が戻る・落ちる |
+| sn-car-door-open / sn-car-door / sn-car-gear / sn-car-brake / sn-car-skid | Car Door Open and Close、Gas and Brakes Pedals、Tire Skids on Gravel（SoundBits / Cars - Mad Mustang Mercury） | 乗り降り、前進⇔後退、止まる瞬間、急ブレーキ |
+| sn-car-key | Kawasaki Ninja ZX 10R Keys In Out（SoundBits / Motorcycles - Kawasaki） | エンジンをかける前 |
+| sn-train-pass / sn-truck-pass | Pass By Train 41、Freight Truck Pass By 22（SoundBits / Pass-By - Trains, Trucks & Cars 2） | 列車・トラックが近くを通り過ぎる |
+| sn-explosion / sn-hit | Explosion Small Blast、Combat Punch Impact（Epic Stock Media / Anime Game） | 起爆装置の爆発、攻撃が当たった |
+| sn-swing-sword / sn-slash-sword | SWING SCRAPE、METAL SWING HIT（David Dumais Audio / Melee Weapons 2） | 剣を振る・当たる |
+| sn-spear1 / sn-spear2 | Spear And Stick Impact（344 Audio / Historical Weapons Vol. 2） | 槍が当たった |
+| sn-arrow-hit / sn-whip | Arrow Hit Rattle（Cinematic Sound Design / Cartoon Bloopers）、WHIP Snap Crack（David Dumais Audio） | 矢が当たる、弓を放つ・パラシュート・釣り竿を振る |
+| sn-strap / sn-attach | VelcroRip29（InMotionAudio / Velcro）、Climbing Gear Carabiner（344 Audio / Climbing Gear Foley） | 装備を付け外し、銃のアタッチメント |
+| sn-water-drop / sn-water-deep | Water Liquid Impact Bubble（344 Audio / Elemental Palette）、Impact Water Deep Submerge（Epic Stock Media / Elemental Mutation） | 浮きが落ちる・魚が掛かる、深い水 |
+| sn-loop-production / sn-loop-generator / sn-loop-electric / sn-loop-fire | Factory Loop Heavy Machinery（Epic Stock Media / Strange Game Ambient Loops 3）、Rhythmic Electric Fridge Hum（Jake Fielding / Fridge Hums Vol.2）、Buzz27（InMotionAudio / Arc）、Loop Elements Fire Crackling（Epic Stock Media / Synthesized Nature） | 動いている製作機など、発電機、間欠泉発電所、製錬炉・鋳造炉・調理機・燃やす発電機 |
+| sn-loop-truck / sn-loop-wind | Diesel Engine Boat Idle（Epic Stock Media / Public Spaces - Transportation）、Loop Weather Wind Whipping（Epic Stock Media / Synthesized Nature） | 走っているトラック、山岳の風 |
+
+#### 効果音ラボ
 
 - 利用規約: https://soundeffect-lab.info/agreement/ （商用・ゲームへの組み込みは無料、クレジット表記は任意。このゲームでは全素材を載せています）
 - 守ること: 音のファイルだけを取り出して再配布しない。直リンクしない。AI の学習に使わない。Content ID などに登録しない。声素材は声優の尊厳を傷つける使い方をしない
@@ -323,53 +360,26 @@ DESIGN.md             UI のデザインルール（色・文字・形・動き�
 |---|---|---|
 | pick1 / pick2 | ツルハシで掘る1・3（pick-axe1, pick-axe3） | 採掘（鉱石・岩） |
 | axe1 / axe2 | 斧で攻撃（blow5）、壁を叩く（wall-hit1） | 採掘（木） |
-| swing / hit | 剣の素振り2（sword-gesture2）、打撃（shot-struck1） | 採掘を外したとき、攻撃が当たったとき |
-| place1 / place2 / remove | レンガ（brick1）、レバー（lever1）、建物が崩れる・小（building-collapse-little2） | 建てる・壊す |
+| swing | 剣の素振り2（sword-gesture2） | 採掘を外したとき |
+| place1 / place2 | レンガ（brick1）、レバー（lever1） | 建てる |
 | step-soil1〜4 / step-metal1〜4 | 土の上を歩く（walk-soil1）、アスファルトの上を歩く（walk-asphalt1）から1歩ずつ切り出し | 足音（地面／土台） |
-| jump1 / jump2 / land | 衣擦れ（rubbing-clothes-kick2, rubbing-clothes-punch2）に鎧の金具の音（armor-work-1）を小さく重ね、高音を落としたもの。着地（landing1） | ジャンプ（装備の重さが伝わる地味めの音）・着地 |
-| ui-click / ui-hover / ui-open / ui-build / ui-close / ui-error / ui-success | decision31, cursor4, menu4, menu3, cancel4, beep1, success1 | ボタン・パネル・建築モード・注意・完了 |
-| sonar | ソナー（finder1） | ソナー調査 |
-| chainsaw-start / chainsaw-loop.wav | チェーンソーの起動（chainsaw-start-up1）、チェーンソーで木を切る2（chainsaw-cut2）の鳴り続ける部分2.6秒をつなぎ目なしのループにしたもの | チェーンソーを回し始める・回している間 |
-| machine-loop | 工業地帯（industrialzone1） | 近くで動いている機械 |
-| truck-start / truck-loop | エンジン始動（car-engine1）、車内（car-interior1） | 乗車、走っている車両 |
-| container | トラックの荷台の扉（truck-carrier-door1） | コンテナの受け渡し |
-| train-horn / train-brake | 電車の警笛2（train-horn2）、ブレーキ（train-brake1） | 列車の発車・到着 |
-| loop-production | 巨大ロボット工場（giant-robot-factory1） | 動いている製錬炉・製作機・組立機・製造機・精製機など |
-| loop-miner | 洗濯機の運転（washing-machine-operation1、低めに再生） | 動いている採掘機 |
-| loop-generator | ダンプカーのアイドリング（dump-truck-idling1） | 発電中の発電機 |
-| loop-fluid | 水中（underwater1） | 動いている揚水機・油井・ポンプ |
-| loop-belt | エスカレーター（escalator1） | 物が流れているベルト |
-| ui-rotate / ui-select / ui-mode | cursor2, cursor9, menu2 | 建築の回転、設備・ホットバーの選択、撤去モード切替・高さ |
-| save / alarm | data-display1, warning2 | 自動保存、電力不足・負荷の緊急停止 |
-| craft / pickup | decision19, decision7 | 手作りの完成、採掘でアイテムを入手 |
-| tree-fall / sonar-done | 木材が落ちる破壊音（wall-destruction1）、ホログラム表示（data-display4） | 木を取り尽くした、ソナー調査の完了 |
-| place-heavy / machine-start | 金属の衝突（machine-hard-hit1）、ロボット起動（robot-startup1） | 2x2以上の設備を置いた、置いた設備が初めて動いた |
-| launch | ブースター2（booster2） | シャトルの出発 |
-| truck-stop / car-door / refuel | エンジン停止（car-engine-stop2）、車のドアを閉める（car-door-close1）、水の流れ（water-flow1） | 降車、乗り降り、ターミナルでの給油 |
-| train-door | 電車のドア（train-door1） | 列車の到着後 |
-| sword-gesture2 / sword-gesture3 | 剣の素振り2・3（sword-gesture2, sword-gesture3、そのまま） | 剣・短剣を振る |
-| sword-slash2 / knife-slash-1 | 剣で斬る2（sword-slash2）、ナイフで切る（knife-slash-1、そのまま） | 剣・短剣が当たった |
-| sniperrifle--firing1 / sniperrifle-boltaction1 | 狙撃銃発射、狙撃銃のボルトアクション（そのまま） | ボルトアクションライフルを撃つ・次弾・リロードでボルトを開ける |
-| machinegun-magazine-remove1 / machinegun-magazine-set1 / machinegun-slide1 | サブマシンガンの弾倉を外す・弾倉をセット・ボルトリリース（そのまま） | 銃のリロード |
-| handgun-out-bullets1 | 拳銃の弾切れ（そのまま） | 弾がないのに撃った |
-| rifle-loop.wav | サブマシンガン発射1（machinegun-firing1）の連射部分6発分をループにしたもの | アサルトライフル（連射）を撃っている間 |
-| explosion | 爆発2（bomb2） | 起爆装置の爆発 |
-| charge-set | 効果音ラボの素材（元の素材名は記録が残っていません） | 起爆装置の爆薬を置く |
-| gun-pistol / gun-rifle1 / gun-rifle2 / swing-sword / swing-dagger / slash-sword / slash-dagger | ハンドガンの銃声（handgun-firing1）、マシンガンの連射（machinegun-firing1）の切り出し、剣を振る：大剣・小剣（sword-gesture1, sword-gesture3）、剣の斬撃（sword-slash2）、ナイフの斬撃（knife-slash-1） | **今は使っていない**（上の音に差し替え済み） |
-| ricochet / target-down | 跳弾（bullets-bounce1）、金属の衝突（machine-hit3） | 外れた弾がたまに跳ねる、標的を倒した |
-| hurt / hurt-fall | 服越しに殴る（punch-light2、高音を落とす）、倒れる（real-down1） | ダメージを受けた、落下ダメージ |
-| voice-*（17個） | 声素材「ゲームの戦闘」の **僧侶見習いの女の子**（CV: 藤堂れんげ）healer-greeting1〜win1 | 主人公の声（下の表）。**2026-12-03 から一旦止めている**（audio.js の VOICE_ENABLED = false） |
-| car-door-open / car-engine-start / car-idle-loop | 車のドアを開ける（car-door-open1）、エンジン始動・車内（car-engine2 の頭2.3秒）、アイドリング（car-idling1） | 乗車→セル→エンジン、停車中のエンジン音 |
-| car-gear / reverse-beep | ギアチェンジ（car-gear-change1）、心電図（electro-cardiogram1）の「ピッ」1回 | 前進⇔後退の切り替え、後退中のブザー |
-| car-skid / car-brake / car-bump | 急ブレーキ（car-sudden-braking1）、ブレーキ（car-brake1）、ガン（machine-hit2） | 速いときの急ブレーキ、止まる瞬間、衝突 |
-| train-start / train-loop / train-steam | 電車の発車・外から（train-start2）、走行（train-driving2）、プシューッ（train-steam1） | 列車の発車・走行・到着 |
-| power-down / power-up | 扇風機を切る（electric-fan-off1）、エネルギー充填完了（robot-startup2） | 電力不足で止まる・電力が戻る |
-| shotgun-fire / shotgun-pump | ショットガン発射（shotgun-firing1）、ショットガンのポンプアクション1（shotgun-pumpaction1） | ショットガンを撃つ・次弾 |
-| shell-load | 弾倉に弾を込める（bullet-put1）の一部を切り出し | 散弾シェルを1発込める |
-| clip-load | 弾倉に弾を込める（bullet-put1）の頭1.75秒を2倍速にしたもの | ボルトアクションライフルに5発のクリップを押し込む |
-| spear-stab | ナイフで突き刺す3（knife-stab-3） | 槍が当たった |
-| chainsaw-bite / chainsaw-stop | チェーンソーで松の木を切断（chainsaw-cut1）の切り抜ける部分、chainsaw-loop を回転が落ちるように遅くしたもの | 木を切り倒す瞬間、チェーンソーを止めたとき |
-
+| jump1 / jump2 / land | 衣擦れ（rubbing-clothes-kick2, rubbing-clothes-punch2）に鎧の金具の音（armor-work-1）を小さく重ね、高音を落としたもの。着地（landing1） | ジャンプ・着地 |
+| ui-hover | cursor4 | カーソル |
+| sonar / sonar-done | ソナー（finder1）、ホログラム表示（data-display4） | ソナー調査・完了 |
+| chainsaw-start / chainsaw-loop.wav / chainsaw-bite / chainsaw-stop | チェーンソーの起動（chainsaw-start-up1）、チェーンソーで木を切る2（chainsaw-cut2）のループ、チェーンソーで松の木を切断（chainsaw-cut1）の切り抜ける部分、ループを遅くしたもの | チェーンソー |
+| machine-loop | 工業地帯（industrialzone1） | 遠くの工場のざわめき |
+| truck-start / truck-loop / truck-stop | エンジン始動（car-engine1）、車内（car-interior1）、エンジン停止（car-engine-stop2） | 車両の始動・運転中の走行音・停止 |
+| train-horn / train-brake / train-door / train-start / train-loop / train-steam | 電車の警笛2、ブレーキ、ドア、発車・外から、走行、プシューッ | 列車 |
+| loop-miner / loop-fluid / loop-belt / loop-waves | 洗濯機の運転（低めに再生）、水中、エスカレーター、海岸1をループに加工 | 採掘機、揚水機・油井・ポンプ、ベルト、沖の波 |
+| tree-fall / refuel | 木材が落ちる破壊音（wall-destruction1）、水の流れ（water-flow1） | 木を取り尽くした、給油 |
+| sword-gesture3 / knife-slash-1 | 剣の素振り3、ナイフで切る | 短剣を振る・当たる |
+| sniperrifle--firing1 / sniperrifle-boltaction1 / machinegun-magazine-remove1 / machinegun-magazine-set1 / machinegun-slide1 / handgun-out-bullets1 | 狙撃銃発射・ボルトアクション、サブマシンガンの弾倉を外す・セット・ボルトリリース、拳銃の弾切れ | 銃 |
+| rifle-loop.wav | サブマシンガン発射1（machinegun-firing1）の連射部分をループにしたもの | アサルトライフルを撃っている間 |
+| shotgun-fire / shotgun-pump / shell-load / clip-load | ショットガン発射・ポンプアクション、弾倉に弾を込める（bullet-put1）の切り出し | ショットガン・リロード |
+| charge-set / ricochet | 効果音ラボの素材（元の素材名は記録が残っていません）、跳弾（bullets-bounce1） | 爆薬を置く、外れた弾が跳ねる |
+| hurt / hurt-fall | 服越しに殴る（punch-light2、高音を落とす）、倒れる（real-down1） | ダメージ、落下ダメージ |
+| car-engine-start / car-idle-loop / car-bump / reverse-beep | エンジン始動・車内（car-engine2 の頭）、アイドリング（car-idling1）、ガン（machine-hit2）、心電図の「ピッ」1回 | エンジン、停車中、衝突、後退ブザー |
+| voice-*（17個） | 声素材「ゲームの戦闘」の **僧侶見習いの女の子**（CV: 藤堂れんげ） | 主人公の声。**2026-12-03 から一旦止めている**（audio.js の VOICE_ENABLED = false） |
 
 ### BGM
 
@@ -387,7 +397,7 @@ BGM はすべて **PeriTune**（https://peritune.com/ ）の曲です（CC BY 4.
 | resort | Resort | 海辺の町 |
 | realm_daytime / realm_nighttime | Realm_Daytime / Realm_Nighttime | 旅客駅のある町（昼 / 夜） |
 
-山岳では風の音（効果音ラボ「風が吹く1」をループに加工）、沖では波の音（同「海岸1」）だけが鳴ります。守ること: Content ID に登録しない。曲のファイルだけを取り出して再配布しない。
+山岳では風の音（Sonniss の Loop Weather Wind Whipping）、沖では波の音（効果音ラボ「海岸1」をループに加工）だけが鳴ります。守ること: Content ID に登録しない。曲のファイルだけを取り出して再配布しない。
 
 ### 声
 
@@ -456,6 +466,13 @@ BGM はすべて **PeriTune**（https://peritune.com/ ）の曲です（CC BY 4.
 - **操作**: 建築は90°そろえと回転ボタン、縦スライス、ベルト終点の先をタップで延長。閉じられる画面はすべて右上の ✕ で閉じられます
 - **性能**: ベルトや設備のまとめ描き、スマホでは遠くの生産を間引きます。タイトルの「04」でベンチマーク
 - **セーブ**: この端末とクラウド（Artifact の保存領域）の両方に保存します
+
+## 1.1.0 で変わったもの
+
+- 効果音の多くを Sonniss #GameAudioGDC 2026 の素材に差し替え（UI、警報、打ち上げ、扉、車、電気、戦闘、工場のループ音など）
+- 新しく音が付いた場面: 扉の開け閉め、収納を開ける、電線をつなぐ、変圧器などの切り替え、課題の完了・納品がそろった・チケット・ショップ・シンク、軌道エレベーターの出荷、着陸の終わり、銃のアタッチメント・装備の付け外し、パラシュート、弓を放つ・矢が当たる、釣り（投げる・掛かる）、深い水、列車・トラックが近くを通り過ぎる、エンジンをかける前のキー
+- 製錬炉・鋳造炉・調理機・燃やす発電機は火の音、間欠泉発電所は電気のうなり
+- 使わなくなった効果音のファイルをリポジトリから外した
 
 ## 今後の予定
 

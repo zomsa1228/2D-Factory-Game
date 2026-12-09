@@ -225,7 +225,7 @@ export class LandingScene {
         this.phase = 'door';
         this.time = 0;
         lander.root.scaling.setAll(1);
-        game.audio?.play('hubDoor');
+        game.audio?.play('doorOpen');
       }
     } else if (this.phase === 'door') {
       const t = Math.min(1, this.time / 0.8);
@@ -340,6 +340,7 @@ export class LandingScene {
   }
 
   finish() {
+    if (this.phase !== 'done') this.game.audio?.play('welcome');
     this.phase = 'done';
     this.lander?.root.dispose(false, false);
     this.lander = null;

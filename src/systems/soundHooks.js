@@ -25,9 +25,18 @@ const LOOP_OF_KIND = {
   generator: 'generator',
   belt: 'belt',
 };
-const MACHINE_LOOPS = ['production', 'miner', 'generator', 'fluid', 'belt'];
+/** 設備の id ごとの上書き（火を使う設備は燃える音、間欠泉発電所は電気のうなり。2026-12-09 Sonniss） */
+const LOOP_OF_ID = {
+  smelter: 'fire',
+  foundry: 'fire',
+  cooker: 'fire',
+  biomass_burner: 'fire',
+  coal_generator: 'fire',
+  geyser_power_plant: 'electric',
+};
+const MACHINE_LOOPS = ['production', 'miner', 'generator', 'fluid', 'belt', 'fire', 'electric'];
 /** 1台ぶんの重み（大きいほど少ない台数で最大の音量に近づく） */
-const LOOP_WEIGHT = { production: 0.7, miner: 0.8, generator: 0.8, fluid: 0.6, belt: 0.25 };
+const LOOP_WEIGHT = { production: 0.7, miner: 0.8, generator: 0.8, fluid: 0.6, belt: 0.25, fire: 0.7, electric: 0.8 };
 
 const LIGHT_KINDS = new Set(['belt', 'pipe', 'wire', 'signal_wire', 'pole', 'fence', 'foundation', 'paint', 'rail', 'truck_route', 'splitter', 'merger', 'pipe_junction']);
 /** 設置の重さ（音・揺れ・つぶれ方に使う）: light / medium / heavy / huge */
@@ -69,12 +78,14 @@ export class SoundHooks {
       if (equip.type === 'melee') audio.play(hit ? (heavy ? 'slashSword' : 'slashDagger') : (heavy ? 'swingSword' : 'swingDagger'));
       else if (equip.type === 'thrust') audio.play(hit ? 'spearStab' : 'swingSword', hit ? undefined : { rate: 0.85 });
       else if (equip.type === 'single') audio.play('pistol');
+      else if (equip.type === 'bow') audio.play('whip', { rate: 1.45, volume: 0.6 });
       else if (equip.type === 'shotgun') {
         audio.play('shotgun');
         setTimeout(() => audio.play('shotgunPump'), (equip.pumpDelaySeconds ?? 0.35) * 1000);
       }
       // 連射（ライフル）は撃っている間ループを鳴らす（main.updateActions の rifleLoop）
-      if (equip.type !== 'melee' && equip.type !== 'thrust' && !hit && Math.random() < 0.2) audio.play('ricochet');
+      if (equip.type !== 'melee' && equip.type !== 'thrust' && equip.type !== 'bow' && !hit && Math.random() < 0.2) audio.play('ricochet');
+      if (equip.type === 'bow' && hit) setTimeout(() => audio.play('arrowHit'), 120);
     });
     // 標的に当たった音（銃弾の着弾）。倒したときは重い金属音
     events.on('combat:hit', ({ target, killed }) => {
@@ -108,7 +119,8 @@ export class SoundHooks {
           game.cameraRig?.shake?.(weight === 'huge' ? 0.3 : 0.18);
         }
       }
-      if (LOOP_OF_KIND[def?.kind] && def.kind !== 'belt') this.pendingStart.add(building);
+      if (def?.kind === 'wire') audio.play('wireConnect', { at, range: 30 });
+      if ((LOOP_OF_ID[def?.id] ?? LOOP_OF_KIND[def?.kind]) && def.kind !== 'belt') this.pendingStart.add(building);
     });
     events.on('building:removed', ({ building, replaced }) => {
       if (game.buildMode?.active && !replaced) audio.play('remove', { at: this.centerOf(building), range: 40 });
@@ -149,12 +161,12 @@ export class SoundHooks {
       const hub = game.hubBuilding;
       return hub ? { x: hub.x + 2.5, z: hub.z + 2.5 } : null;
     };
-    events.on('hub:launchPressed', () => audio.play('alarm'));
+    events.on('hub:launchPressed', () => audio.play('hubAlarm'));
     events.on('hub:launchStage', (stage) => {
       const at = hubAt();
       const opts = at ? { at, range: 60 } : {};
       if (stage === 'close') audio.play('container', opts);
-      if (stage === 'convey') { audio.play('machineStart', opts); audio.play('alarm'); }
+      if (stage === 'convey') { audio.play('crane', opts); audio.play('hubAlarm'); }
       if (stage === 'lock') audio.play('hubLock', opts);
       if (stage === 'door') audio.play('hubDoor', opts);
       if (stage === 'countdown') {
@@ -162,7 +174,7 @@ export class SoundHooks {
         setTimeout(() => audio.play('hubCount'), 1000);
         setTimeout(() => audio.play('hubCount'), 2000);
       }
-      if (stage === 'liftoff') { audio.play('alarm'); audio.play('launch', opts); }
+      if (stage === 'liftoff') { audio.play('hubAlarm'); audio.play('launch', opts); setTimeout(() => audio.play('boomLiftoff', opts), 250); }
     });
     events.on('hub:shuttleLanding', () => {
       const at = hubAt();
@@ -178,7 +190,21 @@ export class SoundHooks {
     });
     events.on('sonar:completed', () => audio.play('sonarDone'));
     events.on('save:autosaved', () => audio.play('save'));
-    events.on('loadGuard:paused', () => audio.play('alarm'));
+    events.on('loadGuard:paused', () => { audio.play('alarm'); audio.play('glitch'); });
+    // 2026-12-09 Sonniss: 進行・お店・装備などの音
+    events.on('hub:ready', () => audio.play('hubReady'));
+    events.on('hub:taskCompleted', () => audio.play('taskDone'));
+    events.on('hub:tickets', (detail) => { if ((detail?.count ?? 0) > 0) audio.play('tickets'); });
+    events.on('sink:changed', () => audio.play('sinkScore'));
+    events.on('elevator:shipped', () => audio.play('celebrate'));
+    events.on('gunsmith:changed', () => audio.play('attach'));
+    events.on('gear:changed', () => audio.play('strap'));
+    events.on('mapPoints:changed', () => audio.play('marker'));
+    events.on('farm:breed', ({ animal } = {}) => audio.play('hubReady', animal ? { at: animal, range: 30, rate: 1.2 } : {}));
+    events.on('player:parachute', () => audio.play('whip'));
+    events.on('fishing:cast', (at) => { audio.play('whip', { rate: 1.25, volume: 0.7 }); setTimeout(() => audio.play('waterDrop', { at, range: 20 }), 450); });
+    events.on('fishing:bite', (at) => audio.play('waterDrop', { at, range: 20, rate: 0.8 }));
+    events.on('player:deepWater', () => audio.play('waterDeep'));
 
     // 車両
     events.on('container:exchanged', (at) => audio.play('container', { at }));
@@ -387,9 +413,9 @@ export class SoundHooks {
       const dz = building.z - lz;
       if (Math.abs(dx) > FACTORY_RANGE || Math.abs(dz) > FACTORY_RANGE) continue;
       const def = game.data.buildings.get(building.typeId);
-      const loop = LOOP_OF_KIND[def?.kind];
+      const loop = LOOP_OF_ID[def?.id] ?? LOOP_OF_KIND[def?.kind];
       if (!loop) continue;
-      const active = loop === 'belt' ? building.items?.length > 0 : loop === 'generator' ? building.generating > 0 : building.running;
+      const active = loop === 'belt' ? building.items?.length > 0 : def.kind === 'generator' ? building.generating > 0 : building.running;
       if (!active) continue;
       if (loop !== 'belt') {
         factoryCount += 1;
@@ -422,6 +448,19 @@ export class SoundHooks {
     this.shortage = shortage;
   }
 
+  /** 2026-12-09 Sonniss: 速く走る車両・列車が近くを通り過ぎたとき1回だけ通過音（離れたらまた鳴らせる） */
+  passBy(key, pos, speed, minSpeed, sound) {
+    this.passed ??= new Map();
+    const me = this.game.player?.position;
+    if (!me || !pos) return;
+    const d = Math.hypot(pos.x - me.x, pos.z - me.z);
+    if (d > 22) this.passed.delete(key);
+    else if (d < 9 && speed >= minSpeed && !this.passed.has(key)) {
+      this.passed.set(key, true);
+      this.game.audio.play(sound, { at: pos, range: 30 });
+    }
+  }
+
   /** 車両の音: 運転中の車両、または一番近くで走っている車両・列車 */
   scanVehicles() {
     const { game } = this;
@@ -433,6 +472,7 @@ export class SoundHooks {
       const speed = Math.abs(vehicle.speed ?? Math.hypot(vehicle.vx ?? 0, vehicle.vz ?? 0));
       // 運転している車は vehicleFx がアイドリング・走行の音を鳴らす
       if (game.driving === vehicle.id || speed < 0.3) continue;
+      this.passBy(`v${vehicle.id}`, vehicle, speed, 5, 'truckPass');
       const level = audio.falloff(vehicle, VEHICLE_RANGE) * 0.7;
       if (level > vehicleLevel) {
         vehicleLevel = level;
@@ -447,6 +487,7 @@ export class SoundHooks {
       if (train.state !== 'run' || (train.speed ?? 0) < 0.3) continue;
       const pos = this.trainPos(train);
       if (!pos) continue;
+      this.passBy(`t${train.id}`, pos, train.speed ?? 0, 6, 'trainPass');
       const level = audio.falloff(pos, VEHICLE_RANGE + 6) * 0.8;
       if (level > vehicleLevel) {
         vehicleLevel = level;

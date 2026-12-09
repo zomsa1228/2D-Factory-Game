@@ -142,6 +142,12 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 - クレジット表記は規約上は任意ですが、README の「クレジット」に全素材を載せています。
 - 規約により、`sounds/` の音のファイルだけを取り出して再配布すること・直リンク・AI の学習データにすること・Content ID などへの登録は禁止です。
 
+## Sonniss #GameAudioGDC 2026（効果音）
+
+- https://sonniss.com/gameaudiogdc ・ Sonniss #GameAudioGDC Bundle Licensing Agreement
+- 制作者: 344 Audio, CB Sounddesign, Cinematic Sound Design, David Dumais Audio, Epic Stock Media, Federico Soler, InMotionAudio, Jake Fielding, Sonic Bat, SoundBits, The Noisery, Victor Ermakov（素材ごとの対応は README の「クレジット」）
+- ライセンスにより、ゲームに組み込んで商用・非商用で使え、クレジットは不要です（このゲームでは全素材を載せています）。音をそのままの形で販売・再配布すること、原作者を名乗ること、AI の学習に使うことは禁止です。`sounds/sn-*` は切り出し・音量の調整・一部モノラル化・ループ加工をしたものです。
+
 ## PeriTune（BGM）
 
 - https://peritune.com/ ・ 利用規約: https://peritune.com/about/

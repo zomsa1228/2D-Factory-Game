@@ -1,7 +1,7 @@
 /*
  * 効果音（Web Audio API）
  *
- * 素材: 効果音ラボ（https://soundeffect-lab.info/）。sounds/ に短く切り出して入れている。
+ * 素材: 効果音ラボ（https://soundeffect-lab.info/）と Sonniss #GameAudioGDC 2026（sn- で始まるファイル）。sounds/ に短く切り出して入れている。
  * 出典と利用規約のメモは README の「効果音のクレジット」を参照。
  *
  * - 系統（バス）: master → sfx（採掘・建築・足音など）/ ui（ボタン・パネル）/ ambient（機械・車両のループ）
@@ -18,10 +18,10 @@ const SOUNDS = {
   pick: { files: ['pick1', 'pick2'], bus: 'sfx', volume: 0.75, pitch: 0.08 },
   axe: { files: ['axe1', 'axe2'], bus: 'sfx', volume: 0.8, pitch: 0.08 },
   miss: { files: ['swing'], bus: 'sfx', volume: 0.45, pitch: 0.1 },
-  hit: { files: ['hit'], bus: 'sfx', volume: 0.6, pitch: 0.1 },
+  hit: { files: ['sn-hit'], bus: 'sfx', volume: 0.6, pitch: 0.1 },
   // 建築
   place: { files: ['place1', 'place2'], bus: 'sfx', volume: 0.55, pitch: 0.1, minGap: 0.05 },
-  remove: { files: ['remove'], bus: 'sfx', volume: 0.45, pitch: 0.08, minGap: 0.08 },
+  remove: { files: ['sn-remove'], bus: 'sfx', volume: 0.45, pitch: 0.08, minGap: 0.08 },
   // 移動
   stepSoil: { files: ['step-soil1', 'step-soil2', 'step-soil3', 'step-soil4'], bus: 'sfx', volume: 0.35, pitch: 0.1, minGap: 0.12 },
   stepMetal: { files: ['step-metal1', 'step-metal2', 'step-metal3', 'step-metal4'], bus: 'sfx', volume: 0.45, pitch: 0.1, minGap: 0.12 },
@@ -30,51 +30,51 @@ const SOUNDS = {
   // 道具・車両
   sonar: { files: ['sonar'], bus: 'sfx', volume: 0.5 },
   chargeSet: { files: ['charge-set'], bus: 'sfx', volume: 0.5, pitch: 0.05 },
-  explosion: { files: ['explosion'], bus: 'sfx', volume: 0.8, pitch: 0.08, minGap: 0.06 },
-  container: { files: ['container'], bus: 'sfx', volume: 0.6, pitch: 0.05 },
+  explosion: { files: ['sn-explosion'], bus: 'sfx', volume: 0.8, pitch: 0.08, minGap: 0.06 },
+  container: { files: ['sn-container'], bus: 'sfx', volume: 0.6, pitch: 0.05 },
   truckStart: { files: ['truck-start'], bus: 'sfx', volume: 0.55 },
   trainHorn: { files: ['train-horn'], bus: 'sfx', volume: 0.6 },
   trainBrake: { files: ['train-brake'], bus: 'sfx', volume: 0.45 },
   // UI
-  click: { files: ['ui-click'], bus: 'ui', volume: 0.45, pitch: 0.04, minGap: 0.04 },
+  click: { files: ['sn-ui-click'], bus: 'ui', volume: 0.45, pitch: 0.04, minGap: 0.04 },
   hover: { files: ['ui-hover'], bus: 'ui', volume: 0.2, minGap: 0.06 },
-  open: { files: ['ui-open'], bus: 'ui', volume: 0.45 },
-  close: { files: ['ui-close'], bus: 'ui', volume: 0.5 },
-  build: { files: ['ui-build'], bus: 'ui', volume: 0.4 },
-  error: { files: ['ui-error'], bus: 'ui', volume: 0.35, minGap: 0.25 },
-  success: { files: ['ui-success'], bus: 'ui', volume: 0.35, minGap: 0.5 },
+  open: { files: ['sn-ui-open'], bus: 'ui', volume: 0.45 },
+  close: { files: ['sn-ui-close'], bus: 'ui', volume: 0.5 },
+  build: { files: ['sn-ui-build'], bus: 'ui', volume: 0.4 },
+  error: { files: ['sn-ui-error'], bus: 'ui', volume: 0.35, minGap: 0.25 },
+  success: { files: ['sn-ui-success'], bus: 'ui', volume: 0.35, minGap: 0.5 },
   // UI（追加分）
-  rotate: { files: ['ui-rotate'], bus: 'ui', volume: 0.45, pitch: 0.05, minGap: 0.06 },
-  select: { files: ['ui-select'], bus: 'ui', volume: 0.4, pitch: 0.03, minGap: 0.05 },
-  mode: { files: ['ui-mode'], bus: 'ui', volume: 0.4, minGap: 0.1 },
-  save: { files: ['save'], bus: 'ui', volume: 0.35, minGap: 1 },
-  alarm: { files: ['alarm'], bus: 'ui', volume: 0.45, minGap: 2 },
+  rotate: { files: ['sn-ui-rotate'], bus: 'ui', volume: 0.45, pitch: 0.05, minGap: 0.06 },
+  select: { files: ['sn-ui-select'], bus: 'ui', volume: 0.4, pitch: 0.03, minGap: 0.05 },
+  mode: { files: ['sn-ui-mode'], bus: 'ui', volume: 0.4, minGap: 0.1 },
+  save: { files: ['sn-ui-save'], bus: 'ui', volume: 0.35, minGap: 1 },
+  alarm: { files: ['sn-alarm'], bus: 'ui', volume: 0.45, minGap: 2 },
   // 手作業・入手
-  craft: { files: ['craft'], bus: 'sfx', volume: 0.45, pitch: 0.04, minGap: 0.15 },
-  pickup: { files: ['pickup'], bus: 'sfx', volume: 0.35, pitch: 0.06, minGap: 0.08 },
+  craft: { files: ['sn-craft'], bus: 'sfx', volume: 0.45, pitch: 0.04, minGap: 0.15 },
+  pickup: { files: ['sn-pickup'], bus: 'sfx', volume: 0.35, pitch: 0.06, minGap: 0.08 },
   treeFall: { files: ['tree-fall'], bus: 'sfx', volume: 0.6, pitch: 0.06 },
   sonarDone: { files: ['sonar-done'], bus: 'sfx', volume: 0.45 },
   // 建築・設備
-  placeHeavy: { files: ['place-heavy'], bus: 'sfx', volume: 0.5, pitch: 0.08, minGap: 0.08 },
-  machineStart: { files: ['machine-start'], bus: 'sfx', volume: 0.35, pitch: 0.05, minGap: 0.3 },
-  launch: { files: ['launch'], bus: 'sfx', volume: 0.6 },
+  placeHeavy: { files: ['sn-place-heavy'], bus: 'sfx', volume: 0.5, pitch: 0.08, minGap: 0.08 },
+  machineStart: { files: ['sn-machine-start'], bus: 'sfx', volume: 0.35, pitch: 0.05, minGap: 0.3 },
+  launch: { files: ['sn-launch'], bus: 'sfx', volume: 0.6 },
   // 打ち上げの演出（1.0.0 仕様 5.5。要所の音だけ: 警告・ロック・扉・ロケット）
-  hubLock: { files: ['charge-set'], bus: 'sfx', volume: 0.55 },
-  hubDoor: { files: ['train-door'], bus: 'sfx', volume: 0.5 },
-  hubCount: { files: ['ui-select'], bus: 'ui', volume: 0.5, minGap: 0.5 },
+  hubLock: { files: ['sn-hub-lock'], bus: 'sfx', volume: 0.55 },
+  hubDoor: { files: ['sn-door-close'], bus: 'sfx', volume: 0.5 },
+  hubCount: { files: ['sn-count-beep'], bus: 'ui', volume: 0.5, minGap: 0.5 },
   hubThruster: { files: ['train-steam'], bus: 'sfx', volume: 0.5 },
-  hubTouchdown: { files: ['place-heavy'], bus: 'sfx', volume: 0.6 },
-  commsBeep: { files: ['ui-select'], bus: 'ui', volume: 0.28, pitch: 0.02, minGap: 0.3 }, // 1.0.0 段階7b: Logi の通信が来た
+  hubTouchdown: { files: ['sn-boom-touchdown'], bus: 'sfx', volume: 0.6 },
+  commsBeep: { files: ['sn-ui-comms'], bus: 'ui', volume: 0.28, pitch: 0.02, minGap: 0.3 }, // 1.0.0 段階7b: Logi の通信が来た
   // 車両（追加分）
   truckStop: { files: ['truck-stop'], bus: 'sfx', volume: 0.45 },
-  carDoor: { files: ['car-door'], bus: 'sfx', volume: 0.5, pitch: 0.05 },
+  carDoor: { files: ['sn-car-door'], bus: 'sfx', volume: 0.5, pitch: 0.05 },
   trainDoor: { files: ['train-door'], bus: 'sfx', volume: 0.4 },
   refuel: { files: ['refuel'], bus: 'sfx', volume: 0.4, pitch: 0.05, minGap: 0.5 },
   // 武器・ダメージ
   // 剣・短剣（効果音ラボ「戦闘[1]」の素材そのまま: 剣で斬る2・ナイフで切る・剣の素振り2/3。2026-12-03）
-  swingSword: { files: ['sword-gesture2'], bus: 'sfx', volume: 0.55, pitch: 0.06, minGap: 0.1 },
+  swingSword: { files: ['sn-swing-sword'], bus: 'sfx', volume: 0.55, pitch: 0.06, minGap: 0.1 },
   swingDagger: { files: ['sword-gesture3'], bus: 'sfx', volume: 0.5, pitch: 0.08, minGap: 0.08 },
-  slashSword: { files: ['sword-slash2'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.1 },
+  slashSword: { files: ['sn-slash-sword'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.1 },
   slashDagger: { files: ['knife-slash-1'], bus: 'sfx', volume: 0.55, pitch: 0.07, minGap: 0.08 },
   // 銃（「戦闘[2]」の素材そのまま: ボルトアクションライフル=狙撃銃発射＋狙撃銃のボルトアクション、リロード=サブマシンガンの弾倉・ボルトリリース）
   pistol: { files: ['sniperrifle--firing1'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.1 },
@@ -88,7 +88,7 @@ const SOUNDS = {
   shellLoad: { files: ['shell-load'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.1 },
   // ボルトアクションライフルのクリップ装填（2026-12-05）: 「弾倉に弾を込める」の頭1.75秒を2倍速にして、5発を一気に押し込む音にしたもの
   clipLoad: { files: ['clip-load'], bus: 'sfx', volume: 0.65, pitch: 0.03, minGap: 0.2 },
-  spearStab: { files: ['spear-stab'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.1 },
+  spearStab: { files: ['sn-spear1', 'sn-spear2'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.1 },
   dryFire: { files: ['handgun-out-bullets1'], bus: 'sfx', volume: 0.5, pitch: 0.04, minGap: 0.25 },
   // ライフルの連射: 「サブマシンガン発射1」の連射部分（1発目の頭から6発分）をループにしたもの（加工はこれだけ）。
   // 撃っている間だけ鳴らす。WAV なのは MP3 の前後の無音でループ位置がずれないように。fade: 鳴り始め・止まりの速さ（秒）
@@ -98,7 +98,7 @@ const SOUNDS = {
   chainsawStart: { files: ['chainsaw-start'], bus: 'sfx', volume: 0.5, minGap: 0.4 },
   chainsawLoop: { files: ['chainsaw-loop.wav'], bus: 'sfx', volume: 0.42, loop: true, fade: 0.08 },
   ricochet: { files: ['ricochet'], bus: 'sfx', volume: 0.35, pitch: 0.1, minGap: 0.3 },
-  targetDown: { files: ['target-down'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.2 },
+  targetDown: { files: ['sn-target-down'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.2 },
   hurt: { files: ['hurt'], bus: 'sfx', volume: 0.7, pitch: 0.06, minGap: 0.15 },
   hurtFall: { files: ['hurt-fall'], bus: 'sfx', volume: 0.75, pitch: 0.05, minGap: 0.2 },
   // 主人公の声（効果音ラボ「僧侶見習いの女の子」CV: 藤堂れんげ）。声どうしは重ならないよう VOICE_GAP 秒あける
@@ -115,34 +115,64 @@ const SOUNDS = {
   voiceScared: { files: ['voice-guard1', 'voice-guard2'], bus: 'voice', volume: 0.75, minGap: 15 },
   voiceWin: { files: ['voice-win1'], bus: 'voice', volume: 0.8, minGap: 5 },
   // 車（systems/vehicleFx.js）: ドア → セル → エンジン、ギア、後退ブザー、ブレーキ、衝突
-  carDoorOpen: { files: ['car-door-open'], bus: 'sfx', volume: 0.5, pitch: 0.04 },
+  carDoorOpen: { files: ['sn-car-door-open'], bus: 'sfx', volume: 0.5, pitch: 0.04 },
   engineStart: { files: ['car-engine-start'], bus: 'sfx', volume: 0.6 },
-  carGear: { files: ['car-gear'], bus: 'sfx', volume: 0.45, pitch: 0.05, minGap: 0.4 },
+  carGear: { files: ['sn-car-gear'], bus: 'sfx', volume: 0.45, pitch: 0.05, minGap: 0.4 },
   reverseBeep: { files: ['reverse-beep'], bus: 'sfx', volume: 0.32 },
-  carSkid: { files: ['car-skid'], bus: 'sfx', volume: 0.45, pitch: 0.05, minGap: 1 },
-  carBrake: { files: ['car-brake'], bus: 'sfx', volume: 0.4, pitch: 0.06, minGap: 0.8 },
+  carSkid: { files: ['sn-car-skid'], bus: 'sfx', volume: 0.45, pitch: 0.05, minGap: 1 },
+  carBrake: { files: ['sn-car-brake'], bus: 'sfx', volume: 0.4, pitch: 0.06, minGap: 0.8 },
   carBump: { files: ['car-bump'], bus: 'sfx', volume: 0.6, pitch: 0.06, minGap: 0.4 },
   // 列車・電力
   trainStart: { files: ['train-start'], bus: 'sfx', volume: 0.45 },
   trainSteam: { files: ['train-steam'], bus: 'sfx', volume: 0.4 },
-  powerDown: { files: ['power-down'], bus: 'sfx', volume: 0.5, minGap: 2 },
-  powerUp: { files: ['power-up'], bus: 'sfx', volume: 0.4, minGap: 2 },
+  powerDown: { files: ['sn-power-down'], bus: 'sfx', volume: 0.5, minGap: 2 },
+  powerUp: { files: ['sn-power-up'], bus: 'sfx', volume: 0.4, minGap: 2 },
   // チェーンソー（追加分）: 木を切り倒す瞬間、止めたときの回転が落ちる音
   chainsawBite: { files: ['chainsaw-bite'], bus: 'sfx', volume: 0.45, pitch: 0.04, minGap: 0.5 },
   chainsawStop: { files: ['chainsaw-stop'], bus: 'sfx', volume: 0.4, minGap: 0.3 },
   // ループ（環境音）。loopPad: ファイルの前後に付けた「つなぎ」の秒数（MP3の前後の無音で途切れないように）
   machine: { files: ['machine-loop'], bus: 'ambient', volume: 0.35, loop: true, loopPad: 0.1 },
-  truck: { files: ['truck-loop'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
+  truck: { files: ['sn-loop-truck'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
   carIdle: { files: ['car-idle-loop'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
   carDrive: { files: ['truck-loop'], bus: 'ambient', volume: 0.5, loop: true, loopPad: 0.1 },
   train: { files: ['train-loop'], bus: 'ambient', volume: 0.5, loop: true, loopPad: 0.1 },
-  production: { files: ['loop-production'], bus: 'ambient', volume: 0.5, loop: true, loopPad: 0.1 },
+  production: { files: ['sn-loop-production'], bus: 'ambient', volume: 0.5, loop: true, loopPad: 0.1 },
   miner: { files: ['loop-miner'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
-  generator: { files: ['loop-generator'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
+  generator: { files: ['sn-loop-generator'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
   fluid: { files: ['loop-fluid'], bus: 'ambient', volume: 0.4, loop: true, loopPad: 0.1 },
   belt: { files: ['loop-belt'], bus: 'ambient', volume: 0.35, loop: true, loopPad: 0.1 },
+  // 2026-12-09 Sonniss #GameAudioGDC 2026 から追加した音（README「効果音のクレジット」）
+  hubAlarm: { files: ['sn-hub-alarm'], bus: 'ui', volume: 0.45, minGap: 2 },
+  boomLiftoff: { files: ['sn-boom-liftoff'], bus: 'sfx', volume: 0.7 },
+  warn: { files: ['sn-ui-warn'], bus: 'ui', volume: 0.35, minGap: 0.3 },
+  marker: { files: ['sn-ui-marker'], bus: 'ui', volume: 0.35, minGap: 0.3 },
+  taskDone: { files: ['sn-task-done'], bus: 'ui', volume: 0.5, minGap: 1 },
+  hubReady: { files: ['sn-hub-ready'], bus: 'ui', volume: 0.45, minGap: 1 },
+  celebrate: { files: ['sn-celebrate'], bus: 'ui', volume: 0.5, minGap: 2 },
+  welcome: { files: ['sn-welcome'], bus: 'ui', volume: 0.45, minGap: 2 },
+  shopBuy: { files: ['sn-shop-buy'], bus: 'ui', volume: 0.45, minGap: 0.2 },
+  tickets: { files: ['sn-tickets'], bus: 'ui', volume: 0.45, minGap: 0.5 },
+  sinkScore: { files: ['sn-sink'], bus: 'ui', volume: 0.3, minGap: 1.5 },
+  glitch: { files: ['sn-glitch'], bus: 'ui', volume: 0.35, minGap: 2 },
+  doorOpen: { files: ['sn-door-open'], bus: 'sfx', volume: 0.55, pitch: 0.05, minGap: 0.2 },
+  doorClose: { files: ['sn-door-close'], bus: 'sfx', volume: 0.55, pitch: 0.05, minGap: 0.2 },
+  containerOpen: { files: ['sn-container-open'], bus: 'sfx', volume: 0.45, pitch: 0.05, minGap: 0.3 },
+  toggle: { files: ['sn-switch'], bus: 'sfx', volume: 0.55, pitch: 0.05, minGap: 0.1 },
+  wireConnect: { files: ['sn-wire'], bus: 'sfx', volume: 0.35, pitch: 0.1, minGap: 0.1 },
+  crane: { files: ['sn-crane'], bus: 'sfx', volume: 0.45 },
+  carKey: { files: ['sn-car-key'], bus: 'sfx', volume: 0.5 },
+  trainPass: { files: ['sn-train-pass'], bus: 'sfx', volume: 0.6, minGap: 6 },
+  truckPass: { files: ['sn-truck-pass'], bus: 'sfx', volume: 0.5, minGap: 4 },
+  arrowHit: { files: ['sn-arrow-hit'], bus: 'sfx', volume: 0.5, pitch: 0.08, minGap: 0.1 },
+  whip: { files: ['sn-whip'], bus: 'sfx', volume: 0.45, pitch: 0.08, minGap: 0.2 },
+  strap: { files: ['sn-strap'], bus: 'sfx', volume: 0.5, pitch: 0.06, minGap: 0.2 },
+  attach: { files: ['sn-attach'], bus: 'sfx', volume: 0.5, minGap: 0.3 },
+  waterDrop: { files: ['sn-water-drop'], bus: 'sfx', volume: 0.45, pitch: 0.08, minGap: 0.3 },
+  waterDeep: { files: ['sn-water-deep'], bus: 'sfx', volume: 0.5, pitch: 0.05, minGap: 1 },
+  fire: { files: ['sn-loop-fire'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
+  electric: { files: ['sn-loop-electric'], bus: 'ambient', volume: 0.3, loop: true, loopPad: 0.1 },
   // 1.0.0 段階7c: 山岳の風・沖の波（BGMの代わりに鳴る環境音。systems/bgm.js）
-  wind: { files: ['loop-wind'], bus: 'ambient', volume: 0.55, loop: true, loopPad: 0.1, fade: 1.2 },
+  wind: { files: ['sn-loop-wind'], bus: 'ambient', volume: 0.55, loop: true, loopPad: 0.1, fade: 1.2 },
   waves: { files: ['loop-waves'], bus: 'ambient', volume: 0.55, loop: true, loopPad: 0.1, fade: 1.2 },
 };
 
