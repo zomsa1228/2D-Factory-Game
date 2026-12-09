@@ -44,7 +44,7 @@ function padHelpRows(settings) {
   const b = (action) => (settings?.pad[action] ?? []).map((name) => PAD_WORDS[name] ?? name).join('・') || '（なし）';
   return [
     ['探索', `左スティック 移動 / 右スティック カメラ / ${b('jump')} ジャンプ / ${b('slide')} スライド / ${b('interact')} 調べる・採掘・乗る / ${b('build')} 建築`],
-    ['探索', `${b('attack')} 攻撃・使う（ホットバーで選んでいる物で変わる。武器=攻撃、食べ物=食べる、種=蒔く）/ ${b('sonar')} ソナー / ${b('reload')} リロード / ${b('dash')} ダッシュ / ${b('hotbarPrev')}・${b('hotbarNext')} ホットバー / 十字←→ 調べる対象の左右切り替え / 十字↑↓ ズーム`],
+    ['探索', `${b('attack')} 攻撃・使う（ホットバーで選んでいる物で変わる。武器=攻撃、食べ物=食べる、種=蒔く）/ ${b('sonar')} ソナー / ${b('reload')} リロード / ${b('dash')} ダッシュ（銃・弓を持っている間の LT は押している間構える＝一人称・右スティックで視点）/ ${b('hotbarPrev')}・${b('hotbarNext')} ホットバー / 十字←→ 調べる対象の左右切り替え / 十字↑↓ ズーム`],
     ['調べる対象', `↓ の付いた設備などを ${b('interact')} で調べる / 十字←→ 左右の隣の対象に切り替え`],
     ['メニュー', `${b('inventory')} 持ち物 / メニュー(≡) オプション（設定・操作の割り当て・Mod）`],
     ...PAD_HELP,
@@ -1758,7 +1758,7 @@ export class Panels {
       row('リロード', base.reloadSeconds ?? (base.reloadPerShellSeconds ?? 0) * base.magazine, now.reloadSeconds ?? (now.reloadPerShellSeconds ?? 0) * now.magazine, '秒', 'down', 2),
       row('ばらつき', base.spreadDegrees ?? 0, now.spreadDegrees ?? 0, '°', 'down', 1),
       row('見つかりやすさ', 100, Math.round((now.noise ?? 1) * 100), '%', 'down'),
-      el('div', { class: 'gunsmith__stat' }, [el('span', { class: 'gunsmith__stat-label', text: '構える' }), el('span', { class: 'gunsmith__stat-value', text: now.zoom ? `できる（×${now.zoom}）` : 'サイトを付けるとできる' })]),
+      el('div', { class: 'gunsmith__stat' }, [el('span', { class: 'gunsmith__stat-label', text: '構える' }), el('span', { class: 'gunsmith__stat-value', text: now.zoom ? `覗くと×${now.zoom}` : 'サイトなし（×1.25）' })]),
       el('div', { class: 'gunsmith__cost' }, [
         el('span', { text: `コスト ${used} / ${limit}` }),
         el('span', { class: 'gunsmith__cost-bar' }, [el('span', { class: 'gunsmith__cost-fill', style: `width:${Math.min(100, (used / limit) * 100)}%` })]),
@@ -3173,9 +3173,10 @@ export class Panels {
       ['調べる・採掘・実行', `${k('interact')} / 対象をクリック`, '「調べる」ボタン / 対象をタップ'],
       ['乗り降り', k('vehicle'), '案内ボタン / 降りるボタン'],
       ['リロード（銃）', k('reload'), 'リロードボタン'],
+      ['構える（銃・弓、一人称）', `右クリック長押し（${k('aim')} で切り替え）。構えている間はマウスで視点・左クリックで画面の中央へ撃つ`, '「構える」ボタンで切り替え。画面をなぞって視点・攻撃ボタンで画面の中央へ撃つ'],
       ['調べる対象（↓）', `マウスカーソルを合わせる（クリックでそのまま実行）/ ${k('targetLeft')} 左の隣 / ${k('targetRight')} 右の隣`, '十字キー（←→ 左右の隣・↑ 一番近いもの・↓ やめる）/ 対象をタップでそのまま実行'],
       ['カメラ回転（90°）', '右上の回転ボタン', '右上の回転ボタン'],
-      ['カメラ自由回転', '右ドラッグ / 中ドラッグ', '画面をドラッグ'],
+      ['カメラ自由回転', '右ドラッグ / 中ドラッグ（銃・弓を持っている間の右ボタンは構える）', '画面をドラッグ'],
       ['建築モード', k('build'), '建築'],
       ['オプション', 'Esc', '右上の歯車ボタン'],
       ['ベルトを引く', '始点・終点をクリック（Escで取消）', '始点・終点をタップ→決定'],
@@ -3285,7 +3286,7 @@ function effectText(key, value) {
     case 'spread': return `ばらつき${pct}`;
     case 'magazine': return value ? `弾数${pct}` : '';
     case 'reload': return `リロード時間${pct}`;
-    case 'zoom': return `構えて×${value}`;
+    case 'zoom': return `構えると×${value}`;
     default: return '';
   }
 }

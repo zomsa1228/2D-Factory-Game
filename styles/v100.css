@@ -454,15 +454,91 @@ body.is-touch .touch-controls .fps-btn--aim { --d: 48px; }
   .touch-controls .fps-btn--aim { right: calc(280px + var(--safe-right)); bottom: calc(170px + var(--safe-bottom)); }
   body.is-touch .touch-controls .fps-btn--aim { --d: 44px; }
 }
-/* 構えている間: 画面の端を少し暗くして狙っている感じを出す */
+/* 構えている間（一人称、2026-12-09）: 画面の端を少し暗くして狙っている感じを出す。サイトの倍率が高いと強く */
 body.is-aiming::after {
   z-index: 2;
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.45));
+  background: radial-gradient(ellipse at center, transparent 62%, rgba(0, 0, 0, 0.32));
 }
+body.is-aiming:has(.fp-crosshair.is-scope)::after {
+  background: radial-gradient(circle at center, transparent 30vmin, rgba(0, 0, 0, 0.55) 34vmin, rgba(0, 0, 0, 0.82));
+}
+/* 照準（画面の中央）。--gap で広がり、弓は --charge で輪が満ちる */
+.fp-crosshair {
+  --gap: 8px;
+  --charge: 0;
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  z-index: 3;
+  pointer-events: none;
+  display: none;
+}
+.fp-crosshair.is-on { display: block; }
+.fp-crosshair__line {
+  position: absolute;
+  background: rgba(240, 244, 240, 0.92);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+  transition: transform 0.06s linear;
+}
+.fp-crosshair__line--t, .fp-crosshair__line--b { width: 2px; height: 9px; left: -1px; }
+.fp-crosshair__line--l, .fp-crosshair__line--r { width: 9px; height: 2px; top: -1px; }
+.fp-crosshair__line--t { top: calc(-9px - var(--gap)); }
+.fp-crosshair__line--b { top: var(--gap); }
+.fp-crosshair__line--l { left: calc(-9px - var(--gap)); }
+.fp-crosshair__line--r { left: var(--gap); }
+.fp-crosshair__dot {
+  position: absolute;
+  left: -1.5px;
+  top: -1.5px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #f08a2c;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+/* 当たった印: 斜めの × を一瞬（倒したら赤） */
+.fp-crosshair__hit {
+  position: absolute;
+  left: -11px;
+  top: -11px;
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+  background:
+    linear-gradient(45deg, transparent 46%, #fff 46%, #fff 54%, transparent 54%) center / 100% 100% no-repeat,
+    linear-gradient(-45deg, transparent 46%, #fff 46%, #fff 54%, transparent 54%) center / 100% 100% no-repeat;
+  -webkit-mask: radial-gradient(circle, transparent 5px, #000 5.5px);
+  mask: radial-gradient(circle, transparent 5px, #000 5.5px);
+}
+.fp-crosshair.is-hit .fp-crosshair__hit { opacity: 1; }
+.fp-crosshair.is-kill .fp-crosshair__hit { filter: drop-shadow(0 0 2px #e05a4f) sepia(1) saturate(8) hue-rotate(-30deg); }
+/* 弓の引き絞り: 照準の周りの輪が満ちる */
+.fp-crosshair__charge {
+  position: absolute;
+  left: -20px;
+  top: -20px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  opacity: 0;
+  background: conic-gradient(#f2c14e calc(var(--charge) * 360deg), rgba(255, 255, 255, 0.15) 0);
+  -webkit-mask: radial-gradient(circle, transparent 17px, #000 17.5px);
+  mask: radial-gradient(circle, transparent 17px, #000 17.5px);
+}
+.fp-crosshair.is-charging .fp-crosshair__charge { opacity: 1; }
+/* 倍率の高いサイトは細い十字（線を長く） */
+.fp-crosshair.is-scope .fp-crosshair__line--t, .fp-crosshair.is-scope .fp-crosshair__line--b { height: 22px; width: 1px; left: -0.5px; }
+.fp-crosshair.is-scope .fp-crosshair__line--t { top: calc(-22px - var(--gap)); }
+.fp-crosshair.is-scope .fp-crosshair__line--l, .fp-crosshair.is-scope .fp-crosshair__line--r { width: 22px; height: 1px; top: -0.5px; }
+.fp-crosshair.is-scope .fp-crosshair__line--l { left: calc(-22px - var(--gap)); }
+/* 一人称の間はマウスのカーソルを出さない・調べる対象の↓の名前は出したまま */
+body.is-fps canvas { cursor: none; }
 
 /* 時計（仕様 13.5） */
 .hud-clock {

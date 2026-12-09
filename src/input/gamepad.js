@@ -290,7 +290,12 @@ export class GamepadControls {
     input.padMove.x = left.x;
     input.padMove.y = -left.y;
     // 単発銃（ボルトアクションライフル・ショットガン）を押している間は右スティックで撃つ向きを決める（2026-12-05 ユーザー）
-    if (game.aimHold) game.setAimHoldScreenDir(right.x, right.y);
+    // 構え（2026-12-09 一人称）: 銃・弓を持っている間は LT を押している間だけ構える。構えている間の右スティックは視点
+    const fpAim = game.fpAim;
+    const aimWithLT = Boolean(fpAim?.canUse());
+    fpAim?.setHeld('pad', aimWithLT && Boolean(this.state.down[PAD.LT]));
+    if (fpAim?.active) fpAim.lookStick(right, deltaSeconds);
+    else if (game.aimHold) game.setAimHoldScreenDir(right.x, right.y);
     else this.orbitCamera(right, deltaSeconds);
     if (this.actionPressed('jump')) input.pressTouchAction('jump');
     if (this.actionPressed('slide')) input.pressTouchAction('slide');
@@ -302,7 +307,8 @@ export class GamepadControls {
     // ソナー（初期は左スティック押し込み。2026-12-03 ユーザー指示: アイテムではなくいつでも使える）
     if (this.actionPressed('sonar')) input.pressTouchAction('sonar');
     if (this.actionPressed('build')) input.pressTouchAction('build');
-    if (this.actionPressed('dash')) input.pressTouchAction('dash');
+    // LT がダッシュでも、銃・弓を持っている間は構えに使う
+    if (this.actionPressed('dash') && !(aimWithLT && this.boundButtons('dash').includes(PAD.LT))) input.pressTouchAction('dash');
     if (this.actionPressed('inventory')) input.pressTouchAction('inventory');
     if (this.actionPressed('hotbarPrev')) game.hud.selectSlot(game.hotbar.selected - 1);
     if (this.actionPressed('hotbarNext')) game.hud.selectSlot(game.hotbar.selected + 1);

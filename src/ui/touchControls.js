@@ -162,7 +162,7 @@ export class TouchControls {
       this.flash(this.reloadButton);
     });
     this.reloadButton.style.display = 'none';
-    // 構える（サイトを付けた銃を持っている間だけ。1.0.0）
+    // 構える（銃・弓を持っている間。押すたびに一人称の構えを切り替え。2026-12-09）
     this.aimButton = fpsButton('aim', 'eye', '構える', 'fps-btn--aim');
     this.aimButton.addEventListener('pointerdown', (event) => {
       if (this.editing) return;
@@ -242,7 +242,7 @@ export class TouchControls {
     if (this.reloadButton.style.display !== want) this.reloadButton.style.display = want;
   }
 
-  /** 構えるボタン（サイト付きの銃を持っている間だけ）。構えている間は点灯 */
+  /** 構えるボタン（銃・弓を持っている間）。構えている間は点灯 */
   setAimVisible(visible, active) {
     if (!this.aimButton) return;
     const want = visible || this.editing ? '' : 'none';
