@@ -7,7 +7,7 @@
  * - スコープ（1.5〜8倍）: 接眼レンズの円の中だけが拡大して見える（まわりは普通の見え方）。拡大の絵は別のカメラで描いて
  *   レンズに映し（ピクチャー・イン・ピクチャー）、その上にレティクル（円の外は黒い縁）を重ねる。アイレリーフの分だけ目から離す。
  * - アイアンサイト: 後ろの照門（ピープの輪・Uの切り欠き・拳銃の溝）と前の照星（柱）を銃の上に立て、柱の先を輪の中心にそろえる。
- *   形は sights/iron-*.svg の絵（輪・切り欠き・柱と耳）に合わせた。
+ *   銃のモデルに元から付いている物を重ねて覗く（無い物だけ実物の寸法で作る。下の buildIron）。
  * どれも銃の座標（m、+Z が銃口）で作り、手前の銃（gunNode）の子にする。部品ごとの item モデル（中の見えない箱）は一人称では隠す。
  */
 const { Vector3, MeshBuilder, StandardMaterial, Color3, Texture, TransformNode, FreeCamera, RenderTargetTexture } = BABYLON;
@@ -84,9 +84,17 @@ function reticleMat(scene, name, url, crop) {
  * @returns {{ type, eye: Vector3, eyeDistance: number, nodes: TransformNode, update(fp, view, camera), dispose() } | null}
  */
 export function buildOptic(o) {
-  const { scene, gunNode, equip, sightBox, points, handgun } = o;
+  const { scene, gunNode, points, handgun } = o;
+  let { equip, sightBox } = o;
   const gunTop = Number.isFinite(o.gunTop) ? o.gunTop : -Infinity;
-  if (!equip?.sightType) return null;
+  // サイトを付けていないとき: 元から載っているスコープ（RSR-1・M2018 ESR）か、元のアイアンサイトで覗く
+  if (!equip?.sightType) {
+    if (o.irons?.scope && o.builtInScopeBox) {
+      equip = { ...equip, sightType: 'scope', zoom: o.irons.scope.zoom, reticle: o.irons.scope.reticle, builtInScope: true };
+      sightBox = o.builtInScopeBox;
+    } else if (o.irons) equip = { ...equip, sightType: 'iron', reticle: null };
+    else return null;
+  }
   const root = new TransformNode('fp_optic', scene);
   root.parent = gunNode;
   const dark = mat(scene, 'fp_optic_dark', '#24272a', { specular: 0.25 });
@@ -253,55 +261,147 @@ export function buildOptic(o) {
   }
 
   if (equip.sightType === 'iron') {
-    // ---- アイアンサイト: 照門（後ろ）と照星（前） ----
-    const style = /pistol/.test(equip.reticle ?? '') ? 'pistol' : /notch/.test(equip.reticle ?? '') ? 'notch' : 'aperture';
-    const k = handgun ? 0.55 : 1;
-    // 照準線は銃の上端より少し上（銃の部品で前の柱が隠れないように）
-    const lineY = Math.max(points.rail.y + (handgun ? 0.012 : 0.04), gunTop + (handgun ? 0.004 : 0.01));
-    const rearZ = handgun ? points.bolt.z - 0.005 : points.rail.z - 0.05;
-    const frontZ = handgun ? points.muzzle.z - 0.012 : Math.max(points.fore.z + 0.08, points.muzzle.z - 0.12);
-    const frontBase = handgun ? points.muzzle.y - 0.005 : Math.min(lineY - 0.02, points.muzzle.y + 0.012);
-    // 照門
-    if (style === 'aperture') {
-      // ピープ（輪）: 細い柱の上に輪。輪の中に前の柱の先が見える
-      const ring = MeshBuilder.CreateTorus('fp_iron_peep', { diameter: 0.024, thickness: 0.0035, tessellation: 24 }, scene);
-      ring.material = dark;
-      ring.parent = root;
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(0, lineY, rearZ);
-      const stem = lineY - 0.012 - points.rail.y;
-      box('fp_iron_rear_stem', 0.007, stem, 0.006, 0, points.rail.y + stem / 2, rearZ);
-      box('fp_iron_rear_base', 0.026, 0.006, 0.02, 0, points.rail.y + 0.003, rearZ);
-    } else {
-      // 切り欠き（U字）: 左右の板の間に隙間。板は照準線のすぐ下まで
-      const gap = 0.007 * k;
-      const wide = 0.03 * k;
-      const top = lineY + 0.003 * k;
-      const bottom = lineY - 0.01 * k;
-      const sideW = (wide - gap) / 2;
-      for (const side of [-1, 1]) box('fp_iron_notch', sideW, top - bottom, 0.005, side * (gap / 2 + sideW / 2), (top + bottom) / 2, rearZ);
-      box('fp_iron_notch_floor', gap, 0.003 * k, 0.005, 0, lineY - 0.0045 * k, rearZ);
-      if (!handgun) box('fp_iron_notch_stem', 0.008, bottom - points.rail.y, 0.006, 0, (bottom + points.rail.y) / 2, rearZ);
-      if (style === 'pistol') {
-        // 拳銃の照門の白い点（2つ）
-        for (const side of [-1, 1]) box('fp_iron_dot', 0.003, 0.003, 0.002, side * (gap / 2 + sideW / 2), lineY - 0.001, rearZ - 0.003, mat(scene, 'fp_iron_dot_mat', '#e8ece6', { emissive: true }));
-      }
-    }
-    // 照星（柱）。ライフルは左右に耳（守り）が付く
-    const postH = lineY - frontBase;
-    box('fp_iron_post', 0.0026 * (handgun ? 1.4 : 1), postH, 0.004, 0, frontBase + postH / 2, frontZ);
-    if (style === 'pistol') box('fp_iron_front_dot', 0.003, 0.003, 0.002, 0, lineY - 0.0018, frontZ - 0.0025, mat(scene, 'fp_iron_dot_mat2', '#e8ece6', { emissive: true }));
-    if (!handgun) {
-      box('fp_iron_front_base', 0.022, 0.01, 0.02, 0, frontBase, frontZ);
-      for (const side of [-1, 1]) {
-        const ear = box('fp_iron_wing', 0.003, postH * 0.9, 0.012, side * 0.011, frontBase + postH * 0.45, frontZ);
-        ear.rotation.z = side * -0.25;
-      }
-    }
-    optic.eye = new Vector3(0, lineY, rearZ);
-    optic.eyeDistance = handgun ? 0.34 : 0.12;
-    return optic;
+    return buildIron({ ...o, equip }, { root, box, dark, optic });
   }
   root.dispose();
   return null;
+}
+
+/**
+ * アイアンサイト（2026-12-10 ユーザー「アイアンサイトの仕様を調べてそれに合わせて」「フロントとバックを合わせた見た目なので
+ * スケール感がずれることはない」）。
+ * 実物の見え方: 照星（前の柱）の上端と照門（後ろ）の上端を同じ高さ・左右のすき間（光）を同じにして重ねる。
+ * ピープ（輪）は目のすぐ前（約5〜8cm）にあってぼやけた大きな輪に見え（ゴーストリング）、目は自然に輪の中心へ柱の先を置く。
+ * AK などの U 字の切り欠きは目から約30cm 先、拳銃は腕を伸ばして約45〜60cm 先。
+ * 銃のモデルは実物の大きさ（m）なので、元から付いている照門・照星（gunGlb の GUN_IRONS）をそのまま重ねて覗く。
+ * モデルに無い・銃に隠れる物だけ、その位置に実物の寸法で作る。照準線が前上がりなら、銃をその分前へ傾けて線を目の向きにそろえる。
+ * 寸法の目安（mm）: AR の照星の柱 約1.8（.052〜.073in）、ピープの穴 約5（近距離用）、AK の照星 約2・切り欠き 約2.6、
+ * 拳銃の照星 約3.2（.093〜.140in）・切り欠き 約3.6（.120〜.150in）。
+ */
+const MM = 0.001;
+/** 画面で細すぎて見えないのを防ぐため、作る柱・切り欠きの幅だけ少し太らせる（比は実物のまま） */
+const LEGIBLE = 1.4;
+
+/** ピープの輪（目に近いのでぼやける）: 外は暗い円、内は丸い穴、境目はぼかす。材質と一緒に捨てられるので毎回作る */
+function ghostRingTexture(scene, holeFrac) {
+  const size = 256;
+  const tex = new BABYLON.DynamicTexture('fp_ghost_ring', { width: size, height: size }, scene, true);
+  tex.hasAlpha = true;
+  const ctx = tex.getContext();
+  ctx.clearRect(0, 0, size, size);
+  const c = size / 2;
+  const g = ctx.createRadialGradient(c, c, 0, c, c, c);
+  const blur = 0.16;
+  g.addColorStop(0, 'rgba(30,33,36,0)');
+  g.addColorStop(Math.max(0, holeFrac - blur * 0.4), 'rgba(30,33,36,0)');
+  g.addColorStop(Math.min(0.8, holeFrac + blur * 0.6), 'rgba(30,33,36,0.82)');
+  g.addColorStop(0.8, 'rgba(36,39,42,0.7)');
+  g.addColorStop(1, 'rgba(36,39,42,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  tex.update(false);
+  return tex;
+}
+
+function buildIron(o, { root, box, optic }) {
+  const { scene, equip, points, handgun } = o;
+  const s = o.scale ?? 1;
+  const irons = o.irons ?? fallbackIrons(o);
+  const [rz, ry0, rearKind, rearDefault] = irons.rear;
+  const [fz, fy, frontKind] = irons.front;
+  const groundAt = (z) => {
+    const y = o.profile?.top(z - 0.006, z + 0.006);
+    return Number.isFinite(y) ? y : points.rail.y;
+  };
+  // 付けたアイアンサイトの形（付けていなければ表の形。拳銃は四角い切り欠き）
+  const style = /pistol/.test(equip.reticle ?? '') ? 'pistol' : /notch/.test(equip.reticle ?? '') ? 'notch' : /aperture/.test(equip.reticle ?? '') ? 'aperture' : handgun ? 'pistol' : rearDefault ?? 'aperture';
+  const light = mat(scene, 'fp_iron_dot_mat', '#e9eee6', { emissive: true });
+  // 目の位置（z）: 照門から実物どおりの距離
+  //   ピープ（輪）は目の約7.5cm 前、切り欠き・帯のライフルは頬付けで目が握りの約13cm 後ろ（照門まで 20cm 以上）、拳銃は腕を伸ばして約50cm
+  const rearStyle = rearKind === 'build' ? style : rearDefault ?? 'notch';
+  const eyeZ = handgun ? rz - 0.5 : rearStyle === 'aperture' ? rz - 0.075 : Math.min(-0.13, rz - 0.2);
+  // 照準線が目と照星の間で銃に隠れないよう、照門の高さだけ上げる（照星の先は動かさない）
+  let ry = ry0;
+  if (o.profile && fz > rz) {
+    // 照門・照星そのもの（とその台・耳）の前後は調べない
+    for (let z = Math.max(eyeZ + 0.03, rz - 0.25); z < fz - 0.03; z += 0.005) {
+      if (Math.abs(z - rz) < 0.015) continue;
+      const top = o.profile.top(z - 0.0025, z + 0.0025);
+      if (!Number.isFinite(top) || fz - z <= 0) continue;
+      const need = fy + ((top + 0.002 - fy) * (fz - rz)) / (fz - z);
+      if (need > ry) ry = need;
+    }
+  }
+  // 照準線の左右の位置: モデルの照星（無ければ照門）の真上。モデルの中心が左右にずれている銃があるため
+  const xAt = (z) => o.profile?.topX(z - 0.004, z + 0.004) ?? 0;
+  const cx = frontKind === 'model' ? xAt(fz) : rearKind === 'model' ? xAt(rz) : (o.profile ? o.profile.topX(rz - 0.03, fz + 0.03) : 0);
+
+  if (rearKind === 'build') {
+    const base = groundAt(rz);
+    if (style === 'aperture') {
+      // 後付けの照門（BUIS）: 台の上の枠とピープ。目の近くはぼやけた輪に見える
+      const ringD = 34 * MM;
+      const plane = MeshBuilder.CreatePlane('fp_iron_peep', { size: ringD }, scene);
+      const m = new StandardMaterial('fp_iron_peep_mat', scene);
+      const ringTex = ghostRingTexture(scene, 0.4);
+      m.diffuseTexture = ringTex;
+      m.emissiveTexture = ringTex;
+      m.useAlphaFromDiffuseTexture = true;
+      m.specularColor = Color3.Black();
+      m.disableLighting = true;
+      m.backFaceCulling = false;
+      plane.material = m;
+      plane.parent = root;
+      plane.position.set(cx, ry, rz);
+      const h = Math.max(0.004, ry - 7 * MM - base);
+      box('fp_iron_rear_stem', 5 * MM, h, 8 * MM, cx, base + h / 2, rz + 0.002);
+      box('fp_iron_rear_base', 22 * MM, 5 * MM, 18 * MM, cx, base + 2.5 * MM, rz + 0.002);
+    } else {
+      // 切り欠きの照門: 板の上端が照準線、真ん中に切り欠き（U字・拳銃は四角）
+      const gap = (style === 'pistol' ? 3.6 : 2.6) * MM * LEGIBLE;
+      const depth = (style === 'pistol' ? 3.0 : 2.2) * MM * LEGIBLE;
+      const leafW = (style === 'pistol' ? 22 : 24) * MM;
+      const bottom = Math.min(ry - depth - 4 * MM, base);
+      const leafH = ry - bottom;
+      const sideW = (leafW - gap) / 2;
+      for (const side of [-1, 1]) box('fp_iron_notch', sideW, leafH, 3 * MM, cx + side * (gap / 2 + sideW / 2), bottom + leafH / 2, rz);
+      box('fp_iron_notch_floor', gap, leafH - depth, 3 * MM, cx, bottom + (leafH - depth) / 2, rz);
+      if (style === 'pistol') {
+        const d = 2.4 * MM * LEGIBLE;
+        for (const side of [-1, 1]) {
+          const dot = MeshBuilder.CreateDisc('fp_iron_dot', { radius: d / 2, tessellation: 16 }, scene);
+          dot.material = light;
+          dot.parent = root;
+          dot.position.set(cx + side * (gap / 2 + sideW / 2), ry - d * 0.9, rz - 1.6 * MM);
+        }
+      }
+    }
+  }
+  if (frontKind === 'build') {
+    // 後付けの照星: 台の上に柱と左右の耳（守り）
+    const base = groundAt(fz);
+    const postW = 1.8 * MM * LEGIBLE;
+    const postH = Math.max(0.004, fy - base);
+    box('fp_iron_post', postW, postH, postW * 1.3, cx, base + postH / 2, fz);
+    const earGap = 6 * MM;
+    const earW = 2.2 * MM;
+    const earTop = fy + 1 * MM;
+    for (const side of [-1, 1]) box('fp_iron_wing', earW, earTop - base, 8 * MM, cx + side * (earGap + earW / 2), base + (earTop - base) / 2, fz);
+    box('fp_iron_front_base', earGap * 2 + earW * 2, 5 * MM, 14 * MM, cx, base + 2.5 * MM, fz);
+  }
+  // 目は照門の上端の高さ
+  optic.eye = new Vector3(cx, ry, rz);
+  optic.eyeDistance = Math.max(0.055, (rz - eyeZ) * s);
+  // 照準線（照門→照星）が前上がりなら、その分だけ銃を前へ傾けて線を目の向きにそろえる
+  optic.pitch = Math.atan2(fy - ry, Math.max(0.05, fz - rz));
+  return optic;
+}
+
+/** 表に無い銃: レールの上に前後の後付けサイト */
+function fallbackIrons(o) {
+  const { points, handgun } = o;
+  const y = Math.max(points.rail.y, o.gunTop ?? -Infinity) + (handgun ? 0.006 : 0.02);
+  const rz = handgun ? points.bolt.z : points.rail.z - 0.05;
+  const fz = handgun ? points.muzzle.z - 0.012 : Math.max(points.fore.z + 0.08, points.muzzle.z - 0.12);
+  return { rear: [rz, y, 'build', handgun ? 'pistol' : 'aperture'], front: [fz, y, 'build'] };
 }

@@ -79,18 +79,28 @@ export class TouchControls {
     const holdButton = (button, onDown) => {
       let pointer;
       let from = null;
+      let last = null;
       button.addEventListener('pointerdown', (event) => {
         if (this.editing) return;
         event.preventDefault();
         button.setPointerCapture(event.pointerId);
         pointer = event.pointerId;
         from = { x: event.clientX, y: event.clientY };
+        last = null;
         button.classList.add('is-pressed');
         onDown();
       });
       // 単発銃: 押したまま指をずらすと仮想スティックのように撃つ向きが決まる（2026-12-05 ユーザー）
       button.addEventListener('pointermove', (event) => {
-        if (event.pointerId !== pointer || !from || !game.aimHold) return;
+        if (event.pointerId !== pointer || !from) return;
+        // 構え（一人称）中: 撃つボタンを押したまま指を動かすと視点が回る＝撃ちながら照準を合わせられる（2026-12-10 ユーザー）
+        if (game.fpAim?.active) {
+          const prev = last ?? from;
+          game.fpAim.lookPixels(event.clientX - prev.x, event.clientY - prev.y);
+          last = { x: event.clientX, y: event.clientY };
+          return;
+        }
+        if (!game.aimHold) return;
         game.setAimHoldScreenDir((event.clientX - from.x) / 40, (event.clientY - from.y) / 40);
       });
       const release = (event) => {

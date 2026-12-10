@@ -23,7 +23,7 @@ export const GUN_MODELS = {
   mpx: { axis: 'z', sign: -1, length: 0.68, grip: [0.36, 0.42], fore: [0.72, 0.72], butt: [0.02, 0.65], muzzleY: 0.74, rail: [0.55, 0.9], mag: [0.6, 0.38], bolt: [0.55, 0.8], parts: { mag: /^Magazines$/ } },
   mk14: { axis: 'z', sign: -1, length: 0.89, grip: [0.26, 0.31], fore: [0.69, 0.7], butt: [0.01, 0.43], muzzleY: 0.81, rail: [0.45, 0.97], mag: [0.48, 0.32], bolt: [0.45, 0.8], parts: { mag: /^Magazine$/ } },
   kar98: { axis: 'x', sign: -1, length: 1.11, grip: [0.24, 0.49], fore: [0.62, 0.64], butt: [0.01, 0.26], muzzleY: 0.75, rail: [0.38, 0.82], mag: [0.43, 0.55], bolt: [0.36, 0.72], parts: { bolt: /^Bolt$/ }, hide: /^(Clip|Bullet\d)/ },
-  sniper: { axis: 'x', sign: -1, length: 1.12, grip: [0.33, 0.49], fore: [0.62, 0.67], butt: [0.01, 0.44], muzzleY: 0.73, rail: [0.46, 0.99], mag: [0.4, 0.49], bolt: [0.46, 0.73] },
+  sniper: { axis: 'x', sign: -1, length: 1.12, grip: [0.33, 0.49], fore: [0.62, 0.67], butt: [0.01, 0.44], muzzleY: 0.73, rail: [0.46, 0.99], mag: [0.4, 0.49], bolt: [0.46, 0.73], scope: /^SniperRifle_1_primitive0$/ },
   prc: { axis: 'z', sign: -1, length: 1.17, grip: [0.24, 0.25], fore: [0.62, 0.54], butt: [0.02, 0.44], muzzleY: 0.58, rail: [0.43, 0.73], mag: [0.38, 0.36], bolt: [0.31, 0.62], parts: { mag: /^Magazine_Standard$/, bolt: /^Bolt_Assembly$/ }, scope: /Scope|Ring_Lower|Dial|Glass|Cover_|Rear_Dial|Leupold|Leo/ },
   mossberg: { axis: 'x', sign: -1, length: 1.0, grip: [0.36, 0.57], fore: [0.69, 0.64], butt: [0.01, 0.31], muzzleY: 0.83, rail: [0.45, 0.88], mag: [0.45, 0.66], bolt: [0.4, 0.8] },
   spas: { axis: 'x', sign: -1, length: 1.04, grip: [0.12, 0.28], fore: [0.6, 0.56], butt: [0.01, 0.12], muzzleY: 0.69, rail: [0.33, 0.76], mag: [0.33, 0.47], bolt: [0.38, 0.63], parts: { pump: /^Pump$/ } },
@@ -32,6 +32,32 @@ export const GUN_MODELS = {
   deagle: { axis: 'z', sign: 1, length: 0.27, grip: [0.17, 0.45], fore: [0.15, 0.32], butt: [0.15, 0.05], muzzleY: 0.87, rail: [0.55, 0.99], mag: [0.15, 0.03], bolt: [0.08, 0.91], parts: { slide: /^gun_slider$/ } },
   revolver: { axis: 'x', sign: -1, length: 0.3, grip: [0.09, 0.32], fore: [0.08, 0.22], butt: [0.06, 0.05], muzzleY: 0.79, rail: [0.62, 0.98], mag: [0.38, 0.74], bolt: [0.21, 0.84] },
 };
+
+/**
+ * モデルに元から付いているアイアンサイト（2026-12-10 ユーザー「アイアンサイトは照門と照星を重ねて見る」「照準器は銃の形や
+ * 元から付いているアイアンサイトに干渉しない」）。値は銃の座標（m、原点 = 握り、+Z = 銃口）で、横から測った照門・照星の上端。
+ * rear/front = [z, y, 種類]。種類 'model' = モデルの物をそのまま使う、'build' = モデルに無い（または照準線が銃に隠れる）ので
+ * その位置に作る（後ろは付けたアイアンサイトの形、付けていなければ4つ目の形）、'rib' = 中折れ式の
+ * 銃身の上の平らな帯（照門は無く、帯に沿って照星の玉を見る）。scope = 元から載っているスコープ（サイトを付けると外す）。
+ */
+export const GUN_IRONS = {
+  m38: { rear: [0.03, 0.145, 'build', 'aperture'], front: [0.42, 0.145, 'model'] }, // 平らな上面の台の上に後付けの照門
+  akm: { rear: [0.205, 0.117, 'model', 'notch'], front: [0.57, 0.134, 'model'] },
+  scar: { rear: [-0.025, 0.18, 'model', 'aperture'], front: [0.4, 0.185, 'model'] },
+  mpx: { rear: [0.015, 0.174, 'model', 'aperture'], front: [0.345, 0.178, 'model'] },
+  mk14: { rear: [0.1, 0.14, 'build', 'aperture'], front: [0.51, 0.14, 'build'] }, // 元の照星はレールより低く隠れるので、レールの上に前後とも立てる
+  kar98: { rear: [0.225, 0.081, 'build', 'notch'], front: [0.825, 0.081, 'model'] }, // 元の照門は木の被筒に隠れる高さなので少し高く
+  sniper: { scope: { zoom: 4, reticle: 'sights/scope4-2-cross.svg' }, rear: [0.1, 0.09, 'build', 'notch'], front: [0.715, 0.075, 'model'] },
+  prc: { scope: { zoom: 4, reticle: 'sights/scope4-2-cross.svg' }, rear: [0.1, 0.15, 'build', 'aperture'], front: [0.6, 0.15, 'build'] },
+  mossberg: { rear: [0.037, 0.087, 'model', 'aperture'], front: [0.622, 0.081, 'model'] },
+  spas: { rear: [0.42, 0.153, 'build', 'notch'], front: [0.825, 0.153, 'model'] },
+  dbs: { rear: [0.17, 0.152, 'rib', 'notch'], front: [0.5, 0.142, 'model'] },
+  pistol9: { rear: [0.0, 0.08, 'model', 'pistol'], front: [0.167, 0.086, 'model'] },
+  deagle: { rear: [0.002, 0.081, 'model', 'pistol'], front: [0.213, 0.082, 'model'] },
+  revolver: { rear: [0.1, 0.091, 'model', 'pistol'], front: [0.262, 0.101, 'model'] },
+};
+
+const PROFILE_STEP = 0.005;
 
 /** 複製した部品に元の名前を覚えさせる（複製は名前の頭に印が付くため） */
 function tagNames(rootNodes, prefix) {
@@ -128,6 +154,48 @@ export class GunGlbLibrary {
     this.models.set(model, { container, scale, offset, size, points, yaw: YAW[spec.axis][spec.sign] });
   }
 
+  /** モデルの上面の高さ（銃の座標）。付属スコープは除く（サイトを付けると外れるため） */
+  measureProfile(rootNodes, spec, toGun) {
+    const bins = new Map();
+    const v = new Vector3();
+    for (const node of rootNodes.flatMap((n) => [n, ...n.getDescendants(false)])) {
+      if (!node.getTotalVertices?.() || !node.isEnabled()) continue;
+      const base = node.metadata?.gunPartName ?? node.name;
+      if (spec.scope?.test(base)) continue;
+      node.computeWorldMatrix(true);
+      node.skeleton?.prepare(true);
+      let pos = null;
+      try { pos = node.getPositionData ? node.getPositionData(true, true) : node.getVerticesData('position'); } catch { pos = node.getVerticesData('position'); }
+      if (!pos) continue;
+      const M = node.getWorldMatrix().multiply(toGun);
+      for (let i = 0; i < pos.length; i += 3) {
+        Vector3.TransformCoordinatesFromFloatsToRef(pos[i], pos[i + 1], pos[i + 2], M, v);
+        const k = Math.round(v.z / PROFILE_STEP);
+        if (!(bins.get(k)?.y >= v.y)) bins.set(k, { y: v.y, x: v.x });
+      }
+    }
+    return {
+      /** z0〜z1 の間で一番高い所（m）。何も無ければ -Infinity */
+      top(z0, z1) {
+        let best = -Infinity;
+        for (let k = Math.floor(Math.min(z0, z1) / PROFILE_STEP); k <= Math.ceil(Math.max(z0, z1) / PROFILE_STEP); k += 1) {
+          const y = bins.get(k)?.y;
+          if (y > best) best = y;
+        }
+        return best;
+      },
+      /** z0〜z1 の一番高い所の左右の位置（照門・照星の真ん中。モデルの中心が左右にずれている銃があるため） */
+      topX(z0, z1) {
+        let best = null;
+        for (let k = Math.floor(Math.min(z0, z1) / PROFILE_STEP); k <= Math.ceil(Math.max(z0, z1) / PROFILE_STEP); k += 1) {
+          const b = bins.get(k);
+          if (b && (!best || b.y > best.y)) best = b;
+        }
+        return best ? best.x : 0;
+      },
+    };
+  }
+
   /** 最初から隠す部品（クリップなど）と、サイトを付けたときに外す付属スコープ */
   applyHidden(rootNodes, spec, hideScope) {
     const all = rootNodes.flatMap((node) => [node, ...node.getDescendants(false)]);
@@ -179,7 +247,16 @@ export class GunGlbLibrary {
     }
     // 動かす部品の元の位置（装填の動きで戻すため）
     for (const part of Object.values(parts)) for (const node of [part].flat()) node.metadata.rest = { position: node.position.clone(), rotation: node.rotation.clone(), quat: node.rotationQuaternion?.clone() ?? null };
-    root.metadata = { gun: { model, points: entry.points, size: entry.size, parts, toGun: (node) => this.toGunSpace(root, node) } };
+    // 元から載っているスコープ（サイトを付けていないとき一人称でそのまま覗く）
+    const scopeNodes = !options.hideScope && spec.scope ? all.filter((node) => node.getTotalVertices?.() && spec.scope.test(node.metadata?.gunPartName ?? '')) : [];
+    // 上から見た高さ（銃の座標で z を 5mm ごとに区切った一番高い所）。付けたサイトを銃に重ならない高さに載せ、照準線が銃に
+    // 隠れないかを調べるのに使う。骨付きのモデルは今の姿勢で測るため、作った銃そのもので測る（形が同じなので最初の1丁の分を使い回す）
+    if (!entry.profile) {
+      root.computeWorldMatrix(true);
+      for (const node of all) node.computeWorldMatrix?.(true);
+      entry.profile = this.measureProfile(inst.rootNodes, spec, BABYLON.Matrix.Invert(root.getWorldMatrix()));
+    }
+    root.metadata = { gun: { model, points: entry.points, size: entry.size, parts, irons: GUN_IRONS[model] ?? null, profile: entry.profile, scopeNodes, toGun: (node) => this.toGunSpace(root, node) } };
     root.isPickable = false;
     return root;
   }

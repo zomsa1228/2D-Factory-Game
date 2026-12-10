@@ -37,6 +37,7 @@ const OPEN_SIGHT_ZOOM = 1.2; // アイアンサイト・ドット・ホロの最
 const ADS_SECONDS = { pistol: 0.14, revolver: 0.16, smg: 0.17, ar: 0.21, br: 0.23, shotgun: 0.24, dmr: 0.28, sniper: 0.34 };
 const RECOIL_RECOVER = 0.2; // 反動で上がった視点が戻る速さ（ラジアン/秒、回復力の倍率を掛ける）
 const RECOIL_RETURN = 0.65; // 上がった分のうち戻る割合
+const RECOIL_HOLD_SECONDS = 0.14; // 撃っている間は戻さない（連射すると反動の分だけ照準が上がっていく）。最後に撃ってからこの秒数で戻り始める
 const AIM_WALK_SCALE = 0.6; // 構えている間の歩く速さ
 const SKIN = '#c98f6b';
 const VIEW_FOV = (58 * Math.PI) / 180; // 手前の武器を作った基準の縦の画角
@@ -373,6 +374,7 @@ export class FirstPersonAim {
     const up = vertical * deg;
     this.pitch = Math.min(PITCH_LIMIT, this.pitch + up);
     this.recoverPitch = Math.min(0.5, this.recoverPitch + up * RECOIL_RETURN);
+    this.lastKickAt = performance.now();
     this.recoveryRate = equip?.recoilRecovery ?? 1;
     this.game.cameraRig.camera.alpha -= (Math.random() * 2 - 1) * up * (horizontal / 100);
     this.kickAmount = Math.min(1, this.kickAmount + Math.min(1, 0.25 + vertical * 0.18));
@@ -425,7 +427,7 @@ export class FirstPersonAim {
     }
 
     // 反動で上がった視点を戻す
-    if (this.recoverPitch > 0) {
+    if (this.recoverPitch > 0 && performance.now() - (this.lastKickAt ?? 0) > RECOIL_HOLD_SECONDS * 1000) {
       const back = Math.min(this.recoverPitch, deltaSeconds * RECOIL_RECOVER * this.recoveryRate);
       this.recoverPitch -= back;
       if (this.active) this.pitch = Math.max(-PITCH_LIMIT, this.pitch - back);
@@ -622,8 +624,32 @@ export class FirstPersonAim {
     left.shoulder = toHolder(points.fore).add(new Vector3(-0.16 * a, -0.52 * a, -0.2 * a));
     if (handgun) left.shoulder = toHolder(points.grip).add(new Vector3(-0.2 * a, -0.5 * a, -0.08 * a));
     // 覗くサイト（レティクルはサイトの中に映す。部品の箱は隠す）
-    const optic = buildOptic({ scene, gunNode, equip, sightBox, points, handgun, gunTop, mobile: Boolean(game.touch?.enabled) });
+    // 元から載っているスコープの箱（銃の座標）。サイトを付けていないときはこれを覗く
+    let builtInScopeBox = null;
+    if (glb?.scopeNodes?.length) {
+      const toGun = BABYLON.Matrix.Invert(model.getWorldMatrix());
+      let min = new Vector3(Infinity, Infinity, Infinity);
+      let max = new Vector3(-Infinity, -Infinity, -Infinity);
+      for (const node of glb.scopeNodes) {
+        node.computeWorldMatrix(true);
+        const bb = node.getBoundingInfo().boundingBox;
+        for (const c of bb.vectorsWorld) {
+          const p = Vector3.TransformCoordinates(c, toGun);
+          min = Vector3.Minimize(min, p);
+          max = Vector3.Maximize(max, p);
+        }
+      }
+      builtInScopeBox = { min, max, center: min.add(max).scale(0.5) };
+    }
+    const optic = buildOptic({ scene, gunNode, equip, sightBox, points: { ...points, butt: P(spec.butt, [0, 0, -0.3]) }, handgun, gunTop, scale: s, irons: glb?.irons ?? null, profile: glb?.profile ?? null, builtInScopeBox, mobile: Boolean(game.touch?.enabled) });
     if (optic && sightNode) sightNode.setEnabled(false);
+    // 照準線の低い銃（ボルトアクション・AK など）は、先台を握る左手が照星を隠さないよう、手の上端を照準線より下へ
+    if (optic && !handgun && optic.type === 'iron') {
+      const lineAt = optic.eye.y + Math.tan(optic.pitch ?? 0) * (points.fore.z - optic.eye.z);
+      const handTop = (0.0175 * a) / s;
+      const over = points.fore.y + handTop - (lineAt - 0.015);
+      if (over > 0) points.fore.y -= over;
+    }
     this.finishView(root);
     this.view = {
       optic,
@@ -822,7 +848,8 @@ export class FirstPersonAim {
     const railZ = points.rail.z * s;
     if (view.optic) {
       // サイトの目の位置（窓の中心・接眼レンズ・照門）を目の前に、アイレリーフの分だけ離して置く
-      const e = view.optic.eye;
+      // 照準線が前上がりなら銃を前へ傾ける（握りが回転の中心なので、傾けた後の目の位置で合わせる）
+      const e = BABYLON.Vector3.TransformCoordinates(view.optic.eye, BABYLON.Matrix.RotationX((view.optic.pitch ?? 0)));
       adsPos = new Vector3(-e.x * s, -e.y * s, view.optic.eyeDistance - e.z * s);
     }
     else adsPos = new Vector3(0.055, -view.topY * s - 0.035, (handgun ? 0.36 : 0.24) - railZ);
@@ -841,7 +868,7 @@ export class FirstPersonAim {
     view.holder.rotation.set(0, (1 - ease) * -0.25, (1 - ease) * 0.35);
     // 銃そのものの傾き（握りを中心に）。反動は銃口が上へ跳ねる
     const g = view.gunNode;
-    g.rotation.set(-(pose?.pitch ?? 0) - this.kickAmount * (handgun ? 0.25 : 0.1) - lower * 0.1, (pose?.yaw ?? 0) - lower * 0.28, -(pose?.roll ?? 0) - lower * 0.15);
+    g.rotation.set(-(pose?.pitch ?? 0) - this.kickAmount * (handgun ? 0.25 : 0.1) - lower * 0.1 + (view.optic?.pitch ?? 0) * adsEase, (pose?.yaw ?? 0) - lower * 0.28, -(pose?.roll ?? 0) - lower * 0.15);
     this.applyGunParts(view, pose, equip);
     this.updateArms(view, pose, deltaSeconds);
     this.updateCasing(view, pose, deltaSeconds);
