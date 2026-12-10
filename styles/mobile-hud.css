@@ -396,7 +396,136 @@ body.is-editing-hud .touch-controls .fps-ctl.is-selected {
   }
 }
 
-/* 操作説明の「ボタン配置を編集」 */
+/* ---------------- UI配置の調整（2026-12-10: 操作ボタン以外の全UIも動かせる） ---------------- */
+/* グループの切り替え（操作ボタン／画面の表示／パネル・ダイアログ） */
+.fps-editor__groups {
+  display: flex;
+  gap: 4px;
+  margin-right: 36px; /* 右上の✕と重ならない */
+}
+.fps-editor__group {
+  flex: 1;
+  padding: 5px 6px;
+  font: 600 12px/1.2 var(--font-body);
+  color: var(--ink-dim);
+  background: rgba(21, 27, 32, 0.6);
+  border: 1px solid var(--plate-edge);
+  border-radius: var(--radius, 4px);
+  cursor: pointer;
+}
+.fps-editor__group.is-active {
+  color: var(--ink);
+  border-color: var(--teal);
+  box-shadow: inset 0 -2px 0 var(--teal);
+}
+.fps-editor__head {
+  padding-right: 40px;
+}
+.fps-editor__close {
+  top: 4px;
+  right: 4px;
+  width: 30px;
+  height: 30px;
+}
+.fps-editor__select {
+  max-width: 44vw;
+  font-size: 12px;
+  padding: 3px 6px;
+  color: var(--amber);
+}
+.fps-editor__row[hidden] {
+  display: none;
+}
+/* バーを下に寄せる（上のUIを動かすとき用） */
+.fps-editor__bar.is-bottom {
+  top: auto;
+  bottom: calc(8px + var(--safe-bottom, 0px));
+}
+.fps-editor__buttons {
+  flex-wrap: wrap;
+}
+/* 層の順: 方眼(60) < 枠(61) < 操作ボタン(62) < 操作バー(64) */
+body.is-editing-hud .touch-controls {
+  z-index: 62;
+}
+.fps-editor__bar {
+  z-index: 64;
+}
+/* 操作ボタン以外のグループを動かしている間は、操作ボタンを薄くして触れないようにする */
+body.is-editing-hud:not([data-layout-group='buttons']) .touch-controls {
+  opacity: 0.22;
+}
+body.is-editing-hud:not([data-layout-group='buttons']) .touch-controls * {
+  pointer-events: none !important;
+}
+/* 銃を持っているときだけ出るボタンも、調整中は出して動かせるようにする */
+body.is-editing-hud[data-layout-group='buttons'] .touch-controls .fps-btn--reload,
+body.is-editing-hud[data-layout-group='buttons'] .touch-controls .fps-btn--aim {
+  display: grid !important;
+}
+.ui-ghosts {
+  position: absolute;
+  inset: 0;
+  z-index: 61;
+  pointer-events: none;
+}
+.ui-ghosts[hidden] {
+  display: none;
+}
+.ui-ghost {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: move;
+  border: 1px solid rgba(127, 214, 255, 0.75);
+  background: rgba(127, 214, 255, 0.08);
+  -webkit-tap-highlight-color: transparent;
+}
+/* 今は出ていないUI（ダイアログなど）: 点線と斜線で目安の位置を見せる */
+.ui-ghost.is-absent {
+  border-style: dashed;
+  background: repeating-linear-gradient(135deg, rgba(127, 214, 255, 0.1) 0 6px, rgba(127, 214, 255, 0.03) 6px 12px);
+}
+.ui-ghost.is-selected {
+  border: 2px solid var(--amber);
+  background-color: rgba(242, 163, 58, 0.12);
+  box-shadow: 0 0 0 2px rgba(21, 27, 32, 0.85);
+}
+.ui-ghost.is-dragging {
+  background-color: rgba(242, 163, 58, 0.2);
+}
+.ui-ghost__label {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  max-width: calc(100% - 6px);
+  padding: 2px 5px;
+  font: 600 10px/1.2 var(--font-body);
+  color: var(--ink);
+  background: rgba(21, 27, 32, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.ui-ghost.is-selected .ui-ghost__label {
+  color: var(--amber);
+}
+
+/* ドラッグ中は操作バーを透かして、下にあるUIを見えるようにする */
+body.is-ui-dragging .fps-editor__bar {
+  opacity: 0.18;
+  pointer-events: none;
+}
+@media (orientation: portrait) {
+  .fps-editor__buttons .btn__label { white-space: nowrap; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .fps-editor__hint { display: none; }
+}
+
+/* 操作設定タブの「UI配置を調整」 */
 .help-layout-button {
   justify-self: start;
   margin: 4px 0 10px;

@@ -70,7 +70,7 @@ export class Hud {
       iconButton('backpack', '持ち物', { key: '@inventory', pad: '@inventory', onclick: () => game.panels.toggle('inventory') }),
       iconButton('save', 'セーブ', { onclick: () => game.panels.toggle('save') }),
       this.creativeButton = iconButton('flask-conical', 'クリエイティブ', { className: 'btn--creative', title: 'クリエイティブモード（動作テスト用・全開放・資源不要）', onclick: () => game.panels.toggle('creative') }),
-      // オプション（設定・操作の割り当て・操作説明・Mod）。PC は Esc、コントローラーは ≡ でも開く（2026-12-03 ユーザー指示）
+      // オプション（設定・操作設定・操作説明・Mod）。PC は Esc、コントローラーは ≡ でも開く（2026-12-03 ユーザー指示）
       iconButton('settings', 'オプション', { key: 'Esc', className: 'btn--options', onclick: () => game.panels.toggle('options') }),
     ]);
     this.topRight = el('div', { class: 'hud-topright' }, [el('div', { class: 'hud-topright__row' }, [this.clockLabel, this.biomeLabel, this.modeLabel]), menuButtons]);

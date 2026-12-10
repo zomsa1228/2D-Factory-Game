@@ -4,13 +4,15 @@
  * - 左側: 浮動スティック。左の移動ゾーンのどこを触っても、その場所にスティックが出る（離すと元の位置へ戻る）
  *   オートラン（ダッシュ固定）は 2026-11-30 ユーザー指示で廃止。指を離せば必ず止まる
  * - 右下: 「攻撃・使う」（射撃ボタンに相当・一番大きい）を中心に、ジャンプ・スライド・ダッシュを弧に並べ、その上に「調べる」
- * - ボタン配置の編集: 位置（ドラッグ）・大きさ・透明度を変えられ、縦横の画面ごとに localStorage へ保存する
+ * - UI配置の調整（オプション→操作設定）: ボタンの位置（ドラッグ）・大きさ・透明度と、画面の表示・パネル・ダイアログの位置と大きさ
+ *   （uiLayout.js）を変えられ、縦横の画面ごとに localStorage へ保存する
  * - 車両に乗っている間は、上の2つを隠して運転用の操作に切り替える
  *   （左下: ハンドル ← →、右下: ブレーキ・アクセル。2026-11-27 ユーザー指定）
  * タッチ端末を検出したとき、または最初のタッチ操作で表示する。
  */
 import { el } from './dom.js';
 import { icon } from './icons.js';
+import { UI_GROUPS, UI_TARGETS, UI_TARGET_BY_ID, buildUiLayoutCss, uiKey, visibleRect } from './uiLayout.js';
 
 const LAYOUT_KEY = 'factory-proto-touch-layout';
 /** 調べる・攻撃・使うボタンの文字 → アイコン */
@@ -365,7 +367,8 @@ export class TouchControls {
   }
 
   /* ------------------------------------------------------------ */
-  /* ボタン配置（縦・横の画面ごと）                                    */
+  /* UI配置（縦・横の画面ごと）                                         */
+  /* 操作ボタンは位置（画面に対する割合）、ほかのUIは元の位置からのずれ（uiLayout.js）  */
   /* ------------------------------------------------------------ */
   get orientation() {
     return window.innerWidth > window.innerHeight ? 'land' : 'port';
@@ -389,7 +392,7 @@ export class TouchControls {
     }
   }
 
-  /** 保存した位置（画面に対する割合）・大きさ・透明度を各ボタンに当てる */
+  /** 保存した位置（画面に対する割合）・大きさ・透明度を各ボタンに当て、ほかのUIのずれを <style> に書く */
   applyLayout() {
     const place = this.layout[this.orientation] ?? {};
     this.container.style.setProperty('--fps-alpha', this.layout.opacity);
@@ -406,7 +409,29 @@ export class TouchControls {
         element.style.removeProperty('--fps-y');
       }
     }
-    if (this.editing) this.refreshEditor();
+    if (!this.uiStyle) {
+      this.uiStyle = document.createElement('style');
+      this.uiStyle.dataset.uiLayout = '';
+      document.head.append(this.uiStyle);
+    }
+    const css = buildUiLayoutCss(place);
+    if (this.uiStyle.textContent !== css) this.uiStyle.textContent = css;
+    if (this.editing) {
+      this.placeGhosts();
+      this.refreshEditor();
+    }
+  }
+
+  /** 操作設定の「UI配置を初期に戻す」: 縦・横どちらも、ボタンもほかのUIも全部戻す */
+  resetAllLayout() {
+    this.layout = { land: {}, port: {}, opacity: 0.85 };
+    this.saveLayout();
+    this.applyLayout();
+  }
+
+  /** 何か動かしてあるか（操作設定の表示用） */
+  get hasCustomLayout() {
+    return ['land', 'port'].some((key) => Object.keys(this.layout[key] ?? {}).length > 0) || this.layout.opacity !== 0.85;
   }
 
   buildEditor(root) {
@@ -415,7 +440,8 @@ export class TouchControls {
       input.addEventListener('input', () => oninput(Number(input.value)));
       return input;
     };
-    this.sizeSlider = slider(60, 150, 5, (value) => {
+    this.sizeSlider = slider(50, 150, 5, (value) => {
+      if (!this.selectedId) return;
       this.entryOf(this.selectedId).s = value / 100;
       this.applyLayout();
     });
@@ -425,28 +451,38 @@ export class TouchControls {
     });
     this.sizeValue = el('span', { class: 'fps-editor__value' });
     this.alphaValue = el('span', { class: 'fps-editor__value' });
-    this.selectedName = el('strong', { class: 'fps-editor__selected' });
+    this.itemSelect = el('select', { class: 'select fps-editor__select', 'aria-label': '動かすUI' });
+    this.itemSelect.addEventListener('change', () => this.select(this.itemSelect.value));
     const button = (label, iconName, onclick, extra = '') => el('button', { class: `btn btn--labeled ${extra}`, type: 'button', 'aria-label': label, onclick }, [icon(iconName), el('span', { class: 'btn__label', text: label })]);
+    this.groupTabs = el('div', { class: 'fps-editor__groups', role: 'tablist' }, UI_GROUPS.map(([id, label]) => el('button', {
+      class: 'fps-editor__group', type: 'button', role: 'tab', 'data-group': id, text: label, onclick: () => this.setGroup(id),
+    })));
+    this.hintText = el('span', { class: 'fps-editor__hint' });
+    this.alphaRow = el('label', { class: 'fps-editor__row' }, [el('span', { class: 'fps-editor__name', text: '透明度（ボタン全体）' }), this.alphaSlider, this.alphaValue]);
 
-    // 方眼の背景（ボタンより奥）と操作バー（ボタンより手前）は別の層に置く
+    // 方眼の背景（UIより奥）、開いていないUIの枠（ghost）、操作バー（一番手前）は別の層に置く
     this.editor = el('div', { class: 'fps-editor', hidden: true, 'aria-hidden': 'true' });
-    this.editorBar = el('div', { class: 'fps-editor__bar', hidden: true, role: 'dialog', 'aria-label': 'ボタン配置の編集' }, [
-        el('div', { class: 'fps-editor__head' }, [
-          el('span', { class: 'fps-editor__eyebrow', text: 'HUD LAYOUT' }),
-          el('span', { class: 'fps-editor__title', text: 'ボタン配置' }),
-          el('span', { class: 'fps-editor__hint', text: 'ドラッグで移動・選んで大きさを変更（縦と横で別々に保存）' }),
-        ]),
-        el('div', { class: 'fps-editor__sliders' }, [
-          el('label', { class: 'fps-editor__row' }, [this.selectedName, el('span', { class: 'fps-editor__name', text: '大きさ' }), this.sizeSlider, this.sizeValue]),
-          el('label', { class: 'fps-editor__row' }, [el('span', { class: 'fps-editor__name', text: '透明度（全体）' }), this.alphaSlider, this.alphaValue]),
-        ]),
-        el('div', { class: 'fps-editor__buttons' }, [
-          button('初期配置', 'undo-2', () => this.resetLayout()),
-          button('やめる', 'x', () => this.closeEditor(false)),
-          button('保存', 'check', () => this.closeEditor(true), 'btn--primary'),
-        ]),
+    this.ghostLayer = el('div', { class: 'ui-ghosts', hidden: true });
+    this.editorBar = el('div', { class: 'fps-editor__bar', hidden: true, role: 'dialog', 'aria-label': 'UI配置の調整' }, [
+      el('div', { class: 'fps-editor__head' }, [
+        el('span', { class: 'fps-editor__eyebrow', text: 'HUD LAYOUT' }),
+        el('span', { class: 'fps-editor__title', text: 'UI配置の調整' }),
+        this.hintText,
+        el('button', { class: 'ui-close-x fps-editor__close', type: 'button', 'aria-label': '閉じる（保存しない）', title: '閉じる（保存しない）', onclick: () => this.closeEditor(false) }, [icon('x')]),
+      ]),
+      this.groupTabs,
+      el('div', { class: 'fps-editor__sliders' }, [
+        el('label', { class: 'fps-editor__row fps-editor__row--item' }, [this.itemSelect, el('span', { class: 'fps-editor__name', text: '大きさ' }), this.sizeSlider, this.sizeValue]),
+        this.alphaRow,
+      ]),
+      el('div', { class: 'fps-editor__buttons' }, [
+        button('バーを上下', 'move-vertical', () => this.editorBar.classList.toggle('is-bottom')),
+        button('初期配置', 'undo-2', () => this.resetLayout()),
+        button('やめる', 'x', () => this.closeEditor(false)),
+        button('保存', 'check', () => this.closeEditor(true), 'btn--primary'),
+      ]),
     ]);
-    root.append(this.editor, this.editorBar);
+    root.append(this.editor, this.ghostLayer, this.editorBar);
   }
 
   entryOf(id) {
@@ -454,50 +490,184 @@ export class TouchControls {
     return (place[id] ??= {});
   }
 
-  openLayoutEditor() {
+  /** @param {{ returnTo?: string }} [options] returnTo='options' なら閉じたあとオプション（操作設定タブ）に戻る */
+  openLayoutEditor(options = {}) {
     this.enable();
+    this.returnTo = options.returnTo ?? null;
     this.game.panels?.close?.();
     this.backup = JSON.stringify(this.layout);
     this.editing = true;
     this.resetStick();
     document.body.classList.add('is-editing-hud');
     this.editor.hidden = false;
+    this.ghostLayer.hidden = false;
     this.editorBar.hidden = false;
-    this.select('attack');
+    this.editorBar.classList.remove('is-bottom');
+    this.setGroup(this.group ?? 'buttons');
+    // 画面の向きを変えたら枠を置き直す
+    this.onEditorResize ??= () => this.editing && this.applyLayout();
+    window.addEventListener('resize', this.onEditorResize);
   }
 
   closeEditor(save) {
     this.editing = false;
     document.body.classList.remove('is-editing-hud');
+    delete document.body.dataset.layoutGroup;
     this.editor.hidden = true;
+    this.ghostLayer.hidden = true;
+    this.ghostLayer.replaceChildren();
     this.editorBar.hidden = true;
+    window.removeEventListener('resize', this.onEditorResize);
     for (const { el: element } of this.controls.values()) element.classList.remove('is-selected');
-    if (save) this.saveLayout();
-    else this.layout = JSON.parse(this.backup);
+    if (save) {
+      this.saveLayout();
+      this.game.hud?.toast?.('UIの配置を保存しました');
+    } else this.layout = JSON.parse(this.backup);
     this.applyLayout();
+    if (this.returnTo === 'options') {
+      this.returnTo = null;
+      if (this.game.panels) {
+        this.game.panels.optionsTab = 'controls';
+        this.game.panels.open('options');
+      }
+    }
+  }
+
+  /** 今のグループで動かせるもの: [id, ラベル]。操作ボタンは controls の id、ほかは 'ui:<id>' */
+  groupItems(group = this.group) {
+    const items = [];
+    if (group === 'buttons') for (const [id, { label }] of this.controls) items.push([id, label]);
+    for (const target of UI_TARGETS) if (target.group === group) items.push([uiKey(target.id), target.label]);
+    return items;
+  }
+
+  setGroup(group) {
+    this.group = group;
+    document.body.dataset.layoutGroup = group;
+    for (const tab of this.groupTabs.children) {
+      const on = tab.dataset.group === group;
+      tab.classList.toggle('is-active', on);
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+    this.alphaRow.hidden = group !== 'buttons';
+    this.hintText.textContent = group === 'buttons'
+      ? 'ドラッグで移動・選んで大きさを変更（縦と横で別々に保存）'
+      : '枠をドラッグで移動。点線の枠は今は出ていないUI（出たときにその位置に出ます）';
+    this.itemSelect.replaceChildren(...this.groupItems().map(([id, label]) => el('option', { value: id, text: label })));
+    this.buildGhosts();
+    const items = this.groupItems();
+    this.select(items.some(([id]) => id === this.selectedId) ? this.selectedId : (group === 'buttons' ? 'attack' : items[0]?.[0]));
+  }
+
+  /** 操作ボタン以外のUIの枠を作る（大きい枠を奥に置き、小さい枠を選びやすくする） */
+  buildGhosts() {
+    this.ghosts = new Map();
+    const nodes = [];
+    for (const target of UI_TARGETS) {
+      if (target.group !== this.group) continue;
+      const key = uiKey(target.id);
+      const label = el('span', { class: 'ui-ghost__label', text: target.label });
+      const ghost = el('div', { class: 'ui-ghost', 'data-key': key, role: 'button', 'aria-label': `${target.label}を動かす` }, [label]);
+      ghost.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.startUiDrag(key, event);
+      });
+      this.ghosts.set(key, ghost);
+      nodes.push(ghost);
+    }
+    this.ghostLayer.replaceChildren(...nodes);
+    this.placeGhosts();
+  }
+
+  /** 枠を実際のUIの位置（出ていなければ目安の位置＋ずれ）に置く */
+  placeGhosts() {
+    if (!this.ghosts) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const sized = [];
+    for (const [key, ghost] of this.ghosts) {
+      const target = UI_TARGET_BY_ID.get(key.slice(3));
+      let rect = visibleRect(target);
+      ghost.classList.toggle('is-absent', !rect);
+      if (!rect) {
+        const [fx, fy, fw, fh] = target.fallback[this.orientation];
+        const entry = this.layout[this.orientation]?.[key] ?? {};
+        const s = entry.s ?? 1;
+        const cx = (fx + fw / 2 + (entry.dx ?? 0)) * w;
+        const cy = (fy + fh / 2 + (entry.dy ?? 0)) * h;
+        rect = { left: cx - (fw * w * s) / 2, top: cy - (fh * h * s) / 2, width: fw * w * s, height: fh * h * s };
+      }
+      Object.assign(ghost.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${Math.max(24, rect.width)}px`, height: `${Math.max(18, rect.height)}px` });
+      sized.push([rect.width * rect.height, ghost]);
+    }
+    sized.sort((a, b) => b[0] - a[0]).forEach(([, ghost], index) => { ghost.style.zIndex = String(index + 1); });
+    const selected = this.ghosts.get(this.selectedId);
+    if (selected) selected.style.zIndex = String(sized.length + 2);
   }
 
   resetLayout() {
-    this.layout[this.orientation] = {};
-    this.layout.opacity = 0.85;
+    const place = (this.layout[this.orientation] ??= {});
+    for (const [id] of this.groupItems()) delete place[id];
+    if (this.group === 'buttons') this.layout.opacity = 0.85;
     this.applyLayout();
   }
 
   select(id) {
     this.selectedId = id;
     for (const [key, { el: element }] of this.controls) element.classList.toggle('is-selected', key === id);
+    if (this.ghosts) for (const [key, ghost] of this.ghosts) ghost.classList.toggle('is-selected', key === id);
+    this.placeGhosts();
     this.refreshEditor();
   }
 
   refreshEditor() {
     const id = this.selectedId;
     const scale = Math.round((this.layout[this.orientation]?.[id]?.s ?? 1) * 100);
-    this.selectedName.textContent = this.controls.get(id)?.label ?? '';
+    if (id && this.itemSelect.value !== id) this.itemSelect.value = id;
     this.sizeSlider.value = scale;
     this.sizeValue.textContent = `${scale}%`;
     const alpha = Math.round(this.layout.opacity * 100);
     this.alphaSlider.value = alpha;
     this.alphaValue.textContent = `${alpha}%`;
+  }
+
+  /** 操作ボタン以外のUIを動かす: ずれ（画面に対する割合）を変える。枠が画面からはみ出さないところで止める */
+  startUiDrag(key, event) {
+    this.select(key);
+    const ghost = this.ghosts.get(key);
+    const start = ghost.getBoundingClientRect();
+    const entry = this.entryOf(key);
+    const from = { x: event.clientX, y: event.clientY, dx: entry.dx ?? 0, dy: entry.dy ?? 0 };
+    ghost.classList.add('is-dragging');
+    document.body.classList.add('is-ui-dragging');
+    const move = (e) => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      // 枠が少なくとも画面の中に収まる範囲（画面より大きい枠は端をそろえる範囲）
+      const clamp = (delta, lo, size, view) => {
+        const min = Math.min(-lo, view - lo - size);
+        const max = Math.max(-lo, view - lo - size);
+        return Math.min(max, Math.max(min, delta));
+      };
+      const mx = clamp(e.clientX - from.x, start.left, start.width, w);
+      const my = clamp(e.clientY - from.y, start.top, start.height, h);
+      entry.dx = from.dx + mx / w;
+      entry.dy = from.dy + my / h;
+      if (Math.abs(entry.dx) < 0.004) entry.dx = 0;
+      if (Math.abs(entry.dy) < 0.004) entry.dy = 0;
+      this.applyLayout();
+    };
+    const end = () => {
+      ghost.classList.remove('is-dragging');
+      document.body.classList.remove('is-ui-dragging');
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
   }
 
   startDrag(id, event) {
@@ -507,6 +677,7 @@ export class TouchControls {
     const rect = element.getBoundingClientRect();
     const offset = { x: event.clientX - (rect.left + rect.width / 2), y: event.clientY - (rect.top + rect.height / 2) };
     const half = { x: rect.width / 2 / bounds.width, y: rect.height / 2 / bounds.height };
+    document.body.classList.add('is-ui-dragging');
     const move = (e) => {
       const entry = this.entryOf(id);
       entry.x = Math.min(1 - half.x, Math.max(half.x, (e.clientX - offset.x - bounds.left) / bounds.width));
@@ -514,6 +685,7 @@ export class TouchControls {
       this.applyLayout();
     };
     const end = () => {
+      document.body.classList.remove('is-ui-dragging');
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
