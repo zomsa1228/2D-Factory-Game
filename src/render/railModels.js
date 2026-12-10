@@ -247,7 +247,7 @@ export function buildStationModel(scene) {
   const kit = new ModelKit(scene, 'station');
   kit.chamferBox(PALETTE.concreteDark, 1.96, 0.3, 3.96, 0.12, 0, 0, 0);
   kit.box(PALETTE.concrete, 1.9, 0.06, 3.9, 0, 0.3, 0);
-  kit.hazardStripe(0.1, 0.04, 3.8, -0.92, 0.36, 0, 'z', 12);
+  kit.hazardStripe(3.8, 0.04, 0.1, -0.92, 0.36, 0, 'z', 12);
   // 柱と屋根
   for (const z of [-1.6, 0, 1.6]) kit.box(PALETTE.frame, 0.14, 1.9, 0.14, 0.6, 0.36, z);
   kit.box(PALETTE.panel, 1.7, 0.12, 3.9, 0.1, 2.2, 0);
@@ -279,7 +279,7 @@ export function buildTerminalModel(scene) {
   kit.box(PALETTE.panel, 1.9, 0.1, 2.96, 0, 2.26, 0);
   kit.box(PALETTE.orange, 1.94, 0.12, 0.06, 0, 2.2, -1.48);
   kit.box(PALETTE.orange, 1.94, 0.12, 0.06, 0, 2.2, 1.48);
-  kit.hazardStripe(0.06, 0.12, 2.9, -0.95, 2.2, 0, 'z', 10);
+  kit.hazardStripe(2.9, 0.12, 0.06, -0.95, 2.2, 0, 'z', 10);
   kit.chamferBox(PALETTE.panel, 0.5, 1.0, 0.7, 0.1, 0.65, 0.36, 1.05);
   kit.box('#2a3440', 0.04, 0.3, 0.5, 0.39, 0.9, 1.05);
   kit.build(model.root);
@@ -294,7 +294,7 @@ export function buildPlatformModel(scene, options = {}) {
   const kit = new ModelKit(scene, 'platform');
   kit.chamferBox(PALETTE.concreteDark, 1.96, 0.36, 2.96, 0.12, 0, 0, 0);
   kit.box(PALETTE.frameLight, 1.8, 0.04, 2.8, 0, 0.36, 0);
-  kit.hazardStripe(0.1, 0.04, 2.8, -0.92, 0.4, 0, 'z', 10);
+  kit.hazardStripe(2.8, 0.04, 0.1, -0.92, 0.4, 0, 'z', 10);
   // 門型クレーン
   if (options.crane !== false) for (const z of [-1.35, 1.35]) {
     kit.box(PALETTE.yellow, 0.14, 2.1, 0.14, 0.85, 0.36, z);
@@ -399,7 +399,7 @@ export function buildPassengerStationModel(scene) {
   kit.box(PALETTE.panel, 1.9, 0.06, 3.9, 0, 0.36, 0);
   // ホームの縁（線路側 = -X の点字ブロック風の黄色帯）
   kit.box(PALETTE.yellow, 0.14, 0.03, 3.86, -0.86, 0.42, 0);
-  kit.hazardStripe(0.04, 0.06, 3.8, -0.96, 0.3, 0, 'z', 14);
+  kit.hazardStripe(3.8, 0.06, 0.04, -0.96, 0.3, 0, 'z', 14);
   // 片持ちの屋根（柱は奥側）
   for (const z of [-1.5, -0.3, 0.9]) {
     kit.box(PALETTE.frame, 0.12, 1.86, 0.12, 0.7, 0.42, z);
@@ -486,7 +486,7 @@ export function buildFreightTerminalModel(scene) {
   // ホーム（線路の東）
   kit.chamferBox(PALETTE.concreteDark, 2.0, 0.42, 5.96, 0.12, 0.5, 0, 0);
   kit.box(PALETTE.frameLight, 1.9, 0.04, 5.86, 0.5, 0.42, 0);
-  kit.hazardStripe(0.1, 0.04, 5.8, -0.42, 0.46, 0, 'z', 16);
+  kit.hazardStripe(5.8, 0.04, 0.1, -0.42, 0.46, 0, 'z', 16);
   // 線路の下の土台（線路のバラストより少し下）
   kit.box(PALETTE.concrete, 1.0, 0.02, 5.96, -1.0, 0, 0);
   // 門型クレーン2基（線路からホームまでまたぐ）
@@ -528,7 +528,7 @@ export function buildPassengerTerminalModel(scene) {
   kit.chamferBox(PALETTE.concreteDark, 2.0, 0.42, 5.96, 0.12, 0.5, 0, 0);
   kit.box(PALETTE.panel, 1.9, 0.06, 5.86, 0.5, 0.42, 0);
   kit.box(PALETTE.yellow, 0.14, 0.03, 5.8, -0.36, 0.48, 0);
-  kit.hazardStripe(0.04, 0.06, 5.8, -0.48, 0.34, 0, 'z', 18);
+  kit.hazardStripe(5.8, 0.06, 0.04, -0.48, 0.34, 0, 'z', 18);
   kit.box(PALETTE.concrete, 1.0, 0.02, 5.96, -1.0, 0, 0);
   for (const z of [-2.2, -0.7, 0.8]) {
     kit.box(PALETTE.frame, 0.12, 1.86, 0.12, 1.2, 0.48, z);
