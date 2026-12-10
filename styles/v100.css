@@ -637,6 +637,12 @@ body.is-fps canvas { cursor: none; }
 }
 .bench-hud__title { font-weight: 700; letter-spacing: 0.08em; color: var(--amber, #f2a33a); }
 .bench-hud__status { margin: 2px 0 6px; }
+/* 背の低い画面（スマホ横）: 途中の表は隠して、コースを歩く主人公が見えるように小さくする（2026-12-10） */
+@media (max-height: 520px) {
+  .bench-hud { top: calc(8px + var(--safe-top, 0px)); width: min(300px, calc(100% - 24px)); padding: 6px 40px 6px 10px; }
+  .bench-hud .bench-table--mini { display: none; }
+  .bench-hud__status { margin: 0; }
+}
 .bench-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 .bench-table th, .bench-table td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: right; white-space: nowrap; }
 .bench-table th:first-child { text-align: left; }
