@@ -94,7 +94,7 @@ export class TouchControls {
       button.addEventListener('pointermove', (event) => {
         if (event.pointerId !== pointer || !from) return;
         // 構え（一人称）中: 撃つボタンを押したまま指を動かすと視点が回る＝撃ちながら照準を合わせられる（2026-12-10 ユーザー）
-        if (game.fpAim?.active) {
+        if (game.fpAim?.eyeMode) {
           const prev = last ?? from;
           game.fpAim.lookPixels(event.clientX - prev.x, event.clientY - prev.y);
           last = { x: event.clientX, y: event.clientY };
@@ -183,11 +183,19 @@ export class TouchControls {
       this.flash(this.aimButton);
     });
     this.aimButton.style.display = 'none';
+    // 視点（2026-12-10 ユーザー「一人称視点と三人称視点切り替えボタン欲しい」）: 押すたびに一人称 ⇔ 三人称。一人称の間は点灯
+    this.viewButton = fpsButton('view', 'scan-eye', '視点', 'fps-btn--view');
+    this.viewButton.addEventListener('pointerdown', (event) => {
+      if (this.editing) return;
+      event.preventDefault();
+      game.fpAim?.toggleView();
+      this.flash(this.viewButton);
+    });
     // ソナー（2026-12-03 ユーザー指示: アイテムではなくいつでも使える。PC の V にあたる）
     this.sonarButton = press(fpsButton('sonar', 'radar', 'ソナー', 'fps-btn--sonar'), 'sonar');
     // マップ（1.0.0 仕様 6.6: スマホは調べる対象の十字キーの上）
     this.mapButton = press(fpsButton('map', 'map', 'マップ', 'fps-btn--map'), 'map');
-    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.attackButton, this.interactButton, this.targetButton, this.reloadButton, this.aimButton, this.sonarButton, this.mapButton]);
+    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.attackButton, this.interactButton, this.targetButton, this.reloadButton, this.aimButton, this.viewButton, this.sonarButton, this.mapButton]);
 
     /* ---------- 運転用の操作（押している間だけ効く）。値は main.js の運転処理が drive から読む ---------- */
     this.drive = { accel: false, brake: false, left: false, right: false };
@@ -260,6 +268,11 @@ export class TouchControls {
     const want = visible || this.editing ? '' : 'none';
     if (this.aimButton.style.display !== want) this.aimButton.style.display = want;
     this.aimButton.classList.toggle('is-active', Boolean(active));
+  }
+
+  /** 視点ボタンの点灯（一人称視点の間） */
+  setViewActive(active) {
+    this.viewButton?.classList.toggle('is-active', Boolean(active));
   }
 
   /** 選んでいる道具・対象に合わせて、調べる・攻撃/使うのボタンの文字とアイコンを変える。使えないボタンは薄くする */

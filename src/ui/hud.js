@@ -64,6 +64,8 @@ export class Hud {
       padHint('MENU', 'オプション', 'hud-menu__pad'),
       iconButton('rotate-ccw', 'カメラを左に回転', { key: 'Q', iconOnly: true, onclick: () => game.cameraRig.rotate(-1) }),
       iconButton('rotate-cw', 'カメラを右に回転', { key: 'E', iconOnly: true, onclick: () => game.cameraRig.rotate(1) }),
+      // 一人称視点 ⇔ 三人称視点（2026-12-10。スマホは操作ボタンの「視点」）
+      this.viewButton = iconButton('scan-eye', '一人称視点 ⇔ 三人称視点', { key: '@view', iconOnly: true, className: 'btn--view', onclick: () => game.fpAim?.toggleView() }),
       this.muteButton = iconButton('volume-2', '音を消す', { iconOnly: true, className: 'btn--sound', onclick: () => this.refreshMute(game.audio.toggleMute()) }),
       iconButton('map', 'マップ', { key: '@map', iconOnly: true, className: 'btn--map', onclick: () => game.panels.toggle('map') }),
       iconButton('hammer', '建築', { key: '@build', pad: '@build', onclick: () => game.toggleBuildMode() }),

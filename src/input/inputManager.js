@@ -92,6 +92,8 @@ export class InputManager {
     const canvas = this.canvas;
     const position = (event) => {
       const rect = canvas.getBoundingClientRect();
+      // カーソルを固定している間（一人称）はカーソルが画面の中央にある扱い（clientX は固定した時のまま変わらない）
+      if (document.pointerLockElement === canvas) return { x: rect.width / 2, y: rect.height / 2 };
       return { x: event.clientX - rect.left, y: event.clientY - rect.top };
     };
     // ピンチ（2本指の距離の変化）でカメラ距離を変える

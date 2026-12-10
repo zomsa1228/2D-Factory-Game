@@ -290,7 +290,7 @@ class Game {
     });
     this.events.on('combat:hit', ({ target, amount, killed }) => {
       this.overlay?.showDamage(target.center, amount, killed);
-      if (this.fpAim?.active) this.fpAim.showHit(killed);
+      if (this.fpAim?.eyeMode) this.fpAim.showHit(killed);
     });
     this.renderer.isFloorCell = (x, z) => this.factory.foundationAt.has(`${x},${z}`);
     this.renderer.groundLevelAt = (x, z) => this.factory.groundLevel(x, z);
@@ -944,7 +944,7 @@ class Game {
   fpTriggerDown() {
     const entry = this.hotbar.selectedEntry;
     const equip = entry ? this.hotbar.equipOf(entry) : null;
-    if (!equip || !this.fpAim?.active || !this.canUseButtons()) return;
+    if (!equip || !this.fpAim?.firing || !this.canUseButtons()) return;
     if (!this.hotbar.isAvailable(entry)) {
       this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
       return;
@@ -1427,7 +1427,7 @@ class Game {
       if (!mouseOrbit && !touchOrbit) return;
       if (event.button === 1) event.preventDefault(); // 中ボタンの自動スクロールを止める
       this.cameraDrag = { id: event.pointerId, start: point, last: point, moved: false };
-      this.canvas.setPointerCapture?.(event.pointerId);
+      try { this.canvas.setPointerCapture?.(event.pointerId); } catch { /* カーソル固定中（一人称）は捕まえられない */ }
     });
     this.input.onPointer('move', (point, event) => {
       const pan = this.buildPan;
@@ -1467,9 +1467,10 @@ class Game {
         const sensitivity = this.settings.get('cameraSensitivity');
         const flipX = this.settings.get('invertX') ? -1 : 1;
         const flipY = this.settings.get('invertY') ? -1 : 1;
-        // 構えている（一人称）間のなぞりは視点を回す
-        if (this.fpAim?.active) {
+        // 構えている（一人称）間・一人称視点のなぞり（マウスは右・中ドラッグ）は視点を回す
+        if (this.fpAim?.eyeMode) {
           if (isTouchDrag(event)) this.fpAim.lookPixels(point.x - drag.last.x, point.y - drag.last.y);
+          else if (document.pointerLockElement !== this.canvas) this.fpAim.lookMousePixels(point.x - drag.last.x, point.y - drag.last.y);
           drag.last = point;
           return;
         }
@@ -1516,7 +1517,7 @@ class Game {
     });
     this.input.onPointer('up', (point, event) => {
       // 構えている（一人称）間のマウス、銃・弓を持っての右クリックは、調べる・開くのクリックにしない
-      if (event.pointerType !== 'touch' && (this.fpAim?.active || (event.button === 2 && this.fpAim?.canUse()))) return;
+      if (event.pointerType !== 'touch' && (this.fpAim?.firing || (event.button === 2 && this.fpAim?.canUse()))) return;
       // ピンチした指を離したときは、クリック扱いにしない（建築中なら途中のなぞりも取り消す）
       if (this.input.pinching) {
         if (this.buildMode.active) this.buildMode.cancelLine?.();
@@ -1580,7 +1581,7 @@ class Game {
       if (this.action && this.action.pointerId === event.pointerId) this.action.point = point;
     });
     this.input.onPointer('down', (point, event) => {
-      if (this.fpAim?.active) return; // 構えている間の引き金は firstPersonAim の mousedown から
+      if (this.fpAim?.firing) return; // 一人称で銃・弓を持っている間の引き金は firstPersonAim の mousedown から
       const entry = this.actionEntry();
       if (!entry) return;
       const isTouch = event.pointerType === 'touch';
@@ -1608,7 +1609,7 @@ class Game {
         return;
       }
       this.action = { pointerId: event.pointerId, point, equip, isTouch, startedAt: performance.now() };
-      this.canvas.setPointerCapture?.(event.pointerId);
+      try { this.canvas.setPointerCapture?.(event.pointerId); } catch { /* カーソル固定中（一人称）は捕まえられない */ }
       if (equip.type === 'melee' || equip.type === 'thrust') this.attack(equip, point);
       if (equip.type === 'chainsaw') this.startChainsaw(equip);
     });
@@ -1736,10 +1737,10 @@ class Game {
       this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
       return;
     }
-    if (this.fpAim?.active && FP_TYPES.has(equip.type)) this.fpTriggerDown();
+    if (this.fpAim?.firing && FP_TYPES.has(equip.type)) this.fpTriggerDown();
     else if (equip.type === 'auto') this.useHeld = equip;
     else if (equip.type === 'single' || equip.type === 'shotgun' || equip.type === 'bow') this.aimHold = { equip, item: entry.item, dir: null, startedAt: performance.now() };
-    else this.attackAt(equip, this.autoAimPoint(equip));
+    else this.attackAt(equip, this.fpAim?.eyeMode ? this.fpAim.groundAim(equip.range) : this.autoAimPoint(equip)); // 一人称視点は向いている方へ
   }
 
   /** 使うボタン（スマホの「使う」・キーボードの G・パッドの LT）: 食べる・種を蒔く・スキャナー・起爆装置・チェーンソー */
@@ -1918,8 +1919,8 @@ class Game {
   }
 
   attack(equip, screenPoint) {
-    // 構えている（一人称）間は画面の中央へ撃つ。向きは fireShot が目線から決める
-    if (this.fpAim?.active && FP_TYPES.has(equip.type)) {
+    // 一人称（構え・一人称視点）の間は画面の中央へ撃つ・振る。銃の向きは fireShot が目線から決める
+    if (this.fpAim?.eyeMode) {
       this.attackAt(equip, this.fpAim.groundAim(equip.range));
       return;
     }
@@ -1974,7 +1975,7 @@ class Game {
       return;
     }
     // 銃: 構えが上がりきる前なら、上がった瞬間に撃つ（最大 0.2 秒待つ）
-    if (!this.fpAim?.active && (this.playerModel.aimWeight ?? 1) < 0.8) {
+    if (!this.fpAim?.firing && (this.playerModel.aimWeight ?? 1) < 0.8) {
       if (!this.pendingShot) this.pendingShot = { equip, aim, until: performance.now() + 200 };
       return;
     }
@@ -2006,7 +2007,7 @@ class Game {
 
   /** 銃を撃つ（構えた銃口から弾道を出す） */
   fireShot(equip, aim) {
-    if (this.fpAim?.active) {
+    if (this.fpAim?.firing) {
       this.fireShotFirstPerson(equip);
       return;
     }
@@ -2066,9 +2067,12 @@ class Game {
     }
     const muzzle = fp.muzzle();
     let anyHit = false;
-    // 構えているので精度（ADS）のばらつき。動いていると広がるアタッチメントもある
+    // 構えているので精度（ADS）のばらつき。動いていると広がるアタッチメントもある。
+    // 一人称視点で構えずに撃つ（腰だめ）ときは腰だめのばらつき
     const moving = this.player.horizontalSpeed > 0.3 ? 1 : 0;
-    const aimSpread = (equip.spreadAds ?? (equip.spreadDegrees ?? 0) * 0.5) * (1 + moving * (0.5 + (equip.adsMoveSpread ?? 0)));
+    const aimSpread = fp.active
+      ? (equip.spreadAds ?? (equip.spreadDegrees ?? 0) * 0.5) * (1 + moving * (0.5 + (equip.adsMoveSpread ?? 0)))
+      : (equip.spreadHip ?? equip.spreadDegrees ?? 0) * (1 + moving * 0.5);
     if (equip.type === 'shotgun') {
       // 粒を円錐に散らす。遠いほど弱い（三人称と同じ減り方）
       const pellets = equip.pellets ?? 8;
@@ -2134,7 +2138,7 @@ class Game {
       this.combat.setCooldown(this.loop.tickCount, { cooldownSeconds: equip.burstGapSeconds ?? 0.35 });
       return;
     }
-    if (this.fpAim?.active) this.fireShotFirstPerson(equip);
+    if (this.fpAim?.firing) this.fireShotFirstPerson(equip);
     else this.fireShot(equip, burst.aim ?? this.autoAimPoint(equip));
   }
 
@@ -2338,9 +2342,10 @@ class Game {
       return;
     }
     // 構えている（一人称）間: 狙いの線は出さない（照準は画面の中央）。ライフルは押している間撃ち続ける
-    if (this.fpAim?.active) {
+    // 一人称視点で銃・弓以外（剣など）を持っているときも、地面の狙いの輪は出さない（向いている方へ振る）
+    if (this.fpAim?.eyeMode) {
       this.renderer.effects.showAim(null);
-      if (this.action?.pointerId === 'fp' && weapon.type === 'auto') this.attack(weapon, null);
+      if (this.fpAim.firing && this.action?.pointerId === 'fp' && weapon.type === 'auto') this.attack(weapon, null);
       return;
     }
     const screenPoint = this.action?.point ?? (this.touch.enabled ? null : this.mousePoint);
@@ -2472,6 +2477,7 @@ class Game {
       return;
     }
     if (input.wasPressed('aim')) this.toggleAim();
+    if (input.wasPressed('view')) this.fpAim?.toggleView(); // 一人称視点 ⇔ 三人称視点（2026-12-10）
     if (input.wasPressed('cameraLeft')) rig.rotate(-1); // 画面右上の回転ボタン（十字キーからは外した。2026-12-05）
     if (input.wasPressed('cameraRight')) rig.rotate(1);
     if (input.wasPressed('zoomIn')) rig.zoomBy(-2);

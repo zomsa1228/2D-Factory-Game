@@ -10,6 +10,7 @@
  * - コントローラー: 近い順に自動で選び、十字キー ← → で画面の左右の隣へ（2026-12-05: カメラ90°回転の代わり）。
  * - キーボード＋マウス: マウスカーソルを合わせた対象に ↓ を出す（届く範囲のものだけ）。クリックでそのまま実行。
  *   合わせていないときは一番近いもの（F で調べられる）。Z = 左の隣・X = 右の隣（2026-12-05）。
+ * - 一人称（構え・一人称視点、2026-12-10）: どの端末でも画面の中央（照準）の先の物を選ぶ。
  * - 切り替えたときは小さなカチッという音（ui-click）。
  */
 export class TargetSelector {
@@ -42,7 +43,13 @@ export class TargetSelector {
 
     if (this.lockKey && !list.some((c) => c.key === this.lockKey)) this.lockKey = null;
     let current = null;
-    if (this.usingMouse()) {
+    if (game.fpAim?.eyeMode) {
+      // 一人称（2026-12-10 視点切り替え）: 画面の中央（照準）の先の物。なければ選んだ物、マウス・パッドは一番近い物
+      const hover = this.hoverCandidateKey(true);
+      current = hover ? list.find((c) => c.key === hover) : null;
+      if (!current && this.lockKey) current = list.find((c) => c.key === this.lockKey);
+      if (!current && !(game.touch?.enabled && !game.gamepad?.usingPad)) current = list[0] ?? null;
+    } else if (this.usingMouse()) {
       const hover = this.hoverCandidateKey();
       current = hover ? list.find((c) => c.key === hover) : null;
       if (!current && this.lockKey) current = list.find((c) => c.key === this.lockKey);
@@ -56,9 +63,9 @@ export class TargetSelector {
   }
 
   /** マウスカーソルの下の物（重いので、マウスが動いたときと0.15秒ごとだけ調べる） */
-  hoverCandidateKey() {
+  hoverCandidateKey(center = false) {
     const game = this.game;
-    const point = game.mousePoint;
+    const point = center ? { x: game.canvas.clientWidth / 2, y: game.canvas.clientHeight / 2 } : game.mousePoint;
     if (!point) return null;
     const now = performance.now();
     const moved = !this.lastHoverPoint || this.lastHoverPoint.x !== point.x || this.lastHoverPoint.y !== point.y;

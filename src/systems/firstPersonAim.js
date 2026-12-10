@@ -12,6 +12,14 @@
  *
  * カメラは cameraRig の fp* 値で一人称へなめらかに切り替える（同じカメラのまま。地形の読み込み・選択はそのまま動く）。
  * ビューモデルはカメラの子にして renderingGroupId 2 で描く（深さを消してから描くので、壁に近づいても埋まらない）。
+ *
+ * 視点の切り替え（2026-12-10 ユーザー「普通に一人称視点と三人称視点切り替えボタン欲しい」）:
+ * 構えとは別に、普段の移動中も一人称のままにできる（viewFirst。オプションに保存）。
+ *     PC        H キー（操作設定で変えられる）・右上の目のボタン。マウスで視点（カーソル固定。外れたら画面をクリックで戻る）
+ *     パッド    十字キー↑（ズームが一番近いときにもう一度押す）で一人称、十字キー↓で三人称
+ *     スマホ    「視点」ボタン（UI配置で動かせる）
+ * 一人称の間は画面の中央が「狙う所」: 調べる対象・クリック・攻撃の向きは中央。銃・弓は腰だめで画面の中央へ撃てる（構えると覗く）。
+ * 建築・運転・乗車・採掘の間は三人称に戻り、終わるとまた一人称になる。
  */
 import { buildItemModel } from '../render/itemModels.js';
 import { WEAPON_SPECS } from '../render/hero/heroWeapons.js';
@@ -100,6 +108,8 @@ export class FirstPersonAim {
     this.recoveryRate = 1;
     this.cycle = null; // 撃つたびの操作（ボルト・ポンプ・スライド）{ equip, start }
     this.sightShown = false;
+    this.viewFirst = Boolean(game.settings?.get('firstPersonView')); // 普段の視点が一人称か（2026-12-10）
+    this.eyeWas = false;
     this.buildCrosshair();
     this.buildSight();
     this.bindMouse();
@@ -123,6 +133,42 @@ export class FirstPersonAim {
     if (game.buildMode.active || game.driving || game.riding || game.panels.isOpen || game.mining.active) return false;
     if (game.landing?.blocksInput || game.loadGuard?.paused) return false;
     return Boolean(this.weapon());
+  }
+
+  /** 普段の一人称視点が使える場面か（建築・運転・乗車・採掘の間は三人称に戻す） */
+  canView() {
+    const game = this.game;
+    if (game.buildMode.active || game.driving || game.riding || game.mining.active) return false;
+    if (game.landing?.blocksInput) return false;
+    return true;
+  }
+
+  /** 普段の一人称視点になっているか（構えていなくても） */
+  get viewOn() {
+    return this.viewFirst && this.canView();
+  }
+
+  /** カメラが目の位置にあるか（構え・一人称視点のどちらか）。画面の中央が狙う所になる */
+  get eyeMode() {
+    return this.active || this.viewOn;
+  }
+
+  /** 目から撃つか（一人称で銃・弓を持っている）。構えていなければ腰だめ */
+  get firing() {
+    return this.eyeMode && Boolean(this.weapon());
+  }
+
+  /** 一人称視点 ⇔ 三人称視点（H キー・右上の目のボタン・スマホの「視点」ボタン・パッドの十字キー） */
+  toggleView(on = !this.viewFirst) {
+    on = Boolean(on);
+    if (on === this.viewFirst) return;
+    this.viewFirst = on;
+    this.game.settings?.set('firstPersonView', on);
+    if (on && !this.canView()) this.game.hud?.toast('一人称視点にしました（建築・運転の間は三人称です）');
+    else this.game.hud?.toast(on ? '一人称視点' : '三人称視点');
+    this.game.audio?.play('click');
+    if (on) this.requestLock();
+    else if (!this.active) this.releaseLock();
   }
 
   /** ズーム倍率: サイトの倍率（なければ少しだけ） */
@@ -183,12 +229,24 @@ export class FirstPersonAim {
       const onCanvas = event.target === canvas || document.pointerLockElement === canvas;
       const pressed = (bit) => (now & bit) && !(before & bit);
       const released = (bit) => !(now & bit) && (before & bit);
+      // 一人称視点でカーソルが外れているとき（Esc・画面を開いた後）: 画面の左クリックはカーソルを固定し直すだけ（そのクリックでは何もしない）
+      if (pressed(1) && event.target === canvas && this.eyeMode && !this.game.touch?.enabled && document.pointerLockElement !== canvas && this.lockAvailable !== false) {
+        this.requestLock();
+        this.swallowUp = true;
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (released(1) && this.swallowUp) {
+        this.swallowUp = false;
+        event.stopImmediatePropagation();
+        return;
+      }
       if (pressed(2) && onCanvas && this.canUse()) {
         this.setHeld('mouse', true);
         this.requestLock();
       }
       if (released(2)) this.setHeld('mouse', false);
-      if (pressed(1) && onCanvas && this.active) {
+      if (pressed(1) && onCanvas && this.firing) {
         this.leftHeld = true;
         this.game.fpTriggerDown();
       }
@@ -202,7 +260,7 @@ export class FirstPersonAim {
     window.addEventListener('pointermove', (event) => {
       // 押したまま別のボタンを押す・離すと pointermove の button にそのボタンが入る（ただの移動は -1。ロック中に buttons が 0 で来るブラウザもあるので見ない）
       if (event.button !== -1 && event.button !== undefined) onButtons(event);
-      if (event.pointerType !== 'mouse' || !this.active) return;
+      if (event.pointerType !== 'mouse' || !this.eyeMode) return;
       const locked = document.pointerLockElement === canvas;
       if (!locked && !this.holds.has('mouse')) return;
       // カーソルを固定した直後は、ブラウザが大きな移動量を1回送ってくることがあるので捨てる
@@ -228,6 +286,11 @@ export class FirstPersonAim {
       this.lockChangedAt = performance.now();
       // Esc などで外れたら、切り替えで構えていたときは構えを解く
       if (document.pointerLockElement !== canvas && this.toggled && !this.game.touch?.enabled) this.toggled = false;
+      // 一人称視点のままカーソルが外れたら、戻し方を一度だけ知らせる
+      if (document.pointerLockElement !== canvas && this.viewOn && !this.game.touch?.enabled && !this.lockHinted) {
+        this.lockHinted = true;
+        this.game.hud?.toast('画面をクリックすると、マウスで視点を動かす操作に戻ります');
+      }
     });
   }
 
@@ -236,8 +299,8 @@ export class FirstPersonAim {
     if (this.game.touch?.enabled || document.pointerLockElement === canvas) return;
     try {
       const result = canvas.requestPointerLock?.();
-      result?.catch?.(() => {});
-    } catch { /* 使えないブラウザはロックなし（押している間のマウスの動きで回す） */ }
+      result?.then?.(() => { this.lockAvailable = true; }, () => { this.lockAvailable = false; });
+    } catch { this.lockAvailable = false; /* 使えないブラウザはロックなし（押している間のマウスの動きで回す） */ }
   }
 
   releaseLock() {
@@ -251,7 +314,7 @@ export class FirstPersonAim {
 
   /** 視点を回す。yaw は右回りが +、pitch は上が +（ラジアン） */
   look(yaw, pitch) {
-    if (!this.active) return;
+    if (!this.eyeMode) return;
     const rig = this.game.cameraRig;
     rig.camera.alpha -= yaw;
     rig.directionIndex = Math.round(rig.yaw / (Math.PI / 2));
@@ -259,6 +322,15 @@ export class FirstPersonAim {
     // 武器は少し遅れてついてくる
     this.sway.x = Math.max(-0.05, Math.min(0.05, this.sway.x - yaw * 0.35));
     this.sway.y = Math.max(-0.05, Math.min(0.05, this.sway.y - pitch * 0.35));
+  }
+
+  /** マウスのドラッグ（px。カーソルを固定できないときの一人称視点） */
+  lookMousePixels(dx, dy) {
+    const settings = this.game.settings;
+    const scale = (MOUSE_RAD_PER_PX * (settings.get('cameraSensitivity') ?? 1)) / this.zoomSensitivityDivisor();
+    const flipX = settings.get('invertX') ? -1 : 1;
+    const flipY = settings.get('invertY') ? -1 : 1;
+    this.look(dx * scale * flipX, -dy * scale * flipY);
   }
 
   /** スマホのなぞり（px） */
@@ -407,16 +479,35 @@ export class FirstPersonAim {
     const want = can && (this.holds.size > 0 || this.toggled);
     if (want && !this.active) this.enter();
     else if (!want && this.active) this.exit();
+    // ボタンの点灯（右上の目・スマホの視点）
+    if (this.viewShown !== this.viewFirst) {
+      this.viewShown = this.viewFirst;
+      game.hud?.viewButton?.classList.toggle('is-active', this.viewFirst);
+      game.touch?.setViewActive?.(this.viewFirst);
+    }
+    // 一人称視点（構えとは別）に入る・出る
+    const eye = this.eyeMode;
+    if (eye !== this.eyeWas) {
+      this.eyeWas = eye;
+      if (eye && this.blend <= 0) this.pitch = -0.04; // 見下ろしから入るときはほぼ水平
+      document.body.classList.toggle('is-fps', eye);
+      document.body.classList.toggle('is-fp-view', eye && !this.active);
+      if (!eye) this.releaseLock();
+    }
+    if (eye) document.body.classList.toggle('is-fp-view', !this.active);
+    // 画面（パネル）を開いたらカーソルを放す（閉じた後は画面をクリックで視点に戻る）
+    if (eye && (game.panels.isOpen || game.loadGuard?.paused)) this.releaseLock();
 
     // カメラの切り替え（0.18 秒ほど。アタッチメントの「構える速さ」で速くなる）
     const speed = (deltaSeconds / 0.18) * Math.max(0.3, this.weapon()?.raiseSpeed ?? 1);
-    this.blend = this.active ? Math.min(1, this.blend + speed) : Math.max(0, this.blend - speed);
+    this.blend = eye ? Math.min(1, this.blend + speed) : Math.max(0, this.blend - speed);
     const rig = game.cameraRig;
     rig.fpBlend = this.blend;
     if (this.blend > 0) {
       rig.fpEye = this.eye();
       rig.fpPitch = this.pitch;
-      rig.fpZoom = this.active ? this.cameraZoom() : rig.fpZoom ?? 1;
+      if (this.active) rig.fpZoom = this.cameraZoom();
+      else if (eye) rig.fpZoom = 1 + ((rig.fpZoom ?? 1) - 1) * Math.exp(-deltaSeconds * 14); // 構えを解いたら元の画角へ
     }
 
     // キャラは一人称の間は消す（カメラが頭の中に入るため）。乗り物などで消しているときは触らない
@@ -439,6 +530,10 @@ export class FirstPersonAim {
       // キャラはカメラの向きを向く。照準はマウスの代わりに画面の中央
       game.player.faceTowards(rig.yaw + Math.PI, 0.3);
       if (!game.touch?.enabled) game.mousePoint = { x: game.canvas.clientWidth / 2, y: game.canvas.clientHeight / 2 };
+    } else if (eye) {
+      // 一人称視点: キャラはカメラの向きを向き、画面の中央が狙う所
+      game.player.faceTowards(rig.yaw + Math.PI, 0.3);
+      if (!game.touch?.enabled) game.mousePoint = { x: game.canvas.clientWidth / 2, y: game.canvas.clientHeight / 2 };
     }
     this.updateView(deltaSeconds);
     this.updateCrosshair(deltaSeconds);
@@ -452,7 +547,7 @@ export class FirstPersonAim {
     if (this.blend <= 0) this.pitch = -0.04;
     game.aimHold = null;
     game.renderer.effects.showAim(null);
-    document.body.classList.add('is-aiming', 'is-fps');
+    document.body.classList.add('is-aiming');
     game.audio?.play('click');
     game.player.speedScale = AIM_WALK_SCALE;
     game.hud?.renderHotbar?.();
@@ -461,9 +556,9 @@ export class FirstPersonAim {
   exit() {
     const game = this.game;
     this.active = false;
-    this.releaseLock();
-    if (game.action?.pointerId === 'fp') game.action = null;
-    document.body.classList.remove('is-aiming', 'is-fps');
+    if (!this.viewOn) this.releaseLock(); // 一人称視点のままなら、マウスの視点はそのまま
+    if (game.action?.pointerId === 'fp' && !this.firing) game.action = null;
+    document.body.classList.remove('is-aiming');
     game.player.speedScale = 1;
     game.hud?.renderHotbar?.();
   }
@@ -1008,8 +1103,10 @@ export class FirstPersonAim {
 
   updateCrosshair(deltaSeconds) {
     const el = this.crosshair;
-    const show = this.active && this.blend > 0.7;
+    const show = this.eyeMode && this.blend > 0.7;
     el.classList.toggle('is-on', show);
+    // 一人称視点で銃・弓を持っていないときは中央の点だけ
+    el.classList.toggle('is-dot', show && !this.active && !this.weapon());
     if (!show) return;
     const game = this.game;
     const equip = this.weapon();
