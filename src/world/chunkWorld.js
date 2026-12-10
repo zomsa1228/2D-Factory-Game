@@ -936,7 +936,7 @@ export class ChunkedWorld {
     const chunk = this.chunkAtCell(x, z);
     const cell = chunk.statics.get((z & CHUNK_MASK) * CHUNK + (x & CHUNK_MASK));
     if (!cell) return null;
-    if (this.cutTrees.has(cell.refId)) return null;
+    if (this.cutTrees.has(cell.refId) || this.removedRocks?.has(cell.refId)) return null; // removedRocks: ベンチマークのコースでどけた岩
     return cell;
   }
 

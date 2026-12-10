@@ -169,9 +169,12 @@ class Game {
     this.trees = new Map(this.layout.trees.map((tree) => [tree.id, tree]));
     /** 取り尽くした木ID */
     this.cutTrees = new Set();
+    /** どけた岩ID（ベンチマークのコースを作るときだけ。2026-12-10） */
+    this.removedRocks = new Set();
     if (this.layout.chunked) {
       const world = this.layout.world;
       world.cutTrees = this.cutTrees;
+      world.removedRocks = this.removedRocks;
       world.onChunkLoaded = (chunk) => { for (const tree of chunk.trees) this.trees.set(tree.id, tree); };
       world.onChunkUnloaded = (chunk) => { for (const tree of chunk.trees) if (this.trees.get(tree.id) === tree) this.trees.delete(tree.id); };
       for (const chunk of world.chunks.values()) world.onChunkLoaded(chunk);
@@ -236,6 +239,7 @@ class Game {
     // ---- 描画（GPU側） ----
     this.renderer = new WorldRenderer(this.scene, data);
     this.renderer.isTreeCut = (id) => this.cutTrees.has(id);
+    this.renderer.removedRocks = this.removedRocks;
     this.renderer.isCoverBlocked = (x, z) => Boolean(this.grid.get(x, z)) || this.factory.hasGroundFoundation(x, z);
     this.renderer.buildTerrain(this.worldConfig, this.layout);
     this.farmRenderer = new FarmRenderer(this.scene, this);
@@ -515,6 +519,16 @@ class Game {
     if (this.mining.active && this.mining.node?.id === treeId) this.stopMining();
   }
 
+  /** どけた岩（ベンチマークのコースのセーブ）をどけたままにする。ふつうのセーブには無い */
+  restoreRemovedRocks(list) {
+    for (const id of list ?? []) {
+      this.removedRocks.add(id);
+      this.renderer.removeRock?.(id);
+      const match = /^rock_(-?\d+)_(-?\d+)$/.exec(id);
+      if (match && this.grid.get(Number(match[1]), Number(match[2]))?.refId === id) this.grid.clear(Number(match[1]), Number(match[2]));
+    }
+  }
+
   /** セーブの状態に木を合わせる（新規ワールドなら全部生えている） */
   restoreTrees(cutList, woodLeft = {}) {
     if (this.layout.chunked) {
@@ -733,6 +747,7 @@ class Game {
     this.factory.removeAll();
     // 切った木を先に消しておく（木の跡に建てた設備が、まだ立っている木と重なって読み込めなくなるのを防ぐ）
     this.restoreTrees(saved.world?.cutTrees ?? [], saved.world?.treeWood ?? {});
+    this.restoreRemovedRocks(saved.world?.removedRocks);
     // 古いセーブにない「最初から解放」の設備も解放しておく
     this.factory.unlocked = new Set([...saved.factory.unlocked, ...[...this.data.buildings.values()].filter((def) => def.unlockedAtStart).map((def) => def.id)]);
     const legacyFoundations = [];
@@ -829,6 +844,7 @@ class Game {
     for (const id of saved.gunMigrationReturned ?? []) if (this.data.items.has(id) && this.inventory.add(id, 1) < 1) this.factory.cloud.add(id, 1);
     this.setCreative(Boolean(saved.creative), { silent: true });
     this.restoreTrees(saved.world?.cutTrees ?? [], saved.world?.treeWood ?? {});
+    this.restoreRemovedRocks(saved.world?.removedRocks);
     this.player.loadFrom(saved.player);
     this.farm.loadFrom(saved.farm ?? null);
     if (typeof saved.cameraYaw === 'number') this.cameraRig.setView(saved.cameraYaw, saved.cameraPitch);
@@ -2443,6 +2459,14 @@ class Game {
       return;
     }
 
+    // ベンチマークのコースを歩いている間（2026-12-10）: 手の操作の代わりに、道に沿った向きで主人公を歩かせる
+    if (this.benchmark?.walking) {
+      this.moveDirection = { ...this.benchmark.moveDirection };
+      this.wantsDash = false;
+      this.driveControls = { throttle: 0, steer: 0, brake: true };
+      return;
+    }
+
     // 緊急停止中（仕様24-4）: ダイアログの操作だけ受け付ける
     if (this.loadGuard.paused) {
       this.moveDirection = { x: 0, z: 0 };
@@ -2712,7 +2736,7 @@ class Game {
 
     this.handleFrameInput(deltaSeconds);
     this.loop.advance(deltaMs);
-    this.benchmark?.frame(deltaSeconds); // ベンチマーク中: 自動で歩かせて数値を取る
+    this.benchmark?.frame(deltaSeconds); // ベンチマーク中: コースの道を歩かせて数値を取る
     this.landing?.update(deltaSeconds);
     this.story.update(deltaSeconds);
     this.areas.update(deltaSeconds);

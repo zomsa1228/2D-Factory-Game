@@ -627,15 +627,18 @@ export class WorldRenderer {
       return entry.treeIds.length - 1;
     };
     this.treeInstances = new Map();
+    this.rockInstances = new Map();
     const shownNodes = new Set();
     for (const c of chunks) {
       const content = this.chunkContent(c.cx, c.cz);
       for (const decoration of content.decorations) {
         if (decoration.kind === 'tree' && this.isTreeCut(decoration.id)) continue;
+        if (decoration.kind !== 'tree' && this.removedRocks?.has(decoration.id)) continue; // ベンチマークの道を通すためにどけた岩
         const variants = prototypes[decoration.kind];
         const variant = variants[(((decoration.x * 7 + decoration.z * 13) % variants.length) + variants.length) % variants.length]; // 負の座標でも 0 以上
         const index = push(variant, decoration.x + 0.5, decoration.y ?? 0, decoration.z + 0.5, decoration.scale, decoration.angle, decoration.kind === 'tree' ? decoration.id : null);
         if (decoration.kind === 'tree') this.treeInstances.set(decoration.id, { mesh: variant, index });
+        else this.rockInstances.set(decoration.id, { mesh: variant, index });
       }
       for (const node of content.nodes) {
         shownNodes.add(node.id);
@@ -744,6 +747,15 @@ export class WorldRenderer {
     if (!entry) return;
     this.culledDecorations.get(entry.mesh)?.setHidden(entry.index, true);
     this.treeInstances.delete(treeId);
+  }
+
+  /** 岩をどける（ベンチマークのコースを作るときだけ使う。ふつうの遊びでは岩は消えない） */
+  removeRock(rockId) {
+    (this.removedRocks ??= new Set()).add(rockId); // main.js が Game の removedRocks を渡している
+    const entry = this.rockInstances?.get(rockId);
+    if (!entry) return;
+    this.culledDecorations.get(entry.mesh)?.setHidden(entry.index, true);
+    this.rockInstances.delete(rockId);
   }
 
   /** 設備の置かれたセルの草花を隠す／戻す */

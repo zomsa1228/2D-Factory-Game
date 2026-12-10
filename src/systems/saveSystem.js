@@ -141,6 +141,7 @@ export class SaveSystem {
         generator: game.worldConfig.generator ?? 1,
         cutTrees: [...game.cutTrees],
         treeWood: game.treeWoodState(),
+        ...(game.removedRocks?.size ? { removedRocks: [...game.removedRocks] } : {}),
       },
       tick: game.loop.tickCount,
       cameraDirection: game.cameraRig.directionIndex,
