@@ -1,6 +1,6 @@
 /**
  * panels.js
- * 画面中央に開くパネル類: 持ち物、設備、Hub納品、セーブ・ロード、オプション（設定・操作の割り当て・操作説明・Mod）。
+ * 画面中央に開くパネル類: 持ち物、設備、Hub納品、セーブ・ロード、オプション（設定・操作設定・操作説明・Mod）。
  * 一度に開くのは1つだけ。パネルを開いている間もゲーム内時間は進む（オフライン進行・一時停止なし）。
  */
 import { wireLength } from '../systems/power.js';
@@ -46,7 +46,7 @@ function padHelpRows(settings) {
     ['探索', `左スティック 移動 / 右スティック カメラ / ${b('jump')} ジャンプ / ${b('slide')} スライド / ${b('interact')} 調べる・採掘・乗る / ${b('build')} 建築`],
     ['探索', `${b('attack')} 攻撃・使う（ホットバーで選んでいる物で変わる。武器=攻撃、食べ物=食べる、種=蒔く）/ ${b('sonar')} ソナー / ${b('reload')} リロード / ${b('dash')} ダッシュ（銃・弓を持っている間の LT は押している間構える＝一人称・右スティックで視点）/ ${b('hotbarPrev')}・${b('hotbarNext')} ホットバー / 十字←→ 調べる対象の左右切り替え / 十字↑↓ ズーム`],
     ['調べる対象', `↓ の付いた設備などを ${b('interact')} で調べる / 十字←→ 左右の隣の対象に切り替え`],
-    ['メニュー', `${b('inventory')} 持ち物 / メニュー(≡) オプション（設定・操作の割り当て・Mod）`],
+    ['メニュー', `${b('inventory')} 持ち物 / メニュー(≡) オプション（設定・操作設定・Mod）`],
     ...PAD_HELP,
   ];
 }
@@ -2383,14 +2383,14 @@ export class Panels {
   /* ---------------- オプション（2026-12-03 ユーザー指示） ---------------- */
   /**
    * PC は Esc、コントローラーは ≡（メニュー）、スマホは右上の歯車ボタンで開く。
-   * タブ: 設定（カメラ感度・音量・表示）／操作の割り当て（キーボード・コントローラー）／操作説明／Mod
+   * タブ: 設定（カメラ感度・音量・表示）／操作設定（スマホのUI配置・キーボード・コントローラーの割り当て）／操作説明／Mod
    */
   renderOptions() {
     const game = this.game;
     // タイトル画面から開いたとき（2026-12-05）は Mod を出さない（Mod はゲームのデータを読み込むときに効く）
     const fromTitle = Boolean(game.isTitleHost);
     if (fromTitle && this.optionsTab === 'mods') this.optionsTab = 'settings';
-    const tabDefs = [['settings', '設定'], ['controls', '操作の割り当て'], ['help', '操作説明'], ...(fromTitle ? [] : [['mods', 'Mod']])];
+    const tabDefs = [['settings', '設定'], ['controls', '操作設定'], ['help', '操作説明'], ...(fromTitle ? [] : [['mods', 'Mod']])];
     const tabs = el('div', { class: 'tabs options-tabs', role: 'tablist' }, tabDefs.map(([id, label]) => el('button', {
       class: `tab${this.optionsTab === id ? ' is-active' : ''}`,
       type: 'button',
@@ -2411,7 +2411,7 @@ export class Panels {
       mods: () => this.renderOptionsMods(),
     }[this.optionsTab]?.() ?? [];
     return [
-      this.header('オプション', fromTitle ? '設定・操作の割り当て・操作説明（Esc / コントローラーの B で閉じる）。' : game.touch?.enabled ? '設定・操作の割り当て・Mod。セーブは右上の「セーブ」から。' : '設定・操作の割り当て・Mod（Esc / コントローラーの ≡ で開閉）。セーブは右上の「セーブ」から。'),
+      this.header('オプション', fromTitle ? '設定・操作設定・操作説明（Esc / コントローラーの B で閉じる）。' : game.touch?.enabled ? '設定・操作設定（UI配置もここ）・Mod。セーブは右上の「セーブ」から。' : '設定・操作設定・Mod（Esc / コントローラーの ≡ で開閉）。セーブは右上の「セーブ」から。'),
       el('div', { class: 'panel__actions options-quick' }, [
         el('button', { class: 'btn btn--primary', type: 'button', onclick: () => this.close(), text: fromTitle ? 'タイトルに戻る' : 'ゲームに戻る' }),
         fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('save') }, [icon('save'), el('span', { class: 'btn__label', text: 'セーブ・ロード' })]),
@@ -2431,7 +2431,7 @@ export class Panels {
     ];
   }
 
-  /** 設定タブ: カメラ・音量・表示・スマホのボタン配置 */
+  /** 設定タブ: カメラ・音量・表示（スマホのUI配置は操作設定タブ） */
   renderOptionsSettings() {
     const game = this.game;
     const settings = game.settings;
@@ -2478,12 +2478,11 @@ export class Panels {
         el('p', { class: 'save-note', text: settings.get('vsync')
           ? '垂直同期オン: 画面のリフレッシュレート（多くの画面は 60Hz）より上の FPS は出ません。上限はそれ以下に抑えるときに効きます。'
           : '垂直同期オフ: 上限まで計算と描画を回します。ブラウザの仕様で画面に映るのはリフレッシュレート分だけですが、操作の反応が少し速くなります（ティアリングは出ません）。発熱・電池の減りが増えます。' }),
-        game.touch?.enabled && game.touch.openLayoutEditor ? el('button', { class: 'btn btn--labeled help-layout-button', type: 'button', 'aria-label': 'ボタン配置を編集', onclick: () => game.touch.openLayoutEditor() }, [icon('move-vertical'), el('span', { class: 'btn__label', text: 'スマホのボタン配置を編集（位置・大きさ・透明度）' })]) : null,
       ]),
     ];
   }
 
-  /** 操作の割り当てタブ: キーボード（1操作に2つまで）とコントローラー（探索の操作） */
+  /** 操作設定タブ: スマホのUI配置・キーボード（1操作に2つまで）とコントローラー（探索の操作）の割り当て */
   renderOptionsControls() {
     const game = this.game;
     const settings = game.settings;
@@ -2581,9 +2580,33 @@ export class Panels {
         }, text: 'コントローラーを初期設定に戻す' })]),
       ]),
     ];
-    // スマホ（タッチ）ではコントローラーを先に出す
+    // スマホ（タッチ）ではコントローラーを先に出し、いちばん上に「UI配置の調整」を置く（2026-12-10 ユーザー「UI調整モードを操作設定のタブに」）
     if (game.touch?.enabled) sections.reverse();
-    return [status, ...sections];
+    return [status, this.renderUiLayoutSection(), ...sections].filter(Boolean);
+  }
+
+  /** 操作設定タブ: スマホのUI配置の調整（操作ボタン・画面の表示・パネル・ダイアログ） */
+  renderUiLayoutSection() {
+    const touch = this.game.touch;
+    if (!touch?.enabled || !touch.openLayoutEditor) return null;
+    return el('div', { class: 'save-section ui-layout-section' }, [
+      el('h3', { class: 'save-section__title', text: 'スマホのUI配置' }),
+      el('p', { class: 'save-note', text: '操作ボタン・画面の表示（作業・コンパス・ホットバーなど）・パネルやダイアログ・通知の位置と大きさを、ドラッグで変えられます。縦と横の画面で別々に保存します。' }),
+      el('div', { class: 'panel__actions' }, [
+        el('button', { class: 'btn btn--primary btn--labeled', type: 'button', 'aria-label': 'UI配置を調整', onclick: () => touch.openLayoutEditor({ returnTo: 'options' }) }, [icon('move-vertical'), el('span', { class: 'btn__label', text: 'UI配置を調整する' })]),
+        el('button', { class: 'btn btn--labeled', type: 'button', disabled: !touch.hasCustomLayout, onclick: (event) => {
+          const button = event.currentTarget;
+          if (button.dataset.armed !== 'true') {
+            button.dataset.armed = 'true';
+            button.querySelector('.btn__label').textContent = 'もう一度押すと全部初期配置に戻す';
+            return;
+          }
+          touch.resetAllLayout();
+          this.bindingMessage = { text: 'UIの配置を全部初期配置に戻しました（縦・横とも）', tone: 'good' };
+          this.render();
+        } }, [icon('undo-2'), el('span', { class: 'btn__label', text: 'UI配置を全部初期に戻す' })]),
+      ]),
+    ]);
   }
 
   /** キーボードの割り当てを待つ */
@@ -3204,7 +3227,6 @@ export class Panels {
     ];
     return [
       this.header('操作方法', 'スライディング中にジャンプすると、勢いを保ったまま少し速く移動できます。'),
-      this.game.touch?.enabled && this.game.touch.openLayoutEditor ? el('button', { class: 'btn btn--labeled help-layout-button', type: 'button', 'aria-label': 'ボタン配置を編集', onclick: () => this.game.touch.openLayoutEditor() }, [icon('move-vertical'), el('span', { class: 'btn__label', text: 'ボタン配置を編集（位置・大きさ・透明度）' })]) : null,
       el('div', { class: 'help-table-wrap' }, [
         el('table', { class: 'help-table' }, [
           el('thead', {}, [el('tr', {}, [el('th', { text: '操作' }), el('th', { text: 'PC' }), el('th', { text: 'スマホ' })])]),

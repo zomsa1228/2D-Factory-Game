@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '8a0259595e74';
+const VERSION = 'a1010cd580ef';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -32,6 +32,7 @@ const PRECACHE = [
   "data/test-saves/save-persist-test.json",
   "data/test-saves/size-fit-test.json",
   "data/test-saves/truck-container-logistics-test.json",
+  "data/test-saves/ui-layout-test.json",
   "data/test-saves/v070-all-test.json",
   "data/test-saves/v100-all-test.json",
   "data/world/biomes.json",
@@ -319,6 +320,7 @@ const PRECACHE = [
   "src/ui/stackTransfer.js",
   "src/ui/titleScreen.js",
   "src/ui/touchControls.js",
+  "src/ui/uiLayout.js",
   "src/ui/worldOverlay.js",
   "src/world/buildGrid.js",
   "src/world/chunkWorld.js",
