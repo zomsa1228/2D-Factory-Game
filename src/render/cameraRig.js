@@ -9,7 +9,19 @@
  * zoom は「見ている点で画面の縦に映るブロック数」で、正射影（"orthographic"）と同じ意味のまま使える。
  * 回転はカメラだけを動かし、ワールド座標や設備の位置は変えない（仕様4-1）。
  */
-const { ArcRotateCamera, Camera, Vector3 } = BABYLON;
+const { ArcRotateCamera, Camera, Vector3, Matrix } = BABYLON;
+
+/**
+ * 一人称の深さの範囲（2026-12-10 ユーザー「一人称視点のときにポリゴン同士がぴったし重なってる場所がバグり散らかしてる」）。
+ * 深さの細かさは「近い面までの距離 minZ」でほぼ決まり、0.04 まで縮めると 0.3 の時より約 7.5 倍粗くなって、
+ * 設備・建物の重なった面（看板・模様・扉など）が一人称のときだけちらついていた（Z ファイティング）。
+ * そこで景色は 0.2 までにとどめ（体の当たりの半径 0.35 より内側なので壁に寄っても欠けない）、
+ * 手前の腕と武器（描画グループ 2、深さを消してから描く）だけを別の近い範囲（0.02〜20）で描く。
+ */
+const FP_WORLD_NEAR = 0.2;
+const VIEW_GROUP = 2;
+const VIEW_NEAR = 0.02;
+const VIEW_FAR = 20;
 
 /** 方角の表示名。index は「カメラが向いている方角」 */
 const DIRECTION_NAMES = ['北', '東', '南', '西'];
@@ -40,6 +52,7 @@ export class CameraRig {
     this.camera.upperBetaLimit = Math.PI - 0.02;
     this.camera.minZ = this.perspective ? 0.3 : 0.5;
     this.camera.maxZ = cameraConfig.maxZ ?? (this.perspective ? 900 : 250);
+    this.setupViewModelDepth(scene);
 
     this.zoom = cameraConfig.zoomDefault; // 画面の縦方向に映るワールド単位数
     this.targetZoom = this.zoom;
@@ -340,8 +353,37 @@ export class CameraRig {
     const vertical = Math.min((95 * Math.PI) / 180, half * 2);
     const fpFov = 2 * Math.atan(Math.tan(vertical / 2) / Math.max(1, this.fpZoom ?? 1));
     camera.fov += (fpFov - camera.fov) * k;
-    camera.minZ = 0.3 + (0.04 - 0.3) * k;
+    camera.minZ = 0.3 + (FP_WORLD_NEAR - 0.3) * k;
     camera.targetScreenOffset.set(0, 0);
+  }
+
+  /**
+   * 手前の腕と武器（描画グループ 2）だけ近い範囲の投影で描く。景色の深さの細かさを落とさずに、目の前 2cm まで描ける。
+   * メインカメラで描くときだけ入れ替え、描き終えたら元の投影に戻す（スコープのレンズなど別カメラの描画には触らない）。
+   */
+  setupViewModelDepth(scene) {
+    const viewProjection = new Matrix();
+    let swapped = false;
+    scene.onBeforeRenderingGroupObservable.add((info) => {
+      const camera = this.camera;
+      if (info.renderingGroupId !== VIEW_GROUP || info.camera !== camera || !this.fpBlend || !this.perspective) return;
+      const near = camera.minZ;
+      const far = camera.maxZ;
+      camera.minZ = VIEW_NEAR;
+      camera.maxZ = VIEW_FAR;
+      viewProjection.copyFrom(camera.getProjectionMatrix(true));
+      camera.minZ = near;
+      camera.maxZ = far;
+      camera.getProjectionMatrix(true);
+      viewProjection.markAsUpdated();
+      scene.setTransformMatrix(camera.getViewMatrix(), viewProjection);
+      swapped = true;
+    });
+    scene.onAfterRenderingGroupObservable.add((info) => {
+      if (!swapped || info.renderingGroupId !== VIEW_GROUP) return;
+      swapped = false;
+      scene.setTransformMatrix(this.camera.getViewMatrix(), this.camera.getProjectionMatrix());
+    });
   }
 
   /** 毎フレーム呼ぶ（描画側の処理） */

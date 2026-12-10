@@ -34,6 +34,7 @@ import { RailRenderer, createRoadRenderer, RAIL_MODEL_FACTORIES, buildLocomotive
 import { FLUID_MODEL_FACTORIES, buildFluidSourceModel } from './fluidModels.js';
 import { PipeRenderer } from './pipeModels.js';
 import { PRODUCTION_MODEL_FACTORIES } from './productionModels.js';
+import { separateCoplanarFaces } from './coplanarFix.js';
 import { shapeKind, worldPorts, groundCells, buildingCells, portOutsideCell, itemEnds } from '../systems/shapes.js';
 import { DIRS } from '../world/directions.js';
 import { StatusLamps, StopMarkings } from './statusLamps.js';
@@ -41,6 +42,15 @@ import { VehicleDockArrows, dockArrowsAround, trackTerminalArrows } from './vehi
 import { ModelInstancer, freezeStatic, unfreezeStatic, CulledThinInstances } from './modelInstancing.js';
 import { ImpostorSystem } from './impostors.js';
 
+
+/** 列車の1両を作り、ぴったり重なった面を離す（2026-12-10 ちらつき対策）。同じ作り方の車両は計算を使い回す */
+const trainCarIds = new Map();
+function trainCar(build, scene) {
+  const car = build(scene);
+  if (!trainCarIds.has(build)) trainCarIds.set(build, `train:${trainCarIds.size}:${build.name}`);
+  separateCoplanarFaces(car?.root, trainCarIds.get(build));
+  return car;
+}
 const { Color3, Color4, Vector3, HemisphericLight, DirectionalLight, ShadowGenerator, MeshBuilder, Matrix, Quaternion, StandardMaterial, ColorCurves, TransformNode, Mesh } = BABYLON;
 
 /** 拡大 scale・Y軸回転 angle・位置 (x,y,z) の行列を values[offset..] に書く（Matrix.Compose と同じ並び。木・草を大量に並べる用） */
@@ -931,10 +941,15 @@ export class WorldRenderer {
     // Object.hasOwn: モデル名 "constructor"（製作機）が Object.prototype.constructor に当たらないように
     const own = (table) => (Object.hasOwn(table, def.model) ? table[def.model] : undefined);
     const factory = own(FARM_MODEL_FACTORIES) ?? own(BUILDING_MODEL_FACTORIES) ?? own(POWER_MODEL_FACTORIES) ?? own(STORAGE_MODEL_FACTORIES) ?? own(STRUCTURE_MODEL_FACTORIES) ?? own(RAIL_MODEL_FACTORIES) ?? own(FLUID_MODEL_FACTORIES) ?? own(PRODUCTION_MODEL_FACTORIES);
-    const buildModel = () => (factory ? factory(this.scene) : buildGenericModel(this.scene, def));
+    const instanceKey = factory ? `model:${def.model}` : `generic:${def.id}`;
+    // ぴったり重なった面は作った時点で離しておく（2026-12-10 ちらつき対策、coplanarFix.js）
+    const buildModel = () => {
+      const built = factory ? factory(this.scene) : buildGenericModel(this.scene, def);
+      separateCoplanarFaces(built?.root, instanceKey);
+      return built;
+    };
     const model = buildModel();
     // 動かない部品は種類ごとの原型のインスタンスにして、まとめて描く
-    const instanceKey = factory ? `model:${def.model}` : `generic:${def.id}`;
     this.instancer.prepare(instanceKey, buildModel);
     const batchStatic = this.data.config.rendering?.batchBuildings !== false;
     this.instancer.apply(instanceKey, model, { batch: batchStatic });
@@ -1353,7 +1368,7 @@ export class WorldRenderer {
     if (train.gauge === 2) return this.addWideTrain(train);
     const passenger = train.kind === 'passenger'; // 旅客列車は旅客用の先頭車
     // 編成（2026-12-03）: 車両ごとに貨車（コンテナ）か客車か
-    const cars = [(passenger ? buildPassengerLocoModel : buildLocomotiveModel)(this.scene), ...train.wagons.map((wagon) => (wagon.type === 'power' ? (passenger ? buildPassengerLocoModel : buildLocomotiveModel) : wagon.type === 'coach' ? buildCoachModel : buildWagonModel)(this.scene))];
+    const cars = [trainCar(passenger ? buildPassengerLocoModel : buildLocomotiveModel, this.scene), ...train.wagons.map((wagon) => trainCar(wagon.type === 'power' ? (passenger ? buildPassengerLocoModel : buildLocomotiveModel) : wagon.type === 'coach' ? buildCoachModel : buildWagonModel, this.scene))];
     for (const car of cars) {
       for (const mesh of car.root.getChildMeshes()) {
         mesh.metadata = { ...(mesh.metadata ?? {}), pickType: 'train', trainId: train.id };
@@ -1368,7 +1383,7 @@ export class WorldRenderer {
   addWideTrain(train) {
     const lead = WIDE_TRAIN_MODELS[train.power] ?? WIDE_TRAIN_MODELS.diesel;
     // 最後尾の動力車は先頭車と同じモデル（向きは updateTrains で外向きに回す）
-    const cars = [lead(this.scene), ...train.wagons.map((wagon) => (wagon.type === 'power' ? lead : WIDE_TRAIN_MODELS[wagon.type] ?? WIDE_TRAIN_MODELS.container)(this.scene))];
+    const cars = [trainCar(lead, this.scene), ...train.wagons.map((wagon) => trainCar(wagon.type === 'power' ? lead : WIDE_TRAIN_MODELS[wagon.type] ?? WIDE_TRAIN_MODELS.container, this.scene))];
     for (const car of cars) {
       for (const mesh of car.root.getChildMeshes()) {
         mesh.metadata = { ...(mesh.metadata ?? {}), pickType: 'train', trainId: train.id };
@@ -1413,6 +1428,7 @@ export class WorldRenderer {
   addVehicle(vehicle) {
     const factory = VEHICLE_MODEL_FACTORIES[vehicle.model] ?? VEHICLE_MODEL_FACTORIES.truck;
     const model = factory(this.scene);
+    separateCoplanarFaces(model.root, `vehicle:${vehicle.model}`);
     model.root.scaling.setAll(vehicle.modelScale ?? 1); // トラックは長さ2ブロック（モデルを縮める）
     for (const mesh of model.root.getChildMeshes()) {
       mesh.metadata = { ...(mesh.metadata ?? {}), pickType: 'vehicle', vehicleId: vehicle.id };
