@@ -46,17 +46,21 @@ function padHelpRows(settings) {
     ['探索', `左スティック 移動 / 右スティック カメラ / ${b('jump')} ジャンプ / ${b('slide')} スライド / ${b('interact')} 調べる・採掘・乗る / ${b('build')} 建築`],
     ['探索', `${b('attack')} 攻撃・使う（ホットバーで選んでいる物で変わる。武器=攻撃、食べ物=食べる、種=蒔く）/ ${b('sonar')} ソナー / ${b('reload')} リロード / ${b('dash')} ダッシュ（銃・弓を持っている間の LT は押している間構える＝一人称・右スティックで視点）/ ${b('hotbarPrev')}・${b('hotbarNext')} ホットバー / 十字←→ 調べる対象の左右切り替え / 十字↑↓ ズーム（一番近いときにもう一度↑で一人称視点、一人称視点の↓で三人称）`],
     ['調べる対象', `↓ の付いた設備などを ${b('interact')} で調べる / 十字←→ 左右の隣の対象に切り替え`],
-    ['メニュー', `${b('inventory')} 持ち物 / メニュー(≡) オプション（設定・操作設定・Mod）`],
+    ['メニュー', `${b('inventory')} 持ち物 / メニュー(≡) オプション（設定・操作設定・Mod。セーブ・マップ・クリエイティブもここから）`],
+    ['運転', `${b('inventory')} 積み荷（積み荷の無い乗り物は持ち物）`],
     ...PAD_HELP,
   ];
 }
 
 const PAD_HELP = [
   ['建築', '画面中央の照準に置く / A 設置（押したまま動かすとなぞって敷く）/ B 取消・終了 / X 回転 / Y 撤去'],
-  ['建築', 'LB・RB 分類 / 十字←→ 設備 / 十字↑↓ 高さ / LT・RT ズーム / 左スティック押し込み 上下の方式'],
+  ['建築', 'LB・RB 分類 / 十字←→ 設備 / 十字↑↓ 高さ / LT・RT ズーム / 左スティック押し込み 上下の方式 / 右スティック押し込み カーブ（ベルト）/ ビュー 縦スライス'],
   ['運転', 'RT アクセル / LT ブレーキ（止まると後退）/ 左スティック ハンドル / A 強ブレーキ / X・B 降りる'],
   ['採掘', 'A・X・RT 叩く / B やめる'],
-  ['画面', '十字・左スティック 選ぶ / A 決定 / B 閉じる / LB・RB タブ / 右スティック スクロール'],
+  ['画面', '十字・左スティック 選ぶ（選択式・スライダーは左右で変える）/ A 決定 / B 閉じる / LB・RB タブ / 右スティック スクロール'],
+  ['マップ', '右スティック 動かす / LT・RT 縮尺 / X 真ん中（十字）に目印'],
+  ['UI配置の調整', 'LB・RB グループ / 十字←→ 動かすUI・大きさ / 右スティック 選んでいるUIを動かす / B やめる（保存しない）'],
+  ['会話・着陸', 'A 次へ / B スキップ'],
 ];
 
 export class Panels {
@@ -2415,6 +2419,9 @@ export class Panels {
       el('div', { class: 'panel__actions options-quick' }, [
         el('button', { class: 'btn btn--primary', type: 'button', onclick: () => this.close(), text: fromTitle ? 'タイトルに戻る' : 'ゲームに戻る' }),
         fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('save') }, [icon('save'), el('span', { class: 'btn__label', text: 'セーブ・ロード' })]),
+        // 右上メニューにしか無かったもの（2026-12-10: コントローラーでも開けるように、オプションにも置く）
+        fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('map') }, [icon('map'), el('span', { class: 'btn__label', text: 'マップ' })]),
+        fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('creative') }, [icon('flask-conical'), el('span', { class: 'btn__label', text: 'クリエイティブ' })]),
         // タイトルに戻る（1.0.0 仕様 6.5）: 2回押しで、セーブしてからタイトル画面へ
         fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: (event) => {
           const button = event.currentTarget;

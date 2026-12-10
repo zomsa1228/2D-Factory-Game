@@ -6,6 +6,7 @@
  * 文字は1文字ずつ出す（タップで全部出す）。
  */
 import { el } from './dom.js';
+import { padText } from './padGlyphs.js';
 import { icon } from './icons.js';
 
 const CHARS_PER_SECOND = 38;
@@ -111,7 +112,8 @@ export class LogiComms {
     this.card.style.setProperty('--who', line.color ?? '#5fe0c8');
     this.who.textContent = line.name ?? 'Logi';
     this.text.textContent = '';
-    this.hint.textContent = line.dialog ? 'タップで次へ' : '';
+    // コントローラーは A で次へ・B でスキップ（2026-12-10。gamepad.js の handleStory）
+    this.hint.replaceChildren(...(line.dialog ? [el('span', { class: 'kb-only', text: 'タップで次へ' }), padText('[A]次へ　[B]スキップ', 'span', 'pad-only')] : []));
     this.skip.hidden = !line.dialog;
     // 出るたびに軽く弾む
     this.card.classList.remove('is-in');

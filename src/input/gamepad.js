@@ -17,6 +17,10 @@
  *   採掘   A・X・RT 叩く / B やめる
  *   作業台 X・RT 長押しで押している間だけ製作・短押しで連続製作の切り替え（A でも切り替え）
  *   画面   十字・左スティック 選ぶ / A 決定 / B 閉じる / LB・RB タブ / 右スティック スクロール
+ *          （確認画面・UI配置の調整など、パネルより手前に出る画面は一番手前のものを操作する。2026-12-10 全UIのパッド対応）
+ *          マップ: 右スティック 動かす / LT・RT 縮尺 / X 真ん中に目印
+ *          UI配置の調整: 右スティック 選んでいるUIを動かす / B やめる（保存しない）
+ *   会話   A・X・RT 次へ / B スキップ（着陸シーンも B で飛ばす）
  */
 
 /** standard 配置のボタン番号 */
@@ -215,6 +219,15 @@ export class GamepadControls {
     }
 
     const scope = this.uiScope();
+    // 着陸シーン・Logi の会話（2026-12-10）: パッドでも進める・飛ばせる
+    if (!scope && (game.landing?.blocksInput || game.logiComms?.dialog)) {
+      this.finishBuildPress();
+      this.reticle.hidden = true;
+      this.clearFocus();
+      this.handleStory();
+      this.prev = down;
+      return;
+    }
     if (scope) {
       this.finishBuildPress();
       if (this.useDown) {
@@ -238,10 +251,12 @@ export class GamepadControls {
   /** 画面（パネル・ダイアログ・右上メニュー）を操作中なら、その要素 */
   uiScope() {
     const game = this.game;
-    const guard = game.loadGuardDialog?.backdrop;
-    if (guard && !guard.hidden) return guard;
-    const layout = document.querySelector('.fps-editor:not([hidden])');
-    if (layout && layout.getClientRects().length) return layout;
+    // パネルより手前に出る画面（負荷の警告・無限ワールドの確認・UI配置の調整・ベンチマークの結果など）は一番手前のもの
+    const modal = this.topModal();
+    if (modal) {
+      this.menuFocus = false;
+      return modal;
+    }
     if (game.panels.isOpen) {
       this.menuFocus = false;
       return game.panels.panel;
@@ -252,6 +267,43 @@ export class GamepadControls {
       this.menuFocus = false;
     }
     return null;
+  }
+
+  /**
+   * いま出ている、パネル以外の画面（ダイアログ）のうち一番手前のもの。
+   * role="alertdialog" / aria-modal="true" の要素と、UI配置の調整の操作バーを数える（新しいダイアログはどちらかを付ければパッドで操作できる）
+   */
+  topModal() {
+    const panel = this.game.panels?.panel;
+    const nodes = document.querySelectorAll('[role="alertdialog"], [aria-modal="true"], .fps-editor__bar');
+    for (let index = nodes.length - 1; index >= 0; index--) {
+      const node = nodes[index];
+      if (node === panel || node.classList.contains('title-screen') || node.hidden || node.closest('[hidden]') || !node.getClientRects().length) continue;
+      return node;
+    }
+    return null;
+  }
+
+  /** ダイアログを B で閉じる: 右上の✕（ui-close-x）か「閉じる」を押す。UI配置の調整は保存せずに閉じる */
+  closeModal(scope) {
+    if (scope.classList.contains('fps-editor__bar')) {
+      this.game.touch?.closeEditor(false);
+      return;
+    }
+    const close = scope.querySelector('.ui-close-x, [aria-label^="閉じる"]');
+    if (close && !close.disabled) close.click();
+  }
+
+  /** 着陸シーン・Logi の会話: A（X・RT）で次へ、B で飛ばす、≡ でオプション */
+  handleStory() {
+    const game = this.game;
+    const { pressed } = this.state;
+    if (game.logiComms?.dialog && (pressed(PAD.A) || pressed(PAD.X) || pressed(PAD.RT))) game.logiComms.advance();
+    if (pressed(PAD.B)) {
+      if (game.landing?.blocksInput) game.landing.skip();
+      else game.logiComms?.skipAll();
+    }
+    if (pressed(PAD.MENU)) game.panels.open('options');
   }
 
   /**
@@ -387,7 +439,12 @@ export class GamepadControls {
     this.drive = { throttle: brake > 0 ? -brake : gas, steer: left.x };
     if (down[PAD.A]) this.input.padHeld.add('jump');
     if (this.actionPressed('interact') || pressed(PAD.B)) this.input.pressTouchAction('vehicle');
-    if (this.actionPressed('inventory')) this.input.pressTouchAction('inventory');
+    // 持ち物のボタン: 積み荷のある乗り物なら「積み荷」（下に持ち物も並ぶ）、無ければ持ち物（2026-12-10）
+    const cargo = this.game.hud.driveCargoButton;
+    if (this.actionPressed('inventory')) {
+      if (cargo && !cargo.hidden && cargo.isConnected) cargo.click();
+      else this.input.pressTouchAction('inventory');
+    }
     if (pressed(PAD.MENU)) this.game.panels.open('options');
     this.orbitCamera(right, deltaSeconds);
     if (this.repeatPressed(PAD.UP)) this.input.pressTouchAction('zoomIn');
@@ -449,6 +506,9 @@ export class GamepadControls {
     if (pressed(PAD.X)) input.pressTouchAction('rotate');
     if (pressed(PAD.Y)) input.pressTouchAction('remove');
     if (pressed(PAD.L3)) input.pressTouchAction('liftMode');
+    // カーブ（ベルト）と縦スライス（2026-12-10: パッドで押せなかった建築のボタン）
+    if (pressed(PAD.R3) && buildMode.canCurve) buildMode.cycleCurveMode();
+    if (pressed(PAD.VIEW)) buildMode.toggleSlice();
     if (pressed(PAD.MENU)) game.panels.open('options'); // ≡: オプション（建築の終了は B）
     if (this.repeatPressed(PAD.UP)) input.pressTouchAction('levelUp');
     if (this.repeatPressed(PAD.DOWN)) input.pressTouchAction('levelDown');
@@ -579,7 +639,18 @@ export class GamepadControls {
     } else if (dir && list.length && this.usingPad) {
       this.setFocus(list[0], list);
     }
-    if (right.y) {
+    const isPanel = scope === game.panels.panel;
+    const mapView = isPanel && game.panels.current?.kind === 'map' ? game.panels.mapView : null;
+    if (scope.classList.contains('fps-editor__bar')) {
+      // UI配置の調整: 右スティックで選んでいるUIを動かす
+      if (right.x || right.y) game.touch?.nudgeSelected?.(right.x * deltaSeconds * 0.35, right.y * deltaSeconds * 0.35);
+    } else if (mapView) {
+      // マップ: 右スティックで動かす・LT/RT で縮尺・X で真ん中に目印
+      if (right.x || right.y) mapView.padPan(right.x, right.y, deltaSeconds);
+      if (pressed(PAD.LT)) mapView.zoom(1);
+      if (pressed(PAD.RT)) mapView.zoom(-1);
+      if (pressed(PAD.X)) mapView.markCenter();
+    } else if (right.y) {
       const scroller = scrollParent(this.focused ?? scope, scope);
       scroller?.scrollBy(0, right.y * 900 * deltaSeconds);
     }
@@ -601,10 +672,11 @@ export class GamepadControls {
       if (fromMenu) this.menuFocus = false;
     }
     if (pressed(PAD.B) || pressed(PAD.MENU)) {
-      if (this.menuFocus && !game.panels.isOpen) this.menuFocus = false;
+      if (!isPanel && !this.menuFocus) this.closeModal(scope);
+      else if (this.menuFocus && !game.panels.isOpen) this.menuFocus = false;
       else if (game.panels.isOpen) game.panels.close();
     }
-    if (this.actionPressed('inventory') && game.panels.current?.kind === 'inventory') game.panels.close();
+    if (isPanel && this.actionPressed('inventory') && game.panels.current?.kind === 'inventory') game.panels.close();
     if (pressed(PAD.LB) || pressed(PAD.RB)) {
       const tabs = [...scope.querySelectorAll('[role="tab"]')].filter((tab) => tab.getClientRects().length);
       if (tabs.length > 1) {

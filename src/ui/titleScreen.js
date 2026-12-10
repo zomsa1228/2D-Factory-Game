@@ -498,6 +498,18 @@ export class TitleScreen {
       return;
     }
 
+    // B・≡ で戻る（選ぶ枠がまだ出ていない最初のひと押しでも効くよう、枠の処理より先に見る。2026-12-10）
+    if (pressed(PAD.B) || pressed(PAD.MENU)) {
+      if (this.panels?.isOpen) {
+        this.panels.close();
+        this.clearPadFocus();
+      } else if (document.querySelector('.endless-backdrop')) {
+        // 無限ワールドの確認は B で閉じる（右上の✕と同じ）
+        document.querySelector('.endless-backdrop .ui-close-x')?.click();
+        this.clearPadFocus();
+      } else this.back();
+    }
+
     // 十字・左スティックで選ぶ（押しっぱなしで連続）
     let dir = null;
     if (down[PAD.UP] || state.ly < -0.6) dir = -1;
@@ -518,7 +530,8 @@ export class TitleScreen {
     const focused = this.pad.focused;
     // スライダー: 左右で値を動かす
     const horizontal = down[PAD.LEFT] || down[PAD.RIGHT] || Math.abs(state.lx) > 0.6;
-    const adjust = focused.matches('input[type="range"]') && horizontal;
+    // 選択式（FPS上限など）も左右で変える（2026-12-10）
+    const adjust = focused.matches('input[type="range"], select') && horizontal;
     if (dir !== null && this.pad.nav.dir !== dir) {
       this.pad.nav = { dir, timer: NAV_DELAY };
       this.padStep(list, dir, adjust);
@@ -533,12 +546,6 @@ export class TitleScreen {
     if (pressed(PAD.A)) {
       if (focused.matches('input[type="text"], textarea')) focused.focus();
       else focused.click();
-    }
-    if (pressed(PAD.B) || pressed(PAD.MENU)) {
-      if (this.panels?.isOpen) {
-        this.panels.close();
-        this.clearPadFocus();
-      } else if (!document.querySelector('.endless-backdrop')) this.back();
     }
     if ((pressed(PAD.LB) || pressed(PAD.RB)) && this.panels?.isOpen) {
       const tabs = [...scope.querySelectorAll('[role="tab"]')].filter((tab) => tab.getClientRects().length);
@@ -555,7 +562,11 @@ export class TitleScreen {
   padStep(list, dir, adjustRange) {
     const focused = this.pad.focused;
     if (adjustRange) {
-      if (dir > 0) focused.stepUp();
+      if (focused.tagName === 'SELECT') {
+        const count = focused.options.length;
+        if (!count) return;
+        focused.selectedIndex = Math.min(count - 1, Math.max(0, focused.selectedIndex + dir));
+      } else if (dir > 0) focused.stepUp();
       else focused.stepDown();
       focused.dispatchEvent(new Event('input', { bubbles: true }));
       focused.dispatchEvent(new Event('change', { bubbles: true }));
