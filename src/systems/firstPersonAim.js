@@ -17,6 +17,7 @@ import { buildItemModel } from '../render/itemModels.js';
 import { WEAPON_SPECS } from '../render/hero/heroWeapons.js';
 import { buildWeaponModel, weaponModelKey } from '../render/weaponModels.js';
 import { reloadPose, cyclePose } from './fpGunAnim.js';
+import { buildOptic } from '../render/fpOptics.js';
 
 const { Vector3, Quaternion, TransformNode, MeshBuilder, StandardMaterial, Color3 } = BABYLON;
 
@@ -137,6 +138,13 @@ export class FirstPersonAim {
     const equip = this.weapon();
     if (!equip?.gunClass) return this.zoom();
     return 1 + (this.zoom() - 1) * this.ads;
+  }
+
+  /** カメラの寄り。スコープはレンズの中だけ拡大するので、画面全体はほとんど寄らない */
+  cameraZoom() {
+    const equip = this.weapon();
+    if (equip?.sightType === 'scope') return 1 + 0.1 * this.ads;
+    return this.currentZoom();
   }
 
   setHeld(source, down) {
@@ -406,7 +414,7 @@ export class FirstPersonAim {
     if (this.blend > 0) {
       rig.fpEye = this.eye();
       rig.fpPitch = this.pitch;
-      rig.fpZoom = this.active ? this.currentZoom() : rig.fpZoom ?? 1;
+      rig.fpZoom = this.active ? this.cameraZoom() : rig.fpZoom ?? 1;
     }
 
     // キャラは一人称の間は消す（カメラが頭の中に入るため）。乗り物などで消しているときは触らない
@@ -497,6 +505,21 @@ export class FirstPersonAim {
     gunNode.computeWorldMatrix(true);
     for (const node of [model, ...model.getDescendants(false)]) node.computeWorldMatrix?.(true);
     const bounds = model.getHierarchyBoundingVectors(true);
+    // 付けたサイトの箱（銃の座標）。ドット・ホロは覗いたときにこの箱の中心を画面の中央に合わせ、サイトの絵の枠を箱の大きさに合わせる
+    const sightNode = [model, ...model.getDescendants(false)].find((n) => n.metadata?.sightPart);
+    let sightBox = null;
+    if (sightNode) {
+      const b = sightNode.getHierarchyBoundingVectors(true);
+      sightBox = { min: b.min.clone(), max: b.max.clone(), center: b.min.add(b.max).scale(0.5) };
+    }
+    // 銃そのもの（付けたサイトを除く）の一番高い所。サイトの照準線は銃の上を通す（銃の部品で隠れないように）
+    let gunTop = -Infinity;
+    const sightMeshes = new Set(sightNode ? [sightNode, ...sightNode.getDescendants(false)] : []);
+    for (const mesh of model.getChildMeshes(false)) {
+      if (sightMeshes.has(mesh) || !mesh.isEnabled() || !mesh.getTotalVertices?.()) continue;
+      mesh.computeWorldMatrix(true);
+      gunTop = Math.max(gunTop, mesh.getBoundingInfo().boundingBox.maximumWorld.y);
+    }
     const P = (a, fallback) => {
       const v = a ?? fallback;
       return new Vector3(v[0], v[1], v[2]);
@@ -598,9 +621,13 @@ export class FirstPersonAim {
     right.shoulder = toHolder(points.grip).add(new Vector3(0.16 * a, -0.52 * a, -0.06 * a));
     left.shoulder = toHolder(points.fore).add(new Vector3(-0.16 * a, -0.52 * a, -0.2 * a));
     if (handgun) left.shoulder = toHolder(points.grip).add(new Vector3(-0.2 * a, -0.5 * a, -0.08 * a));
+    // 覗くサイト（レティクルはサイトの中に映す。部品の箱は隠す）
+    const optic = buildOptic({ scene, gunNode, equip, sightBox, points, handgun, gunTop, mobile: Boolean(game.touch?.enabled) });
+    if (optic && sightNode) sightNode.setEnabled(false);
     this.finishView(root);
     this.view = {
-      root, holder, gunNode, model, weaponId, muzzle, flash, isBow: false, isGun: true, handgun, s,
+      optic,
+      root, holder, gunNode, model, weaponId, muzzle, flash, isBow: false, isGun: true, handgun, s, sightBox, sightNode,
       topY: bounds.max.y, backZ: bounds.min.z, points, pivots, proxyMag, oldProxy, round, casing, right, left,
       hasMag: Boolean(pivots.mag), leftAt: null, casingLife: 0, casingVel: new Vector3(), lastEject: false,
     };
@@ -689,6 +716,7 @@ export class FirstPersonAim {
 
   disposeView() {
     if (!this.view) return;
+    this.view.optic?.dispose();
     this.view.root.dispose(false, true);
     this.view = null;
   }
@@ -792,9 +820,11 @@ export class FirstPersonAim {
     const hip = handgun ? new Vector3(0.1, -0.09, 0.36) : new Vector3(0.13, -0.11, 0.38); // 画面の下のホットバーより上に見える高さ
     let adsPos;
     const railZ = points.rail.z * s;
-    if (equip.sightType === 'scope') adsPos = new Vector3(-points.rail.x * s, -(points.rail.y + 0.05) * s, 0.12 - railZ);
-    else if (equip.sightType === 'window') adsPos = new Vector3(-points.rail.x * s, -view.topY * s - 0.045, 0.22 - railZ);
-    else if (equip.sightType === 'iron') adsPos = new Vector3(0, -view.topY * s - 0.004, (handgun ? 0.34 : 0.2) - railZ);
+    if (view.optic) {
+      // サイトの目の位置（窓の中心・接眼レンズ・照門）を目の前に、アイレリーフの分だけ離して置く
+      const e = view.optic.eye;
+      adsPos = new Vector3(-e.x * s, -e.y * s, view.optic.eyeDistance - e.z * s);
+    }
     else adsPos = new Vector3(0.055, -view.topY * s - 0.035, (handgun ? 0.36 : 0.24) - railZ);
     const lowPos = new Vector3(0.22, -0.34, 0.24);
     const pos = Vector3.Lerp(lowPos, Vector3.Lerp(hip, adsPos, adsEase), ease);
@@ -815,9 +845,9 @@ export class FirstPersonAim {
     this.applyGunParts(view, pose, equip);
     this.updateArms(view, pose, deltaSeconds);
     this.updateCasing(view, pose, deltaSeconds);
-    // スコープとアイアンサイトは覗ききったらサイトの絵（sights/*.svg）だけにする。ドット・ホロは銃を下に見せる
-    this.sightShown = Boolean(equip.reticle) && this.active && adsEase > 0.92 && ease >= 0.99;
-    view.root.setEnabled(!(this.sightShown && (equip.sightType === 'scope' || equip.sightType === 'iron')));
+    view.optic?.update(this, view);
+    // 覗ききったら画面の照準は消す（サイトのレティクルで狙う）
+    this.sightShown = Boolean(view.optic) && this.active && adsEase > 0.92 && ease >= 0.99;
   }
 
   /** 動く部品と、替えのマガジン・手に持つ1発 */
@@ -964,7 +994,7 @@ export class FirstPersonAim {
     const charge = action?.pointerId === 'fp' && equip?.type === 'bow' ? game.chargeOf(equip, action.startedAt) : 0;
     el.style.setProperty('--charge', charge.toFixed(3));
     el.classList.toggle('is-charging', charge > 0);
-    el.classList.toggle('is-scope', Boolean(equip?.sightType === 'scope' && this.sightShown));
+    el.classList.remove('is-scope'); // スコープの暗い縁は画面ではなくレンズのまわりに出す（fpOptics）
     el.classList.toggle('is-sighted', Boolean(this.sightShown));
     if (this.hitFlash > 0) {
       this.hitFlash -= deltaSeconds;
@@ -995,7 +1025,8 @@ export class FirstPersonAim {
   updateSight() {
     const el = this.sight;
     const equip = this.weapon();
-    const on = Boolean(this.sightShown && this.active && equip?.reticle);
+    // 2026-12-10: レティクルは銃のサイトの中に映す（fpOptics）。画面に重ねる絵は使わない
+    const on = false;
     el.classList.toggle('is-on', on);
     if (!on) return;
     if (this.sightSrc !== equip.reticle) {
@@ -1009,5 +1040,14 @@ export class FirstPersonAim {
     }
     // 撃った直後は少し跳ねる
     el.style.setProperty('--kick', `${(this.kickAmount * 10).toFixed(2)}px`);
+    // ドット・ホロ: 絵の枠（幅 1000 のうち約 600）を、手前の銃に付いたサイトの箱にぴったり重ねる
+    const rect = this.sightRect;
+    if (rect && rect.width > 4) {
+      const size = Math.max(rect.width / 0.6, rect.height / 0.52);
+      el.style.setProperty('--sight-size', `${size.toFixed(1)}px`);
+      el.style.setProperty('--sight-x', `${rect.x.toFixed(1)}px`);
+      el.style.setProperty('--sight-y', `${rect.y.toFixed(1)}px`);
+      el.classList.add('is-fitted');
+    } else el.classList.remove('is-fitted');
   }
 }

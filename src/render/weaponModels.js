@@ -108,7 +108,8 @@ function attachParts(game, root, points, eff, equip, itemId) {
   };
   if (eff.sightId) {
     // サイトはレールの上（モデルの底が 0 なので、少し下げて載せる）
-    place(eff.sightId, points.rail.add(new Vector3(0, -0.012 * small, 0)), (eff.zoom >= 1.5 ? 0.9 : 0.8) * small);
+    const sight = place(eff.sightId, points.rail.add(new Vector3(0, -0.012 * small, 0)), (eff.zoom >= 1.5 ? 0.9 : 0.8) * small);
+    sight.metadata = { ...(sight.metadata ?? {}), sightPart: true }; // 一人称で覗く位置とサイトの絵を合わせる目印
   }
   const ids = game.gunsmith?.loadout(itemId) ?? {};
   const muzzle = ids.muzzle?.[0];
