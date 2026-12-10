@@ -537,7 +537,15 @@ export class Hud {
         isLine ? iconButton('move-vertical', buildMode.liftMode === 'stair' ? '上下: 階段' : '上下: 垂直', { key: 'V', pad: 'L3', title: '上下の方式（V）', onclick: () => buildMode.toggleLiftMode() }) : null,
       ]
       : [];
+    // スマホ縦画面のコンパクトUIだけ: 一覧をたたんで操作ボタンだけにする（ほかの画面では CSS で隠す）
+    const folded = Boolean(game.portraitCompact?.fold.palette);
+    const foldButton = iconButton(folded ? 'chevron-up' : 'chevron-down', folded ? '一覧' : 'たたむ', {
+      className: 'palette-fold',
+      title: folded ? '設備の一覧をひらく' : '設備の一覧をたたんで、操作ボタンだけにする',
+      onclick: () => game.portraitCompact?.setFold('palette', !folded),
+    });
     const tools = el('div', { class: 'palette-tools' }, [
+      foldButton,
       iconButton('rotate-cw', '回転', { key: 'R', pad: 'X', onclick: () => buildMode.rotate() }),
       iconButton('trash', '撤去', { key: 'X', pad: 'Y', className: buildMode.removeMode ? 'is-active' : '', onclick: () => buildMode.toggleRemoveMode() }),
       ...levelTools,
@@ -585,7 +593,12 @@ export class Hud {
       padText(padHintText, 'p', 'palette-pad__hint'),
       padText(`[LB][RB]分類　[DPAD_LR]設備　[DPAD_UD]高さ　[X]回転　[Y]撤去${buildMode.canCurve ? '　[R3]カーブ' : ''}　[VIEW]スライス　[B]終了`, 'p', 'palette-pad__keys'),
     ]);
-    this.buildPalette.replaceChildren(tabs, el('div', { class: 'palette-items' }, items), tools, hint, padHelp);
+    // スマホ縦画面のコンパクトUIでは一覧の説明を省くので、選んでいる設備の大きさ・費用だけを1行で出す（CSS で他の画面は隠す）
+    const selectedItem = items.find((node) => node.classList?.contains('is-selected'));
+    const info = el('p', { class: 'palette-info', text: buildMode.removeMode
+      ? '撤去: 設備をタップして「撤去する」'
+      : selectedItem ? `${selectedItem.querySelector('.palette-item__name')?.textContent ?? ''}　${selectedItem.querySelector('.palette-item__meta')?.textContent ?? ''}` : '置く設備を選んでください' });
+    this.buildPalette.replaceChildren(tabs, info, el('div', { class: 'palette-items' }, items), tools, hint, padHelp);
     this.lastPaletteSelection = buildMode.selectedTypeId;
   }
 

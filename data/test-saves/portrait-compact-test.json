@@ -1,0 +1,412 @@
+{
+  "format": "factory-prototype-world",
+  "version": 1,
+  "savedAt": "2026-12-10T10:14:52.703Z",
+  "world": {
+    "seed": 24680,
+    "size": "giant",
+    "sizeX": 5120,
+    "sizeZ": 5120,
+    "generator": 3,
+    "cutTrees": [],
+    "treeWood": {}
+  },
+  "tick": 467,
+  "cameraDirection": 0,
+  "cameraYaw": 0,
+  "cameraPitch": 34,
+  "player": {
+    "x": 2559.5,
+    "y": 0,
+    "z": 2554,
+    "facingAngle": 0,
+    "health": 100
+  },
+  "inventory": {
+    "wood": 60,
+    "wire": 10,
+    "iron_ore": 40,
+    "iron_plate": 6
+  },
+  "inventoryLayout": [
+    [
+      "wood",
+      60
+    ],
+    [
+      "wire",
+      10
+    ],
+    [
+      "iron_ore",
+      40
+    ],
+    [
+      "iron_plate",
+      6
+    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "factory": {
+    "unlocked": [
+      "power_pole",
+      "power_wire",
+      "hub",
+      "foundation",
+      "ramp_foundation_1",
+      "ramp_corner_outer",
+      "ramp_corner_inner",
+      "ramp_foundation",
+      "paint_asphalt",
+      "paint_line_white",
+      "paint_line_yellow",
+      "paint_lane",
+      "paint_stop",
+      "paint_arrow",
+      "paint_start",
+      "paint_goal",
+      "paint_parking",
+      "paint_erase",
+      "target_dummy",
+      "foundation_2x2",
+      "wall",
+      "wall_half",
+      "door",
+      "wall_low",
+      "wall_low_half"
+    ],
+    "carriedContainers": [],
+    "buildings": [
+      {
+        "id": "b1",
+        "typeId": "hub",
+        "x": 2557,
+        "y": 0,
+        "z": 2557,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      }
+    ]
+  },
+  "lines": [],
+  "vehicles": [],
+  "trains": [],
+  "timing": {},
+  "hub": {
+    "version": 2,
+    "selectedId": "phase0_1",
+    "delivered": {},
+    "sinkProgress": 0,
+    "launch": null,
+    "shuttle": null,
+    "history": [],
+    "started": [],
+    "tutorialSkipped": false,
+    "tickets": 0,
+    "ticketsEarned": 0,
+    "features": [],
+    "elevator": {
+      "order": null,
+      "delivered": {},
+      "shuttleTicks": 0,
+      "shipping": false,
+      "shipped": 0,
+      "totals": {}
+    }
+  },
+  "cloud": {},
+  "handcraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "equipCraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "gunCraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "gunsmith": {
+    "version": 2,
+    "loadouts": {}
+  },
+  "hotbar": {
+    "slots": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "dismissed": [],
+    "selected": 0
+  },
+  "gear": {
+    "pickaxe": "pickaxe",
+    "axe": "axe",
+    "back": "backpack",
+    "parachute": "parachute"
+  },
+  "chainsaw": {
+    "fuelMJ": 0
+  },
+  "sink": {
+    "total": 0,
+    "lifetime": 0,
+    "issued": 0
+  },
+  "mapPoints": {
+    "nextId": 1,
+    "points": []
+  },
+  "story": {
+    "seen": [],
+    "log": [],
+    "items": [
+      "wood",
+      "wire"
+    ],
+    "unlocks": [
+      "power_pole",
+      "power_wire",
+      "hub",
+      "foundation",
+      "ramp_foundation_1",
+      "ramp_corner_outer",
+      "ramp_corner_inner",
+      "ramp_foundation",
+      "paint_asphalt",
+      "paint_line_white",
+      "paint_line_yellow",
+      "paint_lane",
+      "paint_stop",
+      "paint_arrow",
+      "paint_start",
+      "paint_goal",
+      "paint_parking",
+      "paint_erase",
+      "target_dummy",
+      "foundation_2x2",
+      "wall",
+      "wall_half",
+      "door",
+      "wall_low",
+      "wall_low_half"
+    ],
+    "biomes": [
+      "plains"
+    ],
+    "placed": [
+      "hub"
+    ],
+    "farthest": 6,
+    "introDone": true
+  },
+  "dayClock": {
+    "minutes": 423.26,
+    "day": 0
+  },
+  "ammo": {},
+  "farm": {
+    "crops": [],
+    "piles": [],
+    "animals": [
+      {
+        "type": "cow",
+        "x": 2556.94,
+        "z": 2577.45,
+        "y": 0,
+        "hp": 40,
+        "heading": 1.42,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2556.98,
+        "z": 2574,
+        "y": 0,
+        "hp": 40,
+        "heading": -2.38,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2560.64,
+        "z": 2578.02,
+        "y": 0,
+        "hp": 40,
+        "heading": 0.92,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2557.39,
+        "z": 2580.25,
+        "y": 0,
+        "hp": 40,
+        "heading": -2.99,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2556.18,
+        "z": 2583.85,
+        "y": 0,
+        "hp": 40,
+        "heading": -0.65,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2558.73,
+        "z": 2579.61,
+        "y": 0,
+        "hp": 40,
+        "heading": 1.48,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2559.74,
+        "z": 2582.77,
+        "y": 0,
+        "hp": 40,
+        "heading": 0.39,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2563.1,
+        "z": 2537,
+        "y": 0,
+        "hp": 40,
+        "heading": 0.69,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2561.54,
+        "z": 2534.55,
+        "y": 0,
+        "hp": 40,
+        "heading": 2.93,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2563.71,
+        "z": 2536.34,
+        "y": 0,
+        "hp": 40,
+        "heading": 1,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "chicken",
+        "x": 2559.48,
+        "z": 2574.2,
+        "y": 0,
+        "hp": 16,
+        "heading": 0.18,
+        "grow": 0,
+        "breed": 0,
+        "egg": 501
+      },
+      {
+        "type": "chicken",
+        "x": 2558.46,
+        "z": 2571.63,
+        "y": 0,
+        "hp": 16,
+        "heading": -2.17,
+        "grow": 0,
+        "breed": 0,
+        "egg": 452
+      },
+      {
+        "type": "chicken",
+        "x": 2561.99,
+        "z": 2573.16,
+        "y": 0,
+        "hp": 16,
+        "heading": 1.91,
+        "grow": 0,
+        "breed": 0,
+        "egg": 360
+      }
+    ]
+  },
+  "gameVersion": "0.7.1",
+  "gunsVersion": 2,
+  "sizeVersion": 2,
+  "creative": false,
+  "mods": [],
+  "loadGuard": {
+    "suppressed": false
+  }
+}

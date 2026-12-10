@@ -2476,6 +2476,8 @@ export class Panels {
       el('div', { class: 'save-section' }, [
         el('h3', { class: 'save-section__title', text: '表示' }),
         check('showPerf', '負荷表示（FPS など）を出す', (on) => { game.hud.showPerf = on; }),
+        // スマホ縦画面のコンパクトUI（2026-12-10。src/ui/portraitCompact.js）
+        check('compactPortrait', 'スマホ縦画面はコンパクトなUIにする（課題はタップでたたむ）'),
         // 垂直同期・FPS上限（2026-12-04 ユーザー指示。仕組みは src/core/frameScheduler.js）
         check('vsync', '垂直同期', () => this.render()),
         el('label', { class: 'field sound-settings__row options-row' }, [

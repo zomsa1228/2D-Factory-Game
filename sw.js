@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '9a450d582cc9';
+const VERSION = 'e632fdd24046';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -30,6 +30,7 @@ const PRECACHE = [
   "data/test-saves/old-size-migration-test.json",
   "data/test-saves/pad-all-ui-test.json",
   "data/test-saves/pasture-hub-test.json",
+  "data/test-saves/portrait-compact-test.json",
   "data/test-saves/remove-highlight-test.json",
   "data/test-saves/save-persist-test.json",
   "data/test-saves/size-fit-test.json",
@@ -320,6 +321,7 @@ const PRECACHE = [
   "src/ui/miningDialog.js",
   "src/ui/padGlyphs.js",
   "src/ui/panels.js",
+  "src/ui/portraitCompact.js",
   "src/ui/qrTransfer.js",
   "src/ui/stackTransfer.js",
   "src/ui/titleScreen.js",
@@ -337,6 +339,7 @@ const PRECACHE = [
   "styles/compact.css",
   "styles/game.css",
   "styles/mobile-hud.css",
+  "styles/portrait-compact.css",
   "styles/title.css",
   "styles/v100.css",
   "vendor/babylonjs/babylon.js",
