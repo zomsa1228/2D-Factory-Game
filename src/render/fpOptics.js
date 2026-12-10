@@ -176,6 +176,8 @@ export function buildOptic(o) {
     cam.minZ = 0.3;
     cam.maxZ = scene.activeCamera?.maxZ ?? 2000;
     rtt.activeCamera = cam;
+    // renderList は既定で空の配列（＝何も描かない）。null にすると今の画面に映っている物を描く（下で手前の銃だけ外す）
+    rtt.renderList = null;
     rtt.clearColor = scene.clearColor;
     // 手前の銃・腕（描画グループ 2）はスコープの中に映さない
     let filtered = [];
@@ -196,6 +198,9 @@ export function buildOptic(o) {
     lens.material = lensMat;
     lens.parent = root;
     lens.position.set(cx, cy, rearZ);
+    // 別のカメラの絵は上下が逆に貼られるので、円板を横の軸で裏返して正しい向きにする（裏面も描く）
+    lens.rotation.x = Math.PI;
+    lensMat.backFaceCulling = false;
     // レティクル（円の外は黒い縁 = レンズのまわりの暗い輪）
     const R = reticleRadius(equip.reticle);
     // 絵の円（半径 R/1000）がレンズの円にちょうど重なるよう、円の内側だけを円板に貼る
