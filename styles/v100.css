@@ -365,6 +365,21 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
   border-radius: 3px;
   pointer-events: none;
 }
+/* コントローラー: 目印を置く真ん中の十字（2026-12-10） */
+.map-view__cross {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--amber, #f2b233), var(--amber, #f2b233)) center / 2px 100% no-repeat,
+    linear-gradient(var(--amber, #f2b233), var(--amber, #f2b233)) center / 100% 2px no-repeat;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));
+}
+.map-view__pad { margin-top: 4px; color: var(--ink-dim, #b9c0c6); font-size: 12px; }
 .map-view__tools { display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .map-view__scale { min-width: 72px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink-dim, #b9c0c6); }
 .map-view__pending { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; padding: 6px; background: var(--well, rgba(0, 0, 0, 0.25)); border-radius: var(--radius, 4px); }

@@ -8,6 +8,7 @@
  */
 import { el } from './dom.js';
 import { icon } from './icons.js';
+import { padText } from './padGlyphs.js';
 
 const SCALES = [64, 128, 256, 512, 1024]; // 画面の幅に映るマス数
 const RES = 192; // 地形の絵の1辺の点の数
@@ -116,9 +117,11 @@ export class MapView {
     this.renderList();
     this.renderPending();
     return [
-      el('div', { class: 'panel__header' }, [el('h2', { class: 'panel__title', text: 'マップ' }), el('p', { class: 'panel__subtitle', text: 'ドラッグで動かし、タップした場所に目印を置けます。目印はコンパスに出すか、フィールドに光の柱を立てるかを選べます。' })]),
+      el('div', { class: 'panel__header' }, [el('h2', { class: 'panel__title', text: 'マップ' }), el('p', { class: 'panel__subtitle', text: 'ドラッグで動かし、タップした場所に目印を置けます。目印はコンパスに出すか、フィールドに光の柱を立てるかを選べます。' }),
+        // コントローラー（2026-12-10）: 右スティックで動かす・LT/RT で縮尺・X で真ん中（十字の所）に目印
+        padText('[RS]動かす　[LT][RT]縮尺　[X]真ん中に目印', 'p', 'map-view__pad')]),
       el('div', { class: 'map-view' }, [
-        el('div', { class: 'map-view__frame' }, [this.canvas, el('span', { class: 'map-view__north', text: '北' })]),
+        el('div', { class: 'map-view__frame' }, [this.canvas, el('span', { class: 'map-view__north', text: '北' }), el('span', { class: 'map-view__cross pad-only', 'aria-hidden': 'true' })]),
         el('div', { class: 'map-view__tools' }, [zoomOut, this.scaleLabel, zoomIn, recenter]),
         this.pendingBox,
         this.list,
@@ -128,6 +131,23 @@ export class MapView {
 
   zoom(delta) {
     this.scaleIndex = Math.max(0, Math.min(SCALES.length - 1, this.scaleIndex + delta));
+    this.draw();
+  }
+
+  /** コントローラーの右スティックで見る場所を動かす（1秒で画面の約0.7枚分） */
+  padPan(x, y, deltaSeconds) {
+    const c = this.viewCenter();
+    const step = this.span * 0.7 * deltaSeconds;
+    this.center = { x: c.x + x * step, z: c.z - y * step };
+    this.draw();
+  }
+
+  /** コントローラー: 真ん中（十字の所）に目印を置く候補を出す */
+  markCenter() {
+    const c = this.viewCenter();
+    this.pending = { x: Math.round(c.x), z: Math.round(c.z) };
+    this.game.audio?.play('click');
+    this.renderPending();
     this.draw();
   }
 

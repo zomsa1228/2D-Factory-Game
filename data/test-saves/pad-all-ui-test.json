@@ -1,0 +1,1025 @@
+{
+  "format": "factory-prototype-world",
+  "version": 1,
+  "savedAt": "2026-12-05T13:31:22.483Z",
+  "world": {
+    "seed": 12345,
+    "size": "giant",
+    "sizeX": 5120,
+    "sizeZ": 5120,
+    "generator": 2,
+    "cutTrees": [],
+    "treeWood": {}
+  },
+  "tick": 252,
+  "cameraDirection": 0,
+  "cameraYaw": 0,
+  "cameraPitch": 34,
+  "player": {
+    "x": 2294.5,
+    "y": 0,
+    "z": 2283.5,
+    "facingAngle": 0,
+    "health": 100
+  },
+  "inventory": {
+    "wood": 60,
+    "wire": 10
+  },
+  "inventoryLayout": [
+    [
+      "wood",
+      60
+    ],
+    [
+      "wire",
+      10
+    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "factory": {
+    "unlocked": [
+      "power_pole",
+      "power_wire",
+      "hub",
+      "foundation",
+      "ramp_foundation_1",
+      "ramp_corner_outer",
+      "ramp_corner_inner",
+      "ramp_foundation",
+      "paint_asphalt",
+      "paint_line_white",
+      "paint_line_yellow",
+      "paint_lane",
+      "paint_stop",
+      "paint_arrow",
+      "paint_start",
+      "paint_goal",
+      "paint_parking",
+      "paint_erase",
+      "target_dummy",
+      "foundation_2x2",
+      "wall",
+      "wall_half",
+      "wall_low",
+      "wall_low_half"
+    ],
+    "carriedContainers": [],
+    "buildings": [
+      {
+        "id": "b1",
+        "typeId": "hub",
+        "x": 2557,
+        "y": 0,
+        "z": 2557,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b2",
+        "typeId": "wide_rail",
+        "x": 2294,
+        "y": 0,
+        "z": 2232,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b3",
+        "typeId": "wide_rail",
+        "x": 2294,
+        "y": 0,
+        "z": 2234,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b4",
+        "typeId": "wide_rail",
+        "x": 2294,
+        "y": 0,
+        "z": 2236,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b5",
+        "typeId": "wide_rail",
+        "x": 2294,
+        "y": 0,
+        "z": 2238,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b6",
+        "typeId": "freight_station",
+        "x": 2294,
+        "y": 0,
+        "z": 2240,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "stationName": "貨物駅（積む）",
+        "stationMode": "load",
+        "fuelFluid": null,
+        "cargoIn": {
+          "iron_plate": 964
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b7",
+        "typeId": "wide_rail",
+        "x": 2294,
+        "y": 0,
+        "z": 2248,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b8",
+        "typeId": "wide_rail",
+        "x": 2294,
+        "y": 0,
+        "z": 2250,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b9",
+        "typeId": "wide_rail",
+        "x": 2294,
+        "y": 0,
+        "z": 2252,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b10",
+        "typeId": "wide_rail",
+        "x": 2294,
+        "y": 0,
+        "z": 2254,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b11",
+        "typeId": "container_terminal_road",
+        "x": 2294,
+        "y": 0,
+        "z": 2256,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "stationName": "コンテナターミナル（載せ替え）",
+        "slots": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "platformMode": "relay",
+        "stationMode": "unload",
+        "fuelFluid": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b12",
+        "typeId": "wide_rail",
+        "x": 2294,
+        "y": 0,
+        "z": 2264,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b13",
+        "typeId": "wide_rail",
+        "x": 2294,
+        "y": 0,
+        "z": 2266,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b14",
+        "typeId": "wide_rail",
+        "x": 2294,
+        "y": 0,
+        "z": 2268,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b15",
+        "typeId": "wide_rail",
+        "x": 2294,
+        "y": 0,
+        "z": 2270,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b16",
+        "typeId": "truck_route",
+        "x": 2298,
+        "y": 0,
+        "z": 2264,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b17",
+        "typeId": "truck_route",
+        "x": 2298,
+        "y": 0,
+        "z": 2266,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b18",
+        "typeId": "road_terminal",
+        "x": 2298,
+        "y": 0,
+        "z": 2268,
+        "rotation": 0,
+        "shape": null,
+        "fuel": {
+          "item": "wood",
+          "amount": 64
+        },
+        "fuelEnergy": 0,
+        "stationName": "ターミナルB（降ろす）",
+        "cargoStore": {},
+        "platformMode": "unload",
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b19",
+        "typeId": "truck_route",
+        "x": 2298,
+        "y": 0,
+        "z": 2272,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b20",
+        "typeId": "truck_route",
+        "x": 2298,
+        "y": 0,
+        "z": 2274,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b21",
+        "typeId": "truck_route",
+        "x": 2298,
+        "y": 0,
+        "z": 2276,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b22",
+        "typeId": "truck_route",
+        "x": 2298,
+        "y": 0,
+        "z": 2278,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b23",
+        "typeId": "road_terminal",
+        "x": 2298,
+        "y": 0,
+        "z": 2280,
+        "rotation": 0,
+        "shape": null,
+        "fuel": {
+          "item": "wood",
+          "amount": 62
+        },
+        "fuelEnergy": 0,
+        "stationName": "ターミナルA（積む）",
+        "cargoStore": {
+          "copper_ingot": 640,
+          "iron_rod": 320
+        },
+        "platformMode": "load",
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b24",
+        "typeId": "truck_route",
+        "x": 2298,
+        "y": 0,
+        "z": 2284,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b25",
+        "typeId": "truck_route",
+        "x": 2298,
+        "y": 0,
+        "z": 2286,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b26",
+        "typeId": "truck_route",
+        "x": 2292,
+        "y": 0,
+        "z": 2286,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b27",
+        "typeId": "truck_route",
+        "x": 2294,
+        "y": 0,
+        "z": 2286,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b28",
+        "typeId": "truck_route",
+        "x": 2296,
+        "y": 0,
+        "z": 2286,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      }
+    ]
+  },
+  "lines": [
+    {
+      "id": "l1",
+      "kind": "truck",
+      "name": "コンテナ便（載せ替え→B）",
+      "stops": [
+        "b11",
+        "b18"
+      ]
+    },
+    {
+      "id": "l2",
+      "kind": "truck",
+      "name": "荷台便（A→B）",
+      "stops": [
+        "b23",
+        "b18"
+      ]
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "v1",
+      "typeId": "container_truck",
+      "name": "コンテナトラック",
+      "x": 2299,
+      "z": 2263,
+      "heading": 3.141592653589793,
+      "cargo": null,
+      "odometer": 2.4999999999999782,
+      "lineId": "l1",
+      "auto": true,
+      "stopIndex": 0,
+      "fuel": {
+        "item": "wood",
+        "amount": 63
+      },
+      "fuelEnergy": 8.75
+    },
+    {
+      "id": "v2",
+      "typeId": "truck",
+      "name": "自動トラック",
+      "x": 2299,
+      "z": 2281,
+      "heading": 0.000004521126288113255,
+      "cargo": null,
+      "storage": {},
+      "odometer": 4.000000000000091,
+      "lineId": "l2",
+      "auto": true,
+      "stopIndex": 0,
+      "fuel": {
+        "item": "wood",
+        "amount": 64
+      },
+      "fuelEnergy": 82.5
+    },
+    {
+      "id": "v3",
+      "typeId": "truck",
+      "name": "手動トラック",
+      "x": 2293,
+      "z": 2287,
+      "heading": -1.5707963267948966,
+      "cargo": null,
+      "storage": {
+        "iron_plate": 200,
+        "screw": 300
+      },
+      "odometer": 0,
+      "lineId": null,
+      "auto": false,
+      "stopIndex": 0,
+      "fuel": {
+        "item": "wood",
+        "amount": 64
+      },
+      "fuelEnergy": 0
+    }
+  ],
+  "trains": [
+    {
+      "id": "t1",
+      "gauge": 2,
+      "power": "steam",
+      "fluidFuel": null,
+      "kind": "freight",
+      "fuel": {
+        "item": "coal",
+        "amount": 128
+      },
+      "fuelEnergy": 0,
+      "name": "貨物列車 1",
+      "trail": [
+        {
+          "x": 1147,
+          "z": 1123
+        },
+        {
+          "x": 1147,
+          "z": 1122
+        },
+        {
+          "x": 1147,
+          "z": 1121
+        },
+        {
+          "x": 1147,
+          "z": 1120
+        },
+        {
+          "x": 1147,
+          "z": 1119
+        },
+        {
+          "x": 1147,
+          "z": 1118
+        },
+        {
+          "x": 1147,
+          "z": 1117
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        },
+        {
+          "x": 1147,
+          "z": 1116
+        }
+      ],
+      "wagons": [
+        {
+          "type": "container",
+          "cargo": {
+            "storage": {
+              "iron_plate": 118
+            }
+          },
+          "cargo2": null
+        },
+        {
+          "type": "container",
+          "cargo": {
+            "storage": {
+              "iron_plate": 118
+            }
+          },
+          "cargo2": null
+        },
+        {
+          "type": "power",
+          "cargo": null
+        }
+      ],
+      "schedule": [
+        "b6",
+        "b11"
+      ],
+      "lineId": null,
+      "scheduleIndex": 0,
+      "auto": true,
+      "reversed": false
+    }
+  ],
+  "timing": {},
+  "hub": {
+    "taskIndex": 0,
+    "state": "active",
+    "delivered": {},
+    "shuttleTicks": 0,
+    "history": [],
+    "tutorialSkipped": false,
+    "features": [],
+    "elevator": {
+      "order": null,
+      "delivered": {},
+      "shuttleTicks": 0,
+      "shipping": false,
+      "shipped": 0,
+      "totals": {}
+    }
+  },
+  "cloud": {},
+  "handcraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "equipCraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "hotbar": {
+    "slots": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "dismissed": [],
+    "selected": 0
+  },
+  "gear": {
+    "pickaxe": "pickaxe",
+    "axe": "axe"
+  },
+  "chainsaw": {
+    "fuelMJ": 0
+  },
+  "farm": {
+    "crops": [],
+    "piles": [],
+    "animals": [
+      {
+        "type": "cow",
+        "x": 2574.78,
+        "z": 2535,
+        "y": 0,
+        "hp": 40,
+        "heading": -1.67,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2574.69,
+        "z": 2533.52,
+        "y": 0,
+        "hp": 40,
+        "heading": -2.68,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2579.02,
+        "z": 2532.91,
+        "y": 0,
+        "hp": 40,
+        "heading": 2.51,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2521.53,
+        "z": 2569.62,
+        "y": 0,
+        "hp": 40,
+        "heading": -1.7,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2521.7,
+        "z": 2571.62,
+        "y": 0,
+        "hp": 40,
+        "heading": -0.72,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2519.73,
+        "z": 2568.79,
+        "y": 0,
+        "hp": 40,
+        "heading": -2.21,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2587.73,
+        "z": 2565.23,
+        "y": 0,
+        "hp": 40,
+        "heading": 1.17,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2586.99,
+        "z": 2564.78,
+        "y": 0,
+        "hp": 40,
+        "heading": 2.34,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2583.17,
+        "z": 2567.29,
+        "y": 0,
+        "hp": 40,
+        "heading": -0.48,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2583.64,
+        "z": 2567.12,
+        "y": 0,
+        "hp": 40,
+        "heading": -0.96,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "chicken",
+        "x": 2595.6,
+        "z": 2552.2,
+        "y": 0,
+        "hp": 16,
+        "heading": -0.83,
+        "grow": 0,
+        "breed": 0,
+        "egg": 352
+      },
+      {
+        "type": "chicken",
+        "x": 2598.99,
+        "z": 2550.55,
+        "y": 0,
+        "hp": 16,
+        "heading": 2.12,
+        "grow": 0,
+        "breed": 0,
+        "egg": 339
+      },
+      {
+        "type": "chicken",
+        "x": 2599.11,
+        "z": 2548.65,
+        "y": 0,
+        "hp": 16,
+        "heading": 2.58,
+        "grow": 0,
+        "breed": 0,
+        "egg": 453
+      },
+      {
+        "type": "chicken",
+        "x": 2597.63,
+        "z": 2550.72,
+        "y": 0,
+        "hp": 16,
+        "heading": -2.97,
+        "grow": 0,
+        "breed": 0,
+        "egg": 526
+      }
+    ]
+  },
+  "gameVersion": "0.7.1",
+  "creative": true,
+  "mods": [],
+  "loadGuard": {
+    "suppressed": false
+  }
+}

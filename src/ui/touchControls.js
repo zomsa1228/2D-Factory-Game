@@ -12,6 +12,7 @@
  */
 import { el } from './dom.js';
 import { icon } from './icons.js';
+import { padText } from './padGlyphs.js';
 import { UI_GROUPS, UI_TARGETS, UI_TARGET_BY_ID, buildUiLayoutCss, uiKey, visibleRect } from './uiLayout.js';
 
 const LAYOUT_KEY = 'factory-proto-touch-layout';
@@ -494,6 +495,8 @@ export class TouchControls {
         el('button', { class: 'ui-close-x fps-editor__close', type: 'button', 'aria-label': '閉じる（保存しない）', title: '閉じる（保存しない）', onclick: () => this.closeEditor(false) }, [icon('x')]),
       ]),
       this.groupTabs,
+      // コントローラー（2026-12-10）: 動かすUIを選んで右スティックで動かす
+      padText('[LB][RB]グループ　[DPAD_LR]選ぶ・大きさ　[RS]動かす　[B]やめる', 'p', 'fps-editor__pad'),
       el('div', { class: 'fps-editor__sliders' }, [
         el('label', { class: 'fps-editor__row fps-editor__row--item' }, [this.itemSelect, el('span', { class: 'fps-editor__name', text: '大きさ' }), this.sizeSlider, this.sizeValue]),
         this.alphaRow,
@@ -692,6 +695,40 @@ export class TouchControls {
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
+  }
+
+  /**
+   * コントローラーの右スティックで、選んでいるものを動かす（2026-12-10）。
+   * mx, my は画面に対する割合。ドラッグと同じく画面の外へは出さない
+   */
+  nudgeSelected(mx, my) {
+    const id = this.selectedId;
+    if (!this.editing || !id || (!mx && !my)) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (id.startsWith('ui:')) {
+      const ghost = this.ghosts?.get(id);
+      if (!ghost) return;
+      const rect = ghost.getBoundingClientRect();
+      const entry = this.entryOf(id);
+      // 今の枠が画面の中に収まる範囲だけ動かす
+      const clampMove = (delta, lo, size, view) => Math.min(Math.max(-lo, view - lo - size), Math.max(Math.min(-lo, view - lo - size), delta));
+      entry.dx = (entry.dx ?? 0) + clampMove(mx * w, rect.left, rect.width, w) / w;
+      entry.dy = (entry.dy ?? 0) + clampMove(my * h, rect.top, rect.height, h) / h;
+    } else {
+      const control = this.controls.get(id);
+      if (!control) return;
+      const bounds = this.container.getBoundingClientRect();
+      const rect = control.el.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      const entry = this.entryOf(id);
+      const half = { x: rect.width / 2 / bounds.width, y: rect.height / 2 / bounds.height };
+      const x = entry.x ?? (rect.left + rect.width / 2 - bounds.left) / bounds.width;
+      const y = entry.y ?? (rect.top + rect.height / 2 - bounds.top) / bounds.height;
+      entry.x = Math.min(1 - half.x, Math.max(half.x, x + (mx * w) / bounds.width));
+      entry.y = Math.min(1 - half.y, Math.max(half.y, y + (my * h) / bounds.height));
+    }
+    this.applyLayout();
   }
 
   startDrag(id, event) {

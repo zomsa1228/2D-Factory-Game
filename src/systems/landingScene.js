@@ -9,6 +9,7 @@ import { ModelKit } from '../render/modelKit.js';
 import { PALETTE } from '../render/models.js';
 import { el } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
+import { padHint } from '../ui/padGlyphs.js';
 
 const { TransformNode, MeshBuilder, StandardMaterial, Color3, Vector3 } = BABYLON;
 
@@ -127,7 +128,7 @@ export class LandingScene {
         event.stopPropagation();
         this.skip();
       },
-    }, [el('span', { class: 'landing-skip__text', text: 'スキップ' }), icon('x')]);
+    }, [el('span', { class: 'landing-skip__text', text: 'スキップ' }), padHint('B', null, 'btn__pad'), icon('x')]);
     document.getElementById('ui-root')?.append(this.skipButton);
     this.phase = 'descend';
     this.time = 0;
