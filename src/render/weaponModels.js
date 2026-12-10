@@ -110,6 +110,7 @@ function attachParts(game, root, points, eff, equip, itemId) {
     // サイトはレールの上（モデルの底が 0 なので、少し下げて載せる）
     const sight = place(eff.sightId, points.rail.add(new Vector3(0, -0.012 * small, 0)), (eff.zoom >= 1.5 ? 0.9 : 0.8) * small);
     sight.metadata = { ...(sight.metadata ?? {}), sightPart: true }; // 一人称で覗く位置とサイトの絵を合わせる目印
+    fitSightOnGun(root, sight, points);
   }
   const ids = game.gunsmith?.loadout(itemId) ?? {};
   const muzzle = ids.muzzle?.[0];
@@ -127,4 +128,50 @@ function attachParts(game, root, points, eff, equip, itemId) {
     place(grip, new Vector3(0, -0.01, points.muzzle.z * 0.6), 0.5);
   }
   return muzzleExtra;
+}
+
+/**
+ * 付けたサイトを銃の形と元のアイアンサイトに重ならない所へ動かす（2026-12-10 ユーザー「照準器も武器の形やデフォルトで
+ * ついてるアイアンサイトに干渉しない見た目であるべき」）。
+ * - 前後: 元の照門・照星（モデルの物）と重ならないよう、その間（照門が前寄りの AK などは照門の後ろ）に収める
+ * - 高さ: サイトの下の面を、その前後の範囲で一番高い銃の上面に載せる（めり込まない）
+ */
+function fitSightOnGun(root, sight, points) {
+  const gun = root.metadata?.gun;
+  const profile = gun?.profile;
+  if (!profile) return;
+  const box = () => {
+    sight.computeWorldMatrix(true);
+    for (const n of sight.getDescendants(false)) n.computeWorldMatrix?.(true);
+    return sight.getHierarchyBoundingVectors(true);
+  };
+  let b = box();
+  const length = b.max.z - b.min.z;
+  const irons = gun.irons;
+  const gap = 0.006;
+  if (irons) {
+    const solid = (part) => part && part[2] === 'model';
+    let lo = solid(irons.rear) ? irons.rear[0] + gap : -Infinity;
+    let hi = solid(irons.front) ? irons.front[0] - gap : Infinity;
+    // 照門より後ろにレールがある銃（AK の機関部の上）は照門の後ろに収める
+    if (solid(irons.rear) && points.rail.z < irons.rear[0]) {
+      hi = irons.rear[0] - gap;
+      lo = -Infinity;
+    }
+    let z0 = b.min.z;
+    if (z0 + length > hi) z0 = hi - length;
+    if (z0 < lo) z0 = lo;
+    sight.position.z += z0 - b.min.z;
+    b = box();
+  }
+  // 左右: 銃の中心線（照星の真上。モデルの中心が左右にずれている銃があるため）
+  if (irons && profile.topX) {
+    const fz = irons.front[0];
+    sight.position.x += profile.topX(fz - 0.004, fz + 0.004) - (b.min.x + b.max.x) / 2;
+    b = box();
+  }
+  const top = profile.top(b.min.z, b.max.z);
+  if (Number.isFinite(top)) {
+    sight.position.y += top + 0.001 - b.min.y;
+  }
 }
