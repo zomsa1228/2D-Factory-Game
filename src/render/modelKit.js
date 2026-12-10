@@ -10,6 +10,7 @@
  * 座標の決まり: box / cylinder の y は「部品の底面の高さ」。x, z は部品の中心。
  */
 const { MeshBuilder, Mesh, Color4, Color3, VertexBuffer, StandardMaterial, Vector3, VertexData, DynamicTexture, Texture } = BABYLON;
+import { separateCoplanarFaces } from './coplanarFix.js';
 
 /** シーンごとに1つだけ作る、頂点カラー用の共通マテリアル */
 const sharedMaterials = new WeakMap();
@@ -151,6 +152,14 @@ export function paint(mesh, hex, shade = 1) {
   }
   mesh.setVerticesData(VertexBuffer.ColorKind, colors);
   return mesh;
+}
+
+/** 形の見分け用の短い署名（頂点数と座標の重み付き和） */
+function shapeSignature(mesh) {
+  const positions = mesh.getVerticesData(VertexBuffer.PositionKind) ?? [];
+  let sum = 0;
+  for (let i = 0; i < positions.length; i++) sum += positions[i] * ((i % 13) + 1);
+  return `${positions.length}:${sum.toFixed(3)}`;
 }
 
 export class ModelKit {
@@ -306,6 +315,8 @@ export class ModelKit {
     if (this.parts.length === 0) return null;
     const merged = Mesh.MergeMeshes(this.parts, true, true);
     merged.name = this.name;
+    // 部品どうしのぴったり重なった面を離す（2026-12-10 ちらつき対策）。同じ形の2回目からは覚えた結果を当てる
+    separateCoplanarFaces(merged, `kit:${this.name}:${shapeSignature(merged)}`);
     if (textured) {
       applyWorldUVs(merged);
       merged.material = industrialMaterial(this.scene);
