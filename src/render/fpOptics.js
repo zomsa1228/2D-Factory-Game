@@ -47,6 +47,7 @@ function svgTexture(scene, url, size = 1024) {
     const img = new Image();
     img.onload = () => {
       const ctx = tex.getContext();
+      if (!ctx) return; // 読み込み中に持ち替えて、もう捨てたテクスチャ
       ctx.clearRect(0, 0, size, size);
       ctx.drawImage(img, 0, 0, size, size);
       tex.update(false); // 上下をそのまま（true だと絵が上下逆になる）

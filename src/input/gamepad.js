@@ -294,7 +294,7 @@ export class GamepadControls {
     const fpAim = game.fpAim;
     const aimWithLT = Boolean(fpAim?.canUse());
     fpAim?.setHeld('pad', aimWithLT && Boolean(this.state.down[PAD.LT]));
-    if (fpAim?.active) fpAim.lookStick(right, deltaSeconds);
+    if (fpAim?.eyeMode) fpAim.lookStick(right, deltaSeconds); // 一人称視点（構えていなくても）も右スティックは視点
     else if (game.aimHold) game.setAimHoldScreenDir(right.x, right.y);
     else this.orbitCamera(right, deltaSeconds);
     if (this.actionPressed('jump')) input.pressTouchAction('jump');
@@ -315,8 +315,17 @@ export class GamepadControls {
     // 十字キー左右 = 調べる対象の左右切り替え（2026-12-05 ユーザー: カメラの90°回転の代わり。カメラは右スティックだけ）
     if (this.repeatPressed(PAD.LEFT)) input.pressTouchAction('targetLeft');
     if (this.repeatPressed(PAD.RIGHT)) input.pressTouchAction('targetRight');
-    if (this.repeatPressed(PAD.UP)) input.pressTouchAction('zoomIn');
-    if (this.repeatPressed(PAD.DOWN)) input.pressTouchAction('zoomOut');
+    // 十字↑↓ = ズーム。一番近いときにもう一度↑で一人称視点、一人称視点の↓で三人称に戻る（2026-12-10）
+    if (this.repeatPressed(PAD.UP)) {
+      const rig = game.cameraRig;
+      if (fpAim?.viewOn) { /* もう一人称 */ }
+      else if (this.state.pressed(PAD.UP) && fpAim?.canView() && rig.targetZoom <= rig.zoomMinNow() + 0.01) fpAim.toggleView(true);
+      else input.pressTouchAction('zoomIn');
+    }
+    if (this.repeatPressed(PAD.DOWN)) {
+      if (fpAim?.viewOn) { if (this.state.pressed(PAD.DOWN)) fpAim.toggleView(false); }
+      else input.pressTouchAction('zoomOut');
+    }
     // ≡（メニュー）: オプションを開く（2026-12-03 ユーザー指示）
     if (pressed(PAD.MENU)) {
       game.panels.open('options');

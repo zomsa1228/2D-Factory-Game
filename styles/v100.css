@@ -772,3 +772,20 @@ body.is-touch .logi-comms.is-dialog .logi-comms__text { font-size: 14px; }
 /* アイアンサイト: 前の柱の先（絵の上から 47%）を画面の中央に */
 .fp-sight.is-iron .fp-sight__img { width: 70vmin; height: 70vmin; transform: translate(-50%, calc(-47% + var(--kick))); }
 .fp-crosshair.is-sighted { display: none; }
+
+/* ---------- 視点の切り替え（2026-12-10 一人称視点 ⇔ 三人称視点） ---------- */
+/* スマホの「視点」ボタン: マップボタンの隣（UI配置で動かせる）。一人称の間は点灯 */
+.touch-controls .fps-btn--view { right: calc(92px + var(--safe-right)); bottom: calc(394px + var(--safe-bottom)); }
+body.is-touch .touch-controls .fps-btn--view { --d: 44px; }
+body.is-touch .touch-controls .fps-btn--view.is-active, .touch-controls .fps-btn--view.is-active { color: var(--bg, #151b20); background: rgba(240, 138, 44, 0.85); border-color: var(--amber); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch-controls .fps-btn--view { right: auto; left: calc(66px + var(--safe-left, 0px)); bottom: auto; top: calc(96px + var(--safe-top)); }
+  body.is-touch .touch-controls .fps-btn--view { --d: 40px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .touch-controls .fps-btn--view { right: calc(84px + var(--safe-right)); bottom: calc(426px + var(--safe-bottom)); }
+}
+/* 右上の目のボタン（PC）。スマホは操作ボタンの方を使う */
+body.is-touch .hud-menu .btn--view { display: none; }
+/* 一人称視点で武器を持っていないときの照準は中央の点だけ */
+.fp-crosshair.is-dot .fp-crosshair__line { display: none; }

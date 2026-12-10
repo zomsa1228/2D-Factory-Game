@@ -25,6 +25,7 @@ export const KEY_ACTIONS = [
   { id: 'sonar', label: 'ソナー（探す資源を選んで調査）', group: '行動' },
   { id: 'reload', label: 'リロード（銃）', group: '行動' },
   { id: 'aim', label: '構える（銃・弓。押すたびに切り替え。右クリックは押している間）', group: '行動' },
+  { id: 'view', label: '一人称視点 ⇔ 三人称視点', group: 'カメラ' },
   { id: 'inventory', label: '持ち物', group: '行動' },
   { id: 'targetLeft', label: '調べる対象（↓）を左の隣へ（マウスは合わせる・クリックでも選べる）', group: '行動' },
   { id: 'targetRight', label: '調べる対象（↓）を右の隣へ', group: '行動' },
@@ -55,6 +56,7 @@ export const DEFAULT_KEYS = {
   sonar: ['KeyV'],
   reload: ['KeyR'],
   aim: ['KeyB'],
+  view: ['KeyH'], // 一人称視点の切り替え（2026-12-10）
   // 調べる対象の左右切り替え（2026-12-05 ユーザー: パッドと同じ左右を全端末に）。X は建築中の撤去と同じだが場面が違う
   targetLeft: ['KeyZ'],
   targetRight: ['KeyX'],
@@ -122,6 +124,7 @@ const DEFAULTS = {
   // 描画（2026-12-04 ユーザー指示）。オンかつ 240 は従来どおり＝画面のリフレッシュレートに合わせる
   vsync: true,
   fpsLimit: 240, // 60 / 120 / 240（frameScheduler.FPS_LIMITS）
+  firstPersonView: false, // 普段の視点を一人称にする（2026-12-10。H キー・目のボタンで切り替え）
 };
 
 const KEY_NAMES = {
