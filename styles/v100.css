@@ -333,6 +333,13 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 /* スマホ横: 上は課題カードとメニューで埋まるので、体力バーの上に置く */
 @media (orientation: landscape) and (max-height: 520px) {
   .compass-bar { top: auto; bottom: calc(var(--safe-bottom) + 92px); width: min(300px, 40vw); }
+  /* 操作のヒント（「Hubを開く」など）はコンパスと時計の上に出す（2026-12-10: コンパスと重なっていた） */
+  html .hud-prompt,
+  html body.is-touch .hud-prompt,
+  html body:has(.hud-hotbar-label:not([hidden])) .hud-prompt,
+  html body.is-touch:has(.hud-hotbar-label:not([hidden])) .hud-prompt {
+    bottom: calc(var(--safe-bottom) + 164px);
+  }
 }
 /* スマホ縦: メニューと課題カードの下 */
 @media (orientation: portrait) and (max-width: 600px) {

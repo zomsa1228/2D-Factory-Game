@@ -13,7 +13,7 @@
 import { el } from './dom.js';
 import { icon } from './icons.js';
 import { padText } from './padGlyphs.js';
-import { UI_GROUPS, UI_TARGETS, UI_TARGET_BY_ID, buildUiLayoutCss, uiKey, visibleRect } from './uiLayout.js';
+import { UI_GROUPS, UI_TARGETS, UI_TARGET_BY_ID, buildUiLayoutCss, previewRect, uiKey, visibleRect } from './uiLayout.js';
 
 const LAYOUT_KEY = 'factory-proto-touch-layout';
 /** 調べる・攻撃・使うボタンの文字 → アイコン */
@@ -496,7 +496,7 @@ export class TouchControls {
       ]),
       this.groupTabs,
       // コントローラー（2026-12-10）: 動かすUIを選んで右スティックで動かす
-      padText('[LB][RB]グループ　[DPAD_LR]選ぶ・大きさ　[RS]動かす　[B]やめる', 'p', 'fps-editor__pad'),
+      padText('[LB][RB]グループ　[DPAD_LR]選ぶ・大きさ　[RS]動かす　[B]やめる', 'p', 'fps-editor__pad pad-only'),
       el('div', { class: 'fps-editor__sliders' }, [
         el('label', { class: 'fps-editor__row fps-editor__row--item' }, [this.itemSelect, el('span', { class: 'fps-editor__name', text: '大きさ' }), this.sizeSlider, this.sizeValue]),
         this.alphaRow,
@@ -582,7 +582,7 @@ export class TouchControls {
     this.itemSelect.replaceChildren(...this.groupItems().map(([id, label]) => el('option', { value: id, text: label })));
     this.buildGhosts();
     const items = this.groupItems();
-    this.select(items.some(([id]) => id === this.selectedId) ? this.selectedId : (group === 'buttons' ? 'attack' : items[0]?.[0]));
+    this.select(items.some(([id]) => id === this.selectedId) ? this.selectedId : (group === 'buttons' ? 'attack' : items[0]?.[0]), { keepBar: true });
   }
 
   /** 操作ボタン以外のUIの枠を作る（大きい枠を奥に置き、小さい枠を選びやすくする） */
@@ -616,6 +616,8 @@ export class TouchControls {
       const target = UI_TARGET_BY_ID.get(key.slice(3));
       let rect = visibleRect(target);
       ghost.classList.toggle('is-absent', !rect);
+      // 出ていないUIは、出たときの実際の位置を測る（測れないときだけ目安の枠）
+      if (!rect) rect = previewRect(target);
       if (!rect) {
         const compact = this.orientation === 'port' && document.body.classList.contains('is-compact-portrait');
         const [fx, fy, fw, fh] = (compact && target.fallback.compact) || target.fallback[this.orientation];
@@ -628,7 +630,10 @@ export class TouchControls {
       Object.assign(ghost.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${Math.max(24, rect.width)}px`, height: `${Math.max(18, rect.height)}px` });
       sized.push([rect.width * rect.height, ghost]);
     }
-    sized.sort((a, b) => b[0] - a[0]).forEach(([, ghost], index) => { ghost.style.zIndex = String(index + 1); });
+    // 重なり順（2026-12-10 ユーザー「スマホ横画面UI 設定通り動いてない」）: 今出ていないUIの点線の枠は、出ているUIの枠より必ず奥。
+    // 奥にしないと、ホットバーを掴んだつもりで上に重なった「運転中の表示」の枠が動いてしまう。同じ種類の中では大きい枠ほど奥
+    sized.sort((a, b) => (b[1].classList.contains('is-absent') - a[1].classList.contains('is-absent')) || b[0] - a[0])
+      .forEach(([, ghost], index) => { ghost.style.zIndex = String(index + 1); });
     const selected = this.ghosts.get(this.selectedId);
     if (selected) selected.style.zIndex = String(sized.length + 2);
   }
@@ -640,12 +645,31 @@ export class TouchControls {
     this.applyLayout();
   }
 
-  select(id) {
+  select(id, { keepBar = false } = {}) {
     this.selectedId = id;
     for (const [key, { el: element }] of this.controls) element.classList.toggle('is-selected', key === id);
     if (this.ghosts) for (const [key, ghost] of this.ghosts) ghost.classList.toggle('is-selected', key === id);
     this.placeGhosts();
     this.refreshEditor();
+    if (!keepBar) this.keepBarAwayFrom(id);
+  }
+
+  /**
+   * 選んだUIが操作バーの下に隠れるなら、バーを画面の反対側（上⇔下）へ寄せる（2026-12-10）。
+   * スマホ横画面ではバーが画面の上半分ほどを覆い、課題や右上メニューが掴めなかったため
+   */
+  keepBarAwayFrom(id) {
+    if (!this.editing || !id || this.editorBar.hidden) return;
+    const node = id.startsWith('ui:') ? this.ghosts?.get(id) : this.controls.get(id)?.el;
+    if (!node) return;
+    const target = node.getBoundingClientRect();
+    const overlaps = () => {
+      const bar = this.editorBar.getBoundingClientRect();
+      return target.left < bar.right && target.right > bar.left && target.top < bar.bottom && target.bottom > bar.top;
+    };
+    if (!overlaps()) return;
+    this.editorBar.classList.toggle('is-bottom');
+    if (overlaps()) this.editorBar.classList.toggle('is-bottom'); // どちらでも重なるなら元のまま（バーはドラッグ中に透ける）
   }
 
   refreshEditor() {
@@ -661,7 +685,7 @@ export class TouchControls {
 
   /** 操作ボタン以外のUIを動かす: ずれ（画面に対する割合）を変える。枠が画面からはみ出さないところで止める */
   startUiDrag(key, event) {
-    this.select(key);
+    this.select(key, { keepBar: true });
     const ghost = this.ghosts.get(key);
     const start = ghost.getBoundingClientRect();
     const entry = this.entryOf(key);
@@ -732,7 +756,7 @@ export class TouchControls {
   }
 
   startDrag(id, event) {
-    this.select(id);
+    this.select(id, { keepBar: true });
     const element = this.controls.get(id).el;
     const bounds = this.container.getBoundingClientRect();
     const rect = element.getBoundingClientRect();

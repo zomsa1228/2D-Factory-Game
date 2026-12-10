@@ -15,7 +15,7 @@ export const UI_GROUPS = [
 ];
 
 /**
- * 動かせるUI。fallback は開いていない（画面に出ていない）ときに調整画面で見せる枠の目安
+ * 動かせるUI。preview: false は出ていないときに実物の位置を測らない（previewRect）。fallback は開いていない（画面に出ていない）ときに調整画面で見せる枠の目安
  * （画面に対する割合 [左, 上, 幅, 高さ]、横画面 land / 縦画面 port / 縦画面のコンパクトUI compact（無ければ port））。
  */
 export const UI_TARGETS = [
@@ -26,12 +26,12 @@ export const UI_TARGETS = [
   // 画面の表示（HUD）
   { id: 'task', group: 'hud', label: '作業（課題）', selector: '.hud-task', fallback: { land: [0.012, 0.028, 0.254, 0.172], port: [0.019, 0.055, 0.629, 0.086], compact: [0.019, 0.083, 0.53, 0.083] } },
   { id: 'menu', group: 'hud', label: '右上のメニュー', selector: '.hud-topright', fallback: { land: [0.629, 0.017, 0.362, 0.089], port: [0.019, 0.007, 0.961, 0.041], compact: [0.08, 0.005, 0.9, 0.041] } },
-  { id: 'compass', group: 'hud', label: 'コンパス', selector: '.compass-bar', fallback: { land: [0.326, 0.02, 0.348, 0.111], port: [0.14, 0.148, 0.72, 0.048], compact: [0.019, 0.05, 0.79, 0.029] } },
-  { id: 'clock', group: 'hud', label: '時計', selector: '.hud-clock', fallback: { land: [0.531, 0.12, 0.143, 0.064], port: [0.14, 0.198, 0.299, 0.027], compact: [0.82, 0.052, 0.16, 0.022] } },
+  { id: 'compass', group: 'hud', label: 'コンパス', selector: '.compass-bar', fallback: { land: [0.3, 0.614, 0.4, 0.117], port: [0.14, 0.148, 0.72, 0.048], compact: [0.019, 0.05, 0.79, 0.029] } },
+  { id: 'clock', group: 'hud', label: '時計', selector: '.hud-clock', fallback: { land: [0.612, 0.535, 0.088, 0.067], port: [0.14, 0.198, 0.299, 0.027], compact: [0.82, 0.052, 0.16, 0.022] } },
   { id: 'vitals', group: 'hud', label: '体力・空腹', selector: '.hud-vitals', fallback: { land: [0.407, 0.808, 0.188, 0.039], port: [0.3, 0.87, 0.4, 0.02] } },
   { id: 'hotbar', group: 'hud', label: 'ホットバー', selector: '.hud-hotbar', fallback: { land: [0.26, 0.855, 0.48, 0.128], port: [0.02, 0.9, 0.96, 0.06] } },
   { id: 'hotbarLabel', group: 'hud', label: '持ち物の名前', selector: '.hud-hotbar-label', fallback: { land: [0.437, 0.753, 0.126, 0.047], port: [0.341, 0.882, 0.318, 0.025] } },
-  { id: 'prompt', group: 'hud', label: '操作のヒント', selector: '.hud-prompt', fallback: { land: [0.433, 0.682, 0.134, 0.051], port: [0.359, 0.231, 0.282, 0.022] } },
+  { id: 'prompt', group: 'hud', label: '操作のヒント', selector: '.hud-prompt', fallback: { land: [0.433, 0.468, 0.134, 0.051], port: [0.359, 0.231, 0.282, 0.022] } },
   { id: 'sonar', group: 'hud', label: 'ソナーの状態', selector: '.sonar-status', fallback: { land: [0.413, 0.111, 0.175, 0.078], port: [0.3, 0.487, 0.4, 0.036] } },
   { id: 'scan', group: 'hud', label: 'スキャンの状態', selector: '.scan-status', fallback: { land: [0.421, 0.747, 0.158, 0.075], port: [0.324, 0.012, 0.352, 0.035] } },
   { id: 'perf', group: 'hud', label: '負荷表示', selector: '.hud-perf', fallback: { land: [0.009, 0.461, 0.111, 0.049], port: [0.019, 0.281, 0.232, 0.021] } },
@@ -41,7 +41,7 @@ export const UI_TARGETS = [
   { id: 'launch', group: 'hud', label: '打ち上げボタン', selector: '.launch-button', fallback: { land: [0.475, 0.45, 0.153, 0.1], port: [0.447, 0.764, 0.32, 0.043] } },
 
   // パネル・ダイアログ・通知
-  { id: 'panel', group: 'dialogs', label: 'パネル（持ち物・設備・オプションなど）', selector: '.panel-overlay > .panel', fallback: { land: [0.07, 0, 0.86, 1], port: [0, 0.014, 1, 0.968] } },
+  { id: 'panel', group: 'dialogs', label: 'パネル（持ち物・設備・オプションなど）', selector: '.panel-overlay > .panel', preview: false, fallback: { land: [0.07, 0, 0.86, 1], port: [0, 0.014, 1, 0.968] } },
   { id: 'palette', group: 'dialogs', label: '建築メニュー', selector: '.build-palette', fallback: { land: [0.557, 0.145, 0.433, 0.839], port: [0.004, 0.515, 0.995, 0.478], compact: [0.01, 0.635, 0.98, 0.36] } },
   { id: 'mining', group: 'dialogs', label: '採掘', selector: '.mining', fallback: { land: [0.604, 0, 0.378, 1], port: [0.032, 0.643, 0.937, 0.343] } },
   { id: 'logi', group: 'dialogs', label: '通信（Logi のセリフ）', selector: '.logi-comms__card', fallback: { land: [0.268, 0.428, 0.463, 0.144], port: [0.019, 0.281, 0.961, 0.069], compact: [0.019, 0.175, 0.961, 0.06] } },
@@ -65,11 +65,73 @@ export function buildUiLayoutCss(place) {
     const s = Number(entry.s) || 1;
     if (!dx && !dy && s === 1) continue;
     const parts = [];
-    if (dx || dy) parts.push(`translate: ${(dx * 100).toFixed(3)}vw ${(dy * 100).toFixed(3)}vh !important;`);
+    // 画面の大きさは vw/vh ではなく、調整画面がドラッグの計算に使う innerWidth/innerHeight の px で当てる（2026-12-10）。
+    // iPhone の Safari などでは 100vh（ツールバーを畳んだときの高さ）が innerHeight より大きく、調整画面で置いた位置より下にずれていた。
+    // 画面の大きさが変わったら touchControls が resize で当て直す
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (dx || dy) parts.push(`translate: ${(dx * w).toFixed(1)}px ${(dy * h).toFixed(1)}px !important;`);
     if (s !== 1) parts.push(`scale: ${s.toFixed(3)} !important;`);
     rules.push(`${target.selector} { ${parts.join(' ')} }`);
   }
   return rules.join('\n');
+}
+
+/**
+ * 今は出ていないUIが「出たらどこに出るか」を測る（2026-12-10 ユーザー「UI調整とは別の位置に行ってしまうUIがあった」）。
+ * 目安の枠（fallback）は決め打ちの割合なので、画面の大きさや状態（持ち物の名前が出ているか等）で実物とずれる。
+ * 実物の写しを同じ親に見えない状態で置き、同じ CSS（ずれ・大きさの調整も含む）が当たった枠を測ってすぐ消す。
+ * 親ごと隠れている・測れないときは null（呼び出し側が fallback を使う）
+ */
+export function previewRect(target) {
+  if (target.preview === false) return null; // 中身で大きさが変わるもの（パネル）は目安の枠
+  const node = document.querySelector(target.selector);
+  if (!node?.parentElement) return null;
+  // 親（通信の枠・パネルの幕など）が hidden のときは、測る間だけ外す（同じ処理の中で戻すので画面には出ない）
+  const unhidden = [];
+  for (let parent = node.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+    if (parent.hidden) {
+      parent.hidden = false;
+      unhidden.push(parent);
+    }
+  }
+  try {
+    return measureCopy(node, target);
+  } finally {
+    for (const parent of unhidden) parent.hidden = true;
+  }
+}
+
+function measureCopy(node, target) {
+  const parentRect = node.parentElement.getBoundingClientRect();
+  if (parentRect.width * parentRect.height < 1 && getComputedStyle(node.parentElement).display !== 'contents') return null;
+  // 中身があるものは実物をそのまま（見えないまま）測る。写しを並べると、中央寄せの親（パネルの幕など）では位置が変わるため
+  if (node.textContent.trim()) {
+    const { hidden } = node;
+    const { visibility, transition } = node.style;
+    node.hidden = false;
+    node.style.visibility = 'hidden';
+    node.style.transition = 'none';
+    const rect = node.getBoundingClientRect();
+    node.hidden = hidden;
+    node.style.visibility = visibility;
+    node.style.transition = transition;
+    return rect.width * rect.height < 60 ? null : { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+  }
+  const copy = node.cloneNode(true);
+  copy.removeAttribute('hidden');
+  copy.removeAttribute('id');
+  copy.setAttribute('aria-hidden', 'true');
+  copy.style.visibility = 'hidden';
+  copy.style.pointerEvents = 'none';
+  copy.style.transition = 'none';
+  copy.style.animation = 'none';
+  if (!copy.textContent.trim()) copy.textContent = target.label;
+  node.after(copy);
+  const rect = copy.getBoundingClientRect();
+  copy.remove();
+  if (rect.width * rect.height < 60) return null;
+  return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
 }
 
 /** そのUIが今画面に出ているか（出ていれば実際の枠を返す） */
