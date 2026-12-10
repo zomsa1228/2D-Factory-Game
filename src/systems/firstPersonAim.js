@@ -497,6 +497,13 @@ export class FirstPersonAim {
     gunNode.computeWorldMatrix(true);
     for (const node of [model, ...model.getDescendants(false)]) node.computeWorldMatrix?.(true);
     const bounds = model.getHierarchyBoundingVectors(true);
+    // 付けたサイトの箱（銃の座標）。ドット・ホロは覗いたときにこの箱の中心を画面の中央に合わせ、サイトの絵の枠を箱の大きさに合わせる
+    const sightNode = [model, ...model.getDescendants(false)].find((n) => n.metadata?.sightPart);
+    let sightBox = null;
+    if (sightNode) {
+      const b = sightNode.getHierarchyBoundingVectors(true);
+      sightBox = { min: b.min.clone(), max: b.max.clone(), center: b.min.add(b.max).scale(0.5) };
+    }
     const P = (a, fallback) => {
       const v = a ?? fallback;
       return new Vector3(v[0], v[1], v[2]);
@@ -600,7 +607,7 @@ export class FirstPersonAim {
     if (handgun) left.shoulder = toHolder(points.grip).add(new Vector3(-0.2 * a, -0.5 * a, -0.08 * a));
     this.finishView(root);
     this.view = {
-      root, holder, gunNode, model, weaponId, muzzle, flash, isBow: false, isGun: true, handgun, s,
+      root, holder, gunNode, model, weaponId, muzzle, flash, isBow: false, isGun: true, handgun, s, sightBox, sightNode,
       topY: bounds.max.y, backZ: bounds.min.z, points, pivots, proxyMag, oldProxy, round, casing, right, left,
       hasMag: Boolean(pivots.mag), leftAt: null, casingLife: 0, casingVel: new Vector3(), lastEject: false,
     };
@@ -793,7 +800,11 @@ export class FirstPersonAim {
     let adsPos;
     const railZ = points.rail.z * s;
     if (equip.sightType === 'scope') adsPos = new Vector3(-points.rail.x * s, -(points.rail.y + 0.05) * s, 0.12 - railZ);
-    else if (equip.sightType === 'window') adsPos = new Vector3(-points.rail.x * s, -view.topY * s - 0.045, 0.22 - railZ);
+    else if (equip.sightType === 'window' && view.sightBox) {
+      // サイトの箱の中心が目の前（画面の中央）に来るように
+      const c = view.sightBox.center;
+      adsPos = new Vector3(-c.x * s, -c.y * s, (handgun ? 0.3 : 0.2) - c.z * s);
+    } else if (equip.sightType === 'window') adsPos = new Vector3(-points.rail.x * s, -view.topY * s - 0.045, 0.22 - railZ);
     else if (equip.sightType === 'iron') adsPos = new Vector3(0, -view.topY * s - 0.004, (handgun ? 0.34 : 0.2) - railZ);
     else adsPos = new Vector3(0.055, -view.topY * s - 0.035, (handgun ? 0.36 : 0.24) - railZ);
     const lowPos = new Vector3(0.22, -0.34, 0.24);
@@ -817,7 +828,32 @@ export class FirstPersonAim {
     this.updateCasing(view, pose, deltaSeconds);
     // スコープとアイアンサイトは覗ききったらサイトの絵（sights/*.svg）だけにする。ドット・ホロは銃を下に見せる
     this.sightShown = Boolean(equip.reticle) && this.active && adsEase > 0.92 && ease >= 0.99;
+    this.sightRect = this.sightShown && equip.sightType === 'window' ? this.projectSight(view) : null;
+    // 覗いている間は、サイトの部品の代わりにサイトの絵（同じ位置・大きさの枠）を見せる（部品は中が見えない箱なので）
+    view.sightNode?.setEnabled(!this.sightRect);
     view.root.setEnabled(!(this.sightShown && (equip.sightType === 'scope' || equip.sightType === 'iron')));
+  }
+
+  /** サイトの箱の、画面上の中心と幅（CSS ピクセル） */
+  projectSight(view) {
+    if (!view.sightBox) return null;
+    const game = this.game;
+    const camera = game.cameraRig.camera;
+    view.root.computeWorldMatrix(true);
+    view.holder.computeWorldMatrix(true);
+    view.gunNode.computeWorldMatrix(true);
+    const world = view.gunNode.getWorldMatrix();
+    const w = game.canvas.clientWidth;
+    const h = game.canvas.clientHeight;
+    const viewport = new BABYLON.Viewport(0, 0, w, h);
+    const transform = camera.getViewMatrix().multiply(camera.getProjectionMatrix());
+    const { min, max, center } = view.sightBox;
+    const z = max.z; // 手前の面（目に近い側）
+    const pts = [[min.x, min.y], [max.x, min.y], [min.x, max.y], [max.x, max.y]].map(([x, y]) => Vector3.Project(new Vector3(x, y, z), world, transform, viewport));
+    const c = Vector3.Project(new Vector3(center.x, center.y, z), world, transform, viewport);
+    const width = Math.max(...pts.map((p) => p.x)) - Math.min(...pts.map((p) => p.x));
+    const height = Math.max(...pts.map((p) => p.y)) - Math.min(...pts.map((p) => p.y));
+    return { x: c.x, y: c.y, width, height };
   }
 
   /** 動く部品と、替えのマガジン・手に持つ1発 */
@@ -1009,5 +1045,14 @@ export class FirstPersonAim {
     }
     // 撃った直後は少し跳ねる
     el.style.setProperty('--kick', `${(this.kickAmount * 10).toFixed(2)}px`);
+    // ドット・ホロ: 絵の枠（幅 1000 のうち約 600）を、手前の銃に付いたサイトの箱にぴったり重ねる
+    const rect = this.sightRect;
+    if (rect && rect.width > 4) {
+      const size = Math.max(rect.width / 0.6, rect.height / 0.52);
+      el.style.setProperty('--sight-size', `${size.toFixed(1)}px`);
+      el.style.setProperty('--sight-x', `${rect.x.toFixed(1)}px`);
+      el.style.setProperty('--sight-y', `${rect.y.toFixed(1)}px`);
+      el.classList.add('is-fitted');
+    } else el.classList.remove('is-fitted');
   }
 }

@@ -767,6 +767,8 @@ body.is-touch .logi-comms.is-dialog .logi-comms__text { font-size: 14px; }
 .fp-sight.is-scope .fp-sight__img { width: 100vmin; height: 100vmin; transform: translate(-50%, calc(-50% + var(--kick))); }
 /* ドット・ホロ: 中央の窓 */
 .fp-sight.is-window .fp-sight__img { width: 46vmin; height: 46vmin; transform: translate(-50%, calc(-50% + var(--kick))); }
+/* 手前の銃のサイトに合わせた大きさと位置（firstPersonAim.projectSight） */
+.fp-sight.is-window.is-fitted .fp-sight__img { left: var(--sight-x); top: var(--sight-y); width: var(--sight-size); height: var(--sight-size); }
 /* アイアンサイト: 前の柱の先（絵の上から 47%）を画面の中央に */
 .fp-sight.is-iron .fp-sight__img { width: 70vmin; height: 70vmin; transform: translate(-50%, calc(-47% + var(--kick))); }
 .fp-crosshair.is-sighted { display: none; }
