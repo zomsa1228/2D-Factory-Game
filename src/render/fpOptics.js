@@ -170,7 +170,8 @@ export function buildOptic(o) {
     cup.position.set(cx, cy, rearZ - 0.002);
     // 拡大の絵
     const size = o.mobile ? 256 : 512;
-    const rtt = new RenderTargetTexture('fp_scope_rtt', size, scene, false);
+    // 5つ目の引数 false: 画面の横長の比率ではなく、絵（正方形）の比率で描く（横長のままだと丸いレンズの中で伸び縮みする）
+    const rtt = new RenderTargetTexture('fp_scope_rtt', size, scene, false, false);
     const cam = new FreeCamera('fp_scope_cam', Vector3.Zero(), scene);
     cam.parent = scene.activeCamera;
     cam.minZ = 0.3;
