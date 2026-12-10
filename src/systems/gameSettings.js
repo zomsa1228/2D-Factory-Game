@@ -125,6 +125,7 @@ const DEFAULTS = {
   vsync: true,
   fpsLimit: 240, // 60 / 120 / 240（frameScheduler.FPS_LIMITS）
   firstPersonView: false, // 普段の視点を一人称にする（2026-12-10。H キー・目のボタンで切り替え）
+  compactPortrait: true, // スマホ縦画面はコンパクトUI（2026-12-10。src/ui/portraitCompact.js）
 };
 
 const KEY_NAMES = {

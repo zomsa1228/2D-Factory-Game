@@ -132,7 +132,11 @@ export class Hud {
       el('div', { class: 'drive-bar__gauge' }, [this.driveSpeed, el('span', { class: 'drive-bar__unit', text: 'km/h' })]),
       el('div', { class: 'drive-bar__text' }, [this.driveInfo, this.driveKeys, this.driveTimer]),
       el('div', { class: 'drive-bar__buttons' }, [
-        (this.driveCargoButton = el('button', { class: 'btn', type: 'button', onclick: () => game.panels.open('vehicle', game.driving), text: '積み荷' })),
+        // コントローラーは持ち物のボタン（初期はビュー）で開く（2026-12-10）
+        (this.driveCargoButton = el('button', { class: 'btn', type: 'button', onclick: () => game.panels.open('vehicle', game.driving) }, [
+          (this.driveCargoLabel = el('span', { text: '積み荷' })),
+          padActionHint('inventory', null, 'btn__pad'),
+        ])),
         el('button', { class: 'btn btn--primary', type: 'button', onclick: () => (game.riding ? game.exitTrain() : game.exitVehicle()) }, ['降りる', keyActionText('vehicle', 'drive-bar__key kb-only', (key) => ` ${key}`), padActionHint('interact', null, 'btn__pad')]),
       ]),
     ]);
@@ -528,16 +532,24 @@ export class Hud {
           iconButton('chevron-up', '高くする', { key: 'T', pad: 'DPAD_UP', iconOnly: true, onclick: () => buildMode.changeLevel(1) }),
         ]),
         buildMode.canCurve
-          ? iconButton(['arrow-up', 'corner-up-left', 'corner-up-right'][buildMode.curveMode], ['カーブ: なし', 'カーブ: 左', 'カーブ: 右'][buildMode.curveMode], { key: 'C', title: 'ベルトのカーブ（C）: なし → 左 → 右', className: buildMode.curveMode ? 'is-active' : '', onclick: () => buildMode.cycleCurveMode() })
+          ? iconButton(['arrow-up', 'corner-up-left', 'corner-up-right'][buildMode.curveMode], ['カーブ: なし', 'カーブ: 左', 'カーブ: 右'][buildMode.curveMode], { key: 'C', pad: 'R3', title: 'ベルトのカーブ（C）: なし → 左 → 右', className: buildMode.curveMode ? 'is-active' : '', onclick: () => buildMode.cycleCurveMode() })
           : null,
         isLine ? iconButton('move-vertical', buildMode.liftMode === 'stair' ? '上下: 階段' : '上下: 垂直', { key: 'V', pad: 'L3', title: '上下の方式（V）', onclick: () => buildMode.toggleLiftMode() }) : null,
       ]
       : [];
+    // スマホ縦画面のコンパクトUIだけ: 一覧をたたんで操作ボタンだけにする（ほかの画面では CSS で隠す）
+    const folded = Boolean(game.portraitCompact?.fold.palette);
+    const foldButton = iconButton(folded ? 'chevron-up' : 'chevron-down', folded ? '一覧' : 'たたむ', {
+      className: 'palette-fold',
+      title: folded ? '設備の一覧をひらく' : '設備の一覧をたたんで、操作ボタンだけにする',
+      onclick: () => game.portraitCompact?.setFold('palette', !folded),
+    });
     const tools = el('div', { class: 'palette-tools' }, [
+      foldButton,
       iconButton('rotate-cw', '回転', { key: 'R', pad: 'X', onclick: () => buildMode.rotate() }),
       iconButton('trash', '撤去', { key: 'X', pad: 'Y', className: buildMode.removeMode ? 'is-active' : '', onclick: () => buildMode.toggleRemoveMode() }),
       ...levelTools,
-      iconButton('layers', buildMode.sliceOn ? 'スライス: 入' : 'スライス: 切', { title: '縦スライス: いま置く高さの1段上より上を隠して、その層の全体を見る（高さ T/G に付いてくる）', className: buildMode.sliceOn ? 'is-active' : '', onclick: () => buildMode.toggleSlice() }),
+      iconButton('layers', buildMode.sliceOn ? 'スライス: 入' : 'スライス: 切', { pad: 'VIEW', title: '縦スライス: いま置く高さの1段上より上を隠して、その層の全体を見る（高さ T/G に付いてくる）', className: buildMode.sliceOn ? 'is-active' : '', onclick: () => buildMode.toggleSlice() }),
       isLine && buildMode.lineStart ? iconButton('undo-2', '取消', { key: 'Esc', pad: 'B', onclick: () => buildMode.cancelLine() }) : null,
       isTouch ? iconButton(buildMode.removeMode ? 'trash' : 'check', confirmText, { pad: 'A', className: 'btn--primary', onclick: () => buildMode.confirm() }) : null,
       iconButton('log-out', '終了', { key: 'B', pad: buildMode.lineStart ? 'MENU' : 'B', onclick: () => game.toggleBuildMode() }),
@@ -579,9 +591,14 @@ export class Hud {
     else padHintText = '照準に[A]で設置。[LS]視点移動 [RS]回す [LT][RT]ズーム';
     const padHelp = el('div', { class: 'palette-pad pad-only' }, [
       padText(padHintText, 'p', 'palette-pad__hint'),
-      padText('[LB][RB]分類　[DPAD_LR]設備　[DPAD_UD]高さ　[X]回転　[Y]撤去　[B]終了', 'p', 'palette-pad__keys'),
+      padText(`[LB][RB]分類　[DPAD_LR]設備　[DPAD_UD]高さ　[X]回転　[Y]撤去${buildMode.canCurve ? '　[R3]カーブ' : ''}　[VIEW]スライス　[B]終了`, 'p', 'palette-pad__keys'),
     ]);
-    this.buildPalette.replaceChildren(tabs, el('div', { class: 'palette-items' }, items), tools, hint, padHelp);
+    // スマホ縦画面のコンパクトUIでは一覧の説明を省くので、選んでいる設備の大きさ・費用だけを1行で出す（CSS で他の画面は隠す）
+    const selectedItem = items.find((node) => node.classList?.contains('is-selected'));
+    const info = el('p', { class: 'palette-info', text: buildMode.removeMode
+      ? '撤去: 設備をタップして「撤去する」'
+      : selectedItem ? `${selectedItem.querySelector('.palette-item__name')?.textContent ?? ''}　${selectedItem.querySelector('.palette-item__meta')?.textContent ?? ''}` : '置く設備を選んでください' });
+    this.buildPalette.replaceChildren(tabs, info, el('div', { class: 'palette-items' }, items), tools, hint, padHelp);
     this.lastPaletteSelection = buildMode.selectedTypeId;
   }
 
@@ -648,7 +665,7 @@ export class Hud {
     const carry = game.vehicles.canCarry(vehicle); // 探索車は積み荷なし
     const info = `${fuel}・${vehicle.onRoad ? '道路' : '未舗装'}${carry ? `・${cargo}` : ''}`;
     const buttonText = carry ? '積み荷' : '燃料';
-    if (this.driveCargoButton.textContent !== buttonText) this.driveCargoButton.textContent = buttonText;
+    if (this.driveCargoLabel.textContent !== buttonText) this.driveCargoLabel.textContent = buttonText;
     this.driveBar.classList.toggle('is-empty', !vehicle.fuel && !((vehicle.fuelEnergy ?? 0) > 0));
     if (this.driveInfo.textContent !== info) this.driveInfo.textContent = info;
     const now = game.timing.now;
