@@ -614,7 +614,8 @@ export class TouchControls {
       let rect = visibleRect(target);
       ghost.classList.toggle('is-absent', !rect);
       if (!rect) {
-        const [fx, fy, fw, fh] = target.fallback[this.orientation];
+        const compact = this.orientation === 'port' && document.body.classList.contains('is-compact-portrait');
+        const [fx, fy, fw, fh] = (compact && target.fallback.compact) || target.fallback[this.orientation];
         const entry = this.layout[this.orientation]?.[key] ?? {};
         const s = entry.s ?? 1;
         const cx = (fx + fw / 2 + (entry.dx ?? 0)) * w;

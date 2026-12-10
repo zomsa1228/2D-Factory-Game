@@ -37,6 +37,7 @@ import { SinkSystem } from './systems/sink.js';
 import { MapPoints } from './systems/mapPoints.js';
 import { StorySystem } from './systems/story.js';
 import { LandingScene } from './systems/landingScene.js';
+import { PortraitCompact } from './ui/portraitCompact.js';
 import { LogiComms } from './ui/logiComms.js';
 import { DayClock } from './systems/dayClock.js';
 import { Handcraft, EQUIPMENT_STATION, GUN_STATION } from './systems/handcraft.js';
@@ -331,6 +332,8 @@ class Game {
     this.panels = new Panels(this, uiRoot);
     this.miningDialog = new MiningDialog(this, uiRoot);
     this.logiComms = new LogiComms(this, uiRoot);
+    // スマホ縦画面のコンパクトUI（2026-12-10）
+    this.portraitCompact = new PortraitCompact(this);
     // 採掘で押したとき: キャラが振り下ろし、画面を揺らして押したことを伝える（成功は強め、ずれは弱め）
     this.events.on('mining:press', ({ hit }) => {
       this.playerModel.swing(hit);

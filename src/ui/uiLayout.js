@@ -16,7 +16,7 @@ export const UI_GROUPS = [
 
 /**
  * 動かせるUI。fallback は開いていない（画面に出ていない）ときに調整画面で見せる枠の目安
- * （画面に対する割合 [左, 上, 幅, 高さ]、横画面 land / 縦画面 port）。
+ * （画面に対する割合 [左, 上, 幅, 高さ]、横画面 land / 縦画面 port / 縦画面のコンパクトUI compact（無ければ port））。
  */
 export const UI_TARGETS = [
   // 操作ボタンのグループのうち、運転中だけ出るもの（ほかの操作ボタンは touchControls が直接動かす）
@@ -24,10 +24,10 @@ export const UI_TARGETS = [
   { id: 'pedals', group: 'buttons', label: 'ペダル（運転中）', selector: '.drive-pad--pedals', fallback: { land: [0.771, 0.728, 0.218, 0.244], port: [0.534, 0.862, 0.442, 0.124] } },
 
   // 画面の表示（HUD）
-  { id: 'task', group: 'hud', label: '作業（課題）', selector: '.hud-task', fallback: { land: [0.012, 0.028, 0.254, 0.172], port: [0.019, 0.055, 0.629, 0.086] } },
-  { id: 'menu', group: 'hud', label: '右上のメニュー', selector: '.hud-topright', fallback: { land: [0.629, 0.017, 0.362, 0.089], port: [0.019, 0.007, 0.961, 0.041] } },
-  { id: 'compass', group: 'hud', label: 'コンパス', selector: '.compass-bar', fallback: { land: [0.326, 0.02, 0.348, 0.111], port: [0.14, 0.148, 0.72, 0.048] } },
-  { id: 'clock', group: 'hud', label: '時計', selector: '.hud-clock', fallback: { land: [0.531, 0.12, 0.143, 0.064], port: [0.14, 0.198, 0.299, 0.027] } },
+  { id: 'task', group: 'hud', label: '作業（課題）', selector: '.hud-task', fallback: { land: [0.012, 0.028, 0.254, 0.172], port: [0.019, 0.055, 0.629, 0.086], compact: [0.019, 0.083, 0.53, 0.083] } },
+  { id: 'menu', group: 'hud', label: '右上のメニュー', selector: '.hud-topright', fallback: { land: [0.629, 0.017, 0.362, 0.089], port: [0.019, 0.007, 0.961, 0.041], compact: [0.08, 0.005, 0.9, 0.041] } },
+  { id: 'compass', group: 'hud', label: 'コンパス', selector: '.compass-bar', fallback: { land: [0.326, 0.02, 0.348, 0.111], port: [0.14, 0.148, 0.72, 0.048], compact: [0.019, 0.05, 0.79, 0.029] } },
+  { id: 'clock', group: 'hud', label: '時計', selector: '.hud-clock', fallback: { land: [0.531, 0.12, 0.143, 0.064], port: [0.14, 0.198, 0.299, 0.027], compact: [0.82, 0.052, 0.16, 0.022] } },
   { id: 'vitals', group: 'hud', label: '体力・空腹', selector: '.hud-vitals', fallback: { land: [0.407, 0.808, 0.188, 0.039], port: [0.3, 0.87, 0.4, 0.02] } },
   { id: 'hotbar', group: 'hud', label: 'ホットバー', selector: '.hud-hotbar', fallback: { land: [0.26, 0.855, 0.48, 0.128], port: [0.02, 0.9, 0.96, 0.06] } },
   { id: 'hotbarLabel', group: 'hud', label: '持ち物の名前', selector: '.hud-hotbar-label', fallback: { land: [0.437, 0.753, 0.126, 0.047], port: [0.341, 0.882, 0.318, 0.025] } },
@@ -42,10 +42,10 @@ export const UI_TARGETS = [
 
   // パネル・ダイアログ・通知
   { id: 'panel', group: 'dialogs', label: 'パネル（持ち物・設備・オプションなど）', selector: '.panel-overlay > .panel', fallback: { land: [0.07, 0, 0.86, 1], port: [0, 0.014, 1, 0.968] } },
-  { id: 'palette', group: 'dialogs', label: '建築メニュー', selector: '.build-palette', fallback: { land: [0.557, 0.145, 0.433, 0.839], port: [0.004, 0.515, 0.995, 0.478] } },
+  { id: 'palette', group: 'dialogs', label: '建築メニュー', selector: '.build-palette', fallback: { land: [0.557, 0.145, 0.433, 0.839], port: [0.004, 0.515, 0.995, 0.478], compact: [0.01, 0.635, 0.98, 0.36] } },
   { id: 'mining', group: 'dialogs', label: '採掘', selector: '.mining', fallback: { land: [0.604, 0, 0.378, 1], port: [0.032, 0.643, 0.937, 0.343] } },
-  { id: 'logi', group: 'dialogs', label: '通信（Logi のセリフ）', selector: '.logi-comms__card', fallback: { land: [0.268, 0.428, 0.463, 0.144], port: [0.019, 0.281, 0.961, 0.069] } },
-  { id: 'toasts', group: 'dialogs', label: '通知', selector: '.hud-toasts', fallback: { land: [0.257, 0.111, 0.487, 0.083], port: [0.019, 0.162, 0.961, 0.037] } },
+  { id: 'logi', group: 'dialogs', label: '通信（Logi のセリフ）', selector: '.logi-comms__card', fallback: { land: [0.268, 0.428, 0.463, 0.144], port: [0.019, 0.281, 0.961, 0.069], compact: [0.019, 0.175, 0.961, 0.06] } },
+  { id: 'toasts', group: 'dialogs', label: '通知', selector: '.hud-toasts', fallback: { land: [0.257, 0.111, 0.487, 0.083], port: [0.019, 0.162, 0.961, 0.037], compact: [0.019, 0.25, 0.961, 0.03] } },
   { id: 'guard', group: 'dialogs', label: '負荷の警告', selector: '.guard-dialog', fallback: { land: [0.112, 0.164, 0.776, 0.671], port: [0, 0.292, 1, 0.415] } },
 ];
 

@@ -3789,3 +3789,19 @@ body.is-touch .xfer-help--mouse { display: none; }
   .hud-ammo__group .item-icon { width: 18px; height: 18px; }
   .hud-vitals .hud-health { width: 150px; }
 }
+
+/* 装備枠のバッグ・パラシュート（1.0.0 で増えた枠）に位置が無く、左上で頭の枠と重なっていた（2026-12-10 修正）。
+   左列: 頭・体・バッグ・ピッケル、右列: 斧・手・パラシュート・足 の4段に並べ直す */
+.gear-slot--head, .gear-slot--axe { top: 2%; }
+.gear-slot--body, .gear-slot--hand { top: 26%; }
+.gear-slot--back { left: calc(50% - 120px); top: 50%; }
+.gear-slot--parachute { right: calc(50% - 120px); top: 50%; }
+.gear-slot--pickaxe, .gear-slot--foot { top: 74%; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .gear-slot--back { left: 6px; }
+  .gear-slot--parachute { right: 6px; }
+  .gear-slot--head, .gear-slot--axe { top: 1%; }
+  .gear-slot--body, .gear-slot--hand { top: 25%; }
+  .gear-slot--back, .gear-slot--parachute { top: 49%; }
+  .gear-slot--pickaxe, .gear-slot--foot { top: 73%; }
+}
