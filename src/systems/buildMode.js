@@ -793,7 +793,9 @@ export class BuildMode {
     const cursor = this.cursorFromScreen(point);
     if (!cursor) return;
     this.cursor = cursor;
-    this.trace = { cells: [cursor], pointerId: event.pointerId, start: point, moved: false };
+    // コントローラーは照準が画面の中央に固定で、動くのはカメラ。画面上の遊び（E14）は測れないので、マスが変わったらなぞる（2.6.2）
+    const pad = event.pointerId === 'gamepad';
+    this.trace = { cells: [cursor], pointerId: event.pointerId, start: pad ? null : point, moved: false };
   }
 
   /** なぞっている途中のセルを道筋に足す（戻ったら消す。飛んだら L 字で埋める） */
@@ -907,10 +909,12 @@ export class BuildMode {
     const pieces = this.piecesOnGround(cells, dirs, cells.map((cell) => cell.y));
     this.markCorners(def, pieces);
     const factory = this.game.factory;
-    const fresh = pieces.slice(2);
-    const check = fresh.map((piece) => factory.checkPlacement(def.id, piece.x, piece.z, piece.rotation, { y: piece.y, shape: piece.shape }));
+    // プレビュー（showLineGhost）は部品ごとの cells を使うので付けておく（無いと例外で建築の操作が止まっていた。2.6.2）
+    const withCells = (piece, ok = true) => ({ ...piece, ok, cells: buildingCells(def, piece) });
+    const check = pieces.slice(2).map((piece) => factory.checkPlacement(def.id, piece.x, piece.z, piece.rotation, { y: piece.y, shape: piece.shape }));
+    const fresh = pieces.slice(2).map((piece, index) => withCells(piece, check[index].ok));
     const bad = check.find((result) => !result.ok);
-    return { tail: pieces[1], fresh, ok: !bad, reason: bad?.reason };
+    return { tail: withCells(pieces[1]), fresh, ok: !bad, reason: bad?.reason };
   }
 
   /** 終点の先をタップしたら伸ばす。伸ばしたら true */
@@ -920,6 +924,8 @@ export class BuildMode {
     const def = this.selectedDef;
     const plan = this.extensionPieces(cells);
     if (!plan.ok) {
+      // 隣のマス以外（まっすぐ先の離れたマス）で伸ばせないときは、普通の設置（始点のクリック）として扱う
+      if (cells.length > 3) return false;
       this.game.hud.toast(plan.reason ?? '伸ばせません', 'warn');
       return true;
     }
