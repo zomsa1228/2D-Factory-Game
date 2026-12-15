@@ -1520,12 +1520,14 @@ class Game {
     this.input.onPointer('move', (point, event) => {
       if (this.buildMode.active && event.pointerType !== 'touch') {
         this.buildMode.pointerIsTouch = false;
+        this.buildMode.padCell = null; // マウスを動かしたら十字キーのカーソルをやめる
         this.buildMode.onPointerMove(point);
       }
     });
     this.input.onPointer('down', (point, event) => {
       if (!this.buildMode.active) return;
       this.buildMode.pointerIsTouch = event.pointerType === 'touch';
+      this.buildMode.padCell = null;
       // スライドで動かすときは、指を置いただけでは置き場所を動かさない（離したときにタップなら選ぶ）
       if (event.pointerType === 'touch' && !this.buildMode.touchPans) this.buildMode.onPointerMove(point);
       this.buildMode.onPointerDown(point, event);

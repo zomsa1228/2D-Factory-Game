@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '32fdc2f8df6a';
+const VERSION = '2d1785ff7883';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -19,6 +19,7 @@ const PRECACHE = [
   "data/recipes/recipes.json",
   "data/story/logi.json",
   "data/systems/config.json",
+  "data/test-saves/belt-extend-test.json",
   "data/test-saves/benchmark-course-test.json",
   "data/test-saves/car-drive-test.json",
   "data/test-saves/fp-view-test.json",

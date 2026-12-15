@@ -1697,6 +1697,57 @@ export class WorldRenderer {
     for (const mesh of this.lineGhostArrows ?? []) mesh.isVisible = false;
   }
 
+  /**
+   * ベルトを伸ばせる方向の候補マス（青い平たいマス＋進む向きの矢印。2026-12-11 ユーザーの参考画像）。
+   * 普通の設置プレビューと同時に出せるよう、別の使い回し置き場を持つ。
+   * @param {Array<{x,y,z,rotation}>|null} pieces
+   */
+  showExtendCandidates(pieces) {
+    this.extendPool ??= { tiles: [], arrows: [] };
+    const pool = this.extendPool;
+    if (!pool.tileMat) {
+      const tileMat = new StandardMaterial('extend_tile_mat', this.scene);
+      tileMat.emissiveColor = Color3.FromHexString('#2f55ff');
+      tileMat.diffuseColor = Color3.Black();
+      tileMat.disableLighting = true;
+      tileMat.alpha = 0.6;
+      pool.tileMat = tileMat;
+      const arrowMat = new StandardMaterial('extend_arrow_mat', this.scene);
+      arrowMat.emissiveColor = Color3.FromHexString('#0f1f8a');
+      arrowMat.diffuseColor = Color3.Black();
+      arrowMat.disableLighting = true;
+      arrowMat.backFaceCulling = false;
+      arrowMat.alpha = 0.95;
+      pool.arrowMat = arrowMat;
+    }
+    const list = pieces ?? [];
+    list.forEach((piece, index) => {
+      if (!pool.tiles[index]) {
+        const tile = MeshBuilder.CreateBox('extend_tile', { width: 0.92, height: 0.06, depth: 0.92 }, this.scene);
+        tile.isPickable = false;
+        tile.material = pool.tileMat;
+        pool.tiles.push(tile);
+        const arrow = buildFlatArrow(this.scene);
+        arrow.material = pool.arrowMat;
+        arrow.isPickable = false;
+        pool.arrows.push(arrow);
+      }
+      const tile = pool.tiles[index];
+      const arrow = pool.arrows[index];
+      const d = DIRS[piece.rotation];
+      tile.position.set(piece.x + 0.5, piece.y + 0.06, piece.z + 0.5);
+      tile.isVisible = true;
+      arrow.position.set(piece.x + 0.5, piece.y + 0.11, piece.z + 0.5);
+      arrow.scaling.set(0.6, 1, 0.6);
+      arrow.rotation.set(0, Math.atan2(-d.x, -d.z), 0);
+      arrow.isVisible = true;
+    });
+    for (let i = list.length; i < pool.tiles.length; i += 1) {
+      pool.tiles[i].isVisible = false;
+      pool.arrows[i].isVisible = false;
+    }
+  }
+
   hideGhost() {
     this.hideLineGhost();
     if (this.wireGhost) {

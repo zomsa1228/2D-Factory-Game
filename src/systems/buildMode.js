@@ -190,11 +190,13 @@ export class BuildMode {
     this.active = false;
     this.cursor = null;
     this.lineStart = null;
+    this.padCell = null;
     this.game.cameraRig.setMode('play');
     this.game.renderer.setGridVisible(false);
     this.game.renderer.setBuildView?.(null);
     this.game.renderer.setSlice?.(null);
     this.game.renderer.hideGhost();
+    this.game.renderer.showExtendCandidates?.(null);
     this.game.renderer.showWireAnchors(null);
     this.game.renderer.showRemoveHighlight(null);
     this.game.renderer.setPortMarkersVisible(false);
@@ -293,6 +295,8 @@ export class BuildMode {
 
   /** 画面座標 → 設置位置（最小角セル） */
   cursorFromScreen(point) {
+    // コントローラーの十字キーで動かしたマス（gamepad.stepBuildCursor）。スティック・マウス・タッチで解除
+    if (this.padCell) return this.cursorFromGround({ x: this.padCell.x + 0.5, y: 0, z: this.padCell.z + 0.5 });
     // 高さは「地面（地形の段・土台）からの高さ」。地面の高さはセルごとに違う
     const level = this.usesLevel ? this.level : 0;
     const groundPoint = this.game.renderer.pickTerrainPoint(point.x, point.y, level);
@@ -793,9 +797,9 @@ export class BuildMode {
     const cursor = this.cursorFromScreen(point);
     if (!cursor) return;
     this.cursor = cursor;
-    // コントローラーは照準が画面の中央に固定で、動くのはカメラ。画面上の遊び（E14）は測れないので、マスが変わったらなぞる（2.6.2）
+    // コントローラーは照準が画面の中央に固定で、動くのはカメラ。画面上の遊び（E14）を測れないので、マスが変わったらなぞる
     const pad = event.pointerId === 'gamepad';
-    this.trace = { cells: [cursor], pointerId: event.pointerId, start: pad ? null : point, moved: false };
+    this.trace = { cells: [cursor], pointerId: event.pointerId, start: pad ? null : point, moved: false, fromTail: this.tailTouchKind(cursor) };
   }
 
   /** なぞっている途中のセルを道筋に足す（戻ったら消す。飛んだら L 字で埋める） */
@@ -837,12 +841,25 @@ export class BuildMode {
     return { ...this.checkPieces(def, pieces), rewires };
   }
 
+  /** 終点・候補マスからなぞった道筋を [手前, 終点, 新しいセル…] にする */
+  traceTailCells(trace) {
+    const tail = this.lineTail;
+    const tailCell = { x: tail.x, z: tail.z, y: tail.y };
+    const rest = trace.fromTail === 'tail' ? trace.cells.slice(1) : trace.cells;
+    return [{ ...tail.prev }, tailCell, ...rest];
+  }
+
   /** なぞり終わり。2セル以上なぞっていれば敷いて true */
   finishTrace() {
     const trace = this.trace;
     this.trace = null;
     if (!trace || trace.cells.length < 2) return false;
     const def = this.selectedDef;
+    // 終点のベルト・青い候補マスからなぞり始めたら、終点から続けて伸ばす（終点の向きも曲げる）
+    if (trace.fromTail && this.activeTail) {
+      this.extendAlong(this.traceTailCells(trace));
+      return true;
+    }
     this.trace = trace;
     const plan = this.tracePlan();
     this.trace = null;
@@ -855,101 +872,169 @@ export class BuildMode {
     for (const piece of plan.pieces) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
     this.applyPipeRewires(plan.rewires);
     this.rememberTail(def, trace.cells);
-    this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました${this.lineTail ? '（終点の先をタップすると、その方向へ伸ばせます）' : ''}`);
+    this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました${this.lineTail ? '（青いマスをタップ／クリックすると、その方向へ伸ばせます）' : ''}`);
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
     return true;
   }
 
   /**
-   * 1.0.0 E5（仕様 6.7）: 敷いたベルト・パイプの終点を覚え、終点の先をタップ／クリックするとその方向へ伸ばす。
-   * 伸ばせる3方向（前・左右）にプレビューを出す。線路・道は対象外
+   * 1.0.0 E5（仕様 6.7）: ベルト・パイプの終点を覚え、終点の先の青い候補マス（前・左・右）をタップ／クリックすると、その方向へ伸ばす。
+   * 2026-12-11 ユーザー: 置いてあるベルトの開いた終点をタップしても候補が出る。線路・道は対象外
    */
   rememberTail(def, cells) {
-    if (!def || def.kind === 'rail' || def.kind === 'truck_route' || (def.tile ?? 1) !== 1 || cells.length < 2) {
+    if (!this.canExtend(def) || cells.length < 2) {
       this.lineTail = null;
       return;
     }
     const last = cells[cells.length - 1];
     const prev = cells[cells.length - 2];
-    this.lineTail = { typeId: def.id, x: last.x, z: last.z, y: last.y, dir: dirBetween(prev, last), prev: { x: prev.x, z: prev.z, y: prev.y } };
+    this.lineTail = { typeId: def.id, kind: def.kind, x: last.x, z: last.z, y: last.y, dir: dirBetween(prev, last), prev: { x: prev.x, z: prev.z, y: prev.y } };
+  }
+
+  /** 青い候補マスを消す */
+  clearTail() {
+    this.lineTail = null;
+    this.refreshPreview();
+  }
+
+  /** 終点から伸ばせる設備か（1マス単位のベルト・パイプ） */
+  canExtend(def) {
+    return Boolean(def) && def.placement === 'line' && (def.kind === 'belt' || (def.kind === 'pipe' && !def.junction)) && (def.tile ?? 1) === 1;
+  }
+
+  /** 覚えている終点が今の選択で使えるか */
+  get activeTail() {
+    const tail = this.lineTail;
+    const def = this.selectedDef;
+    if (!tail || !this.canExtend(def) || def.kind !== tail.kind || this.removeMode || this.lineStart) return null;
+    if (!this.tailBuilding(tail)) {
+      this.lineTail = null; // 終点のベルトが撤去された
+      return null;
+    }
+    return tail;
+  }
+
+  /** 終点のセルにある、同じ種類（ベルト／パイプ）の設備 */
+  tailBuilding(tail) {
+    for (const building of this.game.factory.buildings.values()) {
+      if (building.x !== tail.x || building.z !== tail.z || (building.y ?? 0) !== tail.y) continue;
+      if (this.game.data.buildings.get(building.typeId)?.kind === tail.kind) return building;
+    }
+    return null;
+  }
+
+  /**
+   * そのセルの、置いてあるベルトの開いた終点（先に何もつながっていない平らなベルト）。
+   * 入ってくる向きは、つながっている手前の設備から求める（無ければ背面から）
+   */
+  openBeltEndAt(cell) {
+    const def = this.selectedDef;
+    if (!cell || def?.kind !== 'belt' || !this.canExtend(def)) return null;
+    const factory = this.game.factory;
+    for (const building of factory.buildings.values()) {
+      if (building.x !== cell.x || building.z !== cell.z) continue;
+      const bdef = this.game.data.buildings.get(building.typeId);
+      if (bdef?.kind !== 'belt' || building.shape?.lift || building.shape?.ramp) continue;
+      if ((building.y ?? 0) !== (cell.y ?? 0)) continue; // 今の高さ（地面+N）のベルトだけ
+      if (factory.conveyor.dirty) factory.conveyor.rebuild();
+      if ((factory.conveyor.outLinks.get(building.id) ?? []).some(Boolean)) return null;
+      const ends = itemEnds(bdef, building);
+      const sources = factory.conveyor.inLinks.get(building.id) ?? [];
+      const slot = sources.findIndex(Boolean);
+      const dIn = slot >= 0 ? ends.inputs.find((input) => input.slot === slot)?.dir ?? building.rotation : ends.inputs[0].dir;
+      const y = building.y ?? 0;
+      return { typeId: building.typeId, kind: 'belt', x: building.x, z: building.z, y, dir: dIn, prev: { x: building.x - DIRS[dIn].x, z: building.z - DIRS[dIn].z, y } };
+    }
+    return null;
+  }
+
+  /** そのセルが終点（'tail'）か、青い候補マス（'candidate'）か */
+  tailTouchKind(cursor) {
+    const tail = this.activeTail;
+    if (!tail || !cursor) return null;
+    if (cursor.x === tail.x && cursor.z === tail.z) return 'tail';
+    const dx = cursor.x - tail.x;
+    const dz = cursor.z - tail.z;
+    if (Math.abs(dx) + Math.abs(dz) !== 1) return null;
+    const dir = dirBetween({ x: 0, z: 0 }, { x: dx, z: dz });
+    return dir >= 0 && dir !== opposite(tail.dir) ? 'candidate' : null;
   }
 
   /** 終点の先の、伸ばせるセル（前・左・右。まっすぐなら離れたセルでもよい） */
   tailExtension(cursor) {
-    const tail = this.lineTail;
+    const tail = this.activeTail;
     const def = this.selectedDef;
-    if (!tail || !def || def.id !== tail.typeId || !cursor || this.removeMode || this.lineStart) return null;
-    if (!this.cellHasType(tail.x, tail.z, tail.typeId)) return null; // 終点のベルトが撤去された
+    if (!tail || !cursor) return null;
     const dx = cursor.x - tail.x;
     const dz = cursor.z - tail.z;
     if ((dx !== 0) === (dz !== 0)) return null; // 斜め・同じセルは不可
     const dir = dirBetween({ x: 0, z: 0 }, { x: Math.sign(dx), z: Math.sign(dz) });
     if (dir < 0 || dir === opposite(tail.dir)) return null;
     const count = Math.abs(dx) + Math.abs(dz);
-    if (count > 24) return null;
+    // 離れたマスまで一気に伸ばすのは、まっすぐ前だけ（横の離れたマスは普通の設置にする）
+    if (count > 24 || (count > 1 && dir !== tail.dir)) return null;
     const cells = [{ ...tail.prev }, { x: tail.x, z: tail.z, y: tail.y }];
     for (let i = 1; i <= count; i++) {
       const x = tail.x + DIRS[dir].x * i;
       const z = tail.z + DIRS[dir].z * i;
-      cells.push(i === count ? { ...cursor } : { x, z, y: this.lineFloor(def, x, z) + this.level });
+      cells.push({ x, z, y: this.lineFloor(def, x, z) + this.level });
     }
     return cells;
   }
 
-  cellHasType(x, z, typeId) {
-    for (const building of this.game.factory.buildings.values()) if (building.typeId === typeId && building.x === x && building.z === z) return true;
-    return false;
-  }
-
-  /** 伸ばす道筋の部品（[手前, 終点, 新しいセル…]）。新しいセルが置けるかも調べる */
+  /** 伸ばす道筋の部品（[手前, 終点, 新しいセル…]）。新しいセルが置けるか・素材が足りるかも調べる */
   extensionPieces(cells) {
     const def = this.selectedDef;
     const dirs = cells.map((cell, index) => (index < cells.length - 1 ? dirBetween(cell, cells[index + 1]) : dirBetween(cells[index - 1], cell)));
     const pieces = this.piecesOnGround(cells, dirs, cells.map((cell) => cell.y));
     this.markCorners(def, pieces);
-    const factory = this.game.factory;
-    // プレビュー（showLineGhost）は部品ごとの cells を使うので付けておく（無いと例外で建築の操作が止まっていた。2.6.2）
-    const withCells = (piece, ok = true) => ({ ...piece, ok, cells: buildingCells(def, piece) });
-    const check = pieces.slice(2).map((piece) => factory.checkPlacement(def.id, piece.x, piece.z, piece.rotation, { y: piece.y, shape: piece.shape }));
-    const fresh = pieces.slice(2).map((piece, index) => withCells(piece, check[index].ok));
-    const bad = check.find((result) => !result.ok);
-    return { tail: withCells(pieces[1]), fresh, ok: !bad, reason: bad?.reason };
+    // 終点のセルは置き直さない（向きを変えるだけ）。線の残りは、なぞったときと同じ判定（重なり・まとめて払えるか）
+    const tail = pieces[1];
+    if (dirs[0] < 0 || dirs.slice(1).some((dir) => dir < 0)) return { tail, fresh: [], ok: false, reason: '伸ばせません' };
+    const checked = this.checkPieces(def, pieces.slice(2));
+    return { tail: { ...tail, ok: true, cells: buildingCells(def, tail) }, fresh: checked.pieces, ok: checked.ok && checked.pieces.length > 0, reason: checked.reason };
   }
 
-  /** 終点の先をタップしたら伸ばす。伸ばしたら true */
+  /** 終点の先をタップしたら伸ばす。伸ばしたら（または候補マスで伸ばせなかったら）true */
   extendFromTail(cursor) {
     const cells = this.tailExtension(cursor);
     if (!cells) return false;
-    const def = this.selectedDef;
+    const adjacent = cells.length === 3;
     const plan = this.extensionPieces(cells);
+    // 候補マス以外（まっすぐ先の離れたマス）で伸ばせないときは、普通の設置として扱う
+    if (!plan.ok && !adjacent) return false;
+    return this.extendAlong(cells, plan);
+  }
+
+  /** [手前, 終点, 新しいセル…] の道筋で伸ばす */
+  extendAlong(cells, plan = this.extensionPieces(cells)) {
+    const def = this.selectedDef;
     if (!plan.ok) {
-      // 隣のマス以外（まっすぐ先の離れたマス）で伸ばせないときは、普通の設置（始点のクリック）として扱う
-      if (cells.length > 3) return false;
       this.game.hud.toast(plan.reason ?? '伸ばせません', 'warn');
+      this.refreshPreview();
       return true;
     }
     const factory = this.game.factory;
     // 終点のベルトは向き（曲がり）だけ変える
-    const tailBuilding = [...factory.buildings.values()].find((b) => b.typeId === def.id && b.x === plan.tail.x && b.z === plan.tail.z);
-    if (tailBuilding && (tailBuilding.rotation !== plan.tail.rotation || (tailBuilding.shape ?? null) !== (plan.tail.shape ?? null))) {
+    const tailBuilding = this.tailBuilding(this.lineTail);
+    if (tailBuilding && def.kind === 'belt' && !tailBuilding.shape?.lift && !tailBuilding.shape?.ramp && (tailBuilding.rotation !== plan.tail.rotation || tailBuilding.shape?.curve)) {
       factory.events.emit('building:removed', { building: tailBuilding, returned: {}, replaced: true });
       tailBuilding.rotation = plan.tail.rotation;
-      if (plan.tail.shape) tailBuilding.shape = plan.tail.shape;
-      else delete tailBuilding.shape;
+      delete tailBuilding.shape;
       factory.events.emit('building:placed', tailBuilding);
       factory.conveyor.markDirty?.();
     }
     for (const piece of plan.fresh) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
-    this.rememberTail(def, cells);
+    this.rememberTail(def, cells.slice(-2));
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
     return true;
   }
 
-  /** 伸ばせる3方向のプレビュー（1マスずつ） */
+  /** 伸ばせる3方向の候補マス（1マスずつ） */
   tailGhostPieces() {
-    const tail = this.lineTail;
+    const tail = this.activeTail;
     if (!tail) return null;
     const pieces = [];
     for (const dir of [tail.dir, turn(tail.dir, 1), turn(tail.dir, -1)]) {
@@ -989,8 +1074,25 @@ export class BuildMode {
       if (this.cursor && (this.trace.moved || !this.trace.start)) this.extendTrace(this.cursor);
       if (this.finishTrace()) return true;
     }
-    // 1.0.0 E5: 敷いたベルトの終点の先をタップ／クリックしたら、その方向へ伸ばす
-    if (event.button !== 2 && this.cursor && this.extendFromTail(this.cursor)) return true;
+    // 1.0.0 E5: 敷いたベルトの終点の先（青い候補マス）をタップ／クリックしたら、その方向へ伸ばす
+    if (event.button !== 2 && this.cursor && !this.lineStart && this.canExtend(this.selectedDef)) {
+      if (this.extendFromTail(this.cursor)) return true;
+      // 置いてあるベルトの開いた終点をタップ／クリックしたら、そこから伸ばす候補を出す（2026-12-11 ユーザー）
+      const end = this.openBeltEndAt(this.cursor);
+      if (end && !(this.lineTail && end.x === this.lineTail.x && end.z === this.lineTail.z)) {
+        this.lineTail = end;
+        if (!this.tailGhostPieces()) this.lineTail = null;
+        else {
+          this.game.hud.toast('青いマスをタップ／クリックすると、その方向へ伸ばせます');
+          this.refreshPreview();
+          return true;
+        }
+      } else if (end) {
+        return true; // 選んでいる終点をもう一度押した
+      }
+      // ほかの所を押したら候補を消して、普通の設置に戻る
+      if (this.lineTail && this.activeTail) this.lineTail = null;
+    }
     this.pickedForRemoval = this.pickBuilding(point);
     this.refreshPreview();
     if (!this.cursor) return true;
@@ -1449,6 +1551,9 @@ export class BuildMode {
 
   refreshPreview() {
     const renderer = this.game.renderer;
+    // ベルトを伸ばせる方向の青い候補マス（なぞっている間は出さない）
+    const candidates = this.active && !this.trace && this.selectedDef?.placement === 'line' ? this.tailGhostPieces() : null;
+    renderer.showExtendCandidates?.(candidates);
     // 電線を引くモードでは、つなげる所（設備の接続口・電柱）を矢印で示す
     renderer.showWireAnchors(this.active && !this.removeMode && this.selectedDef?.placement === 'wire' ? this.wireAnchorPoints() : null);
     renderer.setBuildLevel(this.active && this.usesLevel ? this.level : null);
@@ -1510,22 +1615,27 @@ export class BuildMode {
       this.lastCheck = this.plan;
       return;
     }
-    if (def.placement === 'line' && !this.trace && !this.lineStart && this.lineTail?.typeId === def.id) {
-      const extension = this.cursor ? this.tailExtension(this.cursor) : null;
-      if (extension && !this.pointerIsTouch) {
-        const plan = this.extensionPieces(extension);
+    if (def.placement === 'line' && !this.trace && candidates) {
+      const extension = this.cursor && !this.pointerIsTouch ? this.tailExtension(this.cursor) : null;
+      const plan = extension ? this.extensionPieces(extension) : null;
+      if (plan && (plan.ok || extension.length === 3)) {
         renderer.showLineGhost([plan.tail, ...plan.fresh], plan.ok, true, { arrows: true });
         this.lastCheck = { ok: plan.ok, reason: plan.reason };
         return;
       }
-      if (this.pointerIsTouch || !this.cursor) {
-        const ghosts = this.tailGhostPieces();
-        if (ghosts) {
-          renderer.showLineGhost(ghosts, true, false, { arrows: true });
-          this.lastCheck = { ok: true };
-          return;
-        }
+      // タッチは候補マスだけ見せる（タップした所に普通のプレビューを出さない）。終点の上でも出さない
+      if (this.pointerIsTouch || this.tailTouchKind(this.cursor) === 'tail') {
+        renderer.hideLineGhost();
+        if (renderer.ghost) renderer.ghost.isVisible = false;
+        this.lastCheck = { ok: true };
+        return;
       }
+    }
+    if (def.placement === 'line' && this.trace?.fromTail && this.trace.cells.length >= 2 && this.activeTail) {
+      const plan = this.extensionPieces(this.traceTailCells(this.trace));
+      renderer.showLineGhost([plan.tail, ...plan.fresh], plan.ok, true, { arrows: true });
+      this.lastCheck = { ok: plan.ok, reason: plan.reason };
+      return;
     }
     if (def.placement === 'line') {
       this.plan = this.trace?.cells.length >= 2 ? this.tracePlan() : this.computeLinePlan();

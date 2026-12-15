@@ -462,6 +462,7 @@ export class Hud {
       class: `tab${buildMode.category === category.id ? ' is-active' : ''}`,
       type: 'button',
       role: 'tab',
+      'data-category': category.id,
       'aria-selected': String(buildMode.category === category.id),
       onclick: () => buildMode.setCategory(category.id),
       text: category.name,
@@ -527,9 +528,9 @@ export class Hud {
     const levelTools = buildMode.usesLevel
       ? [
         el('div', { class: 'palette-level' }, [
-          iconButton('chevron-down', '低くする', { key: 'G', pad: 'DPAD_DOWN', iconOnly: true, onclick: () => buildMode.changeLevel(-1) }),
+          iconButton('chevron-down', '低くする', { key: 'G', pad: 'LT', iconOnly: true, onclick: () => buildMode.changeLevel(-1) }),
           el('span', { class: 'palette-level__value', text: `地面+${buildMode.level}` }),
-          iconButton('chevron-up', '高くする', { key: 'T', pad: 'DPAD_UP', iconOnly: true, onclick: () => buildMode.changeLevel(1) }),
+          iconButton('chevron-up', '高くする', { key: 'T', pad: 'RT', iconOnly: true, onclick: () => buildMode.changeLevel(1) }),
         ]),
         buildMode.canCurve
           ? iconButton(['arrow-up', 'corner-up-left', 'corner-up-right'][buildMode.curveMode], ['カーブ: なし', 'カーブ: 左', 'カーブ: 右'][buildMode.curveMode], { key: 'C', pad: 'R3', title: 'ベルトのカーブ（C）: なし → 左 → 右', className: buildMode.curveMode ? 'is-active' : '', onclick: () => buildMode.cycleCurveMode() })
@@ -591,7 +592,7 @@ export class Hud {
     else padHintText = '照準に[A]で設置。[LS]視点移動 [RS]回す [LT][RT]ズーム';
     const padHelp = el('div', { class: 'palette-pad pad-only' }, [
       padText(padHintText, 'p', 'palette-pad__hint'),
-      padText(`[LB][RB]分類　[DPAD_LR]設備　[DPAD_UD]高さ　[X]回転　[Y]撤去${buildMode.canCurve ? '　[R3]カーブ' : ''}　[VIEW]スライス　[B]終了`, 'p', 'palette-pad__keys'),
+      padText(`[DPAD]移動・伸ばす　[LB][RB]設備　[LT][RT]高さ　[X]回転　[Y]撤去${buildMode.canCurve ? '　[R3]カーブ' : ''}　[VIEW]スライス　[B]終了`, 'p', 'palette-pad__keys'),
     ]);
     // スマホ縦画面のコンパクトUIでは一覧の説明を省くので、選んでいる設備の大きさ・費用だけを1行で出す（CSS で他の画面は隠す）
     const selectedItem = items.find((node) => node.classList?.contains('is-selected'));
