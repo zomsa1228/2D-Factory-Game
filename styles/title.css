@@ -595,4 +595,10 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   .title-load__paste { min-height: 32px; height: 32px; padding: 3px 6px; }
   .title-load__paste-row .title-newgame__back { min-height: 32px; font-size: 11px; padding-block: 3px; }
   .title-load__more summary { font-size: 10px; }
+  /* 入力欄の中の案内文字（2026-12-16 ユーザー「テキストを入力するところの中の文字がでかい」）。
+     打った文字は16pxのまま（16px未満だと iPhone が入力時に画面を拡大するため） */
+  .title-load__paste::placeholder, .title-newgame__seed::placeholder { font-size: 11px; }
+  .title-load__paste { line-height: 1.2; }
+  .title-load__paste-row .title-newgame__back { font-size: 10px; padding-inline: 8px; }
+  .title-newgame .ui-close-x { top: 8px; right: 8px; width: 26px; height: 26px; min-width: 0; min-height: 0; font-size: 13px; padding: 0; }
 }
