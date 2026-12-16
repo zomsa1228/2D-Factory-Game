@@ -24,7 +24,7 @@ import { createSeededRandom } from '../core/random.js';
 import { footprintCells, footprintCenter, rotatedSize, BuildGrid } from '../world/buildGrid.js';
 import { TransportModels, BeltItemRenderer } from './transportModels.js';
 import { ThinBatch } from './thinBatch.js';
-import { POWER_MODEL_FACTORIES, buildWireModel, buildNoPowerMarker, buildPowerConnectorModel, wireCurve } from './powerModels.js';
+import { POWER_MODEL_FACTORIES, buildWireModel, buildNoPowerMarker, buildPowerConnectorModel, setPowerPortHighlight, wireCurve } from './powerModels.js';
 import { connectorPoint, isPowerDef } from '../systems/power.js';
 import { STORAGE_MODEL_FACTORIES } from './storageModels.js';
 import { slopeArrow, slopeCode, slopeHeight } from '../world/slopeShape.js';
@@ -75,6 +75,11 @@ function rotateToLocal(x, z, rotation) {
   }
   return { x: vx, z: vz };
 }
+
+/** 実物の形のプレビューを作らず、箱で示す種類（乗り物・列車は別の仕組みで描くため） */
+const GHOST_BOX_KINDS = new Set(['vehicle', 'train', 'locomotive', 'wagon']);
+const GHOST_VALID_TINT = new BABYLON.Color3(0.35, 0.85, 0.55);
+const GHOST_INVALID_TINT = new BABYLON.Color3(0.9, 0.3, 0.27);
 
 export class WorldRenderer {
   constructor(scene, gameData) {
@@ -951,9 +956,7 @@ export class WorldRenderer {
       this.finishVertexModel(model, building);
       return;
     }
-    // Object.hasOwn: モデル名 "constructor"（製作機）が Object.prototype.constructor に当たらないように
-    const own = (table) => (Object.hasOwn(table, def.model) ? table[def.model] : undefined);
-    const factory = own(FARM_MODEL_FACTORIES) ?? own(BUILDING_MODEL_FACTORIES) ?? own(POWER_MODEL_FACTORIES) ?? own(STORAGE_MODEL_FACTORIES) ?? own(STRUCTURE_MODEL_FACTORIES) ?? own(RAIL_MODEL_FACTORIES) ?? own(FLUID_MODEL_FACTORIES) ?? own(PRODUCTION_MODEL_FACTORIES);
+    const factory = this.modelFactoryFor(def);
     const instanceKey = factory ? `model:${def.model}` : `generic:${def.id}`;
     // ぴったり重なった面は作った時点で離しておく（2026-12-10 ちらつき対策、coplanarFix.js）
     const buildModel = () => {
@@ -998,6 +1001,51 @@ export class WorldRenderer {
     this.registerBatch(building.id, model);
     if (def.track) (def.gauge === 2 ? this.wideRails : this.rails).markDirty(); // 線路一体型のターミナル: 自分の線路と隣の線路のつながりを描き直す
     if (def.roadLane) this.roads.markDirty(); // 道が一体になったターミナル（2026-12-05）
+  }
+
+  /** 設備の固有モデルを作る関数（無ければ null で、汎用の箱モデルになる） */
+  modelFactoryFor(def) {
+    // Object.hasOwn: モデル名 "constructor"（製作機）が Object.prototype.constructor に当たらないように
+    const own = (table) => (Object.hasOwn(table, def.model) ? table[def.model] : undefined);
+    return own(FARM_MODEL_FACTORIES) ?? own(BUILDING_MODEL_FACTORIES) ?? own(POWER_MODEL_FACTORIES) ?? own(STORAGE_MODEL_FACTORIES) ?? own(STRUCTURE_MODEL_FACTORIES) ?? own(RAIL_MODEL_FACTORIES) ?? own(FLUID_MODEL_FACTORIES) ?? own(PRODUCTION_MODEL_FACTORIES) ?? null;
+  }
+
+  /**
+   * 建築プレビューの実物の形（2026-12-16 仕様「建築プレビューは実物の形で出す」）。
+   * 設備の本物のモデルを半透明にし、置ける＝緑・置けない＝赤の色を薄く重ねる。種類ごとに1つ作って使い回す
+   */
+  ghostModelFor(def) {
+    if (this.ghostModelDef === def.id) return this.ghostModel;
+    this.disposeGhostModel();
+    const factory = this.modelFactoryFor(def);
+    let model = null;
+    try {
+      model = factory ? factory(this.scene) : buildGenericModel(this.scene, def);
+    } catch {
+      model = null;
+    }
+    if (!model?.root) return null;
+    this.fitModelToSize(model, def);
+    for (const mesh of model.root.getChildMeshes()) {
+      mesh.isPickable = false;
+      mesh.visibility = 0.6;
+      mesh.renderOverlay = true;
+      mesh.overlayAlpha = 0.3;
+      mesh.alwaysSelectAsActiveMesh = true;
+    }
+    this.ghostModel = model;
+    this.ghostModelDef = def.id;
+    return model;
+  }
+
+  disposeGhostModel() {
+    this.ghostModel?.root?.dispose(false, false);
+    this.ghostModel = null;
+    this.ghostModelDef = null;
+  }
+
+  setGhostModelVisible(visible) {
+    if (this.ghostModel?.root) this.ghostModel.root.setEnabled(visible);
   }
 
   /**
@@ -1102,34 +1150,38 @@ export class WorldRenderer {
 
   /** 電線の接続口を設備の背面の壁に付ける（power.connectorPoint と同じ位置） */
   addPowerConnector(root, def, building, batchList = null) {
-    if (!this.powerConnectorPrototype) {
+    if (!this.powerConnectorPrototypes) {
+      // 本体（まとめた1つのメッシュ）と光る枠（2026-12-16）の部品を原型にする
       const { root: proto } = buildPowerConnectorModel(this.scene);
-      this.powerConnectorPrototype = proto.getChildMeshes()[0] ?? null;
-      if (this.powerConnectorPrototype) {
-        this.powerConnectorPrototype.parent = null;
-        this.powerConnectorPrototype.isVisible = false;
-        this.powerConnectorPrototype.isPickable = false;
+      this.powerConnectorPrototypes = proto.getChildMeshes();
+      for (const mesh of this.powerConnectorPrototypes) {
+        mesh.parent = null;
+        mesh.isVisible = false;
+        mesh.isPickable = false;
       }
       proto.dispose();
     }
-    if (!this.powerConnectorPrototype) return;
+    if (!this.powerConnectorPrototypes.length) return;
     const center = footprintCenter(building.x, building.z, def.size, building.rotation);
     const point = connectorPoint(def, building);
     const local = rotateToLocal(point.x - center.x, point.z - center.z, building.rotation);
     const ly = point.y - (building.y ?? 0);
     const ry = ((point.side - building.rotation) * Math.PI) / 2;
-    if (batchList) {
-      // まとめ描き（1.0.0 段階6）
-      const proto = this.powerConnectorPrototype;
-      proto.computeWorldMatrix(true);
-      batchList.push({ proto, local: proto.computeWorldMatrix(true).multiply(BABYLON.Matrix.RotationY(ry)).multiply(BABYLON.Matrix.Translation(local.x, ly, local.z)) });
-      return;
+    for (const proto of this.powerConnectorPrototypes) {
+      if (batchList) {
+        // まとめ描き（1.0.0 段階6）
+        batchList.push({ proto, local: proto.computeWorldMatrix(true).multiply(BABYLON.Matrix.RotationY(ry)).multiply(BABYLON.Matrix.Translation(local.x, ly, local.z)) });
+        continue;
+      }
+      const holder = new TransformNode('power_connector', this.scene);
+      holder.parent = root;
+      holder.position.set(local.x, ly, local.z);
+      holder.rotation.y = ry;
+      const marker = proto.createInstance('power_connector_i');
+      marker.parent = holder;
+      marker.position.copyFrom(proto.position);
+      marker.metadata = { pickType: 'building', buildingId: building.id };
     }
-    const marker = this.powerConnectorPrototype.createInstance('power_connector_i');
-    marker.parent = root;
-    marker.position.set(local.x, ly, local.z);
-    marker.rotation.y = ry;
-    marker.metadata = { pickType: 'building', buildingId: building.id };
   }
 
   /**
@@ -1249,6 +1301,7 @@ export class WorldRenderer {
     if (def.kind === 'belt') {
       const kind = shapeKind(building);
       if (kind === 'ramp') meshes = models.rampBelt(def, building.shape.ramp);
+      else if (kind === 'slope') meshes = models.slopeBelt(def, building.shape.slope);
       else if (kind === 'lift') meshes = models.liftBelt(def, building.shape.lift);
       else if (building.curve) meshes = models.curvedBelt(def, building.curve);
       else meshes = models.flatBelt(def);
@@ -1265,21 +1318,64 @@ export class WorldRenderer {
     } else models.instantiate(meshes, root, metadata);
 
     // 高い位置にあるものは支柱で支える（見た目だけ）
+    // 2026-12-16: 柱は1マスおき（マス目の市松）と、列の端にだけ立てる。柱は下の床（地形・土台・設備の上面）から立て、土台を突き抜けない
     const cells = buildingCells(def, building);
     const lowest = Math.min(...cells.map((cell) => cell.y));
-    if (lowest >= 1 && shapeKind(building) !== 'lift') {
-      const support = models.support().createInstance('support_i');
-      support.parent = root;
-      support.position.set(0, -(building.y ?? 0), 0);
-      // 原型の柱は高さ1。占有の一番低いセルの底まで伸ばす
-      support.scaling.y = Math.max(0.2, lowest);
-      support.isPickable = false;
-      this.shadowGenerator.addShadowCaster(support, false);
+    if (lowest >= 1 && shapeKind(building) !== 'lift' && this.needsSupport(building, def)) {
+      const floor = this.floorAt ? this.floorAt(building.x + 0.5, building.z + 0.5, lowest) : 0;
+      const height = lowest - floor;
+      if (height > 0.05) {
+        const support = models.support().createInstance('support_i');
+        support.parent = root;
+        support.position.set(0, floor - (building.y ?? 0), 0);
+        // 原型の柱は高さ1。下の床から占有の一番低いセルの底まで伸ばす
+        support.scaling.y = Math.max(0.2, height);
+        support.isPickable = false;
+        this.shadowGenerator.addShadowCaster(support, false);
+      }
     }
     const ground = groundCells(def, building);
     this.buildingModels.set(building.id, { model: { root }, def, cells: ground });
     this.setGroundCoverHidden(ground, true);
     freezeStatic(root);
+  }
+
+  /**
+   * 高いベルトに柱を立てるか（2026-12-16 仕様: 柱は1マスおき＋端）。
+   * 坂（階段式）・分岐機・合流機はいつも立てる。まっすぐなベルトは x+z が偶数のマスと、前か後ろが同じ高さの輸送設備につながっていない端
+   */
+  needsSupport(building, def) {
+    if (def.kind !== 'belt' || shapeKind(building) === 'ramp') return true;
+    if (shapeKind(building) === 'slope') return false; // 坂ベルトは坂の上にあり、柱は要らない
+    if (((building.x + building.z) & 1) === 0) return true;
+    if (!this.transportAt) return true;
+    const y = building.y ?? 0;
+    const front = DIRS[building.rotation];
+    // 角のベルト（curve 1 / 2）は横から入る。出口はいつも正面
+    const back = DIRS[(building.rotation + (building.curve ? (building.curve === 1 ? 1 : 3) : 2)) % 4];
+    const fx = building.x + front.x;
+    const fz = building.z + front.z;
+    return !this.transportAt(fx, y, fz) || !this.transportAt(building.x + back.x, y, building.z + back.z);
+  }
+
+  /** (x, z) の周りの高いベルトを描き直す（端かどうかで柱が変わるため） */
+  refreshSupportsAround(building) {
+    if (!this.transportAt || !this.transportById) return;
+    const y = building.y ?? 0;
+    for (const d of DIRS) {
+      const other = this.transportById(this.transportAt(building.x + d.x, y, building.z + d.z));
+      if (!other || other.id === building.id || (other.y ?? 0) < 1) continue;
+      if (!this.buildingModels.has(other.id)) continue;
+      this.removeBuilding(other.id);
+      this.addBuilding(other);
+    }
+  }
+
+  /** 電源口を強く光らせるか（電線・電柱を選んで建築している間） */
+  setPowerPortHighlight(on) {
+    if (this.powerPortHighlight === on) return;
+    this.powerPortHighlight = on;
+    setPowerPortHighlight(this.scene, on);
   }
 
   setPortMarkersVisible(visible) {
@@ -1328,6 +1424,7 @@ export class WorldRenderer {
     const base = this.ghostBase;
     this.ghost.scaling.set(base.sx * (1 + k), base.sy * (1 - k * 0.6), base.sz * (1 + k));
     this.ghost.position.y = base.y + (base.sy * (1 - k * 0.6)) / 2;
+    if (this.ghostModel?.root?.isEnabled()) this.ghostModel.root.scaling.set(1 + k, 1 - k * 0.6, 1 + k);
   }
 
   updatePopAnims(deltaSeconds) {
@@ -1541,6 +1638,7 @@ export class WorldRenderer {
       this.ghost.material = isValid ? this.ghostValidMat : this.ghostInvalidMat;
       this.ghost.isVisible = true;
       this.ghostArrow.isVisible = false;
+      this.setGhostModelVisible(false);
       this.showGhostPorts({ ...def, ports: [] }, x, z, rotation, y);
       return;
     }
@@ -1558,6 +1656,21 @@ export class WorldRenderer {
     this.ghost.position.set(center.x, y + height / 2, center.z);
     this.updateGhostSnap(0);
     this.ghost.material = isValid ? this.ghostValidMat : this.ghostInvalidMat;
+    // 実物の形のプレビュー（乗り物・列車などモデルを作れないものは今までどおりの箱）
+    const real = GHOST_BOX_KINDS.has(def.kind) ? null : this.ghostModelFor(def);
+    if (real) {
+      real.root.position.set(center.x, y, center.z);
+      real.root.rotation.y = (rotation * Math.PI) / 2;
+      const tint = isValid ? GHOST_VALID_TINT : GHOST_INVALID_TINT;
+      for (const mesh of real.root.getChildMeshes()) mesh.overlayColor = tint;
+      this.setGhostModelVisible(true);
+      // 箱は足元の薄い枠だけにして、形は実物で見せる
+      this.ghostBase.sy = 0.06;
+      this.ghost.scaling.y = 0.06;
+      this.ghost.position.y = y + 0.03;
+    } else {
+      this.setGhostModelVisible(false);
+    }
     this.ghost.isVisible = true;
 
     // 正面方向（回転0で南 = -Z）。rotation.y = θ のとき、ローカル -Z は (-sinθ, 0, -cosθ)
@@ -1690,8 +1803,8 @@ export class WorldRenderer {
           // 坂: セルごとに少しずつ高さを変えて見せる
           const along = Math.abs(cell.x - piece.x) + Math.abs(cell.z - piece.z);
           lift = piece.shape.ramp > 0 ? (along + 0.5) / 3 : 1 - (along + 0.5) / 3;
-        }
-        box.position.set(cell.x + 0.5, cell.y + 0.17 + (piece.shape?.ramp ? lift : 0), cell.z + 0.5);
+        } else if (piece.shape?.slope) lift = 0.5; // 坂ベルト: 坂の真ん中の高さ
+        box.position.set(cell.x + 0.5, cell.y + 0.17 + lift, cell.z + 0.5);
         box.scaling.y = flat ? 0.3 : 1;
         if (flat) box.position.y = cell.y + 0.05;
         box.isVisible = true;
@@ -1783,6 +1896,7 @@ export class WorldRenderer {
       this.ghost.isVisible = false;
       this.ghostArrow.isVisible = false;
     }
+    this.setGhostModelVisible(false);
     this.hideGhostPorts();
   }
 

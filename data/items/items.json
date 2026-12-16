@@ -1889,6 +1889,20 @@
       }
     },
     {
+      "id": "rock_bomb",
+      "name": "石除去爆弾",
+      "category": "equipment",
+      "color": "#c2522f",
+      "stackSize": 20,
+      "equip": {
+        "type": "rock_bomb",
+        "radius": 5,
+        "fuseSeconds": 3,
+        "stonePerRock": 2
+      },
+      "note": "使うと目の前に置き、3秒後に爆発して半径5マスの岩をどける（使い切り）。設備は壊さない"
+    },
+    {
       "id": "chainsaw",
       "name": "チェーンソー",
       "category": "equipment",

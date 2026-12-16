@@ -49,7 +49,7 @@ export class Hotbar {
   /** スロットの装備の性能（items.json の equip）。道具なら null */
   equipOf(entry) {
     const equip = entry?.item ? this.data.items.get(entry.item)?.equip ?? null : null;
-    // 銃はアタッチメント込みの性能（1.0.0 銃作業台）
+    // 銃はアタッチメント込みの性能（1.0.0 ガンスミス台）
     return equip && this.gunsmith ? this.gunsmith.apply(entry.item, equip) : equip;
   }
 

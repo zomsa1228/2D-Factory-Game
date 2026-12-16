@@ -3159,6 +3159,29 @@
       "handcraftHammers": 20
     },
     {
+      "id": "craft_rock_bomb",
+      "name": "石除去爆弾",
+      "building": "equipment_workshop",
+      "seconds": 3.0,
+      "inputs": [
+        {
+          "item": "black_powder",
+          "amount": 4
+        },
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "rock_bomb",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 6
+    },
+    {
       "id": "craft_chainsaw",
       "name": "チェーンソー",
       "building": "equipment_workshop",

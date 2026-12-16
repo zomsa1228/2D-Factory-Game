@@ -1,6 +1,6 @@
 /**
  * storageModels.js
- * 倉庫（小型・通常・大型・仕分け）とコンテナの固有モデル。
+ * 倉庫（チェスト・通常・大型・仕分け）とコンテナの固有モデル。
  * デザインは他の設備と同じ: 生成りパネル＋ガンメタルの骨組み＋警告帯、細い発光ライン。
  * 規格: ルートは占有範囲の中心・地面の高さ。正面（搬出口）は南（-Z）。
  * 側面の発光ゲージが使用スタック枠の割合で伸びる。
@@ -87,48 +87,55 @@ export function buildSmallStorageModel(scene) {
   return { root, animate(dt, state) { setFill(state.fillRatio ?? 0); } };
 }
 
+/**
+ * 2026-12-16: 倉庫は最低2×3、大型倉庫は3×4に。ベルト口は正面から見て左の列（ポートの x=0）。
+ * 左の列の中心 = -w/2 + 0.5
+ */
 export function buildStorageModel(scene) {
   const root = new TransformNode('storage_root', scene);
   const kit = new ModelKit(scene, 'storage');
-  warehouseBody(kit, 0.98, 1.98, 1.6, PALETTE.yellow);
-  beltMouth(kit, 0.98, -0.99, true);
-  beltMouth(kit, 0.98, 0.99, false);
+  warehouseBody(kit, 1.98, 2.98, 1.7, PALETTE.yellow);
+  mouthsLeft(kit, 2, 3);
   kit.build(root);
-  const setFill = fillGauge(scene, 'storage', root, 0.5, 0.25, 0, 1.0);
+  const setFill = fillGauge(scene, 'storage', root, 1.0, 0.25, 0, 1.05);
   return { root, animate(dt, state) { setFill(state.fillRatio ?? 0); } };
+}
+
+/** 左の列の搬入口（後ろ）・搬出口（正面） */
+function mouthsLeft(kit, w, d) {
+  const x = -w / 2 + 0.5;
+  kit.box(PALETTE.rubber, 0.62, 0.36, 0.05, x, 0.14, -d / 2 - 0.01);
+  kit.box(PALETTE.orange, 0.74, 0.06, 0.08, x, 0.52, -d / 2 - 0.02);
+  kit.box(PALETTE.rubber, 0.62, 0.36, 0.05, x, 0.14, d / 2 + 0.01);
+  kit.box(PALETTE.steel, 0.74, 0.06, 0.08, x, 0.52, d / 2 + 0.02);
 }
 
 export function buildLargeStorageModel(scene) {
   const root = new TransformNode('storage_large_root', scene);
   const kit = new ModelKit(scene, 'storage_large');
-  warehouseBody(kit, 1.98, 2.98, 1.9, PALETTE.yellow);
-  // ベルト口は左列（ポートの x=0 は左のセル）
-  kit.box(PALETTE.rubber, 0.62, 0.36, 0.05, -0.5, 0.14, -1.51);
-  kit.box(PALETTE.orange, 0.74, 0.06, 0.08, -0.5, 0.52, -1.52);
-  kit.box(PALETTE.rubber, 0.62, 0.36, 0.05, -0.5, 0.14, 1.51);
-  kit.box(PALETTE.steel, 0.74, 0.06, 0.08, -0.5, 0.52, 1.52);
+  warehouseBody(kit, 2.98, 3.98, 1.95, PALETTE.yellow);
+  mouthsLeft(kit, 3, 4);
   // 屋根の換気塔
-  kit.cylinder(PALETTE.frameLight, 0.3, 0.4, 0.34, 0.45, 1.86, 0.6, { tessellation: 8 });
-  kit.vent(PALETTE.rubber, 0.8, 0.5, 0.45, 0.8, -1.5, 4);
+  kit.cylinder(PALETTE.frameLight, 0.3, 0.4, 0.34, 0.8, 1.91, 0.9, { tessellation: 8 });
+  kit.vent(PALETTE.rubber, 1.2, 0.5, 0.6, 0.8, -2.0, 5);
   kit.build(root);
-  const setFill = fillGauge(scene, 'storage_large', root, 1.0, 0.3, 0, 1.25);
+  const setFill = fillGauge(scene, 'storage_large', root, 1.5, 0.3, 0, 1.3);
   return { root, animate(dt, state) { setFill(state.fillRatio ?? 0); } };
 }
 
 export function buildFilterStorageModel(scene) {
   const root = new TransformNode('storage_filter_root', scene);
   const kit = new ModelKit(scene, 'storage_filter');
-  warehouseBody(kit, 0.98, 1.98, 1.6, PALETTE.glowTeal);
-  beltMouth(kit, 0.98, -0.99, true);
-  beltMouth(kit, 0.98, 0.99, false);
+  warehouseBody(kit, 1.98, 2.98, 1.7, PALETTE.glowTeal);
+  mouthsLeft(kit, 2, 3);
   // 仕分けの目印: 屋根の上の判定ゲート
-  kit.box(PALETTE.frame, 0.7, 0.3, 0.12, 0, 1.6, -0.5);
-  kit.box(PALETTE.frameLight, 0.08, 0.3, 0.6, -0.31, 1.6, -0.2);
-  kit.box(PALETTE.frameLight, 0.08, 0.3, 0.6, 0.31, 1.6, -0.2);
+  kit.box(PALETTE.frame, 0.9, 0.3, 0.12, 0.3, 1.7, -0.8);
+  kit.box(PALETTE.frameLight, 0.08, 0.3, 0.7, -0.11, 1.7, -0.45);
+  kit.box(PALETTE.frameLight, 0.08, 0.3, 0.7, 0.71, 1.7, -0.45);
   kit.build(root);
   const lamp = glow(scene, 'storage_filter_lamp', '#63e3d1');
-  glowBox(scene, lamp, 0.5, 0.05, 0.03, 0, 1.75, -0.57, root);
-  const setFill = fillGauge(scene, 'storage_filter', root, 0.5, 0.25, 0, 1.0);
+  glowBox(scene, lamp, 0.6, 0.05, 0.03, 0.3, 1.85, -0.87, root);
+  const setFill = fillGauge(scene, 'storage_filter', root, 1.0, 0.25, 0, 1.05);
   return { root, animate(dt, state) { setFill(state.fillRatio ?? 0); } };
 }
 

@@ -4,7 +4,7 @@
  *
  * - 中身は スタック管理（13-2）。アイテムごとの合計数を持ち、使用スタック枠数は計算で求める。
  *   枠数は倉庫の種類ごとに固定（小型24・通常48・大型64）。アップグレードはない。
- * - 小型倉庫は手動のみ。通常・大型倉庫はベルトで自動搬入・自動搬出する（13-3）。
+ * - チェスト（旧 小型倉庫）は手動のみ。通常・大型倉庫はベルトで自動搬入・自動搬出する（13-3）。
  *   満杯になると搬入が止まり、上流のベルトも詰まる。搬出速度は接続ベルトの速度に従う。
  * - 仕分け倉庫は「保管対象（入れてよいアイテム）」と「通過可否（搬出口から送り出すか）」を設定できる。
  * - コンテナは独立したインベントリを持つ移動可能な倉庫（14）。回収すると中身ごと持ち運び、
@@ -74,7 +74,7 @@ export function storageOf(factory, building) {
   return new StorageBox(building.storage, def.stacks ?? 24, (item) => factory.data.stackSize(item));
 }
 
-/** ベルトから受け取れるか（小型倉庫は手動のみ。仕分け倉庫は保管対象だけ） */
+/** ベルトから受け取れるか（チェストは手動のみ。仕分け倉庫は保管対象だけ） */
 export function storageCanAccept(factory, building, def, item) {
   if (def.manualOnly) return false;
   if (def.filterable && building.filter?.length && !building.filter.includes(item)) return false;

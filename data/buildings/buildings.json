@@ -834,6 +834,78 @@
       "description": "置いた所が町になる（2026-12-16）。端末の周り（半径40マス、仮値）が町の範囲で、町の曲が流れ、旅客駅があれば「駅のある町」になる。拠点のAIは周りの施設の種類で性格が自動で決まる（生産型・物流型・電力型・農業型・住まい型）。いくつでも置ける。Hubの建物からロケットを外した形。"
     },
     {
+      "id": "hub_hq",
+      "name": "司令部の端末",
+      "kind": "hub_facility",
+      "hubTab": "cloud",
+      "category": "special",
+      "model": "hub_hq",
+      "size": {
+        "width": 3,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub 複合施設の司令部にある PC と Logi の通信台。Hub の保管（クラウド）を開く。隣のベッドが最初の復活地点。"
+    },
+    {
+      "id": "hub_board",
+      "name": "掲示板",
+      "kind": "hub_facility",
+      "hubTab": "deliver",
+      "category": "special",
+      "model": "hub_board",
+      "size": {
+        "width": 2,
+        "depth": 1,
+        "height": 2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub 複合施設の中央の掲示板。納品と課題を見る（Hub の「納品」と同じ）。"
+    },
+    {
+      "id": "hub_shop",
+      "name": "ショップ",
+      "kind": "hub_facility",
+      "hubTab": "shop",
+      "category": "special",
+      "model": "hub_shop",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub 複合施設の中央の売店。チケットで品物を買う（Hub の「ショップ」と同じ）。"
+    },
+    {
+      "id": "hub_power_station",
+      "name": "Hub 発電所",
+      "kind": "hub_facility",
+      "hubTab": "power",
+      "category": "special",
+      "model": "hub_power_station",
+      "size": {
+        "width": 3,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub 複合施設の発電所の操作盤。Hub の「発電所」と同じ（燃料を入れる・送電）。"
+    },
+    {
       "id": "death_crate",
       "name": "落とし物ボックス",
       "kind": "storage",
@@ -854,7 +926,7 @@
     },
     {
       "id": "storage_small",
-      "name": "小型倉庫",
+      "name": "チェスト",
       "kind": "storage",
       "category": "storage",
       "model": "storage_small",
@@ -872,7 +944,7 @@
           "amount": 10
         }
       ],
-      "description": "手で出し入れするだけの小さな倉庫。24スタック。ベルトはつながらない。"
+      "description": "手で出し入れするだけの小さな箱（旧 小型倉庫）。24スタック。ベルトはつながらない。"
     },
     {
       "id": "storage",
@@ -881,8 +953,8 @@
       "category": "storage",
       "model": "storage",
       "size": {
-        "width": 1,
-        "depth": 2,
+        "width": 2,
+        "depth": 3,
         "height": 2
       },
       "placement": "ground",
@@ -903,7 +975,7 @@
           "kind": "item",
           "io": "in",
           "x": 0,
-          "z": 1,
+          "z": 2,
           "side": "back"
         },
         {
@@ -922,8 +994,8 @@
       "category": "storage",
       "model": "storage_large",
       "size": {
-        "width": 2,
-        "depth": 3,
+        "width": 3,
+        "depth": 4,
         "height": 2
       },
       "placement": "ground",
@@ -944,7 +1016,7 @@
           "kind": "item",
           "io": "in",
           "x": 0,
-          "z": 2,
+          "z": 3,
           "side": "back"
         },
         {
@@ -963,8 +1035,8 @@
       "category": "storage",
       "model": "storage_filter",
       "size": {
-        "width": 1,
-        "depth": 2,
+        "width": 2,
+        "depth": 3,
         "height": 2
       },
       "placement": "ground",
@@ -986,7 +1058,7 @@
           "kind": "item",
           "io": "in",
           "x": 0,
-          "z": 1,
+          "z": 2,
           "side": "back"
         },
         {
@@ -3019,14 +3091,39 @@
       }
     },
     {
+      "id": "craft_table",
+      "name": "クラフトテーブル",
+      "kind": "craft_table",
+      "category": "special",
+      "model": "craft_table",
+      "size": {
+        "width": 3,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "unlockedAtStart": true,
+      "cost": [
+        {
+          "item": "wood",
+          "amount": 10
+        },
+        {
+          "item": "iron_plate",
+          "amount": 6
+        }
+      ],
+      "description": "Hub の「クラフトテーブル」と同じ手作り（インゴット・板・部品など）ができる台。電気は要らない。画面を開いている間だけ作業が進む。"
+    },
+    {
       "id": "equipment_workshop",
-      "name": "装備作業場",
+      "name": "装備製作台",
       "kind": "workshop",
       "category": "special",
       "model": "equipment_workshop",
       "size": {
-        "width": 2,
-        "depth": 3,
+        "width": 3,
+        "depth": 2,
         "height": 2
       },
       "placement": "ground",
@@ -3040,12 +3137,7 @@
           "amount": 10
         }
       ],
-      "description": "装備（短剣・剣・オブジェクトスキャナー・ボルトアクションライフル・アサルトライフル・起爆装置・チェーンソー）を手で作る台。電気は要らない。画面を開いている間だけ作業が進む。",
-      "modelSize": {
-        "width": 2,
-        "depth": 2,
-        "height": 2
-      }
+      "description": "装備（短剣・剣・オブジェクトスキャナー・ボルトアクションライフル・アサルトライフル・起爆装置・チェーンソー）を手で作る台。電気は要らない。画面を開いている間だけ作業が進む。"
     },
     {
       "id": "space_elevator",
@@ -3680,6 +3772,30 @@
       "description": "幅1の壁。グリッドの縁に付く。"
     },
     {
+      "id": "wall_thick",
+      "name": "厚い壁",
+      "kind": "wall",
+      "category": "wall",
+      "model": "wall_thick",
+      "size": {
+        "width": 2,
+        "depth": 1,
+        "height": 2.5
+      },
+      "placement": "edge",
+      "span": 2,
+      "wallHeight": 2.5,
+      "thickness": 0.6,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 4
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "グリッドの縁に付く分厚い壁（幅2・高さ2.5）。射撃演習所の仕切りなどに。"
+    },
+    {
       "id": "door",
       "name": "扉",
       "kind": "wall",
@@ -4143,13 +4259,13 @@
       "id": "foundry"
     },
     {
-      "name": "銃作業台",
+      "name": "ガンスミス台",
       "kind": "gunsmith",
       "category": "special",
       "model": "gun_workbench",
       "size": {
-        "width": 2,
-        "depth": 3,
+        "width": 3,
+        "depth": 2,
         "height": 2
       },
       "placement": "ground",
@@ -4168,12 +4284,32 @@
         }
       ],
       "description": "銃とアタッチメント（サイト・マズル・アンダーバレル）を作り、銃に付け替える台。銃とアタッチメントはここでしか作れない。アタッチメントは部位ごとに付けられる個数だけ付けられる。電気は要らない。",
-      "modelSize": {
-        "width": 2,
-        "depth": 2,
-        "height": 2
-      },
       "id": "gun_workbench"
+    },
+    {
+      "id": "bed",
+      "name": "ベッド",
+      "kind": "bed",
+      "category": "special",
+      "model": "bed",
+      "size": {
+        "width": 1,
+        "depth": 2,
+        "height": 0.8
+      },
+      "placement": "ground",
+      "unlockedAtStart": true,
+      "cost": [
+        {
+          "item": "wood",
+          "amount": 10
+        },
+        {
+          "item": "iron_plate",
+          "amount": 4
+        }
+      ],
+      "description": "使うとここが倒れたときに戻る場所（復活地点）になる。夜（18:00〜6:00）に使うと朝6時まで眠る。最後に使ったベッドが復活地点。"
     },
     {
       "name": "スマート分配器",
