@@ -55,6 +55,36 @@ const loadContainer = (url, scene) => (BABYLON.LoadAssetContainerAsync
   ? BABYLON.LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' })
   : BABYLON.SceneLoader.LoadAssetContainerAsync('', url, scene, null, '.glb'));
 
+/**
+ * まとめたファイル（*.bin、tools/build-arsenal.mjs）から1つを取り出して blob: の URL にする。
+ * まとめは必要になったときに1回だけ読む（銃は種類ごとの4つ、512px テクスチャ、部品、音）。
+ * @param {string} rel 元のパス（例 'guns/gun_rifle_ak47_akm.glb'、'sounds/foley_ak_dry_fire.mp3'）
+ * @returns {Promise<string|null>}
+ */
+const binPromises = new Map();
+const fileUrls = new Map();
+export function arsenalUrl(rel) {
+  if (fileUrls.has(rel)) return fileUrls.get(rel);
+  const job = arsenalManifest().then((manifest) => {
+    const entry = manifest.files?.[rel];
+    if (!entry) return null;
+    const [bin, offset, length] = entry;
+    if (!binPromises.has(bin)) {
+      binPromises.set(bin, fetch(`${ARSENAL_BASE}${bin}`).then((r) => {
+        if (!r.ok) throw new Error(`${bin} ${r.status}`);
+        return r.arrayBuffer();
+      }));
+    }
+    return binPromises.get(bin).then((buffer) => {
+      const type = rel.endsWith('.glb') ? 'model/gltf-binary' : rel.endsWith('.jpg') ? 'image/jpeg' : rel.endsWith('.mp3') ? 'audio/mpeg' : 'application/octet-stream';
+      return URL.createObjectURL(new Blob([new Uint8Array(buffer, offset, length)], { type }));
+    });
+  });
+  fileUrls.set(rel, job);
+  job.catch(() => fileUrls.delete(rel));
+  return job;
+}
+
 /** パックの表（ソケット・部品・音など）。1回だけ読む */
 let manifestPromise = null;
 export function arsenalManifest() {
@@ -154,6 +184,7 @@ export class GunGlbLibrary {
     this.textures = new Map();
     this.version = 0; // 銃を1丁読み終わるたびに増える（持っている銃を作り直す合図）
     this.textureSize = 256;
+    this.texUrls = new Map(); // `${model}_${size}` → blob: の URL
     this.manifest = null;
     this.ready = false; // 互換: 表を読み終えたか
     this.failed = false;
@@ -191,7 +222,12 @@ export class GunGlbLibrary {
         this.ready = true;
         const info = manifest.guns?.[model];
         if (!info) throw new Error(`表に無い銃 ${model}`);
-        return loadContainer(`${ARSENAL_BASE}guns/${model}.glb`, this.scene).then((container) => {
+        // 色テクスチャの URL も先に用意しておく（material() で使う）
+        return Promise.all([arsenalUrl(`guns/${model}.glb`), arsenalUrl(`tex${size}/${model}.jpg`)]).then(([url, texUrl]) => {
+          if (!url) throw new Error(`まとめに無い銃 ${model}`);
+          this.texUrls.set(`${model}_${size}`, texUrl);
+          return loadContainer(url, this.scene);
+        }).then((container) => {
           if (size !== this.textureSize) { container.dispose(); return; } // 読み込み中に画質が変わった
           this.prepare(model, container, info);
           this.version += 1;
@@ -214,7 +250,9 @@ export class GunGlbLibrary {
   texture(model) {
     const key = `${model}_${this.textureSize}`;
     if (!this.textures.has(key)) {
-      const tex = new BABYLON.Texture(`${ARSENAL_BASE}tex${this.textureSize}/${model}.jpg`, this.scene, false, false);
+      const url = this.texUrls.get(key);
+      if (!url) return null;
+      const tex = new BABYLON.Texture(url, this.scene, false, false);
       tex.gammaSpace = true;
       this.textures.set(key, tex);
     }
@@ -438,7 +476,11 @@ export class ArsenalPartLibrary {
   request(kind, id) {
     const key = this.key(kind, id);
     if (!id || this.entries.has(key) || this.loading.has(key) || this.failed.has(key)) return this.loading.get(key) ?? Promise.resolve();
-    const job = loadContainer(`${ARSENAL_BASE}${kind}/${id}.glb`, this.scene)
+    const job = arsenalUrl(`${kind}/${id}.glb`)
+      .then((url) => {
+        if (!url) throw new Error(`まとめに無い部品 ${kind}/${id}`);
+        return loadContainer(url, this.scene);
+      })
       .then((container) => {
         for (const g of container.animationGroups) g.stop();
         for (const mesh of container.meshes) {

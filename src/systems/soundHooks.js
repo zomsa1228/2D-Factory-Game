@@ -84,13 +84,7 @@ export class SoundHooks {
         // 銃ごとの発砲音（2026-12-16 銃の全面入替）。ポンプ式は撃ったあとにポンプの音
         if (equip.pumpAction) setTimeout(() => game.gunAudio.cue(equip, 'pump'), (equip.pumpDelaySeconds ?? 0.2) * 1000);
       }
-      else if (equip.type === 'single') audio.play('pistol');
-      else if (equip.type === 'shotgun') {
-        audio.play('shotgun');
-        // ポンプを引く音はポンプ式だけ（セミオート・中折れは鳴らさない）
-        if (equip.pumpAction) setTimeout(() => audio.play('shotgunPump'), (equip.pumpDelaySeconds ?? 0.2) * 1000);
-      }
-      // 連射（ライフル）は撃っている間ループを鳴らす（main.updateActions の rifleLoop）
+      // 2026-12-16: 銃はすべて銃ごとの音（gunAudio）。持ってすぐの1発目は読み込み中で鳴らないことがある
       if (equip.type !== 'melee' && equip.type !== 'thrust' && equip.type !== 'bow' && !hit && Math.random() < 0.2) audio.play('ricochet');
       if (equip.type === 'bow' && hit) setTimeout(() => audio.play('arrowHit'), 120);
     });

@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # 初回にキャッシュするもの（ゲームが実際に読むファイルだけ）
 INCLUDE_DIRS = ['src', 'data', 'styles', 'sounds', 'icons', 'images', 'vendor']
-INCLUDE_FILES = ['index.html', 'manifest.webmanifest', 'assets/heroGlbData.js', 'assets/animals/animalGlbData.js', 'assets/site/natureModelData.js', 'assets/site/itemModelData.js', 'assets/site/vehicleModelData.js']
+INCLUDE_FILES = ['index.html', 'manifest.webmanifest', 'assets/heroGlbData.js', 'assets/animals/animalGlbData.js', 'assets/site/natureModelData.js', 'assets/site/itemModelData.js', 'assets/site/vehicleModelData.js', 'assets/guns/gunIcons.js', 'assets/guns/arsenal/manifest.json', 'assets/guns/arsenal/common.bin']
 SKIP_EXT = {'.md', '.txt', '.map'}
 
 

@@ -18,8 +18,10 @@
  *   att/<id>.glb         アタッチメント（LOD1＋256px の色テクスチャを中に入れる）
  *   flash/<id>.glb       マズルフラッシュ（4×4 コマの炎、テクスチャは 256px）
  *   ammo/<id>.glb        弾と空薬莢（LOD1＋256px）
- *   ../../sounds/arsenal/<clip>.mp3   実銃音（CC0、OGG → MP3。iPhone の Safari でも鳴るように）
+ *   sounds/<clip>.mp3    実銃音（CC0、OGG → MP3。iPhone の Safari でも鳴るように）
  *   manifest.json        ソケット・動く部品・寸法・マズルフラッシュ・音の割り当て（パックの表から必要な分だけ）
+ * 上の1つずつのファイルは最後に数個の .bin（guns-hand / guns-smg / guns-rifle / guns-long / tex512 / common（部品と音））にまとめ、
+ * manifest.files に場所を書く（遊べる版のファイル数の上限のため）。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,7 +34,7 @@ import sharp from 'sharp';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const PACKS = path.resolve(process.argv[2] ?? '.');
 const OUT = path.join(ROOT, 'assets', 'guns', 'arsenal');
-const SOUND_OUT = path.join(ROOT, 'sounds', 'arsenal');
+const SOUND_OUT = path.join(OUT, '_sounds'); // 作業用（最後に sounds.bin にまとめて消す）
 const P256 = path.join(PACKS, 'RetroFleshed_Arsenal128_v2_GameReady_256_Lossless');
 const P512 = path.join(PACKS, 'RetroFleshed_Arsenal128_v2_GameReady_512_Lossless');
 const EXTRA = path.join(PACKS, 'RetroFleshed_Arsenal128_v2_Ammo_Attachments_MuzzleVFX');
@@ -179,6 +181,39 @@ for (const clip of sounds) {
 }
 fs.rmSync(path.join(SOUND_OUT, 'tmp'), { recursive: true, force: true });
 out.sounds.sort((a, b) => a.id.localeCompare(b.id));
+
+// ---- まとめる（.bin） ----
+// 遊べる版は置けるファイルの数に上限があるので、1つずつのファイルを数個の .bin にまとめる。
+// 銃は種類ごとの4つ（銃のモデル＋256px の色テクスチャ）、512px のテクスチャ、部品（アタッチメント・炎・弾）、音。
+// manifest.files に「元のパス → [まとめたファイル, 始まり, 長さ]」を入れ、ゲームは必要なまとまりを1回だけ読んで切り出す。
+const GROUP = { pistol: 'hand', revolver: 'hand', mp: 'hand', smg: 'smg', carbine: 'smg', shotgun: 'smg', ar: 'rifle', bullpup: 'rifle', heavy_ar: 'rifle' };
+const classOf = new Map(items.filter((i) => i.equip?.model).map((i) => [i.equip.model, i.equip.gunClass]));
+const bins = new Map();
+const put = (bin, rel, file) => {
+  if (!fs.existsSync(file)) return;
+  if (!bins.has(bin)) bins.set(bin, []);
+  bins.get(bin).push([rel, fs.readFileSync(file)]);
+};
+for (const id of Object.keys(out.guns)) {
+  const bin = `guns-${GROUP[classOf.get(id)] ?? 'long'}.bin`;
+  put(bin, `guns/${id}.glb`, path.join(OUT, 'guns', `${id}.glb`));
+  put(bin, `tex256/${id}.jpg`, path.join(OUT, 'tex256', `${id}.jpg`));
+  put('tex512.bin', `tex512/${id}.jpg`, path.join(OUT, 'tex512', `${id}.jpg`));
+}
+for (const kind of ['att', 'flash', 'ammo']) for (const f of fs.readdirSync(path.join(OUT, kind)).sort()) put('common.bin', `${kind}/${f}`, path.join(OUT, kind, f));
+for (const f of fs.readdirSync(SOUND_OUT).filter((n) => n.endsWith('.mp3')).sort()) put('common.bin', `sounds/${f}`, path.join(SOUND_OUT, f));
+out.files = {};
+for (const f of fs.readdirSync(OUT).filter((n) => n.endsWith('.bin'))) fs.rmSync(path.join(OUT, f));
+for (const [bin, list] of bins) {
+  let offset = 0;
+  for (const [rel, buf] of list) {
+    out.files[rel] = [bin, offset, buf.length];
+    offset += buf.length;
+  }
+  fs.writeFileSync(path.join(OUT, bin), Buffer.concat(list.map(([, buf]) => buf)));
+}
+for (const dir of ['guns', 'tex256', 'tex512', 'att', 'flash', 'ammo']) fs.rmSync(path.join(OUT, dir), { recursive: true, force: true });
+fs.rmSync(SOUND_OUT, { recursive: true, force: true });
 
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(out, null, 1) + '\n');
 console.log(`guns ${Object.keys(out.guns).length} attachments ${Object.keys(out.attachments).length} flashes ${Object.keys(out.flashes).length} ammo ${Object.keys(out.ammo).length} sounds ${out.sounds.length}`);

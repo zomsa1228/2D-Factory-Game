@@ -2504,11 +2504,7 @@ class Game {
     if (!this.action && !this.useHeld && !this.burst) this.dryFired = false;
     this.resolvePendingAttacks();
     this.updateBurst();
-    // ライフルの連射音: 撃っている間だけループで鳴らす
-    const firingAuto = weapon?.type === 'auto' && (this.action || this.useHeld === weapon) && !this.reloadState
-      && this.ammoLeft(entry?.item, weapon) > 0 && (this.playerModel.aimWeight ?? 1) >= 0.8;
-    // パックの銃（equip.model）は1発ずつの発砲音（soundHooks → gunAudio）なのでループは使わない
-    this.audio?.setLoop('rifleLoop', firingAuto && !weapon?.model ? 1 : 0);
+    // 連射の音は1発ずつ（soundHooks → gunAudio。2026-12-16 以前のループ音は廃止）
     // 銃は押している間・撃つ直前に構える
     const gun = weapon && (weapon.type === 'single' || weapon.type === 'auto' || weapon.type === 'shotgun' || weapon.type === 'bow');
     if (this.aimHold && this.aimHold.equip !== weapon) this.aimHold = null;

@@ -2,11 +2,12 @@
  * gunAudio.js — 銃ごとの発砲音・操作音（2026-12-16 銃の全面入替）。
  *
  * 素材は assets/guns/arsenal/manifest.json の銃ごとの audio（fire / suppressed / foley[]）。
- * ファイルは sounds/arsenal/ に tools/build-arsenal.mjs が切り出したもの（発砲音は <clip>_1.mp3 …）。
+ * ファイルは tools/build-arsenal.mjs が切り出して assets/guns/arsenal/common.bin にまとめたもの（発砲音は sounds/<clip>_1.mp3 …）。
+ * 持った銃の音だけ blob: の URL にして audio.define で登録する。
  * 装填の動き（fpGunAnim）が返す合図（magOut・magIn・boltAction など）を、その銃の操作音のうち名前の合うものへ割り当てる。
  * 合う操作音が無い合図は、前からある共通の音（audio.js の magOut など）を鳴らす。
  */
-import { arsenalManifest } from '../render/gunGlb.js';
+import { arsenalManifest, arsenalUrl } from '../render/gunGlb.js';
 
 /** 合図 → 操作音の名前に含まれる語（前ほど優先） */
 const CUE_KEYS = {
@@ -50,17 +51,23 @@ export class GunAudio {
 
   /** 銃を持ったとき: その銃の音を登録して読み込んでおく（初めの1発から鳴るように） */
   prepare(equip) {
+    if (!this.manifest && equip?.model) {
+      // 表をまだ読んでいない: 読み終えてから（コンストラクターの then が先に走るので this.manifest は入っている）
+      arsenalManifest().then(() => this.manifest && this.prepare(equip)).catch(() => {});
+      return;
+    }
     const info = this.infoOf(equip);
     if (!info || this.prepared.has(equip.model) || !this.audio) return;
     this.prepared.add(equip.model);
     const files = (clip) => {
       const n = this.sounds.get(clip);
-      if (n == null) return [`arsenal/${clip}`];
-      return Array.from({ length: Math.max(1, n) }, (_, i) => `arsenal/${clip}_${i + 1}`);
+      const names = n == null ? [clip] : Array.from({ length: Math.max(1, n) }, (_, i) => `${clip}_${i + 1}`);
+      return Promise.all(names.map((name) => arsenalUrl(`sounds/${name}.mp3`))).then((urls) => urls.filter(Boolean));
     };
-    if (info.audio?.fire) this.audio.define(`gunFire:${equip.model}`, { files: files(info.audio.fire), volume: 0.55, pitch: 0.04, minGap: 0.025 });
-    if (info.audio?.suppressed) this.audio.define(`gunSupp:${equip.model}`, { files: files(info.audio.suppressed), volume: 0.5, pitch: 0.05, minGap: 0.025 });
-    for (const clip of info.audio?.foley ?? []) this.audio.define(`gunFoley:${clip}`, { files: [`arsenal/${clip}`], volume: 0.55, pitch: 0.03, minGap: 0.08 });
+    const define = (name, clip, spec) => files(clip).then((list) => { if (list.length) this.audio.define(name, { files: list, ...spec }); });
+    if (info.audio?.fire) define(`gunFire:${equip.model}`, info.audio.fire, { volume: 0.55, pitch: 0.04, minGap: 0.025 });
+    if (info.audio?.suppressed) define(`gunSupp:${equip.model}`, info.audio.suppressed, { volume: 0.5, pitch: 0.05, minGap: 0.025 });
+    for (const clip of info.audio?.foley ?? []) if (!this.audio.has(`gunFoley:${clip}`)) define(`gunFoley:${clip}`, clip, { volume: 0.55, pitch: 0.03, minGap: 0.08 });
   }
 
   /** 撃った音。消音器付き・元から静かな銃は消音の音 */
@@ -85,6 +92,7 @@ export class GunAudio {
       const clip = foley.find((c) => c.includes(key));
       if (clip) {
         this.prepare(equip);
+        if (!this.audio.has(`gunFoley:${clip}`)) break; // まだ読み込み中
         this.audio.play(`gunFoley:${clip}`);
         return;
       }

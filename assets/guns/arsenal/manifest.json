@@ -2641,5 +2641,1672 @@
    "id": "suppressed_9x19_ppq_muzzle",
    "variants": 1
   }
- ]
+ ],
+ "files": {
+  "guns/gun_west_volcanic_pistol.glb": [
+   "guns-hand.bin",
+   0,
+   139404
+  ],
+  "tex256/gun_west_volcanic_pistol.jpg": [
+   "guns-hand.bin",
+   139404,
+   20002
+  ],
+  "guns/gun_hist_mauser_c96.glb": [
+   "guns-hand.bin",
+   159406,
+   143220
+  ],
+  "tex256/gun_hist_mauser_c96.jpg": [
+   "guns-hand.bin",
+   302626,
+   16917
+  ],
+  "guns/gun_hist_luger_p08.glb": [
+   "guns-hand.bin",
+   319543,
+   178936
+  ],
+  "tex256/gun_hist_luger_p08.jpg": [
+   "guns-hand.bin",
+   498479,
+   14198
+  ],
+  "guns/gun_pistol_m1911a1.glb": [
+   "guns-hand.bin",
+   512677,
+   207700
+  ],
+  "tex256/gun_pistol_m1911a1.jpg": [
+   "guns-hand.bin",
+   720377,
+   11647
+  ],
+  "guns/gun_hist_nambu_type14.glb": [
+   "guns-hand.bin",
+   732024,
+   156808
+  ],
+  "tex256/gun_hist_nambu_type14.jpg": [
+   "guns-hand.bin",
+   888832,
+   12006
+  ],
+  "guns/gun_pistol_glock_17.glb": [
+   "guns-hand.bin",
+   900838,
+   137156
+  ],
+  "tex256/gun_pistol_glock_17.jpg": [
+   "guns-hand.bin",
+   1037994,
+   11124
+  ],
+  "guns/gun_pistol_desert_eagle_50.glb": [
+   "guns-hand.bin",
+   1049118,
+   115544
+  ],
+  "tex256/gun_pistol_desert_eagle_50.jpg": [
+   "guns-hand.bin",
+   1164662,
+   15019
+  ],
+  "guns/gun_pistol_sig_p226.glb": [
+   "guns-hand.bin",
+   1179681,
+   156764
+  ],
+  "tex256/gun_pistol_sig_p226.jpg": [
+   "guns-hand.bin",
+   1336445,
+   13834
+  ],
+  "guns/gun_pistol_beretta_m92fs.glb": [
+   "guns-hand.bin",
+   1350279,
+   123252
+  ],
+  "tex256/gun_pistol_beretta_m92fs.jpg": [
+   "guns-hand.bin",
+   1473531,
+   13534
+  ],
+  "guns/gun_pistol_hk_usp_tactical.glb": [
+   "guns-hand.bin",
+   1487065,
+   167812
+  ],
+  "tex256/gun_pistol_hk_usp_tactical.jpg": [
+   "guns-hand.bin",
+   1654877,
+   13648
+  ],
+  "guns/gun_pistol_fn_fiveseven.glb": [
+   "guns-hand.bin",
+   1668525,
+   224036
+  ],
+  "tex256/gun_pistol_fn_fiveseven.jpg": [
+   "guns-hand.bin",
+   1892561,
+   14532
+  ],
+  "guns/gun_west_colt_walker_1847.glb": [
+   "guns-hand.bin",
+   1907093,
+   152620
+  ],
+  "tex256/gun_west_colt_walker_1847.jpg": [
+   "guns-hand.bin",
+   2059713,
+   15989
+  ],
+  "guns/gun_west_remington_1858.glb": [
+   "guns-hand.bin",
+   2075702,
+   159580
+  ],
+  "tex256/gun_west_remington_1858.jpg": [
+   "guns-hand.bin",
+   2235282,
+   16361
+  ],
+  "guns/gun_west_buntline_special.glb": [
+   "guns-hand.bin",
+   2251643,
+   170452
+  ],
+  "tex256/gun_west_buntline_special.jpg": [
+   "guns-hand.bin",
+   2422095,
+   13542
+  ],
+  "guns/gun_rev_sw_model29_44.glb": [
+   "guns-hand.bin",
+   2435637,
+   188916
+  ],
+  "tex256/gun_rev_sw_model29_44.jpg": [
+   "guns-hand.bin",
+   2624553,
+   15951
+  ],
+  "guns/gun_rev_colt_python_357.glb": [
+   "guns-hand.bin",
+   2640504,
+   160568
+  ],
+  "tex256/gun_rev_colt_python_357.jpg": [
+   "guns-hand.bin",
+   2801072,
+   18324
+  ],
+  "guns/gun_rev_manurhin_mr73.glb": [
+   "guns-hand.bin",
+   2819396,
+   190364
+  ],
+  "tex256/gun_rev_manurhin_mr73.jpg": [
+   "guns-hand.bin",
+   3009760,
+   14980
+  ],
+  "guns/gun_rev_sw_model500.glb": [
+   "guns-hand.bin",
+   3024740,
+   135712
+  ],
+  "tex256/gun_rev_sw_model500.jpg": [
+   "guns-hand.bin",
+   3160452,
+   15195
+  ],
+  "guns/gun_mp_skorpion_vz61.glb": [
+   "guns-hand.bin",
+   3175647,
+   235460
+  ],
+  "tex256/gun_mp_skorpion_vz61.jpg": [
+   "guns-hand.bin",
+   3411107,
+   16365
+  ],
+  "guns/gun_mp_micro_uzi.glb": [
+   "guns-hand.bin",
+   3427472,
+   187304
+  ],
+  "tex256/gun_mp_micro_uzi.jpg": [
+   "guns-hand.bin",
+   3614776,
+   16811
+  ],
+  "guns/gun_mp_glock_18c.glb": [
+   "guns-hand.bin",
+   3631587,
+   169724
+  ],
+  "tex256/gun_mp_glock_18c.jpg": [
+   "guns-hand.bin",
+   3801311,
+   12925
+  ],
+  "tex512/gun_west_volcanic_pistol.jpg": [
+   "tex512.bin",
+   0,
+   53363
+  ],
+  "tex512/gun_hist_mauser_c96.jpg": [
+   "tex512.bin",
+   53363,
+   46068
+  ],
+  "tex512/gun_hist_luger_p08.jpg": [
+   "tex512.bin",
+   99431,
+   39803
+  ],
+  "tex512/gun_pistol_m1911a1.jpg": [
+   "tex512.bin",
+   139234,
+   31281
+  ],
+  "tex512/gun_hist_nambu_type14.jpg": [
+   "tex512.bin",
+   170515,
+   32028
+  ],
+  "tex512/gun_pistol_glock_17.jpg": [
+   "tex512.bin",
+   202543,
+   29545
+  ],
+  "tex512/gun_pistol_desert_eagle_50.jpg": [
+   "tex512.bin",
+   232088,
+   40398
+  ],
+  "tex512/gun_pistol_sig_p226.jpg": [
+   "tex512.bin",
+   272486,
+   38956
+  ],
+  "tex512/gun_pistol_beretta_m92fs.jpg": [
+   "tex512.bin",
+   311442,
+   37589
+  ],
+  "tex512/gun_pistol_hk_usp_tactical.jpg": [
+   "tex512.bin",
+   349031,
+   38878
+  ],
+  "tex512/gun_pistol_fn_fiveseven.jpg": [
+   "tex512.bin",
+   387909,
+   41484
+  ],
+  "tex512/gun_west_colt_walker_1847.jpg": [
+   "tex512.bin",
+   429393,
+   42918
+  ],
+  "tex512/gun_west_remington_1858.jpg": [
+   "tex512.bin",
+   472311,
+   43534
+  ],
+  "tex512/gun_west_buntline_special.jpg": [
+   "tex512.bin",
+   515845,
+   37164
+  ],
+  "tex512/gun_rev_sw_model29_44.jpg": [
+   "tex512.bin",
+   553009,
+   44101
+  ],
+  "tex512/gun_rev_colt_python_357.jpg": [
+   "tex512.bin",
+   597110,
+   50220
+  ],
+  "tex512/gun_rev_manurhin_mr73.jpg": [
+   "tex512.bin",
+   647330,
+   40236
+  ],
+  "tex512/gun_rev_sw_model500.jpg": [
+   "tex512.bin",
+   687566,
+   39932
+  ],
+  "tex512/gun_mp_skorpion_vz61.jpg": [
+   "tex512.bin",
+   727498,
+   47693
+  ],
+  "tex512/gun_mp_micro_uzi.jpg": [
+   "tex512.bin",
+   775191,
+   49104
+  ],
+  "tex512/gun_mp_glock_18c.jpg": [
+   "tex512.bin",
+   824295,
+   35541
+  ],
+  "tex512/gun_ww2_thompson_m1928.jpg": [
+   "tex512.bin",
+   859836,
+   52222
+  ],
+  "tex512/gun_ww2_mp40.jpg": [
+   "tex512.bin",
+   912058,
+   49899
+  ],
+  "tex512/gun_ww2_ppsh41.jpg": [
+   "tex512.bin",
+   961957,
+   41041
+  ],
+  "tex512/gun_smg_imi_uzi.jpg": [
+   "tex512.bin",
+   1002998,
+   57204
+  ],
+  "tex512/gun_smg_hk_mp5a3.jpg": [
+   "tex512.bin",
+   1060202,
+   39756
+  ],
+  "tex512/gun_bullpup_fn_p90.jpg": [
+   "tex512.bin",
+   1099958,
+   44644
+  ],
+  "tex512/gun_smg_hk_mp7a1.jpg": [
+   "tex512.bin",
+   1144602,
+   43769
+  ],
+  "tex512/gun_smg_kriss_vector.jpg": [
+   "tex512.bin",
+   1188371,
+   40086
+  ],
+  "tex512/gun_smg_cz_scorpion_evo3.jpg": [
+   "tex512.bin",
+   1228457,
+   37981
+  ],
+  "tex512/gun_smg_sig_mpx.jpg": [
+   "tex512.bin",
+   1266438,
+   47240
+  ],
+  "tex512/gun_ww2_m1_carbine.jpg": [
+   "tex512.bin",
+   1313678,
+   42858
+  ],
+  "tex512/gun_rifle_m4a1_sopmod.jpg": [
+   "tex512.bin",
+   1356536,
+   52408
+  ],
+  "tex512/gun_rifle_ak47_akm.jpg": [
+   "tex512.bin",
+   1408944,
+   49624
+  ],
+  "tex512/gun_dmr_vss_vintorez.jpg": [
+   "tex512.bin",
+   1458568,
+   43126
+  ],
+  "tex512/gun_rifle_sig_sg550.jpg": [
+   "tex512.bin",
+   1501694,
+   50743
+  ],
+  "tex512/gun_rifle_ak74m.jpg": [
+   "tex512.bin",
+   1552437,
+   47086
+  ],
+  "tex512/gun_dmr_mk14_ebr.jpg": [
+   "tex512.bin",
+   1599523,
+   59351
+  ],
+  "tex512/gun_rifle_hk416d.jpg": [
+   "tex512.bin",
+   1658874,
+   51203
+  ],
+  "tex512/gun_rifle_scar_l_mk16.jpg": [
+   "tex512.bin",
+   1710077,
+   52517
+  ],
+  "tex512/gun_bullpup_steyr_aug.jpg": [
+   "tex512.bin",
+   1762594,
+   51433
+  ],
+  "tex512/gun_bullpup_famas_f1.jpg": [
+   "tex512.bin",
+   1814027,
+   43139
+  ],
+  "tex512/gun_bullpup_sa80_l85a2.jpg": [
+   "tex512.bin",
+   1857166,
+   50814
+  ],
+  "tex512/gun_bullpup_qbz95.jpg": [
+   "tex512.bin",
+   1907980,
+   46201
+  ],
+  "tex512/gun_bullpup_iwi_tavor_x95.jpg": [
+   "tex512.bin",
+   1954181,
+   52724
+  ],
+  "tex512/gun_dmr_fn_fal.jpg": [
+   "tex512.bin",
+   2006905,
+   39976
+  ],
+  "tex512/gun_dmr_hk_g3a3.jpg": [
+   "tex512.bin",
+   2046881,
+   39757
+  ],
+  "tex512/gun_dmr_scar_h_mk17.jpg": [
+   "tex512.bin",
+   2086638,
+   60342
+  ],
+  "tex512/gun_ww2_m1_garand.jpg": [
+   "tex512.bin",
+   2146980,
+   49827
+  ],
+  "tex512/gun_dmr_dragunov_svd.jpg": [
+   "tex512.bin",
+   2196807,
+   48930
+  ],
+  "tex512/gun_sniper_remington_m24.jpg": [
+   "tex512.bin",
+   2245737,
+   52571
+  ],
+  "tex512/gun_sniper_barrett_m82a1.jpg": [
+   "tex512.bin",
+   2298308,
+   44696
+  ],
+  "tex512/gun_sniper_ai_awm.jpg": [
+   "tex512.bin",
+   2343004,
+   50398
+  ],
+  "tex512/gun_sniper_remington_msr.jpg": [
+   "tex512.bin",
+   2393402,
+   51541
+  ],
+  "tex512/gun_ww2_mosin_nagant_pu.jpg": [
+   "tex512.bin",
+   2444943,
+   51963
+  ],
+  "tex512/gun_ww2_kar98k.jpg": [
+   "tex512.bin",
+   2496906,
+   44241
+  ],
+  "tex512/gun_ww2_arisaka_type99.jpg": [
+   "tex512.bin",
+   2541147,
+   44157
+  ],
+  "tex512/gun_sg_coach_sawed_off.jpg": [
+   "tex512.bin",
+   2585304,
+   42788
+  ],
+  "tex512/gun_sg_aa12_auto.jpg": [
+   "tex512.bin",
+   2628092,
+   32575
+  ],
+  "tex512/gun_sg_franchi_spas12.jpg": [
+   "tex512.bin",
+   2660667,
+   42376
+  ],
+  "tex512/gun_sg_mossberg_590a1.jpg": [
+   "tex512.bin",
+   2703043,
+   32413
+  ],
+  "tex512/gun_sg_saiga_12k.jpg": [
+   "tex512.bin",
+   2735456,
+   45298
+  ],
+  "tex512/gun_sg_benelli_m4.jpg": [
+   "tex512.bin",
+   2780754,
+   38279
+  ],
+  "tex512/gun_lmg_mg42.jpg": [
+   "tex512.bin",
+   2819033,
+   53695
+  ],
+  "tex512/gun_lmg_pkm.jpg": [
+   "tex512.bin",
+   2872728,
+   53104
+  ],
+  "tex512/gun_lmg_rpk74_drum.jpg": [
+   "tex512.bin",
+   2925832,
+   46803
+  ],
+  "tex512/gun_lmg_m249_saw.jpg": [
+   "tex512.bin",
+   2972635,
+   45521
+  ],
+  "tex512/gun_lmg_m60e4.jpg": [
+   "tex512.bin",
+   3018156,
+   52788
+  ],
+  "tex512/gun_west_henry_1860.jpg": [
+   "tex512.bin",
+   3070944,
+   52510
+  ],
+  "tex512/gun_west_spencer_1860.jpg": [
+   "tex512.bin",
+   3123454,
+   40793
+  ],
+  "tex512/gun_west_winchester_1873.jpg": [
+   "tex512.bin",
+   3164247,
+   44691
+  ],
+  "tex512/gun_west_sharps_1874.jpg": [
+   "tex512.bin",
+   3208938,
+   42976
+  ],
+  "guns/gun_ww2_thompson_m1928.glb": [
+   "guns-smg.bin",
+   0,
+   240384
+  ],
+  "tex256/gun_ww2_thompson_m1928.jpg": [
+   "guns-smg.bin",
+   240384,
+   18035
+  ],
+  "guns/gun_ww2_mp40.glb": [
+   "guns-smg.bin",
+   258419,
+   224780
+  ],
+  "tex256/gun_ww2_mp40.jpg": [
+   "guns-smg.bin",
+   483199,
+   17540
+  ],
+  "guns/gun_ww2_ppsh41.glb": [
+   "guns-smg.bin",
+   500739,
+   223372
+  ],
+  "tex256/gun_ww2_ppsh41.jpg": [
+   "guns-smg.bin",
+   724111,
+   14810
+  ],
+  "guns/gun_smg_imi_uzi.glb": [
+   "guns-smg.bin",
+   738921,
+   245880
+  ],
+  "tex256/gun_smg_imi_uzi.jpg": [
+   "guns-smg.bin",
+   984801,
+   18979
+  ],
+  "guns/gun_smg_hk_mp5a3.glb": [
+   "guns-smg.bin",
+   1003780,
+   246908
+  ],
+  "tex256/gun_smg_hk_mp5a3.jpg": [
+   "guns-smg.bin",
+   1250688,
+   13817
+  ],
+  "guns/gun_bullpup_fn_p90.glb": [
+   "guns-smg.bin",
+   1264505,
+   215040
+  ],
+  "tex256/gun_bullpup_fn_p90.jpg": [
+   "guns-smg.bin",
+   1479545,
+   15992
+  ],
+  "guns/gun_smg_hk_mp7a1.glb": [
+   "guns-smg.bin",
+   1495537,
+   224084
+  ],
+  "tex256/gun_smg_hk_mp7a1.jpg": [
+   "guns-smg.bin",
+   1719621,
+   14677
+  ],
+  "guns/gun_smg_kriss_vector.glb": [
+   "guns-smg.bin",
+   1734298,
+   221104
+  ],
+  "tex256/gun_smg_kriss_vector.jpg": [
+   "guns-smg.bin",
+   1955402,
+   14028
+  ],
+  "guns/gun_smg_cz_scorpion_evo3.glb": [
+   "guns-smg.bin",
+   1969430,
+   255712
+  ],
+  "tex256/gun_smg_cz_scorpion_evo3.jpg": [
+   "guns-smg.bin",
+   2225142,
+   12894
+  ],
+  "guns/gun_smg_sig_mpx.glb": [
+   "guns-smg.bin",
+   2238036,
+   269164
+  ],
+  "tex256/gun_smg_sig_mpx.jpg": [
+   "guns-smg.bin",
+   2507200,
+   15812
+  ],
+  "guns/gun_ww2_m1_carbine.glb": [
+   "guns-smg.bin",
+   2523012,
+   210756
+  ],
+  "tex256/gun_ww2_m1_carbine.jpg": [
+   "guns-smg.bin",
+   2733768,
+   15052
+  ],
+  "guns/gun_rifle_m4a1_sopmod.glb": [
+   "guns-smg.bin",
+   2748820,
+   225212
+  ],
+  "tex256/gun_rifle_m4a1_sopmod.jpg": [
+   "guns-smg.bin",
+   2974032,
+   17275
+  ],
+  "guns/gun_sg_coach_sawed_off.glb": [
+   "guns-smg.bin",
+   2991307,
+   196956
+  ],
+  "tex256/gun_sg_coach_sawed_off.jpg": [
+   "guns-smg.bin",
+   3188263,
+   15316
+  ],
+  "guns/gun_sg_aa12_auto.glb": [
+   "guns-smg.bin",
+   3203579,
+   182736
+  ],
+  "tex256/gun_sg_aa12_auto.jpg": [
+   "guns-smg.bin",
+   3386315,
+   11863
+  ],
+  "guns/gun_sg_franchi_spas12.glb": [
+   "guns-smg.bin",
+   3398178,
+   145340
+  ],
+  "tex256/gun_sg_franchi_spas12.jpg": [
+   "guns-smg.bin",
+   3543518,
+   14772
+  ],
+  "guns/gun_sg_mossberg_590a1.glb": [
+   "guns-smg.bin",
+   3558290,
+   141156
+  ],
+  "tex256/gun_sg_mossberg_590a1.jpg": [
+   "guns-smg.bin",
+   3699446,
+   12131
+  ],
+  "guns/gun_sg_saiga_12k.glb": [
+   "guns-smg.bin",
+   3711577,
+   217088
+  ],
+  "tex256/gun_sg_saiga_12k.jpg": [
+   "guns-smg.bin",
+   3928665,
+   15466
+  ],
+  "guns/gun_sg_benelli_m4.glb": [
+   "guns-smg.bin",
+   3944131,
+   178832
+  ],
+  "tex256/gun_sg_benelli_m4.jpg": [
+   "guns-smg.bin",
+   4122963,
+   13440
+  ],
+  "guns/gun_rifle_ak47_akm.glb": [
+   "guns-rifle.bin",
+   0,
+   172088
+  ],
+  "tex256/gun_rifle_ak47_akm.jpg": [
+   "guns-rifle.bin",
+   172088,
+   17832
+  ],
+  "guns/gun_dmr_vss_vintorez.glb": [
+   "guns-rifle.bin",
+   189920,
+   206200
+  ],
+  "tex256/gun_dmr_vss_vintorez.jpg": [
+   "guns-rifle.bin",
+   396120,
+   15686
+  ],
+  "guns/gun_rifle_sig_sg550.glb": [
+   "guns-rifle.bin",
+   411806,
+   215128
+  ],
+  "tex256/gun_rifle_sig_sg550.jpg": [
+   "guns-rifle.bin",
+   626934,
+   17409
+  ],
+  "guns/gun_rifle_ak74m.glb": [
+   "guns-rifle.bin",
+   644343,
+   190120
+  ],
+  "tex256/gun_rifle_ak74m.jpg": [
+   "guns-rifle.bin",
+   834463,
+   15769
+  ],
+  "guns/gun_dmr_mk14_ebr.glb": [
+   "guns-rifle.bin",
+   850232,
+   295096
+  ],
+  "tex256/gun_dmr_mk14_ebr.jpg": [
+   "guns-rifle.bin",
+   1145328,
+   19399
+  ],
+  "guns/gun_rifle_hk416d.glb": [
+   "guns-rifle.bin",
+   1164727,
+   197928
+  ],
+  "tex256/gun_rifle_hk416d.jpg": [
+   "guns-rifle.bin",
+   1362655,
+   16843
+  ],
+  "guns/gun_rifle_scar_l_mk16.glb": [
+   "guns-rifle.bin",
+   1379498,
+   170488
+  ],
+  "tex256/gun_rifle_scar_l_mk16.jpg": [
+   "guns-rifle.bin",
+   1549986,
+   18164
+  ],
+  "guns/gun_bullpup_steyr_aug.glb": [
+   "guns-rifle.bin",
+   1568150,
+   234740
+  ],
+  "tex256/gun_bullpup_steyr_aug.jpg": [
+   "guns-rifle.bin",
+   1802890,
+   17717
+  ],
+  "guns/gun_bullpup_famas_f1.glb": [
+   "guns-rifle.bin",
+   1820607,
+   229168
+  ],
+  "tex256/gun_bullpup_famas_f1.jpg": [
+   "guns-rifle.bin",
+   2049775,
+   14990
+  ],
+  "guns/gun_bullpup_sa80_l85a2.glb": [
+   "guns-rifle.bin",
+   2064765,
+   277108
+  ],
+  "tex256/gun_bullpup_sa80_l85a2.jpg": [
+   "guns-rifle.bin",
+   2341873,
+   16648
+  ],
+  "guns/gun_bullpup_qbz95.glb": [
+   "guns-rifle.bin",
+   2358521,
+   239476
+  ],
+  "tex256/gun_bullpup_qbz95.jpg": [
+   "guns-rifle.bin",
+   2597997,
+   15529
+  ],
+  "guns/gun_bullpup_iwi_tavor_x95.glb": [
+   "guns-rifle.bin",
+   2613526,
+   225872
+  ],
+  "tex256/gun_bullpup_iwi_tavor_x95.jpg": [
+   "guns-rifle.bin",
+   2839398,
+   18386
+  ],
+  "guns/gun_dmr_fn_fal.glb": [
+   "guns-rifle.bin",
+   2857784,
+   239560
+  ],
+  "tex256/gun_dmr_fn_fal.jpg": [
+   "guns-rifle.bin",
+   3097344,
+   13759
+  ],
+  "guns/gun_dmr_hk_g3a3.glb": [
+   "guns-rifle.bin",
+   3111103,
+   235420
+  ],
+  "tex256/gun_dmr_hk_g3a3.jpg": [
+   "guns-rifle.bin",
+   3346523,
+   13536
+  ],
+  "guns/gun_dmr_scar_h_mk17.glb": [
+   "guns-rifle.bin",
+   3360059,
+   246028
+  ],
+  "tex256/gun_dmr_scar_h_mk17.jpg": [
+   "guns-rifle.bin",
+   3606087,
+   20512
+  ],
+  "guns/gun_ww2_m1_garand.glb": [
+   "guns-long.bin",
+   0,
+   216504
+  ],
+  "tex256/gun_ww2_m1_garand.jpg": [
+   "guns-long.bin",
+   216504,
+   17943
+  ],
+  "guns/gun_dmr_dragunov_svd.glb": [
+   "guns-long.bin",
+   234447,
+   230404
+  ],
+  "tex256/gun_dmr_dragunov_svd.jpg": [
+   "guns-long.bin",
+   464851,
+   16912
+  ],
+  "guns/gun_sniper_remington_m24.glb": [
+   "guns-long.bin",
+   481763,
+   256200
+  ],
+  "tex256/gun_sniper_remington_m24.jpg": [
+   "guns-long.bin",
+   737963,
+   17821
+  ],
+  "guns/gun_sniper_barrett_m82a1.glb": [
+   "guns-long.bin",
+   755784,
+   277436
+  ],
+  "tex256/gun_sniper_barrett_m82a1.jpg": [
+   "guns-long.bin",
+   1033220,
+   14974
+  ],
+  "guns/gun_sniper_ai_awm.glb": [
+   "guns-long.bin",
+   1048194,
+   261156
+  ],
+  "tex256/gun_sniper_ai_awm.jpg": [
+   "guns-long.bin",
+   1309350,
+   17408
+  ],
+  "guns/gun_sniper_remington_msr.glb": [
+   "guns-long.bin",
+   1326758,
+   350916
+  ],
+  "tex256/gun_sniper_remington_msr.jpg": [
+   "guns-long.bin",
+   1677674,
+   17827
+  ],
+  "guns/gun_ww2_mosin_nagant_pu.glb": [
+   "guns-long.bin",
+   1695501,
+   218964
+  ],
+  "tex256/gun_ww2_mosin_nagant_pu.jpg": [
+   "guns-long.bin",
+   1914465,
+   18669
+  ],
+  "guns/gun_ww2_kar98k.glb": [
+   "guns-long.bin",
+   1933134,
+   211520
+  ],
+  "tex256/gun_ww2_kar98k.jpg": [
+   "guns-long.bin",
+   2144654,
+   16228
+  ],
+  "guns/gun_ww2_arisaka_type99.glb": [
+   "guns-long.bin",
+   2160882,
+   222792
+  ],
+  "tex256/gun_ww2_arisaka_type99.jpg": [
+   "guns-long.bin",
+   2383674,
+   15472
+  ],
+  "guns/gun_lmg_mg42.glb": [
+   "guns-long.bin",
+   2399146,
+   308408
+  ],
+  "tex256/gun_lmg_mg42.jpg": [
+   "guns-long.bin",
+   2707554,
+   18153
+  ],
+  "guns/gun_lmg_pkm.glb": [
+   "guns-long.bin",
+   2725707,
+   289648
+  ],
+  "tex256/gun_lmg_pkm.jpg": [
+   "guns-long.bin",
+   3015355,
+   18480
+  ],
+  "guns/gun_lmg_rpk74_drum.glb": [
+   "guns-long.bin",
+   3033835,
+   258492
+  ],
+  "tex256/gun_lmg_rpk74_drum.jpg": [
+   "guns-long.bin",
+   3292327,
+   16270
+  ],
+  "guns/gun_lmg_m249_saw.glb": [
+   "guns-long.bin",
+   3308597,
+   320688
+  ],
+  "tex256/gun_lmg_m249_saw.jpg": [
+   "guns-long.bin",
+   3629285,
+   15361
+  ],
+  "guns/gun_lmg_m60e4.glb": [
+   "guns-long.bin",
+   3644646,
+   324200
+  ],
+  "tex256/gun_lmg_m60e4.jpg": [
+   "guns-long.bin",
+   3968846,
+   17745
+  ],
+  "guns/gun_west_henry_1860.glb": [
+   "guns-long.bin",
+   3986591,
+   189184
+  ],
+  "tex256/gun_west_henry_1860.jpg": [
+   "guns-long.bin",
+   4175775,
+   19252
+  ],
+  "guns/gun_west_spencer_1860.glb": [
+   "guns-long.bin",
+   4195027,
+   175104
+  ],
+  "tex256/gun_west_spencer_1860.jpg": [
+   "guns-long.bin",
+   4370131,
+   14857
+  ],
+  "guns/gun_west_winchester_1873.glb": [
+   "guns-long.bin",
+   4384988,
+   196568
+  ],
+  "tex256/gun_west_winchester_1873.jpg": [
+   "guns-long.bin",
+   4581556,
+   15775
+  ],
+  "guns/gun_west_sharps_1874.glb": [
+   "guns-long.bin",
+   4597331,
+   203424
+  ],
+  "tex256/gun_west_sharps_1874.jpg": [
+   "guns-long.bin",
+   4800755,
+   15237
+  ],
+  "att/ext_bayonet_m9.glb": [
+   "common.bin",
+   0,
+   11832
+  ],
+  "att/ext_mag_ak_75_drum.glb": [
+   "common.bin",
+   11832,
+   8772
+  ],
+  "att/ext_mag_ar_30_window.glb": [
+   "common.bin",
+   20604,
+   4680
+  ],
+  "att/ext_mag_ar_60_drum.glb": [
+   "common.bin",
+   25284,
+   10268
+  ],
+  "att/muz_brake_2port.glb": [
+   "common.bin",
+   35552,
+   5452
+  ],
+  "att/muz_brake_tank_50cal.glb": [
+   "common.bin",
+   41004,
+   12348
+  ],
+  "att/muz_choke_breacher.glb": [
+   "common.bin",
+   53352,
+   7384
+  ],
+  "att/muz_comp_pistol.glb": [
+   "common.bin",
+   60736,
+   6716
+  ],
+  "att/muz_flash_3prong.glb": [
+   "common.bin",
+   67452,
+   14860
+  ],
+  "att/muz_flash_birdcage.glb": [
+   "common.bin",
+   82312,
+   6832
+  ],
+  "att/muz_suppressor_pistol_osprey.glb": [
+   "common.bin",
+   89144,
+   5432
+  ],
+  "att/muz_suppressor_rifle_qd.glb": [
+   "common.bin",
+   94576,
+   10968
+  ],
+  "att/opt_backup_iron_flip.glb": [
+   "common.bin",
+   105544,
+   11088
+  ],
+  "att/opt_holo_tactical.glb": [
+   "common.bin",
+   116632,
+   15148
+  ],
+  "att/opt_lpvo_1_6x.glb": [
+   "common.bin",
+   131780,
+   17152
+  ],
+  "att/opt_pistol_micro_rds.glb": [
+   "common.bin",
+   148932,
+   10296
+  ],
+  "att/opt_prism_4x_combat.glb": [
+   "common.bin",
+   159228,
+   14476
+  ],
+  "att/opt_reflex_open_rds.glb": [
+   "common.bin",
+   173704,
+   10540
+  ],
+  "att/opt_sniper_6_24x.glb": [
+   "common.bin",
+   184244,
+   16252
+  ],
+  "att/opt_tube_red_dot.glb": [
+   "common.bin",
+   200496,
+   16632
+  ],
+  "att/opt_vintage_25x.glb": [
+   "common.bin",
+   217128,
+   11136
+  ],
+  "att/rail_afg_angled.glb": [
+   "common.bin",
+   228264,
+   5676
+  ],
+  "att/rail_cheek_riser.glb": [
+   "common.bin",
+   233940,
+   5076
+  ],
+  "att/rail_flashlight_wml.glb": [
+   "common.bin",
+   239016,
+   9988
+  ],
+  "att/rail_peq15_laser.glb": [
+   "common.bin",
+   249004,
+   8480
+  ],
+  "att/rail_vfg_tactical.glb": [
+   "common.bin",
+   257484,
+   6600
+  ],
+  "flash/mf_blackpowder_western.glb": [
+   "common.bin",
+   264084,
+   82396
+  ],
+  "flash/mf_pistol_compact.glb": [
+   "common.bin",
+   346480,
+   17684
+  ],
+  "flash/mf_revolver_cyl_gap.glb": [
+   "common.bin",
+   364164,
+   31340
+  ],
+  "flash/mf_rifle_bare_fireball.glb": [
+   "common.bin",
+   395504,
+   69628
+  ],
+  "flash/mf_rifle_brake_twin.glb": [
+   "common.bin",
+   465132,
+   31220
+  ],
+  "flash/mf_rifle_flash_hider_a2.glb": [
+   "common.bin",
+   496352,
+   47112
+  ],
+  "flash/mf_shotgun_12ga.glb": [
+   "common.bin",
+   543464,
+   86560
+  ],
+  "flash/mf_smg_staccato.glb": [
+   "common.bin",
+   630024,
+   19764
+  ],
+  "flash/mf_sniper_heavy_50bmg.glb": [
+   "common.bin",
+   649788,
+   41424
+  ],
+  "flash/mf_suppressed_subsonic.glb": [
+   "common.bin",
+   691212,
+   9836
+  ],
+  "ammo/ammo_12_gauge_00_buckshot.glb": [
+   "common.bin",
+   701048,
+   10948
+  ],
+  "ammo/ammo_30_06_springfield.glb": [
+   "common.bin",
+   711996,
+   13808
+  ],
+  "ammo/ammo_30_carbine.glb": [
+   "common.bin",
+   725804,
+   11840
+  ],
+  "ammo/ammo_32_acp.glb": [
+   "common.bin",
+   737644,
+   10440
+  ],
+  "ammo/ammo_338_lapua_magnum.glb": [
+   "common.bin",
+   748084,
+   13608
+  ],
+  "ammo/ammo_357_magnum.glb": [
+   "common.bin",
+   761692,
+   9620
+  ],
+  "ammo/ammo_41_volcanic_rocketball.glb": [
+   "common.bin",
+   771312,
+   11744
+  ],
+  "ammo/ammo_44_40_winchester.glb": [
+   "common.bin",
+   783056,
+   11368
+  ],
+  "ammo/ammo_44_henry_rimfire.glb": [
+   "common.bin",
+   794424,
+   10052
+  ],
+  "ammo/ammo_44_magnum.glb": [
+   "common.bin",
+   804476,
+   10192
+  ],
+  "ammo/ammo_44_percussion_ball.glb": [
+   "common.bin",
+   814668,
+   12396
+  ],
+  "ammo/ammo_45_70_government.glb": [
+   "common.bin",
+   827064,
+   10044
+  ],
+  "ammo/ammo_45_acp.glb": [
+   "common.bin",
+   837108,
+   12800
+  ],
+  "ammo/ammo_45_colt.glb": [
+   "common.bin",
+   849908,
+   10472
+  ],
+  "ammo/ammo_46x30mm_hk.glb": [
+   "common.bin",
+   860380,
+   13580
+  ],
+  "ammo/ammo_500_sw_magnum.glb": [
+   "common.bin",
+   873960,
+   9728
+  ],
+  "ammo/ammo_50_ae.glb": [
+   "common.bin",
+   883688,
+   11548
+  ],
+  "ammo/ammo_50_bmg.glb": [
+   "common.bin",
+   895236,
+   13348
+  ],
+  "ammo/ammo_545x39mm_soviet.glb": [
+   "common.bin",
+   908584,
+   13004
+  ],
+  "ammo/ammo_556x45mm_nato.glb": [
+   "common.bin",
+   921588,
+   12852
+  ],
+  "ammo/ammo_56_56_spencer.glb": [
+   "common.bin",
+   934440,
+   10812
+  ],
+  "ammo/ammo_57x28mm_fn.glb": [
+   "common.bin",
+   945252,
+   13248
+  ],
+  "ammo/ammo_58x42mm_chinese.glb": [
+   "common.bin",
+   958500,
+   13408
+  ],
+  "ammo/ammo_762x25mm_tokarev.glb": [
+   "common.bin",
+   971908,
+   13296
+  ],
+  "ammo/ammo_762x39mm_soviet.glb": [
+   "common.bin",
+   985204,
+   13452
+  ],
+  "ammo/ammo_762x51mm_nato.glb": [
+   "common.bin",
+   998656,
+   13504
+  ],
+  "ammo/ammo_762x54mmr_soviet.glb": [
+   "common.bin",
+   1012160,
+   11028
+  ],
+  "ammo/ammo_763x25mm_mauser.glb": [
+   "common.bin",
+   1023188,
+   13120
+  ],
+  "ammo/ammo_77x58mm_arisaka.glb": [
+   "common.bin",
+   1036308,
+   12356
+  ],
+  "ammo/ammo_792x57mm_mauser.glb": [
+   "common.bin",
+   1048664,
+   13928
+  ],
+  "ammo/ammo_8x22mm_nambu.glb": [
+   "common.bin",
+   1062592,
+   10604
+  ],
+  "ammo/ammo_9x19mm_parabellum.glb": [
+   "common.bin",
+   1073196,
+   12492
+  ],
+  "ammo/ammo_9x39mm_subsonic.glb": [
+   "common.bin",
+   1085688,
+   12872
+  ],
+  "sounds/foley_ak_dry_fire.mp3": [
+   "common.bin",
+   1098560,
+   1197
+  ],
+  "sounds/foley_ak_mag_or_bolt_release.mp3": [
+   "common.bin",
+   1099757,
+   9261
+  ],
+  "sounds/foley_ak_safety_or_release.mp3": [
+   "common.bin",
+   1109018,
+   2061
+  ],
+  "sounds/foley_ar_bolt_release.mp3": [
+   "common.bin",
+   1111079,
+   11853
+  ],
+  "sounds/foley_ar_charging_handle_pull.mp3": [
+   "common.bin",
+   1122932,
+   19629
+  ],
+  "sounds/foley_ar_charging_handle_return.mp3": [
+   "common.bin",
+   1142561,
+   7821
+  ],
+  "sounds/foley_bolt_insert_round.mp3": [
+   "common.bin",
+   1150382,
+   2637
+  ],
+  "sounds/foley_bolt_lock_down.mp3": [
+   "common.bin",
+   1153019,
+   10989
+  ],
+  "sounds/foley_bolt_pull_back.mp3": [
+   "common.bin",
+   1164008,
+   9261
+  ],
+  "sounds/foley_bolt_push_forward.mp3": [
+   "common.bin",
+   1173269,
+   18765
+  ],
+  "sounds/foley_bolt_unlock_up.mp3": [
+   "common.bin",
+   1192034,
+   14157
+  ],
+  "sounds/foley_lever_down.mp3": [
+   "common.bin",
+   1206191,
+   10989
+  ],
+  "sounds/foley_lever_full_cycle.mp3": [
+   "common.bin",
+   1217180,
+   18765
+  ],
+  "sounds/foley_lever_load_gate.mp3": [
+   "common.bin",
+   1235945,
+   4365
+  ],
+  "sounds/foley_lever_up.mp3": [
+   "common.bin",
+   1240310,
+   8397
+  ],
+  "sounds/foley_pistol_dry_fire.mp3": [
+   "common.bin",
+   1248707,
+   1485
+  ],
+  "sounds/foley_pistol_hammer_cock.mp3": [
+   "common.bin",
+   1250192,
+   1485
+  ],
+  "sounds/foley_pistol_mag_detach.mp3": [
+   "common.bin",
+   1251677,
+   2349
+  ],
+  "sounds/foley_pistol_mag_insert.mp3": [
+   "common.bin",
+   1254026,
+   6957
+  ],
+  "sounds/foley_pistol_slide_rack.mp3": [
+   "common.bin",
+   1260983,
+   2637
+  ],
+  "sounds/foley_pistol_slide_release.mp3": [
+   "common.bin",
+   1263620,
+   1197
+  ],
+  "sounds/foley_revolver_dry_fire.mp3": [
+   "common.bin",
+   1264817,
+   909
+  ],
+  "sounds/foley_revolver_insert_shells.mp3": [
+   "common.bin",
+   1265726,
+   909
+  ],
+  "sounds/foley_rifle_dry_fire.mp3": [
+   "common.bin",
+   1266635,
+   1197
+  ],
+  "sounds/foley_shotgun_dry_fire.mp3": [
+   "common.bin",
+   1267832,
+   1197
+  ],
+  "sounds/foley_shotgun_load_shell.mp3": [
+   "common.bin",
+   1269029,
+   9261
+  ],
+  "sounds/foley_shotgun_pump_back.mp3": [
+   "common.bin",
+   1278290,
+   15021
+  ],
+  "sounds/foley_shotgun_pump_cycle.mp3": [
+   "common.bin",
+   1293311,
+   5805
+  ],
+  "sounds/foley_shotgun_pump_forward.mp3": [
+   "common.bin",
+   1299116,
+   2925
+  ],
+  "sounds/foley_smg_m45_load.mp3": [
+   "common.bin",
+   1302041,
+   6381
+  ],
+  "sounds/foley_smg_ppsh_bolt_lock.mp3": [
+   "common.bin",
+   1308422,
+   3501
+  ],
+  "sounds/lever_3030_marlin_close_1.mp3": [
+   "common.bin",
+   1311923,
+   15021
+  ],
+  "sounds/lever_32ws_win1894_close_1.mp3": [
+   "common.bin",
+   1326944,
+   15021
+  ],
+  "sounds/pistol_45acp_1911_close_1.mp3": [
+   "common.bin",
+   1341965,
+   15021
+  ],
+  "sounds/pistol_9x19_ppq_close_1.mp3": [
+   "common.bin",
+   1356986,
+   15021
+  ],
+  "sounds/revolver_38spl_sw642_close_1.mp3": [
+   "common.bin",
+   1372007,
+   15021
+  ],
+  "sounds/rifle_30_06_1917_close_1.mp3": [
+   "common.bin",
+   1387028,
+   15021
+  ],
+  "sounds/rifle_30_06_tikka_close_1.mp3": [
+   "common.bin",
+   1402049,
+   15021
+  ],
+  "sounds/rifle_556x45_ar15_close_1.mp3": [
+   "common.bin",
+   1417070,
+   15021
+  ],
+  "sounds/rifle_762x39_ak47_close_1.mp3": [
+   "common.bin",
+   1432091,
+   15021
+  ],
+  "sounds/rifle_762x54r_mosin_close_1.mp3": [
+   "common.bin",
+   1447112,
+   15021
+  ],
+  "sounds/rifle_arisaka_close_1.mp3": [
+   "common.bin",
+   1462133,
+   15021
+  ],
+  "sounds/shotgun_12ga_mossberg190_close_1.mp3": [
+   "common.bin",
+   1477154,
+   15021
+  ],
+  "sounds/shotgun_12ga_nova_close_1.mp3": [
+   "common.bin",
+   1492175,
+   15021
+  ],
+  "sounds/smg_762x25_ppsh_close_1.mp3": [
+   "common.bin",
+   1507196,
+   15021
+  ],
+  "sounds/smg_9x19_m45_close_1.mp3": [
+   "common.bin",
+   1522217,
+   15021
+  ],
+  "sounds/suppressed_300blk_savage10_1.mp3": [
+   "common.bin",
+   1537238,
+   4653
+  ],
+  "sounds/suppressed_9x19_ppq_muzzle_1.mp3": [
+   "common.bin",
+   1541891,
+   4653
+  ]
+ }
 }

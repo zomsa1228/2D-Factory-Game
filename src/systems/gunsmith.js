@@ -219,7 +219,9 @@ export class Gunsmith {
       const clean = {};
       for (const [slot, ids] of Object.entries(slots)) {
         if (!SLOT_IDS.has(slot)) continue;
-        const list = (Array.isArray(ids) ? ids : [ids]).filter((id) => this.data.items.get(id)?.attachment?.slot === slot).slice(0, this.slotCount(gun, slot));
+        const all = (Array.isArray(ids) ? ids : [ids]).filter((id) => this.data.items.get(id)?.attachment?.slot === slot);
+        const list = all.slice(0, this.slotCount(gun, slot));
+        if (!this.creative) for (const id of all.slice(list.length)) this.inventory.add(id, 1); // 枠が減った分（元からスコープの銃のサイトなど）は持ち物へ
         // 付かない物・上限を超えた物は持ち物へ戻す（全面入替で付けられる銃・数が変わったため）
         const keep = [];
         for (const id of list) {
