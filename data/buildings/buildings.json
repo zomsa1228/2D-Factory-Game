@@ -805,6 +805,35 @@
       "generatorSameAs": "biomass_burner"
     },
     {
+      "id": "base_terminal",
+      "name": "拠点端末",
+      "kind": "base_terminal",
+      "category": "special",
+      "model": "base_terminal",
+      "size": {
+        "width": 5,
+        "depth": 5,
+        "height": 3
+      },
+      "placement": "ground",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 40
+        },
+        {
+          "item": "iron_rod",
+          "amount": 30
+        },
+        {
+          "item": "wire",
+          "amount": 20
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "置いた所が町になる（2026-12-16）。端末の周り（半径40マス、仮値）が町の範囲で、町の曲が流れ、旅客駅があれば「駅のある町」になる。拠点のAIは周りの施設の種類で性格が自動で決まる（生産型・物流型・電力型・農業型・住まい型）。いくつでも置ける。Hubの建物からロケットを外した形。"
+    },
+    {
       "id": "death_crate",
       "name": "落とし物ボックス",
       "kind": "storage",
@@ -1573,6 +1602,35 @@
         }
       ],
       "description": "幅2の線路が一体になった旅客駅（4×8。2026-12-05）。西側の2列が線路で、両端に線路をつなげる。電気が要る（電線で電力網へ）。止まった列車に燃料を入れる（黄色い燃料口: ベルトで石炭＝石炭機関車、パイプで液体燃料＝ディーゼル機関車）。電力網につなぐと、駅の線路とつながる電化線路に電気が届く。停車中の旅客列車に E で乗り降りできる。"
+    },
+    {
+      "id": "rail_signal",
+      "name": "鉄道信号",
+      "kind": "rail_signal",
+      "category": "transport",
+      "model": "rail_signal",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 3
+      },
+      "placement": "ground",
+      "cost": [
+        {
+          "item": "iron_rod",
+          "amount": 4
+        },
+        {
+          "item": "iron_plate",
+          "amount": 2
+        },
+        {
+          "item": "wire",
+          "amount": 2
+        }
+      ],
+      "description": "線路の横に置くと、隣の線路のマスが区間（閉塞）の境目になる（2026-12-16）。自動運転の列車は、ほかの列車がいる区間には入らず手前で止まり、別の道で行けるなら迂回する。先の区間に列車がいると赤、空いていると緑に光る。信号の無い線路は今までどおり列車どうしがすり抜ける。",
+      "unlockedWith": "wide_rail"
     },
     {
       "kind": "station",
@@ -3054,7 +3112,9 @@
           "amount": 1
         }
       ],
-      "description": "ベルトで受け取ったアイテムをクラウドストレージ（Hubの保管）へ送る。"
+      "description": "ベルトで受け取ったアイテムをクラウドストレージ（Hubの保管）へ送る。",
+      "legacy": true,
+      "_legacyNote": "2026-12-16 ユーザー決定でクラウド投入口（2×3）に置き換えた。古いセーブの搬入機はそのまま動く"
     },
     {
       "id": "cloud_downloader",
@@ -3092,7 +3152,80 @@
           "amount": 1
         }
       ],
-      "description": "クラウドストレージから選んだアイテムを取り出してベルトへ送る。"
+      "description": "クラウドストレージから選んだアイテムを取り出してベルトへ送る。",
+      "legacy": true,
+      "_legacyNote": "2026-12-16 ユーザー決定でクラウドは建築用の倉庫になり、搬出機は建築メニューから外した。古いセーブの搬出機はそのまま動く"
+    },
+    {
+      "id": "cloud_inlet",
+      "name": "クラウド投入口",
+      "kind": "cloud_io",
+      "cloudIo": "in",
+      "category": "special",
+      "model": "cloud_inlet",
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 2
+      },
+      "placement": "ground",
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 1,
+          "z": 2,
+          "side": "back"
+        }
+      ],
+      "cost": [
+        {
+          "item": "cable",
+          "amount": 20
+        },
+        {
+          "item": "plastic",
+          "amount": 10
+        },
+        {
+          "item": "gpu",
+          "amount": 1
+        }
+      ],
+      "description": "ベルトで届いたアイテムをクラウド（クラウド倉庫）へ送る（2026-12-16）。後ろに入口が2つ。クラウドの中身は建築の素材として、持ち物で足りない分が自動で使われる。中身はクラウド管理端末で見られる（手で取り出す所はない）。",
+      "unlockedWith": "cloud_uploader"
+    },
+    {
+      "id": "cloud_terminal",
+      "name": "クラウド管理端末",
+      "kind": "cloud_terminal",
+      "category": "special",
+      "model": "cloud_terminal",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.6
+      },
+      "placement": "ground",
+      "cost": [
+        {
+          "item": "cable",
+          "amount": 10
+        },
+        {
+          "item": "plastic",
+          "amount": 5
+        }
+      ],
+      "description": "クラウド（クラウド倉庫）の中身と空きを見る端末（2026-12-16）。見るだけで、ここから取り出すことはできない。クラウドの中身は建築の素材として使われる。",
+      "unlockedWith": "cloud_downloader"
     },
     {
       "id": "target_dummy",

@@ -58,7 +58,7 @@ export class Hud {
     // 今いる所のバイオームと、そこで多く採れる資源（2026-11-30 ユーザー指定「バイオーム単位で資源が変わる」）
     this.biomeLabel = el('div', { class: 'hud-biome' });
     // 時計（仕様 13.5）: ゲーム内の時刻と日数
-    this.clockLabel = el('div', { class: 'hud-clock', title: 'ゲーム内の時刻（現実の70分で1日）' });
+    this.clockLabel = el('div', { class: 'hud-clock', title: 'ゲーム内の時刻（現実の24分で1日・ゲーム内1時間＝現実60秒）' });
     this.biomeKey = null;
     const menuButtons = el('div', { class: 'hud-menu' }, [
       padHint('MENU', 'オプション', 'hud-menu__pad'),
@@ -567,7 +567,7 @@ export class Hud {
     });
     function makeItem(def, index) {
       const unlocked = game.factory.isUnlocked(def.id);
-      const affordable = game.creative || game.inventory.hasAll(def.cost ?? []);
+      const affordable = game.creative || game.factory.materials.hasAll(def.cost ?? []);
       const selected = !buildMode.removeMode && buildMode.selectedTypeId === def.id;
       const unit = def.placement === 'line' ? '/区間' : def.placement === 'lift' ? '/段' : def.placement === 'area' ? '/マス' : '';
       const cost = game.creative
@@ -658,7 +658,7 @@ export class Hud {
     if (buildMode.removeMode) hintText = '撤去する設備をクリック（タップ）。素材と中身は持ち物に戻ります。';
     else if (def?.placement === 'wire') {
       hintText = buildMode.lineStart
-        ? 'つなぐ先の電柱か設備の接続口（矢印）をクリック（タップ→決定）。1本つなぐと終わるので、次の電線はもう一度始点から選びます。設備どうしは直接つなげません。'
+        ? `つなぐ先の電柱か設備の接続口（矢印）をクリック（タップ→決定）。電線は最大${game.data.config.power?.wireMaxLength ?? 100}mで、届く範囲を緑の輪、届かない接続口を赤い矢印で示します。1本つなぐと終わるので、次の電線はもう一度始点から選びます。設備どうしは直接つなげません。`
         : '電柱か設備の接続口（黄色の矢印）をクリック（タップ→決定）。電線は電柱→電柱、電柱→設備だけで、地面には置けません。1本にワイヤー×1。';
     } else if (isArea) {
       hintText = def.placement === 'paint'
@@ -695,7 +695,7 @@ export class Hud {
     // スマホ縦画面のコンパクトUIでは一覧の説明を省くので、選んでいる設備の大きさ・費用だけを1行で出す（CSS で他の画面は隠す）
     const selectedItem = items.find((node) => node.classList?.contains('is-selected'));
     const info = el('p', { class: 'palette-info', text: buildMode.removeMode
-      ? '撤去: 設備をタップして「撤去する」'
+      ? '撤去: 設備をタップすると、すぐ撤去します'
       : selectedItem ? `${selectedItem.querySelector('.palette-item__name')?.textContent ?? ''}　${selectedItem.querySelector('.palette-item__meta')?.textContent ?? ''}` : '置く設備を選んでください' });
     this.buildPalette.replaceChildren(tabs, info, el('div', { class: 'palette-items' }, items), tools, hint, padHelp);
     this.syncPaletteGap();
@@ -715,7 +715,7 @@ export class Hud {
       label.textContent = text;
       label.classList.toggle('is-night', clock.isNight);
     }
-    this.clockLabel.title = `${clock.day + 1}日目 ${clock.label()}（現実の70分で1日）`;
+    this.clockLabel.title = `${clock.day + 1}日目 ${clock.label()}（現実の24分で1日・ゲーム内1時間＝現実60秒）`;
   }
 
   /** 今いるバイオームの名前と資源（多い順に3つ）。バイオームが変わったときだけ書き換える */

@@ -208,9 +208,11 @@ export class TitleScreen {
   async showNewGame() {
     await Promise.all([this.configReady, saveStore.init()]); // クラウドのセーブも確かめてから（2026-12-08）
     const world = this.config?.world ?? { sizes: {} };
-    const sizes = Object.entries(world.sizes ?? {});
+    // 選べるのは標準・広大・無限だけ（2026-12-16 ユーザー決定。legacy は古いセーブ用）
+    const sizes = Object.entries(world.sizes ?? {}).filter(([, entry]) => !entry.legacy);
     const hadSave = Boolean(this.browserSave());
-    let selected = sizes.some(([id]) => id === world.size) ? world.size : sizes[0]?.[0];
+    const preferred = world.newSize ?? world.size;
+    let selected = sizes.some(([id]) => id === preferred) ? preferred : sizes[0]?.[0];
     let armed = false;
     const warning = el('p', { class: 'title-newgame__note title-newgame__note--warn' });
     const startButton = el('button', { class: 'title-newgame__start', type: 'button' }, [el('span', { text: 'はじめる' })]);
