@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '6c295d341522';
+const VERSION = '6612f6239d9c';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -21,29 +21,18 @@ const PRECACHE = [
   "data/systems/config.json",
   "data/test-saves/belt-extend-test.json",
   "data/test-saves/benchmark-course-test.json",
-  "data/test-saves/car-drive-test.json",
+  "data/test-saves/building-v280-test.json",
   "data/test-saves/fp-view-test.json",
-  "data/test-saves/fps-aim-test.json",
   "data/test-saves/gas-phase-test.json",
   "data/test-saves/guns-sights-test.json",
-  "data/test-saves/hub-rocket-test.json",
   "data/test-saves/index.json",
-  "data/test-saves/mining-tap-test.json",
-  "data/test-saves/old-size-migration-test.json",
   "data/test-saves/pad-all-ui-test.json",
-  "data/test-saves/pasture-hub-test.json",
   "data/test-saves/phase-unlock-test.json",
   "data/test-saves/portrait-compact-test.json",
-  "data/test-saves/remove-highlight-test.json",
   "data/test-saves/save-button-test.json",
-  "data/test-saves/save-persist-test.json",
-  "data/test-saves/size-fit-test.json",
-  "data/test-saves/truck-container-logistics-test.json",
   "data/test-saves/tutorial-cooking-test.json",
   "data/test-saves/ui-layout-land-test.json",
   "data/test-saves/ui-layout-test.json",
-  "data/test-saves/v070-all-test.json",
-  "data/test-saves/v100-all-test.json",
   "data/test-saves/world-time-test.json",
   "data/test-saves/zfight-test.json",
   "data/world/biomes.json",

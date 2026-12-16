@@ -13,12 +13,12 @@
  */
 /** 装備を作る設備の種類。Hub の作業台ではこの設備のレシピを出さない */
 export const EQUIPMENT_STATION = 'equipment_workshop';
-/** 銃作業台（アタッチメントを作る。1.0.0） */
+/** ガンスミス台（アタッチメントを作る。1.0.0） */
 export const GUN_STATION = 'gun_workbench';
 
 export class Handcraft {
   /**
-   * @param {string|null} station null = Hub の作業台（装備以外）。'equipment_workshop' = 装備作業場（装備だけ）
+   * @param {string|null} station null = Hub の作業台（装備以外）。'equipment_workshop' = 装備製作台（装備だけ）
    */
   constructor(gameData, inventory, events, station = null) {
     this.station = station;
@@ -39,7 +39,7 @@ export class Handcraft {
     this.blockedReason = null;
     /** クリエイティブモード: 材料不要・即完成 */
     this.creative = false;
-    /** レシピの phase（解放フェーズ）を見て作れるか決める関数。null なら全部（銃作業台の銃・アタッチメント、2026-12-10） */
+    /** レシピの phase（解放フェーズ）を見て作れるか決める関数。null なら全部（ガンスミス台の銃・アタッチメント、2026-12-10） */
     this.recipeAllowed = null;
   }
 
@@ -49,7 +49,7 @@ export class Handcraft {
       && (!recipe.phase || !this.recipeAllowed || this.recipeAllowed(recipe)));
   }
 
-  /** フェーズでまだ解放されていないレシピ（銃作業台の「フェーズNで解放」の表示用） */
+  /** フェーズでまだ解放されていないレシピ（ガンスミス台の「フェーズNで解放」の表示用） */
   lockedRecipes() {
     if (!this.recipeAllowed || !this.station) return [];
     return [...this.data.recipes.values()].filter((recipe) => recipe.handcraftHammers > 0 && recipe.building === this.station

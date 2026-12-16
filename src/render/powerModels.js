@@ -102,7 +102,32 @@ export function buildPowerConnectorModel(scene) {
   kit.cylinder(PALETTE.panel, 0.1, 0.1, 0.07, 0, -0.06, -0.06, { tessellation: 6 });
   kit.box(PALETTE.yellow, 0.3, 0.04, 0.1, 0, -0.19, 0.06);
   kit.build(root);
+  // 2026-12-16 仕様「電源口を光らせる」: 差し込み口のまわりに光る枠（材質は1つを共有し、電線を張る間は明るくする）
+  const light = powerPortGlowMaterial(scene);
+  glowBox(scene, light, 0.34, 0.045, 0.03, 0, 0.0, 0.03, root);
+  glowBox(scene, light, 0.34, 0.045, 0.03, 0, -0.33, 0.03, root);
+  glowBox(scene, light, 0.045, 0.33, 0.03, -0.17, -0.33, 0.03, root);
+  glowBox(scene, light, 0.045, 0.33, 0.03, 0.17, -0.33, 0.03, root);
   return { root };
+}
+
+const POWER_PORT_DIM = Color3.FromHexString('#c9a43a');
+const POWER_PORT_BRIGHT = Color3.FromHexString('#fff06a');
+let powerPortMaterial = null;
+/** 電源口の光る枠の材質（いつもはうっすら、電線を張っている間は強く光る） */
+export function powerPortGlowMaterial(scene) {
+  if (!powerPortMaterial || powerPortMaterial.getScene() !== scene) {
+    powerPortMaterial = glow(scene, 'power_port_glow', '#c9a43a');
+    powerPortMaterial.emissiveColor = POWER_PORT_DIM.clone();
+  }
+  return powerPortMaterial;
+}
+
+/** 電線を張っている間（建築で電線・電柱を選んでいる間）は電源口を強く光らせる */
+export function setPowerPortHighlight(scene, on) {
+  const material = powerPortGlowMaterial(scene);
+  material.emissiveColor = (on ? POWER_PORT_BRIGHT : POWER_PORT_DIM).clone();
+  material.diffuseColor = material.emissiveColor.clone();
 }
 
 /** バイオマス発電機（2×2） */
