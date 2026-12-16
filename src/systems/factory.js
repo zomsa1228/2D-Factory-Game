@@ -1009,9 +1009,9 @@ export class Factory {
   }
 
   /** @param {{ replaced?: boolean }} [options] replaced = 上書き設置で置き換えた（演出・音を出さない） */
-  remove(buildingId, { replaced = false } = {}) {
+  remove(buildingId, { replaced = false, force = false } = {}) {
     const building = this.buildings.get(buildingId);
-    if (!building || !this.canRemove(building)) return false;
+    if (!building || (!force && !this.canRemove(building))) return false;
     const def = this.data.buildings.get(building.typeId);
 
     this.lastRemoveError = null;
@@ -1087,6 +1087,7 @@ export class Factory {
 
   removeAll() {
     this.carriedContainers = [];
+    this.challenge?.forget(); // 全部消すとき（読み込み・新しいワールド）はチャレンジも黙って終わらせる
     for (const building of [...this.buildings.values()]) {
       const def = this.data.buildings.get(building.typeId);
       this.releaseCells(def, building);
@@ -1175,6 +1176,7 @@ export class Factory {
           else this.tickProcessor(building, def, every);
         }
       } else if (def.kind === 'cloud_io' && def.cloudIo === 'out') this.tickCloudDownloader(building);
+      else if (def.kind === 'challenge_emitter') this.challenge?.tickEmitter(building);
       if (building.storage) {
         this.tickStorageOutput(building, def);
         continue;
@@ -1296,6 +1298,8 @@ export class Factory {
     }
     // トラックターミナルの「積む」設定: 荷物置き場に貯めて、止まったトラックへ積む
     if (building.cargoStore) return building.platformMode === 'load' && this.cargoBoxOf(building).spaceFor(item) > 0;
+    // 三次元チャレンジの投入口（2026-12-16）: チャレンジ中に出ている品物だけ受け取る
+    if (def.kind === 'challenge_intake') return this.challenge?.canAccept(building, item) ?? false;
     // 「積む」設定の置き場: 置き場のコンテナに詰める
     if (hasSlots(def)) return building.platformMode === 'load' && Boolean(this.slotTargetFor(building, item));
     if (isStorageDef(def)) return storageCanAccept(this, building, def, item);
@@ -1322,6 +1326,10 @@ export class Factory {
 
   insertItem(building, item, slot = null) {
     const def = this.data.buildings.get(building.typeId);
+    if (def.kind === 'challenge_intake') {
+      this.challenge?.insert(building, item);
+      return;
+    }
     if (slot !== null && def.ports?.[slot]?.role === 'fuel') {
       building.fuel = { item, amount: (building.fuel?.amount ?? 0) + 1 };
       return;

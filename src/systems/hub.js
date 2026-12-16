@@ -10,10 +10,10 @@
  * - 納品先はロケットの横の倉庫（this.delivered）。持ち物から手で入れる（Hub へのベルトの自動納品はしない。2026-12-09 ユーザー）。
  *   揃うと「打ち上げ」ボタンが出て、プレイヤーが押すと打ち上げの演出（launchSeconds）→シャトル往復（shuttleRoundTipSeconds）。
  * - シャトルが飛んでいる間に次のステップを選んで倉庫へ入れておける（打ち上げはシャトルが戻ってから）。
- * - チケット: 軌道エレベーターの便とランダムタスク（randomTask.js）で手に入り、ショップ（data/hub/shop.json）で使う。シンクは廃止（2026-12-16）。
+ * - チケット: 軌道エレベーターの便とランダムタスク・三次元チャレンジ（ticketSources.js）で手に入り、ショップ（data/hub/shop.json）で使う。シンクは廃止（2026-12-16）。
  */
 import { SpaceElevatorSystem } from './spaceElevator.js';
-import { RandomTaskSystem } from './randomTask.js';
+import { RandomTaskSystem, ChallengeSystem } from './ticketSources.js';
 
 export const HubState = {
   ACTIVE: 'active', // 課題を選んで納品受付中
@@ -53,6 +53,8 @@ export class HubSystem {
     this.launchTicks = Math.round(LAUNCH_SECONDS * this.tps);
     this.elevator = new SpaceElevatorSystem(gameData, inventory, factory, events, seed, this.roundTripTicks, this);
     this.randomTask = new RandomTaskSystem(gameData, inventory, factory, events, seed, this);
+    this.challenge = new ChallengeSystem(gameData, factory, events, seed, this);
+    factory.challenge = this.challenge;
     this.shop = gameData.shop?.items ?? [];
     this.reset();
   }
@@ -84,6 +86,7 @@ export class HubSystem {
   reset() {
     this.elevator.reset();
     this.randomTask.reset();
+    this.challenge.reset();
     this.selectedId = this.tutorial[0]?.id ?? null; // 今選んでいる課題（倉庫へ入れる先）
     this.delivered = {}; // 選んでいる課題の倉庫の中身 itemId -> 個数
     this.launch = null; // { taskId, ticks } 打ち上げの演出中
@@ -285,6 +288,7 @@ export class HubSystem {
     this.tickCount += 1;
     this.elevator.tick();
     this.randomTask.tick();
+    this.challenge.tick();
     if (this.launch) {
       const before = this.launchStage?.id;
       this.launch.ticks += 1;
@@ -446,6 +450,7 @@ export class HubSystem {
       features: [...this.factory.features],
       elevator: this.elevator.toJSON(),
       randomTask: this.randomTask.toJSON(),
+      challenge: this.challenge.toJSON(),
     };
   }
 
@@ -454,6 +459,7 @@ export class HubSystem {
     this.factory.features = new Set(saved.features ?? []);
     this.elevator.loadFrom(saved.elevator);
     this.randomTask.loadFrom(saved.randomTask);
+    this.challenge.loadFrom(saved.challenge);
     this.tutorialSkipped = Boolean(saved.tutorialSkipped);
     this.tickets = saved.tickets ?? 0;
     this.ticketsEarned = saved.ticketsEarned ?? this.tickets;

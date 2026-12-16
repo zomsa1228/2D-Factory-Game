@@ -155,6 +155,9 @@ export class Hud {
     events.on('hub:shuttleLaunched', (task) => this.toast(`「${task.title}」を打ち上げました`, 'good'));
     events.on('hub:ready', (task) => this.toast(`「${task.title}」の納品が揃いました。Hub で打ち上げできます`, 'good'));
     events.on('hub:tickets', ({ count, reason }) => this.toast(`チケットを${count}枚もらいました${reason ? `（${reason}）` : ''}`, 'good'));
+    events.on('challenge:started', (active) => this.toast(`チャレンジ「${active.name}」開始。排出口の品物をベルトで投入口へ運んでください（目標 ${active.target}個/分）`, 'good'));
+    events.on('challenge:ended', ({ message }) => this.toast(message));
+    events.on('challenge:cleared', ({ name, title }) => this.toast(`チャレンジ「${name}」クリア！${title ? `称号「${title}」を手に入れました` : ''}`, 'good'));
     events.on('hub:taskCompleted', (task) => {
       // 納品→解放（2026-12-16）: フェーズのステップも帰還したときに解放される
       const names = [...(task.unlocks ?? []).map((id) => this.game.data.buildings.get(id)?.name), ...(task.features ?? []).map((id) => (id === 'cloud_storage' ? 'インターネット' : null))].filter(Boolean);
@@ -414,6 +417,13 @@ export class Hud {
     } else if (hub.shuttle) {
       text = `シャトル帰還まで ${hub.shuttleSecondsLeft}秒`;
       ratio = hub.shuttleProgress ?? 0;
+    } else if (hub.challenge?.active) {
+      const challenge = hub.challenge;
+      const active = challenge.active;
+      const seconds = challenge.config.seconds ?? 60;
+      text = `チャレンジ ${active.name}: ${challenge.rate} / ${active.target} 個/分`;
+      if (challenge.elapsedSeconds < seconds) text += `（計測 ${challenge.elapsedSeconds}/${seconds}秒）`;
+      ratio = Math.min(1, challenge.rate / Math.max(1, active.target));
     }
     this.shuttleBanner.hidden = !text;
     if (this.shuttleBannerText.textContent !== text) this.shuttleBannerText.textContent = text;

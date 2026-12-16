@@ -3121,6 +3121,100 @@
       "description": "武器の試し打ち用。体力がなくなると倒れ、5秒で起き上がる（仕様に敵がまだないため、戦闘の確認用に置ける標的）。"
     },
     {
+      "id": "challenge_terminal",
+      "name": "チャレンジ端末",
+      "kind": "challenge_terminal",
+      "category": "special",
+      "model": "challenge_terminal",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.8
+      },
+      "placement": "ground",
+      "unlockedAtStart": true,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 5
+        }
+      ],
+      "description": "三次元チャレンジを始める端末。段階を選ぶと、まわりに排出口と投入口が出る。排出口から出る資源をベルトで投入口へ運び、1分間に届いた数が目標に届けばクリア（チケットと称号）。最初から置ける。"
+    },
+    {
+      "id": "challenge_emitter",
+      "name": "チャレンジの排出口",
+      "kind": "challenge_emitter",
+      "category": "special",
+      "model": "challenge_emitter",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.2
+      },
+      "placement": "ground",
+      "unlockedAtStart": true,
+      "buildable": false,
+      "ports": [
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [],
+      "description": "三次元チャレンジの間だけ出る排出口。決まった資源を決まった速さで出す（上の段階ではまとめて出す）。チャレンジが終わると消える。"
+    },
+    {
+      "id": "challenge_intake",
+      "name": "チャレンジの投入口",
+      "kind": "challenge_intake",
+      "category": "special",
+      "model": "challenge_intake",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1.2
+      },
+      "placement": "ground",
+      "unlockedAtStart": true,
+      "buildable": false,
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 1,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 1,
+          "z": 1,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 1,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [],
+      "description": "三次元チャレンジの投入口。前と後ろに入口が2つずつ。届いた資源の数を1分ごとに数える。チャレンジが終わると消える。"
+    },
+    {
       "id": "fluid_tank_mk1",
       "name": "液体タンク Mk.1",
       "kind": "fluid_tank",
