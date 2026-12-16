@@ -82,7 +82,7 @@ export function detectViewScale() {
 
 let manual = 0; // オプションの「UIの大きさ」（%）。0 = 自動
 
-/** オプションの「UIの大きさ」を当てる（0 = 自動、50〜100 = その大きさに固定） */
+/** オプションの「UIの大きさ」を当てる（0 = 自動、10〜200 = その大きさに固定） */
 export function setViewScaleSetting(percent) {
   manual = Number(percent) || 0;
   applyViewScale();
@@ -149,7 +149,7 @@ let onChange = null;
 
 /** 拡大の打ち消しを当てる（起動時・画面の大きさが変わったとき） */
 export function applyViewScale() {
-  const f = manual >= 30 && manual <= 150 ? manual / 100 : detectViewScale();
+  const f = manual >= 10 && manual <= 200 ? manual / 100 : detectViewScale();
   const root = document.documentElement;
   const changed = f !== viewScale.f;
   viewScale.f = f;

@@ -2653,7 +2653,69 @@ export class Panels {
       ]),
       tabs,
       el('div', { class: 'options-body' }, body.filter(Boolean)),
+      this.renderOptionsApply(),
     ];
+  }
+
+  /** UIの大きさ（自動 or 10〜200%）。値は下書き（pendingUiScale）に置き、「適用」で設定に入れる */
+  renderUiScaleSection() {
+    const settings = this.game.settings;
+    const saved = settings.get('uiScale');
+    const pending = this.pendingUiScale ?? saved;
+    const auto = autoViewScale();
+    const autoPercent = Math.round(auto * 100);
+    const isAuto = pending === 0;
+    const shown = isAuto ? autoPercent : pending;
+    const valueNode = el('span', { class: 'sound-settings__value', text: `${shown}%` });
+    const setPending = (value) => {
+      this.pendingUiScale = value === saved ? undefined : value;
+      this.refreshOptionsApply();
+    };
+    const slider = el('input', { type: 'range', min: 10, max: 200, step: 5, value: shown, 'aria-label': 'UIの大きさ', disabled: isAuto, oninput: (event) => {
+      valueNode.textContent = `${event.target.value}%`;
+      setPending(Number(event.target.value));
+    } });
+    const autoBox = el('input', { type: 'checkbox', checked: isAuto, onchange: (event) => {
+      const on = event.target.checked;
+      slider.disabled = on;
+      if (on) {
+        slider.value = autoPercent;
+        valueNode.textContent = `${autoPercent}%`;
+      }
+      setPending(on ? 0 : Number(slider.value));
+    } });
+    const m = viewMetrics();
+    const now = Math.round(viewScale.f * 100);
+    const note = `${auto < 1 ? `自動: ページが約${(1 / auto).toFixed(2)}倍に拡大されているので${autoPercent}%にします。` : '自動: ページの拡大は見つかっていません（100%）。'}`
+      + (textZoom.k > 1.1 || textZoom.k < 0.9 ? ` 文字だけ約${textZoom.k.toFixed(2)}倍に拡大されていたので打ち消しています（打ち消し後 ${textZoom.after.toFixed(2)}倍）。` : '')
+      + ` いま ${now}%（画面 ${m.screenWidth}×${m.screenHeight}・ページ ${m.innerWidth}×${m.innerHeight}・画素比 ${Math.round(m.dpr * 100) / 100}・文字 ${textZoom.k.toFixed(2)}倍）。変えたらいちばん下の「適用」で反映します。`;
+    return el('div', { class: 'ui-scale-setting' }, [
+      el('div', { class: 'field sound-settings__row options-row' }, [el('span', { text: 'UIの大きさ' }), slider, valueNode]),
+      el('label', { class: 'field field--check' }, [autoBox, el('span', { text: '自動（ページの拡大に合わせる）' })]),
+      el('p', { class: 'save-note', text: note }),
+    ]);
+  }
+
+  /** オプションのいちばん下の「適用」（いまは UIの大きさ を反映する） */
+  renderOptionsApply() {
+    this.optionsApplyButton = el('button', { class: 'btn btn--primary options-apply__btn', type: 'button', onclick: () => {
+      if (this.pendingUiScale === undefined) return;
+      const value = this.pendingUiScale;
+      this.pendingUiScale = undefined;
+      this.game.settings.set('uiScale', value);
+      this.render();
+    } }, [icon('check'), el('span', { class: 'btn__label', text: '適用' })]);
+    const bar = el('div', { class: 'panel__actions options-apply' }, [this.optionsApplyButton]);
+    this.refreshOptionsApply();
+    return bar;
+  }
+
+  refreshOptionsApply() {
+    const button = this.optionsApplyButton;
+    if (!button) return;
+    const dirty = this.pendingUiScale !== undefined;
+    button.disabled = !dirty;
+    button.title = dirty ? '変えた設定（UIの大きさ）を反映する' : '反映待ちの変更はありません';
   }
 
   /** 設定タブ: カメラ・音量・表示（スマホのUI配置は操作設定タブ） */
@@ -2693,21 +2755,9 @@ export class Panels {
       this.renderSoundSection(),
       el('div', { class: 'save-section' }, [
         el('h3', { class: 'save-section__title', text: '表示' }),
-        // UIの大きさ（2026-12-16 ユーザー「アーティファクトで開くとUIがでかい」）。自動はページの拡大を見つけて縮め戻す（src/ui/viewScale.js）
-        el('label', { class: 'field sound-settings__row options-row' }, [
-          el('span', { text: 'UIの大きさ' }),
-          el('select', { class: 'select', 'aria-label': 'UIの大きさ', onchange: (event) => { settings.set('uiScale', Number(event.target.value)); this.render(); } },
-            [[0, '自動'], [100, '100%'], [90, '90%'], [80, '80%'], [70, '70%'], [60, '60%'], [50, '50%']].map(([value, text]) => el('option', { value, text, selected: settings.get('uiScale') === value }))),
-        ]),
-        (() => {
-          const m = viewMetrics();
-          const auto = autoViewScale();
-          const now = Math.round(viewScale.f * 100);
-          const text = `${auto < 1 ? `ページが約${(1 / auto).toFixed(2)}倍に拡大されているので、自動では${Math.round(auto * 100)}%にします。` : '自動: ページの拡大は見つかっていません（100%）。'}`
-            + (textZoom.k > 1.1 || textZoom.k < 0.9 ? ` 文字だけ約${textZoom.k.toFixed(2)}倍に拡大されていたので打ち消しています（打ち消し後 ${textZoom.after.toFixed(2)}倍）。` : '')
-            + ` いま ${now}%（画面 ${m.screenWidth}×${m.screenHeight}・ページ ${m.innerWidth}×${m.innerHeight}・画素比 ${Math.round(m.dpr * 100) / 100}・文字 ${textZoom.k.toFixed(2)}倍）`;
-          return el('p', { class: 'save-note', text });
-        })(),
+        // UIの大きさ（2026-12-16 ユーザー「アーティファクトで開くとUIがでかい」「10%〜200%をレンジで、オプションは最下層に適用ボタン」）。
+        // 動かしただけでは変えず（指の下のUIが動いてしまうため）、オプションのいちばん下の「適用」で当てる。自動はページの拡大を見つけて縮め戻す（src/ui/viewScale.js）
+        this.renderUiScaleSection(),
         check('showPerf', '負荷表示（FPS など）を出す', (on) => { game.hud.showPerf = on; }),
         // スマホ縦画面のコンパクトUI（2026-12-10。src/ui/portraitCompact.js）
         check('compactPortrait', 'スマホ縦画面はコンパクトなUIにする（課題はタップでたたむ）'),
