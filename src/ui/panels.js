@@ -448,6 +448,8 @@ export class Panels {
     if (def.kind === 'cargo_platform') return this.renderPlatform(building, def);
     if (def.kind === 'rail') return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: `つながっている線路: ${(def.gauge === 2 ? (() => { const r = this.game.rail; r.s = 2; const n = r.railNeighbors(Math.floor(building.x / 2), Math.floor(building.z / 2)).length; r.s = 1; return n; })() : this.game.rail.railNeighbors(building.x, building.z).length)} 方向` })];
     if (def.kind === 'cloud_io') return this.renderCloudIo(building, def);
+    if (def.kind === 'challenge_terminal') return this.renderChallenge(building, def);
+    if (def.kind === 'challenge_emitter' || def.kind === 'challenge_intake') return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: this.game.hub.challenge.active ? `チャレンジ「${this.game.hub.challenge.active.name}」中: ${this.game.hub.challenge.rate} / ${this.game.hub.challenge.active.target} 個/分` : 'チャレンジは行われていません' })];
     if (def.kind === 'target') {
       const down = this.game.combat.down.has(building.id);
       return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: down ? '倒れています（まもなく起き上がります）' : `体力 ${building.hp ?? def.hp} / ${def.hp}` })];
@@ -1812,7 +1814,7 @@ export class Panels {
     const MODE = { auto: 'フルオート', burst: `バースト（${base.burst ?? 3}発）`, single: '単発' };
     const STYLE = { mag: 'マガジン交換', mag_ak: 'マガジン交換（AK式）', bolt_mag: 'ボルト＋マガジン', tube_pump: 'ポンプ＋1発ずつ', tube_semi: '1発ずつ', break: '中折れ（2発）', cylinder: 'シリンダー（1発ずつ）' };
     const stats = el('div', { class: 'gunsmith__stats' }, [
-      el('h3', { class: 'panel__section-title', text: '性能' }),
+      el('h3', { class: 'panel__section', text: '性能' }),
       text('射撃モード', MODE[base.fireMode] ?? '単発'),
       row(`ダメージ${base.pellets ? `×${base.pellets}` : ''}`, base.damage, now.damage),
       row('レート', base.rpm ?? 60 / base.cooldownSeconds, now.rpm ?? 60 / now.cooldownSeconds, '発/分'),
@@ -1851,7 +1853,7 @@ export class Panels {
       });
       const missing = all.length - list.length;
       picker = el('div', { class: 'gunsmith__picker' }, [
-        el('h3', { class: 'panel__section-title', text: `${slot.name}（${slot.effect}・${gunsmith.slotCount(gunId, slot.id)}個まで）` }),
+        el('h3', { class: 'panel__section', text: `${slot.name}（${slot.effect}・${gunsmith.slotCount(gunId, slot.id)}個まで）` }),
         ...rows,
         rows.length ? null : el('p', { class: 'panel__empty', text: `${slot.name}を持っていません。` }),
         missing > 0 ? el('p', { class: 'panel__subtitle', text: `ほかに${missing}種あります。「製作」タブで作れます。` }) : null,
@@ -2383,6 +2385,58 @@ export class Panels {
   }
 
   /* ---------------- ランダムタスク（2026-12-16。チュートリアル後、Hub の納品の下に1件） ---------------- */
+  /** 三次元チャレンジ端末: 段階の一覧・自動生成・進行中の様子・称号 */
+  renderChallenge(building, def) {
+    const challenge = this.game.hub.challenge;
+    const { data } = this.game;
+    const seconds = challenge.config.seconds ?? 60;
+    const content = [this.header(def.name, def.description)];
+    const start = (spec) => {
+      const result = challenge.start(building, spec);
+      if (!result?.ok) this.game.hud.toast(result?.reason ?? '始められません', 'warn');
+      this.render();
+    };
+    const active = challenge.active;
+    if (active) {
+      const own = active.terminalId === building.id;
+      content.push(el('section', { class: 'random-task', 'aria-label': '進行中のチャレンジ' }, [
+        el('div', { class: 'random-task__head' }, [
+          el('h3', { class: 'random-task__title', text: `進行中: ${active.name}` }),
+          el('span', { class: 'random-task__meta', text: own ? `クリアでチケット${active.tickets}枚` : '別の端末で進行中です' }),
+        ]),
+        el('p', { class: 'panel__subtitle', 'data-live': 'challenge', text: this.challengeStatus() }),
+        el('p', { class: 'panel__subtitle', text: `運ぶ品物: ${active.items.map((item) => data.itemName(item)).join('・')}。直近${seconds}秒の速さが目標以上になればクリアです。` }),
+        el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', onclick: () => { challenge.end('チャレンジをやめました'); this.render(); }, text: 'やめる（排出口と投入口を片付ける）' })]),
+      ]));
+    }
+    content.push(el('h3', { class: 'panel__section', text: '段階' }));
+    content.push(el('p', { class: 'panel__subtitle', text: `始めると端末のまわりに排出口と投入口が現れます。排出口から出る品物をベルトで投入口へ運び、直近${seconds}秒の速さを目標以上にしてください。初回クリアでチケットと称号、2回目からはチケット${challenge.config.repeatTickets ?? 1}枚。` }));
+    content.push(el('ul', { class: 'challenge-list' }, challenge.stages.map((stage) => {
+      const times = challenge.cleared[stage.id] ?? 0;
+      return el('li', { class: `challenge-list__row${times ? ' is-done' : ''}` }, [
+        el('div', { class: 'challenge-list__text' }, [
+          el('strong', { text: stage.name }),
+          el('span', { text: `${stage.description} 目標 ${stage.target}個/分・${times ? `クリア${times}回（次はチケット${challenge.config.repeatTickets ?? 1}枚）` : `初回チケット${stage.tickets}枚・称号「${stage.title}」`}` }),
+        ]),
+        el('button', { class: 'btn btn--primary', type: 'button', onclick: () => start({ stage: stage.id }), text: active ? '切り替える' : '始める' }),
+      ]);
+    })));
+    content.push(el('h3', { class: 'panel__section', text: `自動生成（これまで${challenge.randomCleared}回クリア）` }));
+    content.push(el('div', { class: 'panel__actions challenge-levels' }, [1, 2, 3, 4, 5].map((level) => el('button', { class: 'btn', type: 'button', title: `レベル${level}: クリアでチケット${level}枚`, onclick: () => start({ level }), text: `レベル${level}` }))));
+    content.push(el('h3', { class: 'panel__section', text: '称号' }));
+    content.push(el('p', { class: 'panel__subtitle', text: challenge.titles.length ? challenge.titles.map((title) => `「${title}」`).join(' ') : 'まだありません' }));
+    return content;
+  }
+
+  challengeStatus() {
+    const challenge = this.game.hub.challenge;
+    const active = challenge.active;
+    if (!active) return '';
+    const seconds = challenge.config.seconds ?? 60;
+    const elapsed = challenge.elapsedSeconds;
+    return `今の速さ ${challenge.rate} / 目標 ${active.target} 個/分・${elapsed < seconds ? `計測中 ${elapsed}/${seconds}秒` : (challenge.rate >= active.target ? 'クリア！' : '目標に届いていません')}`;
+  }
+
   renderRandomTask() {
     const { hub, data, inventory } = this.game;
     const tasks = hub.randomTask;
@@ -3388,6 +3442,23 @@ export class Panels {
       if (this.machineSignature !== signature) {
         this.machineSignature = signature;
         this.render();
+      }
+    }
+    if (this.current.kind === 'machine') {
+      const live = this.panel.querySelector('[data-live="challenge"]');
+      if (live) {
+        const text = this.challengeStatus();
+        if (live.textContent !== text) live.textContent = text;
+      }
+      const building = this.game.factory.buildings.get(this.current.context);
+      if (building?.typeId === 'challenge_terminal') {
+        const challenge = this.game.hub.challenge;
+        const signature = `${building.id}|${challenge.active?.name ?? ''}|${Object.values(challenge.cleared).join(',')}|${challenge.randomCleared}`;
+        const sameBuilding = this.challengeSignature?.startsWith(`${building.id}|`);
+        if (this.challengeSignature !== signature) {
+          this.challengeSignature = signature;
+          if (sameBuilding) this.render();
+        }
       }
     }
     if (this.benchCraft) {

@@ -131,9 +131,9 @@
         {
           "id": "step_farm_1",
           "stage": "農-1",
-          "title": "畑で育てる",
+          "title": "畑を手に入れる",
           "learn": "畑",
-          "description": "畑土台に種を蒔くと作物が育つ。小麦を育てて納品しよう。",
+          "description": "石灰岩と種を送ると畑土台が解放される。畑土台（2×2）が畑の1マスで、種を植えると1マスまとめて植わる。",
           "hint": "種は草を刈ると手に入ります。",
           "unlocks": [
             "farmland_2x2",
@@ -141,33 +141,37 @@
           ],
           "requirements": [
             {
-              "item": "wheat",
-              "amount": 30
+              "item": "limestone",
+              "amount": 20
+            },
+            {
+              "item": "seeds",
+              "amount": 10
             }
           ]
         },
         {
           "id": "step_farm_2",
           "stage": "農-2",
-          "title": "水と囲い",
-          "learn": "水と柵",
-          "description": "水槽土台の水は土台の上を流れて畑を潤す。柵で囲えば動物も飼える。",
-          "hint": "水は土台の上をまっすぐ8マス流れ、壁で止まります。",
+          "title": "小麦を育てる",
+          "learn": "水やりと囲い",
+          "description": "畑で小麦を育てて送ると、水槽土台・スプリンクラー Mk.1・柵が解放される。畑を3×3に並べて真ん中にスプリンクラーを置くと、上下左右の畑に水が届く。",
+          "hint": "水が無いと育つのに2倍かかります。柵で囲えば動物も飼えます。",
           "unlocks": [
             "water_trough",
             "water_trough_half",
+            "sprinkler_mk1",
             "fence",
             "fence_gate"
           ],
           "requirements": [
             {
-              "item": "carrot",
-              "amount": 20
-            },
-            {
-              "item": "potato",
-              "amount": 20
+              "item": "wheat",
+              "amount": 30
             }
+          ],
+          "requires": [
+            "step_farm_1"
           ]
         },
         {
@@ -183,18 +187,45 @@
               "item": "bread",
               "amount": 10
             }
+          ],
+          "requires": [
+            "step_farm_1"
           ]
         },
         {
           "id": "step_farm_4",
           "stage": "農-4",
-          "title": "余りを肥料に、毛を布に",
+          "title": "野菜を育てる",
           "learn": "堆肥と紡績",
-          "description": "余った作物は堆肥機で肥料に、羊の毛は紡績機で布にできる。布はパラシュートの素材になる。",
-          "hint": "肥料を畑に撒くと早く育ちます。",
+          "description": "人参とジャガイモを育てて送ると、堆肥機と紡績機が解放される。余った作物は堆肥機で肥料に、羊の毛は紡績機で布にできる。",
+          "hint": "人参とジャガイモは、そのまま植えると増えます。",
           "unlocks": [
             "composter",
             "spinner"
+          ],
+          "requirements": [
+            {
+              "item": "carrot",
+              "amount": 20
+            },
+            {
+              "item": "potato",
+              "amount": 20
+            }
+          ],
+          "requires": [
+            "step_farm_1"
+          ]
+        },
+        {
+          "id": "step_farm_5",
+          "stage": "農-5",
+          "title": "肥料と布で広く水をまく",
+          "learn": "スプリンクラー Mk.2",
+          "description": "肥料と布を送ると、スプリンクラー Mk.2 が解放される。Mk.2 は周りの畑8マス（斜めも含む）全部に水をまく。",
+          "hint": "肥料を畑にまくと早く育ちます。布はパラシュートの素材にもなります。",
+          "unlocks": [
+            "sprinkler_mk2"
           ],
           "requirements": [
             {
@@ -205,6 +236,9 @@
               "item": "cloth",
               "amount": 10
             }
+          ],
+          "requires": [
+            "step_farm_4"
           ]
         }
       ]
@@ -1075,5 +1109,169 @@
         "tickets": 1
       }
     ]
+  },
+  "challenges": {
+    "_comment": "三次元チャレンジ: 端末(challenge_terminal)から始めると、まわりに排出口と投入口が現れる。排出口から出る品物をベルトで投入口へ運び、直近 seconds 秒の速さが target(個/分) 以上になればクリア。初回はチケットと称号、2回目からは repeatTickets。自動生成はレベル1〜5（チケット=レベル）。",
+    "seconds": 60,
+    "repeatTickets": 1,
+    "stages": [
+      {
+        "id": "c1",
+        "name": "1 まっすぐ運ぶ",
+        "description": "1つの排出口から投入口までベルトを敷きます。",
+        "intake": {
+          "dx": 2,
+          "dz": 0
+        },
+        "emitters": [
+          {
+            "dx": 2,
+            "dz": -9,
+            "item": "iron_ore",
+            "rate": 30
+          }
+        ],
+        "target": 25,
+        "tickets": 2,
+        "title": "運び屋見習い"
+      },
+      {
+        "id": "c2",
+        "name": "2 まとめて運ぶ",
+        "description": "離れた2つの排出口の品物を1本にまとめます。",
+        "intake": {
+          "dx": 2,
+          "dz": 0
+        },
+        "emitters": [
+          {
+            "dx": -8,
+            "dz": -6,
+            "item": "iron_ore",
+            "rate": 30
+          },
+          {
+            "dx": 12,
+            "dz": -6,
+            "item": "copper_ore",
+            "rate": 30
+          }
+        ],
+        "target": 50,
+        "tickets": 3,
+        "title": "合流の達人"
+      },
+      {
+        "id": "c3",
+        "name": "3 段差を越える",
+        "description": "高い所の排出口から、リフトで運び下ろします。",
+        "intake": {
+          "dx": 2,
+          "dz": 0
+        },
+        "emitters": [
+          {
+            "dx": -10,
+            "dz": 4,
+            "dy": 2,
+            "item": "limestone",
+            "rate": 40
+          },
+          {
+            "dx": 10,
+            "dz": 8,
+            "item": "coal",
+            "rate": 30
+          }
+        ],
+        "target": 60,
+        "tickets": 3,
+        "title": "高低差の職人"
+      },
+      {
+        "id": "c4",
+        "name": "4 波をならす",
+        "description": "まとめて出てくる排出口。倉庫やベルトの長さで流れをならします。",
+        "intake": {
+          "dx": 2,
+          "dz": 0
+        },
+        "emitters": [
+          {
+            "dx": -12,
+            "dz": -10,
+            "item": "iron_ore",
+            "rate": 45,
+            "burst": 15
+          },
+          {
+            "dx": 14,
+            "dz": -4,
+            "item": "copper_ore",
+            "rate": 45
+          },
+          {
+            "dx": 0,
+            "dz": 14,
+            "item": "coal",
+            "rate": 30,
+            "burst": 10
+          }
+        ],
+        "target": 100,
+        "tickets": 4,
+        "title": "流れの調律師"
+      },
+      {
+        "id": "c5",
+        "name": "5 四方から",
+        "description": "4か所から高さも量もばらばらに届く品物を、全部さばききります。",
+        "intake": {
+          "dx": 2,
+          "dz": 0
+        },
+        "emitters": [
+          {
+            "dx": -16,
+            "dz": -12,
+            "dy": 2,
+            "item": "iron_ore",
+            "rate": 60,
+            "burst": 20
+          },
+          {
+            "dx": 18,
+            "dz": -10,
+            "item": "copper_ore",
+            "rate": 45
+          },
+          {
+            "dx": -14,
+            "dz": 14,
+            "item": "limestone",
+            "rate": 45,
+            "burst": 15
+          },
+          {
+            "dx": 16,
+            "dz": 16,
+            "dy": 1,
+            "item": "coal",
+            "rate": 40
+          }
+        ],
+        "target": 160,
+        "tickets": 5,
+        "title": "三次元の物流王"
+      }
+    ],
+    "random": {
+      "items": [
+        "iron_ore",
+        "copper_ore",
+        "limestone",
+        "coal"
+      ]
+    }
   }
 }

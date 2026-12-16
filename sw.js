@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '64766841fbbe';
+const VERSION = '86c44d3fd17e';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -300,7 +300,6 @@ const PRECACHE = [
   "src/systems/pipeLinks.js",
   "src/systems/power.js",
   "src/systems/rail.js",
-  "src/systems/randomTask.js",
   "src/systems/saveSystem.js",
   "src/systems/shapes.js",
   "src/systems/sonar.js",
@@ -309,6 +308,7 @@ const PRECACHE = [
   "src/systems/storage.js",
   "src/systems/story.js",
   "src/systems/targeting.js",
+  "src/systems/ticketSources.js",
   "src/systems/timing.js",
   "src/systems/vehicleFx.js",
   "src/systems/vehicles.js",

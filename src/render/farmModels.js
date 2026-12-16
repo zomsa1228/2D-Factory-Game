@@ -122,6 +122,42 @@ function troughModel(size) {
   };
 }
 
+/** スプリンクラー（2026-12-16）: 2×2の台に柱と回るノズル。水が入っている間ノズルが回り、水しぶきの輪が出る */
+function buildSprinklerModel(scene) {
+  const root = new TransformNode('sprinkler_root', scene);
+  const kit = new ModelKit(scene, 'sprinkler');
+  kit.box(PALETTE.concreteDark, 1.9, 0.08, 1.9, 0, 0, 0);
+  kit.box(PALETTE.frame, 0.5, 0.12, 0.5, 0, 0.08, 0);
+  kit.cylinder(PALETTE.copperPipe, 0.5, 0.1, 0.1, 0, 0.2, 0);
+  kit.box(PALETTE.copperPipe, 0.14, 0.14, 0.9, 0, 0.12, 0.5);
+  kit.build(root);
+  const head = new TransformNode('sprinkler_head', scene);
+  head.parent = root;
+  head.position.y = 0.72;
+  const headKit = new ModelKit(scene, 'sprinkler_head');
+  headKit.cylinder(PALETTE.yellow, 0.12, 0.16, 0.16, 0, 0, 0);
+  headKit.box(PALETTE.frame, 0.7, 0.05, 0.06, 0, 0.05, 0);
+  headKit.build(head);
+  const spray = MeshBuilder.CreateTorus('sprinkler_spray', { diameter: 1.4, thickness: 0.04, tessellation: 24 }, scene);
+  const material = new StandardMaterial('sprinkler_spray_mat', scene);
+  material.diffuseColor = Color3.FromHexString('#7fc3ef');
+  material.emissiveColor = Color3.FromHexString('#1d4c6e');
+  material.alpha = 0.6;
+  spray.material = material;
+  spray.position.y = 0.6;
+  spray.parent = root;
+  spray.isVisible = false;
+  spray.metadata = { noShadow: true };
+  return {
+    root,
+    animate(dt, state) {
+      const on = Boolean(state.water);
+      spray.isVisible = on;
+      if (on) head.rotation.y += dt * 3;
+    },
+  };
+}
+
 function buildTransformerModel(scene) {
   const root = new TransformNode('transformer_root', scene);
   const kit = new ModelKit(scene, 'transformer');
@@ -239,6 +275,7 @@ export const FARM_MODEL_FACTORIES = {
   door: buildDoorModel,
   water_trough: troughModel(2),
   water_trough_half: troughModel(1),
+  sprinkler: buildSprinklerModel,
   transformer: buildTransformerModel,
   repeater: buildRepeaterModel,
   collector: buildCollectorModel,
