@@ -11,7 +11,7 @@ import GUN_ICONS from '../../assets/guns/gunIcons.js';
 
 const SIZE = 96;
 const CACHE_KEY = 'factory-proto-item-icons';
-const CACHE_VERSION = 'v9'; // モデルや撮り方を変えたら上げる
+const CACHE_VERSION = 'v10'; // モデルや撮り方を変えたら上げる
 
 const urls = new Map();
 const DEFAULT_VIEW = { alpha: -Math.PI / 2 - 0.6, beta: 0.95 };

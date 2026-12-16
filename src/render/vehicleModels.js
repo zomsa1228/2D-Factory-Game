@@ -6,6 +6,8 @@
 import { ModelKit } from './modelKit.js';
 import { PALETTE } from './models.js';
 import { buildContainerModel } from './storageModels.js';
+import { buildSiteModel } from './siteModels.js';
+import SITE_VEHICLES from '../../assets/site/vehicleModelData.js';
 
 const { TransformNode, MeshBuilder, StandardMaterial, Color3 } = BABYLON;
 
@@ -44,59 +46,77 @@ export function buildTruckModel(scene, options = {}) {
   const root = new TransformNode('truck_root', scene);
   const body = new TransformNode('truck_body', scene);
   body.parent = root;
-  const kit = new ModelKit(scene, 'truck');
-  // シャシー
-  kit.box(PALETTE.frame, 1.3, 0.18, 2.7, 0, 0.32, 0);
-  kit.hazardStripe(1.34, 0.08, 0.04, 0, 0.36, 1.36, 'x', 6);
-  // キャブ（前 = -Z）
-  kit.chamferBox(PALETTE.panel, 1.5, 0.75, 0.9, 0.14, 0, 0.5, -0.88);
-  kit.chamferBox(options.accent ?? PALETTE.orange, 1.52, 0.2, 0.92, 0.12, 0, 0.5, -0.88);
-  kit.box(PALETTE.visor ?? '#2a3440', 1.3, 0.3, 0.04, 0, 0.88, -1.34);
-  for (const sx of [-1, 1]) kit.box(PALETTE.visor ?? '#2a3440', 0.04, 0.26, 0.5, sx * 0.76, 0.9, -0.9);
-  kit.box(PALETTE.frame, 1.44, 0.08, 0.84, 0, 1.25, -0.88);
-  kit.box(PALETTE.frameLight, 1.2, 0.16, 0.08, 0, 0.42, -1.37);
-  // 荷台（コンテナの受け）
-  kit.box(PALETTE.frameLight, 1.36, 0.08, 1.9, 0, 0.5, 0.42);
-  for (const z of [-0.5, 1.34]) kit.box(PALETTE.yellow, 1.36, 0.12, 0.06, 0, 0.58, z);
-  // ふつうのトラック（2026-12-05）: コンテナではなく、あおり（側板）つきの荷台に品物を積む
-  if (options.itemBed) {
-    for (const sx of [-1, 1]) {
-      kit.box(PALETTE.panel, 0.06, 0.34, 1.86, sx * 0.66, 0.58, 0.42);
-      kit.box(PALETTE.frame, 0.07, 0.05, 1.86, sx * 0.66, 0.9, 0.42);
-      for (const z of [-0.2, 0.42, 1.04]) kit.box(PALETTE.frame, 0.08, 0.36, 0.05, sx * 0.67, 0.58, z);
+  // 2026-12-16: 車体と車輪は素材サイト（Free Game 3D Assets、CC0）の平ボディトラック。tools/site-models で変換
+  const site = Boolean(SITE_VEHICLES.models.truck_body_bed);
+  if (site) {
+    const bodyMesh = buildSiteModel(scene, SITE_VEHICLES, options.itemBed ? 'truck_body_bed' : 'truck_body_flat', 'truck');
+    bodyMesh.parent = body;
+  } else {
+    const kit = new ModelKit(scene, 'truck');
+    // シャシー
+    kit.box(PALETTE.frame, 1.3, 0.18, 2.7, 0, 0.32, 0);
+    kit.hazardStripe(1.34, 0.08, 0.04, 0, 0.36, 1.36, 'x', 6);
+    // キャブ（前 = -Z）
+    kit.chamferBox(PALETTE.panel, 1.5, 0.75, 0.9, 0.14, 0, 0.5, -0.88);
+    kit.chamferBox(options.accent ?? PALETTE.orange, 1.52, 0.2, 0.92, 0.12, 0, 0.5, -0.88);
+    kit.box(PALETTE.visor ?? '#2a3440', 1.3, 0.3, 0.04, 0, 0.88, -1.34);
+    for (const sx of [-1, 1]) kit.box(PALETTE.visor ?? '#2a3440', 0.04, 0.26, 0.5, sx * 0.76, 0.9, -0.9);
+    kit.box(PALETTE.frame, 1.44, 0.08, 0.84, 0, 1.25, -0.88);
+    kit.box(PALETTE.frameLight, 1.2, 0.16, 0.08, 0, 0.42, -1.37);
+    // 荷台（コンテナの受け）
+    kit.box(PALETTE.frameLight, 1.36, 0.08, 1.9, 0, 0.5, 0.42);
+    for (const z of [-0.5, 1.34]) kit.box(PALETTE.yellow, 1.36, 0.12, 0.06, 0, 0.58, z);
+    // ふつうのトラック（2026-12-05）: コンテナではなく、あおり（側板）つきの荷台に品物を積む
+    if (options.itemBed) {
+      for (const sx of [-1, 1]) {
+        kit.box(PALETTE.panel, 0.06, 0.34, 1.86, sx * 0.66, 0.58, 0.42);
+        kit.box(PALETTE.frame, 0.07, 0.05, 1.86, sx * 0.66, 0.9, 0.42);
+        for (const z of [-0.2, 0.42, 1.04]) kit.box(PALETTE.frame, 0.08, 0.36, 0.05, sx * 0.67, 0.58, z);
+      }
+      kit.box(PALETTE.panel, 1.3, 0.5, 0.06, 0, 0.58, -0.47);
+      kit.box(PALETTE.panel, 1.3, 0.34, 0.06, 0, 0.58, 1.31);
+      kit.hazardStripe(1.3, 0.06, 0.02, 0, 0.84, 1.345, 'x', 6);
     }
-    kit.box(PALETTE.panel, 1.3, 0.5, 0.06, 0, 0.58, -0.47);
-    kit.box(PALETTE.panel, 1.3, 0.34, 0.06, 0, 0.58, 1.31);
-    kit.hazardStripe(1.3, 0.06, 0.02, 0, 0.84, 1.345, 'x', 6);
+    // 排気筒
+    kit.cylinder(PALETTE.steel, 0.7, 0.08, 0.08, 0.68, 0.7, -0.36, { tessellation: 6 });
+    kit.build(body);
   }
-  // 液体輸送トラック（2026-12-16）: 荷台に横倒しのタンク。帯と警告板、後ろの弁
+  // 液体輸送トラック（2026-12-16）: 荷台に横倒しのタンク。帯と警告板、後ろの弁（素材の車体にも載せるので別キット）
   if (options.tankBed) {
-    for (const z of [-0.3, 1.14]) kit.box(PALETTE.frame, 1.1, 0.22, 0.14, 0, 0.56, z);
-    kit.pipe(PALETTE.panel, 1.86, 1.06, 0, 1.16, 0.42, 'z', { tessellation: 12 });
-    for (const z of [-0.5, 1.34]) kit.pipe(PALETTE.frameLight, 0.06, 1.1, 0, 1.16, z, 'z', { tessellation: 12 });
-    for (const z of [0.12, 0.72]) kit.pipe(options.accent ?? PALETTE.orange, 0.08, 1.1, 0, 1.16, z, 'z', { tessellation: 12 });
-    kit.box(PALETTE.frameLight, 0.5, 0.06, 1.4, 0, 1.68, 0.42);
-    kit.box('#d8c04a', 0.04, 0.3, 0.3, 0.55, 1.02, 0.42, { rz: 0 });
-    kit.box('#d8c04a', 0.04, 0.3, 0.3, -0.55, 1.02, 0.42);
-    kit.pipe(PALETTE.steel, 0.2, 0.14, 0, 0.72, 1.45, 'z', { tessellation: 6 });
+    const tk = new ModelKit(scene, 'truck_tank');
+    for (const z of [-0.3, 1.14]) tk.box(PALETTE.frame, 1.1, 0.22, 0.14, 0, 0.56, z);
+    tk.pipe(PALETTE.panel, 1.86, 1.06, 0, 1.16, 0.42, 'z', { tessellation: 12 });
+    for (const z of [-0.5, 1.34]) tk.pipe(PALETTE.frameLight, 0.06, 1.1, 0, 1.16, z, 'z', { tessellation: 12 });
+    for (const z of [0.12, 0.72]) tk.pipe(options.accent ?? PALETTE.orange, 0.08, 1.1, 0, 1.16, z, 'z', { tessellation: 12 });
+    tk.box(PALETTE.frameLight, 0.5, 0.06, 1.4, 0, 1.68, 0.42);
+    tk.box('#d8c04a', 0.04, 0.3, 0.3, 0.55, 1.02, 0.42, { rz: 0 });
+    tk.box('#d8c04a', 0.04, 0.3, 0.3, -0.55, 1.02, 0.42);
+    tk.pipe(PALETTE.steel, 0.2, 0.14, 0, 0.72, 1.45, 'z', { tessellation: 6 });
+    tk.build(body);
   }
-  // 排気筒
-  kit.cylinder(PALETTE.steel, 0.7, 0.08, 0.08, 0.68, 0.7, -0.36, { tessellation: 6 });
-  kit.build(body);
 
   // 車輪（前2・後4）
   const wheels = [];
   const front = [];
-  const wheelKit = new ModelKit(scene, 'truck_wheel');
-  wheelKit.pipe(PALETTE.rubber, 0.22, 0.5, 0, 0, 0, 'x', { tessellation: 10 });
-  wheelKit.pipe(PALETTE.steel, 0.24, 0.24, 0, 0, 0, 'x', { tessellation: 6 });
-  const wheelProto = wheelKit.build(null);
+  let wheelProto;
+  if (site) wheelProto = buildSiteModel(scene, SITE_VEHICLES, 'truck_wheel');
+  else {
+    const wheelKit = new ModelKit(scene, 'truck_wheel');
+    wheelKit.pipe(PALETTE.rubber, 0.22, 0.5, 0, 0, 0, 'x', { tessellation: 10 });
+    wheelKit.pipe(PALETTE.steel, 0.24, 0.24, 0, 0, 0, 'x', { tessellation: 6 });
+    wheelProto = wheelKit.build(null);
+  }
   wheelProto.setEnabled(false);
-  for (const [x, z] of [[-0.7, -0.9], [0.7, -0.9], [-0.7, 0.55], [0.7, 0.55], [-0.7, 1.05], [0.7, 1.05]]) {
+  // 素材のトラックは前1軸・後ろ1軸（後ろはダブルタイヤ）
+  const wheelSpots = site
+    ? [[-0.41, -0.858], [0.41, -0.858], [-0.42, 0.605], [0.42, 0.605], [-0.32, 0.605], [0.32, 0.605]]
+    : [[-0.7, -0.9], [0.7, -0.9], [-0.7, 0.55], [0.7, 0.55], [-0.7, 1.05], [0.7, 1.05]];
+  for (const [x, z] of wheelSpots) {
     const pivot = new TransformNode('wheel_pivot', scene);
     pivot.parent = root;
-    pivot.position.set(x, 0.25, z);
+    pivot.position.set(x, site ? 0.197 : 0.25, z);
     const wheel = wheelProto.clone('wheel', pivot);
+    if (site && x < 0) wheel.rotation.y = Math.PI; // ホイールの面を外に向ける
     wheel.setEnabled(true);
     wheels.push(wheel);
     if (z < 0) front.push(pivot);
@@ -109,11 +129,13 @@ export function buildTruckModel(scene, options = {}) {
     const light = MeshBuilder.CreateBox('head', { width: 0.24, height: 0.1, depth: 0.03 }, scene);
     light.material = head;
     light.parent = body;
-    light.position.set(sx, 0.66, -1.345);
+    if (site) light.scaling.set(0.65, 0.85, 1);
+    light.position.set(site ? sx * 0.7 : sx, site ? 0.485 : 0.66, site ? -1.37 : -1.345);
     const back = MeshBuilder.CreateBox('tail', { width: 0.2, height: 0.08, depth: 0.03 }, scene);
     back.material = tail;
     back.parent = body;
-    back.position.set(sx * 1.2, 0.46, 1.37);
+    if (site) back.scaling.set(0.55, 0.6, 1);
+    back.position.set(site ? sx * 0.62 : sx * 1.2, site ? 0.39 : 0.46, site ? 1.37 : 1.37);
   }
 
   // 積み荷のコンテナ（積んだときだけ表示）。荷台のトラックは品物の木箱を埋まり具合に応じて並べる
@@ -136,7 +158,7 @@ export function buildTruckModel(scene, options = {}) {
     const spots = [[-0.3, -0.18], [0.3, -0.18], [-0.3, 0.42], [0.3, 0.42], [-0.3, 1.02], [0.3, 1.02], [-0.3, 0.42, 1], [0.3, 0.72, 1]];
     for (const [x, z, up] of spots) {
       const crate = crateProto.clone('crate', body);
-      crate.position.set(x, 0.58 + (up ? 0.37 : 0), z);
+      crate.position.set(x, (site ? 0.54 : 0.58) + (up ? 0.37 : 0), z);
       crate.setEnabled(false);
       crates.push(crate);
     }
@@ -145,7 +167,8 @@ export function buildTruckModel(scene, options = {}) {
   // 排気筒の先（排気の煙を出す位置。systems/vehicleFx.js が使う）
   const exhaust = new TransformNode('truck_exhaust', scene);
   exhaust.parent = body;
-  exhaust.position.set(0.68, 1.08, -0.36);
+  if (site) exhaust.position.set(0.37, 0.28, 0.32);
+  else exhaust.position.set(0.68, 1.08, -0.36);
   const headOn = Color3.FromHexString('#fff2c4');
   const headOff = Color3.FromHexString('#4a4536');
 

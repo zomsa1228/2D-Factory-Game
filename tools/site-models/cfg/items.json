@@ -1,0 +1,180 @@
+{
+ "header": "アイテム（道具・武器・食べ物など）。素材: Free Game 3D Assets（CC0）fantasy-*-kit / food-*-kit / accessory-body-bag-kit / sf-handheld-gadget-kit",
+ "models": [
+  {
+   "name": "sword",
+   "file": "downloads/fantasy-sword-one-handed-kit.glb",
+   "nodes": [
+    "AS_*"
+   ],
+   "rotX": 90,
+   "fitZ": [
+    -0.225,
+    0.215
+   ],
+   "yCenter": 0.006,
+   "simplify": 0.6,
+   "simplifyError": 0.05,
+   "gain": 1.0
+  },
+  {
+   "name": "dagger",
+   "file": "downloads/fantasy-dagger-kit.glb",
+   "nodes": [
+    "DG_*"
+   ],
+   "rotX": 90,
+   "fitZ": [
+    -0.155,
+    0.16
+   ],
+   "yCenter": 0.006,
+   "gain": 1.0
+  },
+  {
+   "name": "axe",
+   "file": "downloads/fantasy-axe-kit.glb",
+   "nodes": [
+    "HA_*"
+   ],
+   "rotX": 90,
+   "mirrorX": true,
+   "fitZ": [
+    -0.21,
+    0.17
+   ],
+   "yCenter": 0.0,
+   "simplify": 0.6,
+   "simplifyError": 0.05,
+   "gain": 1.0
+  },
+  {
+   "name": "spear",
+   "file": "downloads/fantasy-spear-polearm-kit.glb",
+   "nodes": [
+    "SS_*"
+   ],
+   "rotX": 90,
+   "fitZ": [
+    -0.33,
+    0.32
+   ],
+   "yCenter": 0.012,
+   "simplify": 0.5,
+   "simplifyError": 0.05,
+   "gain": 1.0
+  },
+  {
+   "name": "bow",
+   "file": "downloads/fantasy-bow-kit.glb",
+   "nodes": [
+    "SB_*"
+   ],
+   "rotX": 90,
+   "fitZ": [
+    -0.24,
+    0.24
+   ],
+   "yCenter": 0.02,
+   "gain": 1.0
+  },
+  {
+   "name": "arrow",
+   "file": "downloads/fantasy-arrow-quiver-kit.glb",
+   "nodes": [
+    "AB_*"
+   ],
+   "rotX": 90,
+   "fitZ": [
+    -0.15,
+    0.22
+   ],
+   "yCenter": 0.02,
+   "simplify": 0.5,
+   "simplifyError": 0.05,
+   "gain": 1.0
+  },
+  {
+   "name": "bread",
+   "file": "downloads/food-bread-kit.glb",
+   "nodes": [
+    "BR_Shokupan"
+   ],
+   "rotY": 90,
+   "length": 0.2,
+   "simplify": 0.5,
+   "simplifyError": 0.05,
+   "gain": 1.0
+  },
+  {
+   "name": "raw_meat",
+   "file": "downloads/food-meat-kit.glb",
+   "nodes": [
+    "RS_Steak"
+   ],
+   "rotY": 90,
+   "length": 0.17,
+   "simplify": 0.35,
+   "simplifyError": 0.05,
+   "gain": 1.0
+  },
+  {
+   "name": "cooked_meat",
+   "file": "downloads/food-meat-kit.glb",
+   "nodes": [
+    "GS_Steak"
+   ],
+   "rotY": 90,
+   "length": 0.17,
+   "simplify": 0.35,
+   "simplifyError": 0.05,
+   "gain": 1.0
+  },
+  {
+   "name": "fish",
+   "file": "downloads/food-fish-kit.glb",
+   "nodes": [
+    "AJI_*"
+   ],
+   "rotY": 90,
+   "length": 0.24,
+   "simplify": 0.3,
+   "simplifyError": 0.05,
+   "gain": 1.0,
+   "rotZ": 90
+  },
+  {
+   "name": "carrot",
+   "file": "downloads/food-vegetable-kit.glb",
+   "nodes": [
+    "VG_Carrot"
+   ],
+   "length": 0.22,
+   "gain": 1.0
+  },
+  {
+   "name": "backpack",
+   "file": "downloads/accessory-body-bag-kit.glb",
+   "nodes": [
+    "MB_*"
+   ],
+   "height": 0.22,
+   "simplify": 0.2,
+   "simplifyError": 0.05,
+   "gain": 1.0
+  },
+  {
+   "name": "object_scanner",
+   "file": "downloads/sf-handheld-gadget-kit.glb",
+   "nodes": [
+    "SCN_*"
+   ],
+   "simplify": 0.7,
+   "simplifyError": 0.05,
+   "gain": 1.0,
+   "rotX": 90,
+   "length": 0.24
+  }
+ ],
+ "colorRes": 512
+}
