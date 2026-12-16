@@ -109,7 +109,7 @@ export function buildTruckModel(scene, options = {}) {
   wheelProto.setEnabled(false);
   // 素材のトラックは前1軸・後ろ1軸（後ろはダブルタイヤ）
   const wheelSpots = site
-    ? [[-0.41, -0.858], [0.41, -0.858], [-0.42, 0.605], [0.42, 0.605], [-0.32, 0.605], [0.32, 0.605]]
+    ? [[-0.41, -0.858], [0.41, -0.858], [-0.42, 0.605], [0.42, 0.605], [-0.29, 0.605], [0.29, 0.605]] // 2026-12-17: 後ろの2本のタイヤが重なっていた → 少し離す
     : [[-0.7, -0.9], [0.7, -0.9], [-0.7, 0.55], [0.7, 0.55], [-0.7, 1.05], [0.7, 1.05]];
   for (const [x, z] of wheelSpots) {
     const pivot = new TransformNode('wheel_pivot', scene);
@@ -135,7 +135,7 @@ export function buildTruckModel(scene, options = {}) {
     back.material = tail;
     back.parent = body;
     if (site) back.scaling.set(0.55, 0.6, 1);
-    back.position.set(site ? sx * 0.62 : sx * 1.2, site ? 0.39 : 0.46, site ? 1.37 : 1.37);
+    back.position.set(site ? sx * 0.62 : sx * 1.2, site ? 0.39 : 0.46, site ? 1.345 : 1.37); // 2026-12-17: 素材の車体では後ろから 2cm 浮いていた
   }
 
   // 積み荷のコンテナ（積んだときだけ表示）。荷台のトラックは品物の木箱を埋まり具合に応じて並べる

@@ -257,10 +257,10 @@ export function buildStationModel(scene) {
   kit.chamferBox(PALETTE.panel, 0.7, 1.2, 1.4, 0.12, 0.5, 0.36, 0.8);
   kit.vent(PALETTE.rubber, 0.5, 0.4, 0.14, 0.9, 0.09, 3);
   // 表示板
-  kit.box(PALETTE.frame, 0.1, 0.5, 1.2, -0.2, 1.5, 0);
+  kit.box(PALETTE.frame, 0.1, 0.5, 1.2, -0.2, 1.64, 0); // 2026-12-17: 支えが無く宙に浮いていた → 屋根から吊る
   kit.build(root);
   const sign = glow(scene, 'station_sign', '#63e3d1');
-  glowBox(scene, sign, 0.02, 0.08, 1.0, -0.26, 1.7, 0, root);
+  glowBox(scene, sign, 0.02, 0.08, 1.0, -0.26, 1.84, 0, root);
   return { root };
 }
 
@@ -284,7 +284,7 @@ export function buildTerminalModel(scene) {
   kit.box('#2a3440', 0.04, 0.3, 0.5, 0.39, 0.9, 1.05);
   kit.build(model.root);
   const sign = glow(scene, 'terminal_sign', '#63e3d1');
-  glowBox(scene, sign, 0.02, 0.12, 0.9, -0.97, 1.9, 0, model.root);
+  glowBox(scene, sign, 0.02, 0.12, 0.9, -0.97, 2.08, 0, model.root); // 2026-12-17: 屋根の縁から 18cm 下に浮いていた
   return model;
 }
 
@@ -426,7 +426,7 @@ export function buildPassengerStationModel(scene) {
   glowBox(scene, sign, 0.02, 0.18, 0.86, -0.37, 1.7, -0.3, root);
   glowBox(scene, sign, 0.02, 0.18, 0.86, -0.23, 1.7, -0.3, root);
   const lamp = glow(scene, 'pstation_lamp', '#fff2c4');
-  glowBox(scene, lamp, 0.06, 0.03, 3.2, -0.62, 2.2, -0.3, root);
+  glowBox(scene, lamp, 0.06, 0.03, 3.2, -0.62, 2.25, -0.3, root); // 2026-12-17: 屋根の下に浮いていた
   return { root };
 }
 
@@ -447,12 +447,14 @@ export function buildPassengerLocoModel(scene) {
   kit.hazardStripe(0.86, 0.1, 0.04, 0, 0.36, -0.94, 'x', 6);
   // 屋根の機器（燃料で走るエンジンの排気・ラジエーター）
   kit.box(PALETTE.frameLight, 0.6, 0.06, 1.3, 0, 1.24, 0.25);
-  kit.vent(PALETTE.rubber, 0.5, 0.12, 0, 1.3, 0.75, 2);
-  kit.cylinder(PALETTE.steel, 0.2, 0.12, 0.1, 0.24, 1.24, 0.6, { tessellation: 6 });
+  // 2026-12-17: 屋根の上に薄い板が宙に浮いていた（vent は壁用）→ 屋根に乗ったラジエーターの箱
+  kit.box(PALETTE.rubber, 0.5, 0.1, 0.3, 0, 1.3, 0.75);
+  for (const dz of [-0.1, 0, 0.1]) kit.box(PALETTE.frameLight, 0.5, 0.02, 0.03, 0, 1.4, 0.75 + dz);
+  kit.cylinder(PALETTE.steel, 0.2, 0.12, 0.1, 0.24, 1.3, 0.6, { tessellation: 6 });
   kit.build(root);
   const light = glow(scene, 'ploco_light', '#fff2c4');
-  glowBox(scene, light, 0.16, 0.06, 0.02, -0.26, 0.6, -0.95, root);
-  glowBox(scene, light, 0.16, 0.06, 0.02, 0.26, 0.6, -0.95, root);
+  glowBox(scene, light, 0.16, 0.06, 0.02, -0.26, 0.6, -0.94, root); // 2026-12-17: 鼻先から 1cm 浮いていた
+  glowBox(scene, light, 0.16, 0.06, 0.02, 0.26, 0.6, -0.94, root);
   const sign = glow(scene, 'ploco_sign', '#63e3d1');
   glowBox(scene, sign, 0.4, 0.06, 0.02, 0, 1.06, -0.55, root);
   return { root };
@@ -503,7 +505,7 @@ export function buildFreightTerminalModel(scene) {
   kit.box('#2a3440', 0.04, 0.26, 0.6, 0.63, 0.86, 0);
   kit.build(root);
   const sign = glow(scene, 'fterm_sign', '#63e3d1');
-  glowBox(scene, sign, 0.02, 0.12, 0.7, 0.62, 1.2, 0, root);
+  glowBox(scene, sign, 0.02, 0.12, 0.7, 0.64, 1.2, 0, root); // 2026-12-17: 小屋の壁から 2cm 浮いていた
   const slots = [];
   for (const z of [-1.5, 1.5]) {
     const container = buildContainerModel(scene);
@@ -552,7 +554,7 @@ export function buildPassengerTerminalModel(scene) {
   glowBox(scene, sign, 0.02, 0.18, 0.86, 0.13, 1.76, -0.7, root);
   glowBox(scene, sign, 0.02, 0.18, 0.86, 0.27, 1.76, -0.7, root);
   const lamp = glow(scene, 'pterm_lamp', '#fff2c4');
-  glowBox(scene, lamp, 0.06, 0.03, 4.0, -0.5, 2.28, -0.7, root);
+  glowBox(scene, lamp, 0.06, 0.03, 4.0, -0.5, 2.33, -0.7, root); // 2026-12-17: 屋根の下に浮いていた
   return { root };
 }
 
@@ -746,10 +748,11 @@ export function buildTankWagonModel(scene) {
   const root = new TransformNode('tank_root', scene);
   const kit = new ModelKit(scene, 'tank');
   wideUnderframe(kit);
-  kit.pipe('#9aa3a8', 3.6, 1.5, 0, 1.4, 0, 'z', { tessellation: 16 });
-  kit.box(PALETTE.frame, 0.5, 0.2, 0.5, 0, 2.15, 0);
-  kit.pipe(PALETTE.yellow, 0.1, 1.56, 0, 1.4, -1.2, 'z', { tessellation: 16 });
-  kit.pipe(PALETTE.yellow, 0.1, 1.56, 0, 1.4, 1.2, 'z', { tessellation: 16 });
+  // 2026-12-17: タンクが台枠から 5cm 浮いていた → 台枠に載る高さ
+  kit.pipe('#9aa3a8', 3.6, 1.5, 0, 1.35, 0, 'z', { tessellation: 16 });
+  kit.box(PALETTE.frame, 0.5, 0.2, 0.5, 0, 2.08, 0);
+  kit.pipe(PALETTE.yellow, 0.1, 1.56, 0, 1.35, -1.2, 'z', { tessellation: 16 });
+  kit.pipe(PALETTE.yellow, 0.1, 1.56, 0, 1.35, 1.2, 'z', { tessellation: 16 });
   kit.build(root);
   return { root };
 }

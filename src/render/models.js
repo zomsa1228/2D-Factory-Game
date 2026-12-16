@@ -160,7 +160,8 @@ export function buildMinerModel(scene) {
   kit.cylinder(PALETTE.frame, 0.7, 0.16, 0.14, 0.55, 1.5, 0.45, { tessellation: 6 });
   kit.cylinder(PALETTE.rubber, 0.08, 0.2, 0.2, 0.55, 2.2, 0.45, { tessellation: 6 });
   // 鉱石を運ぶ配管と正面の排出口
-  kit.pipe(PALETTE.steel, 0.9, 0.16, 0.45, 1.05, -0.4, 'z');
+  // 2026-12-17: 横向きで宙に浮いていた → 排出口の上から作業床の下まで立ち上げる
+  kit.cylinder(PALETTE.steel, 0.79, 0.16, 0.16, 0.45, 0.59, -0.8, { tessellation: 6 });
   kit.box(PALETTE.panel, 0.6, 0.45, 0.42, 0.45, 0.14, -0.95);
   kit.hazardStripe(0.6, 0.08, 0.44, 0.45, 0.59, -0.95, 'x', 4);
   kit.box(PALETTE.rubber, 0.4, 0.2, 0.05, 0.45, 0.22, -1.17);
@@ -181,7 +182,7 @@ export function buildMinerModel(scene) {
   accentLine(scene, root, 0.35, 0.36, 1.78, -0.55, 'y');
   // 回転灯
   const lamp = dynamicGlow(scene, 'miner_lamp', PALETTE.glowOrange);
-  glowBox(scene, lamp, 0.14, 0.14, 0.14, 0.55, 1.5 + 0.0, -0.3, root).position.y = 1.72;
+  glowBox(scene, lamp, 0.14, 0.14, 0.14, 0.22, 2.22, -0.42, root); // 2026-12-17: 宙に浮いていた → 外装の屋根の上
 
   let time = 0;
   return {
@@ -452,7 +453,8 @@ export function buildHubModel(scene) {
   kit.cylinder(PALETTE.yellow, 0.02, 1.2, 1.2, -1.3, 0.44, -0.75, { tessellation: 8 });
   kit.cylinder(PALETTE.rubber, 0.03, 1.0, 1.0, -1.3, 0.445, -0.75, { tessellation: 8 });
   for (let level = 0; level < 4; level += 1) {
-    kit.box(PALETTE.orange, 0.5, 0.06, 0.06, -2.05, 0.6 + level * 0.55, -0.75);
+    // 2026-12-17: 柱の間の宙に浮いていた横木 → 外側と内側の柱どうしを渡す
+    for (const x of [-2.25, -1.95]) kit.box(PALETTE.orange, 0.06, 0.06, 0.5, x, 0.6 + level * 0.55, -0.75);
   }
   kit.box(PALETTE.frame, 0.1, 2.4, 0.1, -2.25, 0.32, -0.95);
   kit.box(PALETTE.frame, 0.1, 2.4, 0.1, -2.25, 0.32, -0.55);
@@ -525,7 +527,7 @@ export function buildHubModel(scene) {
 
   const shuttle = buildShuttleModel(scene);
   shuttle.root.parent = root;
-  const pad = { x: -1.3, y: 0.62, z: -0.75 };
+  const pad = { x: -1.3, y: 0.505, z: -0.75 }; // 2026-12-17: 発射台から 11cm 浮いていた → 噴射口が台に乗る高さ
   shuttle.root.position.set(pad.x, pad.y, pad.z);
 
   // ロケットの横の倉庫（納品物の入るコンテナ）と、ロケットへ運ぶ短いベルト（1.0.0 仕様 5.4・5.5）
@@ -549,7 +551,7 @@ export function buildHubModel(scene) {
   lidKit.box(PALETTE.frame, 0.52, 0.04, 0.44, 0, 0, -0.22);
   lidKit.build(lid);
   const readyLamp = dynamicGlow(scene, 'hub_ready_lamp', PALETTE.glowTeal);
-  glowBox(scene, readyLamp, 0.5, 0.04, 0.04, 0, 0.62, -0.32, depot);
+  glowBox(scene, readyLamp, 0.5, 0.04, 0.04, 0, 0.08, -0.33, depot); // 2026-12-17: 宙に浮いていた → 台の前の縁
   // 打ち上げの煙（簡単な板の玉。演出中だけ見える）
   const smoke = [];
   const smokeMat = new StandardMaterial('hub_smoke', scene);
