@@ -168,6 +168,7 @@ export class SaveSystem {
       mapPoints: game.mapPoints?.toJSON() ?? null,
       story: game.story?.toJSON() ?? null, // 1.0.0 段階7b: Logi の通信・ロアの記録
       dayClock: game.dayClock?.toJSON() ?? null,
+      ...(game.respawnBedId ? { respawnBedId: game.respawnBedId } : {}),
       ammo: Object.fromEntries(game.ammo ?? []),
       farm: game.farm?.toJSON() ?? null,
       gameVersion: '0.7.1',

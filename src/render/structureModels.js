@@ -539,6 +539,30 @@ export function buildEquipmentWorkshopModel(scene) {
 }
 STRUCTURE_MODEL_FACTORIES.equipment_workshop = buildEquipmentWorkshopModel;
 
+/**
+ * ベッド（1×2、2026-12-16）: 鉄パイプの枠に厚いマットレス、毛布と枕。頭は後ろ（+Z）。
+ * 使うと復活地点になる。夜に使うと朝まで眠る
+ */
+export function buildBedModel(scene) {
+  const root = new TransformNode('bed_root', scene);
+  const kit = new ModelKit(scene, 'bed');
+  // 脚と枠（ガンメタルの鉄パイプ）
+  for (const x of [-0.4, 0.4]) for (const z of [-0.88, 0.88]) kit.box(PALETTE.frame, 0.07, 0.3, 0.07, x, 0, z);
+  kit.box(PALETTE.frame, 0.86, 0.06, 1.84, 0, 0.26, 0);
+  // 頭側の板（高い）と足側の板
+  kit.box(PALETTE.frameLight, 0.86, 0.5, 0.06, 0, 0.26, 0.9);
+  kit.box(PALETTE.orange, 0.7, 0.04, 0.07, 0, 0.66, 0.9);
+  kit.box(PALETTE.frameLight, 0.86, 0.22, 0.06, 0, 0.26, -0.9);
+  // マットレス・毛布・枕
+  kit.box(PALETTE.panel, 0.8, 0.14, 1.74, 0, 0.32, 0);
+  kit.box('#5a6b4a', 0.84, 0.08, 1.1, 0, 0.44, -0.3);
+  kit.box('#4a5a3c', 0.84, 0.02, 0.08, 0, 0.52, 0.22);
+  kit.box('#e9e4d8', 0.56, 0.1, 0.3, 0, 0.46, 0.66);
+  kit.build(root);
+  return { root };
+}
+STRUCTURE_MODEL_FACTORIES.bed = buildBedModel;
+
 /** モデルの指定がない設備（Mod で足した設備など）の汎用モデル。大きさに合わせた箱 */
 export function buildGenericModel(scene, def) {
   const root = new TransformNode('generic_root', scene);

@@ -825,7 +825,7 @@
     },
     {
       "id": "storage_small",
-      "name": "小型倉庫",
+      "name": "チェスト",
       "kind": "storage",
       "category": "storage",
       "model": "storage_small",
@@ -843,7 +843,7 @@
           "amount": 10
         }
       ],
-      "description": "手で出し入れするだけの小さな倉庫。24スタック。ベルトはつながらない。"
+      "description": "手で出し入れするだけの小さな箱（旧 小型倉庫）。24スタック。ベルトはつながらない。"
     },
     {
       "id": "storage",
@@ -852,8 +852,8 @@
       "category": "storage",
       "model": "storage",
       "size": {
-        "width": 1,
-        "depth": 2,
+        "width": 2,
+        "depth": 3,
         "height": 2
       },
       "placement": "ground",
@@ -874,7 +874,7 @@
           "kind": "item",
           "io": "in",
           "x": 0,
-          "z": 1,
+          "z": 2,
           "side": "back"
         },
         {
@@ -893,8 +893,8 @@
       "category": "storage",
       "model": "storage_large",
       "size": {
-        "width": 2,
-        "depth": 3,
+        "width": 3,
+        "depth": 4,
         "height": 2
       },
       "placement": "ground",
@@ -915,7 +915,7 @@
           "kind": "item",
           "io": "in",
           "x": 0,
-          "z": 2,
+          "z": 3,
           "side": "back"
         },
         {
@@ -934,8 +934,8 @@
       "category": "storage",
       "model": "storage_filter",
       "size": {
-        "width": 1,
-        "depth": 2,
+        "width": 2,
+        "depth": 3,
         "height": 2
       },
       "placement": "ground",
@@ -957,7 +957,7 @@
           "kind": "item",
           "io": "in",
           "x": 0,
-          "z": 1,
+          "z": 2,
           "side": "back"
         },
         {
@@ -3865,6 +3865,31 @@
       ],
       "description": "銃とアタッチメント（サイト・マズル・アンダーバレル）を作り、銃に付け替える台。銃とアタッチメントはここでしか作れない。アタッチメントは部位ごとに付けられる個数だけ付けられる。電気は要らない。",
       "id": "gun_workbench"
+    },
+    {
+      "id": "bed",
+      "name": "ベッド",
+      "kind": "bed",
+      "category": "special",
+      "model": "bed",
+      "size": {
+        "width": 1,
+        "depth": 2,
+        "height": 0.8
+      },
+      "placement": "ground",
+      "unlockedAtStart": true,
+      "cost": [
+        {
+          "item": "wood",
+          "amount": 10
+        },
+        {
+          "item": "iron_plate",
+          "amount": 4
+        }
+      ],
+      "description": "使うとここが倒れたときに戻る場所（復活地点）になる。夜（18:00〜6:00）に使うと朝6時まで眠る。最後に使ったベッドが復活地点。"
     },
     {
       "name": "シンク",
