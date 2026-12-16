@@ -756,7 +756,7 @@ body.is-intro #ui-root > *:not(.logi-comms):not(.landing-skip) { visibility: hid
 }
 .landing-skip .icon { width: 16px; height: 16px; }
 
-/* スマホ: ふだんの通信は操作の邪魔をしない（タップを通す）。2.8.0 で縦横とも画面の下に小さく（2026-12-15 ユーザー）。位置は末尾の 2.8.0 の節 */
+/* スマホ: ふだんの通信は操作の邪魔をしない（タップを通す）。2.10.0 で縦横とも画面の下に小さく（2026-12-15 ユーザー）。位置は末尾の 2.10.0 の節 */
 html body.is-touch .logi-comms:not(.is-dialog) .logi-comms__card { pointer-events: none; }
 
 /* 1.0.0 段階7c（E18⑤）: 納品数が増えたとき、数字が少し跳ねる */
@@ -807,7 +807,7 @@ body.is-touch .hud-menu .btn--view { display: none; }
 /* 一人称視点で武器を持っていないときの照準は中央の点だけ */
 .fp-crosshair.is-dot .fp-crosshair__line { display: none; }
 
-/* ---------- 2.8.0 基礎UI・操作（2026-12-16） ---------- */
+/* ---------- 2.10.0 基礎UI・操作（2026-12-16） ---------- */
 /* 建築メニュー: 素材が足りない設備は名前を赤にしてグレーアウト（2026-12-12 ユーザー。選ぶ・メモに足すことはできる） */
 .palette-item.is-short:not(.is-locked) { opacity: 0.55; filter: grayscale(0.7); }
 .palette-item.is-short:not(.is-locked) .palette-item__name { color: var(--danger, #e2574c); }

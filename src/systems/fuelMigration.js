@@ -16,7 +16,7 @@ export const FUEL_TO_PACKAGED = {
 const FLUID_KEYS = new Set(['inputs', 'fluidIn', 'fluidOut', 'fluidStore', 'fluid', 'networks']);
 
 /** セーブ（JSONのオブジェクト）をその場で書き換える。書き換えたら true */
-/** 液体燃料 → パック燃料。'constructor' など Object の元からある名前に当たらないよう、自分のキーだけ見る（2.8.0 で修正） */
+/** 液体燃料 → パック燃料。'constructor' など Object の元からある名前に当たらないよう、自分のキーだけ見る（2.10.0 で修正） */
 function packagedOf(id) {
   return typeof id === 'string' && Object.hasOwn(FUEL_TO_PACKAGED, id) ? FUEL_TO_PACKAGED[id] : undefined;
 }
