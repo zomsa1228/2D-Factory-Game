@@ -49,7 +49,7 @@ export const WEAPON_SPECS = {
  * 振りのキー（右肩からの手首の位置・刃の向き・胴のひねり）。時刻は秒。
  * twist > 0 = 右肩を後ろへ引く（振りかぶり）、< 0 = 左へ振り抜く。pole はひじの向き。
  */
-const SLASHES = {
+export const SLASHES = { // 一人称の手前の剣・短剣・槍も同じ振りを使う（systems/fpToolView.js、2026-12-16）
   sword: [
     { // 袈裟斬り: 右肩の上から左下へ
       keys: [
@@ -346,6 +346,8 @@ export function createWeaponRig(scene, ctx) {
       samples.length = 0;
       return st.slash.contact;
     },
+    /** 今の振り（SLASHES の1つ: keys・contact・end）。一人称の手前の剣も同じ振りを使う（2026-12-16） */
+    currentSlash() { return st.slash ?? null; },
     /** 構えているか（押している間など）。true の間は構え続ける */
     setAiming(on) { st.aiming = Boolean(on); },
     /** 構えの度合い（0〜1）。1 に近ければすぐ撃てる */
