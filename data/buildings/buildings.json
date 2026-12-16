@@ -1457,6 +1457,36 @@
       "description": "コンテナ1個をそのまま載せるトラック。コンテナターミナルの東側（線路と反対側）に止めると、ターミナルの設定に合わせて自動でコンテナを受け渡す（「載せ替え」なら列車とトラックのあいだでコンテナを載せ替える）。トラックターミナルでは、コンテナの中身を品物として出し入れする。路線を組むとトラック用の道を通って自動運転もできる。燃料で走る。近づいて E で運転。"
     },
     {
+      "id": "tanker_truck",
+      "name": "液体輸送トラック",
+      "kind": "vehicle",
+      "category": "transport",
+      "model": "tanker_truck",
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 1.8
+      },
+      "placement": "vehicle",
+      "vehicle": "tanker_truck",
+      "fluidCapacity": 2400,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 40
+        },
+        {
+          "item": "steel_pipe",
+          "amount": 20
+        },
+        {
+          "item": "rotor",
+          "amount": 5
+        }
+      ],
+      "description": "液体や気体をタンクで運ぶトラック（2026-12-16）。タンクには1種類だけ入る（空になるまで別のものは入らない）。液体トラックターミナルに止まると自動で積み下ろしし、路線を組めば自動運転もする。トラックだけ体力があり、速い速度でぶつかると傷み、0で大破する。大破すると積荷によっては爆発する: 気体は大爆発（近くにいると助からない）、燃える液体は小さな爆発、水などはこぼれるだけ。燃料で走る。近づいて E で運転。"
+    },
+    {
       "id": "explorer",
       "name": "探索車",
       "kind": "vehicle",
@@ -2447,6 +2477,60 @@
       }
     },
     {
+      "id": "tanker_terminal",
+      "name": "液体トラックターミナル",
+      "kind": "truck_terminal",
+      "category": "transport",
+      "model": "tanker_terminal",
+      "size": {
+        "width": 4,
+        "depth": 4,
+        "height": 1
+      },
+      "placement": "ground",
+      "fluidDock": true,
+      "fluidCapacity": 1200,
+      "roadLane": {
+        "x": 0
+      },
+      "fuelSlots": 2,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 2,
+          "z": 3,
+          "side": "back"
+        },
+        {
+          "kind": "fluid",
+          "io": "out",
+          "x": 3,
+          "z": 3,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 3,
+          "z": 0,
+          "side": "right",
+          "role": "fuel"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 40
+        },
+        {
+          "item": "steel_pipe",
+          "amount": 20
+        }
+      ],
+      "description": "液体輸送トラックのための、道が一体になった積み下ろし場（4×4、2026-12-16）。西側の2列が道で、両端の紫の矢印のところにトラック用の道をつなぐ。東側に1200m³のタンク。「積む」は後ろの左の入口のパイプで届いた液体・気体を貯めて、止まったトラックのタンクへ入れる。「降ろす」はトラックのタンクの中身を受け取り、後ろの右の出口のパイプへ出す。燃料置き場に燃料を入れておくと、止まったトラックに自動で給油する。"
+    },
+    {
       "id": "locomotive",
       "name": "列車（機関車）（旧・幅1）",
       "kind": "train",
@@ -2954,6 +3038,172 @@
       }
     },
     {
+      "id": "air_compressor",
+      "name": "大気圧縮機",
+      "kind": "fluid_extractor",
+      "category": "production",
+      "model": "air_compressor",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2.4
+      },
+      "placement": "ground",
+      "fixedResource": "air",
+      "fixedPurity": "normal",
+      "baseFluidPerMinute": 60,
+      "purityMultiplier": {
+        "low": 0.5,
+        "normal": 1,
+        "high": 2
+      },
+      "fluidCapacity": 50,
+      "powerMW": 15,
+      "defaultClockSpeed": 1.0,
+      "gas": true,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "steel_pipe",
+          "amount": 10
+        },
+        {
+          "item": "motor",
+          "amount": 2
+        },
+        {
+          "item": "iron_plate",
+          "amount": 20
+        }
+      ],
+      "description": "まわりの空気を吸い込んで圧縮し、空気（気体）として毎分60m³出す。どこにでも置ける（資源の源は要らない）。正面の左が気体の出口。分解機で窒素と酸素に分ける。"
+    },
+    {
+      "id": "electrolyzer",
+      "name": "分解機",
+      "kind": "processor",
+      "category": "production",
+      "model": "electrolyzer",
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 2.6
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "fluidCapacity": 50,
+      "defaultRecipe": "split_air",
+      "powerMW": 30,
+      "defaultClockSpeed": 1.0,
+      "gas": true,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 0,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "fluid",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        },
+        {
+          "kind": "fluid",
+          "io": "out",
+          "x": 1,
+          "z": 0,
+          "side": "front",
+          "slot": 2
+        }
+      ],
+      "cost": [
+        {
+          "item": "steel_beam",
+          "amount": 10
+        },
+        {
+          "item": "cable",
+          "amount": 20
+        },
+        {
+          "item": "circuit_board",
+          "amount": 5
+        }
+      ],
+      "description": "空気を窒素と酸素に、水を水素と酸素に分ける（レシピで選ぶ）。後ろの左が入口。正面の左が1つ目の出口（窒素・水素）、右が2つ目の出口（酸素）。どちらかの出口が詰まると止まるので、両方をパイプで受ける。"
+    },
+    {
+      "id": "synthesizer",
+      "name": "合成機",
+      "kind": "processor",
+      "category": "production",
+      "model": "synthesizer",
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 2.8
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "fluidCapacity": 50,
+      "defaultRecipe": "ammonia",
+      "powerMW": 40,
+      "defaultClockSpeed": 1.0,
+      "gas": true,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 0,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 1,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "fluid",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "steel_pipe",
+          "amount": 20
+        },
+        {
+          "item": "modular_frame",
+          "amount": 5
+        },
+        {
+          "item": "motor",
+          "amount": 4
+        }
+      ],
+      "description": "2種類の気体を高い圧力で合わせる。窒素＋水素でアンモニア。後ろの2つが入口（どちらに何をつないでもよい）、正面の左が出口。"
+    },
+    {
       "id": "blender",
       "name": "混合機",
       "kind": "processor",
@@ -3062,6 +3312,10 @@
         {
           "item": "rocket_fuel",
           "energyMJ": 3600
+        },
+        {
+          "item": "hydrogen",
+          "energyMJ": 300
         }
       ],
       "ports": [
@@ -3083,7 +3337,7 @@
           "amount": 40
         }
       ],
-      "description": "液体の燃料（精製機・混合機で作る）をパイプで受け取って燃やし、最大150MW。後ろの辺の真ん中の液体口にパイプをつなぐ。",
+      "description": "液体の燃料（精製機・混合機で作る）や水素（水素燃料）をパイプで受け取って燃やし、最大150MW。後ろの辺の真ん中の液体口にパイプをつなぐ。",
       "modelSize": {
         "width": 2,
         "depth": 3,

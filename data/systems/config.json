@@ -290,6 +290,10 @@
         {
           "item": "packaged_rocket_fuel",
           "energyMJ": 3600
+        },
+        {
+          "item": "hydrogen_cylinder",
+          "energyMJ": 1200
         }
       ]
     },
@@ -362,6 +366,10 @@
         {
           "item": "packaged_rocket_fuel",
           "energyMJ": 3600
+        },
+        {
+          "item": "hydrogen_cylinder",
+          "energyMJ": 1200
         }
       ]
     },
@@ -416,10 +424,97 @@
         {
           "item": "packaged_rocket_fuel",
           "energyMJ": 3600
+        },
+        {
+          "item": "hydrogen_cylinder",
+          "energyMJ": 1200
         }
       ],
       "_note": "コンテナトラック（2026-12-03、仮値）。トラックと同じ走り。貨物ターミナルの横に止まると自動でコンテナを受け渡す",
       "containerBay": true
+    },
+    "tanker_truck": {
+      "length": 2.6,
+      "width": 1.15,
+      "accel": 7,
+      "brake": 16,
+      "reverseAccel": 4,
+      "maxSpeedRoad": 16,
+      "maxSpeedOffroad": 8,
+      "maxReverse": 5,
+      "drag": 0.25,
+      "rolling": 1.2,
+      "steerRate": 2.4,
+      "steerFullSpeed": 5,
+      "gripRoad": 8,
+      "gripOffroad": 3.5,
+      "bounce": 0.3,
+      "modelScale": 0.8,
+      "fuelMW": 75,
+      "fuelSlots": 1,
+      "fuels": [
+        {
+          "item": "wood",
+          "energyMJ": 100
+        },
+        {
+          "item": "biomass",
+          "energyMJ": 180
+        },
+        {
+          "item": "solid_biofuel",
+          "energyMJ": 450
+        },
+        {
+          "item": "coal",
+          "energyMJ": 300
+        },
+        {
+          "item": "petroleum_coke",
+          "energyMJ": 180
+        },
+        {
+          "item": "packaged_fuel",
+          "energyMJ": 750
+        },
+        {
+          "item": "packaged_turbofuel",
+          "energyMJ": 2000
+        },
+        {
+          "item": "packaged_rocket_fuel",
+          "energyMJ": 3600
+        },
+        {
+          "item": "hydrogen_cylinder",
+          "energyMJ": 1200
+        }
+      ],
+      "_note": "液体輸送トラック（2026-12-16、仮値）。トラックと同じ走り。タンク（buildings の fluidCapacity）に液体・気体を1種類だけ積む。液体トラックターミナルに止まると fluidPerSecond m³/秒で積み下ろし",
+      "fluidPerSecond": 100,
+      "cargo": false,
+      "_crashNote": "事故（2026-12-16 ユーザー: HPはトラックだけ、気体は全部爆発）。crashSpeed ブロック/秒より速くぶつかると (速さ − crashSpeed) × crashDamage だけ体力が減り、0で大破。大破時の爆発: 気体=大爆発（bigRadius 以内のプレイヤーは即死）、燃える液体=小爆発（smallRadius 以内に smallDamage）、それ以外はこぼれるだけ",
+      "maxHp": 100,
+      "crashSpeed": 5,
+      "crashDamage": 12,
+      "explosion": {
+        "bigRadius": 10,
+        "smallRadius": 4,
+        "smallDamage": 40,
+        "flammable": [
+          "fuel",
+          "turbo_fuel",
+          "rocket_fuel",
+          "crude_oil",
+          "heavy_oil_residue"
+        ]
+      },
+      "repairCost": [
+        {
+          "item": "iron_plate",
+          "amount": 10
+        }
+      ]
     }
   },
   "timing": {
@@ -486,6 +581,10 @@
         {
           "item": "packaged_rocket_fuel",
           "energyMJ": 3600
+        },
+        {
+          "item": "hydrogen_cylinder",
+          "energyMJ": 1200
         }
       ]
     },

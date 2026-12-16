@@ -81,6 +81,19 @@ export function buildTruckModel(scene, options = {}) {
     kit.cylinder(PALETTE.steel, 0.7, 0.08, 0.08, 0.68, 0.7, -0.36, { tessellation: 6 });
     kit.build(body);
   }
+  // 液体輸送トラック（2026-12-16）: 荷台に横倒しのタンク。帯と警告板、後ろの弁（素材の車体にも載せるので別キット）
+  if (options.tankBed) {
+    const tk = new ModelKit(scene, 'truck_tank');
+    for (const z of [-0.3, 1.14]) tk.box(PALETTE.frame, 1.1, 0.22, 0.14, 0, 0.56, z);
+    tk.pipe(PALETTE.panel, 1.86, 1.06, 0, 1.16, 0.42, 'z', { tessellation: 12 });
+    for (const z of [-0.5, 1.34]) tk.pipe(PALETTE.frameLight, 0.06, 1.1, 0, 1.16, z, 'z', { tessellation: 12 });
+    for (const z of [0.12, 0.72]) tk.pipe(options.accent ?? PALETTE.orange, 0.08, 1.1, 0, 1.16, z, 'z', { tessellation: 12 });
+    tk.box(PALETTE.frameLight, 0.5, 0.06, 1.4, 0, 1.68, 0.42);
+    tk.box('#d8c04a', 0.04, 0.3, 0.3, 0.55, 1.02, 0.42, { rz: 0 });
+    tk.box('#d8c04a', 0.04, 0.3, 0.3, -0.55, 1.02, 0.42);
+    tk.pipe(PALETTE.steel, 0.2, 0.14, 0, 0.72, 1.45, 'z', { tessellation: 6 });
+    tk.build(body);
+  }
 
   // 車輪（前2・後4）
   const wheels = [];
@@ -310,4 +323,6 @@ export const VEHICLE_MODEL_FACTORIES = {
   // コンテナトラック（2026-12-03）: 黄色の帯。荷台はコンテナ専用（模型は同じ形で、コンテナを載せると見える）
   container_truck: (scene) => buildTruckModel(scene, { accent: PALETTE.yellow }),
   explorer: buildExplorerModel,
+  // 液体輸送トラック（2026-12-16）: 水色の帯と荷台のタンク
+  tanker_truck: (scene) => buildTruckModel(scene, { accent: '#4aa8c8', tankBed: true }),
 };
