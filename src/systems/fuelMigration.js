@@ -17,19 +17,24 @@ export const FUEL_TO_PACKAGED = {
 const FLUID_KEYS = new Set(['inputs', 'fluidIn', 'fluidOut', 'fluidOut2', 'fluidStore', 'fluid', 'networks', 'tank', 'fuelFluid', 'fluidFuel']);
 
 /** セーブ（JSONのオブジェクト）をその場で書き換える。書き換えたら true */
+/** 液体燃料 → パック燃料。'constructor' など Object の元からある名前に当たらないよう、自分のキーだけ見る（2.10.0 で修正） */
+function packagedOf(id) {
+  return typeof id === 'string' && Object.hasOwn(FUEL_TO_PACKAGED, id) ? FUEL_TO_PACKAGED[id] : undefined;
+}
+
 export function migrateFluidFuels(saved, data) {
   let changed = false;
   for (const building of saved?.factory?.buildings ?? []) {
     const def = data.buildings.get(building.typeId);
     if (!def) continue;
     const fuel = building.fuel;
-    if (def.fluidFuels && fuel?.item && FUEL_TO_PACKAGED[fuel.item]) {
+    if (def.fluidFuels && fuel?.item && packagedOf(fuel.item)) {
       if (!building.fluidIn) building.fluidIn = { item: fuel.item, amount: Math.min(fuel.amount ?? 0, def.fluidCapacity ?? 50) };
       building.fuel = null;
       changed = true;
     }
     const out = building.output;
-    if (out?.item && FUEL_TO_PACKAGED[out.item] && def.kind === 'processor') {
+    if (out?.item && packagedOf(out.item) && def.kind === 'processor') {
       if (!building.fluidOut) building.fluidOut = { item: out.item, amount: out.amount ?? 0 };
       building.output = null;
       changed = true;
@@ -38,8 +43,8 @@ export function migrateFluidFuels(saved, data) {
   const walk = (node) => {
     if (Array.isArray(node)) {
       // 持ち物の並び [itemId, amount]
-      if (node.length === 2 && typeof node[0] === 'string' && typeof node[1] === 'number' && FUEL_TO_PACKAGED[node[0]]) {
-        node[0] = FUEL_TO_PACKAGED[node[0]];
+      if (node.length === 2 && typeof node[0] === 'string' && typeof node[1] === 'number' && packagedOf(node[0])) {
+        node[0] = packagedOf(node[0]);
         changed = true;
         return;
       }
@@ -47,15 +52,15 @@ export function migrateFluidFuels(saved, data) {
       return;
     }
     if (!node || typeof node !== 'object') return;
-    if (typeof node.item === 'string' && FUEL_TO_PACKAGED[node.item]) {
-      node.item = FUEL_TO_PACKAGED[node.item];
+    if (typeof node.item === 'string' && packagedOf(node.item)) {
+      node.item = packagedOf(node.item);
       changed = true;
     }
     for (const key of Object.keys(node)) {
       if (FLUID_KEYS.has(key)) continue;
       const value = node[key];
-      if (FUEL_TO_PACKAGED[key] && typeof value === 'number') {
-        const to = FUEL_TO_PACKAGED[key];
+      if (packagedOf(key) && typeof value === 'number') {
+        const to = packagedOf(key);
         node[to] = (node[to] ?? 0) + value;
         delete node[key];
         changed = true;

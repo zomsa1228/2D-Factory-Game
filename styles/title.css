@@ -78,9 +78,9 @@
 
 .title-screen__content {
   position: absolute;
-  top: calc(9vh + var(--safe-top));
-  right: calc(6vw + var(--safe-right));
-  bottom: calc(5vh + var(--safe-bottom));
+  top: calc(calc(9 * var(--vh, 1vh)) + var(--safe-top));
+  right: calc(calc(6 * var(--vw, 1vw)) + var(--safe-right));
+  bottom: calc(calc(5 * var(--vh, 1vh)) + var(--safe-bottom));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -116,7 +116,7 @@
   margin: 0;
   font-family: var(--font-body);
   font-weight: 900;
-  font-size: clamp(56px, 10.5vw, 168px);
+  font-size: clamp(56px, calc(10.5 * var(--vw, 1vw)), 168px);
   line-height: 0.95;
   letter-spacing: -0.015em;
   color: #fff;
@@ -508,14 +508,14 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
       linear-gradient(0deg, rgba(8, 12, 16, 0.7), transparent 45%);
   }
   .title-screen__content {
-    top: calc(8vh + var(--safe-top));
+    top: calc(calc(8 * var(--vh, 1vh)) + var(--safe-top));
     left: calc(20px + var(--safe-left));
     right: calc(20px + var(--safe-right));
     bottom: calc(24px + var(--safe-bottom));
     max-width: none;
   }
   .title-brand { justify-items: center; text-align: center; width: 100%; }
-  .title-brand__name { font-size: clamp(44px, 14.5vw, 120px); }
+  .title-brand__name { font-size: clamp(44px, calc(14.5 * var(--vw, 1vw)), 120px); }
   .title-brand__eyebrow { font-size: 11px; letter-spacing: 0.24em; }
   .title-brand__kana { margin-right: 0; }
   .title-side { width: min(310px, 100%); }
@@ -524,11 +524,11 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
 /* ---------- 横長で背の低い画面（スマホ横） ---------- */
 @media (orientation: landscape) and (max-height: 520px) {
   .title-screen__content {
-    top: calc(14px + var(--safe-top) + 4vh);
+    top: calc(14px + var(--safe-top) + calc(4 * var(--vh, 1vh)));
     bottom: calc(18px + var(--safe-bottom));
     right: calc(28px + var(--safe-right));
   }
-  .title-brand__name { font-size: clamp(44px, 9vw, 96px); }
+  .title-brand__name { font-size: clamp(44px, calc(9 * var(--vw, 1vw)), 96px); }
   .title-brand__eyebrow { font-size: 11px; }
   .title-brand__kana { font-size: 12px; }
   .title-side { width: min(290px, 100%); gap: 6px; }
@@ -542,7 +542,7 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   .title-screen.is-newgame .title-brand__eyebrow,
   .title-screen.is-newgame .title-brand__rule,
   .title-screen.is-newgame .title-brand__kana { display: none; }
-  .title-screen.is-newgame .title-brand__name { font-size: clamp(32px, 6vw, 56px); }
+  .title-screen.is-newgame .title-brand__name { font-size: clamp(32px, calc(6 * var(--vw, 1vw)), 56px); }
   .title-screen.is-newgame .title-side { width: min(420px, 100%); }
   .title-newgame__sizes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .title-size { padding: 5px 2px; }

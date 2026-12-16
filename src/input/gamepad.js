@@ -1,3 +1,4 @@
+import { toUi } from '../ui/viewScale.js';
 /**
  * gamepad.js
  * Xbox 系（XInput）コントローラーの操作（2026-12-02 ユーザー指示: iOS / Android / Windows / Mac で Xbox コントローラーが動けば良い）。
@@ -489,8 +490,8 @@ export class GamepadControls {
 
     const center = this.buildCenter();
     this.reticle.hidden = !this.usingPad;
-    this.reticle.style.left = `${center.pageX}px`;
-    this.reticle.style.top = `${center.pageY}px`;
+    this.reticle.style.left = `${toUi(center.pageX)}px`;
+    this.reticle.style.top = `${toUi(center.pageY)}px`;
     this.reticle.classList.toggle('is-remove', buildMode.removeMode);
     const moved = left.x || left.y || right.x || Math.abs(right.y) > 0.05;
     const centerChanged = !this.lastCenter || Math.abs(this.lastCenter.x - center.x) > 1 || Math.abs(this.lastCenter.y - center.y) > 1;
@@ -646,9 +647,10 @@ export class GamepadControls {
     const appearing = ring.hidden;
     ring.style.transition = appearing ? 'none' : '';
     ring.hidden = false;
-    ring.style.transform = `translate(${left - pad}px, ${top - pad}px)`;
-    ring.style.width = `${right - left + pad * 2}px`;
-    ring.style.height = `${bottom - top + pad * 2}px`;
+    // 見た目の px を UI の px に（ページの拡大を打ち消しているとき、src/ui/viewScale.js）
+    ring.style.transform = `translate(${toUi(left) - pad}px, ${toUi(top) - pad}px)`;
+    ring.style.width = `${toUi(right - left) + pad * 2}px`;
+    ring.style.height = `${toUi(bottom - top) + pad * 2}px`;
   }
 
   setFocus(element, list) {

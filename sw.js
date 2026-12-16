@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '880eee33059f';
+const VERSION = '65fb3b71d639';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -22,6 +22,7 @@ const PRECACHE = [
   "data/recipes/recipes.json",
   "data/story/logi.json",
   "data/systems/config.json",
+  "data/test-saves/basic-ui-test.json",
   "data/test-saves/belt-extend-test.json",
   "data/test-saves/benchmark-course-test.json",
   "data/test-saves/building-v280-test.json",
@@ -265,6 +266,7 @@ const PRECACHE = [
   "src/systems/areas.js",
   "src/systems/benchmark.js",
   "src/systems/bgm.js",
+  "src/systems/buildMemo.js",
   "src/systems/buildMode.js",
   "src/systems/combat.js",
   "src/systems/containerSwap.js",
@@ -328,6 +330,7 @@ const PRECACHE = [
   "src/ui/titleScreen.js",
   "src/ui/touchControls.js",
   "src/ui/uiLayout.js",
+  "src/ui/viewScale.js",
   "src/ui/worldOverlay.js",
   "src/world/buildGrid.js",
   "src/world/chunkWorld.js",

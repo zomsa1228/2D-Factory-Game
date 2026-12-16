@@ -26,7 +26,7 @@ import { WorldRenderer } from './render/worldRenderer.js';
 import { CameraRig } from './render/cameraRig.js';
 import { InputManager } from './input/inputManager.js';
 import { GamepadControls } from './input/gamepad.js';
-import { GameSettings } from './systems/gameSettings.js';
+import { applyUiInsets, GameSettings } from './systems/gameSettings.js';
 import { setBindingResolvers, refreshBindingHints } from './ui/padGlyphs.js';
 import { Player } from './entities/player.js';
 import { Inventory } from './systems/inventory.js';
@@ -34,6 +34,7 @@ import { Factory } from './systems/factory.js';
 import { ManualMining } from './systems/manualMining.js';
 import { HubSystem, buildHubComplex } from './systems/hub.js';
 import { MapPoints } from './systems/mapPoints.js';
+import { BuildMemo } from './systems/buildMemo.js';
 import { StorySystem } from './systems/story.js';
 import { LandingScene } from './systems/landingScene.js';
 import { PortraitCompact } from './ui/portraitCompact.js';
@@ -110,6 +111,10 @@ const TRANSFORMER_MODE_NAMES = { on: '常に出す', off: '止める', pulse: '�
 import { FarmRenderer } from './render/farmRenderer.js';
 import { migrateSaveVersion } from './systems/migrations07.js';
 import { DeathCrates } from './systems/deathCrate.js';
+import { initViewScale } from './ui/viewScale.js';
+
+// ページが外から拡大されて開かれたら、UIを元の大きさに縮め戻す（2026-12-16）。ほかの resize より先に当てる
+initViewScale();
 
 const PURITY_NAMES = { low: '低純度', normal: '通常純度', high: '高純度' };
 
@@ -212,6 +217,7 @@ class Game {
     this.mining = new ManualMining(data, this.inventory, this.events);
     this.hub = new HubSystem(data, this.inventory, this.factory, this.events, this.worldConfig.seed);
     this.mapPoints = new MapPoints(this.events);
+    this.buildMemo = new BuildMemo(data, this.events); // 建築メモ（2026-12-16）
     this.dayClock = new DayClock(data, this.events); // 昼夜（仕様 13.5）
     this.handcraft = new Handcraft(data, this.inventory, this.events);
     /** 装備製作台での手作り（装備だけ。作業場の画面を開いている間だけ進む） */
@@ -366,7 +372,9 @@ class Game {
       this.input.setKeyBindings(settings.keyBindings());
       this.frameScheduler?.configure({ vsync: settings.get('vsync'), fpsLimit: settings.get('fpsLimit') });
       refreshBindingHints();
+      applyUiInsets(settings);
     });
+    applyUiInsets(this.settings); // UIの全体範囲（2026-12-16）
     this.buildMode = new BuildMode(this);
     this.saveSystem = new SaveSystem(this);
     this.touch = new TouchControls(this, uiRoot);
@@ -513,6 +521,7 @@ class Game {
     for (const entry of this.data.config.startInventory?.items ?? []) this.inventory.add(entry.item, entry.amount);
     this.hub.loadFrom({});
     this.mapPoints.loadFrom({});
+    this.buildMemo.loadFrom(null);
     this.story?.loadFrom({ fresh: true });
     this.dayClock.loadFrom(null);
     this.respawnBedId = null;
@@ -940,6 +949,7 @@ class Game {
     migrateSaveVersion(saved, this);
     this.hub.loadFrom(saved.hub);
     this.mapPoints.loadFrom(saved.mapPoints ?? {});
+    this.buildMemo.loadFrom(saved.buildMemo ?? null);
     this.story.loadFrom(saved.story ?? null);
     this.areas.reset();
     this.dayClock.loadFrom(saved.dayClock ?? null);

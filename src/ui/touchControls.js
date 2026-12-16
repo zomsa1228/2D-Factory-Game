@@ -14,6 +14,7 @@ import { el } from './dom.js';
 import { icon } from './icons.js';
 import { padText } from './padGlyphs.js';
 import { UI_GROUPS, UI_TARGETS, UI_TARGET_BY_ID, buildUiLayoutCss, previewRect, uiKey, visibleRect } from './uiLayout.js';
+import { toUi, toUiRect, uiHeight, uiWidth } from './viewScale.js';
 
 const LAYOUT_KEY = 'factory-proto-touch-layout';
 /** 調べる・攻撃・使うボタンの文字 → アイコン */
@@ -144,7 +145,8 @@ export class TouchControls {
     this.dashButton = press(fpsButton('dash', 'chevrons-up', 'ダッシュ', 'fps-btn--dash touch-btn--toggle'), 'dash');
 
     // 調べる対象（↓）の切り替え: 十字キー（2026-12-05 ユーザー: 切替ボタン・スワイプを置き換え）。
-    // ← → = 画面の左右の隣へ、↑ = 一番近いものを選ぶ、↓ = 選ぶのをやめる。探索中は常に出す
+    // ← → = 画面の左右の隣へ（最初は左端・右端から）、↑ = 一番近いもの（クイック。照準の絵）、↓ = やめる（キャンセル。✕の絵）。
+    // 2026-12-14 ユーザー: 上下左右の配置はそのまま、上下のアイコンだけ変える。探索中は常に出す
     const arm = (dir, iconName, action, label) => {
       const button = el('button', { class: `fps-dpad__btn fps-dpad__btn--${dir}`, type: 'button', 'aria-label': label }, [icon(iconName, { size: 18 })]);
       button.addEventListener('pointerdown', (event) => {
@@ -157,10 +159,10 @@ export class TouchControls {
       return button;
     };
     this.targetPad = el('div', { class: 'fps-dpad fps-ctl', 'aria-label': '調べる対象の切り替え' }, [
-      arm('up', 'chevron-up', 'targetNearest', '一番近い対象'),
+      arm('up', 'locate', 'targetNearest', '一番近い対象（クイック）'),
       arm('left', 'chevron-left', 'targetLeft', '左の対象'),
       arm('right', 'chevron-right', 'targetRight', '右の対象'),
-      arm('down', 'chevron-down', 'targetClear', '選ぶのをやめる'),
+      arm('down', 'x', 'targetClear', '選ぶのをやめる（キャンセル）'),
       el('span', { class: 'fps-dpad__hub', text: '対象' }),
     ]);
     this.register('target', this.targetPad, '調べる対象の十字キー');
@@ -320,8 +322,9 @@ export class TouchControls {
     const radius = 46;
 
     const update = (event) => {
-      let dx = event.clientX - center.x;
-      let dy = event.clientY - center.y;
+      // 見た目の px を UI の px に（ページの拡大を打ち消しているとき、src/ui/viewScale.js）
+      let dx = toUi(event.clientX - center.x);
+      let dy = toUi(event.clientY - center.y);
       const length = Math.hypot(dx, dy);
       if (length > radius) {
         dx = (dx / length) * radius;
@@ -348,8 +351,8 @@ export class TouchControls {
       const rest = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
       if (floating) {
         // 触った場所にスティックを移す（浮動スティック）
-        this.joystick.style.setProperty('--float-x', `${event.clientX - rest.x}px`);
-        this.joystick.style.setProperty('--float-y', `${event.clientY - rest.y}px`);
+        this.joystick.style.setProperty('--float-x', `${toUi(event.clientX - rest.x)}px`);
+        this.joystick.style.setProperty('--float-y', `${toUi(event.clientY - rest.y)}px`);
         center = { x: event.clientX, y: event.clientY };
       } else {
         center = rest;
@@ -609,15 +612,16 @@ export class TouchControls {
   /** 枠を実際のUIの位置（出ていなければ目安の位置＋ずれ）に置く */
   placeGhosts() {
     if (!this.ghosts) return;
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    // 枠は UI の座標で置く（ページの拡大を打ち消しているとき、見た目の px と違う）
+    const w = uiWidth();
+    const h = uiHeight();
     const sized = [];
     for (const [key, ghost] of this.ghosts) {
       const target = UI_TARGET_BY_ID.get(key.slice(3));
-      let rect = visibleRect(target);
+      let rect = toUiRect(visibleRect(target));
       ghost.classList.toggle('is-absent', !rect);
       // 出ていないUIは、出たときの実際の位置を測る（測れないときだけ目安の枠）
-      if (!rect) rect = previewRect(target);
+      if (!rect) rect = toUiRect(previewRect(target));
       if (!rect) {
         const compact = this.orientation === 'port' && document.body.classList.contains('is-compact-portrait');
         const [fx, fy, fw, fh] = (compact && target.fallback.compact) || target.fallback[this.orientation];

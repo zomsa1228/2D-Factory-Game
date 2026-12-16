@@ -5,7 +5,8 @@
  *
  * - 選んでいるターゲットの頭上に ↓ を出す（描画は worldRenderer.showTargetMarker）。
  * - スマホ: 自動では選ばない。常に出ている十字キー（2026-12-05 ユーザー: 切替ボタン・スワイプを置き換え）で
- *   ← → 画面の左右の隣、↑ 一番近いもの、↓ 選ぶのをやめる。最初の ← → は一番近いものを選ぶ。
+ *   ← → 画面の左右の隣、↑ 一番近いもの（クイック）、↓ 選ぶのをやめる（キャンセル）。
+ *   最初の ← は画面の左端、→ は右端の対象を選び、その後は左右の隣へ（2026-12-16 ユーザー決定。PC・パッドも同じ）。
  *   選んだ対象は届く範囲の外に出るまで固定。対象を直接タップすると、そのまま調べる・実行する。
  * - コントローラー: 近い順に自動で選び、十字キー ← → で画面の左右の隣へ（2026-12-05: カメラ90°回転の代わり）。
  * - キーボード＋マウス: マウスカーソルを合わせた対象に ↓ を出す（届く範囲のものだけ）。クリックでそのまま実行。
@@ -106,17 +107,18 @@ export class TargetSelector {
       this.game.hud?.toast('近くに調べられるものがありません');
       return false;
     }
-    // まだ何も選んでいなければ（スマホ）一番近いものを選ぶ
-    if (!this.current) {
-      this.lockKey = list[0].key;
-      this.current = list[0];
-      this.game.events.emit('target:switch', { target: list[0] });
+    const project = (c) => this.game.renderer.effects.project(c.markerPosition).x;
+    const ordered = list.map((c) => ({ c, x: project(c) })).sort((a, b) => a.x - b.x);
+    // 初回（切り替えでまだ選んでいない）: ← は画面の左端、→ は右端の対象から（2026-12-16 ユーザー決定。どの端末も共通）
+    if (!this.lockKey || !this.current) {
+      const first = dir < 0 ? ordered[0].c : dir > 0 ? ordered[ordered.length - 1].c : list[0];
+      this.lockKey = first.key;
+      this.current = first;
+      this.game.events.emit('target:switch', { target: first });
       this.game.audio?.play('click');
       return true;
     }
     if (list.length < 2) return false;
-    const project = (c) => this.game.renderer.effects.project(c.markerPosition).x;
-    const ordered = list.map((c) => ({ c, x: project(c) })).sort((a, b) => a.x - b.x);
     const index = ordered.findIndex((o) => o.c.key === this.current?.key);
     let next;
     if (index < 0) next = ordered[0];

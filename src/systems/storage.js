@@ -63,6 +63,16 @@ export class StorageBox {
   }
 }
 
+/**
+ * 箱の中身（{ item: 個数 }）を並べ替える（整理ボタン、2026-12-16）。箱は種類ごとの合計で持つので、
+ * 同じアイテムは元からまとまっている。表示の順（キーの順）だけを compare の順に入れ直す（同じオブジェクトのまま）
+ */
+export function sortCounts(counts, compare) {
+  const entries = Object.entries(counts).sort(([a], [b]) => compare(a, b));
+  for (const [item] of entries) delete counts[item];
+  for (const [item, amount] of entries) counts[item] = amount;
+}
+
 export function isStorageDef(def) {
   return def?.kind === 'storage' || def?.kind === 'container';
 }

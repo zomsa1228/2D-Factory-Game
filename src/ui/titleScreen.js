@@ -294,13 +294,15 @@ export class TitleScreen {
 
     const saved = this.browserSave();
     const when = saved?.savedAt ? new Date(saved.savedAt) : null;
-    const whenText = when && !Number.isNaN(when.getTime()) ? when.toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    // 2026-12-16: 日時は年まで、進行度（課題の進み具合）も出す（ユーザー「セーブ画面に日時と進行度を出す」）
+    const whenText = when && !Number.isNaN(when.getTime()) ? when.toLocaleString('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    const progressText = saved?.progress?.text ? `${saved.progress.text}（全体 ${saved.progress.percent ?? 0}%）` : '';
     const continueButton = el('button', { class: 'title-load__item title-load__item--main', type: 'button', disabled: !saved, onclick: () => {
       this.click();
       this.start({ kind: 'continue' });
     } }, [
       el('span', { class: 'title-load__name', text: '前回の続きから' }),
-      el('span', { class: 'title-load__detail', text: saved ? `${saveStore.cloudState === 'on' ? 'クラウド' : 'ブラウザ内'}のセーブ・${this.sizeName(saved.world)}・シード ${saved.world.seed}${whenText ? `・${whenText}` : ''}` : 'ブラウザ内のセーブはまだありません' }),
+      el('span', { class: 'title-load__detail', text: saved ? `${whenText ? `${whenText}・` : ''}${progressText ? `${progressText}・` : ''}${saveStore.cloudState === 'on' ? 'クラウド' : 'ブラウザ内'}のセーブ・${this.sizeName(saved.world)}・シード ${saved.world.seed}` : 'ブラウザ内のセーブはまだありません' }),
     ]);
 
     const fileInput = el('input', { type: 'file', accept: 'application/json,.json', class: 'visually-hidden', tabindex: '-1', onchange: async (event) => {

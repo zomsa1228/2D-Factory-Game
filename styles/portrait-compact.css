@@ -18,7 +18,7 @@ body.is-compact-portrait .compass-bar {
   top: calc(42px + var(--safe-top));
   left: calc(8px + var(--safe-left));
   transform: none;
-  width: calc(100vw - 86px - var(--safe-left) - var(--safe-right));
+  width: calc(calc(100 * var(--vw, 1vw)) - 86px - var(--safe-left) - var(--safe-right));
   height: 24px;
 }
 body.is-compact-portrait .compass-bar__label { top: 4px; font-size: 9px; }
@@ -59,7 +59,7 @@ body.is-compact-portrait.pc-task-folded .hud-task {
   align-items: center;
   flex-wrap: nowrap;
   gap: 6px;
-  max-width: 62vw;
+  max-width: calc(62 * var(--vw, 1vw));
   padding: 2px 7px;
 }
 body.is-compact-portrait.pc-task-folded .hud-task__eyebrow,
@@ -116,24 +116,24 @@ body.is-compact-portrait .logi-comms:not(.is-dialog) .logi-comms__skip svg { wid
 /* ---------- 通知: 通信（無ければ課題）の下に、小さく ---------- */
 body.is-compact-portrait .hud-toasts {
   top: calc(var(--pc-logi-bottom, 74px) + 4px);
-  width: calc(100vw - 16px);
+  width: calc(calc(100 * var(--vw, 1vw)) - 16px);
   gap: 3px;
   font-size: 11px;
 }
 body.is-compact-portrait .hud-toasts .toast { padding: 3px 8px; line-height: 1.4; }
 
 /* ---------- 負荷表示・操作のヒント ---------- */
-body.is-compact-portrait.is-touch .hud-perf:not([hidden]) { font-size: 8px; line-height: 1.2; padding: 2px 4px; max-width: 58vw; opacity: 0.85; }
+body.is-compact-portrait.is-touch .hud-perf:not([hidden]) { font-size: 8px; line-height: 1.2; padding: 2px 4px; max-width: calc(58 * var(--vw, 1vw)); opacity: 0.85; }
 body.is-compact-portrait .hud-prompt { font-size: 12px; padding: 4px 9px; }
 
 /* ---------- 建築メニュー: 下の約1/3。項目は名前だけの小札、説明は選んだ物の1行だけ ---------- */
 body.is-compact-portrait .build-palette {
-  max-height: 36vh;
+  max-height: calc(36 * var(--vh, 1vh));
   padding: 4px;
   gap: 3px;
   border-top-width: 2px;
   bottom: calc(4px + var(--safe-bottom));
-  width: calc(100vw - 8px);
+  width: calc(calc(100 * var(--vw, 1vw)) - 8px);
 }
 body.is-compact-portrait .build-palette .palette-tabs { margin: 0; gap: 2px; }
 body.is-compact-portrait .build-palette .palette-tabs .tab { min-height: 24px; padding: 1px 7px; font-size: 11px; }
@@ -203,14 +203,14 @@ body.is-compact-portrait.pc-palette-folded .build-palette .palette-items { displ
 
 /* 建築中のスティック・カメラボタンは、低くなった建築メニューの上へ */
 body.is-compact-portrait:has(.build-palette:not([hidden])) .touch-controls .fps-stick {
-  bottom: calc(36vh + 14px + var(--safe-bottom)) !important;
+  bottom: calc(calc(36 * var(--vh, 1vh)) + 14px + var(--safe-bottom)) !important;
   --d: 92px;
 }
 body.is-compact-portrait.pc-palette-folded:has(.build-palette:not([hidden])) .touch-controls .fps-stick {
   bottom: calc(84px + var(--safe-bottom)) !important;
 }
-body.is-compact-portrait:has(.build-palette:not([hidden])) .touch-controls .fps-zone { bottom: 36vh; }
-body.is-compact-portrait .build-camera { bottom: calc(36vh + 14px + var(--safe-bottom)); top: auto; }
+body.is-compact-portrait:has(.build-palette:not([hidden])) .touch-controls .fps-zone { bottom: calc(36 * var(--vh, 1vh)); }
+body.is-compact-portrait .build-camera { bottom: calc(calc(36 * var(--vh, 1vh)) + 14px + var(--safe-bottom)); top: auto; }
 body.is-compact-portrait.pc-palette-folded .build-camera { bottom: calc(84px + var(--safe-bottom)); }
 
 /* ---------- 持ち物などのパネル: 装備の絵を低くして、持ち物の枠を早く見せる ---------- */
@@ -224,15 +224,15 @@ body.is-compact-portrait .gear-slot--parachute, body.is-compact-portrait .gear-s
 
 /* ---------- 幅の狭い縦画面（iPhone SE など 360px 未満）: メニューとホットバーを画面幅に合わせて縮める ---------- */
 body.is-compact-portrait .hud-menu .btn {
-  width: min(34px, calc((100vw - 16px - var(--safe-left) - var(--safe-right) - 8 * 3px) / 9));
-  height: min(34px, calc((100vw - 16px - 8 * 3px) / 9 + 2px));
+  width: min(34px, calc((calc(100 * var(--vw, 1vw)) - 16px - var(--safe-left) - var(--safe-right) - 8 * 3px) / 9));
+  height: min(34px, calc((calc(100 * var(--vw, 1vw)) - 16px - 8 * 3px) / 9 + 2px));
 }
-body.is-compact-portrait .hud-hotbar { gap: 2px; max-width: calc(100vw - 8px); }
+body.is-compact-portrait .hud-hotbar { gap: 2px; max-width: calc(calc(100 * var(--vw, 1vw)) - 8px); }
 body.is-compact-portrait .hotbar-slot {
-  width: min(34px, calc((100vw - 16px - 10 * 2px) / 11));
-  height: min(34px, calc((100vw - 16px - 10 * 2px) / 11 + 4px));
+  width: min(34px, calc((calc(100 * var(--vw, 1vw)) - 16px - 10 * 2px) / 11));
+  height: min(34px, calc((calc(100 * var(--vw, 1vw)) - 16px - 10 * 2px) / 11 + 4px));
 }
-body.is-compact-portrait .hud-task { max-width: min(300px, 64vw); }
+body.is-compact-portrait .hud-task { max-width: min(300px, calc(64 * var(--vw, 1vw))); }
 
 /* 背の低い縦画面（iPhone SE など）: 右の列が課題に届くので、視点・マップのボタンだけスティックの上（左）へ。
    「UI配置を調整する」で動かしたボタン（is-placed）はそのまま */

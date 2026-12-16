@@ -1,3 +1,4 @@
+import { uiHeight, uiWidth } from './viewScale.js';
 /**
  * uiLayout.js
  * UI配置の調整（2026-12-10 ユーザー「今いじれていない全てのUIの位置を調整させたい、ダイアログレベルでも」）。
@@ -44,7 +45,7 @@ export const UI_TARGETS = [
   { id: 'panel', group: 'dialogs', label: 'パネル（持ち物・設備・オプションなど）', selector: '.panel-overlay > .panel', preview: false, fallback: { land: [0.07, 0, 0.86, 1], port: [0, 0.014, 1, 0.968] } },
   { id: 'palette', group: 'dialogs', label: '建築メニュー', selector: '.build-palette', fallback: { land: [0.557, 0.145, 0.433, 0.839], port: [0.004, 0.515, 0.995, 0.478], compact: [0.01, 0.635, 0.98, 0.36] } },
   { id: 'mining', group: 'dialogs', label: '採掘', selector: '.mining', fallback: { land: [0.604, 0, 0.378, 1], port: [0.032, 0.643, 0.937, 0.343] } },
-  { id: 'logi', group: 'dialogs', label: '通信（Logi のセリフ）', selector: '.logi-comms__card', fallback: { land: [0.268, 0.428, 0.463, 0.144], port: [0.019, 0.281, 0.961, 0.069], compact: [0.019, 0.175, 0.961, 0.06] } },
+  { id: 'logi', group: 'dialogs', label: '通信（Logi のセリフ）', selector: '.logi-comms__card', fallback: { land: [0.247, 0.7, 0.506, 0.11], port: [0.019, 0.83, 0.961, 0.055], compact: [0.019, 0.83, 0.961, 0.055] } },
   { id: 'toasts', group: 'dialogs', label: '通知', selector: '.hud-toasts', fallback: { land: [0.257, 0.111, 0.487, 0.083], port: [0.019, 0.162, 0.961, 0.037], compact: [0.019, 0.25, 0.961, 0.03] } },
   { id: 'guard', group: 'dialogs', label: '負荷の警告', selector: '.guard-dialog', fallback: { land: [0.112, 0.164, 0.776, 0.671], port: [0, 0.292, 1, 0.415] } },
 ];
@@ -68,8 +69,8 @@ export function buildUiLayoutCss(place) {
     // 画面の大きさは vw/vh ではなく、調整画面がドラッグの計算に使う innerWidth/innerHeight の px で当てる（2026-12-10）。
     // iPhone の Safari などでは 100vh（ツールバーを畳んだときの高さ）が innerHeight より大きく、調整画面で置いた位置より下にずれていた。
     // 画面の大きさが変わったら touchControls が resize で当て直す
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const w = uiWidth();
+    const h = uiHeight();
     if (dx || dy) parts.push(`translate: ${(dx * w).toFixed(1)}px ${(dy * h).toFixed(1)}px !important;`);
     if (s !== 1) parts.push(`scale: ${s.toFixed(3)} !important;`);
     rules.push(`${target.selector} { ${parts.join(' ')} }`);
