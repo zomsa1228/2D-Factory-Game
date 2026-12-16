@@ -4,14 +4,15 @@
  *
  * - 小さな別キャンバスに Babylon のエンジンを作り、全アイテムを斜め上から撮って PNG（data URL）にする。終わったらエンジンは捨てる。
  * - 暗い背景でも形が読めるよう、2D キャンバスで黒い縁取りを付ける。
- * - 作った画像は同じ版のあいだ localStorage に保存し、次回の起動を速くする（保存できなくても動く）。
+ * - 作った画像は同じ版のあいだ localStorage に保存し、次回の起動を速くする（保存できなくても動く）。途中までの分も保存し、次回は足りない分だけ作る。
+ * - 起動中に作るのは 15 秒まで。残りはゲームが始まってから少しずつ作り、画面に出ている色の四角に入れる。
  */
 import { buildItemModel, TOOL_MODEL_IDS, ICON_VIEWS, iconViewFor } from '../render/itemModels.js';
 import GUN_ICONS from '../../assets/guns/gunIcons.js';
 
 const SIZE = 96;
 const CACHE_KEY = 'factory-proto-item-icons';
-const CACHE_VERSION = 'v10'; // モデルや撮り方を変えたら上げる
+const CACHE_VERSION = 'v11'; // モデルや撮り方を変えたら上げる
 
 const urls = new Map();
 const DEFAULT_VIEW = { alpha: -Math.PI / 2 - 0.6, beta: 0.95 };
@@ -21,16 +22,16 @@ export function itemIconUrl(itemId) {
   return urls.get(itemId) ?? null;
 }
 
+/** 同じ版で作り終えたアイコンを読み込む（途中までの保存も使う）。足りない分は呼び出し側で作る */
 function loadCache(signature) {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
-    if (!raw) return false;
+    if (!raw) return;
     const parsed = JSON.parse(raw);
-    if (parsed.signature !== signature) return false;
+    if (parsed.signature !== signature) return;
     for (const [id, url] of Object.entries(parsed.icons)) urls.set(id, url);
-    return true;
   } catch {
-    return false;
+    /* 壊れた保存は無視して作り直す */
   }
 }
 
@@ -39,6 +40,17 @@ function saveCache(signature) {
     localStorage.setItem(CACHE_KEY, JSON.stringify({ signature, icons: Object.fromEntries(urls) }));
   } catch {
     /* 容量不足・プライベートモードなど。保存しないだけ */
+  }
+}
+
+/** あとから出来たアイコンを、もう画面に出ている色の四角（dom.js の itemIcon / toolIcon）に入れる */
+function applyToPage(id) {
+  const url = urls.get(id);
+  if (!url || typeof document === 'undefined') return;
+  const selector = id.startsWith('tool_') ? `.item-icon[data-tool="${id.slice(5)}"]` : `.item-icon[data-item="${id}"]`;
+  for (const icon of document.querySelectorAll(`${selector}:not(.has-image)`)) {
+    icon.classList.add('has-image');
+    icon.style.backgroundImage = `url("${url}")`;
   }
 }
 
@@ -68,9 +80,11 @@ function outlined(source) {
 export async function generateItemIcons(gameData) {
   const ids = [...gameData.items.keys(), ...TOOL_MODEL_IDS];
   const signature = `${CACHE_VERSION}:${ids.map((id) => `${id}=${gameData.items.get(id)?.color}`).join(',')}`;
+  loadCache(signature);
   // 銃は GLB のモデルを前もって撮った絵（assets/guns/gunIcons.js、tools/gun-icons.html で作る）
   for (const [id, url] of Object.entries(GUN_ICONS)) if (gameData.items.has(id)) urls.set(id, url);
-  if (loadCache(signature)) return;
+  const missing = ids.filter((id) => !urls.has(id));
+  if (missing.length === 0) return;
 
   let engine = null;
   try {
@@ -99,11 +113,7 @@ export async function generateItemIcons(gameData) {
     camera.minZ = 0.01;
     scene.activeCamera = camera;
 
-    const started = performance.now();
-    for (const id of ids) {
-      if (GUN_ICONS[id]) continue;
-      // 遅い端末でも起動を止めすぎない（残りは色の四角のまま。次回の起動で作り直す）
-      if (performance.now() - started > 15000) throw new Error('時間切れ');
+    const shoot = async (id) => {
       let mesh = null;
       try {
         mesh = buildItemModel(scene, gameData, id);
@@ -126,8 +136,32 @@ export async function generateItemIcons(gameData) {
       } finally {
         mesh?.dispose();
       }
+    };
+
+    // 起動中は 15 秒まで。遅い端末で残った分は、ゲームが始まってから少しずつ作って画面に入れる
+    // （2026-12-16: 以前は残りを捨てて保存もしなかったため、遅い端末では毎回同じアイテムが色の四角のままだった）
+    const started = performance.now();
+    let index = 0;
+    while (index < missing.length && performance.now() - started < 15000) await shoot(missing[index++]);
+    saveCache(signature);
+    if (index < missing.length) {
+      const own = engine;
+      engine = null; // 後片付けは続きの側で
+      // await しない（返すと起動側の await が待ってしまう）
+      (async () => {
+        try {
+          for (; index < missing.length; index++) {
+            await new Promise((resolve) => setTimeout(resolve, 30));
+            await shoot(missing[index]);
+            applyToPage(missing[index]);
+            if (index % 8 === 7) saveCache(signature); // 途中で閉じても次回は続きから
+          }
+          saveCache(signature);
+        } finally {
+          own.dispose();
+        }
+      })().catch((error) => console.warn('アイテムのアイコンの続きを作れませんでした', error));
     }
-    if (ids.every((id) => urls.has(id))) saveCache(signature);
   } catch (error) {
     console.warn('アイテムのアイコンを作れませんでした', error);
   } finally {

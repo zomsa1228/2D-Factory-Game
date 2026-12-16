@@ -473,6 +473,17 @@ const BUILDERS = {
     k.blob(c, 0.016, 0, 0.11, 0.17, { subdivisions: 1 });
     k.box(ORANGE, 0.072, 0.012, 0.03, 0, 0.1, -0.08);
   },
+  rock_bomb: (k, c) => {
+    // 石除去爆弾（2026-12-16、素材サイトに合うものが無いので自作）: 赤い筒3本を黒い帯で束ね、上に導火線
+    for (const [x, z] of [[-0.032, 0.018], [0.032, 0.018], [0, -0.036]]) {
+      k.cylinder(c, 0.17, 0.034, 0.034, x, 0, z, { tessellation: 12 });
+      k.cylinder('#e9dcc0', 0.006, 0.03, 0.03, x, 0.17, z, { tessellation: 12 });
+    }
+    for (const y of [0.03, 0.12]) k.cylinder('#23252a', 0.022, 0.104, 0.104, 0, y, 0, { tessellation: 12 });
+    k.box('#e2a23b', 0.03, 0.014, 0.004, 0, 0.131, 0.053);
+    k.cylinder(DARK, 0.06, 0.006, 0.006, 0, 0.175, -0.036, { tessellation: 6, rx: 0.35 });
+    k.blob('#ffcf5a', 0.011, 0, 0.233, -0.016, { subdivisions: 1 });
+  },
   detonator: (k, c) => {
     k.slab('#3a3f45', 0.13, 0.09, 0.16, 0.02, 0, 0, 0);
     k.box('#e2a23b', 0.132, 0.016, 0.162, 0, 0.055, 0);
