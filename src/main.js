@@ -972,10 +972,25 @@ class Game {
     this.sonar.tick(this.loop.tickCount);
     this.combat.tick(this.loop.tickCount);
     // 作業台の画面（Hubの作業台タブ・装備製作台）を開いている間だけ、製作ボタンの長押しで手作りが進む
-    this.handcraft.tick(this.panels.benchCraft === this.handcraft && this.isNearHub());
+    this.handcraft.tick(this.panels.benchCraft === this.handcraft && (this.isNearHub() || this.isNearCraftTable()));
     this.equipCraft.tick(this.panels.benchCraft === this.equipCraft);
     this.gunCraft.tick(this.panels.benchCraft === this.gunCraft);
     this.saveSystem.tick();
+  }
+
+  /** プレイヤーがクラフトテーブル（2026-12-16）の近くにいるか */
+  isNearCraftTable() {
+    const position = this.player.position;
+    const reach = (this.data.config.player.interactRange ?? 3) + 1;
+    for (const building of this.factory.buildings.values()) {
+      const def = this.data.buildings.get(building.typeId);
+      if (def?.kind !== 'craft_table') continue;
+      const size = rotatedSize(def.size, building.rotation);
+      const dx = Math.max(building.x - position.x, 0, position.x - (building.x + size.width));
+      const dz = Math.max(building.z - position.z, 0, position.z - (building.z + size.depth));
+      if (Math.hypot(dx, dz) <= reach) return true;
+    }
+    return false;
   }
 
   /** プレイヤーがHub（作業台）の近くにいるか */

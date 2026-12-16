@@ -453,6 +453,10 @@ export class Panels {
       return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: down ? '倒れています（まもなく起き上がります）' : `体力 ${building.hp ?? def.hp} / ${def.hp}` })];
     }
     if (def.kind === 'gunsmith') return this.renderGunsmith(def);
+    // クラフトテーブル（2026-12-16）: Hub の「クラフトテーブル」タブと同じ手作り
+    if (def.kind === 'craft_table') {
+      return [this.header(def.name, '手作り（インゴット・板・部品など）。製作ボタンを押している間だけ進む（短押しで連続製作・電気不要）。'), this.renderCraftBench(this.game.handcraft), ...this.renderWorkbench(this.game.handcraft)];
+    }
     if (def.kind === 'workshop') {
       return [this.header(def.name, '装備の手作り。製作ボタンを押している間だけ進む（短押しで連続製作・電気不要）。'), this.renderCraftBench(this.game.equipCraft), ...this.renderWorkbench(this.game.equipCraft)];
     }

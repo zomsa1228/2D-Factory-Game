@@ -2961,6 +2961,31 @@
       }
     },
     {
+      "id": "craft_table",
+      "name": "クラフトテーブル",
+      "kind": "craft_table",
+      "category": "special",
+      "model": "craft_table",
+      "size": {
+        "width": 3,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "unlockedAtStart": true,
+      "cost": [
+        {
+          "item": "wood",
+          "amount": 10
+        },
+        {
+          "item": "iron_plate",
+          "amount": 6
+        }
+      ],
+      "description": "Hub の「クラフトテーブル」と同じ手作り（インゴット・板・部品など）ができる台。電気は要らない。画面を開いている間だけ作業が進む。"
+    },
+    {
       "id": "equipment_workshop",
       "name": "装備製作台",
       "kind": "workshop",

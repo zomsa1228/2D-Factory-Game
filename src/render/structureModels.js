@@ -540,6 +540,44 @@ export function buildEquipmentWorkshopModel(scene) {
 STRUCTURE_MODEL_FACTORIES.equipment_workshop = buildEquipmentWorkshopModel;
 
 /**
+ * クラフトテーブル（横長3×2、2026-12-16）: 木の天板の長い作業台に、ハンマー・のこぎり・材料の箱。
+ * 装備製作台・ガンスミス台と同じ並びの形で、色は木と鋼で見分ける
+ */
+export function buildCraftTableModel(scene) {
+  const root = new TransformNode('craft_table_root', scene);
+  const kit = new ModelKit(scene, 'craft_table');
+  kit.chamferBox(PALETTE.concreteDark, 2.92, 0.12, 1.92, 0.14, 0, 0, 0);
+  kit.hazardStripe(2.7, 0.05, 0.04, 0, 0.05, -0.95, 'x', 11);
+  // 脚と棚板
+  for (const x of [-1.2, 0, 1.2]) for (const z of [-0.6, 0.45]) kit.box(PALETTE.frame, 0.1, 0.74, 0.1, x, 0.12, z);
+  kit.box(PALETTE.frameLight, 2.4, 0.05, 1.0, 0, 0.32, -0.08);
+  // 木の天板（厚め）と前の縁
+  kit.chamferBox('#8a6440', 2.7, 0.1, 1.3, 0.08, 0, 0.86, -0.08);
+  kit.box(PALETTE.orange, 2.6, 0.04, 0.04, 0, 0.82, -0.74);
+  // 材料の箱（棚の上）とインゴット
+  kit.box('#6d5236', 0.5, 0.3, 0.4, -0.85, 0.37, -0.1);
+  kit.box(PALETTE.steel, 0.5, 0.3, 0.4, 0.75, 0.37, -0.1);
+  kit.box('#b8743c', 0.22, 0.06, 0.1, -0.2, 0.96, -0.2);
+  kit.box('#b8743c', 0.22, 0.06, 0.1, -0.2, 1.02, -0.18);
+  // ハンマーとのこぎり
+  kit.box('#6d5236', 0.06, 0.05, 0.45, 0.45, 0.96, -0.25, { ry: 0.4 });
+  kit.box(PALETTE.frame, 0.16, 0.1, 0.08, 0.55, 0.96, -0.46, { ry: 0.4 });
+  kit.box(PALETTE.steel, 0.6, 0.02, 0.14, -0.8, 0.96, -0.35, { ry: -0.2 });
+  // 後ろの道具掛け（低め）
+  kit.box(PALETTE.panel, 2.6, 0.6, 0.08, 0, 0.96, 0.62);
+  kit.box(PALETTE.frame, 2.6, 0.06, 0.1, 0, 1.56, 0.62);
+  for (let i = 0; i < 6; i += 1) kit.box(PALETTE.frameLight, 0.05, 0.3, 0.05, -1.0 + i * 0.4, 1.1, 0.56);
+  kit.build(root);
+  const lamp = MeshBuilder.CreateBox('craft_table_lamp', { width: 1.6, height: 0.04, depth: 0.06 }, scene);
+  lamp.material = glow(scene, 'craft_table_lamp', PALETTE.glowTeal);
+  lamp.position.set(0, 1.52, 0.56);
+  lamp.parent = root;
+  lamp.metadata = { noShadow: true };
+  return { root };
+}
+STRUCTURE_MODEL_FACTORIES.craft_table = buildCraftTableModel;
+
+/**
  * ベッド（1×2、2026-12-16）: 鉄パイプの枠に厚いマットレス、毛布と枕。頭は後ろ（+Z）。
  * 使うと復活地点になる。夜に使うと朝まで眠る
  */
