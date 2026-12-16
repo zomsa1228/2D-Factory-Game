@@ -2962,13 +2962,13 @@
     },
     {
       "id": "equipment_workshop",
-      "name": "装備作業場",
+      "name": "装備製作台",
       "kind": "workshop",
       "category": "special",
       "model": "equipment_workshop",
       "size": {
-        "width": 2,
-        "depth": 3,
+        "width": 3,
+        "depth": 2,
         "height": 2
       },
       "placement": "ground",
@@ -2982,12 +2982,7 @@
           "amount": 10
         }
       ],
-      "description": "装備（短剣・剣・オブジェクトスキャナー・ボルトアクションライフル・アサルトライフル・起爆装置・チェーンソー）を手で作る台。電気は要らない。画面を開いている間だけ作業が進む。",
-      "modelSize": {
-        "width": 2,
-        "depth": 2,
-        "height": 2
-      }
+      "description": "装備（短剣・剣・オブジェクトスキャナー・ボルトアクションライフル・アサルトライフル・起爆装置・チェーンソー）を手で作る台。電気は要らない。画面を開いている間だけ作業が進む。"
     },
     {
       "id": "space_elevator",
@@ -3844,13 +3839,13 @@
       "id": "foundry"
     },
     {
-      "name": "銃作業台",
+      "name": "ガンスミス台",
       "kind": "gunsmith",
       "category": "special",
       "model": "gun_workbench",
       "size": {
-        "width": 2,
-        "depth": 3,
+        "width": 3,
+        "depth": 2,
         "height": 2
       },
       "placement": "ground",
@@ -3869,11 +3864,6 @@
         }
       ],
       "description": "銃とアタッチメント（サイト・マズル・アンダーバレル）を作り、銃に付け替える台。銃とアタッチメントはここでしか作れない。アタッチメントは部位ごとに付けられる個数だけ付けられる。電気は要らない。",
-      "modelSize": {
-        "width": 2,
-        "depth": 2,
-        "height": 2
-      },
       "id": "gun_workbench"
     },
     {

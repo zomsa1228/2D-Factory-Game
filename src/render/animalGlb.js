@@ -12,6 +12,8 @@
  * - 大きさは種類ごとの「背の高さ」に合わせて縮める。glTF は +Z が正面、ゲームの heading も +Z 基準。
  * - 材質は世界の他の物とそろえて StandardMaterial（光沢ほぼ無し）に置き換える。
  */
+import { paletteColor } from './externalColor.js';
+
 const { TransformNode, StandardMaterial, Color3, Vector3, Quaternion } = BABYLON;
 
 /** 種類ごとの背の高さ（m、大人）・動きの再生速度・草を食べるときに首を下げる角度・正面を +Z に合わせる回転（鶏のモデルは +X が正面） */
@@ -69,11 +71,13 @@ export class AnimalGlbLibrary {
     if (this.materials.has(key)) return this.materials.get(key);
     const mat = new StandardMaterial(`animal_glb_${key}`, this.scene);
     const albedo = source?.albedoColor ?? source?.diffuseColor;
-    if (albedo) mat.diffuseColor = albedo.clone();
+    // 2026-12-16: glTF の色はリニアなので sRGB に直し、ゲームの色にそろえる（externalColor.js）
+    if (albedo) mat.diffuseColor = paletteColor(albedo);
     const tex = source?.albedoTexture ?? source?.diffuseTexture;
     if (tex) {
+      tex.gammaSpace = true;
       mat.diffuseTexture = tex;
-      mat.diffuseColor = Color3.White();
+      mat.diffuseColor = new Color3(0.92, 0.92, 0.92);
     }
     mat.specularColor = new Color3(0.04, 0.04, 0.04);
     mat.specularPower = 16;

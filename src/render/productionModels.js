@@ -221,23 +221,31 @@ export function buildFoundryModel(scene) {
 }
 
 /* ================================================================== */
-/* 銃作業台（2×3）: 工具を吊るした作業台と万力                         */
+/* ガンスミス台（横長3×2、2026-12-16）: 工具を吊るした長い作業台と万力  */
 /* ================================================================== */
 export function buildGunWorkbenchModel(scene) {
   const root = new TransformNode('gun_workbench_root', scene);
   const kit = new ModelKit(scene, 'gun_workbench');
-  base(kit, 2, 2);
-  kit.chamferBox(PALETTE.frame, 1.8, 0.7, 0.9, 0.15, 0, 0.14, -0.2);
-  kit.chamferBox('#7a5a3c', 1.86, 0.08, 0.96, 0.1, 0, 0.84, -0.2);
-  kit.box(PALETTE.panel, 1.8, 1.2, 0.08, 0, 0.92, 0.38);
-  kit.box(PALETTE.frameLight, 1.6, 0.04, 0.04, 0, 1.7, 0.33);
-  for (const x of [-0.6, -0.2, 0.25, 0.6]) kit.box(PALETTE.steel, 0.05, 0.3 + Math.abs(x) * 0.2, 0.03, x, 1.32, 0.31);
-  kit.box(PALETTE.steel, 0.22, 0.18, 0.2, -0.6, 0.92, -0.3);
-  kit.box(PALETTE.rubber, 0.7, 0.08, 0.12, 0.2, 0.94, -0.3);
-  kit.box(PALETTE.frame, 0.3, 0.1, 0.08, 0.35, 0.96, -0.3);
-  kit.box(PALETTE.orange, 1.8, 0.08, 0.1, 0, 2.08, 0.38);
+  base(kit, 3, 2);
+  // 長い作業台（引き出し付きの台と木の天板）
+  kit.chamferBox(PALETTE.frame, 2.7, 0.7, 0.9, 0.15, 0, 0.14, -0.2);
+  for (const x of [-0.9, 0, 0.9]) kit.box(PALETTE.frameLight, 0.6, 0.04, 0.02, x, 0.5, -0.66);
+  kit.chamferBox('#7a5a3c', 2.8, 0.08, 0.96, 0.1, 0, 0.84, -0.2);
+  // 後ろの工具の壁
+  kit.box(PALETTE.panel, 2.7, 1.2, 0.08, 0, 0.92, 0.38);
+  kit.box(PALETTE.frameLight, 2.5, 0.04, 0.04, 0, 1.7, 0.33);
+  for (const x of [-1.0, -0.7, -0.35, 0.3, 0.65, 1.0]) kit.box(PALETTE.steel, 0.05, 0.3 + (Math.abs(x) % 0.5) * 0.4, 0.03, x, 1.32, 0.31);
+  // 壁に掛けた銃の影絵
+  kit.box(PALETTE.rubber, 0.9, 0.08, 0.03, -0.05, 1.18, 0.33);
+  kit.box(PALETTE.rubber, 0.18, 0.2, 0.03, 0.25, 1.0, 0.33);
+  // 万力・分解中の銃・部品箱
+  kit.box(PALETTE.steel, 0.22, 0.18, 0.2, -1.0, 0.92, -0.3);
+  kit.box(PALETTE.rubber, 0.7, 0.08, 0.12, 0.1, 0.94, -0.3);
+  kit.box(PALETTE.frame, 0.3, 0.1, 0.08, 0.25, 0.96, -0.3);
+  kit.box(PALETTE.orange, 0.36, 0.12, 0.26, 0.95, 0.92, -0.25);
+  kit.box(PALETTE.orange, 2.7, 0.08, 0.1, 0, 2.08, 0.38);
   kit.build(root);
-  glowBox(scene, glow(scene, 'gun_workbench_lamp', PALETTE.glowTeal), 1.2, 0.04, 0.06, 0, 1.92, 0.3, root);
+  glowBox(scene, glow(scene, 'gun_workbench_lamp', PALETTE.glowTeal), 1.8, 0.04, 0.06, 0, 1.92, 0.3, root);
   return { root };
 }
 

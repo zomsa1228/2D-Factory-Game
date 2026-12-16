@@ -15,7 +15,7 @@
 import { itemEnds, exitTargetCell, shapeKind } from './shapes.js';
 import { DIRS } from '../world/directions.js';
 
-const BELT_HEIGHT = 0.3; // 描画用: ベルト面の高さ（セル底面から）
+const BELT_HEIGHT = 0.42; // 描画用: ベルト面の高さ（セル底面から）。2026-12-16: ベルトを 0.12 浮かせた分（transportModels.js BELT_LIFT）上げた
 
 function endKey(x, y, z, dir) {
   return `${x},${y},${z},${dir}`;

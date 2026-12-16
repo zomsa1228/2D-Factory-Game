@@ -502,31 +502,35 @@ STRUCTURE_MODEL_FACTORIES.target_dummy = buildTargetDummyModel;
 
 /** 装備作業場（2×2）: 鋼板の作業台に万力と工具の壁。手作業の台なので電気の部品は付けない */
 export function buildEquipmentWorkshopModel(scene) {
+  // 2026-12-16: 横長3×2の「装備製作台」。それまでの2×2のモデルを2×3に引き伸ばしていて形が崩れていたので、3×2で作り直した
   const root = new TransformNode('workshop_root', scene);
   const kit = new ModelKit(scene, 'workshop');
-  kit.chamferBox(PALETTE.concreteDark, 1.92, 0.12, 1.92, 0.14, 0, 0, 0);
-  kit.hazardStripe(1.7, 0.05, 0.04, 0, 0.05, -0.95, 'x', 7);
-  // 作業台（天板と4本の脚）
-  kit.box(PALETTE.steel, 1.5, 0.08, 0.8, 0, 0.86, -0.15);
-  kit.box(PALETTE.orange, 1.5, 0.05, 0.04, 0, 0.82, -0.56);
-  for (const [x, z] of [[-0.68, -0.5], [0.68, -0.5], [-0.68, 0.2], [0.68, 0.2]]) kit.box(PALETTE.frame, 0.08, 0.76, 0.08, x, 0.48, z);
-  kit.box(PALETTE.frameLight, 1.36, 0.05, 0.6, 0, 0.3, -0.15);
-  // 万力と、作りかけの銃身
-  kit.box(PALETTE.frame, 0.22, 0.16, 0.2, 0.45, 0.98, -0.3);
-  kit.box(PALETTE.frameLight, 0.06, 0.12, 0.24, 0.6, 1.0, -0.3);
-  kit.pipe(PALETTE.panelShade, 0.7, 0.06, 0.02, 0.95, -0.25, 'x');
+  kit.chamferBox(PALETTE.concreteDark, 2.92, 0.12, 1.92, 0.14, 0, 0, 0);
+  kit.hazardStripe(2.7, 0.05, 0.04, 0, 0.05, -0.95, 'x', 11);
+  // 作業台（天板と6本の脚）
+  kit.box(PALETTE.steel, 2.5, 0.08, 0.8, 0, 0.86, -0.15);
+  kit.box(PALETTE.orange, 2.5, 0.05, 0.04, 0, 0.82, -0.56);
+  for (const x of [-1.18, 0, 1.18]) for (const z of [-0.5, 0.2]) kit.box(PALETTE.frame, 0.08, 0.76, 0.08, x, 0.48, z);
+  kit.box(PALETTE.frameLight, 2.36, 0.05, 0.6, 0, 0.3, -0.15);
+  // 万力と、作りかけの道具
+  kit.box(PALETTE.frame, 0.22, 0.16, 0.2, 0.85, 0.98, -0.3);
+  kit.box(PALETTE.frameLight, 0.06, 0.12, 0.24, 1.0, 1.0, -0.3);
+  kit.pipe(PALETTE.panelShade, 0.7, 0.06, 0.4, 0.95, -0.25, 'x');
   kit.box(PALETTE.panel, 0.3, 0.06, 0.22, -0.35, 0.93, -0.1);
+  // 金床と、刃物の棚
+  kit.box(PALETTE.frame, 0.4, 0.14, 0.24, -0.95, 0.94, -0.2);
+  kit.box(PALETTE.steel, 0.5, 0.06, 0.2, -0.95, 1.08, -0.2);
   // 工具の壁（裏側）
-  kit.box(PALETTE.panel, 1.6, 1.2, 0.08, 0, 1.4, 0.55);
-  kit.box(PALETTE.frame, 1.6, 0.06, 0.1, 0, 2.0, 0.55);
-  kit.box(PALETTE.frame, 0.06, 1.2, 0.1, -0.8, 1.4, 0.55);
-  kit.box(PALETTE.frame, 0.06, 1.2, 0.1, 0.8, 1.4, 0.55);
-  for (let i = 0; i < 4; i += 1) kit.box(PALETTE.frameLight, 0.05, 0.42, 0.05, -0.5 + i * 0.32, 1.45, 0.49);
-  kit.box(PALETTE.orange, 0.36, 0.22, 0.05, 0.45, 1.72, 0.49);
-  kit.vent(PALETTE.frameLight, 0.5, 0.3, -0.42, 1.0, 0.5, 3);
+  kit.box(PALETTE.panel, 2.6, 1.1, 0.08, 0, 0.9, 0.55);
+  kit.box(PALETTE.frame, 2.6, 0.06, 0.1, 0, 2.0, 0.55);
+  kit.box(PALETTE.frame, 0.08, 1.94, 0.1, -1.3, 0.12, 0.55);
+  kit.box(PALETTE.frame, 0.08, 1.94, 0.1, 1.3, 0.12, 0.55);
+  for (let i = 0; i < 7; i += 1) kit.box(PALETTE.frameLight, 0.05, 0.42, 0.05, -0.95 + i * 0.32, 1.25, 0.49);
+  kit.box(PALETTE.orange, 0.36, 0.22, 0.05, 0.95, 1.72, 0.49);
+  kit.vent(PALETTE.frameLight, 0.5, 0.3, -0.95, 1.0, 0.5, 3);
   kit.build(root);
   const lampMaterial = glow(scene, 'workshop_lamp', PALETTE.glowTeal);
-  const lamp = MeshBuilder.CreateBox('workshop_lamp', { width: 1.2, height: 0.04, depth: 0.06 }, scene);
+  const lamp = MeshBuilder.CreateBox('workshop_lamp', { width: 1.8, height: 0.04, depth: 0.06 }, scene);
   lamp.material = lampMaterial;
   lamp.position.set(0, 1.96, 0.48);
   lamp.parent = root;
