@@ -7,7 +7,10 @@
  *   - コンテナを貨車に積み、コンテナ単位で運ぶ。トラックと列車の間でコンテナを受け渡せる。
  * 仕様で未確定（ここでは仮の作り）:
  *   - 線路: 地面のセルに置く。上下左右の隣の線路と自動でつながる（分岐も可）。
- *   - 信号: なし。列車どうしはぶつからない（すり抜ける）。
+ *   - 信号（2026-12-16 ユーザー決定「閉塞方式。区間が埋まっていれば迂回できるなら迂回」）: 鉄道信号（rail_signal）を線路の横に置くと、
+ *     その隣の線路のマスが区間（閉塞）の境目になる。境目で区切られた線路のひとつながりが1つの区間。
+ *     自動運転の列車は、ほかの列車がいる区間には入らず手前で止まり、別の道で行けるならその道へ迂回する（行けなければ待つ）。
+ *     信号が1つもない線路のつながりは今までどおり（列車どうしはすり抜ける）。手動運転の列車は信号を守らないが、区間はふさぐ。
  *   - 列車制御: 自動運転のみ。時刻表（停車する駅の順番）を回る。駅では一定時間止まる。
  *     前に進めないときは折り返す（先頭と最後尾が入れ替わる）。
  *   - 貨車: 1両にコンテナ1個。機関車1両＋貨車1〜4両。
@@ -70,7 +73,7 @@ const NEIGHBORS = [
 const key = (x, z) => `${x},${z}`;
 
 /** 列車を受け取って、その列車の線路の幅（this.s）で動く入口 */
-const GAUGED = ['tickTrain', 'carPose', 'pointBehind', 'reverseTrain', 'stationAtHead', 'transferAtStation', 'pickNext', 'updateTrainPower', 'refuelFromStation', 'trainCellAt'];
+const GAUGED = ['occupiedCells', 'blockedIndex', 'busyCells', 'claimBlock', 'tickTrain', 'carPose', 'pointBehind', 'reverseTrain', 'stationAtHead', 'transferAtStation', 'pickNext', 'updateTrainPower', 'refuelFromStation', 'trainCellAt'];
 
 export class RailSystem {
   constructor(game) {
@@ -185,7 +188,7 @@ export class RailSystem {
   }
 
   /** 幅優先探索で、from から goals のどれかまでの経路（from を含まない）。avoid のセルには最初の一歩で入らない */
-  findRoute(from, goals, avoid = null) {
+  findRoute(from, goals, avoid = null, forbid = null) {
     const goalKeys = new Set(goals.map((cell) => key(cell.x, cell.z)));
     if (goalKeys.has(key(from.x, from.z))) return [];
     const previous = new Map([[key(from.x, from.z), null]]);
@@ -198,6 +201,7 @@ export class RailSystem {
         const k = key(next.x, next.z);
         if (previous.has(k)) continue;
         if (cell === from && avoid && next.x === avoid.x && next.z === avoid.z) continue;
+        if (forbid?.has(k) && !goalKeys.has(k)) continue; // 信号: ほかの列車がいる区間は通らない
         previous.set(k, cell);
         if (goalKeys.has(k)) {
           found = next;
@@ -211,6 +215,157 @@ export class RailSystem {
     const route = [];
     for (let cell = found; cell && !(cell.x === from.x && cell.z === from.z); cell = previous.get(key(cell.x, cell.z))) route.unshift({ x: cell.x, z: cell.z });
     return route;
+  }
+
+  /* ---------------- 信号と区間（閉塞、2026-12-16） ---------------- */
+  /** 鉄道信号が区切る線路のマス（いまの線路の幅の粗い格子）。信号の隣の線路のマス */
+  signalCells() {
+    const cells = new Set();
+    for (const building of this.factory.buildings.values()) {
+      if (this.data.buildings.get(building.typeId)?.kind !== 'rail_signal') continue;
+      building.railCells ??= {};
+      building.railCells[this.s] = null;
+      for (const d of NEIGHBORS) {
+        const wx = building.x + d.x;
+        const wz = building.z + d.z;
+        const cx = this.s === 2 ? Math.floor(wx / 2) : wx;
+        const cz = this.s === 2 ? Math.floor(wz / 2) : wz;
+        if (!this.railMap.has(key(cx, cz))) continue;
+        cells.add(key(cx, cz));
+        building.railCells[this.s] = { x: cx, z: cz };
+        break;
+      }
+    }
+    return cells;
+  }
+
+  /**
+   * 区間（閉塞）の表。blockOf: 線路のマス → 区間番号（信号が1つもないつながりの線路は入らない）、
+   * cellsOf: 区間番号 → マスの一覧。線路・信号が変わったときだけ作り直す
+   */
+  railBlocks() {
+    const signature = `${this.s}|${this.railMap.size}|${this.factory.buildings.size}|${this.factory.layoutVersion ?? 0}`;
+    this.blockCache ??= {};
+    const cached = this.blockCache[this.s];
+    if (cached && cached.signature === signature) return cached;
+    const signals = this.signalCells();
+    const blockOf = new Map();
+    const cellsOf = new Map();
+    let next = 0;
+    if (signals.size) {
+      for (const cellKey of this.railMap.keys()) {
+        if (blockOf.has(cellKey) || signals.has(cellKey)) continue;
+        const [sx, sz] = cellKey.split(',').map(Number);
+        const id = next;
+        next += 1;
+        const cells = [];
+        const queue = [{ x: sx, z: sz }];
+        blockOf.set(cellKey, id);
+        let touchesSignal = false;
+        while (queue.length) {
+          const cell = queue.pop();
+          cells.push(key(cell.x, cell.z));
+          for (const near of this.railNeighbors(cell.x, cell.z)) {
+            const k = key(near.x, near.z);
+            if (signals.has(k)) {
+              touchesSignal = true;
+              continue;
+            }
+            if (blockOf.has(k)) continue;
+            blockOf.set(k, id);
+            queue.push(near);
+          }
+        }
+        // 信号に接していないつながり（信号の無い線路網）は区間にしない（今までどおりすり抜ける）
+        if (!touchesSignal) for (const k of cells) blockOf.delete(k);
+        else cellsOf.set(id, cells);
+      }
+    }
+    this.blockCache[this.s] = { signature, blockOf, cellsOf, signals };
+    return this.blockCache[this.s];
+  }
+
+  /** 列車が実際にふさいでいる線路のマス（先頭から車両の長さぶん＋入りかけのマス） */
+  occupiedCells(train) {
+    const occupied = Math.min(train.trail.length, Math.ceil((train.wagons.length + 1) * this.spacing) + 1);
+    const cells = train.trail.slice(0, occupied);
+    if (train.route?.length && train.progress > 0) cells.unshift(train.route[0]);
+    return cells;
+  }
+
+  /** 区間 → いる列車（幅ごと）。毎Tickの最初に作り、列車が新しい区間に入ったらその場で書き足す */
+  updateBlockOwners() {
+    this.blockOwners = {};
+    for (const gauge of [1, 2]) {
+      const prev = this.s;
+      this.s = gauge;
+      try {
+        const { blockOf, cellsOf } = this.railBlocks();
+        const owners = new Map();
+        if (cellsOf.size) {
+          for (const train of this.trains.values()) {
+            if ((train.gauge ?? 1) !== gauge) continue;
+            for (const cell of this.occupiedCells(train)) {
+              const block = blockOf.get(key(cell.x, cell.z));
+              if (block === undefined) continue;
+              if (!owners.has(block)) owners.set(block, new Set());
+              owners.get(block).add(train.id);
+            }
+          }
+        }
+        this.blockOwners[gauge] = owners;
+        // 信号機のランプ: 先の区間（信号の隣の区間のどれか）に列車がいれば赤
+        for (const building of this.factory.buildings.values()) {
+          const c = building.railCells?.[gauge];
+          if (!c || this.data.buildings.get(building.typeId)?.kind !== 'rail_signal') continue;
+          const busy = this.railNeighbors(c.x, c.z).some((near) => owners.has(blockOf.get(key(near.x, near.z))));
+          building.railAspect = busy ? 'stop' : 'clear';
+        }
+      } finally {
+        this.s = prev;
+      }
+    }
+  }
+
+  /**
+   * 経路の先で、ほかの列車がいる区間に入る最初の位置（route の添え字）。無ければ -1。
+   * いま自分がいる区間はそのまま進める
+   */
+  blockedIndex(train) {
+    const { blockOf } = this.railBlocks();
+    const owners = this.blockOwners?.[train.gauge ?? 1];
+    if (!owners?.size || !train.route?.length) return -1;
+    const own = new Set(this.occupiedCells(train).map((cell) => blockOf.get(key(cell.x, cell.z))).filter((block) => block !== undefined));
+    for (let i = 0; i < train.route.length; i += 1) {
+      const block = blockOf.get(key(train.route[i].x, train.route[i].z));
+      if (block === undefined || own.has(block)) continue;
+      const users = owners.get(block);
+      if (users && [...users].some((id) => id !== train.id)) return i;
+    }
+    return -1;
+  }
+
+  /** ほかの列車がいる区間のマス（迂回の経路探索で通らない所） */
+  busyCells(train) {
+    const { blockOf, cellsOf } = this.railBlocks();
+    const owners = this.blockOwners?.[train.gauge ?? 1];
+    const own = new Set(this.occupiedCells(train).map((cell) => blockOf.get(key(cell.x, cell.z))));
+    const cells = new Set();
+    for (const [block, users] of owners ?? []) {
+      if (own.has(block) || ![...users].some((id) => id !== train.id)) continue;
+      for (const k of cellsOf.get(block) ?? []) cells.add(k);
+    }
+    return cells;
+  }
+
+  /** 列車の先頭が入った区間を、その場で「いる」にする（同じTickで別の列車が入らないように） */
+  claimBlock(train, cell) {
+    const { blockOf } = this.railBlocks();
+    const block = blockOf.get(key(cell.x, cell.z));
+    const owners = this.blockOwners?.[train.gauge ?? 1];
+    if (block === undefined || !owners) return;
+    if (!owners.has(block)) owners.set(block, new Set());
+    owners.get(block).add(train.id);
   }
 
   /* ---------------- 線路への送電 ---------------- */
@@ -623,6 +778,7 @@ export class RailSystem {
   tick(dt) {
     const stations = this.stations(true);
     for (const station of stations) station.railDemandMW = 0;
+    this.updateBlockOwners();
     for (const train of this.trains.values()) this.tickTrain(train, dt);
     // 幅2の駅（2026-12-05）は駅そのものも電気を使う（受け渡し・給油に電気が要る）
     for (const station of stations) station.wantsPower = station.railDemandMW > 0 || Boolean(this.data.buildings.get(station.typeId)?.needsPower);
@@ -721,22 +877,29 @@ export class RailSystem {
         train.speed = Math.max(0, train.speed - config.brake * dt);
         return;
       }
-      // 線路一体型のターミナル: 入ったところで止まらず、ターミナルの線路の奥まで進んで止まる
-      const ownTrack = this.s === 2 ? target.trackCells2 : target.trackCells;
-      if (ownTrack && route.length) {
-        const inside = new Set(ownTrack.map((cell) => key(cell.x, cell.z)));
-        let last = route[route.length - 1];
-        let prev = route.length > 1 ? route[route.length - 2] : train.trail[0];
-        for (let guard = 0; guard < ownTrack.length; guard += 1) {
-          const next = { x: last.x + (last.x - prev.x), z: last.z + (last.z - prev.z) };
-          if (!inside.has(key(next.x, next.z))) break;
-          route.push(next);
-          prev = last;
-          last = next;
-        }
-      }
+      this.extendIntoTerminal(train, target, route);
       train.route = route;
       train.state = 'run';
+    }
+
+    // 信号（閉塞）: 先にほかの列車がいる区間があれば、迂回できるなら迂回し、できなければ手前で止まる
+    let limit = this.blockedIndex(train);
+    // 迂回を探すのは、ふさがった区間が近づいてから（遠いうちは着くまでに空くかもしれない）
+    if (limit >= 0 && limit <= 8) {
+      train.signalTimer = (train.signalTimer ?? 0) - dt;
+      if (train.signalTimer <= 0) {
+        train.signalTimer = 1.5;
+        const goals = this.stopCells(target);
+        const forbid = this.busyCells(train);
+        const start = train.route[0] && train.progress > 0 ? null : train.trail[0];
+        const detour = start ? this.findRoute(start, goals, train.trail[1], forbid) : null;
+        if (detour) {
+          this.extendIntoTerminal(train, target, detour);
+          train.route = detour;
+          limit = this.blockedIndex(train);
+          if (limit < 0) this.game.events.emit('train:detour', train);
+        }
+      }
     }
 
     // 到着
@@ -753,23 +916,36 @@ export class RailSystem {
       return;
     }
 
-    // 加速・減速（停車位置までの残りで止まれる速さに抑える）
-    const remaining = (train.route.length - train.progress) * this.s; // 世界のブロック
+    // 加速・減速（停車位置までの残りで止まれる速さに抑える。信号で止まるときは区間の手前まで）
+    const stopAt = limit >= 0 ? limit : train.route.length;
+    const remaining = (stopAt - train.progress) * this.s; // 世界のブロック
+    if (limit >= 0 && remaining <= 0.02) {
+      train.speed = 0;
+      train.progress = Math.min(train.progress, Math.max(0, limit));
+      train.status = `信号待ち: この先の区間に列車がいます（${target.stationName ?? '駅'}へ。迂回できる道もありません）`;
+      return;
+    }
     const stopSpeed = Math.sqrt(2 * config.brake * Math.max(0, remaining - 0.05));
     const wanted = powered ? Math.min(config.maxSpeed, stopSpeed) : 0;
     if (train.speed < wanted) train.speed = Math.min(wanted, train.speed + config.accel * dt);
     else train.speed = Math.max(wanted, train.speed - config.brake * dt);
-    if (powered) train.speed = Math.max(train.speed, 0.6); // 最後の少しは低速で寄せる（止まりきらないように最低速度を保つ）
+    if (powered && limit < 0) train.speed = Math.max(train.speed, 0.6); // 最後の少しは低速で寄せる（止まりきらないように最低速度を保つ）
+    else if (powered && limit >= 0) train.speed = Math.max(train.speed, Math.min(0.6, remaining * 2));
     else if (train.speed <= 0) {
       // 電気が来ていない: その場で止まって待つ（惰性で進んだ分はそのまま）
       train.status = this.noPowerText(train);
       return;
     }
     train.progress += (train.speed * dt) / this.s;
+    if (limit >= 0 && train.progress > limit) {
+      train.progress = limit; // 区間の境目の手前で止める
+      train.speed = 0;
+    }
     if (train.powerSource === 'fuel') this.burnFuel(train, (config.fuelMW ?? 0) * dt);
     while (train.progress >= 1 && train.route.length) {
       train.progress -= 1;
       const next = train.route.shift();
+      this.claimBlock(train, next);
       // 線路が撤去されていたら経路を作り直す
       if (!this.isRail(next.x, next.z)) {
         train.route = null;
@@ -782,6 +958,22 @@ export class RailSystem {
     }
     if (!train.route.length) train.progress = 0;
     train.status = powered ? `${target.stationName ?? '駅'}へ走行中` : `惰性で走行中: ${this.noPowerText(train)}`;
+  }
+
+  /** 線路一体型のターミナル: 入ったところで止まらず、ターミナルの線路の奥まで進んで止まる（route を書き足す） */
+  extendIntoTerminal(train, target, route) {
+    const ownTrack = (train.gauge ?? 1) === 2 ? target.trackCells2 : target.trackCells;
+    if (!ownTrack || !route.length) return;
+    const inside = new Set(ownTrack.map((cell) => key(cell.x, cell.z)));
+    let last = route[route.length - 1];
+    let prev = route.length > 1 ? route[route.length - 2] : train.trail[0];
+    for (let guard = 0; guard < ownTrack.length; guard += 1) {
+      const next = { x: last.x + (last.x - prev.x), z: last.z + (last.z - prev.z) };
+      if (!inside.has(key(next.x, next.z))) break;
+      route.push(next);
+      prev = last;
+      last = next;
+    }
   }
 
   /* ---------------- 手動運転（2026-12-03 ユーザー「列車も手動操作できる」） ---------------- */

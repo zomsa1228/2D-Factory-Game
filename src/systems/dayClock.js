@@ -2,7 +2,7 @@
  * dayClock.js
  * 時間の流れと昼夜（1.0.0 仕様 13.5、2026-12-08）。
  *
- * - 現実の 70 分でゲーム内の 1 日（config.dayNight.realMinutesPerDay）。
+ * - 現実の 24 分でゲーム内の 1 日＝ゲーム内1時間が現実60秒（config.dayNight.realMinutesPerDay。2026-12-16 ユーザー決定、以前は70分）。
  * - 6:00 に日の出、18:00 に日の入り。夜も工場が見えるよう、真っ暗にはしない（明るさの下限は描画側）。
  * - 時刻はセーブに入る（dayClock.minutes）。新しいワールドと、この仕組みより前のセーブは朝 7:00 から。
  * - クリエイティブでも同じように流れる。
@@ -20,7 +20,7 @@ export class DayClock {
 
   /** 現実の秒あたりに進むゲーム内の分 */
   get rate() {
-    return 1440 / ((this.config.realMinutesPerDay ?? 70) * 60);
+    return 1440 / ((this.config.realMinutesPerDay ?? 24) * 60);
   }
 
   reset() {

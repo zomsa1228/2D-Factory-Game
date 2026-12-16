@@ -90,6 +90,25 @@ export class Factory {
     /** クラウドストレージ（Hubのアイテム保管。Hubの位置に依存しない。仕様19-2・19-3） */
     this.cloudCounts = {};
     this.cloud = new StorageBox(this.cloudCounts, gameData.config.hub?.cloudStacks ?? 120, (item) => gameData.stackSize(item));
+    /**
+     * 建築の素材（2026-12-16 ユーザー決定「建築時はクラウドから消費する」）。持ち物を先に使い、足りない分をクラウドから使う。
+     * 建設コストの確認・支払いはすべてこれを通す（inventory は main から後で入るので、使うときに読む）
+     */
+    const self = this;
+    this.materials = {
+      count: (item) => (self.inventory?.count(item) ?? 0) + self.cloud.count(item),
+      hasAll: (list) => {
+        const need = new Map();
+        for (const entry of list ?? []) need.set(entry.item, (need.get(entry.item) ?? 0) + entry.amount);
+        for (const [item, amount] of need) if (self.materials.count(item) < amount) return false;
+        return true;
+      },
+      remove: (item, amount) => {
+        const fromInventory = self.inventory?.remove(item, Math.min(amount, self.inventory?.count(item) ?? 0)) ?? 0;
+        const rest = amount - fromInventory;
+        return fromInventory + (rest > 0 ? self.cloud.remove(item, rest) : 0);
+      },
+    };
     /** 地形の高さ（TerrainMap）。main から設定 */
     this.terrain = null;
     setGroundLevelFunction((x, z) => this.groundLevel(x, z));
@@ -427,7 +446,7 @@ export class Factory {
     if (!ignoreCost && !this.creative) {
       const cost = this.placementCost(newDef, target);
       const refund = this.placementCost(this.data.buildings.get(target.typeId), target);
-      const short = cost.filter((entry) => this.inventory.count(entry.item) + (refund.find((back) => back.item === entry.item)?.amount ?? 0) < entry.amount);
+      const short = cost.filter((entry) => this.materials.count(entry.item) + (refund.find((back) => back.item === entry.item)?.amount ?? 0) < entry.amount);
       if (short.length) return { ok: false, reason: `素材が足りません（${cost.map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、')}）` };
     }
     const keepRotation = !(def.kind === 'fence' && def.gate) || rotation == null;
@@ -445,7 +464,7 @@ export class Factory {
         const added = this.inventory.add(entry.item, entry.amount);
         if (added < entry.amount) this.cloud.add(entry.item, entry.amount - added);
       }
-      for (const entry of this.placementCost(newDef, target)) this.inventory.remove(entry.item, entry.amount);
+      for (const entry of this.placementCost(newDef, target)) this.materials.remove(entry.item, entry.amount);
     }
     this.events.emit('building:removed', { building: target, returned: {}, replaced: true });
     target.typeId = newDef.id;
@@ -483,7 +502,7 @@ export class Factory {
     if (!ignoreCost && !this.creative) {
       // 置き換えるパイプ・ベルトの素材は返ってくるので、それも足して払えるか調べる
       const refund = this.placementCost(this.data.buildings.get(target.typeId), target);
-      const short = cost.filter((entry) => this.inventory.count(entry.item) + (refund.find((back) => back.item === entry.item)?.amount ?? 0) < entry.amount);
+      const short = cost.filter((entry) => this.materials.count(entry.item) + (refund.find((back) => back.item === entry.item)?.amount ?? 0) < entry.amount);
       if (short.length) return { ok: false, reason: `素材が足りません（${cost.map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、')}）` };
     }
     return { ok: true, cells: buildingCells(def, { x: target.x, y: target.y ?? 0, z: target.z, rotation }), replace: target.id, rotation, y: target.y ?? 0 };
@@ -576,7 +595,7 @@ export class Factory {
     if (!this.space.isFree(cells)) return { ok: false, reason: 'ほかの物と重なっています' };
 
     const cost = this.placementCost(def, { shape });
-    if (!ignoreCost && !this.creative && !(def.kind === 'container' && this.carriedContainers.length) && !this.inventory.hasAll(cost)) {
+    if (!ignoreCost && !this.creative && !(def.kind === 'container' && this.carriedContainers.length) && !this.materials.hasAll(cost)) {
       const text = cost.map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、');
       return { ok: false, reason: `素材が足りません（${text}）` };
     }
@@ -603,7 +622,7 @@ export class Factory {
       const check = child.kind === 'foundation' ? this.checkFoundationPlacement(child, cell.x, cell.z, true, y) : this.checkPlacement(child.id, cell.x, cell.z, rotation, { ignoreCost: true, y, restoring: true });
       if (!check.ok) return check;
     }
-    if (!ignoreCost && !this.creative && !this.inventory.hasAll(def.cost ?? [])) {
+    if (!ignoreCost && !this.creative && !this.materials.hasAll(def.cost ?? [])) {
       const text = (def.cost ?? []).map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、');
       return { ok: false, reason: `素材が足りません（${text}）` };
     }
@@ -618,7 +637,7 @@ export class Factory {
     options = { ...options, y: options.y ?? this.groupTop(def, x, z) };
     const check = this.checkGroupPlacement(def, x, z, rotation, { y: options.y });
     if (!check.ok) return check;
-    if (!this.creative) for (const entry of def.cost ?? []) this.inventory.remove(entry.item, entry.amount);
+    if (!this.creative) for (const entry of def.cost ?? []) this.materials.remove(entry.item, entry.amount);
     let last = null;
     for (const cell of this.groupCells(def, x, z)) {
       const result = this.place(def.groupOf, cell.x, cell.z, rotation, null, { ...options, free: true, unlockedBy: def.id, plot: def.surface === 'farm' ? { x, z } : undefined });
@@ -636,7 +655,7 @@ export class Factory {
       const check = this.checkFoundationCell(cell.x, cell.z, y ?? top, def);
       if (!check.ok) return check;
     }
-    if (!ignoreCost && !this.creative && !this.inventory.hasAll(def.cost ?? [])) return { ok: false, reason: '素材が足りません' };
+    if (!ignoreCost && !this.creative && !this.materials.hasAll(def.cost ?? [])) return { ok: false, reason: '素材が足りません' };
     return { ok: true, cells: [] };
   }
 
@@ -705,7 +724,7 @@ export class Factory {
       if (around[0] && around.every((id) => id === around[0])) return { ok: false, reason: '設備の内部には置けません' };
     }
     const cost = this.placementCost(def, { path });
-    if (!ignoreCost && !this.creative && !this.inventory.hasAll(cost)) {
+    if (!ignoreCost && !this.creative && !this.materials.hasAll(cost)) {
       const text = cost.map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、');
       return { ok: false, reason: `素材が足りません（${text}）` };
     }
@@ -735,7 +754,7 @@ export class Factory {
     // ロード時（ignoreCost）は長さで弾かない（古いセーブの置き換えで長くなることがある）
     if (!ignoreCost && length > max) return { ok: false, reason: `電線が長すぎます（${Math.round(length)} / 最大 ${max} ブロック）` };
     const cost = this.placementCost(def, {});
-    if (!ignoreCost && !this.creative && !this.inventory.hasAll(cost)) {
+    if (!ignoreCost && !this.creative && !this.materials.hasAll(cost)) {
       const text = cost.map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、');
       return { ok: false, reason: `素材が足りません（${text}）` };
     }
@@ -827,7 +846,7 @@ export class Factory {
     const def = this.data.buildings.get(typeId);
     const usesCarried = def.kind === 'container' && this.carriedContainers.length > 0;
     if (!restore && !options.free && !this.creative && !usesCarried) {
-      for (const entry of this.placementCost(def, { shape, path })) this.inventory.remove(entry.item, entry.amount);
+      for (const entry of this.placementCost(def, { shape, path })) this.materials.remove(entry.item, entry.amount);
     }
 
     const id = restore?.id ?? `b${this.nextId}`;
@@ -1004,8 +1023,10 @@ export class Factory {
   /** 解放済みか（クリエイティブでは全設備） */
   isUnlocked(typeId) {
     // コンベアリフトは同じ段階のベルトと一緒に使えるようになる（古いセーブでも）
-    const beltId = this.data.buildings.get(typeId)?.beltId;
-    return this.creative || this.unlocked.has(typeId) || (Boolean(beltId) && this.unlocked.has(beltId));
+    const def = this.data.buildings.get(typeId);
+    const beltId = def?.beltId;
+    // unlockedWith: ほかの設備と一緒に使えるようになる（2026-12-16 の鉄道信号＝線路、クラウド投入口・管理端末＝クラウド搬入機・搬出機）
+    return this.creative || this.unlocked.has(typeId) || (Boolean(beltId) && this.unlocked.has(beltId)) || (Boolean(def?.unlockedWith) && this.unlocked.has(def.unlockedWith));
   }
 
   /** Hubなど撤去できない設備は false */
