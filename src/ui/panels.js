@@ -2909,14 +2909,14 @@ export class Panels {
     // 2026-12-15 ユーザー「セーブ画面に日時と進行度を出す」: 保存してあるセーブの日時・その時の進行度と、いまの進行度
     const stored = saveHeadline(saveStore.get?.() ?? null);
     const savedAt = saveSystem.lastSavedAt ?? stored.savedAt;
-    const progressLine = (progress) => (progress?.text ? `${progress.text}（全体 ${progress.percent ?? 0}%・課題 ${progress.done ?? 0}/${progress.total ?? 0}）` : '—');
+    const progressLine = (progress) => (progress?.text ? `${progress.text}（${progress.percent ?? 0}%）` : '—');
     const nowProgress = this.game.hub.progressSummary();
     let savedAtNode = null;
     let savedProgressNode = null;
     const saveInfo = el('dl', { class: 'save-info' }, [
-      el('div', {}, [el('dt', { text: '保存した日時' }), (savedAtNode = el('dd', { text: savedAt ? formatSaveDate(savedAt) : 'まだ保存していません' }))]),
-      el('div', {}, [el('dt', { text: '保存した時の進行度' }), (savedProgressNode = el('dd', { text: stored.progress ? progressLine(stored.progress) : '—' }))]),
-      el('div', {}, [el('dt', { text: 'いまの進行度' }), el('dd', { text: progressLine(nowProgress) })]),
+      el('div', {}, [el('dt', { text: '保存日時' }), (savedAtNode = el('dd', { text: savedAt ? formatSaveDate(savedAt) : 'まだ保存していません' }))]),
+      el('div', {}, [el('dt', { text: '保存時の進行' }), (savedProgressNode = el('dd', { text: stored.progress ? progressLine(stored.progress) : '—' }))]),
+      el('div', {}, [el('dt', { text: 'いまの進行' }), el('dd', { text: progressLine(nowProgress) })]),
     ]);
     const lastSaved = saveSystem.lastSavedAt ? `最終保存 ${formatSaveDate(saveSystem.lastSavedAt)}` : 'まだ保存していません';
 

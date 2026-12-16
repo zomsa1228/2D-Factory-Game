@@ -838,9 +838,6 @@ body.is-touch .hud-menu .btn--view { display: none; }
 }
 .build-memo__btn:hover { color: var(--ink); border-color: var(--amber); }
 .build-memo__clear { margin-top: 4px; padding: 2px 6px; font: inherit; font-size: 11px; color: var(--ink-faint, #8c9297); background: none; border: 0; cursor: pointer; text-decoration: underline; }
-body.is-compact-portrait .build-memo__build, body.is-compact-portrait .build-memo__mat { font-size: 11px; min-height: 18px; }
-body.is-compact-portrait .build-memo__btn { width: 26px; height: 26px; }
-body.is-compact-portrait .build-memo__clear { display: none; }
 
 /* PC のターゲット切り替えボタン（‹ Z ⇄ X ›） */
 .hud-prompt { pointer-events: auto; }
@@ -902,6 +899,42 @@ html body.is-touch .logi-comms__hint { font-size: 9px; }
 html body.is-touch .logi-comms:not(.is-dialog) .logi-comms__hint { display: none; }
 html body.is-touch .logi-comms .logi-comms__skip { top: 2px; right: 2px; width: 24px; height: 24px; }
 html body.is-touch .logi-comms .logi-comms__skip svg { width: 14px; height: 14px; }
-/* スマホでは建築メモが課題を押し下げすぎないよう、一覧は高さを抑えてスクロール */
+/* スマホ（2026-12-16 ユーザー「スマホで見るとサイズがでかい」）: 2.10.0 で足したUIは小さく、画面を取らないように */
+body.is-touch .build-memo { margin-top: 4px; padding-top: 4px; }
+body.is-touch .build-memo__head { gap: 4px; font-size: 10px; white-space: nowrap; }
+body.is-touch .build-memo__head .icon { width: 12px; height: 12px; }
+body.is-touch .build-memo__summary { font-size: 9px; }
+body.is-touch .build-memo__builds, body.is-touch .build-memo__mats { margin-top: 2px; gap: 0; }
+body.is-touch .build-memo__build, body.is-touch .build-memo__mat { gap: 3px; font-size: 10px; min-height: 16px; }
+body.is-touch .build-memo__mats { grid-template-columns: 1fr 1fr; column-gap: 8px; padding-top: 2px; }
+body.is-touch .build-memo__mat .item-icon { width: 12px; height: 12px; }
+body.is-touch .build-memo__lack { display: none; }
+body.is-touch .build-memo__btn { width: 18px; height: 18px; }
+body.is-touch .build-memo__btn .icon { width: 11px; height: 11px; }
+body.is-touch .build-memo__clear { display: none; }
 body.is-touch .build-memo:not(.is-folded) .build-memo__builds,
-body.is-touch .build-memo:not(.is-folded) .build-memo__mats { max-height: 22vh; overflow-y: auto; }
+body.is-touch .build-memo:not(.is-folded) .build-memo__mats { max-height: 15vh; overflow-y: auto; }
+@media (orientation: landscape) and (max-height: 520px) {
+  body.is-touch .build-memo:not(.is-folded) .build-memo__builds,
+  body.is-touch .build-memo:not(.is-folded) .build-memo__mats { max-height: 18vh; }
+}
+body.is-touch .mining__hp { gap: 5px; margin: 0 0 2px; font-size: 10px; }
+body.is-touch .mining__hp-bar { min-width: 80px; height: 5px; }
+body.is-touch .mining__hp-text { min-width: 3.5em; }
+body.is-touch .save-info { gap: 2px; padding: 5px 8px; margin-bottom: 6px; }
+body.is-touch .save-info > div { grid-template-columns: 6em 1fr; gap: 6px; font-size: 11px; }
+body.is-touch .sound-settings__row--mute { grid-template-columns: 20px 6.5em 1fr 2.2em; gap: 6px; }
+body.is-touch .sound-settings__mute { width: 20px; height: 20px; min-height: 0; padding: 0; border: 0; background: none; }
+body.is-touch .sound-settings__mute .icon { width: 13px; height: 13px; }
+body.is-touch .sort-button { min-height: 26px; padding: 2px 8px; font-size: 11px; }
+body.is-touch .inventory-tools { margin-bottom: 4px; }
+/* スマホ縦の建築中: セリフは建築メニューのすぐ上へ（メニューに重ねない） */
+@media (orientation: portrait) {
+  html body.is-touch:has(.build-palette:not([hidden])) .logi-comms:not(.is-dialog) { bottom: calc(var(--build-palette-gap, 0px) + 4px); }
+}
+@media (orientation: landscape) {
+  html body.is-touch:has(.build-palette:not([hidden])) .logi-comms:not(.is-dialog) {
+    left: calc(var(--build-palette-left, 100vw) / 2);
+    width: min(360px, calc(var(--build-palette-left, 100vw) - 16px - var(--safe-left)));
+  }
+}

@@ -295,6 +295,19 @@ export class Hud {
    * 建築メモ（2026-12-12/12-16 ユーザー）: メモした設備と、素材ごとの「必要合計／持っている数」。足りない素材は赤。
    * 置いても減らさず、−／✕ で手で消す。
    */
+  // スマホ縦の建築中は、下のセリフが建築メニューに重ならないよう、メニューの上端までの高さを CSS に渡す
+  syncPaletteGap() {
+    requestAnimationFrame(() => {
+      // 出てくる動き（transform）の途中でも正しいよう、位置ではなく高さ＋下の余白で測る
+      const bottom = parseFloat(getComputedStyle(this.buildPalette).bottom) || 0;
+      const gap = this.buildPalette.hidden ? 0 : Math.ceil(this.buildPalette.offsetHeight + bottom);
+      document.body.style.setProperty('--build-palette-gap', `${gap}px`);
+      // 横画面では建築メニューが右側に出るので、セリフはメニューの左に収める
+      const left = this.buildPalette.hidden ? window.innerWidth : Math.floor(this.buildPalette.offsetLeft);
+      document.body.style.setProperty('--build-palette-left', `${left}px`);
+    });
+  }
+
   renderBuildMemo() {
     const game = this.game;
     const memo = game.buildMemo;
@@ -318,16 +331,22 @@ export class Hud {
       event.stopPropagation();
       onclick();
     } }, [icon(iconName, { size: 13 })]);
-    const head = el('div', { class: 'build-memo__head', role: 'button', tabindex: '0', 'aria-expanded': String(!memo.folded), title: memo.folded ? 'メモをひらく' : 'メモをたたむ', onpointerdown: stop, onclick: (event) => {
+    // スマホ（2026-12-16 ユーザー「前に比べてUI巨大化してる」）: 課題カードを大きくしないよう、開くたびに1行にたたんだ状態から始める（PCは保存したたたみ具合）
+    const touch = document.body.classList.contains('is-touch');
+    const folded = touch ? !this.memoTouchOpen : memo.folded;
+    const head = el('div', { class: 'build-memo__head', role: 'button', tabindex: '0', 'aria-expanded': String(!folded), title: folded ? 'メモをひらく' : 'メモをたたむ', onpointerdown: stop, onclick: (event) => {
       event.stopPropagation();
-      memo.setFolded(!memo.folded);
+      if (touch) {
+        this.memoTouchOpen = folded;
+        this.renderTask();
+      } else memo.setFolded(!memo.folded);
     } }, [
       icon('clipboard-list', { size: 14 }),
-      el('span', { class: 'build-memo__title', text: `建築メモ（${memo.size}件）` }),
-      el('span', { class: `build-memo__summary${shortKinds ? ' is-short' : ''}`, text: shortKinds ? `素材不足 ${shortKinds}種` : '素材そろっています' }),
-      icon(memo.folded ? 'chevron-down' : 'chevron-up', { size: 14 }),
+      el('span', { class: 'build-memo__title', text: touch ? `メモ ${memo.size}件` : `建築メモ（${memo.size}件）` }),
+      el('span', { class: `build-memo__summary${shortKinds ? ' is-short' : ''}`, text: shortKinds ? `素材不足 ${shortKinds}種` : touch ? '素材OK' : '素材そろっています' }),
+      icon(folded ? 'chevron-down' : 'chevron-up', { size: 14 }),
     ]);
-    if (memo.folded) return el('div', { class: 'build-memo is-folded' }, [head]);
+    if (folded) return el('div', { class: 'build-memo is-folded' }, [head]);
     const builds = [...memo.entries].map(([typeId, count]) => el('li', { class: 'build-memo__build' }, [
       el('span', { class: 'build-memo__name', text: data.buildings.get(typeId)?.name ?? typeId }),
       small('minus', '1つ減らす', () => memo.setCount(typeId, count - 1)),
@@ -517,6 +536,7 @@ export class Hud {
     const game = this.game;
     const buildMode = game.buildMode;
     this.buildPalette.hidden = !buildMode.active;
+    if (!buildMode.active) this.syncPaletteGap();
     this.buildCamera.hidden = !buildMode.active;
     this.bottomBar.hidden = buildMode.active;
     if (!buildMode.active) return;
@@ -679,6 +699,7 @@ export class Hud {
       ? '撤去: 設備をタップして「撤去する」'
       : selectedItem ? `${selectedItem.querySelector('.palette-item__name')?.textContent ?? ''}　${selectedItem.querySelector('.palette-item__meta')?.textContent ?? ''}` : '置く設備を選んでください' });
     this.buildPalette.replaceChildren(tabs, info, el('div', { class: 'palette-items' }, items), tools, hint, padHelp);
+    this.syncPaletteGap();
     this.lastPaletteSelection = buildMode.selectedTypeId;
   }
 
