@@ -1276,6 +1276,7 @@ export class WorldRenderer {
     if (def.kind === 'belt') {
       const kind = shapeKind(building);
       if (kind === 'ramp') meshes = models.rampBelt(def, building.shape.ramp);
+      else if (kind === 'slope') meshes = models.slopeBelt(def, building.shape.slope);
       else if (kind === 'lift') meshes = models.liftBelt(def, building.shape.lift);
       else if (building.curve) meshes = models.curvedBelt(def, building.curve);
       else meshes = models.flatBelt(def);
@@ -1320,6 +1321,7 @@ export class WorldRenderer {
    */
   needsSupport(building, def) {
     if (def.kind !== 'belt' || shapeKind(building) === 'ramp') return true;
+    if (shapeKind(building) === 'slope') return false; // 坂ベルトは坂の上にあり、柱は要らない
     if (((building.x + building.z) & 1) === 0) return true;
     if (!this.transportAt) return true;
     const y = building.y ?? 0;
@@ -1776,8 +1778,8 @@ export class WorldRenderer {
           // 坂: セルごとに少しずつ高さを変えて見せる
           const along = Math.abs(cell.x - piece.x) + Math.abs(cell.z - piece.z);
           lift = piece.shape.ramp > 0 ? (along + 0.5) / 3 : 1 - (along + 0.5) / 3;
-        }
-        box.position.set(cell.x + 0.5, cell.y + 0.17 + (piece.shape?.ramp ? lift : 0), cell.z + 0.5);
+        } else if (piece.shape?.slope) lift = 0.5; // 坂ベルト: 坂の真ん中の高さ
+        box.position.set(cell.x + 0.5, cell.y + 0.17 + lift, cell.z + 0.5);
         box.scaling.y = flat ? 0.3 : 1;
         if (flat) box.position.y = cell.y + 0.05;
         box.isVisible = true;

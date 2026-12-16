@@ -642,7 +642,7 @@ export class Panels {
     const { factory, data, inventory } = this.game;
     const counts = new Map();
     for (const entry of building.items) counts.set(entry.item, (counts.get(entry.item) ?? 0) + 1);
-    const shape = building.shape?.ramp ? `階段式（${building.shape.ramp > 0 ? '上り' : '下り'}）` : building.shape?.lift ? `垂直式リフト（${building.shape.lift > 0 ? '+' : ''}${building.shape.lift}段）` : '水平';
+    const shape = building.shape?.ramp ? `階段式（${building.shape.ramp > 0 ? '上り' : '下り'}）` : building.shape?.slope ? `坂ベルト（${building.shape.slope > 0 ? '上り' : '下り'}）` : building.shape?.lift ? `垂直式リフト（${building.shape.lift > 0 ? '+' : ''}${building.shape.lift}段）` : '水平';
     const speed = factory.conveyor.speedOf(def);
     const list = [...counts].map(([item, amount]) => el('li', {}, [itemIcon(data, item, 'sm'), el('span', { text: data.itemName(item) }), el('span', { class: 'num', text: amount })]));
     return [

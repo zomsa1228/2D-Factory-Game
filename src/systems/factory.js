@@ -291,6 +291,21 @@ export class Factory {
     return info?.type === CellType.OBSTACLE && info.refId === 'lake' && !this.foundationAt.has(`${x},${z}`);
   }
 
+  /**
+   * 坂ベルト（2026-12-16）を置けるか: セルが1マスで1段のまっすぐな坂（地形の斜面か 1×1 の斜面土台）で、
+   * 上りのベルトなら進む向きと上る向きが同じ、下りなら反対
+   */
+  slopeBeltFits(x, z, rotation, slope) {
+    const foundationId = this.foundationAt.get(`${x},${z}`);
+    if (foundationId) {
+      const def = this.data.buildings.get(this.buildings.get(foundationId)?.typeId);
+      if (!def?.ramp || def.ramp !== true || (def.tile ?? 1) !== 1) return false;
+    }
+    const code = this.slopeDirAt(x, z);
+    if (code < 0 || code > 3) return false;
+    return slope > 0 ? code === rotation : code === (rotation + 2) % 4;
+  }
+
   /** セルが坂（地形の斜面か斜面土台）なら上る向き、そうでなければ -1 */
   slopeDirAt(x, z) {
     const foundationId = this.foundationAt.get(`${x},${z}`);
@@ -387,7 +402,7 @@ export class Factory {
       if (!building) continue;
       const targetDef = this.data.buildings.get(building.typeId);
       if (targetDef?.kind !== kind || targetDef.junction || building.x !== x || building.z !== z || (building.y ?? 0) !== level) continue;
-      if (building.shape?.lift || building.shape?.ramp) continue;
+      if (building.shape?.lift || building.shape?.ramp || building.shape?.slope) continue;
       if (!best || Math.abs(level - y) < Math.abs((best.y ?? 0) - y)) best = building;
     }
     return best;
@@ -526,14 +541,17 @@ export class Factory {
 
     let nodeId = null;
     // 線路・トラック用の道・車両は坂に沿うので段の高さ、ほかは坂・斜面土台の上の端より下に置けない
-    const followsSlope = ['rail', 'truck_route', 'vehicle'].includes(def.kind);
+    // 坂ベルト（2026-12-16）は坂に沿って低い側の段に置く
+    const slopeBelt = def.kind === 'belt' && shape?.slope ? this.slopeBeltFits(x, z, rotation, shape.slope) : false;
+    if (def.kind === 'belt' && shape?.slope && !slopeBelt) return { ok: false, reason: '坂ベルトは、上る向きの合った坂（地形の斜面・1マスの斜面土台）の上にだけ置けます' };
+    const followsSlope = ['rail', 'truck_route', 'vehicle'].includes(def.kind) || slopeBelt;
     for (const cell of cells) {
       const floor = followsSlope ? this.groundLevel(cell.x, cell.z) : this.groundTop(cell.x, cell.z);
       if (cell.y < floor) return { ok: false, reason: '地面より下には置けません' };
     }
     const ground = cells.filter((cell) => cell.y === this.groundLevel(cell.x, cell.z));
     // 坂（地形の斜面・斜面土台）の上には、線路・トラック用の道・車両しか置けない
-    if (!['rail', 'truck_route', 'vehicle'].includes(def.kind) && ground.some((cell) => this.slopeDirAt(cell.x, cell.z) >= 0)) {
+    if (!['rail', 'truck_route', 'vehicle'].includes(def.kind) && !slopeBelt && ground.some((cell) => this.slopeDirAt(cell.x, cell.z) >= 0)) {
       return { ok: false, reason: '坂の上には置けません（土台で平らにしてください）' };
     }
     // 2026-12-03 ユーザー指定: 地面の高さがそろっていなくても、一番高い所に乗せて置ける（低い所は浮く）

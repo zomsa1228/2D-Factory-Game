@@ -48,6 +48,7 @@ export class ConveyorSystem {
   lengthOf(building) {
     const kind = shapeKind(building);
     if (kind === 'ramp') return Math.hypot(3, 1);
+    if (kind === 'slope') return Math.SQRT2;
     if (kind === 'lift') return Math.abs(building.shape.lift) + 1;
     return 1;
   }
@@ -335,6 +336,10 @@ export class ConveyorSystem {
     if (kind === 'ramp') {
       const t = pos / this.lengthOf(building);
       return { x: cx + d.x * (-0.5 + 3 * t), y: y + building.shape.ramp * t + BELT_HEIGHT, z: cz + d.z * (-0.5 + 3 * t) };
+    }
+    if (kind === 'slope') {
+      const t = pos / this.lengthOf(building);
+      return { x: cx + d.x * (-0.5 + t), y: y + building.shape.slope * t + BELT_HEIGHT, z: cz + d.z * (-0.5 + t) };
     }
     if (kind === 'lift') {
       const h = building.shape.lift;

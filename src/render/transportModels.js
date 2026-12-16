@@ -237,6 +237,27 @@ export class TransportModels {
     });
   }
 
+  /** 坂ベルト（2026-12-16）: 地形の斜面・斜面土台の上で、1マスで1段上がる（下がる）。ルートはセルの中心、高さはベルトの y（下りは入口の高さ） */
+  slopeBelt(def, rise) {
+    return this.prototype(`belt_slope_${def.id}_${rise}`, () => {
+      const kit = new ModelKit(this.scene, `slope_${def.id}`);
+      const length = Math.SQRT2;
+      const angle = (Math.PI / 4) * (rise > 0 ? 1 : -1);
+      const midY = rise > 0 ? 0.5 : -0.5;
+      for (const side of [-1, 1]) {
+        kit.box(PALETTE.frame, 0.1, 0.22, length, side * 0.42, 0.06 + midY - 0.11, 0, { rx: angle });
+        kit.box(def.color, 0.03, 0.05, length, side * 0.475, 0.16 + midY - 0.025, 0, { rx: angle });
+      }
+      kit.box(PALETTE.rubber, 0.74, 0.08, length, 0, 0.16 + midY - 0.04, 0, { rx: angle });
+      const frame = lifted(kit.build(null));
+      const start = BELT_SURFACE_Y;
+      const end = BELT_SURFACE_Y + rise;
+      const surface = quad(this.scene, `slope_surface_${def.id}`, [[-0.37, start, 0.5], [0.37, start, 0.5], [0.37, end, -0.5], [-0.37, end, -0.5]], length);
+      surface.material = this.surfaceMaterial(def);
+      return [frame, surface];
+    });
+  }
+
   /**
    * コンベアリフト（垂直式）: 背面の下から入り、h 段上（下）の正面へ出る。
    * 四隅の柱で囲んだ塔。左右は生成りのパネル（段ごとの継ぎ目・ティア色の縦帯）、中は昇降する桟付きの帯。
