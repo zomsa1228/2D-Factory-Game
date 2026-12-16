@@ -111,7 +111,7 @@ const TRANSFORMER_MODE_NAMES = { on: '常に出す', off: '止める', pulse: '�
 import { FarmRenderer } from './render/farmRenderer.js';
 import { migrateSaveVersion } from './systems/migrations07.js';
 import { DeathCrates } from './systems/deathCrate.js';
-import { initViewScale } from './ui/viewScale.js';
+import { initViewScale, onViewScaleReset, setViewScaleSetting } from './ui/viewScale.js';
 
 // ページが外から拡大されて開かれたら、UIを元の大きさに縮め戻す（2026-12-16）。ほかの resize より先に当てる
 initViewScale();
@@ -373,8 +373,11 @@ class Game {
       this.frameScheduler?.configure({ vsync: settings.get('vsync'), fpsLimit: settings.get('fpsLimit') });
       refreshBindingHints();
       applyUiInsets(settings);
+      setViewScaleSetting(settings.get('uiScale'));
     });
     applyUiInsets(this.settings); // UIの全体範囲（2026-12-16）
+    setViewScaleSetting(this.settings.get('uiScale')); // UIの大きさ（2026-12-16）
+    onViewScaleReset(() => this.settings.set('uiScale', 0));
     this.buildMode = new BuildMode(this);
     this.saveSystem = new SaveSystem(this);
     this.touch = new TouchControls(this, uiRoot);

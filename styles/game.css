@@ -3829,7 +3829,11 @@ body.is-touch .xfer-help--mouse { display: none; }
 }
 
 /* ページの拡大を打ち消す（2026-12-16、src/ui/viewScale.js）: 外から拡大されて開かれたら body ごと縮め、3D画面だけ元に戻す */
+/* 大きくしたとき（f > 1）、縮める前の中身のはみ出しがページの幅を広げてしまうので切る */
+html.is-view-scaled { overflow: clip; }
 html.is-view-scaled body {
+  overflow: clip;
+  contain: paint;
   box-sizing: border-box;
   margin: 0;
   width: calc(var(--view-w) / var(--view-f));
