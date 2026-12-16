@@ -8,6 +8,7 @@
  * - 搬送先が満杯なら先頭のアイテムが止まり、後続も詰まる。空きができれば再開する（12-4）。
  * - 通常分岐機は均等分配（順番に配る）、優先分岐機は設定した優先順位の高い出口から埋める（12-2）。
  * - 通常合流機は順番に取り込み、優先合流機は設定した優先順位の高い入口から取り込む（12-2）。
+ * - 施設どうしは必ずベルトでつなぐ（2026-12-16 ユーザー決定）。出口と入口を隣に合わせても直接は受け渡さない。
  * - ベルトは後ろからだけ受け取る。横から突き当てる合流は合流機が要る。後ろが空で片側だけから入るときは角として受け取る（2026-12-05）。
  * - 階段式（3ブロックで1段）と垂直式（リフト）で上下に運べる（12-5・3-4）。
  * - 画面外でも毎Tick同じように動く（仕様2-5）。描画はこの状態を読むだけ。
@@ -69,12 +70,20 @@ export class ConveyorSystem {
     }
     this.outLinks.clear();
     this.inLinks.clear();
+    let directBlocked = 0;
     for (const building of buildings.values()) {
       const def = this.data.buildings.get(building.typeId);
       const links = [];
       for (const output of itemEnds(def, building).outputs) {
         const cell = exitTargetCell(output);
         const target = inputsByKey.get(endKey(cell.x, cell.y, cell.z, output.dir));
+        // 施設どうしの受け渡しはベルト必須（2026-12-16 ユーザー決定）。出口と入口を隣に合わせても、
+        // どちらかがベルト・リフト・分岐機・合流機でなければつながない
+        if (target && target.building !== building && !this.isTransport(def) && !this.isTransport(this.data.buildings.get(target.building.typeId))) {
+          directBlocked += 1;
+          links[output.slot] = null;
+          continue;
+        }
         if (target && target.building !== building) {
           links[output.slot] = target;
           if (!this.inLinks.has(target.building.id)) this.inLinks.set(target.building.id, []);
@@ -85,6 +94,9 @@ export class ConveyorSystem {
       }
       this.outLinks.set(building.id, links);
     }
+    // 隣に直接合わせた出入口が増えたら知らせる（ベルトを挟むよう案内する）
+    if (directBlocked > (this.directBlocked ?? 0)) this.factory.events?.emit('conveyor:directBlocked', directBlocked);
+    this.directBlocked = directBlocked;
 
     // 角のベルト: 平らなベルトで、背面からは入らず片方の側面だけから入るものはカーブとして描く（見た目だけ）
     const curveChanged = [];

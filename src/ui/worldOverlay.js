@@ -32,6 +32,9 @@ export class WorldOverlay {
       el('span', { class: 'sonar-status__bar' }, [this.statusFill]),
     ]);
     root.append(this.layer, this.status);
+    // 電線の長さ（引いている間、終点の横に「42 / 100m」。2026-12-16）
+    this.wireLabel = el('div', { class: 'wire-length', hidden: true });
+    this.layer.append(this.wireLabel);
     this.markers = [];
     // オブジェクトスキャナーの目印（画面内なら対象の上、画面外なら端に矢印）と、上部の読み値
     this.scanArrow = el('span', { class: 'scan-marker__arrow' }, [icon('navigation-2', { size: 16 })]);
@@ -280,6 +283,7 @@ export class WorldOverlay {
 
     this.updateScanner(width, height);
     this.updateCrate(width, height);
+    this.updateWireLabel();
 
     // ダメージの数字: 上へ流れて消える
     for (let index = this.damageNumbers.length - 1; index >= 0; index -= 1) {
@@ -294,6 +298,26 @@ export class WorldOverlay {
       item.node.style.transform = `translate(${screen.x}px, ${screen.y}px) translate(-50%, -50%)`;
       item.node.style.opacity = String(1 - Math.max(0, item.age - 0.5) / 0.4);
     }
+  }
+
+  /** 電線の長さの表示（建築モードで電線を引いている間だけ） */
+  updateWireLabel() {
+    const info = this.game.buildMode?.active ? this.game.buildMode.wireInfo : null;
+    if (!info) {
+      this.wireLabel.hidden = true;
+      return;
+    }
+    const screen = this.game.renderer.effects.project({ x: info.to.x, y: info.to.y + 0.4, z: info.to.z });
+    if (!(screen.depth > 0 && screen.depth < 1)) {
+      this.wireLabel.hidden = true;
+      return;
+    }
+    const over = info.length > info.max;
+    const text = `${Math.round(info.length)} / ${info.max}m${over ? ' 届きません' : ''}`;
+    if (this.wireLabel.textContent !== text) this.wireLabel.textContent = text;
+    this.wireLabel.classList.toggle('is-over', over);
+    this.wireLabel.hidden = false;
+    this.wireLabel.style.transform = `translate(${screen.x + 14}px, ${screen.y}px) translate(0, -100%)`;
   }
 
   /** 落とし物ボックスの目印（あるときだけ。近くまで来たら消す） */

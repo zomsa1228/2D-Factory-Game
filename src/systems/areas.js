@@ -4,8 +4,9 @@
  *
  * - 家 = 背の高い壁（と扉）で囲われた範囲に、扉が1つ以上ある。扉の両側から塗りつぶして、外へ漏れなければ家。
  *   （扉は開いていても壁として数える。2階建てなどの高さの違いは見ない）
- * - 町 = 家が2軒以上、互いに TOWN_LINK マス以内に集まっている。町の範囲は家を囲む長方形に TOWN_MARGIN マス足したもの。
- *   範囲（「一定範囲」）の広さは仕様で未定なので仮の値。旅客駅が範囲にあれば「駅のある町」。
+ * - 町 = 拠点端末（base_terminal）を置いた所（2026-12-16 ユーザー決定。家の数での判定はやめた）。
+ *   範囲は端末の中心から config.baseTerminal.townRadius マスの円（仮値 40）。旅客駅が範囲にあれば「駅のある町」。
+ *   拠点AIの性格は、範囲の中の施設の種類の多さで自動で決まる（personalityOf。セリフ・名前は保留）。
  * - 牧場 = 柵・壁・設備などで囲われた範囲に家畜（友好Mob）がいる。家畜が歩いて行ける範囲を塗りつぶして、
  *   外へ漏れず、囲いの半分以上が柵・壁・設備なら牧場（木・岩・段差だけの自然のくぼみは牧場にしない、1.3.1）。
  * - 再計算は建物が変わったときだけ（家・町）。牧場は家畜が動くので数秒ごと。
@@ -15,6 +16,7 @@ import { edgeKeyBetween, wallAxis } from './walls.js';
 const HOUSE_MAX_CELLS = 400;
 const HOUSE_MAX_SPAN = 32;
 const PASTURE_MAX_CELLS = 1600;
+// 家の数での町（使わなくなった legacyHouseTowns 用）
 const TOWN_LINK = 40;
 const TOWN_MARGIN = 12;
 const STATION_IDS = new Set(['passenger_station', 'passenger_station_w']);
@@ -22,6 +24,8 @@ const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const cellKey = (x, z) => `${x},${z}`;
 
 export const AREA_NAMES = { house: '家', town: '町', town_station: '駅のある町', pasture: '牧場' };
+/** 拠点AIの性格の型（名前・セリフは保留。2026-12-16） */
+export const PERSONALITY_NAMES = { production: '生産型', logistics: '物流型', power: '電力型', farm: '農業型', living: '住まい型', undecided: 'まだ決まっていない（周りの施設が少ない）' };
 
 export class AreaSystem {
   constructor(game) {
@@ -157,6 +161,64 @@ export class AreaSystem {
         for (const key of room.cells) this.houseCells.set(key, house);
       }
     }
+    this.rebuildTowns(stations);
+  }
+
+  /** 町 = 拠点端末の周りの円（2026-12-16） */
+  rebuildTowns(stations) {
+    const data = this.game.data;
+    const radius = data.config.baseTerminal?.townRadius ?? 40;
+    const centerOf = (building) => {
+      const def = data.buildings.get(building.typeId);
+      const rotated = (building.rotation ?? 0) % 2 ? { w: def?.size?.depth ?? 1, d: def?.size?.width ?? 1 } : { w: def?.size?.width ?? 1, d: def?.size?.depth ?? 1 };
+      return { x: building.x + rotated.w / 2, z: building.z + rotated.d / 2 };
+    };
+    this.towns = [];
+    for (const building of this.factory.buildings.values()) {
+      if (data.buildings.get(building.typeId)?.kind !== 'base_terminal') continue;
+      const c = centerOf(building);
+      const town = { kind: 'town', id: building.id, terminalId: building.id, cx: c.x, cz: c.z, radius, minX: c.x - radius, maxX: c.x + radius, minZ: c.z - radius, maxZ: c.z + radius };
+      town.hasStation = stations.some((station) => {
+        const p = centerOf(station);
+        return Math.hypot(p.x - c.x, p.z - c.z) <= radius;
+      });
+      town.houses = this.houses.filter((house) => Math.hypot(house.cx - c.x, house.cz - c.z) <= radius).length;
+      town.personality = this.personalityOf(building, c, radius);
+      building.personality = town.personality.id;
+      this.towns.push(town);
+    }
+  }
+
+  /**
+   * 拠点AIの性格（2026-12-16 ユーザー決定「拠点ごとに性格が違い、近くの施設で判定する」）。
+   * 範囲の中の施設を種類ごとに数え、いちばん多い種類で決める。名前・セリフは保留なので、いまは型の名前だけ
+   */
+  personalityOf(terminal, center, radius) {
+    const data = this.game.data;
+    const counts = { production: 0, logistics: 0, power: 0, farm: 0, living: 0 };
+    const group = {
+      processor: 'production', miner: 'production', fluid_extractor: 'production', pump: 'production', workshop: 'production',
+      belt: 'logistics', splitter: 'logistics', merger: 'logistics', rail: 'logistics', station: 'logistics', storage: 'logistics', truck_terminal: 'logistics', truck_route: 'logistics', cloud_io: 'logistics', container: 'logistics',
+      generator: 'power', battery: 'power', pole: 'power',
+      water_trough: 'farm', fence: 'farm', dispenser: 'farm', collector: 'farm',
+    };
+    for (const building of this.factory.buildings.values()) {
+      if (building === terminal) continue;
+      const kind = data.buildings.get(building.typeId)?.kind;
+      const type = building.typeId.startsWith('farmland') ? 'farm' : group[kind];
+      if (!type || Math.hypot(building.x + 0.5 - center.x, building.z + 0.5 - center.z) > radius) continue;
+      counts[type] += 1;
+    }
+    counts.living += this.houses.filter((house) => Math.hypot(house.cx - center.x, house.cz - center.z) <= radius).length * 6;
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    const [best] = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    const id = total < 5 ? 'undecided' : best[0];
+    return { id, name: PERSONALITY_NAMES[id], counts };
+  }
+
+  /** 使わなくなった家の数での町の判定（2026-12-16 まで）。参考に残す */
+  legacyHouseTowns(stations) {
+    const data = this.game.data;
     // 町: 近い家どうしをつないだかたまりのうち、2軒以上のもの
     const group = this.houses.map((_, i) => i);
     const find = (i) => (group[i] === i ? i : (group[i] = find(group[i])));
@@ -276,8 +338,16 @@ export class AreaSystem {
   }
 
   townAt(x, z) {
-    for (const town of this.towns) if (x >= town.minX && x <= town.maxX && z >= town.minZ && z <= town.maxZ) return town;
-    return null;
+    let found = null;
+    let nearest = Infinity;
+    for (const town of this.towns) {
+      const d = town.radius ? Math.hypot(x - town.cx, z - town.cz) : (x >= town.minX && x <= town.maxX && z >= town.minZ && z <= town.maxZ ? 0 : Infinity);
+      if (d <= (town.radius ?? 0) && d < nearest) {
+        nearest = d;
+        found = town;
+      }
+    }
+    return found;
   }
 
   /** その場所のエリア（家 > 牧場 > 町の順に細かい方） */

@@ -9,32 +9,38 @@
     "_comment": "ワールド生成（仮値。仕様27「ワールド生成アルゴリズム」は未確定）。sizes の値は1辺のブロック数。id infinite は古いセーブとの互換のため残しているが、中身は320×320の有限ワールドなので表示名は「特大」（2026-12-03 ユーザー指示「無限は嘘なので変える」）。本当の無限は id endless。",
     "seed": 20261125,
     "size": "giant",
+    "newSize": "huge",
+    "_sizesNote": "2026-12-16 ユーザー決定: ワールドは2048が最低。新しく選べるのは 標準(huge 2048)／広大(giant 5120)／無限(endless)。legacy の付いた大きさ（64/128/192/320）は古いセーブを開くためだけに残し、選択肢には出さない",
     "sizeX": 128,
     "sizeZ": 128,
     "sizes": {
       "small": {
         "name": "小",
-        "side": 64
+        "side": 64,
+        "legacy": true
       },
       "medium": {
         "name": "中",
-        "side": 128
+        "side": 128,
+        "legacy": true
       },
       "large": {
         "name": "大",
-        "side": 192
+        "side": 192,
+        "legacy": true
       },
       "infinite": {
         "name": "特大",
-        "side": 320
+        "side": 320,
+        "legacy": true
       },
       "huge": {
-        "name": "巨大",
+        "name": "標準",
         "side": 2048,
         "chunked": true
       },
       "giant": {
-        "name": "超巨大",
+        "name": "広大",
         "side": 5120,
         "chunked": true
       },
@@ -189,8 +195,8 @@
     "beatsPerTempoChange": 8
   },
   "handcraft": {
-    "_comment": "作業台の手作り時間 = レシピの handcraftHammers × secondsPerHammer（1ハンマー=0.25秒）。製作ボタンを押している間だけ進む。hotSeconds: 押し続けてボタンが赤く光るまでの秒数（見た目だけ。仮値）。tapSeconds: これより短い押下は連続製作の切り替えとして扱う（仮値）",
-    "secondsPerHammer": 0.25,
+    "_comment": "作業台の手作り時間 = レシピの handcraftHammers × secondsPerHammer（1ハンマー=0.5秒。2026-12-16 ユーザー決定「手作業を遅くする」で0.25→0.5、倍率は仮値）。製作ボタンを押している間だけ進む。hotSeconds: 押し続けてボタンが赤く光るまでの秒数（見た目だけ。仮値）。tapSeconds: これより短い押下は連続製作の切り替えとして扱う（仮値）",
+    "secondsPerHammer": 0.5,
     "hotSeconds": 4,
     "tapSeconds": 0.3
   },
@@ -615,10 +621,14 @@
       "gpuMemoryMBAbove": 1536
     }
   },
+  "baseTerminal": {
+    "_comment": "拠点端末（2026-12-16 ユーザー決定「拠点端末を置いた所が町」）。townRadius: 町の範囲（端末の中心からのマス、仮値）",
+    "townRadius": 40
+  },
   "dayNight": {
-    "_comment": "1.0.0 仕様 13.5（2026-12-08）: 現実70分でゲーム内1日。6:00日の出・18:00日の入り。nightLight は夜の明るさの下限（0〜1）",
-    "realMinutesPerDay": 70,
+    "_comment": "1.0.0 仕様 13.5（2026-12-08）。2026-12-16 ユーザー決定でゲーム内1時間＝現実60秒（1日＝現実24分）・夜を明るく（nightLight 0.32→0.55、仮値）。6:00日の出・18:00日の入り。nightLight は夜の明るさの下限（0〜1）",
+    "realMinutesPerDay": 24,
     "startHour": 7,
-    "nightLight": 0.32
+    "nightLight": 0.55
   }
 }
