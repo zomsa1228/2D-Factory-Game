@@ -63,21 +63,25 @@ const loadContainer = (url, scene) => (BABYLON.LoadAssetContainerAsync
  */
 const binPromises = new Map();
 const fileUrls = new Map();
+function readBin(bin) {
+  if (!binPromises.has(bin)) {
+    binPromises.set(bin, fetch(`${ARSENAL_BASE}${bin}`).then((r) => {
+      if (!r.ok) throw new Error(`${bin} ${r.status}`);
+      return r.arrayBuffer();
+    }));
+  }
+  return binPromises.get(bin);
+}
 export function arsenalUrl(rel) {
   if (fileUrls.has(rel)) return fileUrls.get(rel);
-  const job = arsenalManifest().then((manifest) => {
+  const job = Promise.all([arsenalManifest(), commonHead()]).then(([manifest, headSize]) => {
     const entry = manifest.files?.[rel];
     if (!entry) return null;
     const [bin, offset, length] = entry;
-    if (!binPromises.has(bin)) {
-      binPromises.set(bin, fetch(`${ARSENAL_BASE}${bin}`).then((r) => {
-        if (!r.ok) throw new Error(`${bin} ${r.status}`);
-        return r.arrayBuffer();
-      }));
-    }
-    return binPromises.get(bin).then((buffer) => {
+    const skip = bin === 'common.bin' ? headSize : 0; // common.bin は頭に表が入っている
+    return readBin(bin).then((buffer) => {
       const type = rel.endsWith('.glb') ? 'model/gltf-binary' : rel.endsWith('.jpg') ? 'image/jpeg' : rel.endsWith('.mp3') ? 'audio/mpeg' : 'application/octet-stream';
-      return URL.createObjectURL(new Blob([new Uint8Array(buffer, offset, length)], { type }));
+      return URL.createObjectURL(new Blob([new Uint8Array(buffer, skip + offset, length)], { type }));
     });
   });
   fileUrls.set(rel, job);
@@ -85,12 +89,17 @@ export function arsenalUrl(rel) {
   return job;
 }
 
-/** パックの表（ソケット・部品・音など）。1回だけ読む */
+/** パックの表（ソケット・部品・音・まとめの中の場所など）。common.bin の頭に入っている。1回だけ読む */
 let manifestPromise = null;
+let headPromise = null;
+function commonHead() {
+  headPromise ??= readBin('common.bin').then((buffer) => 4 + new DataView(buffer).getUint32(0, true));
+  return headPromise;
+}
 export function arsenalManifest() {
-  manifestPromise ??= fetch(`${ARSENAL_BASE}manifest.json`).then((r) => {
-    if (!r.ok) throw new Error(`manifest ${r.status}`);
-    return r.json();
+  manifestPromise ??= readBin('common.bin').then((buffer) => {
+    const size = new DataView(buffer).getUint32(0, true);
+    return JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size)));
   });
   return manifestPromise;
 }

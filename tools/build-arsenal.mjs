@@ -19,8 +19,8 @@
  *   flash/<id>.glb       マズルフラッシュ（4×4 コマの炎、テクスチャは 256px）
  *   ammo/<id>.glb        弾と空薬莢（LOD1＋256px）
  *   sounds/<clip>.mp3    実銃音（CC0、OGG → MP3。iPhone の Safari でも鳴るように）
- *   manifest.json        ソケット・動く部品・寸法・マズルフラッシュ・音の割り当て（パックの表から必要な分だけ）
- * 上の1つずつのファイルは最後に数個の .bin（guns-hand / guns-smg / guns-rifle / guns-long / tex512 / common（部品と音））にまとめ、
+ *   表（manifest）       ソケット・動く部品・寸法・マズルフラッシュ・音の割り当て（パックの表から必要な分だけ）
+ * 上の1つずつのファイルは最後に数個の .bin（guns-a（拳銃・SMG・ショットガン）/ guns-b（ライフル・狙撃・機関銃・レバー）/ tex512 / common（表・部品・音））にまとめ、
  * manifest.files に場所を書く（遊べる版のファイル数の上限のため）。
  */
 import fs from 'node:fs';
@@ -184,9 +184,9 @@ out.sounds.sort((a, b) => a.id.localeCompare(b.id));
 
 // ---- まとめる（.bin） ----
 // 遊べる版は置けるファイルの数に上限があるので、1つずつのファイルを数個の .bin にまとめる。
-// 銃は種類ごとの4つ（銃のモデル＋256px の色テクスチャ）、512px のテクスチャ、部品（アタッチメント・炎・弾）、音。
+// 銃は2つ（銃のモデル＋256px の色テクスチャ）、512px のテクスチャ、common（表・アタッチメント・炎・弾・音）。
 // manifest.files に「元のパス → [まとめたファイル, 始まり, 長さ]」を入れ、ゲームは必要なまとまりを1回だけ読んで切り出す。
-const GROUP = { pistol: 'hand', revolver: 'hand', mp: 'hand', smg: 'smg', carbine: 'smg', shotgun: 'smg', ar: 'rifle', bullpup: 'rifle', heavy_ar: 'rifle' };
+const GROUP = { pistol: 'a', revolver: 'a', mp: 'a', smg: 'a', carbine: 'a', shotgun: 'a' }; // ほかは b（ライフル・狙撃・機関銃・レバー）
 const classOf = new Map(items.filter((i) => i.equip?.model).map((i) => [i.equip.model, i.equip.gunClass]));
 const bins = new Map();
 const put = (bin, rel, file) => {
@@ -195,7 +195,7 @@ const put = (bin, rel, file) => {
   bins.get(bin).push([rel, fs.readFileSync(file)]);
 };
 for (const id of Object.keys(out.guns)) {
-  const bin = `guns-${GROUP[classOf.get(id)] ?? 'long'}.bin`;
+  const bin = `guns-${GROUP[classOf.get(id)] ?? 'b'}.bin`;
   put(bin, `guns/${id}.glb`, path.join(OUT, 'guns', `${id}.glb`));
   put(bin, `tex256/${id}.jpg`, path.join(OUT, 'tex256', `${id}.jpg`));
   put('tex512.bin', `tex512/${id}.jpg`, path.join(OUT, 'tex512', `${id}.jpg`));
@@ -210,10 +210,19 @@ for (const [bin, list] of bins) {
     out.files[rel] = [bin, offset, buf.length];
     offset += buf.length;
   }
-  fs.writeFileSync(path.join(OUT, bin), Buffer.concat(list.map(([, buf]) => buf)));
+}
+// common.bin の頭に表（manifest）を入れる: [表の長さ 4バイト（little endian）][表の JSON][部品と音]。
+// common.bin の中の位置は「表の後ろ」から数える
+for (const [bin, list] of bins) {
+  const body = Buffer.concat(list.map(([, buf]) => buf));
+  if (bin !== 'common.bin') { fs.writeFileSync(path.join(OUT, bin), body); continue; }
+  const json = Buffer.from(JSON.stringify(out));
+  const head = Buffer.alloc(4);
+  head.writeUInt32LE(json.length, 0);
+  fs.writeFileSync(path.join(OUT, bin), Buffer.concat([head, json, body]));
 }
 for (const dir of ['guns', 'tex256', 'tex512', 'att', 'flash', 'ammo']) fs.rmSync(path.join(OUT, dir), { recursive: true, force: true });
 fs.rmSync(SOUND_OUT, { recursive: true, force: true });
 
-fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(out, null, 1) + '\n');
+fs.rmSync(path.join(OUT, 'manifest.json'), { force: true });
 console.log(`guns ${Object.keys(out.guns).length} attachments ${Object.keys(out.attachments).length} flashes ${Object.keys(out.flashes).length} ammo ${Object.keys(out.ammo).length} sounds ${out.sounds.length}`);
