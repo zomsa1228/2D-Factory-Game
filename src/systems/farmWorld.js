@@ -286,7 +286,7 @@ export class FarmWorld {
         picked += added;
         pile.count -= added;
         if (pile.count <= 0) this.piles.delete(key);
-        this.game.events.emit('farm:pickup', { item: pile.item, amount: added });
+        this.game.events.emit('farm:pickup', { item: pile.item, amount: added, x: x + 0.5, y: pile.y ?? position.y, z: z + 0.5 });
       }
     }
     if (picked) this.pileVersion += 1;
