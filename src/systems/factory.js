@@ -621,7 +621,7 @@ export class Factory {
     if (!this.creative) for (const entry of def.cost ?? []) this.inventory.remove(entry.item, entry.amount);
     let last = null;
     for (const cell of this.groupCells(def, x, z)) {
-      const result = this.place(def.groupOf, cell.x, cell.z, rotation, null, { ...options, free: true, unlockedBy: def.id });
+      const result = this.place(def.groupOf, cell.x, cell.z, rotation, null, { ...options, free: true, unlockedBy: def.id, plot: def.surface === 'farm' ? { x, z } : undefined });
       if (result.ok) last = result.building;
     }
     return last ? { ok: true, building: last } : { ok: false, reason: '置けませんでした' };
@@ -862,6 +862,8 @@ export class Factory {
       building.paint = restore?.paint ?? null;
       // 置いたときの大きさ（2026-12-02 に土台を2×2→1×1にした。古いセーブの見分けに使う）
       building.tile = def.tile ?? 1;
+      // 畑（2026-12-16）: 畑土台（2×2）から置いた4枚は、左下の角を plot に持つ（2×2 を畑の1マスとして扱う）
+      if (def.surface === 'farm') building.plot = restore?.plot ?? options.plot ?? null;
     }
     if (def.kind === 'cloud_io') building.cloudItem = restore?.cloudItem ?? null;
     if (def.kind === 'station') {
@@ -1007,9 +1009,9 @@ export class Factory {
   }
 
   /** @param {{ replaced?: boolean }} [options] replaced = 上書き設置で置き換えた（演出・音を出さない） */
-  remove(buildingId, { replaced = false } = {}) {
+  remove(buildingId, { replaced = false, force = false } = {}) {
     const building = this.buildings.get(buildingId);
-    if (!building || !this.canRemove(building)) return false;
+    if (!building || (!force && !this.canRemove(building))) return false;
     const def = this.data.buildings.get(building.typeId);
 
     this.lastRemoveError = null;
@@ -1085,6 +1087,7 @@ export class Factory {
 
   removeAll() {
     this.carriedContainers = [];
+    this.challenge?.forget(); // 全部消すとき（読み込み・新しいワールド）はチャレンジも黙って終わらせる
     for (const building of [...this.buildings.values()]) {
       const def = this.data.buildings.get(building.typeId);
       this.releaseCells(def, building);
@@ -1173,6 +1176,7 @@ export class Factory {
           else this.tickProcessor(building, def, every);
         }
       } else if (def.kind === 'cloud_io' && def.cloudIo === 'out') this.tickCloudDownloader(building);
+      else if (def.kind === 'challenge_emitter') this.challenge?.tickEmitter(building);
       if (building.storage) {
         this.tickStorageOutput(building, def);
         continue;
@@ -1294,13 +1298,14 @@ export class Factory {
     }
     // トラックターミナルの「積む」設定: 荷物置き場に貯めて、止まったトラックへ積む
     if (building.cargoStore) return building.platformMode === 'load' && this.cargoBoxOf(building).spaceFor(item) > 0;
+    // 三次元チャレンジの投入口（2026-12-16）: チャレンジ中に出ている品物だけ受け取る
+    if (def.kind === 'challenge_intake') return this.challenge?.canAccept(building, item) ?? false;
     // 「積む」設定の置き場: 置き場のコンテナに詰める
     if (hasSlots(def)) return building.platformMode === 'load' && Boolean(this.slotTargetFor(building, item));
     if (isStorageDef(def)) return storageCanAccept(this, building, def, item);
     if (def.kind === 'cloud_io') return def.cloudIo === 'in' && this.cloud.spaceFor(item) > 0;
     if (def.kind === 'dispenser') return this.farm?.dispenserCanAccept(building, item) ?? false;
     // Hub にはベルトの搬入口がない（自動納品はしない。2026-12-09 ユーザー）。古いセーブでHubへ向いたベルトは端で止まる
-    if (def.kind === 'sink') return this.sink?.canAccept(item) ?? false;
     if (def.generatorMW) {
       if (!this.power.fuelEnergyOf(def, item)) return false;
       if (building.fuel && building.fuel.item !== item) return false;
@@ -1321,6 +1326,10 @@ export class Factory {
 
   insertItem(building, item, slot = null) {
     const def = this.data.buildings.get(building.typeId);
+    if (def.kind === 'challenge_intake') {
+      this.challenge?.insert(building, item);
+      return;
+    }
     if (slot !== null && def.ports?.[slot]?.role === 'fuel') {
       building.fuel = { item, amount: (building.fuel?.amount ?? 0) + 1 };
       return;
@@ -1356,10 +1365,6 @@ export class Factory {
     }
     if (def.kind === 'dispenser') {
       this.farm?.dispenserInsert(building, item, 1);
-      return;
-    }
-    if (def.kind === 'sink') {
-      this.sink?.insert(item, 1, building);
       return;
     }
     if (def.generatorMW) {
@@ -1655,6 +1660,7 @@ export class Factory {
         passThrough: building.passThrough,
         paint: building.paint,
         tile: building.tile,
+        plot: building.plot ?? undefined,
         stationName: building.stationName,
         cloudItem: building.cloudItem,
         open: building.open,

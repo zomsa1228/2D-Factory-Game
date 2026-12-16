@@ -4,15 +4,16 @@
  *
  * - 最初はチュートリアル＝フェーズ0（一本道の6段階 0-1〜0-6。data/hub/deliveries.json）。解放は段階を終えたとき。
  * - フェーズ1からは選択式（data/phases/phases.json）。各フェーズに複数のステップがあり、好きな順に選んで進める。
- *   ステップを選んだ時点でそのステップの解放（unlocks・features）が使えるようになる（解放はステップ単位）。
+ *   納品→解放（2026-12-16）: ステップの納品物を送ってシャトルが戻ったとき、そのステップの解放（unlocks・features）が使えるようになる。
+ *   requires のあるステップ（前のステップで解放された設備を使う納品）は、そのステップを終えるまで選べない。
  *   前のフェーズのステップを全部終えると次のフェーズが選べる。農業（independent）はチュートリアル後いつでも選べる。
  * - 納品先はロケットの横の倉庫（this.delivered）。持ち物から手で入れる（Hub へのベルトの自動納品はしない。2026-12-09 ユーザー）。
  *   揃うと「打ち上げ」ボタンが出て、プレイヤーが押すと打ち上げの演出（launchSeconds）→シャトル往復（shuttleRoundTipSeconds）。
  * - シャトルが飛んでいる間に次のステップを選んで倉庫へ入れておける（打ち上げはシャトルが戻ってから）。
- * - ポイント課題（sinkPoints）: 課題を選んでいる間にシンクへ投入した品物のポイントが目標に届くと達成（旧レート課題の置きかえ、2026-12-09）。
- * - チケット: 軌道エレベーターの便とシンクで手に入り、ショップ（data/hub/shop.json）で使う。
+ * - チケット: 軌道エレベーターの便とランダムタスク・三次元チャレンジ（ticketSources.js）で手に入り、ショップ（data/hub/shop.json）で使う。シンクは廃止（2026-12-16）。
  */
 import { SpaceElevatorSystem } from './spaceElevator.js';
+import { RandomTaskSystem, ChallengeSystem } from './ticketSources.js';
 
 export const HubState = {
   ACTIVE: 'active', // 課題を選んで納品受付中
@@ -51,6 +52,9 @@ export class HubSystem {
     this.roundTripTicks = gameData.deliveries.shuttleRoundTripSeconds * this.tps;
     this.launchTicks = Math.round(LAUNCH_SECONDS * this.tps);
     this.elevator = new SpaceElevatorSystem(gameData, inventory, factory, events, seed, this.roundTripTicks, this);
+    this.randomTask = new RandomTaskSystem(gameData, inventory, factory, events, seed, this);
+    this.challenge = new ChallengeSystem(gameData, factory, events, seed, this);
+    factory.challenge = this.challenge;
     this.shop = gameData.shop?.items ?? [];
     this.reset();
   }
@@ -81,16 +85,17 @@ export class HubSystem {
 
   reset() {
     this.elevator.reset();
+    this.randomTask.reset();
+    this.challenge.reset();
     this.selectedId = this.tutorial[0]?.id ?? null; // 今選んでいる課題（倉庫へ入れる先）
     this.delivered = {}; // 選んでいる課題の倉庫の中身 itemId -> 個数
     this.launch = null; // { taskId, ticks } 打ち上げの演出中
     this.shuttle = null; // { taskId, ticks } シャトル往復中（帰還で完了）
     this.history = []; // 完了した課題ID
-    this.started = []; // 選んだことのあるステップ（解放済み）
+    this.started = []; // 選んだことのあるステップ（古いセーブ用。今は選んでも解放しない）
     this.tutorialSkipped = false;
     this.tickets = 0;
     this.ticketsEarned = 0;
-    this.sinkProgress = 0; // ポイント課題: 選んでからシンクで貯めたポイント
     this.tickCount = 0;
   }
 
@@ -232,41 +237,31 @@ export class HubSystem {
 
   isTaskComplete(task = this.currentTask) {
     if (!task) return false;
-    if (task.sinkPoints) return this.sinkProgress >= task.sinkPoints;
     return task.requirements.every((req) => this.remainingFor(req) === 0);
   }
 
-  /** シンクに入った品物のポイント（sink.js から）。ポイント課題を選んで受付中なら貯める */
-  addSinkPoints(points) {
-    const task = this.currentTask;
-    if (!task?.sinkPoints || this.state !== HubState.ACTIVE || points <= 0) return;
-    this.sinkProgress = Math.min(task.sinkPoints, this.sinkProgress + points);
-    if (this.isTaskComplete()) this.events.emit('hub:ready', task);
-    this.events.emit('hub:changed', null);
+  /** ステップの requires のうち、まだ終えていないもの（ステップの配列） */
+  missingRequires(task) {
+    return (task?.requires ?? []).filter((id) => !this.isDone(id)).map((id) => this.taskById(id)).filter(Boolean);
+  }
+
+  /** ステップを今選べるか（フェーズが開いていて、requires を全部終えている） */
+  canSelect(task) {
+    if (!task || this.isDone(task.id) || this.shuttle?.taskId === task.id || this.launch) return false;
+    if (task.tutorial) return this.tutorial[this.tutorialIndex]?.id === task.id;
+    const phase = this.phases.find((entry) => entry.id === task.phaseId);
+    return Boolean(phase && this.phaseOpen(phase) && this.missingRequires(task).length === 0);
   }
 
   /**
-   * 課題を選ぶ（フェーズのステップ）。選んだ時点で解放が効く。倉庫の中身は課題ごとに分けず、選び直すと持ち物へ戻す。
+   * 課題を選ぶ（フェーズのステップ）。解放は納品してシャトルが戻ったとき（納品→解放）。倉庫の中身は課題ごとに分けず、選び直すと持ち物へ戻す。
    * @returns {boolean}
    */
   select(taskId) {
     const task = this.taskById(taskId);
-    if (!task || this.isDone(task.id) || this.shuttle?.taskId === task.id || this.launch) return false;
-    if (task.tutorial) {
-      if (this.tutorial[this.tutorialIndex]?.id !== task.id) return false;
-    } else {
-      const phase = this.phases.find((entry) => entry.id === task.phaseId);
-      if (!phase || !this.phaseOpen(phase)) return false;
-    }
-    if (this.selectedId !== task.id) {
-      this.returnDelivered();
-      this.sinkProgress = 0;
-    }
+    if (!this.canSelect(task)) return false;
+    if (this.selectedId !== task.id) this.returnDelivered();
     this.selectedId = task.id;
-    if (!task.tutorial) {
-      if (!this.started.includes(task.id)) this.started.push(task.id);
-      this.applyUnlocks(task);
-    }
     this.events.emit('hub:changed', null);
     return true;
   }
@@ -281,7 +276,7 @@ export class HubSystem {
   /** インベントリから納品できるだけ倉庫へ入れる */
   deliver() {
     const task = this.currentTask;
-    if (!task || task.sinkPoints || this.state !== HubState.ACTIVE) return [];
+    if (!task || this.state !== HubState.ACTIVE) return [];
     const moved = [];
     for (const requirement of task.requirements) {
       const taken = this.inventory.remove(requirement.item, this.remainingFor(requirement));
@@ -312,6 +307,8 @@ export class HubSystem {
   tick() {
     this.tickCount += 1;
     this.elevator.tick();
+    this.randomTask.tick();
+    this.challenge.tick();
     if (this.launch) {
       const before = this.launchStage?.id;
       this.launch.ticks += 1;
@@ -323,7 +320,6 @@ export class HubSystem {
         this.shuttle = { taskId, ticks: 0 };
         if (this.selectedId === taskId) {
           this.delivered = {};
-          this.sinkProgress = 0;
           this.selectedId = this.autoNextId(taskId);
         }
         this.events.emit('hub:shuttleLaunched', this.taskById(taskId));
@@ -439,7 +435,7 @@ export class HubSystem {
    */
   completeInstantly() {
     if (!this.currentTask || this.isDone(this.selectedId)) {
-      const next = this.tutorial[this.tutorialIndex] ?? this.openPhases.flatMap((phase) => phase.steps).find((step) => !this.isDone(step.id));
+      const next = this.tutorial[this.tutorialIndex] ?? this.openPhases.flatMap((phase) => phase.steps).find((step) => this.canSelect(step));
       if (!next) return false;
       this.select(next.id);
     }
@@ -448,7 +444,6 @@ export class HubSystem {
     if (this.launch?.taskId === task.id) this.launch = null;
     if (this.shuttle?.taskId === task.id) this.shuttle = null;
     this.delivered = {};
-    this.sinkProgress = 0;
     this.selectedId = this.autoNextId(task.id);
     this.completeTask(task.id);
     return true;
@@ -456,16 +451,15 @@ export class HubSystem {
 
   /** 互換用（古いUI）: 次の課題を選ぶ */
   startNextTask() {
-    const next = this.tutorial[this.tutorialIndex] ?? this.openPhases.flatMap((phase) => phase.steps).find((step) => !this.isDone(step.id));
+    const next = this.tutorial[this.tutorialIndex] ?? this.openPhases.flatMap((phase) => phase.steps).find((step) => this.canSelect(step));
     if (next) this.select(next.id);
   }
 
   toJSON() {
     return {
-      version: 2,
+      version: 3,
       selectedId: this.selectedId,
       delivered: this.delivered,
-      sinkProgress: this.sinkProgress,
       launch: this.launch,
       shuttle: this.shuttle,
       history: this.history,
@@ -475,6 +469,8 @@ export class HubSystem {
       ticketsEarned: this.ticketsEarned,
       features: [...this.factory.features],
       elevator: this.elevator.toJSON(),
+      randomTask: this.randomTask.toJSON(),
+      challenge: this.challenge.toJSON(),
     };
   }
 
@@ -482,27 +478,62 @@ export class HubSystem {
     this.reset();
     this.factory.features = new Set(saved.features ?? []);
     this.elevator.loadFrom(saved.elevator);
+    this.randomTask.loadFrom(saved.randomTask);
+    this.challenge.loadFrom(saved.challenge);
     this.tutorialSkipped = Boolean(saved.tutorialSkipped);
     this.tickets = saved.tickets ?? 0;
     this.ticketsEarned = saved.ticketsEarned ?? this.tickets;
-    if (saved.version === 2) {
+    if (saved.version === 2 || saved.version === 3) {
       this.history = (saved.history ?? []).filter((id) => this.taskById(id));
       this.started = saved.started ?? [];
       this.selectedId = saved.selectedId ?? null;
       this.delivered = saved.delivered ?? {};
       this.launch = saved.launch ?? null;
       this.shuttle = saved.shuttle ?? null;
-      this.sinkProgress = this.currentTask?.sinkPoints ? Math.min(this.currentTask.sinkPoints, saved.sinkProgress ?? 0) : 0;
+      if (saved.version === 2) this.migrateV2(saved);
     } else if (saved.history || saved.taskIndex !== undefined) {
       this.migrateOld(saved);
     }
-    // 済んだ課題・選んだステップの解放を反映する（解放内容を後から変えた場合も）
+    // チュートリアルの最後の段を終えていれば、後から足した段（0-6 料理など）も完了扱い
+    const lastTutorial = this.tutorial[this.tutorial.length - 1];
+    if (lastTutorial && this.history.includes(lastTutorial.id)) for (const task of this.tutorial) if (!this.history.includes(task.id)) this.history.push(task.id);
+    // 済んだ課題の解放を反映する（解放内容を後から変えた場合も）
     for (const task of this.tasks) {
-      if (this.history.includes(task.id) || this.started.includes(task.id)) this.applyUnlocks(task);
+      if (this.history.includes(task.id)) this.applyUnlocks(task);
     }
     if (this.selectedId && (this.isDone(this.selectedId) || !this.taskById(this.selectedId))) this.selectedId = null;
     if (!this.selectedId && this.inTutorial) this.selectedId = this.tutorial[this.tutorialIndex]?.id ?? null;
     this.events.emit('hub:changed', null);
+  }
+
+  /**
+   * 2.7 までのセーブ（version 2、ステップID step_N_M・選んだ時点で解放）を納品→解放のステップ（p1_assembler など）へ読み替える（2026-12-16）。
+   * - 古いフェーズのステップを全部終えていたら、新しいそのフェーズも全部完了。
+   * - それ以外は、解放する設備がすでに全部解放済み（選んで解放されていた分も含む）の新しいステップを完了扱いにする。
+   * - 途中まで入れていた倉庫の中身と打ち上げ中・往復中の課題は、ID が変わったので持ち物へ戻す。
+   */
+  migrateV2(saved) {
+    const oldIds = (saved.history ?? []).filter((id) => /^step_\d/.test(id));
+    if (!oldIds.length && !(saved.started ?? []).some((id) => /^step_\d/.test(id))) return;
+    const unlocked = this.factory.unlocked;
+    for (const phase of this.phases) {
+      if (phase.independent) continue;
+      // 古いフェーズは id（phase_1〜phase_6）で対応させる（番号は後からフェーズを差し込むとずれるため）
+      const oldNumber = Number(/^phase_(\d)$/.exec(phase.id)?.[1] ?? 0);
+      const oldCount = { 1: 6, 2: 6, 3: 4, 4: 4, 5: 3, 6: 4 }[oldNumber] ?? 0;
+      const doneOld = oldNumber ? oldIds.filter((id) => id.startsWith(`step_${oldNumber}_`)).length : 0;
+      for (const step of phase.steps) {
+        const allPhase = oldCount > 0 && doneOld >= oldCount;
+        const byUnlocks = ((step.unlocks ?? []).length > 0 || (step.features ?? []).length > 0) && (step.unlocks ?? []).every((id) => unlocked.has(id)) && (step.features ?? []).every((f) => this.factory.features.has(f));
+        if ((allPhase || byUnlocks) && !this.history.includes(step.id)) this.history.push(step.id);
+      }
+    }
+    if (this.selectedId && !this.taskById(this.selectedId)) {
+      this.selectedId = null;
+      if (Object.keys(this.delivered).length) this.returnDelivered();
+    }
+    for (const key of ['launch', 'shuttle']) if (this[key] && !this.taskById(this[key].taskId)) this[key] = null;
+    this.started = [];
   }
 
   /**

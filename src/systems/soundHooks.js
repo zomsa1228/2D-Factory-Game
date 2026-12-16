@@ -196,7 +196,6 @@ export class SoundHooks {
     events.on('hub:ready', () => audio.play('hubReady'));
     events.on('hub:taskCompleted', () => audio.play('taskDone'));
     events.on('hub:tickets', (detail) => { if ((detail?.count ?? 0) > 0) audio.play('tickets'); });
-    events.on('sink:changed', () => audio.play('sinkScore'));
     events.on('elevator:shipped', () => audio.play('celebrate'));
     events.on('gunsmith:changed', () => audio.play('attach'));
     events.on('gear:changed', () => audio.play('strap'));

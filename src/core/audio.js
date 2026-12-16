@@ -152,7 +152,6 @@ const SOUNDS = {
   welcome: { files: ['sn-welcome'], bus: 'ui', volume: 0.45, minGap: 2 },
   shopBuy: { files: ['sn-shop-buy'], bus: 'ui', volume: 0.45, minGap: 0.2 },
   tickets: { files: ['sn-tickets'], bus: 'ui', volume: 0.45, minGap: 0.5 },
-  sinkScore: { files: ['sn-sink'], bus: 'ui', volume: 0.3, minGap: 1.5 },
   glitch: { files: ['sn-glitch'], bus: 'ui', volume: 0.35, minGap: 2 },
   doorOpen: { files: ['sn-door-open'], bus: 'sfx', volume: 0.55, pitch: 0.05, minGap: 0.2 },
   doorClose: { files: ['sn-door-close'], bus: 'sfx', volume: 0.55, pitch: 0.05, minGap: 0.2 },
