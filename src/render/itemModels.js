@@ -165,6 +165,24 @@ function canister(k, body, band, cap) {
   k.cylinder(cap ?? GUNMETAL, 0.035, 0.045, 0.04, 0, 0.165, -0.065, { tessellation: 8 });
 }
 
+/** 気体のボンベ（2026-12-16）。立てた円筒に丸い肩と弁、肩の色で中身を見分ける */
+function cylinderBottle(k, shoulder) {
+  k.cylinder('#7d8790', 0.17, 0.1, 0.1, 0, 0, 0, { tessellation: 12 });
+  k.blob(shoulder ?? '#7d8790', 0.05, 0, 0.17, 0, { subdivisions: 2, sy: 0.7 });
+  k.cylinder(shoulder ?? '#7d8790', 0.03, 0.104, 0.104, 0, 0.14, 0, { tessellation: 12 });
+  k.cylinder(GUNMETAL, 0.03, 0.03, 0.03, 0, 0.2, 0, { tessellation: 8 });
+  k.box(BRASS, 0.05, 0.016, 0.016, 0, 0.225, 0);
+  k.cylinder(shade('#7d8790', 0.7), 0.01, 0.106, 0.106, 0, 0.02, 0, { tessellation: 12 });
+}
+
+/** 気体（2026-12-16）: ふわっとした雲のかたまり */
+function gasCloud(k, color) {
+  k.blob(color, 0.065, -0.04, 0.07, 0, { subdivisions: 2 });
+  k.blob(shade(color, 1.1), 0.075, 0.035, 0.09, 0.02, { subdivisions: 2 });
+  k.blob(shade(color, 0.9), 0.055, 0.02, 0.06, -0.06, { subdivisions: 2 });
+  k.blob(shade(color, 1.2), 0.045, -0.02, 0.135, 0.04, { subdivisions: 2 });
+}
+
 /** しずく（液体アイコン） */
 function droplet(k, color) {
   k.blob(color, 0.085, 0, 0.085, 0, { subdivisions: 2, sy: 0.92 });
@@ -349,6 +367,16 @@ const BUILDERS = {
   packaged_turbofuel: (k, c) => canister(k, c, DARK, '#e2a23b'),
   packaged_rocket_fuel: (k, c) => canister(k, c, '#f2f2f2', DARK),
   water: (k, c) => droplet(k, c),
+  air: (k, c) => gasCloud(k, c),
+  nitrogen: (k, c) => gasCloud(k, c),
+  oxygen: (k, c) => gasCloud(k, c),
+  hydrogen: (k, c) => gasCloud(k, c),
+  ammonia: (k, c) => gasCloud(k, c),
+  empty_cylinder: (k) => cylinderBottle(k, null),
+  nitrogen_cylinder: (k, c) => cylinderBottle(k, c),
+  oxygen_cylinder: (k, c) => cylinderBottle(k, c),
+  hydrogen_cylinder: (k, c) => cylinderBottle(k, c),
+  ammonia_cylinder: (k, c) => cylinderBottle(k, c),
   crude_oil: (k, c) => droplet(k, '#2b2622'),
   heavy_oil_residue: (k, c) => droplet(k, c),
   dagger: (k, c) => {

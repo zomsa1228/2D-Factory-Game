@@ -13,7 +13,8 @@ export const FUEL_TO_PACKAGED = {
   rocket_fuel: 'packaged_rocket_fuel',
 };
 
-const FLUID_KEYS = new Set(['inputs', 'fluidIn', 'fluidOut', 'fluidStore', 'fluid', 'networks']);
+// 2026-12-16: 液体輸送トラックのタンク（tank）・分解機の2つ目の出口（fluidOut2）・駅や列車の液体燃料（fuelFluid・fluidFuel）も液体
+const FLUID_KEYS = new Set(['inputs', 'fluidIn', 'fluidOut', 'fluidOut2', 'fluidStore', 'fluid', 'networks', 'tank', 'fuelFluid', 'fluidFuel']);
 
 /** セーブ（JSONのオブジェクト）をその場で書き換える。書き換えたら true */
 /** 液体燃料 → パック燃料。'constructor' など Object の元からある名前に当たらないよう、自分のキーだけ見る（2.10.0 で修正） */

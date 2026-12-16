@@ -4011,6 +4011,314 @@
         }
       ],
       "handcraftHammers": 12
+    },
+    {
+      "id": "empty_cylinder",
+      "name": "空きボンベ",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "empty_cylinder",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "split_air",
+      "name": "空気を分ける",
+      "building": "electrolyzer",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "air",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "nitrogen",
+          "amount": 3
+        },
+        {
+          "item": "oxygen",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "split_water",
+      "name": "水を分ける（水素）",
+      "building": "electrolyzer",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "water",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "hydrogen",
+          "amount": 4
+        },
+        {
+          "item": "oxygen",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "ammonia",
+      "name": "アンモニア",
+      "building": "synthesizer",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "nitrogen",
+          "amount": 2
+        },
+        {
+          "item": "hydrogen",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammonia",
+          "amount": 4
+        }
+      ]
+    },
+    {
+      "id": "pack_nitrogen",
+      "name": "窒素をボンベに詰める",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "nitrogen",
+          "amount": 4
+        },
+        {
+          "item": "empty_cylinder",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "nitrogen_cylinder",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "pack_oxygen",
+      "name": "酸素をボンベに詰める",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "oxygen",
+          "amount": 4
+        },
+        {
+          "item": "empty_cylinder",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "oxygen_cylinder",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "pack_hydrogen",
+      "name": "水素をボンベに詰める",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "hydrogen",
+          "amount": 4
+        },
+        {
+          "item": "empty_cylinder",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "hydrogen_cylinder",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "pack_ammonia",
+      "name": "アンモニアをボンベに詰める",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "ammonia",
+          "amount": 4
+        },
+        {
+          "item": "empty_cylinder",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammonia_cylinder",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "unpack_nitrogen",
+      "name": "窒素をボンベから出す",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "nitrogen_cylinder",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "nitrogen",
+          "amount": 4
+        },
+        {
+          "item": "empty_cylinder",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "unpack_oxygen",
+      "name": "酸素をボンベから出す",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "oxygen_cylinder",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "oxygen",
+          "amount": 4
+        },
+        {
+          "item": "empty_cylinder",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "unpack_hydrogen",
+      "name": "水素をボンベから出す",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "hydrogen_cylinder",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "hydrogen",
+          "amount": 4
+        },
+        {
+          "item": "empty_cylinder",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "unpack_ammonia",
+      "name": "アンモニアをボンベから出す",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "ammonia_cylinder",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammonia",
+          "amount": 4
+        },
+        {
+          "item": "empty_cylinder",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "oxygen_steel",
+      "name": "酸素製鋼（鋼鉄インゴット）",
+      "building": "blender",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "oxygen",
+          "amount": 3
+        },
+        {
+          "item": "iron_ore",
+          "amount": 3
+        },
+        {
+          "item": "coal",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "steel_ingot",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "id": "ammonia_fertilizer",
+      "name": "化学肥料（アンモニア）",
+      "building": "blender",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "ammonia",
+          "amount": 2
+        },
+        {
+          "item": "limestone",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fertilizer",
+          "amount": 2
+        }
+      ]
     }
   ]
 }

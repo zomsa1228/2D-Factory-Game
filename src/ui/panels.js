@@ -539,7 +539,7 @@ export class Panels {
           })),
           el('div', { class: 'machine-flow__arrow', text: '→' }),
           el('div', { class: 'machine-flow__group' }, (recipe?.outputs ?? [{ item: null }]).map((entry) => (entry.item && isFluidItem(data, entry.item)
-            ? this.bufferBlock('液体の排出口（m³）', roundBuffer(building.fluidOut), def.fluidCapacity ?? 50, entry.item)
+            ? this.bufferBlock(factory.fluidOutKey(recipe, entry.item) === 'fluidOut2' ? '2つ目の液体の排出口（m³）' : '液体の排出口（m³）', roundBuffer(building[factory.fluidOutKey(recipe, entry.item)]), def.fluidCapacity ?? 50, entry.item)
             : this.bufferBlock('排出口', building.output, data.stackSize(entry.item) * (def.outputSlots ?? 1), entry.item, entry.item ? this.outputXfer(building) : null)))),
         ]),
         def.ports?.some((port) => port.kind === 'fluid') ? this.fluidSummary(building) : null,
@@ -720,6 +720,7 @@ export class Panels {
         this.statBlock('走行距離', `${formatNumber(vehicle.odometer / 1000, 2)} km`),
       ]),
       ...this.vehicleFuelSection(vehicle),
+      ...this.vehicleTankSection(vehicle),
       ...(game.vehicles.canAutoDrive(vehicle) ? this.vehicleLineSection(vehicle) : []),
       bed ? el('h3', { class: 'panel__section', text: `荷台（${game.vehicles.storageBoxOf(vehicle).usedStacks()} / ${bedStacks} スタック・合計 ${game.vehicles.cargoCount(vehicle)} 個）` }) : null,
       bed ? this.boxGrid(`vbed-${vehicle.id}`, vehicle.storage, bedStacks, { label: '荷台', fullReason: () => '荷台がいっぱいです' }) : null,
@@ -764,6 +765,39 @@ export class Panels {
       padText('運転: [RT]アクセル [LT]ブレーキ（止まると後退）[LS]ハンドル [A]強いブレーキ [X]降りる。土台（道路）の上は速く、未舗装は遅く滑りやすい。', 'p', 'panel__subtitle pad-only'),
     ];
     return content;
+  }
+
+  /** 液体輸送トラック（2026-12-16）: タンクの中身・体力・修理 */
+  vehicleTankSection(vehicle) {
+    const { vehicles, data } = this.game;
+    const capacity = vehicles.tankCapacity(vehicle);
+    const spec = vehicles.specOf(vehicle);
+    const list = [];
+    if (vehicle.hp != null && spec.maxHp) {
+      const repairCost = (spec.repairCost ?? []).map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join('・');
+      list.push(
+        el('h3', { class: 'panel__section', text: '体力' }),
+        el('div', { class: 'machine-flow' }, [this.statBlock('体力', `${Math.ceil(vehicle.hp)} / ${spec.maxHp}`)]),
+        el('p', { class: `panel__subtitle${vehicle.hp < spec.maxHp * 0.3 ? ' is-warn' : ''}`, text: `時速${Math.round((spec.crashSpeed ?? 5) * 3.6)}kmより速くぶつかると傷み、0で大破します。` }),
+        el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', disabled: vehicle.hp >= spec.maxHp, onclick: () => {
+          const result = vehicles.repair(vehicle);
+          this.game.hud.toast(result.ok ? `${vehicle.name}を修理しました` : result.reason, result.ok ? 'info' : 'warn');
+          this.render();
+        }, text: `修理する（${repairCost}）` })]),
+      );
+    }
+    if (!capacity) return list;
+    const hazard = vehicles.cargoHazard(vehicle);
+    list.push(
+      el('h3', { class: 'panel__section', text: 'タンク（1種類だけ）' }),
+      el('div', { class: 'machine-flow' }, [this.statBlock('積荷', vehicle.tank ? `${data.itemName(vehicle.tank.item)} ${formatNumber(vehicle.tank.amount, 0)} / ${capacity} m³` : `空 / ${capacity} m³`)]),
+      el('p', { class: `panel__subtitle${hazard === 'gas' ? ' is-warn' : ''}`, 'data-live': 'vehicle-cargo', text: `${hazard === 'gas' ? '積荷は気体です。大破すると大爆発し、近くにいると助かりません。' : hazard === 'flammable' ? '積荷は燃える液体です。大破すると爆発します。' : ''}液体トラックターミナルの横に止まると、ターミナルの「積む／降ろす」設定に合わせて自動で出し入れします。${vehicle.lastTransfer ? `（${vehicle.lastTransfer}）` : ''}` }),
+      el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', disabled: !vehicle.tank, onclick: () => {
+        vehicles.dumpTank(vehicle);
+        this.render();
+      }, text: 'タンクを空にする（中身は捨てる）' })]),
+    );
+    return list;
   }
 
   /** トラックの燃料: 残り・手持ちから入れる */
@@ -1305,10 +1339,29 @@ export class Panels {
     const trucks = [...this.game.vehicles.vehicles.values()].filter((vehicle) => this.game.lines.liveStops(this.game.lines.get(vehicle.lineId)).includes(building.id));
     return [
       this.renameRow(building, 'ターミナル名'),
-      ...this.cargoStoreSection(building, def),
+      ...(def.fluidDock ? this.fluidDockSection(building, def) : this.cargoStoreSection(building, def)),
       ...this.terminalFuelSection(building, def),
       el('p', { class: 'panel__subtitle', text: stops ? `すぐ横のトラック用の道 ${stops} マスが停車位置です。` : 'すぐ横にトラック用の道がありません。ターミナルの横に道を敷いてください。' }),
       el('p', { class: 'panel__subtitle', text: trucks.length ? `ここに止まるトラック: ${trucks.map((vehicle) => vehicle.name).join('、')}` : 'ここに止まるトラックはまだありません。「路線」タブで路線を作り、トラックの画面でその路線を選びます。' }),
+    ];
+  }
+
+  /** 液体トラックターミナルのタンクと「積む／降ろす」設定（2026-12-16） */
+  fluidDockSection(building, def) {
+    const { data } = this.game;
+    const capacity = def.fluidCapacity ?? 1200;
+    const mode = (value, text) => el('button', { class: `btn${building.platformMode === value ? ' is-active' : ''}`, type: 'button', onclick: () => { building.platformMode = value; this.render(); }, text });
+    return [
+      el('h3', { class: 'panel__section', text: 'タンク' }),
+      el('div', { class: 'panel__actions' }, [mode('unload', '降ろす（トラック → パイプ）'), mode('load', '積む（パイプ → トラック）')]),
+      el('div', { class: 'machine-flow' }, [
+        this.statBlock('積む液体（入口から）', building.fluidIn ? `${data.itemName(building.fluidIn.item)} ${formatNumber(building.fluidIn.amount, 0)} / ${capacity} m³` : `空 / ${capacity} m³`),
+        this.statBlock('降ろした液体（出口へ）', building.fluidOut ? `${data.itemName(building.fluidOut.item)} ${formatNumber(building.fluidOut.amount, 0)} / ${capacity} m³` : `空 / ${capacity} m³`),
+      ]),
+      def.ports?.some((port) => port.kind === 'fluid') ? this.fluidSummary(building) : null,
+      el('p', { class: 'panel__subtitle', text: building.platformMode === 'load'
+        ? '積む: 後ろの左の入口のパイプで届いた液体・気体を貯め、中の道に止まった液体輸送トラックのタンクへ入れます。トラックのタンクには1種類だけ入ります。積み込みが続いている間、自動運転のトラックは発車を待ちます。'
+        : '降ろす: 中の道に止まった液体輸送トラックのタンクの中身を受け取り、後ろの右の出口のパイプへ出します。タンクがいっぱいになると、残りはトラックに載せたままです。' }),
     ];
   }
 
