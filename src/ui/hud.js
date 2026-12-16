@@ -163,7 +163,7 @@ export class Hud {
     });
     events.on('build:changed', () => this.renderBuildPalette());
     events.on('hotbar:changed', () => this.renderHotbar());
-    events.on('save:autosaved', () => this.toast('自動保存しました'));
+    events.on('save:autosaved', (info) => this.toast(info?.manual ? '保存しました' : '自動保存しました'));
     // 1.0.0 E6: 採掘機が満杯で止まったら知らせる（読み込み直後と、続けて何台も止まったときはまとめて1回）
     this.hudStartedAt = performance.now();
     events.on('miner:full', ({ building, resource }) => {

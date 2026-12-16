@@ -385,6 +385,7 @@ body {
   justify-items: center;
   pointer-events: none !important;
   width: min(420px, calc(100vw - 32px));
+  z-index: 40; /* 2026-12-16: セーブ画面などのパネルを開いていても通知が見えるように（パネルの下に隠れていた） */
 }
 
 .toast {
