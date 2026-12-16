@@ -192,8 +192,10 @@ export class FluidSystem {
       const budget = network.rate * dt;
       let pushed = 0;
       // 1) 出す側（抽出機・設備の排出口）
-      for (const { building } of network.sources) {
-        const out = building.fluidOut;
+      for (const { building, port } of network.sources) {
+        // 出口が2つある設備（分解機、2026-12-16）: slot 2 の出口は2つ目の置き場 fluidOut2 から出す
+        const key = port?.slot === 2 ? 'fluidOut2' : 'fluidOut';
+        const out = building[key];
         if (!out || out.amount <= 0) continue;
         if (network.fluid && network.fluid !== out.item) continue;
         const move = Math.min(out.amount, network.capacity - network.amount, budget - pushed);
@@ -201,7 +203,7 @@ export class FluidSystem {
         network.fluid = out.item;
         network.amount += move;
         out.amount -= move;
-        if (out.amount <= 1e-6) building.fluidOut = null;
+        if (out.amount <= 1e-6) building[key] = null;
         pushed += move;
       }
       // 2) 受け取る側（設備の搬入口）。揚程より高い所には届かない。流れる量は充填率（簡易な圧力）で決まる
@@ -287,6 +289,12 @@ export class FluidSystem {
       if (def.id !== 'freight_station' || building.stationMode !== 'load') return 0;
       if (building.fluidIn && building.fluidIn.item !== fluid) return 0;
       return Math.max(0, cap - (building.fluidIn?.amount ?? 0));
+    }
+    // 液体トラックターミナル（2026-12-16）: 「積む」のときだけ、入口のパイプから1種類だけ貯める
+    if (def.kind === 'truck_terminal' && def.fluidDock) {
+      if (building.platformMode !== 'load' || port?.io !== 'in') return 0;
+      if (building.fluidIn && building.fluidIn.item !== fluid) return 0;
+      return Math.max(0, (def.fluidCapacity ?? 1200) - (building.fluidIn?.amount ?? 0));
     }
     // 水槽土台（2026-12-05）: 水だけを入れる。減らない
     if (def.kind === 'water_trough') return fluid === 'water' ? Math.max(0, (def.fluidCapacity ?? 50) - (building.fluidStore?.amount ?? 0)) : 0;

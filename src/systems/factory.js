@@ -913,6 +913,7 @@ export class Factory {
     }
     if (restore?.fluidIn) building.fluidIn = restore.fluidIn;
     if (restore?.fluidOut) building.fluidOut = restore.fluidOut;
+    if (restore?.fluidOut2) building.fluidOut2 = restore.fluidOut2; // 2つ目の液体の出口（分解機、2026-12-16）
     if (def.kind === 'processor') {
       // 加工設備の材料置き場: 材料ごとの量 { item: amount }（固体・液体とも。2026-11-27 から複数の材料に対応）
       // 古いセーブの input / fluidIn（材料1つ）はここへ移す
@@ -929,7 +930,12 @@ export class Factory {
       // コンテナターミナルは新しく置くと「載せ替え」（列車⇔トラック、2026-12-05）
       building.platformMode = restore?.platformMode ?? (def.id === 'container_terminal_road' && !restore ? 'relay' : 'unload');
     }
-    if (def.kind === 'truck_terminal') {
+    if (def.kind === 'truck_terminal' && def.fluidDock) {
+      // 液体トラックターミナル（2026-12-16）: 荷物置き場の代わりにタンク。積む=fluidIn（パイプから）、降ろす=fluidOut（パイプへ）
+      building.platformMode = restore?.platformMode === 'load' ? 'load' : 'unload';
+      const count = [...this.buildings.values()].filter((entry) => entry.typeId === typeId).length + 1;
+      building.stationName = restore?.stationName ?? `液体ターミナル ${count}`;
+    } else if (def.kind === 'truck_terminal') {
       // 荷物置き場（倉庫と同じ枠の数え方）。止まったトラックの荷台と品物を出し入れする（2026-12-05）
       building.cargoStore = { ...(restore?.cargoStore ?? {}) };
       building.platformMode = restore?.platformMode === 'load' ? 'load' : 'unload';
@@ -1538,7 +1544,7 @@ export class Factory {
     let outputHasRoom = true;
     for (const output of recipe.outputs) {
       const fluid = isFluidItem(this.data, output.item);
-      const buffer = fluid ? building.fluidOut : building.output;
+      const buffer = fluid ? building[this.fluidOutKey(recipe, output.item)] : building.output;
       const capacity = fluid ? def.fluidCapacity ?? 50 : this.data.stackSize(output.item) * (def.outputSlots ?? 1);
       if (buffer && buffer.item !== output.item) outputMatches = false;
       if ((buffer?.amount ?? 0) + output.amount > capacity + 1e-6) outputHasRoom = false;
@@ -1586,9 +1592,20 @@ export class Factory {
       if (inputs[entry.item] <= 1e-6) delete inputs[entry.item];
     }
     for (const output of recipe.outputs) {
-      if (isFluidItem(this.data, output.item)) building.fluidOut = { item: output.item, amount: (building.fluidOut?.amount ?? 0) + output.amount };
-      else building.output = { item: output.item, amount: (building.output?.amount ?? 0) + output.amount };
+      if (isFluidItem(this.data, output.item)) {
+        const key = this.fluidOutKey(recipe, output.item);
+        building[key] = { item: output.item, amount: (building[key]?.amount ?? 0) + output.amount };
+      } else building.output = { item: output.item, amount: (building.output?.amount ?? 0) + output.amount };
     }
+  }
+
+  /**
+   * 液体の完成品の置き場。1つ目の液体は fluidOut、2つ目は fluidOut2（分解機は窒素＋酸素のように液体を2つ出す。2026-12-16）。
+   * 2つ目の置き場は、液体口に slot: 2 のある出口からパイプへ出る
+   */
+  fluidOutKey(recipe, item) {
+    const fluids = (recipe?.outputs ?? []).filter((entry) => isFluidItem(this.data, entry.item));
+    return fluids.findIndex((entry) => entry.item === item) === 1 ? 'fluidOut2' : 'fluidOut';
   }
 
   /** もう1回完成させられるか（材料・完成品の置き場） */
@@ -1596,7 +1613,7 @@ export class Factory {
     if (!recipe.inputs.every((entry) => (inputs[entry.item] ?? 0) >= entry.amount - 1e-6)) return false;
     for (const output of recipe.outputs) {
       const fluid = isFluidItem(this.data, output.item);
-      const buffer = fluid ? building.fluidOut : building.output;
+      const buffer = fluid ? building[this.fluidOutKey(recipe, output.item)] : building.output;
       const capacity = fluid ? def.fluidCapacity ?? 50 : this.data.stackSize(output.item) * (def.outputSlots ?? 1);
       if (buffer && buffer.item !== output.item) return false;
       if ((buffer?.amount ?? 0) + output.amount > capacity + 1e-6) return false;
@@ -1665,6 +1682,12 @@ export class Factory {
     if (building.inputs) building.inputs = {};
     building.recipeId = recipeId;
     building.progress = 0;
+    // 新しいレシピで出さない液体が出口に残っていたら捨てる（残ったままだと詰まって止まる。2026-12-16）
+    const recipe = this.data.recipes.get(recipeId);
+    for (const key of ['fluidOut', 'fluidOut2']) {
+      const buffer = building[key];
+      if (buffer && !(recipe?.outputs ?? []).some((entry) => entry.item === buffer.item && this.fluidOutKey(recipe, entry.item) === key)) building[key] = null;
+    }
   }
 
   /* ------------------------------------------------------------ */
@@ -1693,6 +1716,7 @@ export class Factory {
         charge: building.charge,
         fluidIn: building.fluidIn,
         fluidOut: building.fluidOut,
+        fluidOut2: building.fluidOut2 ?? undefined,
         fluidStore: building.fluidStore,
         storage: building.storage,
         filter: building.filter,

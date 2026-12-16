@@ -2992,7 +2992,7 @@ class Game {
         generating: building?.generating ?? 0,
         chargeRatio: def?.capacityMWh ? (building.charge ?? 0) / (def.capacityMWh * 3600) : 0,
         // トラックターミナルの荷物置き場も fillRatio で渡す（まとめ描きの判定が fillRatio で動く部品を見分けるため）
-        fillRatio: building?.storage ? storageOf(this.factory, building).usedStacks() / (def.stacks ?? 1) : building?.cargoStore ? this.factory.cargoBoxOf(building).usedStacks() / (def.stacks ?? 48) : 0,
+        fillRatio: building?.storage ? storageOf(this.factory, building).usedStacks() / (def.stacks ?? 1) : building?.cargoStore ? this.factory.cargoBoxOf(building).usedStacks() / (def.stacks ?? 48) : def?.fluidDock ? ((building.fluidIn?.amount ?? 0) + (building.fluidOut?.amount ?? 0)) / (def.fluidCapacity ?? 1200) : 0,
         gateRole: building?.gateRole,
         railAspect: building?.railAspect ?? null,
         open: building?.open ?? false,
