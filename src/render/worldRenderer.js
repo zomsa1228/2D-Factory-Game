@@ -336,12 +336,13 @@ export class WorldRenderer {
     const dusk = Math.max(0, 1 - Math.abs(elevation) / 0.28) * 0.85;
     const hex = (h) => Color3.FromHexString(h);
     const mix = (a, b, t) => Color3.Lerp(a, b, t);
+    // 夜の色（2026-12-16 ユーザー決定「夜は明るくする」で、空・地面・環境光の夜の色を明るめにした）
     const C = this.daylightColors ??= {
-      skyDay: hex('#b4c6cf'), skyDusk: hex('#d9a288'), skyNight: hex('#1b2436'),
-      hemiDay: hex('#d8e4ee'), hemiNight: hex('#7487b3'),
-      groundDay: hex('#7d6a55'), groundNight: hex('#2a2c38'),
-      sunDay: hex('#fff6e8'), sunDusk: hex('#ffb07a'), moon: hex('#a9bde6'),
-      ambDay: new Color3(0.25, 0.27, 0.3), ambNight: new Color3(0.12, 0.14, 0.2),
+      skyDay: hex('#b4c6cf'), skyDusk: hex('#d9a288'), skyNight: hex('#33445f'),
+      hemiDay: hex('#d8e4ee'), hemiNight: hex('#93a6cf'),
+      groundDay: hex('#7d6a55'), groundNight: hex('#454857'),
+      sunDay: hex('#fff6e8'), sunDusk: hex('#ffb07a'), moon: hex('#bccbec'),
+      ambDay: new Color3(0.25, 0.27, 0.3), ambNight: new Color3(0.19, 0.21, 0.27),
     };
     const light = nightLight + (1 - nightLight) * day;
     let sky = mix(C.skyNight, C.skyDay, day);
@@ -354,7 +355,7 @@ export class WorldRenderer {
     this.scene.ambientColor = Color3.Lerp(C.ambNight, C.ambDay, day);
     // 昼は太陽、夜は月（同じ光を使い回す）。影の向きは空を東から西へゆっくり回る
     const sunUp = elevation > -0.05;
-    this.sun.intensity = sunUp ? 1.1 * Math.max(0.15, day) : 0.32;
+    this.sun.intensity = sunUp ? 1.1 * Math.max(0.15, day) : Math.max(0.32, 0.85 * nightLight); // 月の光も夜の明るさに合わせる
     this.sun.diffuse = sunUp ? mix(C.sunDay, C.sunDusk, dusk) : C.moon.clone();
     const arc = ((sunUp ? fraction : (fraction + 0.5) % 1) - 0.5) * Math.PI * 0.9;
     const bx = 0.45;
@@ -1155,6 +1156,8 @@ export class WorldRenderer {
       this.wireAnchorArrows = {
         machine: make('wire_anchor_machine', '#ffd34d', '#b8860b', 1.6),
         pole: make('wire_anchor_pole', '#7fd6ff', '#2d7fa8', 1.1),
+        // 始点から電線が届かない所（2026-12-16）
+        far: make('wire_anchor_far', '#e05a4f', '#6b1d1d', 1.1),
       };
     }
     this.wireAnchorPoints = points;
@@ -1165,6 +1168,28 @@ export class WorldRenderer {
       if (!list.length) mesh.thinInstanceCount = 0;
     }
     this.animateWireAnchors();
+  }
+
+  /**
+   * 電線の届く範囲（2026-12-16 ユーザー決定「届く範囲の色表示」）。始点を中心に、電線の最大の長さの輪を緑で出す。
+   * range = { x, y, z, radius } / null で隠す。輪は始点の高さに水平に置く（地形の起伏は見ない）
+   */
+  showWireRange(range) {
+    if (!range) {
+      if (this.wireRangeRing) this.wireRangeRing.isVisible = false;
+      return;
+    }
+    if (!this.wireRangeRing || this.wireRangeRadius !== range.radius) {
+      this.wireRangeRing?.dispose();
+      const ring = MeshBuilder.CreateTorus('wire_range_ring', { diameter: range.radius * 2, thickness: 0.35, tessellation: 128 }, this.scene);
+      ring.material = this.materials.get('#58d68d', { emissive: '#2f9a5d', alpha: 0.75 });
+      ring.isPickable = false;
+      ring.metadata = { noShadow: true };
+      this.wireRangeRing = ring;
+      this.wireRangeRadius = range.radius;
+    }
+    this.wireRangeRing.position.set(range.x, range.y, range.z);
+    this.wireRangeRing.isVisible = true;
   }
 
   /** 矢印を上下に揺らす（毎フレーム） */
