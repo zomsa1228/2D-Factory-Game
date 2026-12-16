@@ -128,7 +128,7 @@ const DEFAULTS = {
   compactPortrait: true, // スマホ縦画面はコンパクトUI（2026-12-10。src/ui/portraitCompact.js）
   // 整理ボタンの並べ方（2026-12-15 ユーザー: 種類順と名前順の両方を実装し設定で切り替え）。'kind' / 'name'
   sortMode: 'kind',
-  // UIの大きさ（2026-12-16 ユーザー「アーティファクトで開くとUIがでかい」）: 0 = 自動（ページの拡大を見つけたら縮め戻す）、10〜200 = その % に固定。src/ui/viewScale.js
+  // UIの大きさ（2026-12-16 ユーザー「アーティファクトで開くとUIがでかい」）: 0 = 自動（ページの拡大を見つけたら縮め戻す）、10〜100 = その % に固定（2026-12-16 ユーザー「100％を最大にしていいぞ」）。src/ui/viewScale.js
   uiScale: 0,
   // UIの全体範囲（2026-12-14 ユーザー「iPhoneでUIの全体範囲を調整可能に」）: 画面の端からUIを離す量（px）。
   // 端末の安全領域（ノッチ・角の丸み）に足す。applyUiInsets で --safe-* に当てる
@@ -202,7 +202,7 @@ export class GameSettings {
     }
     if (![60, 120, 240].includes(this.values.fpsLimit)) this.values.fpsLimit = DEFAULTS.fpsLimit;
     if (!['kind', 'name'].includes(this.values.sortMode)) this.values.sortMode = DEFAULTS.sortMode;
-    if (!(this.values.uiScale === 0 || (this.values.uiScale >= 10 && this.values.uiScale <= 200))) this.values.uiScale = DEFAULTS.uiScale;
+    if (!(this.values.uiScale === 0 || (this.values.uiScale >= 10 && this.values.uiScale <= 100))) this.values.uiScale = DEFAULTS.uiScale;
     this.keys = cloneBindings(DEFAULT_KEYS);
     if (stored.keysVersion !== KEYS_VERSION) delete stored.keys; // 初期割り当てが変わったので保存済みを使わない
     for (const [action, list] of Object.entries(stored.keys ?? {})) {

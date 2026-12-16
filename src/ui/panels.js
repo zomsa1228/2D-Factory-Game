@@ -28,7 +28,7 @@ import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey } from 
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
 import { GEAR_SLOTS } from '../systems/gear.js';
 import { readInstalledMods, writeInstalledMods, parseModText, SAMPLE_MOD } from '../core/modLoader.js';
-import { autoViewScale, textZoom, viewMetrics, viewScale } from './viewScale.js';
+import { autoViewScale, confirmViewScale, textZoom, viewMetrics, viewScale } from './viewScale.js';
 
 const PURITY_NAMES = { low: '低純度', normal: '通常純度', high: '高純度' };
 const FEATURE_NAMES = { cloud_storage: 'インターネット（クラウドストレージをどこからでも利用）' };
@@ -2657,7 +2657,7 @@ export class Panels {
     ];
   }
 
-  /** UIの大きさ（自動 or 10〜200%）。値は下書き（pendingUiScale）に置き、「適用」で設定に入れる */
+  /** UIの大きさ（自動 or 10〜100%）。値は下書き（pendingUiScale）に置き、「適用」で設定に入れる */
   renderUiScaleSection() {
     const settings = this.game.settings;
     const saved = settings.get('uiScale');
@@ -2671,7 +2671,7 @@ export class Panels {
       this.pendingUiScale = value === saved ? undefined : value;
       this.refreshOptionsApply();
     };
-    const slider = el('input', { type: 'range', min: 10, max: 200, step: 5, value: shown, 'aria-label': 'UIの大きさ', disabled: isAuto, oninput: (event) => {
+    const slider = el('input', { type: 'range', min: 10, max: 100, step: 5, value: shown, 'aria-label': 'UIの大きさ', disabled: isAuto, oninput: (event) => {
       valueNode.textContent = `${event.target.value}%`;
       setPending(Number(event.target.value));
     } });
@@ -2701,9 +2701,15 @@ export class Panels {
     this.optionsApplyButton = el('button', { class: 'btn btn--primary options-apply__btn', type: 'button', onclick: () => {
       if (this.pendingUiScale === undefined) return;
       const value = this.pendingUiScale;
+      const previous = this.game.settings.get('uiScale');
       this.pendingUiScale = undefined;
       this.game.settings.set('uiScale', value);
       this.render();
+      // 押せなくなっても戻せるよう、「このままにする」を押さなければ10秒で元の大きさに戻す
+      confirmViewScale(value, () => {
+        this.game.settings.set('uiScale', previous);
+        if (this.isOpen) this.render();
+      });
     } }, [icon('check'), el('span', { class: 'btn__label', text: '適用' })]);
     const bar = el('div', { class: 'panel__actions options-apply' }, [this.optionsApplyButton]);
     this.refreshOptionsApply();

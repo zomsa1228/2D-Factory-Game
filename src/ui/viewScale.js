@@ -82,7 +82,7 @@ export function detectViewScale() {
 
 let manual = 0; // オプションの「UIの大きさ」（%）。0 = 自動
 
-/** オプションの「UIの大きさ」を当てる（0 = 自動、10〜200 = その大きさに固定） */
+/** オプションの「UIの大きさ」を当てる（0 = 自動、10〜100 = その大きさに固定） */
 export function setViewScaleSetting(percent) {
   manual = Number(percent) || 0;
   applyViewScale();
@@ -149,7 +149,7 @@ let onChange = null;
 
 /** 拡大の打ち消しを当てる（起動時・画面の大きさが変わったとき） */
 export function applyViewScale() {
-  const f = manual >= 10 && manual <= 200 ? manual / 100 : detectViewScale();
+  const f = manual >= 10 && manual <= 100 ? manual / 100 : detectViewScale();
   const root = document.documentElement;
   const changed = f !== viewScale.f;
   viewScale.f = f;
@@ -167,16 +167,120 @@ export function applyViewScale() {
   return f;
 }
 
+/*
+ * 戻せなくならないための仕組み（2026-12-16 ユーザー「アーティファクトが開かない」）:
+ * 大きすぎ・小さすぎにするとボタンが押せなくなるので、
+ *  - 「適用」のあとは確かめる帯を出し、「このままにする」を押さなければ10秒で元に戻す（confirmViewScale）
+ *  - 起動したとき大きさを変えていれば、しばらく「自動に戻す」帯を出す（showStartupReset）
+ * 帯は body の外（html の直下）に置くので、UIの大きさに関係なくいつも普通の大きさで出る
+ */
+const GUARD_STYLE = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:2147483000;'
+  + 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 20px);box-sizing:border-box;'
+  + 'padding:8px 10px;background:rgba(14,20,24,0.94);color:#e3e6e8;border:1px solid #f0a040;font:13px/1.4 sans-serif;'
+  + 'box-shadow:0 4px 18px rgba(0,0,0,0.5);';
+const BUTTON_STYLE = 'font:600 13px/1 sans-serif;padding:8px 12px;min-height:34px;border:1px solid #f0a040;background:#f0a040;color:#151b20;cursor:pointer;';
+const BUTTON2_STYLE = 'font:600 13px/1 sans-serif;padding:8px 12px;min-height:34px;border:1px solid #9aa3a9;background:transparent;color:#e3e6e8;cursor:pointer;';
+
+let guard = null;
+function removeGuard() {
+  if (guard?.timer) clearInterval(guard.timer);
+  guard?.node.remove();
+  guard = null;
+}
+
+function guardBar(text, buttons) {
+  removeGuard();
+  const node = document.createElement('div');
+  node.setAttribute('role', 'alertdialog');
+  node.setAttribute('aria-modal', 'false');
+  node.className = 'view-scale-guard';
+  node.style.cssText = GUARD_STYLE;
+  const label = document.createElement('span');
+  label.textContent = text;
+  node.append(label);
+  for (const [caption, primary, onclick] of buttons) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = caption;
+    button.style.cssText = primary ? BUTTON_STYLE : BUTTON2_STYLE;
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      onclick();
+    });
+    node.append(button);
+  }
+  document.documentElement.append(node);
+  guard = { node, label, timer: null };
+  return guard;
+}
+
+/** 「適用」のあと: 「このままにする」を押さなければ seconds 秒で revert() を呼ぶ */
+export function confirmViewScale(percent, revert, seconds = 10) {
+  let left = seconds;
+  const message = () => `UIの大きさを${percent === 0 ? '自動' : `${percent}%`}にしました。このままにしますか？（${left}秒で元に戻ります）`;
+  const bar = guardBar(message(), [
+    ['このままにする', true, () => removeGuard()],
+    ['元に戻す', false, () => { removeGuard(); revert(); }],
+  ]);
+  bar.timer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) {
+      removeGuard();
+      revert();
+      return;
+    }
+    bar.label.textContent = message();
+  }, 1000);
+}
+
+/** 起動したとき、大きさを手で変えていれば「自動に戻す」帯を少しのあいだ出す */
+function showStartupReset() {
+  if (!manual) return;
+  let left = 12;
+  const message = () => `UIの大きさ: ${manual}%（大きさを変えています）`;
+  const bar = guardBar(message(), [
+    ['自動に戻す', true, () => {
+      removeGuard();
+      writeStoredScale(0);
+      setViewScaleSetting(0);
+      onReset?.(0);
+    }],
+    ['閉じる', false, () => removeGuard()],
+  ]);
+  bar.timer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) removeGuard();
+  }, 1000);
+}
+
+const SETTINGS_KEY = 'factory-proto.settings.v1';
+function writeStoredScale(value) {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) ?? '{}') ?? {};
+    stored.uiScale = value;
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(stored));
+  } catch {
+    // 保存できなくても、この回は自動に戻っている
+  }
+}
+
+let onReset = null;
+/** 起動時の「自動に戻す」で、ゲームの設定（GameSettings）にも 0 を入れてもらう */
+export function onViewScaleReset(callback) {
+  onReset = callback;
+}
+
 /** 起動時に一度呼ぶ。画面の向き・大きさが変わったら当て直す */
 export function initViewScale(changed) {
   onChange = changed ?? null;
   // タイトル画面（ゲームの設定を読む前）から「UIの大きさ」を効かせる（2026-12-16 ユーザー「タイトルよ問題になってるの?」）
   try {
-    const stored = JSON.parse(window.localStorage.getItem('factory-proto.settings.v1') ?? '{}');
-    if (typeof stored?.uiScale === 'number') manual = stored.uiScale;
+    const stored = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) ?? '{}');
+    if (typeof stored?.uiScale === 'number' && (stored.uiScale === 0 || (stored.uiScale >= 10 && stored.uiScale <= 100))) manual = stored.uiScale;
   } catch {
     // 読めないときは自動のまま
   }
+  showStartupReset();
   applyTextZoomFix();
   applyViewScale();
   window.addEventListener('resize', () => applyViewScale());
