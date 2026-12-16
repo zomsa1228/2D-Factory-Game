@@ -284,19 +284,6 @@
       ]
     },
     {
-      "id": "placed_sink",
-      "on": {
-        "type": "placed",
-        "id": "sink"
-      },
-      "seq": [
-        {
-          "speaker": "logi",
-          "text": "シンクです。余った物を入れると点数になります。人は入れないでください。点数になりません。"
-        }
-      ]
-    },
-    {
       "id": "task_0_1",
       "on": {
         "type": "task",
@@ -346,8 +333,8 @@
     {
       "id": "task_1_6",
       "on": {
-        "type": "task",
-        "id": "step_1_6"
+        "type": "phase",
+        "id": "phase_1"
       },
       "seq": [
         {
@@ -359,8 +346,8 @@
     {
       "id": "task_2_6",
       "on": {
-        "type": "task",
-        "id": "step_2_6"
+        "type": "phase",
+        "id": "phase_2"
       },
       "seq": [
         {

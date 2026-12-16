@@ -33,7 +33,6 @@ import { Inventory } from './systems/inventory.js';
 import { Factory } from './systems/factory.js';
 import { ManualMining } from './systems/manualMining.js';
 import { HubSystem } from './systems/hub.js';
-import { SinkSystem } from './systems/sink.js';
 import { MapPoints } from './systems/mapPoints.js';
 import { StorySystem } from './systems/story.js';
 import { LandingScene } from './systems/landingScene.js';
@@ -125,6 +124,13 @@ const isTouchDrag = (event) => event?.pointerType === 'touch';
 
 
 /** 1.4.1 で見た目の大きさに広げた設備の、それより前の大きさ（古いセーブの置き直し用） */
+/**
+ * 廃止した設備（2026-12-16 シンク）。古いセーブに建っていれば置かずに、建設コストを持ち物（入りきらなければ Hub の保管）へ返す
+ */
+const REMOVED_BUILDINGS = {
+  sink: { name: 'シンク', cost: [{ item: 'reinforced_iron_plate', amount: 15 }, { item: 'cable', amount: 30 }, { item: 'iron_plate', amount: 40 }] },
+};
+
 const OLD_SIZES_123 = {
   smelter: { width: 1, depth: 1 },
   constructor: { width: 1, depth: 1 },
@@ -188,10 +194,8 @@ class Game {
     else this.factory.setResourceNodes(this.layout.resourceNodes);
     this.mining = new ManualMining(data, this.inventory, this.events);
     this.hub = new HubSystem(data, this.inventory, this.factory, this.events, this.worldConfig.seed);
-    this.sink = new SinkSystem(data, this.hub, this.events);
     this.mapPoints = new MapPoints(this.events);
     this.dayClock = new DayClock(data, this.events); // 昼夜（仕様 13.5）
-    this.factory.sink = this.sink;
     this.handcraft = new Handcraft(data, this.inventory, this.events);
     /** 装備作業場での手作り（装備だけ。作業場の画面を開いている間だけ進む） */
     this.equipCraft = new Handcraft(data, this.inventory, this.events, EQUIPMENT_STATION);
@@ -472,7 +476,6 @@ class Game {
     this.inventory.loadFrom({});
     for (const entry of this.data.config.startInventory?.items ?? []) this.inventory.add(entry.item, entry.amount);
     this.hub.loadFrom({});
-    this.sink.loadFrom({});
     this.mapPoints.loadFrom({});
     this.story?.loadFrom({ fresh: true });
     this.dayClock.loadFrom(null);
@@ -697,6 +700,24 @@ class Game {
     }
   }
 
+  /** 廃止した設備（REMOVED_BUILDINGS）の建設コストを返す */
+  refundRemovedBuildings(list) {
+    if (!list.length) return;
+    let toCloud = false;
+    for (const building of list) {
+      for (const entry of REMOVED_BUILDINGS[building.typeId].cost) {
+        if (!this.data.items.has(entry.item)) continue;
+        const added = this.inventory.add(entry.item, entry.amount);
+        if (added < entry.amount) {
+          this.factory.cloud.add(entry.item, entry.amount - added);
+          toCloud = true;
+        }
+      }
+    }
+    const names = [...new Set(list.map((building) => REMOVED_BUILDINGS[building.typeId].name))].join('・');
+    this.hud.toast(`${names}は廃止になったので、建っていた${list.length}台を撤去して素材を${toCloud ? '手持ちと Hub の保管' : '手持ち'}に戻しました`, 'warn');
+  }
+
   refundUnplaced(list) {
     if (!list.length) return;
     let toCloud = 0;
@@ -761,8 +782,13 @@ class Game {
     // その設備につないだ電線も後で置く
     const widened = (saved.sizeVersion ?? 1) < 2 ? new Map(saved.factory.buildings.filter((b) => Object.hasOwn(OLD_SIZES_123, b.typeId)).map((b) => [b.id, b])) : new Map();
     const widenedWires = [];
+    const removedBuildings = [];
     for (const building of saved.factory.buildings) {
       if (widened.has(building.id)) continue;
+      if (Object.hasOwn(REMOVED_BUILDINGS, building.typeId)) {
+        removedBuildings.push(building);
+        continue;
+      }
       if (widened.size && building.ends?.some((id) => widened.has(id))) {
         widenedWires.push(building);
         continue;
@@ -821,9 +847,9 @@ class Game {
     this.inventory.resize(this.gear.stacksFor(this.gear.fits('back', saved.gear?.back) ? saved.gear.back : null));
     this.inventory.loadFrom(saved.inventory, saved.inventoryLayout);
     this.refundUnplaced(refunds);
+    this.refundRemovedBuildings(removedBuildings);
     migrateSaveVersion(saved, this);
     this.hub.loadFrom(saved.hub);
-    this.sink.loadFrom(saved.sink ?? {});
     this.mapPoints.loadFrom(saved.mapPoints ?? {});
     this.story.loadFrom(saved.story ?? null);
     this.areas.reset();

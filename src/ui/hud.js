@@ -156,7 +156,8 @@ export class Hud {
     events.on('hub:ready', (task) => this.toast(`「${task.title}」の納品が揃いました。Hub で打ち上げできます`, 'good'));
     events.on('hub:tickets', ({ count, reason }) => this.toast(`チケットを${count}枚もらいました${reason ? `（${reason}）` : ''}`, 'good'));
     events.on('hub:taskCompleted', (task) => {
-      const names = task.tutorial ? (task.unlocks ?? []).map((id) => this.game.data.buildings.get(id)?.name).filter(Boolean) : [];
+      // 納品→解放（2026-12-16）: フェーズのステップも帰還したときに解放される
+      const names = [...(task.unlocks ?? []).map((id) => this.game.data.buildings.get(id)?.name), ...(task.features ?? []).map((id) => (id === 'cloud_storage' ? 'インターネット' : null))].filter(Boolean);
       const unlockText = names.length ? `${names.join('、')}が解放されました。` : `「${task.title}」完了。`;
       this.toast(`シャトルが帰還しました。${unlockText}`, 'good');
       this.renderBuildPalette();
@@ -309,13 +310,6 @@ export class Hud {
     const eyebrow = el('div', { class: 'hud-task__eyebrow', text: eyebrowText });
     const title = el('div', { class: 'hud-task__title', text: task.title });
     const list = el('ul', { class: 'hud-task__list' });
-    if (task.sinkPoints) {
-      list.append(el('li', { class: hub.sinkProgress >= task.sinkPoints ? 'is-done' : '' }, [
-        icon('recycle', { size: 16 }),
-        el('span', { class: 'hud-task__name', text: 'シンクのポイント' }),
-        (this.sinkCount = el('span', { class: 'hud-task__count', text: '' })),
-      ]));
-    }
     for (const requirement of task.requirements) {
       const delivered = hub.delivered[requirement.item] ?? 0;
       const have = inventory.count(requirement.item);
@@ -394,15 +388,10 @@ export class Hud {
     this.updateShuttleBanner();
     this.updateLaunchButton();
     if (!this.taskStatus) return;
-    let text = hub.currentTask?.sinkPoints ? 'シンクに品物を入れるとポイントが貯まります（この作業を選んでいる間の分だけ）。' : 'Hub の「納品」で、持ち物から倉庫に入れます。';
+    let text = 'Hub の「納品」で、持ち物から倉庫に入れます。';
     if (hub.state === HubState.READY) text = hub.shuttle ? 'シャトルの帰還を待っています。戻ったら打ち上げられます。' : '揃いました。Hub で打ち上げボタンを押してください。';
     if (hub.state === HubState.LAUNCHING) text = '打ち上げ中…';
     if (hub.state === HubState.SHUTTLE || hub.state === HubState.AWAITING_SELECTION) text = 'Hub で次の作業を選べます（シャトルが飛んでいる間も選べます）。';
-    const task = hub.currentTask;
-    if (task?.sinkPoints && this.sinkCount) {
-      const pointText = `${formatNumber(hub.sinkProgress)} / ${formatNumber(task.sinkPoints)}`;
-      if (this.sinkCount.textContent !== pointText) this.sinkCount.textContent = pointText;
-    }
     if (this.taskStatus.textContent !== text) this.taskStatus.textContent = text;
   }
 

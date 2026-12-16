@@ -148,6 +148,16 @@
 .step-box.is-active { box-shadow: inset 0 -3px 0 var(--line); }
 .step-box.is-done { color: var(--ink-faint); }
 .step-box.is-flying .step-box__mark { color: var(--amber); }
+.step-box.is-locked { color: var(--ink-faint); border-style: dashed; }
+.step-box.is-locked .step-box__mark { color: var(--ink-faint); }
+
+/* ---------- ランダムタスク（2026-12-16） ---------- */
+.random-task { margin: 10px 0 0; padding: 8px 10px; background: var(--well); border: 1px solid var(--plate-edge); }
+.random-task__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.random-task__title { margin: 0; font-size: 14px; }
+.random-task__meta { font-size: 11px; color: var(--ink-dim); }
+.random-task .req-grid { margin: 6px 0; }
+.random-task .panel__actions { margin-top: 4px; }
 
 /* ---------- アイコン式の納品 ---------- */
 .req-grid {

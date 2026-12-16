@@ -1962,12 +1962,12 @@ export class Panels {
       cloud: 'Hub のスタック倉庫（クラウドストレージ）。アイコンをドラッグして出し入れ。Hub を移設しても中身は失われません。',
       workbench: '手作り。製作ボタンを押している間だけ進む（短押しで連続製作）。数字は今の素材で出来上がる個数。作業台は Hub にしかありません。',
       power: 'Hub 内蔵の発電所（バイオマス発電機と同じ。木材で最大30MW）。背面の接続口に電柱から電線をつなぐと、通常の電力ネットワークに送電します。',
-      shop: `チケットで品物と交換します。チケットは軌道エレベーターの便とシンクでもらえます（所持 ${this.game.hub.tickets}枚）。`,
+      shop: `チケットで品物と交換します。チケットは軌道エレベーターの便とランダムタスクでもらえます（所持 ${this.game.hub.tickets}枚）。`,
     };
     if (this.hubTab === 'power' && this.game.hub.growthStage < 1) this.hubTab = 'deliver';
     const header = this.header('Hub', subtitles[this.hubTab]);
     let body;
-    if (this.hubTab === 'deliver') body = this.renderDelivery();
+    if (this.hubTab === 'deliver') body = [...this.renderDelivery(), this.renderRandomTask()].filter(Boolean);
     else if (this.hubTab === 'cloud') body = this.renderCloud();
     else if (this.hubTab === 'workbench') body = this.renderWorkbench();
     else if (this.hubTab === 'shop') body = this.renderShop();
@@ -2211,14 +2211,15 @@ export class Panels {
         const done = hub.isDone(step.id);
         const flying = hub.shuttle?.taskId === step.id || hub.launch?.taskId === step.id;
         const active = hub.selectedId === step.id && !done && !flying;
+        const locked = !done && !flying && hub.missingRequires(step).length > 0;
         return el('button', {
-          class: `step-box${this.deliverPick === step.id ? ' is-picked' : ''}${done ? ' is-done' : ''}${active ? ' is-active' : ''}${flying ? ' is-flying' : ''}`,
+          class: `step-box${this.deliverPick === step.id ? ' is-picked' : ''}${done ? ' is-done' : ''}${active ? ' is-active' : ''}${flying ? ' is-flying' : ''}${locked ? ' is-locked' : ''}`,
           type: 'button',
           role: 'option',
           'aria-selected': this.deliverPick === step.id ? 'true' : 'false',
-          title: `${step.stage} ${step.title}`,
+          title: `${step.stage} ${step.title}${locked ? '（まだ選べません）' : ''}`,
           onclick: () => { this.deliverPick = step.id; this.render(); },
-        }, [el('span', { class: 'step-box__num', text: step.stage.split('-')[1] ?? String(index + 1) }), el('span', { class: 'step-box__mark' }, [done ? icon('check', { size: 14 }) : flying ? icon('rocket', { size: 14 }) : null])]);
+        }, [el('span', { class: 'step-box__num', text: step.stage.split('-')[1] ?? String(index + 1) }), el('span', { class: 'step-box__mark' }, [done ? icon('check', { size: 14 }) : flying ? icon('rocket', { size: 14 }) : locked ? icon('lock', { size: 12 }) : null])]);
       })));
     }
 
@@ -2231,15 +2232,6 @@ export class Panels {
     const done = hub.isDone(picked.id);
     const flying = hub.shuttle?.taskId === picked.id || hub.launch?.taskId === picked.id;
     const rows = [];
-    if (picked.sinkPoints) {
-      const points = done || flying ? picked.sinkPoints : isSelected ? hub.sinkProgress : 0;
-      rows.push(el('li', { class: `req-tile${points >= picked.sinkPoints ? ' is-done' : ''}`, title: `シンクで貯めたポイント ${points} / ${picked.sinkPoints}` }, [
-        icon('recycle', { size: 22 }),
-        el('span', { class: 'req-tile__count', text: `${formatNumber(points)}/${formatNumber(picked.sinkPoints)}` }),
-        el('span', { class: 'req-tile__name', text: 'シンクのポイント' }),
-        el('span', { class: 'req-tile__bar' }, [el('span', { class: 'req-tile__fill', style: `transform: scaleX(${Math.min(1, points / picked.sinkPoints)})` })]),
-      ]));
-    }
     for (const requirement of picked.requirements) {
       const delivered = done || flying ? requirement.amount : isSelected ? hub.delivered[requirement.item] ?? 0 : 0;
       const ratio = Math.min(1, delivered / requirement.amount);
@@ -2262,14 +2254,17 @@ export class Panels {
       picked.description ? el('p', { class: 'panel__subtitle', text: picked.description }) : null,
       picked.hint ? el('p', { class: 'task-hint', text: `ヒント: ${picked.hint}` }) : null,
       el('ul', { class: 'req-grid' }, rows),
-      unlockNames.length || featureNames.length ? el('p', { class: 'unlock-line', text: `${picked.tutorial ? '完了で解放' : '選ぶと解放'}: ${[...unlockNames, ...featureNames].join('、')}` }) : null,
+      unlockNames.length || featureNames.length ? el('p', { class: 'unlock-line', text: `納品して完了すると解放: ${[...unlockNames, ...featureNames].join('、')}` }) : null,
     );
+    const missing = done || flying ? [] : hub.missingRequires(picked);
 
     const actions = el('div', { class: 'panel__actions' });
     if (done) {
       actions.append(el('p', { class: 'panel__subtitle', text: 'この作業は完了しています。' }));
     } else if (flying) {
       actions.append(el('p', { class: 'shuttle-line', dataset: { live: 'shuttle' }, text: hub.launch ? '打ち上げ中…' : `シャトル往復中… 帰還まで${hub.shuttleSecondsLeft}秒（この間に次の作業を選べます）` }));
+    } else if (!isSelected && missing.length) {
+      actions.append(el('p', { class: 'panel__subtitle step-locked', text: `先に ${missing.map((step) => `${step.stage}「${step.title}」`).join('、')} を終えると選べます（そこで解放される設備を使う作業です）。` }));
     } else if (!isSelected) {
       const busy = Object.values(hub.delivered).some((amount) => amount > 0);
       actions.append(el('button', {
@@ -2278,8 +2273,7 @@ export class Panels {
         disabled: Boolean(hub.launch),
         onclick: () => {
           if (hub.select(picked.id)) {
-            this.game.hud.toast(`「${picked.title}」を開始しました${unlockNames.length ? `。${unlockNames.join('、')}が解放されました` : ''}`, 'good');
-            this.game.hud.renderBuildPalette();
+            this.game.hud.toast(`「${picked.title}」を開始しました`, 'good');
           }
           this.render();
         },
@@ -2287,8 +2281,8 @@ export class Panels {
       }));
     } else {
       const state = hub.state;
-      const canDeliver = state === 'active' && !picked.sinkPoints && picked.requirements.some((req) => hub.remainingFor(req) > 0 && inventory.count(req.item) > 0);
-      if (state === 'active' && !picked.sinkPoints) {
+      const canDeliver = state === 'active' && picked.requirements.some((req) => hub.remainingFor(req) > 0 && inventory.count(req.item) > 0);
+      if (state === 'active') {
         actions.append(el('button', {
           class: 'btn btn--primary',
           type: 'button',
@@ -2333,6 +2327,50 @@ export class Panels {
       }, text: 'チュートリアルをスキップ' })]));
     }
     return content;
+  }
+
+  /* ---------------- ランダムタスク（2026-12-16。チュートリアル後、Hub の納品の下に1件） ---------------- */
+  renderRandomTask() {
+    const { hub, data, inventory } = this.game;
+    const tasks = hub.randomTask;
+    const task = tasks.current;
+    if (!task) return null;
+    const have = inventory.count(task.item);
+    const ratio = Math.min(1, tasks.delivered / task.amount);
+    const canDeliver = tasks.remaining > 0 && have > 0;
+    return el('section', { class: 'random-task', 'aria-label': 'ランダムタスク' }, [
+      el('div', { class: 'random-task__head' }, [
+        el('h3', { class: 'random-task__title', text: 'ランダムタスク' }),
+        el('span', { class: 'random-task__meta', text: `納品するとチケット${task.tickets}枚（所持 ${hub.tickets}枚・これまで${tasks.completed}件）` }),
+      ]),
+      el('ul', { class: 'req-grid' }, [el('li', { class: `req-tile${tasks.remaining === 0 ? ' is-done' : ''}`, title: `${data.itemName(task.item)} 納品 ${tasks.delivered} / ${task.amount}・所持 ${have}` }, [
+        itemIcon(data, task.item),
+        el('span', { class: 'req-tile__count', text: `${tasks.delivered}/${task.amount}` }),
+        el('span', { class: 'req-tile__name', text: data.itemName(task.item) }),
+        el('span', { class: 'req-tile__bar' }, [el('span', { class: 'req-tile__fill', style: `transform: scaleX(${ratio})` })]),
+        el('span', { class: 'req-tile__have', text: `所持 ${have}` }),
+      ])]),
+      el('div', { class: 'panel__actions' }, [
+        el('button', {
+          class: 'btn btn--primary',
+          type: 'button',
+          disabled: !canDeliver,
+          onclick: () => {
+            const moved = tasks.deliver();
+            if (moved > 0 && tasks.current?.serial === task.serial) this.game.hud.toast(`${data.itemName(task.item)}×${moved} を納品しました`, 'good');
+          },
+          text: canDeliver ? '持ち物から納品する' : '納品できるアイテムがありません',
+        }),
+        el('button', {
+          class: 'btn',
+          type: 'button',
+          disabled: !tasks.canReroll,
+          title: '別のタスクに引き直します（無料・30秒に1回）。入れていた分は持ち物へ戻ります',
+          onclick: () => tasks.reroll(),
+          text: tasks.canReroll ? '引き直す' : `引き直しまで${tasks.rerollSecondsLeft}秒`,
+        }),
+      ]),
+    ]);
   }
 
   /* ---------------- 軌道エレベーター（ランダム納品のエンドコンテンツ） ---------------- */
@@ -3305,8 +3343,8 @@ export class Panels {
     }
     if (this.current.kind === 'hub') {
       const hub = this.game.hub;
-      // 状態（打ち上げ・帰還・シンクのポイント）が変わったら作り直す
-      const signature = `${hub.state}|${hub.launch ? 1 : 0}|${hub.shuttle ? 1 : 0}|${hub.history.length}|${hub.tickets}|${hub.sinkProgress}`;
+      // 状態（打ち上げ・帰還・ランダムタスク）が変わったら作り直す
+      const signature = `${hub.state}|${hub.launch ? 1 : 0}|${hub.shuttle ? 1 : 0}|${hub.history.length}|${hub.tickets}|${hub.randomTask.signature}`;
       if (this.hubSignature !== signature && !this.transfer.dragging) {
         this.hubSignature = signature;
         if (this.hubTab === 'deliver' || this.hubTab === 'shop') this.render();

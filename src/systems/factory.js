@@ -1300,7 +1300,6 @@ export class Factory {
     if (def.kind === 'cloud_io') return def.cloudIo === 'in' && this.cloud.spaceFor(item) > 0;
     if (def.kind === 'dispenser') return this.farm?.dispenserCanAccept(building, item) ?? false;
     // Hub にはベルトの搬入口がない（自動納品はしない。2026-12-09 ユーザー）。古いセーブでHubへ向いたベルトは端で止まる
-    if (def.kind === 'sink') return this.sink?.canAccept(item) ?? false;
     if (def.generatorMW) {
       if (!this.power.fuelEnergyOf(def, item)) return false;
       if (building.fuel && building.fuel.item !== item) return false;
@@ -1356,10 +1355,6 @@ export class Factory {
     }
     if (def.kind === 'dispenser') {
       this.farm?.dispenserInsert(building, item, 1);
-      return;
-    }
-    if (def.kind === 'sink') {
-      this.sink?.insert(item, 1, building);
       return;
     }
     if (def.generatorMW) {

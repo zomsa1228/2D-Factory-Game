@@ -53,7 +53,7 @@ export async function loadGameData() {
     fetchJson(DATA_FILES.config),
     fetchJson(DATA_FILES.biomes),
     fetchJson(DATA_FILES.phases),
-    fetchJson(DATA_FILES.shop).catch(() => ({ items: [], sink: {} })),
+    fetchJson(DATA_FILES.shop).catch(() => ({ items: [] })),
     fetchJson(DATA_FILES.logi).catch(() => ({ intro: [], lines: [] })), // 1.0.0 段階7b: AI Logi の通信
   ]);
 
