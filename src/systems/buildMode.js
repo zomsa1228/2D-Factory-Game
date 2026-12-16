@@ -69,13 +69,13 @@ export const BUILD_GROUPS = [
   { id: 'slope', name: '斜面', kinds: [] },
   { id: 'wall', name: '壁', kinds: ['wall'] },
   { id: 'fence', name: '柵', kinds: ['fence'] },
-  { id: 'trough', name: '水槽', kinds: ['water_trough'] },
+  { id: 'trough', name: '水やり', kinds: ['water_trough'] },
   { id: 'signal', name: '信号', kinds: ['transformer', 'signal_wire', 'repeater'] },
   { id: 'farmio', name: '投入・回収', kinds: ['dispenser', 'collector'] },
   { id: 'paint', name: '塗装', kinds: ['paint'] },
   { id: 'hub', name: 'Hub・軌道エレベーター', kinds: ['hub', 'space_elevator'] },
   { id: 'cloud', name: 'クラウド', kinds: ['cloud_io'] },
-  { id: 'practice', name: '練習', kinds: ['target'] },
+  { id: 'practice', name: '練習・チャレンジ', kinds: ['target', 'challenge_terminal'] },
 ];
 const OTHER_GROUP = { id: 'other', name: 'その他', kinds: [] };
 

@@ -241,32 +241,6 @@ export function buildGunWorkbenchModel(scene) {
   return { root };
 }
 
-/* ================================================================== */
-/* シンク（2×3）: 投入口から品物を飲み込む大きな漏斗                   */
-/* ================================================================== */
-export function buildSinkModel(scene) {
-  const root = new TransformNode('sink_root', scene);
-  const kit = new ModelKit(scene, 'sink');
-  base(kit, 2, 2);
-  intakes(kit, 2, 2, [-0.5, 0.5], '#4fd1b8');
-  kit.chamferBox(PALETTE.frame, 1.6, 0.6, 1.4, 0.2, 0, 0.14, -0.1);
-  kit.cylinder(PALETTE.panel, 0.9, 1.0, 1.6, 0, 0.74, -0.1, { tessellation: 16 });
-  kit.cylinder(PALETTE.rubber, 0.05, 1.4, 1.4, 0, 1.62, -0.1, { tessellation: 16 });
-  kit.cylinder(PALETTE.yellow, 0.08, 1.66, 1.66, 0, 1.6, -0.1, { tessellation: 16 });
-  kit.build(root);
-  const ring = MeshBuilder.CreateTorus('sink_ring', { diameter: 1.1, thickness: 0.05, tessellation: 24 }, scene);
-  ring.material = glow(scene, 'sink_glow', '#a77bff');
-  ring.position.set(0, 1.68, -0.1);
-  ring.parent = root;
-  ring.metadata = { noShadow: true };
-  return {
-    root,
-    animate(dt, state) {
-      if (state.running) ring.rotation.y += dt * 2;
-    },
-  };
-}
-
 /** 間欠泉発電所（1.0.0）: 2×2。中央の井戸を覆うタービン塔と、上から湯気を出す煙突 */
 export function buildGeyserPlantModel(scene) {
   const root = new TransformNode('geyser_plant_root', scene);
@@ -298,11 +272,85 @@ export function buildGeyserPlantModel(scene) {
   };
 }
 
+
+/* ================================================================== */
+/* 三次元チャレンジ: 端末（1×1）・排出口（1×1）・投入口（2×2）          */
+/* ================================================================== */
+export function buildChallengeTerminalModel(scene) {
+  const root = new TransformNode('challenge_terminal_root', scene);
+  const kit = new ModelKit(scene, 'challenge_terminal');
+  base(kit, 1, 1);
+  kit.chamferBox(PALETTE.frame, 0.5, 0.9, 0.4, 0.08, 0, 0.14, 0.1);
+  kit.box(PALETTE.panel, 0.72, 0.46, 0.08, 0, 0.98, 0.02, { rx: -0.35 });
+  kit.box(PALETTE.orange, 0.6, 0.06, 0.3, 0, 1.04, 0.14);
+  kit.build(root);
+  const screen = glowBox(scene, glow(scene, 'challenge_terminal_screen', PALETTE.glowTeal), 0.6, 0.34, 0.02, 0, 0.92, -0.04, root);
+  screen.rotation.x = -0.35;
+  let t = 0;
+  return {
+    root,
+    animate(dt) {
+      t += dt;
+      screen.visibility = 0.75 + Math.sin(t * 3) * 0.25;
+    },
+  };
+}
+
+export function buildChallengeEmitterModel(scene) {
+  const root = new TransformNode('challenge_emitter_root', scene);
+  const kit = new ModelKit(scene, 'challenge_emitter');
+  base(kit, 1, 1);
+  kit.chamferBox(PALETTE.panel, 0.82, 0.7, 0.82, 0.1, 0, 0.14, 0.04);
+  kit.hazardStripe(0.8, 0.06, 0.04, 0, 0.66, -0.4, 'x', 4);
+  kit.box(PALETTE.frame, 0.5, 0.36, 0.14, 0, 0.18, -0.42);
+  kit.cylinder(PALETTE.frameLight, 0.5, 0.28, 0.22, 0, 0.84, 0.1, { tessellation: 10 });
+  kit.build(root);
+  const lamp = glowBox(scene, glow(scene, 'challenge_emitter_lamp', PALETTE.glowTeal ?? '#5fe0d0'), 0.2, 0.14, 0.2, 0, 1.34, 0.1, root);
+  let t = 0;
+  return {
+    root,
+    animate(dt, state) {
+      t += dt;
+      const on = state.running !== false;
+      lamp.scaling.y = on ? 1 + Math.abs(Math.sin(t * 6)) * 0.8 : 0.4;
+    },
+  };
+}
+
+export function buildChallengeIntakeModel(scene) {
+  const root = new TransformNode('challenge_intake_root', scene);
+  const kit = new ModelKit(scene, 'challenge_intake');
+  base(kit, 2, 2);
+  kit.chamferBox(PALETTE.frame, 1.7, 0.5, 1.7, 0.15, 0, 0.12, 0);
+  kit.box(PALETTE.concreteDark, 1.2, 0.06, 1.2, 0, 0.62, 0);
+  for (const [x, z] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) kit.box(PALETTE.orange, 0.14, 1.3, 0.14, x, 0.12, z);
+  kit.box(PALETTE.frameLight, 1.74, 0.1, 0.1, 0, 1.4, -0.8);
+  kit.box(PALETTE.frameLight, 1.74, 0.1, 0.1, 0, 1.4, 0.8);
+  kit.build(root);
+  const ring = MeshBuilder.CreateTorus('challenge_intake_ring', { diameter: 1.1, thickness: 0.06, tessellation: 24 }, scene);
+  ring.material = glow(scene, 'challenge_intake_ring_mat', PALETTE.glowTeal ?? '#5fe0d0');
+  ring.position.set(0, 0.9, 0);
+  ring.parent = root;
+  ring.isPickable = false;
+  ring.metadata = { noShadow: true };
+  let t = 0;
+  return {
+    root,
+    animate(dt) {
+      t += dt;
+      ring.position.y = 0.8 + Math.sin(t * 2) * 0.2;
+      ring.rotation.y = t;
+    },
+  };
+}
+
 export const PRODUCTION_MODEL_FACTORIES = {
+  challenge_terminal: buildChallengeTerminalModel,
+  challenge_emitter: buildChallengeEmitterModel,
+  challenge_intake: buildChallengeIntakeModel,
   geyser_power_plant: buildGeyserPlantModel,
   foundry: buildFoundryModel,
   gun_workbench: buildGunWorkbenchModel,
-  sink: buildSinkModel,
   assembler: buildAssemblerModel,
   manufacturer: buildManufacturerModel,
   blender: buildBlenderModel,
