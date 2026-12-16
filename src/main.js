@@ -299,6 +299,10 @@ class Game {
         this.renderer.addBuilding(belt);
       }
     });
+    // 施設どうしの出入口を隣に合わせても受け渡さない（ベルト必須、2026-12-16）。置いたときに案内する
+    this.events.on('conveyor:directBlocked', () => {
+      this.hud?.toast('設備どうしは直接受け渡しません。出口から入口へベルトでつないでください', 'warn');
+    });
     this.events.on('foundation:painted', () => this.renderer.foundations.markDirty());
     // 電線・電柱を選んで建築している間は電源口を強く光らせる（2026-12-16）
     this.events.on('build:changed', () => {
@@ -2990,6 +2994,7 @@ class Game {
         // トラックターミナルの荷物置き場も fillRatio で渡す（まとめ描きの判定が fillRatio で動く部品を見分けるため）
         fillRatio: building?.storage ? storageOf(this.factory, building).usedStacks() / (def.stacks ?? 1) : building?.cargoStore ? this.factory.cargoBoxOf(building).usedStacks() / (def.stacks ?? 48) : 0,
         gateRole: building?.gateRole,
+        railAspect: building?.railAspect ?? null,
         open: building?.open ?? false,
         signal: building?.signal ?? 0,
         water: building?.fluidStore?.amount > 0,

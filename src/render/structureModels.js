@@ -454,7 +454,77 @@ function buildCloudIoModel(scene, io) {
   return { root };
 }
 
+/**
+ * 鉄道信号（1×1、2026-12-16）。細い柱の上に黒い板と2つの灯（上=赤・下=緑）。
+ * state.railAspect: 'stop'（先の区間に列車がいる）で赤、'clear' で緑、線路の隣でなければ両方消える
+ */
+function buildRailSignalModel(scene) {
+  const root = new TransformNode('rail_signal_root', scene);
+  const kit = new ModelKit(scene, 'rail_signal');
+  kit.chamferBox(PALETTE.concreteDark, 0.7, 0.16, 0.7, 0.1, 0, 0, 0);
+  kit.box(PALETTE.frame, 0.14, 2.3, 0.14, 0, 0.16, 0);
+  kit.hazardStripe(0.16, 0.5, 0.16, 0, 0.3, 0, 'x', 2);
+  kit.chamferBox(PALETTE.rubber, 0.42, 0.78, 0.2, 0.06, 0, 2.2, 0);
+  kit.box(PALETTE.frame, 0.5, 0.06, 0.26, 0, 2.98, 0);
+  kit.build(root);
+  const red = glow(scene, 'rail_signal_red', '#ff4a3d');
+  const green = glow(scene, 'rail_signal_green', '#5fe08a');
+  const off = '#2a2d31';
+  for (const [material, y] of [[red, 2.68], [green, 2.36]]) {
+    for (const z of [-0.105, 0.105]) glowBox(scene, material, 0.22, 0.22, 0.02, 0, y, z, root);
+  }
+  let aspect;
+  return {
+    root,
+    animate(dt, state) {
+      if (state.railAspect === aspect) return;
+      aspect = state.railAspect;
+      red.emissiveColor = Color3.FromHexString(aspect === 'stop' ? '#ff4a3d' : off);
+      green.emissiveColor = Color3.FromHexString(aspect === 'clear' ? '#5fe08a' : off);
+    },
+  };
+}
+
+/** クラウド投入口（2×3、2026-12-16）。後ろの2つの入口から品物を吸い込む、アンテナ付きの箱 */
+function buildCloudInletModel(scene) {
+  const root = new TransformNode('cloud_inlet_root', scene);
+  const kit = new ModelKit(scene, 'cloud_inlet');
+  kit.chamferBox(PALETTE.concreteDark, 1.96, 0.2, 2.96, 0.2, 0, 0, 0);
+  kit.chamferBox(PALETTE.panel, 1.7, 1.0, 2.2, 0.24, 0, 0.2, -0.25);
+  kit.box('#4fd1b8', 1.72, 0.08, 2.22, 0, 0.92, -0.25);
+  // 後ろの投入ホッパー（入口2つ）
+  for (const x of [-0.5, 0.5]) {
+    kit.box(PALETTE.frame, 0.8, 0.5, 0.5, x, 0.2, 1.15);
+    kit.box(PALETTE.rubber, 0.6, 0.06, 0.4, x, 0.7, 1.15);
+  }
+  kit.vent(PALETTE.rubber, 1.0, 0.4, 0, 0.4, -1.36, 3);
+  kit.box(PALETTE.frame, 0.12, 1.0, 0.12, 0.55, 1.0, -0.9);
+  kit.cylinder(PALETTE.steel, 0.12, 1.1, 0.34, 0.55, 2.0, -0.9, { rx: -0.5 });
+  kit.build(root);
+  const light = glow(scene, 'cloud_inlet_light', '#63e3d1');
+  glowBox(scene, light, 0.9, 0.06, 0.02, 0, 0.98, -1.37, root);
+  return { root };
+}
+
+/** クラウド管理端末（1×1、2026-12-16）。画面の付いた細い操作台 */
+function buildCloudTerminalModel(scene) {
+  const root = new TransformNode('cloud_terminal_root', scene);
+  const kit = new ModelKit(scene, 'cloud_terminal');
+  kit.chamferBox(PALETTE.concreteDark, 0.8, 0.12, 0.8, 0.08, 0, 0, 0);
+  kit.box(PALETTE.frame, 0.36, 0.9, 0.3, 0, 0.12, 0.08);
+  kit.chamferBox(PALETTE.panel, 0.7, 0.5, 0.14, 0.05, 0, 1.0, -0.02, { rx: -0.35 });
+  kit.box('#4fd1b8', 0.72, 0.05, 0.16, 0, 1.5, 0.15);
+  kit.build(root);
+  const screen = glow(scene, 'cloud_terminal_screen', '#63e3d1');
+  const mesh = glowBox(scene, screen, 0.56, 0.36, 0.02, 0, 1.06, -0.11, root);
+  mesh.rotation.x = -0.35;
+  return { root };
+}
+
 export const STRUCTURE_MODEL_FACTORIES = {
+  rail_signal: buildRailSignalModel,
+  cloud_inlet: buildCloudInletModel,
+  cloud_terminal: buildCloudTerminalModel,
   timing_gate: buildTimingGateModel,
   space_elevator: buildSpaceElevatorModel,
   cloud_uploader: (scene) => buildCloudIoModel(scene, 'in'),

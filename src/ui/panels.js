@@ -448,6 +448,12 @@ export class Panels {
     if (def.kind === 'cargo_platform') return this.renderPlatform(building, def);
     if (def.kind === 'rail') return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: `つながっている線路: ${(def.gauge === 2 ? (() => { const r = this.game.rail; r.s = 2; const n = r.railNeighbors(Math.floor(building.x / 2), Math.floor(building.z / 2)).length; r.s = 1; return n; })() : this.game.rail.railNeighbors(building.x, building.z).length)} 方向` })];
     if (def.kind === 'cloud_io') return this.renderCloudIo(building, def);
+    if (def.kind === 'cloud_terminal') return this.renderCloudTerminal(def);
+    if (def.kind === 'base_terminal') return this.renderBaseTerminal(building, def);
+    if (def.kind === 'rail_signal') {
+      const aspect = building.railAspect === 'stop' ? '赤（先の区間に列車がいます）' : building.railAspect === 'clear' ? '緑（先の区間は空いています）' : '線路の隣にありません（線路の横に置き直してください）';
+      return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: `いまの表示: ${aspect}` })];
+    }
     if (def.kind === 'challenge_terminal') return this.renderChallenge(building, def);
     if (def.kind === 'challenge_emitter' || def.kind === 'challenge_intake') return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: this.game.hub.challenge.active ? `チャレンジ「${this.game.hub.challenge.active.name}」中: ${this.game.hub.challenge.rate} / ${this.game.hub.challenge.active.target} 個/分` : 'チャレンジは行われていません' })];
     if (def.kind === 'target') {
@@ -2028,6 +2034,42 @@ export class Panels {
     ];
   }
 
+  /* ---------------- クラウド管理端末（見るだけ、2026-12-16） ---------------- */
+  renderCloudTerminal(def) {
+    const { factory, data } = this.game;
+    const cloud = factory.cloud;
+    const entries = Object.entries(factory.cloudCounts).filter(([, amount]) => amount > 0).sort((a, b) => data.itemName(a[0]).localeCompare(data.itemName(b[0]), 'ja'));
+    const list = entries.map(([item, amount]) => el('li', {}, [itemIcon(data, item, 'sm'), el('span', { text: data.itemName(item) }), el('span', { class: 'num', text: amount })]));
+    return [
+      this.header(def.name, def.description),
+      el('div', { class: 'machine-flow' }, [
+        this.statBlock('使っている枠', `${cloud.usedStacks()} / ${cloud.stacks} スタック`),
+        this.statBlock('種類', `${entries.length} 種類`),
+      ]),
+      list.length ? el('ul', { class: 'item-summary' }, list) : el('p', { class: 'panel__empty', text: 'クラウドは空です。クラウド投入口にベルトで品物を送ると入ります。' }),
+      el('p', { class: 'panel__subtitle', text: '建てるとき、持ち物で足りない素材はクラウドから自動で使われます。ここから取り出すことはできません。' }),
+    ];
+  }
+
+  /* ---------------- 拠点端末（2026-12-16） ---------------- */
+  renderBaseTerminal(building, def) {
+    const areas = this.game.areas;
+    const town = areas?.towns?.find((entry) => entry.terminalId === building.id);
+    const radius = this.game.data.config.baseTerminal?.townRadius ?? 40;
+    const counts = town?.personality?.counts ?? {};
+    const label = { production: '生産', logistics: '物流', power: '電力', farm: '農業', living: '住まい' };
+    return [
+      this.header(def.name, `この端末の周り半径${radius}マスが町です。`),
+      el('div', { class: 'machine-flow' }, [
+        this.statBlock('町', town?.hasStation ? '駅のある町' : '町'),
+        this.statBlock('拠点AIの性格', town?.personality?.name ?? '計算中'),
+        this.statBlock('町の中の家', `${town?.houses ?? 0} 軒`),
+      ]),
+      el('ul', { class: 'item-summary' }, Object.entries(label).map(([id, name]) => el('li', {}, [el('span', { text: `${name}の施設` }), el('span', { class: 'num', text: counts[id] ?? 0 })]))),
+      el('p', { class: 'panel__subtitle', text: '拠点AIの性格は、町の中の施設でいちばん多い種類で自動で決まります。セリフはまだありません。' }),
+    ];
+  }
+
   /* ---------------- クラウド送受信機 ---------------- */
   renderCloudIo(building, def) {
     const { factory, data } = this.game;
@@ -3205,10 +3247,12 @@ export class Panels {
   newWorldSection(setStatus) {
     const game = this.game;
     const world = game.worldConfig;
-    const sizes = Object.entries(world.sizes ?? {});
+    // 選べるのは標準・広大・無限だけ（2026-12-16 ユーザー決定。legacy は古いセーブ用）
+    const sizes = Object.entries(world.sizes ?? {}).filter(([, entry]) => !entry.legacy);
+    const preferred = sizes.some(([id]) => id === world.size) ? world.size : world.newSize;
     // 無限ワールド（endless）は1辺の長さが無いので「どこまでも続く」と書く
     const sizeLabel = (entry) => (entry?.endless ? `${entry.name}（どこまでも続く・不安定）` : `${entry?.name ?? ''}（${entry?.side}×${entry?.side}）`);
-    const select = el('select', { class: 'input', id: 'new-world-size' }, sizes.map(([id, entry]) => el('option', { value: id, text: sizeLabel(entry), selected: id === world.size ? 'selected' : null })));
+    const select = el('select', { class: 'input', id: 'new-world-size' }, sizes.map(([id, entry]) => el('option', { value: id, text: sizeLabel(entry), selected: id === preferred ? 'selected' : null })));
     const seedInput = el('input', { class: 'input', id: 'new-world-seed', type: 'text', placeholder: '空欄でランダム（数字・文字どちらも可）' });
     const warning = el('p', { class: 'save-note save-note--warn' });
     const updateWarning = () => {
