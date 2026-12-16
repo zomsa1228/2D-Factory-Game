@@ -100,6 +100,9 @@ export class StorySystem {
     events.on('hub:taskCompleted', (task) => {
       if (!task?.id) return;
       this.fire('task', { id: task.id });
+      // フェーズのステップは好きな順に終えるので、フェーズを全部終えたときは 'phase'（2026-12-16）
+      const phase = task.phaseId ? this.game.hub.phases.find((entry) => entry.id === task.phaseId) : null;
+      if (phase && phase.steps.every((step) => this.game.hub.isDone(step.id))) this.fire('phase', { id: phase.id });
     });
     events.on('hub:shuttleLaunched', () => this.fire('launch'));
     events.on('building:placed', (building) => {

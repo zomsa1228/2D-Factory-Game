@@ -4,6 +4,9 @@
  *
  * - 作物: 畑土台（foundation の surface: 'farm'）のマスに植える。植えた後は「育った秒数」だけ持ち、1秒ごとに進める。
  *   近く（4マス以内）に水の入った水槽土台か水の流れがないと、育つ速さが半分。
+ * - 畑の1マス（2026-12-16）: 畑土台（2×2）から置いた4枚は plot（左下の角）を持ち、2×2 をまとめて植える・刈る・肥料をまく。
+ *   スプリンクラー（kind water_trough、def.sprinkler）は2×2で、自分を真ん中にした3×3の畑のうち Mk.1（cross）は上下左右の4マス、
+ *   Mk.2（ring）は周りの8マスに水をまく。ハーフ（1×1）の畑は古いセーブの物だけで、1マスずつ扱う。
  * - 落とし物の山: 1マス1種類、最大1スタック。10分で消える。上限 PC 2,000 マス / スマホ 500 マス（古い順に消す）。
  * - 水の流れ: 水パック入りの投入機に信号が入っている間、正面へ平らな土台の上をまっすぐ最大8マス。
  *   壁・柵・設備で止まる。流れの上の山は1秒に1マス流れ、育ちきった作物は刈られて山になる。
@@ -113,18 +116,42 @@ export class FarmWorld {
     return kind === 'collector' || kind === 'signal_wire' || kind === 'repeater';
   }
 
+  /** 畑の1マス（2×2）のセル。plot の無い古いハーフの畑はそのセルだけ */
+  plotCells(x, z) {
+    const plot = this.floorAt(x, z)?.building?.plot;
+    if (!plot) return [{ x, z }];
+    const cells = [];
+    for (let dx = 0; dx < 2; dx += 1) {
+      for (let dz = 0; dz < 2; dz += 1) {
+        const cx = plot.x + dx;
+        const cz = plot.z + dz;
+        const floor = this.floorAt(cx, cz);
+        if (floor?.surface === 'farm' && floor.building?.plot?.x === plot.x && floor.building?.plot?.z === plot.z) cells.push({ x: cx, z: cz });
+      }
+    }
+    return cells.length ? cells : [{ x, z }];
+  }
+
   /** 畑のマスに作物を植えられるか */
   canPlant(x, z) {
     const floor = this.floorAt(x, z);
     return Boolean(floor && floor.surface === 'farm' && !this.crops.has(cellKey(x, z)) && !this.objectAt(x, z, floor.y));
   }
 
-  plant(x, z, seedItem) {
+  /**
+   * 植える。畑の1マス（2×2）の空いたセルにまとめて植える（種は1セルに1つ、max 個まで）。植えた数を返す
+   */
+  plant(x, z, seedItem, max = Infinity) {
     const crop = PLANTABLE[seedItem];
-    if (!crop || !this.canPlant(x, z)) return false;
-    this.crops.set(cellKey(x, z), { crop, growth: 0 });
+    if (!crop || !this.canPlant(x, z)) return 0;
+    let planted = 0;
+    for (const cell of [{ x, z }, ...this.plotCells(x, z)]) {
+      if (planted >= max || !this.canPlant(cell.x, cell.z)) continue;
+      this.crops.set(cellKey(cell.x, cell.z), { crop, growth: 0 });
+      planted += 1;
+    }
     this.version += 1;
-    return true;
+    return planted;
   }
 
   /** 作物の段階 0〜3（3 = 育ちきった） */
@@ -136,12 +163,31 @@ export class FarmWorld {
     return entry.growth >= this.config.growSeconds;
   }
 
+  /** 肥料をまく（畑の1マス＝2×2 の育ち途中の作物すべてに、肥料1つで） */
   fertilize(x, z) {
     const entry = this.crops.get(cellKey(x, z));
     if (!entry || this.isMature(entry)) return false;
+    for (const cell of this.plotCells(x, z)) {
+      const other = this.crops.get(cellKey(cell.x, cell.z));
+      if (other && other !== entry && !this.isMature(other)) other.growth = Math.min(this.config.growSeconds, other.growth + this.config.growSeconds / 3);
+    }
     entry.growth = Math.min(this.config.growSeconds, entry.growth + this.config.growSeconds / 3);
     this.version += 1;
     return true;
+  }
+
+  /** 刈る（手で）: 育ちきっていれば、畑の1マス（2×2）の育ちきった作物をまとめて刈る。途中ならそのセルだけ抜いて植えた物1つ */
+  harvestPlot(x, z) {
+    const entry = this.crops.get(cellKey(x, z));
+    if (!entry) return null;
+    if (!this.isMature(entry)) return this.harvest(x, z);
+    const out = {};
+    for (const cell of [{ x, z }, ...this.plotCells(x, z)]) {
+      const other = this.crops.get(cellKey(cell.x, cell.z));
+      if (!other || !this.isMature(other)) continue;
+      for (const [item, count] of Object.entries(this.harvest(cell.x, cell.z) ?? {})) out[item] = (out[item] ?? 0) + count;
+    }
+    return out;
   }
 
   /** 刈る: 育ちきっていれば収穫物、途中なら植えた物1つ。{item: count} を返す */
@@ -167,6 +213,14 @@ export class FarmWorld {
     for (const building of this.troughs ?? []) {
       if (!(building.fluidStore?.amount > 0)) continue;
       const def = this.data.buildings.get(building.typeId);
+      if (def.sprinkler) {
+        // スプリンクラー: 自分（2×2）を真ん中にした3×3の畑のマス。Mk.1 は上下左右、Mk.2 は周り8つ
+        const bx = Math.floor((x - building.x) / 2);
+        const bz = Math.floor((z - building.z) / 2);
+        if (bx === 0 && bz === 0) continue;
+        if (def.sprinkler === 'ring' ? Math.max(Math.abs(bx), Math.abs(bz)) === 1 : Math.abs(bx) + Math.abs(bz) === 1) return true;
+        continue;
+      }
       const w = def.size.width;
       const dx = Math.max(building.x - x, 0, x - (building.x + w - 1));
       const dz = Math.max(building.z - z, 0, z - (building.z + w - 1));
@@ -469,7 +523,7 @@ export class FarmWorld {
       if (this.fertilize(front.x, front.z)) use();
       return;
     }
-    if (PLANTABLE[item] && this.plant(front.x, front.z, item)) {
+    if (PLANTABLE[item] && this.plant(front.x, front.z, item, 1)) {
       use();
       return;
     }
