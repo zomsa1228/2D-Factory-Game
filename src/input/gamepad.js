@@ -12,7 +12,8 @@
  *          右スティック押し込み ターゲット（調べる対象・↓）の切り替え
  *          （探索のボタンはオプション画面で変えられる。2026-12-03 ユーザー指示。gameSettings.js の PAD_ACTIONS）
  *   建築   画面中央の照準に置く。左スティック 視点移動 / 右スティック 回転 / A 設置（押したまま動かすとなぞって敷く）
- *          B 取消・終了 / X 回す / Y 撤去モード / LB・RB 分類 / 十字 ←→ 設備・↑↓ 高さ / LT・RT ズーム / 左押し込み 上下の方式
+ *          B 取消・終了 / X 回す / Y 撤去モード / LB・RB 設備（端で隣の分類へ）/ 十字 置く場所を1マスずつ動かす（ベルトの終点では青いマスへ伸ばす）
+ *          LT・RT 高さ / 右スティック ←→ 回す・↑↓ ズーム / 左押し込み 上下の方式（2026-12-11 ユーザー指定）
  *   運転   RT アクセル / LT ブレーキ（止まると後退）/ 左スティック ハンドル / A 強ブレーキ / X・B 降りる
  *   採掘   A・X・RT 叩く / B やめる
  *   作業台 X・RT 長押しで押している間だけ製作・短押しで連続製作の切り替え（A でも切り替え）
@@ -481,15 +482,17 @@ export class GamepadControls {
     input.padMove.x = left.x;
     input.padMove.y = -left.y;
     if (right.x) this.orbitCamera({ x: right.x, y: 0 }, deltaSeconds, false);
-    const zoom = s.buttons[PAD.LT] - s.buttons[PAD.RT];
-    if (Math.abs(zoom) > 0.05) game.cameraRig.zoomBy(zoom * 22 * deltaSeconds);
+    // ズームは右スティックの上下（トリガーは高さ。2026-12-11 ユーザー「トリガーで高さ変える」）
+    if (Math.abs(right.y) > 0.05) game.cameraRig.zoomBy(right.y * 22 * deltaSeconds);
+    // スティックを動かしたら、十字キーのマス単位のカーソルをやめて画面中央の照準に戻す
+    if (left.x || left.y || right.x) buildMode.padCell = null;
 
     const center = this.buildCenter();
     this.reticle.hidden = !this.usingPad;
     this.reticle.style.left = `${center.pageX}px`;
     this.reticle.style.top = `${center.pageY}px`;
     this.reticle.classList.toggle('is-remove', buildMode.removeMode);
-    const moved = left.x || left.y || right.x || Math.abs(zoom) > 0.05;
+    const moved = left.x || left.y || right.x || Math.abs(right.y) > 0.05;
     const centerChanged = !this.lastCenter || Math.abs(this.lastCenter.x - center.x) > 1 || Math.abs(this.lastCenter.y - center.y) > 1;
     if (this.usingPad && (moved || centerChanged || this.buildPress || buildMode.lastPointer?.x !== center.x || buildMode.lastPointer?.y !== center.y)) {
       buildMode.onPointerMove({ x: center.x, y: center.y });
@@ -502,7 +505,11 @@ export class GamepadControls {
       buildMode.onPointerDown({ x: center.x, y: center.y }, this.buildPress);
     }
     if (released(PAD.A)) this.finishBuildPress();
-    if (pressed(PAD.B)) input.pressTouchAction('cancel');
+    if (pressed(PAD.B)) {
+      // 青い候補マスが出ているときは、まず候補を消す
+      if (buildMode.activeTail) buildMode.clearTail();
+      else input.pressTouchAction('cancel');
+    }
     if (pressed(PAD.X)) input.pressTouchAction('rotate');
     if (pressed(PAD.Y)) input.pressTouchAction('remove');
     if (pressed(PAD.L3)) input.pressTouchAction('liftMode');
@@ -510,12 +517,47 @@ export class GamepadControls {
     if (pressed(PAD.R3) && buildMode.canCurve) buildMode.cycleCurveMode();
     if (pressed(PAD.VIEW)) buildMode.toggleSlice();
     if (pressed(PAD.MENU)) game.panels.open('options'); // ≡: オプション（建築の終了は B）
-    if (this.repeatPressed(PAD.UP)) input.pressTouchAction('levelUp');
-    if (this.repeatPressed(PAD.DOWN)) input.pressTouchAction('levelDown');
-    if (this.repeatPressed(PAD.LEFT)) this.cycleBuilding(-1);
-    if (this.repeatPressed(PAD.RIGHT)) this.cycleBuilding(1);
-    if (pressed(PAD.LB)) this.cycleCategory(-1);
-    if (pressed(PAD.RB)) this.cycleCategory(1);
+    if (this.repeatPressed(PAD.RT)) input.pressTouchAction('levelUp');
+    if (this.repeatPressed(PAD.LT)) input.pressTouchAction('levelDown');
+    // 十字キー: 置く場所を1マスずつ動かす（2026-12-11 ユーザー「グリッドを十字キー移動可能なカーソルに」）
+    for (const [button, screenDir] of [[PAD.UP, 'up'], [PAD.DOWN, 'down'], [PAD.LEFT, 'left'], [PAD.RIGHT, 'right']]) {
+      if (this.repeatPressed(button)) this.stepBuildCursor(screenDir);
+    }
+    if (this.repeatPressed(PAD.LB)) this.cycleBuilding(-1, true);
+    if (this.repeatPressed(PAD.RB)) this.cycleBuilding(1, true);
+  }
+
+  /**
+   * 十字キーで置く場所を1マス動かす。向きは画面の上下左右に近い方の軸。
+   * ベルトの終点にいるときに青い候補マスの方へ押すと、その方向へ1マス伸ばして、カーソルも新しい終点へ進む
+   */
+  stepBuildCursor(screenDir) {
+    const game = this.game;
+    const buildMode = game.buildMode;
+    const rig = game.cameraRig;
+    const forward = rig.groundForward();
+    const rightVec = rig.groundRight();
+    const v = { up: forward, down: forward.scale(-1), left: rightVec.scale(-1), right: rightVec }[screenDir];
+    const d = Math.abs(v.x) >= Math.abs(v.z) ? { x: Math.sign(v.x), z: 0 } : { x: 0, z: Math.sign(v.z) };
+    const from = buildMode.padCell ?? (buildMode.cursor ? { x: buildMode.cursor.x, z: buildMode.cursor.z } : { x: Math.floor(buildMode.focus.x), z: Math.floor(buildMode.focus.z) });
+    const target = { x: from.x + d.x, z: from.z + d.z };
+    let next = target;
+    if (!buildMode.trace && buildMode.tailTouchKind(from) === 'tail' && buildMode.tailTouchKind(target) === 'candidate') {
+      buildMode.extendFromTail(buildMode.cursorFromGround({ x: target.x + 0.5, y: 0, z: target.z + 0.5 }));
+      // 伸ばせなかったときは動かない
+      const tail = buildMode.lineTail;
+      if (!tail || tail.x !== target.x || tail.z !== target.z) next = from;
+    }
+    buildMode.padCell = { x: next.x, z: next.z };
+    // 照準（建築メニューに隠れていない所の中央）がそのマスに来るよう、カメラの見る点をずらす
+    const center = this.buildCenter();
+    const at = game.renderer.pickTerrainPoint(center.x, center.y, 0);
+    const look = rig.camera.target;
+    const offX = at ? look.x - at.x : 0;
+    const offZ = at ? look.z - at.z : 0;
+    buildMode.focus.x = next.x + 0.5 + offX;
+    buildMode.focus.z = next.z + 0.5 + offZ;
+    buildMode.onPointerMove({ x: center.x, y: center.y });
   }
 
   finishBuildPress() {
@@ -528,8 +570,19 @@ export class GamepadControls {
     buildMode.onPointerUp({ x: center.x, y: center.y }, event);
   }
 
-  cycleBuilding(step) {
+  /** 設備を順に選ぶ。across=true なら分類の端で隣の分類へ進む（建築メニューのタブ順） */
+  cycleBuilding(step, across = false) {
     const buildMode = this.game.buildMode;
+    if (across) {
+      const tabs = [...this.game.hud.buildPalette.querySelectorAll('.palette-tabs [role="tab"]')].map((tab) => tab.dataset.category).filter(Boolean);
+      const all = (tabs.length ? tabs : [buildMode.category]).flatMap((category) => buildMode.typesInCategory(category).filter((def) => this.game.factory.isUnlocked(def.id)));
+      if (all.length) {
+        const index = all.findIndex((def) => def.id === buildMode.selectedTypeId);
+        const next = all[((index < 0 ? (step > 0 ? -1 : 0) : index) + step + all.length) % all.length];
+        buildMode.select(next.id);
+        return;
+      }
+    }
     const types = buildMode.typesInCategory().filter((def) => this.game.factory.isUnlocked(def.id));
     if (!types.length) return;
     const index = types.findIndex((def) => def.id === buildMode.selectedTypeId);
