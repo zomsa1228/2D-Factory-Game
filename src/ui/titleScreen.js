@@ -18,7 +18,8 @@ import { padHint } from './padGlyphs.js';
 import { seedFromText } from '../systems/worldSession.js';
 import { showEndlessWorldDialog } from './endlessWorldDialog.js';
 import { Panels } from './panels.js';
-import { GameSettings } from '../systems/gameSettings.js';
+import { applyUiInsets, GameSettings } from '../systems/gameSettings.js';
+import { setViewScaleSetting } from './viewScale.js';
 import { AudioSystem } from '../core/audio.js';
 import { readPad, PAD } from '../input/gamepad.js';
 import { saveStore } from '../core/saveStore.js';
@@ -377,6 +378,11 @@ export class TitleScreen {
         cancelCapture() { title.pad.capture = null; },
       },
     };
+    // タイトルで変えた「UIの大きさ」「UIの全体範囲」もその場で効かせる（2026-12-16 ユーザー「タイトルよ問題になってるの?」）
+    this.host.settings.onChange((settings) => {
+      applyUiInsets(settings);
+      setViewScaleSetting(settings.get('uiScale'));
+    });
     return this.host;
   }
 

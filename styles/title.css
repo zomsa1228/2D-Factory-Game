@@ -559,3 +559,46 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   .title-screen, .title-screen.is-leaving, .title-screen__bg { animation: none; }
   .title-menu__item { transition: none; }
 }
+
+/* ---------- スマホ（縦も横も）: メニュー・ロード・ニューゲームを小さめに ----------
+ * 2026-12-16 ユーザー「タイトルのロードとかの選択肢、そもそもスマホだと設定されるサイズでかいから別途サイズ感を調整」 */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  .title-side { width: min(250px, 100%); gap: 6px; }
+  .title-menu { gap: 4px; }
+  .title-menu__item {
+    grid-template-columns: 22px 1fr auto;
+    gap: 6px;
+    min-height: 36px;
+    padding: 4px 10px 4px 9px;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  }
+  .title-menu__index { font-size: 10px; }
+  .title-menu__label { font-size: 14px; letter-spacing: 0.04em; }
+  .title-menu__sub { font-size: 9px; letter-spacing: 0.12em; }
+  .title-menu__item:not(:disabled):hover,
+  .title-menu__item:focus-visible,
+  .title-menu__item.pad-focus,
+  .title-screen.is-ready .title-menu__item:focus { transform: translateX(-4px); }
+  .title-menu__item:active:not(:disabled) { transform: translateX(-4px) translateY(1px); }
+
+  .title-newgame { gap: 6px; padding: 9px 10px; }
+  .title-newgame__title { font-size: 14px; }
+  .title-newgame__label, .title-newgame__note { font-size: 10px; }
+  .title-size { padding: 4px 2px; }
+  .title-size__name { font-size: 12px; }
+  .title-size__detail { font-size: 9px; }
+  .title-newgame__seed { padding: 4px 8px; }
+  .title-newgame__back, .title-newgame__start { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+  .title-load__item { padding: 5px 9px; }
+  .title-load__name { font-size: 12px; }
+  .title-load__detail { font-size: 9px; }
+  .title-load__paste { min-height: 32px; height: 32px; padding: 3px 6px; }
+  .title-load__paste-row .title-newgame__back { min-height: 32px; font-size: 11px; padding-block: 3px; }
+  .title-load__more summary { font-size: 10px; }
+  /* 入力欄の中の案内文字（2026-12-16 ユーザー「テキストを入力するところの中の文字がでかい」）。
+     打った文字は16pxのまま（16px未満だと iPhone が入力時に画面を拡大するため） */
+  .title-load__paste::placeholder, .title-newgame__seed::placeholder { font-size: 11px; }
+  .title-load__paste { line-height: 1.2; }
+  .title-load__paste-row .title-newgame__back { font-size: 10px; padding-inline: 8px; }
+  .title-newgame .ui-close-x { top: 8px; right: 8px; width: 26px; height: 26px; min-width: 0; min-height: 0; font-size: 13px; padding: 0; }
+}
