@@ -217,7 +217,6 @@
           "hint": "機関車を建ててから、後ろにコンテナ車を1両ずつ建ててつなぎます。",
           "unlocks": [
             "wide_rail",
-            "rail_signal",
             "freight_station",
             "loco_steam",
             "wagon_container"
@@ -516,11 +515,10 @@
           "id": "step_5_1",
           "stage": "5-1",
           "title": "クラウドへ送る",
-          "learn": "クラウド投入",
-          "description": "クラウド投入口でベルトの品物をクラウドへ送ろう。",
+          "learn": "クラウド搬入",
+          "description": "クラウド搬入機でベルトの品物をクラウドへ送ろう。",
           "hint": "グラフィックプロセッサが材料に要ります。",
           "unlocks": [
-            "cloud_inlet",
             "cloud_uploader",
             "belt_mk5",
             "conveyor_lift_mk5"
@@ -539,12 +537,11 @@
         {
           "id": "step_5_2",
           "stage": "5-2",
-          "title": "クラウドの品物で建てる",
-          "learn": "クラウド管理",
-          "description": "クラウドに送った品物は、持ち物で足りない分が建築の素材として自動で使われる。クラウド管理端末で中身を確かめよう。",
-          "hint": "クラウドから手で取り出すことはできません。",
+          "title": "クラウドから受け取る",
+          "learn": "クラウド搬出",
+          "description": "クラウド搬出機で、どこでもクラウドから品物を取り出せる。",
+          "hint": "",
           "unlocks": [
-            "cloud_terminal",
             "cloud_downloader"
           ],
           "requirements": [

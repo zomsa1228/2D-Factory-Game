@@ -1015,8 +1015,10 @@ export class Factory {
   /** 解放済みか（クリエイティブでは全設備） */
   isUnlocked(typeId) {
     // コンベアリフトは同じ段階のベルトと一緒に使えるようになる（古いセーブでも）
-    const beltId = this.data.buildings.get(typeId)?.beltId;
-    return this.creative || this.unlocked.has(typeId) || (Boolean(beltId) && this.unlocked.has(beltId));
+    const def = this.data.buildings.get(typeId);
+    const beltId = def?.beltId;
+    // unlockedWith: ほかの設備と一緒に使えるようになる（2026-12-16 の鉄道信号＝線路、クラウド投入口・管理端末＝クラウド搬入機・搬出機）
+    return this.creative || this.unlocked.has(typeId) || (Boolean(beltId) && this.unlocked.has(beltId)) || (Boolean(def?.unlockedWith) && this.unlocked.has(def.unlockedWith));
   }
 
   /** Hubなど撤去できない設備は false */
