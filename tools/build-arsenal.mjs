@@ -203,7 +203,7 @@ for (const id of Object.keys(out.guns)) {
 for (const kind of ['att', 'flash', 'ammo']) for (const f of fs.readdirSync(path.join(OUT, kind)).sort()) put('common.bin', `${kind}/${f}`, path.join(OUT, kind, f));
 for (const f of fs.readdirSync(SOUND_OUT).filter((n) => n.endsWith('.mp3')).sort()) put('common.bin', `sounds/${f}`, path.join(SOUND_OUT, f));
 out.files = {};
-for (const f of fs.readdirSync(OUT).filter((n) => n.endsWith('.bin'))) fs.rmSync(path.join(OUT, f));
+for (const f of fs.readdirSync(OUT).filter((n) => n.endsWith('.bin') || n.endsWith('.b64.txt'))) fs.rmSync(path.join(OUT, f));
 for (const [bin, list] of bins) {
   let offset = 0;
   for (const [rel, buf] of list) {
@@ -215,11 +215,13 @@ for (const [bin, list] of bins) {
 // common.bin の中の位置は「表の後ろ」から数える
 for (const [bin, list] of bins) {
   const body = Buffer.concat(list.map(([, buf]) => buf));
-  if (bin !== 'common.bin') { fs.writeFileSync(path.join(OUT, bin), body); continue; }
+  // 遊べる版はバイナリのファイルを置けないので base64 の文字で書く（x.bin → x.b64.txt）
+  const write = (buf) => fs.writeFileSync(path.join(OUT, bin.replace(/\.bin$/, '.b64.txt')), buf.toString('base64'));
+  if (bin !== 'common.bin') { write(body); continue; }
   const json = Buffer.from(JSON.stringify(out));
   const head = Buffer.alloc(4);
   head.writeUInt32LE(json.length, 0);
-  fs.writeFileSync(path.join(OUT, bin), Buffer.concat([head, json, body]));
+  write(Buffer.concat([head, json, body]));
 }
 for (const dir of ['guns', 'tex256', 'tex512', 'att', 'flash', 'ammo']) fs.rmSync(path.join(OUT, dir), { recursive: true, force: true });
 fs.rmSync(SOUND_OUT, { recursive: true, force: true });

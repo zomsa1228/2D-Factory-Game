@@ -56,19 +56,28 @@ const loadContainer = (url, scene) => (BABYLON.LoadAssetContainerAsync
   : BABYLON.SceneLoader.LoadAssetContainerAsync('', url, scene, null, '.glb'));
 
 /**
- * まとめたファイル（*.bin、tools/build-arsenal.mjs）から1つを取り出して blob: の URL にする。
+ * まとめたファイル（*.bin を base64 にした *.b64.txt、tools/build-arsenal.mjs）から1つを取り出して blob: の URL にする。
  * まとめは必要になったときに1回だけ読む（銃は種類ごとの4つ、512px テクスチャ、部品、音）。
  * @param {string} rel 元のパス（例 'guns/gun_rifle_ak47_akm.glb'、'sounds/foley_ak_dry_fire.mp3'）
  * @returns {Promise<string|null>}
  */
 const binPromises = new Map();
+function decodeBase64(text) {
+  if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(text);
+  const raw = atob(text);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
 const fileUrls = new Map();
 function readBin(bin) {
   if (!binPromises.has(bin)) {
-    binPromises.set(bin, fetch(`${ARSENAL_BASE}${bin}`).then((r) => {
-      if (!r.ok) throw new Error(`${bin} ${r.status}`);
-      return r.arrayBuffer();
-    }));
+    // 遊べる版はバイナリのファイルを置けないので、中身は base64 の文字（x.bin → x.b64.txt）
+    const file = bin.replace(/\.bin$/, '.b64.txt');
+    binPromises.set(bin, fetch(`${ARSENAL_BASE}${file}`).then((r) => {
+      if (!r.ok) throw new Error(`${file} ${r.status}`);
+      return r.text();
+    }).then((text) => decodeBase64(text.trim()).buffer));
   }
   return binPromises.get(bin);
 }
