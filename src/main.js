@@ -111,6 +111,10 @@ const TRANSFORMER_MODE_NAMES = { on: '常に出す', off: '止める', pulse: '�
 import { FarmRenderer } from './render/farmRenderer.js';
 import { migrateSaveVersion } from './systems/migrations07.js';
 import { DeathCrates } from './systems/deathCrate.js';
+import { initViewScale } from './ui/viewScale.js';
+
+// ページが外から拡大されて開かれたら、UIを元の大きさに縮め戻す（2026-12-16）。ほかの resize より先に当てる
+initViewScale();
 
 const PURITY_NAMES = { low: '低純度', normal: '通常純度', high: '高純度' };
 

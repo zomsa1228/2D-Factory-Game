@@ -48,8 +48,8 @@ body.is-touch .touch-controls .touch-actions {
   position: absolute;
   left: 0;
   bottom: 0;
-  width: 35vw;
-  height: 60vh;
+  width: calc(35 * var(--vw, 1vw));
+  height: calc(60 * var(--vh, 1vh));
   pointer-events: auto;
   touch-action: none;
 }
@@ -215,7 +215,7 @@ body.is-driving .touch-controls .fps-zone {
 
 /* ---------- スマホ横画面 ---------- */
 @media (orientation: landscape) and (max-height: 520px) {
-  .touch-controls .fps-zone { width: 34vw; height: 74vh; }
+  .touch-controls .fps-zone { width: calc(34 * var(--vw, 1vw)); height: calc(74 * var(--vh, 1vh)); }
   .touch-controls .fps-stick { --d: 112px; left: calc(46px + var(--safe-left)); bottom: calc(26px + var(--safe-bottom)); }
   .touch-controls .fps-btn--use { right: calc(26px + var(--safe-right)); bottom: calc(30px + var(--safe-bottom)); }
   .touch-controls .fps-btn--slide { right: calc(118px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); }
@@ -229,7 +229,7 @@ body.is-driving .touch-controls .fps-zone {
 
 /* ---------- スマホ縦画面（下端のホットバーの上にまとめる） ---------- */
 @media (orientation: portrait) and (max-width: 600px) {
-  .touch-controls .fps-zone { width: 55vw; height: 42vh; bottom: calc(86px + var(--safe-bottom)); }
+  .touch-controls .fps-zone { width: calc(55 * var(--vw, 1vw)); height: calc(42 * var(--vh, 1vh)); bottom: calc(86px + var(--safe-bottom)); }
   .touch-controls .fps-stick { --d: 116px; left: calc(26px + var(--safe-left)); bottom: calc(112px + var(--safe-bottom)); }
   .touch-controls .fps-btn--use { right: calc(20px + var(--safe-right)); bottom: calc(110px + var(--safe-bottom)); }
   .touch-controls .fps-btn--slide { right: calc(112px + var(--safe-right)); bottom: calc(96px + var(--safe-bottom)); }
@@ -244,13 +244,13 @@ body.is-driving .touch-controls .fps-zone {
   body:has(.build-palette:not([hidden])) .touch-controls .fps-stick {
     left: calc(20px + var(--safe-left)) !important;
     top: auto !important;
-    bottom: calc(46vh + 18px + var(--safe-bottom)) !important;
+    bottom: calc(calc(46 * var(--vh, 1vh)) + 18px + var(--safe-bottom)) !important;
     translate: var(--float-x, 0px) var(--float-y, 0px);
     --d: 100px;
   }
   body:has(.build-palette:not([hidden])) .touch-controls .fps-zone {
-    bottom: 46vh;
-    height: 24vh;
+    bottom: calc(46 * var(--vh, 1vh));
+    height: calc(24 * var(--vh, 1vh));
   }
 }
 
@@ -304,7 +304,7 @@ body.is-editing-hud .touch-controls .fps-ctl.is-selected {
   left: 50%;
   top: calc(8px + var(--safe-top));
   translate: -50% 0;
-  width: min(560px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+  width: min(560px, calc(calc(100 * var(--vw, 1vw)) - 24px - var(--safe-left) - var(--safe-right)));
   display: grid;
   gap: 6px;
   padding: 8px 12px 10px;
@@ -428,7 +428,7 @@ body.is-editing-hud .touch-controls .fps-ctl.is-selected {
   height: 30px;
 }
 .fps-editor__select {
-  max-width: 44vw;
+  max-width: calc(44 * var(--vw, 1vw));
   font-size: 12px;
   padding: 3px 6px;
   color: var(--amber);
@@ -733,7 +733,7 @@ body.is-touch .touch-controls .fps-btn--interact { --d: 58px; }
     grid-template-columns: minmax(0, 1fr);
   }
   .fps-editor__row--item .fps-editor__select {
-    max-width: 26vw;
+    max-width: calc(26 * var(--vw, 1vw));
   }
   /* 操作ボタンのグループ（透明度の段もある）はスライダーで1段使い、ボタンは次の段 */
   .fps-editor__sliders:not(:has(> .fps-editor__row[hidden])) {

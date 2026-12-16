@@ -1,3 +1,4 @@
+import { uiHeight, uiWidth } from './viewScale.js';
 /**
  * uiLayout.js
  * UI配置の調整（2026-12-10 ユーザー「今いじれていない全てのUIの位置を調整させたい、ダイアログレベルでも」）。
@@ -68,8 +69,8 @@ export function buildUiLayoutCss(place) {
     // 画面の大きさは vw/vh ではなく、調整画面がドラッグの計算に使う innerWidth/innerHeight の px で当てる（2026-12-10）。
     // iPhone の Safari などでは 100vh（ツールバーを畳んだときの高さ）が innerHeight より大きく、調整画面で置いた位置より下にずれていた。
     // 画面の大きさが変わったら touchControls が resize で当て直す
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const w = uiWidth();
+    const h = uiHeight();
     if (dx || dy) parts.push(`translate: ${(dx * w).toFixed(1)}px ${(dy * h).toFixed(1)}px !important;`);
     if (s !== 1) parts.push(`scale: ${s.toFixed(3)} !important;`);
     rules.push(`${target.selector} { ${parts.join(' ')} }`);

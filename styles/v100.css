@@ -217,7 +217,7 @@
 .build-camera .btn { width: 48px; height: 48px; padding: 0; justify-content: center; }
 body.is-touch .build-camera {
   right: calc(12px + var(--safe-right, 0px));
-  bottom: calc(46vh + 12px + var(--safe-bottom));
+  bottom: calc(calc(46 * var(--vh, 1vh)) + 12px + var(--safe-bottom));
 }
 @media (orientation: landscape) and (max-height: 520px) {
   /* 横画面は右に建築メニューがあるので、課題カードの下（左上）に置く */
@@ -268,7 +268,7 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
   top: calc(4px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
-  width: min(380px, 42vw);
+  width: min(380px, calc(42 * var(--vw, 1vw)));
   height: 38px;
   background: linear-gradient(90deg, transparent, rgba(12, 16, 20, 0.72) 18%, rgba(12, 16, 20, 0.72) 82%, transparent);
   border-top: 1px solid rgba(227, 230, 232, 0.25);
@@ -342,7 +342,7 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 }
 /* スマホ横: 上は課題カードとメニューで埋まるので、体力バーの上に置く */
 @media (orientation: landscape) and (max-height: 520px) {
-  .compass-bar { top: auto; bottom: calc(var(--safe-bottom) + 92px); width: min(300px, 40vw); }
+  .compass-bar { top: auto; bottom: calc(var(--safe-bottom) + 92px); width: min(300px, calc(40 * var(--vw, 1vw))); }
   /* 操作のヒント（「Hubを開く」など）はコンパスと時計の上に出す（2026-12-10: コンパスと重なっていた） */
   html .hud-prompt,
   html body.is-touch .hud-prompt,
@@ -353,7 +353,7 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 }
 /* スマホ縦: メニューと課題カードの下 */
 @media (orientation: portrait) and (max-width: 600px) {
-  .compass-bar { top: calc(var(--safe-top) + 124px); width: 72vw; }
+  .compass-bar { top: calc(var(--safe-top) + 124px); width: calc(72 * var(--vw, 1vw)); }
 }
 
 /* ---------- マップ（1.0.0） ---------- */
@@ -362,7 +362,7 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 .map-view { display: grid; gap: 8px; }
 .map-view__frame {
   position: relative;
-  width: min(100%, 62vh);
+  width: min(100%, calc(62 * var(--vh, 1vh)));
   aspect-ratio: 1;
   margin: 0 auto;
   border: 1px solid var(--plate-edge, #3a4048);
@@ -592,14 +592,14 @@ body.is-fps canvas { cursor: none; }
   .hud-clock--mobile {
     display: block; position: absolute; z-index: 3; pointer-events: none;
     bottom: calc(var(--safe-bottom) + 136px);
-    right: calc(50% - min(150px, 20vw));
+    right: calc(50% - min(150px, calc(20 * var(--vw, 1vw))));
     padding: 2px 6px; font-size: 12px;
   }
 }
 @media (orientation: portrait) and (max-width: 600px) {
   .hud-clock--mobile {
     display: block; position: absolute; z-index: 3; pointer-events: none;
-    top: calc(var(--safe-top) + 166px); left: calc(14vw);
+    top: calc(var(--safe-top) + 166px); left: calc(calc(14 * var(--vw, 1vw)));
     padding: 2px 6px; font-size: 12px;
   }
 }
@@ -923,10 +923,10 @@ body.is-touch .build-memo__btn { width: 18px; height: 18px; }
 body.is-touch .build-memo__btn .icon { width: 11px; height: 11px; }
 body.is-touch .build-memo__clear { display: none; }
 body.is-touch .build-memo:not(.is-folded) .build-memo__builds,
-body.is-touch .build-memo:not(.is-folded) .build-memo__mats { max-height: 15vh; overflow-y: auto; }
+body.is-touch .build-memo:not(.is-folded) .build-memo__mats { max-height: calc(15 * var(--vh, 1vh)); overflow-y: auto; }
 @media (orientation: landscape) and (max-height: 520px) {
   body.is-touch .build-memo:not(.is-folded) .build-memo__builds,
-  body.is-touch .build-memo:not(.is-folded) .build-memo__mats { max-height: 18vh; }
+  body.is-touch .build-memo:not(.is-folded) .build-memo__mats { max-height: calc(18 * var(--vh, 1vh)); }
 }
 body.is-touch .mining__hp { gap: 5px; margin: 0 0 2px; font-size: 10px; }
 body.is-touch .mining__hp-bar { min-width: 80px; height: 5px; }
@@ -944,8 +944,8 @@ body.is-touch .inventory-tools { margin-bottom: 4px; }
 }
 @media (orientation: landscape) {
   html body.is-touch:has(.build-palette:not([hidden])) .logi-comms:not(.is-dialog) {
-    left: calc(var(--build-palette-left, 100vw) / 2);
-    width: min(360px, calc(var(--build-palette-left, 100vw) - 16px - var(--safe-left)));
+    left: calc(var(--build-palette-left, calc(100 * var(--vw, 1vw))) / 2);
+    width: min(360px, calc(var(--build-palette-left, calc(100 * var(--vw, 1vw))) - 16px - var(--safe-left)));
   }
 }
 /* 三次元チャレンジ端末（2.8.0） */

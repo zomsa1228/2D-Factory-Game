@@ -10,6 +10,7 @@
  */
 import { el, itemIcon } from './dom.js';
 import { icon } from './icons.js';
+import { toUi } from './viewScale.js';
 
 // 画面端からの余白（上は課題カード・メニュー、下はホットバーを避ける）
 const INSET = { side: 46, top: 150, bottom: 170 };
@@ -143,7 +144,7 @@ export class WorldOverlay {
         top = Math.max(top, rect.bottom + 6);
       }
     }
-    this.status.style.top = `${top}px`;
+    this.status.style.top = `${toUi(top)}px`;
     this.status.style.bottom = 'auto';
     this.statusPlaced = true;
   }
@@ -241,7 +242,7 @@ export class WorldOverlay {
       const { result } = pin;
       marker.node.hidden = false;
       marker.node.classList.toggle('is-onscreen', pin.onScreen);
-      marker.node.style.transform = `translate(${pin.x}px, ${pin.y}px) translate(-50%, ${pin.onScreen ? '-100%' : '-50%'})`;
+      marker.node.style.transform = `translate(${toUi(pin.x)}px, ${toUi(pin.y)}px) translate(-50%, ${pin.onScreen ? '-100%' : '-50%'})`;
       marker.arrow.style.transform = pin.onScreen ? '' : `rotate(${pin.angle}rad) translateY(${touch ? -23 : -26}px)`;
       if (marker.resource !== result.resource) {
         marker.resource = result.resource;
@@ -295,7 +296,7 @@ export class WorldOverlay {
         continue;
       }
       const screen = effects.project({ x: item.position.x, y: item.position.y + 0.6 + item.age * 0.8, z: item.position.z });
-      item.node.style.transform = `translate(${screen.x}px, ${screen.y}px) translate(-50%, -50%)`;
+      item.node.style.transform = `translate(${toUi(screen.x)}px, ${toUi(screen.y)}px) translate(-50%, -50%)`;
       item.node.style.opacity = String(1 - Math.max(0, item.age - 0.5) / 0.4);
     }
   }
@@ -317,7 +318,7 @@ export class WorldOverlay {
     if (this.wireLabel.textContent !== text) this.wireLabel.textContent = text;
     this.wireLabel.classList.toggle('is-over', over);
     this.wireLabel.hidden = false;
-    this.wireLabel.style.transform = `translate(${screen.x + 14}px, ${screen.y}px) translate(0, -100%)`;
+    this.wireLabel.style.transform = `translate(${toUi(screen.x) + 14}px, ${toUi(screen.y)}px) translate(0, -100%)`;
   }
 
   /** 落とし物ボックスの目印（あるときだけ。近くまで来たら消す） */
@@ -358,7 +359,7 @@ export class WorldOverlay {
     }
     marker.hidden = false;
     marker.classList.toggle('is-offscreen', !inView);
-    marker.style.transform = `translate(${x}px, ${y}px) translate(-50%, ${inView ? '-100%' : '-50%'})`;
+    marker.style.transform = `translate(${toUi(x)}px, ${toUi(y)}px) translate(-50%, ${inView ? '-100%' : '-50%'})`;
     arrow.style.transform = `rotate(${angle}rad)`;
     const label = `${Math.round(target.distance)}m`;
     if (labelNode.textContent !== label) labelNode.textContent = label;
@@ -401,7 +402,7 @@ export class WorldOverlay {
     }
     this.scanMarker.hidden = false;
     this.scanMarker.classList.toggle('is-offscreen', !inView);
-    this.scanMarker.style.transform = `translate(${x}px, ${y}px) translate(-50%, ${inView ? '-100%' : '-50%'})`;
+    this.scanMarker.style.transform = `translate(${toUi(x)}px, ${toUi(y)}px) translate(-50%, ${inView ? '-100%' : '-50%'})`;
     this.scanArrow.style.transform = `rotate(${angle}rad)`;
     const label = `${Math.round(result.distance)}m`;
     if (this.scanLabel.textContent !== label) this.scanLabel.textContent = label;

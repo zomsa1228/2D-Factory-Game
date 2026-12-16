@@ -31,6 +31,7 @@ import { BUILD_CATEGORIES, buildGroupOf } from '../systems/buildMode.js';
 
 import { HOTBAR_SIZE, TOOLS } from '../systems/hotbar.js';
 import { itemIconUrl } from './itemIcons.js';
+import { uiWidth } from './viewScale.js';
 
 export class Hud {
   constructor(game, root) {
@@ -307,7 +308,7 @@ export class Hud {
       const gap = this.buildPalette.hidden ? 0 : Math.ceil(this.buildPalette.offsetHeight + bottom);
       document.body.style.setProperty('--build-palette-gap', `${gap}px`);
       // 横画面では建築メニューが右側に出るので、セリフはメニューの左に収める
-      const left = this.buildPalette.hidden ? window.innerWidth : Math.floor(this.buildPalette.offsetLeft);
+      const left = this.buildPalette.hidden ? uiWidth() : Math.floor(this.buildPalette.offsetLeft);
       document.body.style.setProperty('--build-palette-left', `${left}px`);
     });
   }

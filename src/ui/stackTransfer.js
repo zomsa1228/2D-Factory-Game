@@ -11,6 +11,7 @@
  *   同じ group（例: 持ち物どうし）は並べ替え・分割、違う group は入るだけ移す。
  */
 import { el, itemIcon } from './dom.js';
+import { toUi } from './viewScale.js';
 
 const DRAG_START_PX = 6;
 const TOUCH_HOLD_MS = 220;
@@ -232,7 +233,7 @@ export class StackTransfer {
 
   moveGhost(x, y) {
     if (!this.drag) return;
-    this.drag.ghost.style.transform = `translate(${x}px, ${y}px)`;
+    this.drag.ghost.style.transform = `translate(${toUi(x)}px, ${toUi(y)}px)`;
   }
 
   targetAt(x, y) {

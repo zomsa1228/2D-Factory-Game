@@ -177,7 +177,7 @@ body {
   position: absolute;
   top: calc(10px + var(--safe-top));
   left: calc(10px + var(--safe-left));
-  width: min(260px, calc(100vw - 24px));
+  width: min(260px, calc(calc(100 * var(--vw, 1vw)) - 24px));
   background: var(--plate);
   border: 1px solid var(--plate-edge);
   border-left: 4px solid var(--amber);
@@ -239,7 +239,7 @@ body {
   display: grid;
   gap: 6px;
   justify-items: end;
-  max-width: calc(100vw - 290px);
+  max-width: calc(calc(100 * var(--vw, 1vw)) - 290px);
 }
 
 .hud-topright__row {
@@ -384,7 +384,7 @@ body {
   gap: 4px;
   justify-items: center;
   pointer-events: none !important;
-  width: min(420px, calc(100vw - 32px));
+  width: min(420px, calc(calc(100 * var(--vw, 1vw)) - 32px));
   z-index: 40; /* 2026-12-16: セーブ画面などのパネルを開いていても通知が見えるように（パネルの下に隠れていた） */
 }
 
@@ -418,7 +418,7 @@ body {
   left: 50%;
   bottom: calc(10px + var(--safe-bottom));
   transform: translateX(-50%);
-  width: min(640px, calc(100vw - 24px));
+  width: min(640px, calc(calc(100 * var(--vw, 1vw)) - 24px));
   background: var(--plate);
   border: 1px solid var(--plate-edge);
   border-top: 3px solid var(--amber);
@@ -873,7 +873,7 @@ body {
 }
 
 .mining {
-  width: min(300px, calc(100vw - 32px));
+  width: min(300px, calc(calc(100 * var(--vw, 1vw)) - 32px));
   background: var(--plate-solid);
   border: 1px solid var(--plate-edge);
   border-top: 4px solid var(--amber);
@@ -1132,7 +1132,7 @@ body:has(.build-palette:not([hidden])) .joystick {
 /* ---------- 狭い画面 ---------- */
 @media (max-width: 640px) {
   .hud-task {
-    width: min(210px, 52vw);
+    width: min(210px, calc(52 * var(--vw, 1vw)));
     font-size: 12px;
     padding: 6px 8px;
   }
@@ -1142,7 +1142,7 @@ body:has(.build-palette:not([hidden])) .joystick {
   }
 
   .hud-topright {
-    max-width: 46vw;
+    max-width: calc(46 * var(--vw, 1vw));
   }
 
   .hud-menu .btn {
@@ -1627,14 +1627,14 @@ body.is-orbiting #game-canvas { cursor: grabbing; }
 .creative-item:hover { border-color: var(--line); background: rgba(127, 214, 255, 0.1); }
 .creative-item__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .creative-item__count { font-family: var(--font-mono); color: var(--line); font-size: 12px; }
-.panel[data-kind="creative"] { width: min(640px, calc(100vw - 32px)); }
+.panel[data-kind="creative"] { width: min(640px, calc(calc(100 * var(--vw, 1vw)) - 32px)); }
 
 /* 建築メニュー: 分類タブと高さ */
 .palette-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
 .palette-tabs .tab { min-height: 32px; }
 .palette-level { display: inline-flex; align-items: center; gap: 4px; }
 .palette-level__value { font-family: var(--font-mono); color: var(--line); min-width: 4.2em; text-align: center; }
-.palette-items { max-height: 30vh; overflow-y: auto; }
+.palette-items { max-height: calc(30 * var(--vh, 1vh)); overflow-y: auto; }
 
 /* ---------------- 倉庫パネル ---------------- */
 .slot-grid--storage {
@@ -1714,7 +1714,7 @@ body.is-orbiting #game-canvas { cursor: grabbing; }
   border: 1px solid var(--plate-edge);
   border-top: 2px solid var(--line);
   clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
-  max-width: calc(100vw - 32px);
+  max-width: calc(calc(100 * var(--vw, 1vw)) - 32px);
 }
 
 .drive-bar[hidden] {
@@ -1880,7 +1880,7 @@ body.is-driving .drive-pad {
     right: 8px;
     transform: none;
     bottom: calc(96px + var(--safe-bottom));
-    width: min(210px, calc(100vw - 180px));
+    width: min(210px, calc(calc(100 * var(--vw, 1vw)) - 180px));
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
@@ -2283,7 +2283,7 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
    ================================================================ */
 @media (orientation: landscape) and (max-height: 520px) {
   .hud-task {
-    width: min(200px, 26vw);
+    width: min(200px, calc(26 * var(--vw, 1vw)));
     padding: 4px 8px;
     gap: 2px;
     font-size: 11px;
@@ -2311,7 +2311,7 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
   .hud-topright {
     top: calc(6px + var(--safe-top));
     right: calc(8px + var(--safe-right));
-    max-width: calc(100vw - 230px);
+    max-width: calc(calc(100 * var(--vw, 1vw)) - 230px);
     gap: 4px;
   }
 
@@ -2353,7 +2353,7 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
   .hud-hotbar-label {
     font-size: 10px;
     padding: 1px 8px;
-    max-width: 46vw;
+    max-width: calc(46 * var(--vw, 1vw));
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -2450,7 +2450,7 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
     top: calc(36px + var(--safe-top));
     bottom: calc(6px + var(--safe-bottom));
     transform: none;
-    width: min(360px, 46vw);
+    width: min(360px, calc(46 * var(--vw, 1vw)));
     overflow-y: auto;
     align-content: start;
     padding: 6px;
@@ -2482,13 +2482,13 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
   }
 
   .mining {
-    max-height: calc(100vh - 16px);
+    max-height: calc(calc(100 * var(--vh, 1vh)) - 16px);
     overflow-y: auto;
   }
 
   .guard-dialog {
     width: min(640px, 100%);
-    max-height: calc(100vh - 16px);
+    max-height: calc(calc(100 * var(--vh, 1vh)) - 16px);
     padding: 10px 14px;
   }
 
@@ -2568,7 +2568,7 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
   }
 }
 @media (orientation: portrait) {
-  .mining { width: min(360px, calc(100vw - 24px)); }
+  .mining { width: min(360px, calc(calc(100 * var(--vw, 1vw)) - 24px)); }
   .mining__stats dd { font-size: 13px; }
 }
 
@@ -2952,7 +2952,7 @@ body.is-touch .craft-bench__key { display: none; }
   }
   body.is-touch.is-driving .drive-bar {
     /* 左右の運転ボタン（左 約150px・右 約200px）に重ならない幅 */
-    max-width: calc(100vw - 2 * 212px - var(--safe-left) - var(--safe-right));
+    max-width: calc(calc(100 * var(--vw, 1vw)) - 2 * 212px - var(--safe-left) - var(--safe-right));
     padding: 6px 10px;
     gap: 10px;
   }
@@ -3007,7 +3007,7 @@ body.is-touch.is-driving .hud-bottom {
   .hud-task {
     top: calc(52px + var(--safe-top));
     left: calc(8px + var(--safe-left));
-    width: min(240px, 62vw);
+    width: min(240px, calc(62 * var(--vw, 1vw)));
     padding: 5px 8px;
     gap: 2px;
     font-size: 12px;
@@ -3023,7 +3023,7 @@ body.is-touch.is-driving .hud-bottom {
   /* 通知は課題の下、中央寄せ */
   .hud-toasts {
     top: calc(136px + var(--safe-top));
-    width: calc(100vw - 16px);
+    width: calc(calc(100 * var(--vw, 1vw)) - 16px);
     font-size: 12px;
   }
 
@@ -3102,9 +3102,9 @@ body.is-touch.is-driving .hud-bottom {
 
   /* 建築: 下半分のシート。項目はスクロールし、操作の列は常に下端に見せる */
   .build-palette {
-    width: calc(100vw - 16px);
+    width: calc(calc(100 * var(--vw, 1vw)) - 16px);
     bottom: calc(6px + var(--safe-bottom));
-    max-height: 46vh;
+    max-height: calc(46 * var(--vh, 1vh));
     overflow-y: auto;
     padding: 6px;
   }
@@ -3118,7 +3118,7 @@ body.is-touch.is-driving .hud-bottom {
     z-index: 2;
   }
   body:has(.build-palette:not([hidden])) .joystick {
-    bottom: calc(46vh + 16px + var(--safe-bottom));
+    bottom: calc(calc(46 * var(--vh, 1vh)) + 16px + var(--safe-bottom));
     width: 96px;
     height: 96px;
   }
@@ -3146,7 +3146,7 @@ body.is-touch.is-driving .hud-bottom {
 
 /* ---------- 読み込みバー（2026-11-30）: 線と目盛りの無骨なバー ---------- */
 .loading__box {
-  width: min(440px, calc(100vw - 48px));
+  width: min(440px, calc(calc(100 * var(--vw, 1vw)) - 48px));
   justify-items: stretch;
   gap: 12px;
 }
@@ -3620,7 +3620,7 @@ body:has(.hud-hotbar-label:not([hidden])) .hud-prompt {
   border-radius: 0;
   clip-path: none;
   text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.8);
-  max-width: min(80vw, 520px);
+  max-width: min(calc(80 * var(--vw, 1vw)), 520px);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -3671,8 +3671,8 @@ body:has(.hud-hotbar-label:not([hidden])) .hud-prompt {
 .qr-body, .qr-pane { display: grid; gap: 6px; }
 .qr-body[hidden], .qr-pane[hidden] { display: none; }
 .qr-box, .qr-cam { display: flex; justify-content: center; }
-.qr-canvas { width: min(78vw, 360px); height: auto; aspect-ratio: 1; background: #fff; border: 1px solid var(--plate-edge-strong); }
-.qr-video { width: min(78vw, 360px); max-height: 280px; background: #000; object-fit: cover; border: 1px solid var(--plate-edge-strong); }
+.qr-canvas { width: min(calc(78 * var(--vw, 1vw)), 360px); height: auto; aspect-ratio: 1; background: #fff; border: 1px solid var(--plate-edge-strong); }
+.qr-video { width: min(calc(78 * var(--vw, 1vw)), 360px); max-height: 280px; background: #000; object-fit: cover; border: 1px solid var(--plate-edge-strong); }
 .qr-stat { margin: 0; text-align: center; font-size: 12px; color: var(--ink-dim); }
 .qr-ctl, .qr-load { justify-content: center; }
 .qr-opt { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--ink-dim); }
@@ -3826,4 +3826,23 @@ body.is-touch .xfer-help--mouse { display: none; }
   .gear-slot--body, .gear-slot--hand { top: 25%; }
   .gear-slot--back, .gear-slot--parachute { top: 49%; }
   .gear-slot--pickaxe, .gear-slot--foot { top: 73%; }
+}
+
+/* ページの拡大を打ち消す（2026-12-16、src/ui/viewScale.js）: 外から拡大されて開かれたら body ごと縮め、3D画面だけ元に戻す */
+html.is-view-scaled body {
+  box-sizing: border-box;
+  margin: 0;
+  width: calc(var(--view-w) / var(--view-f));
+  height: calc(var(--view-h) / var(--view-f));
+  transform: scale(var(--view-f));
+  transform-origin: 0 0;
+}
+html.is-view-scaled #game-canvas {
+  inset: auto;
+  left: 0;
+  top: 0;
+  width: var(--view-w);
+  height: var(--view-h);
+  transform: scale(calc(1 / var(--view-f)));
+  transform-origin: 0 0;
 }
