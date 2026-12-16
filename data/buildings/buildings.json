@@ -3250,7 +3250,7 @@
           "amount": 4
         }
       ],
-      "description": "上が土の土台（2×2）。種・人参・ジャガイモを植えられる。置くと畑土台（ハーフ）4枚になる。"
+      "description": "上が土の土台（2×2）。この2×2が畑の1マスで、種・人参・ジャガイモを植えると1マスまとめて植わる（種は1マスに4つ）。3×3に並べて真ん中にスプリンクラーを置くと、周りの畑に水が届く。"
     },
     {
       "id": "farmland",
@@ -3272,7 +3272,8 @@
           "amount": 1
         }
       ],
-      "description": "上が土の土台（1×1）。種・人参・ジャガイモを植えられる。調べる（F）で植える・刈る。"
+      "description": "1×1の畑土台（2026-12-16 から建築メニューには出ない。畑土台（2×2）を置くとこれが4枚になる）。",
+      "legacy": true
     },
     {
       "id": "water_trough",
@@ -3305,6 +3306,76 @@
       "description": "パイプで水を入れると水を張る（2×2）。周り4マス以内の畑の作物が普通の速さで育つ（水が無いと2倍かかる）。水は減らない。"
     },
     {
+      "id": "sprinkler_mk1",
+      "name": "スプリンクラー Mk.1",
+      "kind": "water_trough",
+      "category": "farm",
+      "model": "sprinkler",
+      "sprinkler": "cross",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.6
+      },
+      "placement": "ground",
+      "fluidCapacity": 100,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 0,
+          "z": 1,
+          "side": "back"
+        }
+      ],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 10
+        },
+        {
+          "item": "iron_rod",
+          "amount": 6
+        }
+      ],
+      "description": "畑と同じ2×2。パイプで水を入れると、上下左右に隣り合う畑4マス（2×2の畑土台4つ）に水をまく。3×3に並べた畑の真ん中に置く。水は減らない。"
+    },
+    {
+      "id": "sprinkler_mk2",
+      "name": "スプリンクラー Mk.2",
+      "kind": "water_trough",
+      "category": "farm",
+      "model": "sprinkler",
+      "sprinkler": "ring",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.6
+      },
+      "placement": "ground",
+      "fluidCapacity": 100,
+      "ports": [
+        {
+          "kind": "fluid",
+          "io": "in",
+          "x": 0,
+          "z": 1,
+          "side": "back"
+        }
+      ],
+      "cost": [
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 6
+        },
+        {
+          "item": "rotor",
+          "amount": 2
+        }
+      ],
+      "description": "畑と同じ2×2。パイプで水を入れると、周りの畑8マス（斜めも含む2×2の畑土台8つ）全部に水をまく。3×3に並べた畑の真ん中に置く。水は減らない。"
+    },
+    {
       "id": "water_trough_half",
       "name": "水槽土台（ハーフ）",
       "kind": "water_trough",
@@ -3332,7 +3403,8 @@
           "amount": 2
         }
       ],
-      "description": "1×1の水槽土台。パイプで水を入れると、周り4マス以内の畑が普通の速さで育つ。"
+      "description": "1×1の水槽土台。パイプで水を入れると、周り4マス以内の畑が普通の速さで育つ。",
+      "legacy": true
     },
     {
       "id": "wall",

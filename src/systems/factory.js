@@ -621,7 +621,7 @@ export class Factory {
     if (!this.creative) for (const entry of def.cost ?? []) this.inventory.remove(entry.item, entry.amount);
     let last = null;
     for (const cell of this.groupCells(def, x, z)) {
-      const result = this.place(def.groupOf, cell.x, cell.z, rotation, null, { ...options, free: true, unlockedBy: def.id });
+      const result = this.place(def.groupOf, cell.x, cell.z, rotation, null, { ...options, free: true, unlockedBy: def.id, plot: def.surface === 'farm' ? { x, z } : undefined });
       if (result.ok) last = result.building;
     }
     return last ? { ok: true, building: last } : { ok: false, reason: '置けませんでした' };
@@ -862,6 +862,8 @@ export class Factory {
       building.paint = restore?.paint ?? null;
       // 置いたときの大きさ（2026-12-02 に土台を2×2→1×1にした。古いセーブの見分けに使う）
       building.tile = def.tile ?? 1;
+      // 畑（2026-12-16）: 畑土台（2×2）から置いた4枚は、左下の角を plot に持つ（2×2 を畑の1マスとして扱う）
+      if (def.surface === 'farm') building.plot = restore?.plot ?? options.plot ?? null;
     }
     if (def.kind === 'cloud_io') building.cloudItem = restore?.cloudItem ?? null;
     if (def.kind === 'station') {
@@ -1650,6 +1652,7 @@ export class Factory {
         passThrough: building.passThrough,
         paint: building.paint,
         tile: building.tile,
+        plot: building.plot ?? undefined,
         stationName: building.stationName,
         cloudItem: building.cloudItem,
         open: building.open,

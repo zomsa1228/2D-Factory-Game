@@ -1225,14 +1225,16 @@ class Game {
       this.audio?.play?.('toggle');
       this.hud.toast(`中継器の遅れ: ${target.building.delay}（0.1秒単位）`);
     } else if (target.action === 'harvest') {
-      const out = farm.harvest(target.x, target.z) ?? {};
+      const out = farm.harvestPlot(target.x, target.z) ?? {};
       for (const [item, count] of Object.entries(out)) {
         const added = this.inventory.add(item, count);
         if (added < count) farm.dropItem(target.x, target.z, item, count - added);
       }
       this.events.emit('farm:harvest', { x: target.x, z: target.z });
     } else if (target.action === 'plant') {
-      if (farm.plant(target.x, target.z, target.item) && !this.creative) this.inventory.remove(target.item, 1);
+      // 畑の1マス（2×2）にまとめて植える。種は植えた数だけ使う（2026-12-16）
+      const planted = farm.plant(target.x, target.z, target.item, this.creative ? Infinity : this.inventory.count(target.item));
+      if (planted && !this.creative) this.inventory.remove(target.item, planted);
     } else if (target.action === 'fertilize') {
       if (farm.fertilize(target.x, target.z)) this.inventory.remove('fertilizer', 1);
     } else if (target.action === 'feed') {
