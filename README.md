@@ -518,6 +518,24 @@ CC-BY 3.0（https://creativecommons.org/licenses/by/3.0/ ）のモデルの表�
 
 - サイトを覗いたときの絵（`sights/`）はこのゲームの作者が用意したオリジナルです
 
+### 3Dモデル（自然物・道具・食べ物・乗り物）
+
+木・岩・草・花、剣などの道具、食べ物、トラック、落とし物ボックスのモデルは Free Game 3D Assets（https://3d.freegameui.net/ ）で公開されているものを使っています。すべて CC0 1.0（パブリックドメイン）です。`tools/site-models/` の変換スクリプトで、テクスチャの色を頂点色に焼き込み（葉・草の切り抜きだけ小さな画像に残す）、面を減らし、大きさ・向きをゲームに合わせて `assets/site/*.js` に同梱しています。
+
+| ゲーム内 | 素材（キットの中の使った部品） |
+|---|---|
+| 木（針葉樹2種・広葉樹2種） | [nature-tree-conifer-kit](https://3d.freegameui.net/models/nature-tree-conifer-kit)（CSP・CFI）、[nature-tree-broadleaf-kit](https://3d.freegameui.net/models/nature-tree-broadleaf-kit)（TBI・TBE） |
+| 岩（3種） | [nature-giant-boulder-kit](https://3d.freegameui.net/models/nature-giant-boulder-kit)（Erratic・Split・TorRidge） |
+| 草（2種） | [nature-terrain-grass-detail-kit](https://3d.freegameui.net/models/nature-terrain-grass-detail-kit)（Weed・SeedGrass） |
+| 花（3種） | [nature-flower-kit](https://3d.freegameui.net/models/nature-flower-kit)（Daisy・Tulip・Coneflower） |
+| 剣・短剣・斧・槍 | [fantasy-sword-one-handed-kit](https://3d.freegameui.net/models/fantasy-sword-one-handed-kit)、[fantasy-dagger-kit](https://3d.freegameui.net/models/fantasy-dagger-kit)、[fantasy-axe-kit](https://3d.freegameui.net/models/fantasy-axe-kit)、[fantasy-spear-polearm-kit](https://3d.freegameui.net/models/fantasy-spear-polearm-kit) |
+| 弓・矢 | [fantasy-bow-kit](https://3d.freegameui.net/models/fantasy-bow-kit)、[fantasy-arrow-quiver-kit](https://3d.freegameui.net/models/fantasy-arrow-quiver-kit) |
+| パン・生肉・焼いた肉・魚・人参 | [food-bread-kit](https://3d.freegameui.net/models/food-bread-kit)、[food-meat-kit](https://3d.freegameui.net/models/food-meat-kit)、[food-fish-kit](https://3d.freegameui.net/models/food-fish-kit)、[food-vegetable-kit](https://3d.freegameui.net/models/food-vegetable-kit) |
+| バッグ | [accessory-body-bag-kit](https://3d.freegameui.net/models/accessory-body-bag-kit) |
+| オブジェクトスキャナー | [sf-handheld-gadget-kit](https://3d.freegameui.net/models/sf-handheld-gadget-kit) |
+| トラック・コンテナトラック | [town-flatbed-truck-kit](https://3d.freegameui.net/models/town-flatbed-truck-kit) |
+| 落とし物ボックス | [sf-cargo-container-kit](https://3d.freegameui.net/models/sf-cargo-container-kit) |
+
 ### 制作に使ったツール
 
 成果物に権利表記の義務はありませんが、記録として載せます。
@@ -805,6 +823,15 @@ CC-BY 3.0（https://creativecommons.org/licenses/by/3.0/ ）のモデルの表�
 - 液体輸送トラックと液体トラックターミナルを足した。タンクには1種類だけ積め、路線を組むと自動で積み下ろしして回る
 - 液体輸送トラックに体力を付けた。速くぶつかると傷み、0で大破する。積荷が気体なら大爆発し、近くにいると倒れる。燃える液体は小さな爆発、水などはこぼれるだけ
 - 動作テスト用セーブ「2.12.0 気体フェーズと液体輸送トラック」を足した
+
+## 2.13.0 で変わったもの
+
+- 木（針葉樹2種・広葉樹2種）・岩（3種）・草・花を、素材サイト Free Game 3D Assets（CC0）のモデルに置き換え。葉や草は切り抜きの画像で形を出し、遠くの木・岩のインポスターも切り抜きに対応
+- 剣・短剣・斧・槍・弓・矢・パン・生肉・焼いた肉・魚・人参・バッグ・オブジェクトスキャナーのモデルとアイコンを同じ素材サイトのものに置き換え
+- トラック・コンテナトラックの車体と車輪、落とし物ボックスを同じ素材サイトのものに置き換え
+- 箱のままだった液体（燃料・ターボ燃料・ロケット燃料・アルミナ溶液・間欠泉）のモデルとアイコンを追加
+- 変換の道具 `tools/site-models/`（GLB → 頂点色＋切り抜き画像の軽いデータ）
+- 動作テスト用セーブ「2.13.0 素材サイトのモデル」を追加
 
 ## 今後の予定
 

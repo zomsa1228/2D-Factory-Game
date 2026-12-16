@@ -4,13 +4,16 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '6612f6239d9c';
+const VERSION = '880eee33059f';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
   "./",
   "assets/animals/animalGlbData.js",
   "assets/heroGlbData.js",
+  "assets/site/itemModelData.js",
+  "assets/site/natureModelData.js",
+  "assets/site/vehicleModelData.js",
   "data/buildings/buildings.json",
   "data/hub/deliveries.json",
   "data/hub/shop.json",
@@ -30,6 +33,7 @@ const PRECACHE = [
   "data/test-saves/phase-unlock-test.json",
   "data/test-saves/portrait-compact-test.json",
   "data/test-saves/save-button-test.json",
+  "data/test-saves/site-models-test.json",
   "data/test-saves/tutorial-cooking-test.json",
   "data/test-saves/ui-layout-land-test.json",
   "data/test-saves/ui-layout-test.json",
@@ -246,6 +250,7 @@ const PRECACHE = [
   "src/render/primitives.js",
   "src/render/productionModels.js",
   "src/render/railModels.js",
+  "src/render/siteModels.js",
   "src/render/statusLamps.js",
   "src/render/storageModels.js",
   "src/render/structureModels.js",
