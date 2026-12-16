@@ -441,7 +441,7 @@ export class Panels {
       el('h3', { class: 'save-section__title', text: '武器・道具（ホットバーに登録）' }),
       rows.length
         ? el('ul', { class: 'craft-list' }, rows)
-        : el('p', { class: 'panel__empty', text: '武器と道具は装備作業場、銃のアタッチメントは銃作業台で作れます。食べ物（目玉焼き・焼き魚など）は調理機で作れます（手に入れると空きスロットへ自動で入ります）。ピッケルと斧はホットバーではなく、上の装備枠に入れておくと、何を持っていても鉱石・木の近くで採取できます。ソナーは V キー（スマホはソナーボタン）でいつでも使えます。' }),
+        : el('p', { class: 'panel__empty', text: '武器と道具は装備製作台、銃のアタッチメントはガンスミス台で作れます。食べ物（目玉焼き・焼き魚など）は調理機で作れます（手に入れると空きスロットへ自動で入ります）。ピッケルと斧はホットバーではなく、上の装備枠に入れておくと、何を持っていても鉱石・木の近くで採取できます。ソナーは V キー（スマホはソナーボタン）でいつでも使えます。' }),
     ];
   }
 
@@ -485,6 +485,10 @@ export class Panels {
       return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: down ? '倒れています（まもなく起き上がります）' : `体力 ${building.hp ?? def.hp} / ${def.hp}` })];
     }
     if (def.kind === 'gunsmith') return this.renderGunsmith(def);
+    // クラフトテーブル（2026-12-16）: Hub の「クラフトテーブル」タブと同じ手作り
+    if (def.kind === 'craft_table') {
+      return [this.header(def.name, '手作り（インゴット・板・部品など）。製作ボタンを押している間だけ進む（短押しで連続製作・電気不要）。'), this.renderCraftBench(this.game.handcraft), ...this.renderWorkbench(this.game.handcraft)];
+    }
     if (def.kind === 'workshop') {
       return [this.header(def.name, '装備の手作り。製作ボタンを押している間だけ進む（短押しで連続製作・電気不要）。'), this.renderCraftBench(this.game.equipCraft), ...this.renderWorkbench(this.game.equipCraft)];
     }
@@ -670,7 +674,7 @@ export class Panels {
     const { factory, data, inventory } = this.game;
     const counts = new Map();
     for (const entry of building.items) counts.set(entry.item, (counts.get(entry.item) ?? 0) + 1);
-    const shape = building.shape?.ramp ? `階段式（${building.shape.ramp > 0 ? '上り' : '下り'}）` : building.shape?.lift ? `垂直式リフト（${building.shape.lift > 0 ? '+' : ''}${building.shape.lift}段）` : '水平';
+    const shape = building.shape?.ramp ? `階段式（${building.shape.ramp > 0 ? '上り' : '下り'}）` : building.shape?.slope ? `坂ベルト（${building.shape.slope > 0 ? '上り' : '下り'}）` : building.shape?.lift ? `垂直式リフト（${building.shape.lift > 0 ? '+' : ''}${building.shape.lift}段）` : '水平';
     const speed = factory.conveyor.speedOf(def);
     const list = [...counts].map(([item, amount]) => el('li', {}, [itemIcon(data, item, 'sm'), el('span', { text: data.itemName(item) }), el('span', { class: 'num', text: amount })]));
     return [
@@ -1723,7 +1727,7 @@ export class Panels {
     return content;
   }
 
-  /* ---------------- 銃作業台（1.0.0 仕様 7.6） ---------------- */
+  /* ---------------- ガンスミス台（1.0.0 仕様 7.6） ---------------- */
   /**
    * 中央に銃、周りにアタッチメントの枠を放射状に並べ、右に性能を出す。
    * タブ: 「カスタマイズ」（付け替え）と「製作」（アタッチメントの手作り）。
@@ -1975,7 +1979,7 @@ export class Panels {
     const tabs = el('div', { class: 'tabs', role: 'tablist' }, [
       ['deliver', '納品'],
       ['cloud', '保管'],
-      ['workbench', '作業台'],
+      ['workbench', 'クラフトテーブル'],
       ['power', '発電所'],
       ['shop', 'ショップ'],
     ].filter(([id]) => id !== 'power' || this.game.hub.growthStage >= 1) // 発電所はチュートリアル 0-1 の後に届く（仕様5.2）
@@ -3485,7 +3489,7 @@ export class Panels {
       el('h3', { class: 'save-section__title', text: 'このプロトタイプの流れ' }),
       el('ol', { class: 'flow-list' }, [
         el('li', { text: '近くの鉄鉱石の鉱床で採掘（リズムに合わせて押すと速くなる）' }),
-        el('li', { text: '建築モードで製錬炉と製作機を置く（設備なしでもHubの作業台で手作りできる。ただし遅い）' }),
+        el('li', { text: '建築モードで製錬炉と製作機を置く（設備なしでもHubのクラフトテーブルで手作りできる。ただし遅い）' }),
         el('li', { text: '製錬炉に鉄鉱石 → 鉄インゴット、製作機にインゴット → 鉄板' }),
         el('li', { text: 'Hubの納品端末で鉄板を納品 → 採掘機が解放' }),
       ]),
@@ -3567,7 +3571,7 @@ export class Panels {
   }
 }
 
-/** アタッチメントの効果の書き方（銃作業台） */
+/** アタッチメントの効果の書き方（ガンスミス台） */
 /** アタッチメントの効果の短い説明 */
 function attachmentText(att) {
   const parts = [];

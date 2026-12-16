@@ -9,6 +9,8 @@
  * - 動く部品（マガジン・ボルト・ポンプ・中折れの銃身など）がモデルに分かれていれば名前で探し、装填の動きで動かす。
  * - 材質は世界の他の物とそろえて StandardMaterial（光沢ほぼ無し）に置き換える。
  */
+import { paletteColor } from './animalGlb.js';
+
 const { TransformNode, StandardMaterial, Color3, Vector3 } = BABYLON;
 
 /**
@@ -104,8 +106,8 @@ export class GunGlbLibrary {
     const albedo = source?.albedoColor ?? source?.diffuseColor;
     // PBR の色は直線（リニア）なので、見た目の明るさに合わせて少し持ち上げる
     // （白っぽい色は持ち上げすぎない）
-    const lift = (v) => Math.max(0.12, Math.min(0.55, Math.pow(v, 1 / 1.8)));
-    if (albedo) mat.diffuseColor = new Color3(lift(albedo.r), lift(albedo.g), lift(albedo.b));
+    // 2026-12-16: 家畜と同じ色合わせ（externalColor.js）。銃は金属なので明るさの上限を低めに
+    if (albedo) mat.diffuseColor = paletteColor(albedo, { saturation: 0.85, min: 0.12, max: 0.6 });
     const tex = source?.albedoTexture ?? source?.diffuseTexture;
     if (tex) {
       tex.gammaSpace = true; // glTF の色テクスチャは sRGB。StandardMaterial ではそのまま使う

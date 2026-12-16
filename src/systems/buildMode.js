@@ -580,6 +580,14 @@ export class BuildMode {
 
     if (dy === 0) return { pieces: this.piecesOnGround(cells, dirs, cells.map(() => y0)) };
 
+    // 坂ベルト（2026-12-16）: 始点も終点も地面にあり、道筋に進む向きの坂があるときは、地面に沿って敷く（坂は斜めのベルト、段差はリフト）
+    if (this.selectedDef?.kind === 'belt') {
+      const factory = this.game.factory;
+      const onGround = (cell, y) => y === factory.groundTop(cell.x, cell.z);
+      const hasSlope = cells.some((cell, index) => factory.slopeBeltFits(cell.x, cell.z, dirs[index], 1) || factory.slopeBeltFits(cell.x, cell.z, dirs[index], -1));
+      if (hasSlope && onGround(cells[0], y0) && onGround(cells[cells.length - 1], y1)) return { pieces: this.piecesOnGround(cells, dirs, cells.map(() => -Infinity)) };
+    }
+
     // パイプは垂直式だけ（階段式はベルト用）
     if (this.liftMode === 'vertical' || cells.length === 1 || this.selectedDef?.kind === 'pipe') {
       // 垂直式: 始点で上下し、その高さで水平に進む（地形に当たる所は地面の上まで上げる）
@@ -625,11 +633,39 @@ export class BuildMode {
     const fixed = def?.kind === 'rail' || def?.kind === 'truck_route'; // 高さを変えられない（土台で調整する）
     const h = heights.map((value, index) => (fixed ? value : Math.max(value, this.lineFloor(def, cells[index].x, cells[index].z))));
     const n = cells.length;
+    // 坂ベルト（2026-12-16 仕様「坂ベルトを入れる」）: 地面を這うベルトが、進む向きに上る（下る）坂のマスを通るときは、
+    // リフトにせず坂に沿って斜めに敷く。そのマスの入口の高さ hIn と出口の高さ hOut を坂の低い段・高い段にする
+    const hIn = [...h];
+    const hOut = [...h];
+    const slope = new Array(n).fill(0);
+    if (def?.kind === 'belt') {
+      const factory = this.game.factory;
+      for (let i = 0; i < n; i += 1) {
+        const { x, z } = cells[i];
+        const top = factory.groundTop(x, z);
+        if (h[i] !== top) continue; // 浮かせて通すベルトは坂に沿わない
+        const prevOut = i > 0 ? hOut[i - 1] : startIn;
+        const low = top - 1;
+        if (factory.slopeBeltFits(x, z, dirs[i], 1) && (prevOut === undefined || prevOut === low)) {
+          slope[i] = 1;
+          hIn[i] = low;
+          hOut[i] = top;
+        } else if (factory.slopeBeltFits(x, z, dirs[i], -1) && (prevOut === undefined || prevOut === top) && (i === n - 1 || h[i + 1] <= low)) {
+          slope[i] = -1;
+          hIn[i] = top;
+          hOut[i] = low;
+        }
+      }
+    }
     const pieces = [];
     for (let i = 0; i < n; i += 1) {
-      let input = i > 0 && h[i - 1] > h[i] ? h[i - 1] : h[i];
+      if (slope[i]) {
+        pieces.push({ x: cells[i].x, z: cells[i].z, y: hIn[i], rotation: dirs[i], shape: { slope: slope[i] } });
+        continue;
+      }
+      let input = i > 0 && hOut[i - 1] > h[i] ? hOut[i - 1] : h[i];
       if (i === 0 && startIn !== undefined) input = fixed ? startIn : Math.max(startIn, this.lineFloor(def, cells[0].x, cells[0].z));
-      const output = i < n - 1 && h[i + 1] > h[i] ? h[i + 1] : h[i];
+      const output = i < n - 1 && hIn[i + 1] > h[i] ? hIn[i + 1] : h[i];
       pieces.push({ x: cells[i].x, z: cells[i].z, y: input, rotation: dirs[i], shape: output !== input ? { lift: output - input } : null });
     }
     return pieces;
@@ -659,7 +695,7 @@ export class BuildMode {
       if (piece.shape) return;
       const prev = pieces[index - 1];
       let side = 0;
-      if (prev && !prev.shape?.lift && !prev.shape?.ramp && prev.y === piece.y) {
+      if (prev && !prev.shape?.lift && !prev.shape?.ramp && !prev.shape?.slope && prev.y === piece.y) {
         const dIn = dirBetween(prev, piece);
         if (dIn === turn(piece.rotation, 1)) side = 1;
         else if (dIn === turn(piece.rotation, 3)) side = 2;
@@ -941,7 +977,7 @@ export class BuildMode {
     for (const building of factory.buildings.values()) {
       if (building.x !== cell.x || building.z !== cell.z) continue;
       const bdef = this.game.data.buildings.get(building.typeId);
-      if (bdef?.kind !== 'belt' || building.shape?.lift || building.shape?.ramp) continue;
+      if (bdef?.kind !== 'belt' || building.shape?.lift || building.shape?.ramp || building.shape?.slope) continue;
       if ((building.y ?? 0) !== (cell.y ?? 0)) continue; // 今の高さ（地面+N）のベルトだけ
       if (factory.conveyor.dirty) factory.conveyor.rebuild();
       if ((factory.conveyor.outLinks.get(building.id) ?? []).some(Boolean)) return null;
@@ -1024,7 +1060,7 @@ export class BuildMode {
     const factory = this.game.factory;
     // 終点のベルトは向き（曲がり）だけ変える
     const tailBuilding = this.tailBuilding(this.lineTail);
-    if (tailBuilding && def.kind === 'belt' && !tailBuilding.shape?.lift && !tailBuilding.shape?.ramp && (tailBuilding.rotation !== plan.tail.rotation || tailBuilding.shape?.curve)) {
+    if (tailBuilding && def.kind === 'belt' && !tailBuilding.shape?.lift && !tailBuilding.shape?.ramp && !tailBuilding.shape?.slope && (tailBuilding.rotation !== plan.tail.rotation || tailBuilding.shape?.curve)) {
       factory.events.emit('building:removed', { building: tailBuilding, returned: {}, replaced: true });
       tailBuilding.rotation = plan.tail.rotation;
       delete tailBuilding.shape;
@@ -1212,7 +1248,11 @@ export class BuildMode {
     // 土台の高さ（2026-12-03 ユーザー指定）: 始点の地面（土台があればその上面）＋高さ。
     // 範囲の中で地形がそれより高い所は、自動で地面の上に乗せる（地面に埋めない）
     const start = this.lineStart ?? this.cursor;
-    const planeY = topOf(start.x, start.z, (x, z) => factory.groundTop(x, z)) + this.level;
+    // 2026-12-16 仕様「土台は三次元ブロック単位（2×1×2 が普通）」: 地面に置く土台は地面に埋めず、高さ1のブロックとして
+    // 地面の上に乗せる（上面 = 地面 + 1）。土台の上を狙えばその上に、土台の横の地面を狙えば隣のブロックと同じ高さに並ぶ
+    const block = def.kind === 'foundation' && !def.ramp && def.surface !== 'farm';
+    const onFoundation = factory.foundationsAt(start.x, start.z).length > 0;
+    const planeY = topOf(start.x, start.z, (x, z) => factory.groundTop(x, z)) + this.level + (block && !onFoundation ? 1 : 0);
     const cellsInArea = this.areaCells();
     const filled = (x, z, y) => factory.foundationsAt(x, z).some((other) => Math.abs((other.y ?? 0) - y) < 1);
     // 範囲がすべて同じ高さの土台で埋まっていれば、その上に1段積む（ブロックを積む感覚。2026-12-03 ユーザー指定）。

@@ -25,7 +25,7 @@ export function iconButton(iconName, label, { key = null, pad = null, onclick, c
 }
 
 /** ホットバーの道具・装備のアイコン（Lucide） */
-const SLOT_ICONS = { hand_tool: 'pickaxe', sonar: 'radar', dagger: 'sword', sword: 'swords', pistol: 'crosshair', rifle: 'target', ration: 'utensils', object_scanner: 'scan-search', detonator: 'bomb' };
+const SLOT_ICONS = { hand_tool: 'pickaxe', sonar: 'radar', dagger: 'sword', sword: 'swords', pistol: 'crosshair', rifle: 'target', ration: 'utensils', object_scanner: 'scan-search', detonator: 'bomb', rock_bomb: 'bomb' };
 import { HubState } from '../systems/hub.js';
 import { BUILD_CATEGORIES, buildGroupOf } from '../systems/buildMode.js';
 
@@ -801,6 +801,7 @@ export class Hud {
     else if (type === 'seed') attack = { text: '蒔く', ready: (game.targeting?.candidates ?? []).some((c) => c.action === 'plant' && reach(c)) };
     else if (type === 'scanner') attack = { text: 'スキャン', ready: true };
     else if (type === 'detonator') attack = { text: '起爆', ready: true };
+    else if (type === 'rock_bomb') attack = { text: '置く', ready: true };
     else if (type === 'chainsaw') attack = { text: '切る', ready: true };
     return { interact, attack };
   }

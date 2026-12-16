@@ -15,7 +15,7 @@ import { FixedStepLoop } from './core/fixedStepLoop.js';
 import { EventBus } from './core/eventBus.js';
 import { AudioSystem } from './core/audio.js';
 import { SoundHooks } from './systems/soundHooks.js';
-import { ObjectScanner, Detonator, Chainsaw } from './systems/equipmentTools.js';
+import { ObjectScanner, Detonator, Chainsaw, RockBombs } from './systems/equipmentTools.js';
 import { PerfMonitor } from './core/perfMonitor.js';
 import { BuildGrid, CellType, footprintCenter, rotatedSize } from './world/buildGrid.js';
 import { buildingCells, localToWorldCell } from './systems/shapes.js';
@@ -32,7 +32,7 @@ import { Player } from './entities/player.js';
 import { Inventory } from './systems/inventory.js';
 import { Factory } from './systems/factory.js';
 import { ManualMining } from './systems/manualMining.js';
-import { HubSystem } from './systems/hub.js';
+import { HubSystem, buildHubComplex } from './systems/hub.js';
 import { MapPoints } from './systems/mapPoints.js';
 import { BuildMemo } from './systems/buildMemo.js';
 import { StorySystem } from './systems/story.js';
@@ -40,6 +40,7 @@ import { LandingScene } from './systems/landingScene.js';
 import { PortraitCompact } from './ui/portraitCompact.js';
 import { LogiComms } from './ui/logiComms.js';
 import { DayClock } from './systems/dayClock.js';
+import { DIRS } from './world/directions.js';
 import { Handcraft, EQUIPMENT_STATION, GUN_STATION } from './systems/handcraft.js';
 import { Gunsmith } from './systems/gunsmith.js';
 import { Fishing } from './systems/fishing.js';
@@ -141,6 +142,22 @@ const OLD_SIZES_123 = {
   coal_generator: { width: 2, depth: 3 },
   fluid_tank_mk1: { width: 1, depth: 1 },
 };
+/** 2.8.0（2026-12-16）で大きさを変えた設備の、それより前の大きさ（作業台系は横長3×2、倉庫は2×3・3×4に） */
+const OLD_SIZES_270 = {
+  equipment_workshop: { width: 2, depth: 3 },
+  gun_workbench: { width: 2, depth: 3 },
+  // 倉庫は最低2×3、大型倉庫は3×4に
+  storage: { width: 1, depth: 2 },
+  storage_filter: { width: 1, depth: 2 },
+  storage_large: { width: 2, depth: 3 },
+};
+/** セーブの sizeVersion がこれより小さいとき、その表の設備を置き直す（古い順） */
+const RESIZES = [
+  { version: 2, sizes: OLD_SIZES_123 },
+  { version: 3, sizes: OLD_SIZES_270 },
+];
+/** セーブの大きさの版から見た、その設備の古い大きさ（変わっていなければ null） */
+const oldSizeOf = (typeId, sizeVersion) => RESIZES.find((entry) => sizeVersion < entry.version && Object.hasOwn(entry.sizes, typeId))?.sizes[typeId] ?? null;
 
 class Game {
   /**
@@ -199,9 +216,9 @@ class Game {
     this.buildMemo = new BuildMemo(data, this.events); // 建築メモ（2026-12-16）
     this.dayClock = new DayClock(data, this.events); // 昼夜（仕様 13.5）
     this.handcraft = new Handcraft(data, this.inventory, this.events);
-    /** 装備作業場での手作り（装備だけ。作業場の画面を開いている間だけ進む） */
+    /** 装備製作台での手作り（装備だけ。作業場の画面を開いている間だけ進む） */
     this.equipCraft = new Handcraft(data, this.inventory, this.events, EQUIPMENT_STATION);
-    // 銃作業台（1.0.0）: アタッチメントの手作りと、銃への付け替え
+    // ガンスミス台（1.0.0）: アタッチメントの手作りと、銃への付け替え
     this.gunCraft = new Handcraft(data, this.inventory, this.events, GUN_STATION);
     // 銃・アタッチメントはフェーズで解放（銃とサイトの置き換え 2026-12-10）。Hub はこの後で作る
     this.gunCraft.recipeAllowed = (recipe) => this.creative || Boolean(this.hub?.phaseReached(recipe.phase));
@@ -266,12 +283,14 @@ class Game {
     this.bgm = new BgmSystem(this);
     this.events.on('building:placed', (building) => {
       this.renderer.addBuilding(building);
+      this.renderer.refreshSupportsAround(building);
       // 建築モードでプレイヤーが置いたときだけ演出する（ロードや自動配置では出さない）
       if (this.buildMode?.active) this.renderer.popIn(building, this.data.buildings.get(building.typeId));
     });
     this.events.on('building:removed', ({ building, replaced }) => {
       const byPlayer = Boolean(this.buildMode?.active) && !replaced;
       this.renderer.removeBuilding(building.id, byPlayer);
+      this.renderer.refreshSupportsAround(building);
       if (byPlayer) this.renderer.popOut(building, this.data.buildings.get(building.typeId));
     });
     // ベルトのつながりが変わって角（カーブ）になった／戻ったベルトを描き直す
@@ -287,6 +306,11 @@ class Game {
       this.hud?.toast('設備どうしは直接受け渡しません。出口から入口へベルトでつないでください', 'warn');
     });
     this.events.on('foundation:painted', () => this.renderer.foundations.markDirty());
+    // 電線・電柱を選んで建築している間は電源口を強く光らせる（2026-12-16）
+    this.events.on('build:changed', () => {
+      const kind = this.buildMode?.active && !this.buildMode.removeMode ? this.data.buildings.get(this.buildMode.selectedTypeId)?.kind : null;
+      this.renderer.setPowerPortHighlight(kind === 'wire' || kind === 'pole');
+    });
     this.events.on('train:added', (train) => this.renderer.addTrain(train));
     this.events.on('train:removed', (train) => this.renderer.removeTrain(train.id));
     this.events.on('vehicle:added', (vehicle) => this.renderer.addVehicle(vehicle));
@@ -326,6 +350,13 @@ class Game {
     });
     this.events.on('mapPoints:changed', (points) => this.renderer.effects?.setBeacons(points, (x, z) => this.factory.surfaceHeight(x, z)));
     this.renderer.floorAt = (x, z, ref) => this.factory.floorBelow(x, z, ref);
+    // 高いベルトの柱（1マスおき＋端）を決めるのに使う: そのセルの輸送設備（ベルト・分岐機・合流機）の id
+    this.renderer.transportAt = (x, y, z) => {
+      const id = this.factory.space.get(x, y, z);
+      const kind = id ? this.data.buildings.get(this.factory.buildings.get(id)?.typeId)?.kind : null;
+      return kind === 'belt' || kind === 'splitter' || kind === 'merger' ? id : null;
+    };
+    this.renderer.transportById = (id) => (id ? this.factory.buildings.get(id) ?? null : null);
     this.events.on('tree:depleted', (tree) => this.cutTree(tree.id));
 
     // ---- 入力・UI ----
@@ -363,6 +394,7 @@ class Game {
     this.playerModel.onCue = (name) => this.audio?.play(name);
     this.scanner = new ObjectScanner(this);
     this.detonator = new Detonator(this);
+    this.rockBombs = new RockBombs(this); // 石除去爆弾（2026-12-16）
     this.chainsaw = new Chainsaw(this);
     this.bindPointer();
 
@@ -488,6 +520,8 @@ class Game {
     this.buildMemo.loadFrom(null);
     this.story?.loadFrom({ fresh: true });
     this.dayClock.loadFrom(null);
+    this.respawnBedId = null;
+    this.hubComplexBuilt = false;
     this.factory.setCloud({});
     this.handcraft.loadFrom({});
     this.equipCraft.loadFrom({});
@@ -534,14 +568,21 @@ class Game {
     if (this.mining.active && this.mining.node?.id === treeId) this.stopMining();
   }
 
-  /** どけた岩（ベンチマークのコースのセーブ）をどけたままにする。ふつうのセーブには無い */
+  /** どけた岩（ベンチマークのコース・石除去爆弾）をどけたままにする */
   restoreRemovedRocks(list) {
     for (const id of list ?? []) {
-      this.removedRocks.add(id);
-      this.renderer.removeRock?.(id);
       const match = /^rock_(-?\d+)_(-?\d+)$/.exec(id);
-      if (match && this.grid.get(Number(match[1]), Number(match[2]))?.refId === id) this.grid.clear(Number(match[1]), Number(match[2]));
+      // 小さいワールドの岩の ID は通し番号なので、場所は生成時の一覧から探す
+      const spot = match ? { x: Number(match[1]), z: Number(match[2]) } : this.layout.decorations?.find((d) => d.id === id) ?? null;
+      this.removeRock(id, spot?.x, spot?.z);
     }
+  }
+
+  /** 岩を1つどける（石除去爆弾・2026-12-16）。どけた岩はセーブに残る */
+  removeRock(id, x, z) {
+    this.removedRocks.add(id);
+    this.renderer.removeRock?.(id);
+    if (x !== undefined && this.grid.get(x, z)?.refId === id) this.grid.clear(x, z);
   }
 
   /** セーブの状態に木を合わせる（新規ワールドなら全部生えている） */
@@ -632,14 +673,56 @@ class Game {
     this.useHeld = null;
     this.panels.close();
     const dropped = this.deathCrates.dropAll();
+    // 2026-12-16: 最後に使ったベッドがあればその横で起きる。無ければ Hub の前
+    const bedSpot = this.respawnBedSpot();
     const hub = this.hubBuilding;
     const def = this.data.buildings.get('hub');
-    const x = hub ? hub.x + def.size.width / 2 : this.layout.spawn.x;
-    const z = hub ? hub.z - 2 : this.layout.spawn.z;
-    this.player.loadFrom({ x, y: this.factory.groundLevel(Math.floor(x), Math.floor(z)), z, facingAngle: 0, health: this.player.maxHealth });
-    if (!dropped) this.hud.toast('倒れたため、Hubの前に戻りました', 'warn');
-    else if (dropped.toHub) this.hud.toast('倒れたため、Hubの前に戻りました。持ち物と装備は近くに置けなかったため、Hubの保管に入れました', 'warn');
-    else this.hud.toast('倒れたため、Hubの前に戻りました。持ち物と装備は倒れた場所の落とし物ボックスにあります（橙の光の柱が目印）', 'warn');
+    const x = bedSpot ? bedSpot.x : hub ? hub.x + def.size.width / 2 : this.layout.spawn.x;
+    const z = bedSpot ? bedSpot.z : hub ? hub.z - 2 : this.layout.spawn.z;
+    const y = bedSpot ? bedSpot.y : this.factory.groundLevel(Math.floor(x), Math.floor(z));
+    this.player.loadFrom({ x, y, z, facingAngle: 0, health: this.player.maxHealth });
+    const place = bedSpot ? 'ベッド' : 'Hubの前';
+    if (!dropped) this.hud.toast(`倒れたため、${place}に戻りました`, 'warn');
+    else if (dropped.toHub) this.hud.toast(`倒れたため、${place}に戻りました。持ち物と装備は近くに置けなかったため、Hubの保管に入れました`, 'warn');
+    else this.hud.toast(`倒れたため、${place}に戻りました。持ち物と装備は倒れた場所の落とし物ボックスにあります（橙の光の柱が目印）`, 'warn');
+  }
+
+  /**
+   * ベッドを使う（2026-12-16 仕様: ベッドで復活地点を変える。寝たら朝まで進む）。
+   * 復活地点はいつでも変えられる。眠れるのは夜（18:00〜6:00）だけで、眠ると朝6時になる
+   */
+  useBed(building) {
+    this.respawnBedId = building.id;
+    if (this.dayClock?.isNight) {
+      const clock = this.dayClock;
+      if (clock.minutes >= 18 * 60) clock.day += 1;
+      clock.minutes = 6 * 60;
+      this.events.emit('day:phase', 'day');
+      this.player.health = this.player.maxHealth;
+      this.hud.toast('朝まで眠りました。このベッドが復活地点です', 'info');
+    } else {
+      this.hud.toast('このベッドを復活地点にしました（夜に使うと朝まで眠れます）', 'info');
+    }
+    this.audio?.play?.('toggle');
+  }
+
+  /** 復活地点のベッドの横（ベッドが撤去されていれば null） */
+  respawnBedSpot() {
+    const bed = this.respawnBedId ? this.factory.buildings.get(this.respawnBedId) : null;
+    if (!bed || this.data.buildings.get(bed.typeId)?.kind !== 'bed') {
+      this.respawnBedId = null;
+      return null;
+    }
+    const def = this.data.buildings.get(bed.typeId);
+    const center = footprintCenter(bed.x, bed.z, def.size, bed.rotation);
+    // ベッドの横（回転0で東）の地面。置けなければベッドの上
+    const side = DIRS[(bed.rotation + 1) % 4];
+    const sx = center.x + side.x * 1;
+    const sz = center.z + side.z * 1;
+    const ref = (bed.y ?? 0) + 1.5;
+    const floor = this.factory.floorBelow(sx, sz, ref);
+    if (Math.abs(floor - (bed.y ?? 0)) <= 1) return { x: sx, y: floor, z: sz };
+    return { x: center.x, y: (bed.y ?? 0) + 0.6, z: center.z };
   }
 
   resetWorld() {
@@ -653,15 +736,15 @@ class Game {
    * 1.4.1 で広げた設備（古いセーブ）を置き直す。元の占有マスをすべて含む位置を、元の位置から近い順に試す
    * （回転0で正面＝南。元の正面の辺をなるべく動かさない）
    */
-  placeWidened(building, refunds) {
+  placeWidened(building, refunds, old) {
     const def = this.data.buildings.get(building.typeId);
-    const old = Object.hasOwn(OLD_SIZES_123, building.typeId) ? OLD_SIZES_123[building.typeId] : null;
     if (!def || !old) return false;
     const now = rotatedSize(def.size, building.rotation);
     const was = rotatedSize(old, building.rotation);
     const candidates = [];
-    for (let dx = 0; dx <= now.width - was.width; dx += 1) {
-      for (let dz = 0; dz <= now.depth - was.depth; dz += 1) candidates.push({ x: building.x - dx, z: building.z - dz });
+    // 元のマスと重なる位置（広がった向きは元のマスを含む位置、縮んだ向きは元の範囲の中）
+    for (let dx = Math.min(0, now.width - was.width); dx <= Math.max(0, now.width - was.width); dx += 1) {
+      for (let dz = Math.min(0, now.depth - was.depth); dz <= Math.max(0, now.depth - was.depth); dz += 1) candidates.push({ x: building.x - dx, z: building.z - dz });
     }
     // 正面の辺（回転0=南=z の小さい側）が元の位置に近いものから
     const front = [{ x: 0, z: -1 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 1, z: 0 }][building.rotation % 4];
@@ -789,7 +872,9 @@ class Game {
     // 1.4.1（2026-12-09）: 製錬炉などを見た目の大きさに広げた。それより前のセーブのこれらの設備は、ほかの設備を
     // 全部置いてから、元のマスを含む位置にずらして置き直す（先に置くと、隣のベルトが重なって消えるため）。
     // その設備につないだ電線も後で置く
-    const widened = (saved.sizeVersion ?? 1) < 2 ? new Map(saved.factory.buildings.filter((b) => Object.hasOwn(OLD_SIZES_123, b.typeId)).map((b) => [b.id, b])) : new Map();
+    // 2.8.0: 作業台系（3×2）も同じ仕組みで置き直す（RESIZES）
+    const sizeVersion = saved.sizeVersion ?? 1;
+    const widened = new Map(saved.factory.buildings.filter((b) => oldSizeOf(b.typeId, sizeVersion)).map((b) => [b.id, b]));
     const widenedWires = [];
     const removedBuildings = [];
     for (const building of saved.factory.buildings) {
@@ -817,10 +902,10 @@ class Game {
       if (!placed.ok && this.data.buildings.has(building.typeId)) refunds.push(building);
     }
     for (const building of widened.values()) {
-      if (!this.placeWidened(building, refunds)) refunds.push(building);
+      if (!this.placeWidened(building, refunds, oldSizeOf(building.typeId, sizeVersion))) refunds.push(building);
     }
     if (this.widenedMoved) {
-      this.hud.toast(`大きくなった製錬炉など ${this.widenedMoved} 台は、隣に物があって元の向きのまま広げられなかったので、位置をずらしました。出入口のベルト・パイプをつなぎ直してください`, 'warn');
+      this.hud.toast(`大きさが変わった設備 ${this.widenedMoved} 台は、隣に物があって元の向きのまま置き直せなかったので、位置をずらしました。出入口のベルト・パイプをつなぎ直してください`, 'warn');
       this.widenedMoved = 0;
     }
     if (this.widenedRemovedBelts) {
@@ -864,6 +949,8 @@ class Game {
     this.story.loadFrom(saved.story ?? null);
     this.areas.reset();
     this.dayClock.loadFrom(saved.dayClock ?? null);
+    this.respawnBedId = saved.respawnBedId ?? null; // 2026-12-16: 復活地点のベッド
+    this.hubComplexBuilt = Boolean(saved.hubComplexBuilt); // 2026-12-16: Hub の複合施設を建てたか
     this.factory.setCloud(saved.cloud ?? {});
     this.returnUnusableHubFuel();
     this.handcraft.loadFrom(saved.handcraft);
@@ -922,11 +1009,38 @@ class Game {
     this.hub.tick();
     this.sonar.tick(this.loop.tickCount);
     this.combat.tick(this.loop.tickCount);
-    // 作業台の画面（Hubの作業台タブ・装備作業場）を開いている間だけ、製作ボタンの長押しで手作りが進む
-    this.handcraft.tick(this.panels.benchCraft === this.handcraft && this.isNearHub());
+    // 作業台の画面（Hubの作業台タブ・装備製作台）を開いている間だけ、製作ボタンの長押しで手作りが進む
+    this.handcraft.tick(this.panels.benchCraft === this.handcraft && (this.isNearHub() || this.isNearCraftTable()));
     this.equipCraft.tick(this.panels.benchCraft === this.equipCraft);
     this.gunCraft.tick(this.panels.benchCraft === this.gunCraft);
     this.saveSystem.tick();
+    this.checkHubComplex();
+  }
+
+  /** チュートリアルを終えたら（飛ばしたら）Hub の複合施設を建てる（2026-12-16、1回だけ） */
+  checkHubComplex() {
+    if (this.hubComplexBuilt || !this.hubBuilding || (this.hub.growthStage ?? 0) < 3) return;
+    this.hubComplexBuilt = true;
+    const result = buildHubComplex(this);
+    if (!result) return;
+    this.hud.toast(result.skipped
+      ? `Hub が壁で囲まれた複合施設になりました（ほかの物があった ${result.skipped} か所は建てていません）`
+      : 'Hub が壁で囲まれた複合施設になりました。司令部・掲示板・ショップ・作業台・射撃演習所があります', 'good');
+  }
+
+  /** プレイヤーがクラフトテーブル（2026-12-16）の近くにいるか */
+  isNearCraftTable() {
+    const position = this.player.position;
+    const reach = (this.data.config.player.interactRange ?? 3) + 1;
+    for (const building of this.factory.buildings.values()) {
+      const def = this.data.buildings.get(building.typeId);
+      if (def?.kind !== 'craft_table') continue;
+      const size = rotatedSize(def.size, building.rotation);
+      const dx = Math.max(building.x - position.x, 0, position.x - (building.x + size.width));
+      const dz = Math.max(building.z - position.z, 0, position.z - (building.z + size.depth));
+      if (Math.hypot(dx, dz) <= reach) return true;
+    }
+    return false;
   }
 
   /** プレイヤーがHub（作業台）の近くにいるか */
@@ -1089,7 +1203,7 @@ class Game {
         def,
         distance: Math.hypot(dx, dz),
         range: def.kind === 'hub' ? range : range * 0.7,
-        label: def.kind === 'hub' ? 'Hubを開く（納品・作業台）' : `${def.name}を開く`,
+        label: def.kind === 'hub' ? 'Hubを開く（納品・クラフトテーブル）' : `${def.name}を開く`,
         markerPosition: { x: center.x, y: (building.y ?? 0) + (def.size.height ?? 1) + 0.9, z: center.z },
       });
     }
@@ -1177,6 +1291,8 @@ class Game {
     if (def.kind === 'wall' && def.gate) return { action: 'gate', label: building.open ? '扉を閉める' : '扉を開ける' };
     if (def.kind === 'transformer') return { action: 'transformer', label: `変圧器の切替（今: ${TRANSFORMER_MODE_NAMES[building.mode ?? 'on']}）` };
     if (def.kind === 'repeater') return { action: 'repeater', label: `中継器の遅れ（今: ${building.delay ?? 1}）` };
+    // ベッド（2026-12-16）: 使うと復活地点になり、夜なら朝まで眠る
+    if (def.kind === 'bed') return { action: 'bed', label: this.dayClock?.isNight ? 'ベッドで眠る（朝まで・復活地点にする）' : 'ベッドを復活地点にする' };
     return null;
   }
 
@@ -1230,6 +1346,8 @@ class Game {
       b.mode = order[(order.indexOf(b.mode ?? 'on') + 1) % order.length];
       this.audio?.play?.('toggle');
       this.hud.toast(`変圧器: ${TRANSFORMER_MODE_NAMES[b.mode]}`);
+    } else if (target.action === 'bed') {
+      this.useBed(target.building);
     } else if (target.action === 'repeater') {
       target.building.delay = ((target.building.delay ?? 1) % 4) + 1;
       this.audio?.play?.('toggle');
@@ -1257,8 +1375,13 @@ class Game {
   interact(target = this.interactionTarget) {
     if (!target) return;
     if (target.kind === 'farmAction') return this.doFarmAction(target);
+    const facility = target.kind === 'building' ? this.data.buildings.get(target.building.typeId) : null;
     if (target.kind === 'hub') this.panels.open('hub');
-    else if (target.kind === 'building') {
+    else if (facility?.kind === 'hub_facility') {
+      // Hub 複合施設の設備（2026-12-16）: Hub の画面をその施設のタブで開く
+      this.panels.hubTab = facility.hubTab;
+      this.panels.open('hub');
+    } else if (target.kind === 'building') {
       this.panels.machineSignature = null;
       this.panels.open('machine', target.building.id);
       // 2026-12-09 Sonniss: 収納・コンテナを開けたときはふたを開ける音
@@ -1845,6 +1968,17 @@ class Game {
       this.useSelectedTool();
       return;
     }
+    if (equip.type === 'rock_bomb') {
+      // 石除去爆弾: 目の前（3マス先）に置いて、数秒後に爆発（使い切り）
+      if (!this.creative && this.inventory.count(entry.item) <= 0) return;
+      const angle = this.player.facingAngle;
+      const position = this.player.position;
+      if (!this.creative) this.inventory.remove(entry.item, 1);
+      this.rockBombs.place(equip, { x: position.x - Math.sin(angle) * 3, z: position.z - Math.cos(angle) * 3 });
+      this.hud.toast(`石除去爆弾を置きました。${equip.fuseSeconds ?? 3}秒後に爆発します。離れてください`, 'warn');
+      this.hud.renderHotbar();
+      return;
+    }
     if (equip.type === 'detonator') {
       this.useHeld = equip;
       this.useHeldSince = performance.now();
@@ -2015,7 +2149,7 @@ class Game {
       this.combat.setCooldown(tick, { cooldownSeconds: 0.3 });
       if (performance.now() - (this.dryHintAt ?? -1e9) > 3000) {
         this.dryHintAt = performance.now();
-        this.hud.toast('矢がありません。装備作業場で作れます（鉄のロッド＋羽根）', 'warn');
+        this.hud.toast('矢がありません。装備製作台で作れます（鉄のロッド＋羽根）', 'warn');
       }
       return;
     }
@@ -2028,7 +2162,7 @@ class Game {
       if (performance.now() - (this.dryHintAt ?? -1e9) > 3000) {
         this.dryHintAt = performance.now();
         const ammoName = equip.ammo ? this.data.itemName(equip.ammo) : '弾';
-        if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) this.hud.toast(`${ammoName}がありません。組立機か装備作業場で作れます（黒色火薬＋鉄のロッド）`, 'warn');
+        if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) this.hud.toast(`${ammoName}がありません。組立機か装備製作台で作れます（黒色火薬＋鉄のロッド）`, 'warn');
         else this.hud.toast(`弾切れです。リロード: ${this.touch.enabled ? 'リロードボタン' : this.settings.keyName('reload')}（コントローラーは X）`, 'warn');
       }
       return;
@@ -2283,7 +2417,7 @@ class Game {
     if (this.ammoLeft(entry.item, equip) >= equip.magazine) return;
     // 弾は作る（2026-12-05 ユーザー）。手持ちに弾がなければ込められない
     if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) {
-      this.hud.toast(`${this.data.itemName(equip.ammo)}がありません。組立機か装備作業場で作れます（黒色火薬＋鉄のロッド）`, 'warn');
+      this.hud.toast(`${this.data.itemName(equip.ammo)}がありません。組立機か装備製作台で作れます（黒色火薬＋鉄のロッド）`, 'warn');
       return;
     }
     this.burst = null;
@@ -2813,6 +2947,7 @@ class Game {
     this.playerModel.animate(deltaSeconds, { horizontalSpeed: player.horizontalSpeed, isSliding: player.isSliding, onGround: player.onGround, verticalSpeed: player.velocity.y, facing: player.facingAngle, swimming: Boolean(player.swimming), crawl: Boolean(player.swimming && player.wantsDash), onStep: this.driving || player.swimming ? null : (run) => this.sounds.footstep(run), onLand: (strength) => this.sounds.land(strength) });
     this.sounds.update(deltaSeconds);
     this.detonator.update(deltaSeconds);
+    this.rockBombs.update(deltaSeconds);
     this.updateChainsaw(deltaSeconds);
     const scannerEquip = this.data.items.get('object_scanner')?.equip;
     this.scanner.update(deltaSeconds, scannerEquip?.range ?? 120);

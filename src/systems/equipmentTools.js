@@ -184,6 +184,92 @@ export class Detonator {
 }
 
 /**
+ * 石除去爆弾（2026-12-16 仕様「石は爆弾で除去できる」「黒色火薬で作る」「半径5マスのグリッド円形」）
+ *
+ * - 使い切り。使うと目の前（3マス先）に置き、fuseSeconds 秒後に爆発する
+ * - 爆心のマスから半径 radius マス（マスの中心どうしの距離）の円の中の岩を消し、石灰岩を少し落とす。木も倒す（木材は半分）
+ * - 設備・鉱床・地形は壊さない
+ */
+export class RockBombs {
+  constructor(game) {
+    this.game = game;
+    this.bombs = []; // { cx, cz, x, y, z, timer, equip, visual }
+  }
+
+  /** 置く。置いたら true */
+  place(equip, aim) {
+    const { factory, renderer } = this.game;
+    const cx = Math.floor(aim.x);
+    const cz = Math.floor(aim.z);
+    const x = cx + 0.5;
+    const z = cz + 0.5;
+    const y = factory.groundLevel(cx, cz);
+    const visual = renderer.effects.addCharge(x, y, z);
+    this.bombs.push({ cx, cz, x, y, z, timer: equip.fuseSeconds ?? 3, equip, visual });
+    this.game.audio?.play('chargeSet', { at: { x, z } });
+    return true;
+  }
+
+  /** 爆心 (cx, cz) から半径 radius マスの円の中のマス */
+  static cellsInRadius(cx, cz, radius) {
+    const cells = [];
+    const r = Math.floor(radius);
+    for (let dx = -r; dx <= r; dx += 1) {
+      for (let dz = -r; dz <= r; dz += 1) if (dx * dx + dz * dz <= radius * radius) cells.push({ x: cx + dx, z: cz + dz });
+    }
+    return cells;
+  }
+
+  explode(bomb) {
+    const game = this.game;
+    const radius = bomb.equip.radius ?? 5;
+    bomb.visual.dispose();
+    game.renderer.effects.explosion(bomb.x, bomb.y, bomb.z, radius);
+    game.audio?.play('explosion', { at: bomb, range: 60 });
+    game.cameraRig.shake(1.6);
+    let rocks = 0;
+    let trees = 0;
+    let wood = 0;
+    for (const cell of RockBombs.cellsInRadius(bomb.cx, bomb.cz, radius)) {
+      const info = game.grid.get(cell.x, cell.z);
+      const id = info?.refId;
+      if (!id) continue;
+      if (id.startsWith('rock_')) {
+        game.removeRock(id, cell.x, cell.z);
+        rocks += 1;
+      } else if (id.startsWith('tree_') && !game.cutTrees.has(id)) {
+        const tree = game.trees.get(id);
+        const gained = Math.floor((tree?.wood ?? 0) / 2);
+        if (gained > 0) wood += game.inventory.add('wood', gained);
+        game.cutTree(id);
+        trees += 1;
+      }
+    }
+    const drop = bomb.equip.stonePerRock ?? 2;
+    let stone = 0;
+    if (rocks && drop > 0) stone = game.inventory.add('limestone', rocks * drop);
+    const parts = [rocks ? `岩を${rocks}個どけました${stone ? `（石灰岩+${stone}）` : ''}` : '近くに岩はありませんでした'];
+    if (trees) parts.push(`木を${trees}本倒しました（木材+${wood}）`);
+    game.hud.toast(parts.join('。'), rocks || trees ? 'good' : 'info');
+  }
+
+  update(deltaSeconds) {
+    for (const bomb of [...this.bombs]) {
+      bomb.visual.update(deltaSeconds);
+      bomb.timer -= deltaSeconds;
+      if (bomb.timer > 0) continue;
+      this.bombs.splice(this.bombs.indexOf(bomb), 1);
+      this.explode(bomb);
+    }
+  }
+
+  clear() {
+    for (const bomb of this.bombs) bomb.visual.dispose();
+    this.bombs = [];
+  }
+}
+
+/**
  * チェーンソー（2026-12-03 ユーザー指示「固形バイオ燃料で動き、周辺の木を一括で切る」）
  *
  * - 押している間エンジンが回り、cutSeconds 秒ごとに自分の周り（半径 radius）の木をまとめて切り倒す。木材は全部入る
