@@ -19,16 +19,16 @@ function glowMat(scene, name, hex) {
   return material;
 }
 
-function wallModel(span, height) {
+function wallModel(span, height, thickness = 0.16) {
   return (scene) => {
-    const root = new TransformNode(`wall_${span}_${height}_root`, scene);
-    const kit = new ModelKit(scene, `wall_${span}_${height}`);
-    kit.box(PALETTE.concrete, span - 0.02, height, 0.16, 0, 0, 0);
-    kit.box(PALETTE.frame, span, 0.06, 0.2, 0, height - 0.06, 0);
+    const root = new TransformNode(`wall_${span}_${height}_${thickness}_root`, scene);
+    const kit = new ModelKit(scene, `wall_${span}_${height}_${thickness}`);
+    kit.box(PALETTE.concrete, span - 0.02, height, thickness, 0, 0, 0);
+    kit.box(PALETTE.frame, span, 0.06, thickness + 0.04, 0, height - 0.06, 0);
     if (height >= 1) {
       // 継ぎ目と黄黒の帯
-      for (let i = 1; i < span; i += 1) kit.box(PALETTE.frameLight, 0.05, height - 0.1, 0.18, -span / 2 + i, 0, 0);
-      kit.hazardStripe(span - 0.1, 0.08, 0.17, 0, 0.12, 0, 'x', span * 4);
+      for (let i = 1; i < span; i += 1) kit.box(PALETTE.frameLight, 0.05, height - 0.1, thickness + 0.02, -span / 2 + i, 0, 0);
+      kit.hazardStripe(span - 0.1, 0.08, thickness + 0.01, 0, 0.12, 0, 'x', span * 4);
     }
     kit.build(root);
     return { root };
@@ -232,6 +232,7 @@ function buildCookerModel(scene) {
 export const FARM_MODEL_FACTORIES = {
   wall: wallModel(2, 2),
   wall_half: wallModel(1, 2),
+  wall_thick: wallModel(2, 2.5, 0.6), // 厚い壁（2026-12-16、Hub の射撃演習所の仕切り）
   wall_low: wallModel(2, 0.5),
   wall_low_half: wallModel(1, 0.5),
   fence: buildFenceModel,

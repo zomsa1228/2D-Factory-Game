@@ -539,6 +539,101 @@ export function buildEquipmentWorkshopModel(scene) {
 }
 STRUCTURE_MODEL_FACTORIES.equipment_workshop = buildEquipmentWorkshopModel;
 
+/* ---------------- Hub 複合施設の設備（2026-12-16） ---------------- */
+/** 司令部の端末（3×2）: PC の机と、Logi の通信台（立体映像の円盤） */
+export function buildHubHqModel(scene) {
+  const root = new TransformNode('hub_hq_root', scene);
+  const kit = new ModelKit(scene, 'hub_hq');
+  kit.chamferBox(PALETTE.concreteDark, 2.92, 0.1, 1.92, 0.14, 0, 0, 0);
+  // 机と3枚のモニター
+  kit.box(PALETTE.frame, 1.9, 0.72, 0.8, -0.45, 0.1, 0.35);
+  kit.box(PALETTE.steel, 2.0, 0.06, 0.9, -0.45, 0.82, 0.35);
+  for (const [x, r] of [[-1.15, 0.35], [-0.45, 0], [0.25, -0.35]]) {
+    kit.box(PALETTE.frame, 0.6, 0.42, 0.05, x, 1.0, 0.6, { ry: r });
+    kit.box(PALETTE.frameLight, 0.06, 0.12, 0.06, x, 0.88, 0.62);
+  }
+  kit.box(PALETTE.rubber, 0.7, 0.03, 0.22, -0.45, 0.88, 0.1);
+  // Logi の通信台（右）
+  kit.cylinder(PALETTE.frame, 0.7, 0.8, 0.5, 1.0, 0.1, -0.1, { tessellation: 8 });
+  kit.cylinder(PALETTE.orange, 0.06, 0.66, 0.66, 1.0, 0.6, -0.1, { tessellation: 8 });
+  kit.build(root);
+  const screen = glow(scene, 'hub_hq_screen', '#63e3d1');
+  for (const [x, r] of [[-1.15, 0.35], [-0.45, 0], [0.25, -0.35]]) {
+    const mesh = glowBox(scene, screen, 0.52, 0.34, 0.02, x, 1.04, 0.57, root);
+    mesh.rotation.y = r;
+  }
+  const holo = glow(scene, 'hub_hq_holo', '#8fe8ff');
+  const ring = MeshBuilder.CreateTorus('hub_hq_holo', { diameter: 0.5, thickness: 0.03, tessellation: 16 }, scene);
+  ring.material = holo;
+  ring.position.set(1.0, 1.15, -0.1);
+  ring.parent = root;
+  ring.metadata = { noShadow: true };
+  const core = MeshBuilder.CreateIcoSphere('hub_hq_core', { radius: 0.13, subdivisions: 1, flat: true }, scene);
+  core.material = holo;
+  core.position.set(1.0, 1.15, -0.1);
+  core.parent = root;
+  core.metadata = { noShadow: true };
+  return { root, animate(dt) { ring.rotation.y += dt * 0.8; core.rotation.y -= dt * 1.2; } };
+}
+STRUCTURE_MODEL_FACTORIES.hub_hq = buildHubHqModel;
+
+/** 掲示板（2×1）: 2本の脚に掛けた板と、貼り紙・課題の灯り */
+export function buildHubBoardModel(scene) {
+  const root = new TransformNode('hub_board_root', scene);
+  const kit = new ModelKit(scene, 'hub_board');
+  for (const x of [-0.85, 0.85]) kit.box(PALETTE.frame, 0.1, 2.0, 0.1, x, 0, 0.1);
+  kit.box('#7a5a3c', 1.8, 1.1, 0.08, 0, 0.75, 0.08);
+  kit.box(PALETTE.frame, 1.86, 0.08, 0.14, 0, 1.85, 0.08);
+  for (const [x, y, c] of [[-0.55, 1.2, '#e9e4d8'], [-0.1, 1.35, '#f2d16b'], [0.4, 1.15, '#e9e4d8'], [0.5, 0.9, PALETTE.orange], [-0.4, 0.88, '#e9e4d8']]) kit.box(c, 0.3, 0.32, 0.02, x, y, 0.03);
+  kit.build(root);
+  glowBox(scene, glow(scene, 'hub_board_lamp', PALETTE.glowTeal), 1.6, 0.04, 0.05, 0, 1.78, 0.02, root);
+  return { root };
+}
+STRUCTURE_MODEL_FACTORIES.hub_board = buildHubBoardModel;
+
+/** ショップ（2×2）: 屋根付きの売店。カウンターと品物の棚、橙の日よけ */
+export function buildHubShopModel(scene) {
+  const root = new TransformNode('hub_shop_root', scene);
+  const kit = new ModelKit(scene, 'hub_shop');
+  kit.chamferBox(PALETTE.concreteDark, 1.92, 0.1, 1.92, 0.14, 0, 0, 0);
+  kit.box(PALETTE.panel, 1.7, 0.9, 0.5, 0, 0.1, -0.45);
+  kit.box(PALETTE.steel, 1.8, 0.06, 0.6, 0, 1.0, -0.45);
+  kit.box(PALETTE.panel, 1.7, 1.8, 0.1, 0, 0.1, 0.8);
+  for (const y of [0.7, 1.15, 1.55]) kit.box(PALETTE.frameLight, 1.6, 0.04, 0.3, 0, y, 0.6);
+  for (const [x, y, c] of [[-0.5, 0.74, PALETTE.orange], [0.1, 0.74, '#63a0d9'], [0.55, 1.19, '#d9c45b'], [-0.3, 1.19, '#7ac36a']]) kit.box(c, 0.25, 0.22, 0.2, x, y, 0.6);
+  for (const x of [-0.88, 0.88]) for (const z of [-0.85, 0.8]) kit.box(PALETTE.frame, 0.08, 2.1, 0.08, x, 0.1, z);
+  // 日よけ（前に傾けた屋根）
+  kit.box(PALETTE.orange, 2.0, 0.06, 1.9, 0, 2.15, 0, { rx: -0.12 });
+  kit.hazardStripe(1.9, 0.06, 0.04, 0, 2.08, -0.98, 'x', 8);
+  kit.build(root);
+  return { root };
+}
+STRUCTURE_MODEL_FACTORIES.hub_shop = buildHubShopModel;
+
+/** Hub 発電所の操作盤（3×2）: 燃料の投入口・発電機の筒・メーター */
+export function buildHubPowerStationModel(scene) {
+  const root = new TransformNode('hub_power_station_root', scene);
+  const kit = new ModelKit(scene, 'hub_power_station');
+  kit.chamferBox(PALETTE.concreteDark, 2.92, 0.12, 1.92, 0.14, 0, 0, 0);
+  kit.hazardStripe(2.7, 0.05, 0.04, 0, 0.12, -0.95, 'x', 11);
+  // 燃焼室と投入口
+  kit.chamferBox(PALETTE.frame, 1.3, 1.0, 1.2, 0.25, -0.65, 0.12, 0.2);
+  kit.box(PALETTE.steel, 0.6, 0.3, 0.4, -0.65, 1.12, -0.1);
+  kit.box(PALETTE.rubber, 0.6, 0.4, 0.06, -0.65, 0.3, -0.42);
+  // 発電機の筒と煙突
+  kit.pipe(PALETTE.frameLight, 0.45, 0.6, 0.6, 0.55, 0.3, 'x');
+  kit.cylinder(PALETTE.panelShade, 1.4, 0.24, 0.2, 1.1, 0.12, 0.55, { tessellation: 8 });
+  kit.cylinder(PALETTE.orange, 0.1, 0.26, 0.26, 1.1, 1.52, 0.55, { tessellation: 8 });
+  // 操作盤
+  kit.box(PALETTE.panel, 0.8, 1.1, 0.2, 0.7, 0.12, -0.55);
+  kit.box(PALETTE.frame, 0.6, 0.3, 0.04, 0.7, 0.8, -0.66);
+  kit.build(root);
+  glowBox(scene, glow(scene, 'hub_power_fire', '#ff8a2e'), 0.5, 0.3, 0.03, -0.65, 0.35, -0.46, root);
+  glowBox(scene, glow(scene, 'hub_power_meter', '#63e3d1'), 0.5, 0.2, 0.02, 0.7, 0.85, -0.69, root);
+  return { root };
+}
+STRUCTURE_MODEL_FACTORIES.hub_power_station = buildHubPowerStationModel;
+
 /**
  * クラフトテーブル（横長3×2、2026-12-16）: 木の天板の長い作業台に、ハンマー・のこぎり・材料の箱。
  * 装備製作台・ガンスミス台と同じ並びの形で、色は木と鋼で見分ける

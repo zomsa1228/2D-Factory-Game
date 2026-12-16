@@ -41,6 +41,7 @@ import { PortraitCompact } from './ui/portraitCompact.js';
 import { LogiComms } from './ui/logiComms.js';
 import { DayClock } from './systems/dayClock.js';
 import { DIRS } from './world/directions.js';
+import { buildHubComplex } from './systems/hubComplex.js';
 import { Handcraft, EQUIPMENT_STATION, GUN_STATION } from './systems/handcraft.js';
 import { Gunsmith } from './systems/gunsmith.js';
 import { Fishing } from './systems/fishing.js';
@@ -509,6 +510,7 @@ class Game {
     this.story?.loadFrom({ fresh: true });
     this.dayClock.loadFrom(null);
     this.respawnBedId = null;
+    this.hubComplexBuilt = false;
     this.factory.setCloud({});
     this.handcraft.loadFrom({});
     this.equipCraft.loadFrom({});
@@ -913,6 +915,7 @@ class Game {
     this.areas.reset();
     this.dayClock.loadFrom(saved.dayClock ?? null);
     this.respawnBedId = saved.respawnBedId ?? null; // 2026-12-16: 復活地点のベッド
+    this.hubComplexBuilt = Boolean(saved.hubComplexBuilt); // 2026-12-16: Hub の複合施設を建てたか
     this.factory.setCloud(saved.cloud ?? {});
     this.returnUnusableHubFuel();
     this.handcraft.loadFrom(saved.handcraft);
@@ -976,6 +979,18 @@ class Game {
     this.equipCraft.tick(this.panels.benchCraft === this.equipCraft);
     this.gunCraft.tick(this.panels.benchCraft === this.gunCraft);
     this.saveSystem.tick();
+    this.checkHubComplex();
+  }
+
+  /** チュートリアルを終えたら（飛ばしたら）Hub の複合施設を建てる（2026-12-16、1回だけ） */
+  checkHubComplex() {
+    if (this.hubComplexBuilt || !this.hubBuilding || (this.hub.growthStage ?? 0) < 3) return;
+    this.hubComplexBuilt = true;
+    const result = buildHubComplex(this);
+    if (!result) return;
+    this.hud.toast(result.skipped
+      ? `Hub が壁で囲まれた複合施設になりました（ほかの物があった ${result.skipped} か所は建てていません）`
+      : 'Hub が壁で囲まれた複合施設になりました。司令部・掲示板・ショップ・作業台・射撃演習所があります', 'good');
   }
 
   /** プレイヤーがクラフトテーブル（2026-12-16）の近くにいるか */
@@ -1323,8 +1338,13 @@ class Game {
   interact(target = this.interactionTarget) {
     if (!target) return;
     if (target.kind === 'farmAction') return this.doFarmAction(target);
+    const facility = target.kind === 'building' ? this.data.buildings.get(target.building.typeId) : null;
     if (target.kind === 'hub') this.panels.open('hub');
-    else if (target.kind === 'building') {
+    else if (facility?.kind === 'hub_facility') {
+      // Hub 複合施設の設備（2026-12-16）: Hub の画面をその施設のタブで開く
+      this.panels.hubTab = facility.hubTab;
+      this.panels.open('hub');
+    } else if (target.kind === 'building') {
       this.panels.machineSignature = null;
       this.panels.open('machine', target.building.id);
       // 2026-12-09 Sonniss: 収納・コンテナを開けたときはふたを開ける音

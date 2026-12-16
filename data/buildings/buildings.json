@@ -805,6 +805,78 @@
       "generatorSameAs": "biomass_burner"
     },
     {
+      "id": "hub_hq",
+      "name": "司令部の端末",
+      "kind": "hub_facility",
+      "hubTab": "cloud",
+      "category": "special",
+      "model": "hub_hq",
+      "size": {
+        "width": 3,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub 複合施設の司令部にある PC と Logi の通信台。Hub の保管（クラウド）を開く。隣のベッドが最初の復活地点。"
+    },
+    {
+      "id": "hub_board",
+      "name": "掲示板",
+      "kind": "hub_facility",
+      "hubTab": "deliver",
+      "category": "special",
+      "model": "hub_board",
+      "size": {
+        "width": 2,
+        "depth": 1,
+        "height": 2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub 複合施設の中央の掲示板。納品と課題を見る（Hub の「納品」と同じ）。"
+    },
+    {
+      "id": "hub_shop",
+      "name": "ショップ",
+      "kind": "hub_facility",
+      "hubTab": "shop",
+      "category": "special",
+      "model": "hub_shop",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub 複合施設の中央の売店。チケットで品物を買う（Hub の「ショップ」と同じ）。"
+    },
+    {
+      "id": "hub_power_station",
+      "name": "Hub 発電所",
+      "kind": "hub_facility",
+      "hubTab": "power",
+      "category": "special",
+      "model": "hub_power_station",
+      "size": {
+        "width": 3,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub 複合施設の発電所の操作盤。Hub の「発電所」と同じ（燃料を入れる・送電）。"
+    },
+    {
       "id": "death_crate",
       "name": "落とし物ボックス",
       "kind": "storage",
@@ -3399,6 +3471,30 @@
       ],
       "unlockedAtStart": true,
       "description": "幅1の壁。グリッドの縁に付く。"
+    },
+    {
+      "id": "wall_thick",
+      "name": "厚い壁",
+      "kind": "wall",
+      "category": "wall",
+      "model": "wall_thick",
+      "size": {
+        "width": 2,
+        "depth": 1,
+        "height": 2.5
+      },
+      "placement": "edge",
+      "span": 2,
+      "wallHeight": 2.5,
+      "thickness": 0.6,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 4
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "グリッドの縁に付く分厚い壁（幅2・高さ2.5）。射撃演習所の仕切りなどに。"
     },
     {
       "id": "door",

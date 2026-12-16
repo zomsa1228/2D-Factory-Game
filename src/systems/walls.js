@@ -26,7 +26,7 @@ export function wallSegments(def, building) {
 export function wallBox(def, building) {
   const span = def.span ?? 1;
   const height = def.wallHeight ?? def.size?.height ?? 2;
-  const thickness = 0.16;
+  const thickness = def.thickness ?? 0.16;
   const y = building.y ?? 0;
   if (wallAxis(building) === 'h') return { cx: building.x + span / 2, cz: building.z, sx: span, sz: thickness, y, height, axis: 'h' };
   return { cx: building.x, cz: building.z + span / 2, sx: thickness, sz: span, y, height, axis: 'v' };
