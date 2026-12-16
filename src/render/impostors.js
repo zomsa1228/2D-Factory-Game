@@ -22,6 +22,10 @@ precision highp float;
 attribute vec3 position;
 attribute vec3 normal;
 attribute vec4 color;
+#ifdef CUTOUT
+attribute vec2 uv;
+varying vec2 vUV;
+#endif
 #include<instancesDeclaration>
 uniform mat4 viewProjection;
 varying vec3 vN;
@@ -31,17 +35,44 @@ void main(void) {
   gl_Position = viewProjection * finalWorld * vec4(position, 1.0);
   vN = normal;
   vC = color.rgb;
+#ifdef CUTOUT
+  vUV = uv;
+#endif
 }`;
+// 素材サイトのモデル（葉・草の切り抜き）用: アトラスの不透明度で穴を開け、色はアトラス × 頂点色
+const CUTOUT_HEAD = `
+#ifdef CUTOUT
+uniform sampler2D cutout;
+varying vec2 vUV;
+#endif`;
+const CUTOUT_TEST = `
+#ifdef CUTOUT
+  vec4 cut = texture2D(cutout, vUV);
+  if (cut.a < 0.45) discard;
+#endif`;
 const BAKE_ALBEDO = `
 precision highp float;
 varying vec3 vN;
 varying vec3 vC;
-void main(void) { gl_FragColor = vec4(vC, 1.0); }`;
+${CUTOUT_HEAD}
+void main(void) {
+${CUTOUT_TEST}
+  vec3 c = vC;
+#ifdef CUTOUT
+  c *= cut.rgb;
+#endif
+  gl_FragColor = vec4(c, 1.0);
+}`;
 const BAKE_NORMAL = `
 precision highp float;
 varying vec3 vN;
 varying vec3 vC;
-void main(void) { gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0); }`;
+${CUTOUT_HEAD}
+void main(void) {
+${CUTOUT_TEST}
+  vec3 n = normalize(vN);
+  gl_FragColor = vec4(n * 0.5 + 0.5, 1.0);
+}`;
 
 /** 格子の点 (i, j) の方向（半八面体）。シェーダーの impDir と同じ式 */
 function gridDirection(i, j) {
@@ -287,14 +318,28 @@ export class ImpostorSystem {
     camera.layerMask = BAKE_LAYER;
     // 撮影用のカメラはシーンに入れたままにする（外すと何も写らない）。ふだんの画面には使わない（第4引数 false）
 
-    const makeMaterial = (name, fragment) => new ShaderMaterial(name, scene, { vertexSource: BAKE_VERTEX, fragmentSource: fragment }, {
-      attributes: ['position', 'normal', 'color'],
-      uniforms: ['world', 'viewProjection'],
-    });
+    const makeMaterial = (name, fragment, cutout = null) => {
+      const material = new ShaderMaterial(name, scene, { vertexSource: BAKE_VERTEX, fragmentSource: fragment }, {
+        attributes: cutout ? ['position', 'normal', 'color', 'uv'] : ['position', 'normal', 'color'],
+        uniforms: ['world', 'viewProjection'],
+        samplers: cutout ? ['cutout'] : [],
+        defines: cutout ? ['#define CUTOUT'] : [],
+      });
+      if (cutout) material.setTexture('cutout', cutout);
+      material.backFaceCulling = !cutout; // 葉・草の板は両面
+      return material;
+    };
     const albedoMat = makeMaterial('impostor_bake_albedo', BAKE_ALBEDO);
     const normalMat = makeMaterial('impostor_bake_normal', BAKE_NORMAL);
-    albedoMat.backFaceCulling = true;
-    normalMat.backFaceCulling = true;
+    // 切り抜きのあるモデル（素材サイトの木など）はアトラスごとに専用の材質
+    const cutoutMats = new Map(); // texture → { albedo, normal }
+    const materialsFor = (source) => {
+      const texture = source.metadata?.siteMasked ? source.material?.diffuseTexture : null;
+      if (!texture) return { albedo: albedoMat, normal: normalMat };
+      if (!cutoutMats.has(texture)) cutoutMats.set(texture, { albedo: makeMaterial('impostor_bake_albedo_cut', BAKE_ALBEDO, texture), normal: makeMaterial('impostor_bake_normal_cut', BAKE_NORMAL, texture) });
+      return cutoutMats.get(texture);
+    };
+    const bakeMaterials = new Map(); // bake mesh → { albedo, normal }
 
     const bakeMeshes = [];
     for (const proto of this.protos) {
@@ -334,10 +379,11 @@ export class ImpostorSystem {
       }
       copy.thinInstanceSetBuffer('matrix', matrices, 16, true);
       copy.thinInstanceRefreshBoundingInfo(false);
+      bakeMaterials.set(copy, materialsFor(source));
       bakeMeshes.push(copy);
     }
 
-    const makeTarget = (name, material) => {
+    const makeTarget = (name, kind) => {
       const rtt = new RenderTargetTexture(name, { width: size, height: size }, scene, {
         generateMipMaps: true,
         type: Constants.TEXTURETYPE_UNSIGNED_BYTE,
@@ -349,21 +395,22 @@ export class ImpostorSystem {
       rtt.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
       rtt.renderParticles = false;
       rtt.renderSprites = false;
-      for (const mesh of bakeMeshes) rtt.setMaterialForRendering(mesh, material);
+      for (const mesh of bakeMeshes) rtt.setMaterialForRendering(mesh, bakeMaterials.get(mesh)[kind]);
       rtt.wrapU = Constants.TEXTURE_CLAMP_ADDRESSMODE;
       rtt.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE;
       rtt.anisotropicFilteringLevel = 1;
       return rtt;
     };
-    this.albedo = makeTarget('impostor_albedo', albedoMat);
-    this.normal = makeTarget('impostor_normal', normalMat);
+    this.albedo = makeTarget('impostor_albedo', 'albedo');
+    this.normal = makeTarget('impostor_normal', 'normal');
 
     // 材質の準備ができてから1回だけ撮る（できる前に撮ると空の画像になる）
     let tries = 0;
     const observer = scene.onBeforeRenderObservable.add(() => {
       tries += 1;
       const ready = this.albedo.isReadyForRendering() && this.normal.isReadyForRendering()
-        && bakeMeshes.every((mesh) => albedoMat.isReady(mesh, true) && normalMat.isReady(mesh, true));
+        && bakeMeshes.every((mesh) => bakeMaterials.get(mesh).albedo.isReady(mesh, true) && bakeMaterials.get(mesh).normal.isReady(mesh, true))
+        && [...cutoutMats.keys()].every((texture) => texture.isReady());
       if (!ready && tries < 600) return;
       scene.onBeforeRenderObservable.remove(observer);
       this.albedo.render(false);
@@ -372,6 +419,7 @@ export class ImpostorSystem {
       for (const mesh of bakeMeshes) mesh.dispose(false, false);
       albedoMat.dispose();
       normalMat.dispose();
+      for (const mats of cutoutMats.values()) { mats.albedo.dispose(); mats.normal.dispose(); }
       camera.dispose();
       this.albedo.renderList = [];
       this.normal.renderList = [];

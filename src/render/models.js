@@ -14,6 +14,8 @@
  */
 import { ModelKit, paint } from './modelKit.js';
 import { buildBiomassBurnerModel } from './powerModels.js';
+import { buildSiteModel } from './siteModels.js';
+import NATURE_MODELS from '../../assets/site/natureModelData.js';
 
 const { TransformNode, MeshBuilder, Color3, StandardMaterial } = BABYLON;
 
@@ -762,59 +764,18 @@ export function buildOreNodeModel(scene, purity, random, resource = 'iron_ore') 
 /* 木・岩・草（インスタンス用の元メッシュ）                                */
 /* ================================================================== */
 export function buildDecorationPrototypes(scene) {
-  const hide = (mesh) => {
+  // 2026-12-16: 木・岩・草・花は素材サイト（Free Game 3D Assets、CC0）のモデル。変換は tools/site-models
+  const site = (name) => {
+    const mesh = buildSiteModel(scene, NATURE_MODELS, name);
     mesh.isVisible = false;
     mesh.isPickable = false;
     return mesh;
   };
-
-  // 針葉樹（2色）
-  const conifer = (name, leaf, leafDark) => {
-    const kit = new ModelKit(scene, name);
-    kit.cylinder(PALETTE.trunk, 0.6, 0.26, 0.18, 0, 0, 0, { tessellation: 5 });
-    kit.cylinder(leafDark, 0.9, 1.35, 0.25, 0, 0.45, 0, { tessellation: 6 });
-    kit.cylinder(leaf, 0.8, 1.05, 0.15, 0, 1.0, 0, { tessellation: 6, ry: 0.4 });
-    kit.cylinder(leaf, 0.7, 0.7, 0, 0, 1.5, 0, { tessellation: 6, ry: 0.8, shade: 1.08 });
-    return hide(kit.build(undefined, { textured: false }));
-  };
-  // 広葉樹（丸い葉のかたまり）
-  const broadleaf = (name, leaf) => {
-    const kit = new ModelKit(scene, name);
-    kit.cylinder(PALETTE.trunk, 0.9, 0.24, 0.16, 0, 0, 0, { tessellation: 5 });
-    kit.box(PALETTE.trunk, 0.08, 0.35, 0.08, 0.15, 0.6, 0, { rz: -0.6 });
-    kit.blob(leaf, 0.6, 0, 1.25, 0, { sy: 0.85 });
-    kit.blob(leaf, 0.42, 0.42, 1.05, 0.1, { shade: 0.9 });
-    kit.blob(leaf, 0.4, -0.35, 1.1, -0.2, { shade: 1.08 });
-    return hide(kit.build(undefined, { textured: false }));
-  };
-  // 岩（苔つき）
-  const rock = (name) => {
-    const kit = new ModelKit(scene, name);
-    kit.blob(PALETTE.rock, 0.45, 0, 0.15, 0, { sx: 1.1, sy: 0.7, sz: 0.95 });
-    kit.blob(PALETTE.rockDark, 0.28, 0.35, 0.08, 0.15, { sy: 0.7 });
-    kit.blob(PALETTE.moss, 0.3, -0.05, 0.37, 0.05, { sy: 0.25 });
-    return hide(kit.build(undefined, { textured: false }));
-  };
-  // 草むら・花（小さいので大量に置く）
-  const grass = (name, hex) => {
-    const kit = new ModelKit(scene, name);
-    kit.cylinder(hex, 0.28, 0.1, 0, -0.08, 0, 0, { tessellation: 3, rz: 0.3 });
-    kit.cylinder(hex, 0.34, 0.1, 0, 0.04, 0, 0.05, { tessellation: 3, rz: -0.2, shade: 1.1 });
-    kit.cylinder(hex, 0.24, 0.1, 0, 0.1, 0, -0.06, { tessellation: 3, rx: 0.3, shade: 0.9 });
-    return hide(kit.build(undefined, { textured: false }));
-  };
-  const flower = (name, petal) => {
-    const kit = new ModelKit(scene, name);
-    kit.cylinder(PALETTE.leafB, 0.22, 0.03, 0.03, 0, 0, 0, { tessellation: 3 });
-    kit.box(petal, 0.12, 0.06, 0.12, 0, 0.22, 0);
-    return hide(kit.build(undefined, { textured: false }));
-  };
-
   return {
-    tree: [conifer('tree_pine_a', PALETTE.pine, PALETTE.pineDark), conifer('tree_pine_b', '#4c7550', '#3a5e44'), broadleaf('tree_round_a', PALETTE.leafA), broadleaf('tree_round_b', PALETTE.leafC)],
-    rock: [rock('rock_a')],
-    grass: [grass('grass_a', '#6c8752'), grass('grass_b', '#839a5c')],
-    flower: [flower('flower_white', '#f3efe2'), flower('flower_yellow', '#f2c94c'), flower('flower_pink', '#e98aa0')],
+    tree: [site('tree_pine_a'), site('tree_pine_b'), site('tree_round_a'), site('tree_round_b')],
+    rock: [site('rock_a'), site('rock_b'), site('rock_c')],
+    grass: [site('grass_a'), site('grass_b')],
+    flower: [site('flower_white'), site('flower_yellow'), site('flower_pink')],
   };
 }
 

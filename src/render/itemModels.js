@@ -8,6 +8,8 @@
  * - 未定義のアイテムは、アイテムの色の木箱で表示する（Mod で追加したアイテムなど）。
  */
 import { ModelKit, paint } from './modelKit.js';
+import { buildSiteModel } from './siteModels.js';
+import SITE_ITEMS from '../../assets/site/itemModelData.js';
 
 const { MeshBuilder, Mesh, VertexData, VertexBuffer } = BABYLON;
 
@@ -351,6 +353,28 @@ const BUILDERS = {
   water: (k, c) => droplet(k, c),
   crude_oil: (k, c) => droplet(k, '#2b2622'),
   heavy_oil_residue: (k, c) => droplet(k, c),
+  // 2026-12-16: 箱のままだった液体（燃料・ターボ燃料・ロケット燃料・アルミナ溶液・間欠泉）
+  fuel: (k, c) => droplet(k, c),
+  turbo_fuel: (k, c) => {
+    droplet(k, c);
+    k.box(shade(c, 1.45), 0.012, 0.05, 0.012, 0.06, 0.07, 0.04, { rz: 0.5 }); // 火花のような光の筋
+  },
+  rocket_fuel: (k, c) => {
+    droplet(k, c);
+    k.cylinder(shade(c, 1.5), 0.02, 0.05, 0.05, 0, 0.2, 0, { tessellation: 8 }); // 先が光る
+  },
+  alumina_solution: (k, c) => {
+    droplet(k, c);
+    for (const [x, y, z] of [[0.03, 0.06, 0.05], [-0.04, 0.1, 0.04], [0.01, 0.13, 0.06]]) k.blob('#ffffff', 0.012, x, y, z, { subdivisions: 1 }); // 溶けた粒
+  },
+  geyser: (k, c) => {
+    // 間欠泉の湯気: 吹き上がる白い湯気のかたまり
+    k.cylinder(shade(c, 0.6), 0.008, 0.2, 0.2, 0, 0, 0, { tessellation: 12 });
+    k.blob(c, 0.06, 0, 0.06, 0, { subdivisions: 1, sy: 0.8 });
+    k.blob(shade(c, 1.05), 0.055, 0.03, 0.13, 0.01, { subdivisions: 1 });
+    k.blob(shade(c, 1.1), 0.045, -0.02, 0.2, -0.01, { subdivisions: 1 });
+    k.blob(shade(c, 1.15), 0.035, 0.01, 0.26, 0.02, { subdivisions: 1 });
+  },
   dagger: (k, c) => {
     // 刃は水平（上から見て斜めに写す）。柄は革巻き
     k.prism(c, [[-0.026, 0], [0.026, 0], [0.018, 0.14], [0, 0.185], [-0.018, 0.14]], 0.012, 0, 0.006, -0.03);
@@ -959,6 +983,12 @@ export function hasItemModel(itemId) {
  * @returns {BABYLON.Mesh}
  */
 export function buildItemModel(scene, gameData, itemId) {
+  // 2026-12-16: 素材サイト（Free Game 3D Assets、CC0）のモデルがあるアイテムはそれを使う（tools/site-models で変換）
+  if (SITE_ITEMS.models[itemId]) {
+    const mesh = buildSiteModel(scene, SITE_ITEMS, itemId, `item_${itemId}`);
+    mesh.isPickable = false;
+    return mesh;
+  }
   const item = gameData.items.get(itemId);
   const color = item?.color ?? '#999999';
   const kit = new ItemKit(scene, `item_${itemId}`);

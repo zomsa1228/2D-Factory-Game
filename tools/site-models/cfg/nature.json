@@ -1,0 +1,140 @@
+{
+ "header": "自然物（木・岩・草・花）。素材: Free Game 3D Assets（CC0）nature-tree-conifer-kit / nature-tree-broadleaf-kit / nature-giant-boulder-kit / nature-terrain-grass-detail-kit / nature-flower-kit",
+ "slot": 256,
+ "models": [
+  {
+   "name": "tree_pine_a",
+   "file": "downloads/nature-tree-conifer-kit.glb",
+   "nodes": [
+    "CSP_*"
+   ],
+   "height": 1.9,
+   "gain": 1.1,
+   "foliageNormals": 0.85,
+   "cardKeep": 0.5,
+   "simplify": 0.3,
+   "simplifyError": 0.05
+  },
+  {
+   "name": "tree_pine_b",
+   "file": "downloads/nature-tree-conifer-kit.glb",
+   "nodes": [
+    "CFI_*"
+   ],
+   "height": 1.9,
+   "gain": 1.1,
+   "foliageNormals": 0.85,
+   "cardKeep": 0.5,
+   "simplify": 0.3,
+   "simplifyError": 0.05
+  },
+  {
+   "name": "tree_round_a",
+   "file": "downloads/nature-tree-broadleaf-kit.glb",
+   "nodes": [
+    "TBI_*"
+   ],
+   "height": 1.9,
+   "gain": 1.1,
+   "foliageNormals": 0.85,
+   "cardKeep": 0.5,
+   "simplify": 0.3,
+   "simplifyError": 0.05
+  },
+  {
+   "name": "tree_round_b",
+   "file": "downloads/nature-tree-broadleaf-kit.glb",
+   "nodes": [
+    "TBE_*"
+   ],
+   "height": 1.9,
+   "gain": 1.1,
+   "foliageNormals": 0.85,
+   "cardKeep": 0.5,
+   "simplify": 0.3,
+   "simplifyError": 0.05
+  },
+  {
+   "name": "rock_a",
+   "file": "downloads/nature-giant-boulder-kit.glb",
+   "nodes": [
+    "GB_Erratic"
+   ],
+   "width": 0.85,
+   "simplify": 0.25,
+   "gain": 1.1
+  },
+  {
+   "name": "rock_b",
+   "file": "downloads/nature-giant-boulder-kit.glb",
+   "nodes": [
+    "GB_Split"
+   ],
+   "width": 0.85,
+   "simplify": 0.25,
+   "gain": 1.1
+  },
+  {
+   "name": "rock_c",
+   "file": "downloads/nature-giant-boulder-kit.glb",
+   "nodes": [
+    "GB_TorRidge"
+   ],
+   "width": 0.85,
+   "simplify": 0.4,
+   "gain": 1.1
+  },
+  {
+   "name": "grass_a",
+   "file": "downloads/nature-terrain-grass-detail-kit.glb",
+   "nodes": [
+    "TD_Weed"
+   ],
+   "height": 0.32,
+   "foliageNormals": 0.6,
+   "cardKeep": 0.4
+  },
+  {
+   "name": "grass_b",
+   "file": "downloads/nature-terrain-grass-detail-kit.glb",
+   "nodes": [
+    "TD_SeedGrass"
+   ],
+   "height": 0.38,
+   "foliageNormals": 0.6,
+   "cardKeep": 0.4
+  },
+  {
+   "name": "flower_white",
+   "file": "downloads/nature-flower-kit.glb",
+   "nodes": [
+    "FlowerDaisy_*"
+   ],
+   "height": 0.3,
+   "foliageNormals": 0.6,
+   "simplify": 0.5
+  },
+  {
+   "name": "flower_yellow",
+   "file": "downloads/nature-flower-kit.glb",
+   "nodes": [
+    "FlowerTulip_*"
+   ],
+   "height": 0.3,
+   "foliageNormals": 0.6,
+   "simplify": 0.5
+  },
+  {
+   "name": "flower_pink",
+   "file": "downloads/nature-flower-kit.glb",
+   "nodes": [
+    "FlowerConeflower_*"
+   ],
+   "height": 0.34,
+   "foliageNormals": 0.6,
+   "simplify": 0.5
+  }
+ ],
+ "atlasGain": 1.45,
+ "atlasSaturation": 1.1
+}
