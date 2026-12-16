@@ -34,30 +34,122 @@ export function toUiRect(rect) {
   return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top };
 }
 
+/** iPhone・iPad か（Mac のふりをする iPad も含む） */
+function isIOS() {
+  const ua = navigator.userAgent || '';
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+/** いま測れる値（オプションの「UIの大きさ」に出して、うまく行かないときに教えてもらう） */
+export function viewMetrics() {
+  return {
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight,
+    screenWidth: window.screen?.width || 0,
+    screenHeight: window.screen?.height || 0,
+    dpr: window.devicePixelRatio || 1,
+    coarse: Boolean(window.matchMedia?.('(pointer: coarse)').matches),
+    ios: isIOS(),
+  };
+}
+
 /** 外から拡大されているか調べて、縮める割合を返す（1 = 拡大されていない） */
 export function detectViewScale() {
+  const m = viewMetrics();
   // マウスで操作するPCでは、横に並べた狭い枠で開いていることが多いので触らない
-  if (!window.matchMedia?.('(pointer: coarse)').matches) return 1;
-  const sw = window.screen?.width || 0;
-  const sh = window.screen?.height || 0;
-  if (!sw || !sh) return 1;
-  const land = window.innerWidth > window.innerHeight;
-  const screenW = land ? Math.max(sw, sh) : Math.min(sw, sh);
-  const screenH = land ? Math.min(sw, sh) : Math.max(sw, sh);
-  const rw = window.innerWidth / screenW;
-  const rh = window.innerHeight / screenH;
+  if (!m.coarse && !m.ios) return 1;
+  const found = [];
+  // ① 画面の幅に対してページの幅が狭い（拡大されると innerWidth だけ小さくなる）
+  if (m.screenWidth && m.screenHeight) {
+    const land = m.innerWidth > m.innerHeight;
+    const screenW = land ? Math.max(m.screenWidth, m.screenHeight) : Math.min(m.screenWidth, m.screenHeight);
+    const screenH = land ? Math.min(m.screenWidth, m.screenHeight) : Math.max(m.screenWidth, m.screenHeight);
+    const rw = m.innerWidth / screenW;
+    const rh = m.innerHeight / screenH;
+    // 幅だけ狭い（iPad の画面分割など）のは拡大ではない。拡大なら高さも同じくらい（上のバーの分だけ）縮んでいる
+    if (rw < 0.87 && rh <= rw + 0.25) found.push(rw);
+  }
+  // ② iPhone・iPad の画素の比は 2 か 3。拡大されるとこれが 4.5 などに増える（画面の幅も一緒に縮む場合はこちらで分かる）
+  if (m.ios && m.dpr > 1) {
+    const base = m.dpr >= 2.99 ? 3 : m.dpr >= 1.99 ? 2 : 1;
+    const r = base / m.dpr;
+    if (r < 0.87) found.push(r);
+  }
   // 1.15倍より小さい拡大は打ち消さない
-  if (rw > 0.87) return 1;
-  // 幅だけ狭い（iPad の画面分割など）のは拡大ではない。拡大なら高さも同じくらい（上のバーの分だけ）縮んでいる
-  if (rh > rw + 0.25) return 1;
-  return Math.max(0.4, rw);
+  if (!found.length) return 1;
+  return Math.max(0.4, Math.min(...found));
+}
+
+let manual = 0; // オプションの「UIの大きさ」（%）。0 = 自動
+
+/** オプションの「UIの大きさ」を当てる（0 = 自動、50〜100 = その大きさに固定） */
+export function setViewScaleSetting(percent) {
+  manual = Number(percent) || 0;
+  applyViewScale();
+}
+
+/** 自動で見つけた割合（オプションの説明用） */
+export function autoViewScale() {
+  return detectViewScale();
+}
+
+/*
+ * 文字だけの拡大（2026-12-16）: iPhone の Claude アプリでは、ページの幅はそのままで文字だけ約1.5倍になることがある
+ * （「さらに大きな文字」などの文字サイズの設定がページにも掛かる）。枠は同じ大きさのまま文字があふれて、UIが大きく見える。
+ * 同じ文字列を「ページの文字」と「canvas の文字」（こちらは拡大されない）で測って倍率 k を出し、
+ * text-size-adjust を 100/k % にして打ち消す。打ち消せたかはもう一度測って確かめる
+ */
+export const textZoom = { k: 1, after: 1 };
+
+function measureTextZoom() {
+  if (!document.body) return 1;
+  const sample = 'MMMMMMMMMM';
+  const span = document.createElement('span');
+  span.textContent = sample;
+  span.setAttribute('aria-hidden', 'true');
+  span.style.cssText = 'position:absolute;left:-9999px;top:0;font:100px/1 monospace;white-space:nowrap;visibility:hidden;pointer-events:none';
+  document.body.append(span);
+  const dom = span.offsetWidth; // 縮めた body の transform に左右されない
+  span.remove();
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return 1;
+  ctx.font = '100px monospace';
+  const ref = ctx.measureText(sample).width;
+  return ref > 0 && dom > 0 ? dom / ref : 1;
+}
+
+function setTextAdjust(value) {
+  const style = document.documentElement.style;
+  style.setProperty('-webkit-text-size-adjust', value);
+  style.setProperty('text-size-adjust', value);
+}
+
+/** 文字だけの拡大を見つけて打ち消す */
+export function applyTextZoomFix() {
+  setTextAdjust('100%');
+  const k = measureTextZoom();
+  textZoom.k = k;
+  textZoom.after = k;
+  if (k > 1.1 || k < 0.9) {
+    setTextAdjust(`${Math.round(100 / k)}%`);
+    textZoom.after = measureTextZoom();
+    // 打ち消せない環境（値が効かない・逆に効く）なら元に戻す
+    if (Math.abs(textZoom.after - 1) > Math.abs(k - 1)) {
+      setTextAdjust('100%');
+      textZoom.after = k;
+    }
+  } else {
+    document.documentElement.style.removeProperty('-webkit-text-size-adjust');
+    document.documentElement.style.removeProperty('text-size-adjust');
+  }
+  return textZoom;
 }
 
 let onChange = null;
 
 /** 拡大の打ち消しを当てる（起動時・画面の大きさが変わったとき） */
 export function applyViewScale() {
-  const f = detectViewScale();
+  const f = manual >= 30 && manual <= 150 ? manual / 100 : detectViewScale();
   const root = document.documentElement;
   const changed = f !== viewScale.f;
   viewScale.f = f;
@@ -78,7 +170,11 @@ export function applyViewScale() {
 /** 起動時に一度呼ぶ。画面の向き・大きさが変わったら当て直す */
 export function initViewScale(changed) {
   onChange = changed ?? null;
+  applyTextZoomFix();
   applyViewScale();
   window.addEventListener('resize', () => applyViewScale());
   window.visualViewport?.addEventListener('resize', () => applyViewScale());
+  // 向きを変えたとき・フォントを読み終えたときに測り直す
+  window.addEventListener('orientationchange', () => setTimeout(applyTextZoomFix, 300));
+  document.fonts?.ready?.then(() => applyTextZoomFix());
 }

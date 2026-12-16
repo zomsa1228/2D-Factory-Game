@@ -28,6 +28,7 @@ import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey } from 
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
 import { GEAR_SLOTS } from '../systems/gear.js';
 import { readInstalledMods, writeInstalledMods, parseModText, SAMPLE_MOD } from '../core/modLoader.js';
+import { autoViewScale, textZoom, viewMetrics, viewScale } from './viewScale.js';
 
 const PURITY_NAMES = { low: '低純度', normal: '通常純度', high: '高純度' };
 const FEATURE_NAMES = { cloud_storage: 'インターネット（クラウドストレージをどこからでも利用）' };
@@ -2692,6 +2693,21 @@ export class Panels {
       this.renderSoundSection(),
       el('div', { class: 'save-section' }, [
         el('h3', { class: 'save-section__title', text: '表示' }),
+        // UIの大きさ（2026-12-16 ユーザー「アーティファクトで開くとUIがでかい」）。自動はページの拡大を見つけて縮め戻す（src/ui/viewScale.js）
+        el('label', { class: 'field sound-settings__row options-row' }, [
+          el('span', { text: 'UIの大きさ' }),
+          el('select', { class: 'select', 'aria-label': 'UIの大きさ', onchange: (event) => { settings.set('uiScale', Number(event.target.value)); this.render(); } },
+            [[0, '自動'], [100, '100%'], [90, '90%'], [80, '80%'], [70, '70%'], [60, '60%'], [50, '50%']].map(([value, text]) => el('option', { value, text, selected: settings.get('uiScale') === value }))),
+        ]),
+        (() => {
+          const m = viewMetrics();
+          const auto = autoViewScale();
+          const now = Math.round(viewScale.f * 100);
+          const text = `${auto < 1 ? `ページが約${(1 / auto).toFixed(2)}倍に拡大されているので、自動では${Math.round(auto * 100)}%にします。` : '自動: ページの拡大は見つかっていません（100%）。'}`
+            + (textZoom.k > 1.1 || textZoom.k < 0.9 ? ` 文字だけ約${textZoom.k.toFixed(2)}倍に拡大されていたので打ち消しています（打ち消し後 ${textZoom.after.toFixed(2)}倍）。` : '')
+            + ` いま ${now}%（画面 ${m.screenWidth}×${m.screenHeight}・ページ ${m.innerWidth}×${m.innerHeight}・画素比 ${Math.round(m.dpr * 100) / 100}・文字 ${textZoom.k.toFixed(2)}倍）`;
+          return el('p', { class: 'save-note', text });
+        })(),
         check('showPerf', '負荷表示（FPS など）を出す', (on) => { game.hud.showPerf = on; }),
         // スマホ縦画面のコンパクトUI（2026-12-10。src/ui/portraitCompact.js）
         check('compactPortrait', 'スマホ縦画面はコンパクトなUIにする（課題はタップでたたむ）'),
