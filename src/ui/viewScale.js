@@ -170,6 +170,13 @@ export function applyViewScale() {
 /** 起動時に一度呼ぶ。画面の向き・大きさが変わったら当て直す */
 export function initViewScale(changed) {
   onChange = changed ?? null;
+  // タイトル画面（ゲームの設定を読む前）から「UIの大きさ」を効かせる（2026-12-16 ユーザー「タイトルよ問題になってるの?」）
+  try {
+    const stored = JSON.parse(window.localStorage.getItem('factory-proto.settings.v1') ?? '{}');
+    if (typeof stored?.uiScale === 'number') manual = stored.uiScale;
+  } catch {
+    // 読めないときは自動のまま
+  }
   applyTextZoomFix();
   applyViewScale();
   window.addEventListener('resize', () => applyViewScale());
