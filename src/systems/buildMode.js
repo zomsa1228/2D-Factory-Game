@@ -27,7 +27,7 @@ import { rotatedSize } from '../world/buildGrid.js';
 import { slopeHeight, foundationSlopeCode } from '../world/slopeShape.js';
 import { DIRS, dirBetween, opposite, turn } from '../world/directions.js';
 import { itemEnds, exitTargetCell, localToWorldCell, portOutsideCell, worldPorts, buildingCells } from './shapes.js';
-import { connectorPoint, isWireAnchorDef, isPowerDef } from './power.js';
+import { connectorPoint, isWireAnchorDef, isPowerDef, wireLength } from './power.js';
 import { collectPipeNetwork, findEndConnection, continueFromPipe } from './pipeLinks.js';
 
 /** 建築メニューの分類（表示順） */
@@ -64,7 +64,7 @@ export const BUILD_GROUPS = [
   { id: 'pipe', name: 'パイプ・ポンプ', kinds: ['pipe', 'pump'] },
   { id: 'tank', name: 'タンク', kinds: ['fluid_tank'] },
   { id: 'vehicle', name: 'トラック', kinds: ['vehicle', 'truck_route', 'truck_terminal', 'gate'] },
-  { id: 'rail', name: '鉄道', kinds: ['rail', 'station', 'cargo_platform', 'train'] },
+  { id: 'rail', name: '鉄道', kinds: ['rail', 'rail_signal', 'station', 'cargo_platform', 'train'] },
   { id: 'foundation', name: '土台', kinds: ['foundation'] },
   { id: 'slope', name: '斜面', kinds: [] },
   { id: 'wall', name: '壁', kinds: ['wall'] },
@@ -341,11 +341,17 @@ export class BuildMode {
   /** 電線をつなげる所（設備の接続口・電柱）の一覧。電線モードで矢印を出す */
   wireAnchorPoints() {
     const points = [];
-    for (const building of this.game.factory.buildings.values()) {
+    // 始点を決めたあとは、始点から届かない所（電線の最大の長さより遠い）を赤い矢印にする（2026-12-16）
+    const factory = this.game.factory;
+    const startBuilding = this.lineStart?.anchorId ? factory.buildings.get(this.lineStart.anchorId) : null;
+    const start = startBuilding ? connectorPoint(this.game.data.buildings.get(startBuilding.typeId), startBuilding) : null;
+    const max = this.game.data.config.power?.wireMaxLength ?? 100;
+    for (const building of factory.buildings.values()) {
       const def = this.game.data.buildings.get(building.typeId);
       if (!isWireAnchorDef(def)) continue;
       const point = connectorPoint(def, building);
-      points.push({ x: point.x, y: point.y + (def.kind === 'pole' ? 0.3 : 0.2), z: point.z, kind: def.kind === 'pole' ? 'pole' : 'machine' });
+      const far = start && building !== startBuilding && wireLength([start, point]) > max;
+      points.push({ x: point.x, y: point.y + (def.kind === 'pole' ? 0.3 : 0.2), z: point.z, kind: far ? 'far' : def.kind === 'pole' ? 'pole' : 'machine' });
     }
     return points;
   }
@@ -769,7 +775,7 @@ export class BuildMode {
         for (const entry of factory.placementCost(def, piece)) total.set(entry.item, (total.get(entry.item) ?? 0) + entry.amount);
       }
       const need = [...total].map(([item, amount]) => ({ item, amount }));
-      if (!this.game.inventory.hasAll(need)) {
+      if (!this.game.factory.materials.hasAll(need)) {
         ok = false;
         reason = `素材が足りません（${need.map((entry) => `${this.game.data.itemName(entry.item)}×${entry.amount}`).join('、')}）`;
       }
@@ -1103,6 +1109,11 @@ export class BuildMode {
       this.removeAtCursor();
       return true;
     }
+    // 撤去は確認を出さない（2026-12-16 ユーザー決定）。スマホもタップしたらすぐ撤去する
+    if (isTouch && this.removeMode) {
+      this.removeAtCursor();
+      return true;
+    }
     // タッチ操作は「設置」ボタンで確定する
     if (isTouch) return true;
     this.confirm();
@@ -1289,7 +1300,7 @@ export class BuildMode {
       game.hud.toast('先頭車か最後尾の車両の近くの線路をクリックしてつないでください', 'warn');
       return;
     }
-    if (!game.creative && !game.inventory.hasAll(def.cost ?? [])) {
+    if (!game.creative && !game.factory.materials.hasAll(def.cost ?? [])) {
       game.hud.toast('素材が足りません', 'warn');
       return;
     }
@@ -1298,7 +1309,7 @@ export class BuildMode {
       game.hud.toast(result.reason, 'warn');
       return;
     }
-    if (!game.creative) for (const entry of def.cost ?? []) game.inventory.remove(entry.item, entry.amount);
+    if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
     game.hud.toast(`${def.name}をつなぎました（${train.name}・${train.wagons.length}両）`);
     this.refreshPreview();
   }
@@ -1309,7 +1320,7 @@ export class BuildMode {
       // 列車の最後尾の近くに先頭車を建てると、後ろ向きの動力車としてつなぐ（双方向に走れるようになる。2026-12-05 ユーザー）
       const tailTrain = game.rail.trainTailNear(this.cursor.x + 1, this.cursor.z + 1, 5);
       if (tailTrain && tailTrain.power === def.power) {
-        if (!game.creative && !game.inventory.hasAll(def.cost ?? [])) {
+        if (!game.creative && !game.factory.materials.hasAll(def.cost ?? [])) {
           game.hud.toast('素材が足りません', 'warn');
           return;
         }
@@ -1318,7 +1329,7 @@ export class BuildMode {
           game.hud.toast(result.reason, 'warn');
           return;
         }
-        if (!game.creative) for (const entry of def.cost ?? []) game.inventory.remove(entry.item, entry.amount);
+        if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
         game.hud.toast(`${def.name}を最後尾に後ろ向きでつなぎました（${tailTrain.name}は双方向に走れます）`);
         this.refreshPreview();
         return;
@@ -1331,11 +1342,11 @@ export class BuildMode {
         game.hud.toast('幅2の線路の上に置いてください', 'warn');
         return;
       }
-      if (!game.creative && !game.inventory.hasAll(def.cost ?? [])) {
+      if (!game.creative && !game.factory.materials.hasAll(def.cost ?? [])) {
         game.hud.toast('素材が足りません', 'warn');
         return;
       }
-      if (!game.creative) for (const entry of def.cost ?? []) game.inventory.remove(entry.item, entry.amount);
+      if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
       const train = game.rail.spawn(Math.floor(this.cursor.x / 2), Math.floor(this.cursor.z / 2), null, null, { gauge: 2, power: def.power });
       game.hud.toast(`${train.name}を置きました（後ろの線路にコンテナ車・タンク車か客車を建ててつなぐ）`);
       this.refreshPreview();
@@ -1345,11 +1356,11 @@ export class BuildMode {
       game.hud.toast('線路の上に置いてください', 'warn');
       return;
     }
-    if (!game.creative && !game.inventory.hasAll(def.cost ?? [])) {
+    if (!game.creative && !game.factory.materials.hasAll(def.cost ?? [])) {
       game.hud.toast('素材が足りません', 'warn');
       return;
     }
-    if (!game.creative) for (const entry of def.cost ?? []) game.inventory.remove(entry.item, entry.amount);
+    if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
     const train = game.rail.spawn(this.cursor.x, this.cursor.z, null, def.trainKind ?? 'freight');
     game.hud.toast(`${train.name}を置きました（クリックして路線か時刻表に駅を登録${train.kind === 'passenger' ? '・燃料を入れる' : ''}）`);
     this.refreshPreview();
@@ -1362,7 +1373,7 @@ export class BuildMode {
       this.game.hud.toast(check.reason, 'warn');
       return;
     }
-    if (!factory.creative) for (const entry of def.cost ?? []) this.game.inventory.remove(entry.item, entry.amount);
+    if (!factory.creative) for (const entry of def.cost ?? []) this.game.factory.materials.remove(entry.item, entry.amount);
     const vehicle = this.game.vehicles.spawn(def.id, this.cursor.x, this.cursor.z, this.rotation);
     this.game.hud.toast(`${vehicle.name}を置きました（近づいて F で運転）`);
     this.refreshPreview();
@@ -1555,7 +1566,12 @@ export class BuildMode {
     const candidates = this.active && !this.trace && this.selectedDef?.placement === 'line' ? this.tailGhostPieces() : null;
     renderer.showExtendCandidates?.(candidates);
     // 電線を引くモードでは、つなげる所（設備の接続口・電柱）を矢印で示す
-    renderer.showWireAnchors(this.active && !this.removeMode && this.selectedDef?.placement === 'wire' ? this.wireAnchorPoints() : null);
+    const wireMode = this.active && !this.removeMode && this.selectedDef?.placement === 'wire';
+    renderer.showWireAnchors(wireMode ? this.wireAnchorPoints() : null);
+    if (!wireMode || !this.lineStart) {
+      renderer.showWireRange(null);
+      this.wireInfo = null;
+    }
     renderer.setBuildLevel(this.active && this.usesLevel ? this.level : null);
     if (this.active && this.cursor) renderer.updateGridPatch(this.cursor.x, this.cursor.z, this.usesLevel && this.selectedDef?.kind !== 'foundation' ? this.level : 0);
     if (!this.active || !this.cursor) {
@@ -1593,13 +1609,20 @@ export class BuildMode {
       const raw = this.cursor.raw;
       const ground = raw ? { x: raw.x, y: factory.surfaceHeight(raw.x, raw.z) + 0.1, z: raw.z } : null;
       let check;
+      const max = this.game.data.config.power?.wireMaxLength ?? 100;
       if (!this.lineStart) {
         check = hover ? { ok: true } : { ok: false, reason: '電柱か設備の接続口（矢印）から引いてください' };
         renderer.showWireGhost(hover ?? ground, null, check.ok);
+        this.wireInfo = null;
       } else {
         check = factory.checkPlacement(def.id, this.cursor.x, this.cursor.z, 0, { ends: [this.lineStart.anchorId, this.cursor.anchorId] });
-        renderer.showWireGhost(from, hover ?? ground, check.ok);
+        const to = hover ?? ground;
+        renderer.showWireGhost(from, to, check.ok);
+        // 電線の長さの表示（2026-12-16 ユーザー決定「距離表示と届く範囲の色表示の両方」）。worldOverlay が終点の横に出す
+        this.wireInfo = from && to ? { to, length: wireLength([from, to]), max, ok: check.ok } : null;
       }
+      // 届く範囲: 始点を中心に最大の長さの輪を地面に出し、矢印を届く（緑）／届かない（赤）で色分けする
+      renderer.showWireRange(from ? { x: from.x, y: from.y, z: from.z, radius: max } : null);
       this.lastCheck = check;
       return;
     }

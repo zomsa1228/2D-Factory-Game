@@ -357,6 +357,67 @@ export function buildShuttleModel(scene) {
   return { root, flameMesh: flame };
 }
 
+/**
+ * 拠点端末（5×5、2026-12-16 ユーザー決定「既存Hubモデルはロケットを外して拠点端末にする」）。
+ * Hub の建物（基礎・本棟・増築・アンテナ・正面の端末）から、発射台・ロケット・倉庫・発電所を外した形
+ */
+export function buildBaseTerminalModel(scene) {
+  const root = new TransformNode('base_terminal_root', scene);
+  const kit = new ModelKit(scene, 'base_terminal');
+  kit.box(PALETTE.concreteDark, 4.96, 0.2, 4.96, 0, 0, 0);
+  kit.box(PALETTE.concrete, 4.8, 0.12, 4.8, 0, 0.2, 0);
+  kit.hazardStripe(4.8, 0.03, 0.14, 0, 0.32, -2.33, 'x', 16);
+  kit.hazardStripe(4.8, 0.03, 0.14, 0, 0.32, 2.33, 'x', 16);
+  kit.hazardStripe(4.5, 0.03, 0.14, -2.33, 0.32, 0, 'z', 15);
+  kit.hazardStripe(4.5, 0.03, 0.14, 2.33, 0.32, 0, 'z', 15);
+  kit.box(PALETTE.concrete, 1.2, 0.11, 0.25, 0.4, 0, -2.6);
+  // 本棟の1階と2階
+  kit.box(PALETTE.frame, 3.9, 0.25, 1.7, 0.1, 0.32, 1.35);
+  kit.chamferBox(PALETTE.panel, 3.7, 1.3, 1.5, 0.3, 0.1, 0.57, 1.4);
+  kit.vent(PALETTE.frameLight, 1.0, 0.5, 1.2, 0.7, 0.63, 4);
+  kit.box(PALETTE.frame, 3.72, 0.35, 0.05, 0.1, 1.2, 0.64);
+  kit.chamferBox(PALETTE.panel, 2.2, 0.8, 1.2, 0.25, -0.45, 1.87, 1.5);
+  kit.chamferBox(PALETTE.orange, 2.26, 0.12, 1.26, 0.26, -0.45, 2.67, 1.5);
+  kit.box(PALETTE.steel, 0.5, 0.3, 0.5, 1.2, 1.87, 1.6);
+  kit.box(PALETTE.steel, 0.5, 0.3, 0.5, 1.2, 1.87, 1.0);
+  // アンテナ柱
+  kit.cylinder(PALETTE.frame, 1.3, 0.08, 0.06, -1.3, 2.67, 1.8, { tessellation: 4 });
+  kit.box(PALETTE.frame, 0.5, 0.04, 0.04, -1.3, 3.5, 1.8);
+  kit.cylinder(PALETTE.frameLight, 0.25, 0.3, 0.3, 0.3, 2.67, 1.6, { tessellation: 6 });
+  // 前庭の植え込み（ロケットの発射台の代わり）と、正面の端末
+  kit.box(PALETTE.frame, 1.8, 0.14, 1.6, -1.3, 0.32, -0.9);
+  kit.box('#5f7f45', 1.6, 0.1, 1.4, -1.3, 0.46, -0.9);
+  kit.box(PALETTE.frame, 0.95, 0.16, 0.6, 0.4, 0.32, -1.9);
+  kit.chamferBox(PALETTE.panel, 0.85, 0.95, 0.45, 0.12, 0.4, 0.48, -1.85);
+  kit.chamferBox(PALETTE.orange, 0.88, 0.12, 0.48, 0.13, 0.4, 1.43, -1.85);
+  kit.hazardStripe(0.85, 0.08, 0.47, 0.4, 0.48, -1.85, 'x', 5);
+  kit.build(root);
+  const teal = glowMaterial(scene, PALETTE.glowTeal);
+  glowBox(scene, teal, 0.6, 0.3, 0.03, 0.4, 1.0, -2.09, root);
+  glowBox(scene, teal, 3.4, 0.22, 0.03, 0.1, 1.26, 0.62, root);
+  accentLine(scene, root, 4.4, 0, 0.36, -2.2, 'x');
+  const beacon = dynamicGlow(scene, 'base_terminal_beacon', PALETTE.glowTeal);
+  glowBox(scene, beacon, 0.12, 0.12, 0.12, -1.3, 3.97, 1.8, root);
+  const radar = new TransformNode('base_terminal_radar', scene);
+  radar.parent = root;
+  radar.position.set(0.3, 2.92, 1.6);
+  radar.metadata = { animated: true };
+  const radarKit = new ModelKit(scene, 'base_terminal_radar_mesh');
+  radarKit.box(PALETTE.panel, 0.9, 0.35, 0.08, 0, 0.05, 0, { rx: -0.35 });
+  radarKit.box(PALETTE.frame, 0.08, 0.3, 0.08, 0, 0, 0.1);
+  radarKit.build(radar);
+  let time = 0;
+  return {
+    root,
+    animate(dt) {
+      time += dt;
+      radar.rotation.y += dt * 0.8;
+      const pulse = 0.55 + 0.45 * Math.max(0, Math.sin(time * 2));
+      beacon.emissiveColor.set(0.39 * pulse, 0.89 * pulse, 0.82 * pulse);
+    },
+  };
+}
+
 export function buildHubModel(scene) {
   const root = new TransformNode('hub_root', scene);
   const kit = new ModelKit(scene, 'hub');
@@ -785,6 +846,7 @@ export const BUILDING_MODEL_FACTORIES = {
   smelter: buildSmelterModel,
   constructor: buildConstructorModel,
   hub: buildHubModel,
+  base_terminal: buildBaseTerminalModel,
 };
 
 export { paint };

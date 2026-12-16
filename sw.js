@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '83524c8dcee6';
+const VERSION = '50bba2873bd2';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -47,6 +47,7 @@ const PRECACHE = [
   "data/test-saves/ui-layout-test.json",
   "data/test-saves/v070-all-test.json",
   "data/test-saves/v100-all-test.json",
+  "data/test-saves/world-time-test.json",
   "data/test-saves/zfight-test.json",
   "data/world/biomes.json",
   "icons/apple-touch-icon.png",

@@ -131,7 +131,7 @@ export class WallSystem {
     }
     const terrain = Math.min(...wallSegments(def, { x, z, rotation }).map((segment) => factory.terrainLevel(segment.x, segment.z)));
     if (level - terrain > factory.buildConfig.maxLevel) return { ok: false, reason: `地面から高さ${factory.buildConfig.maxLevel}より上には置けません` };
-    if (!ignoreCost && !factory.creative && !factory.inventory.hasAll(def.cost ?? [])) {
+    if (!ignoreCost && !factory.creative && !factory.materials.hasAll(def.cost ?? [])) {
       const text = (def.cost ?? []).map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、');
       return { ok: false, reason: `素材が足りません（${text}）` };
     }

@@ -2010,6 +2010,27 @@ body.is-driving .drive-pad {
   color: #ff8a5c;
 }
 
+/* 電線の長さ（引いている間、終点の横。2026-12-16） */
+.wire-length {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px 8px;
+  border: 1px solid rgba(88, 214, 141, 0.7);
+  background: rgba(10, 18, 16, 0.78);
+  color: #b9f3cf;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.wire-length.is-over {
+  border-color: rgba(224, 90, 79, 0.8);
+  color: #ffb3aa;
+}
+
 .hotbar-slot.is-unavailable .hotbar-slot__item {
   opacity: 0.35;
 }
