@@ -653,8 +653,11 @@ export class Hud {
     const cargo = vehicle.storage ? `荷台 ${game.vehicles.cargoCount(vehicle)}個` : vehicle.cargo ? `コンテナ ${game.vehicles.cargoCount(vehicle)}個` : '積み荷なし';
     const fuel = vehicle.fuel ? `燃料 ${game.data.itemName(vehicle.fuel.item)}${vehicle.fuel.amount}` : (vehicle.fuelEnergy ?? 0) > 0 ? '燃料 残りわずか' : '燃料切れ';
     const carry = game.vehicles.canCarry(vehicle); // 探索車は積み荷なし
-    const info = `${fuel}・${vehicle.onRoad ? '道路' : '未舗装'}${carry ? `・${cargo}` : ''}`;
-    const buttonText = carry ? '積み荷' : '燃料';
+    // 液体輸送トラック（2026-12-16）: タンクの中身と体力も出す
+    const tank = game.vehicles.tankCapacity(vehicle) ? `・${vehicle.tank ? `${game.data.itemName(vehicle.tank.item)} ${Math.round(vehicle.tank.amount)}m³` : 'タンク空'}` : '';
+    const hp = vehicle.hp != null ? `・体力 ${Math.ceil(vehicle.hp)}` : '';
+    const info = `${fuel}・${vehicle.onRoad ? '道路' : '未舗装'}${carry ? `・${cargo}` : ''}${tank}${hp}`;
+    const buttonText = carry || tank ? '積み荷' : '燃料';
     if (this.driveCargoLabel.textContent !== buttonText) this.driveCargoLabel.textContent = buttonText;
     this.driveBar.classList.toggle('is-empty', !vehicle.fuel && !((vehicle.fuelEnergy ?? 0) > 0));
     if (this.driveInfo.textContent !== info) this.driveInfo.textContent = info;

@@ -152,7 +152,7 @@ export function worldPorts(def, building) {
   return (def.ports ?? []).map((port, index) => {
     const cell = localToWorldCell(def, building, port.x, port.z);
     const side = turn(building.rotation, SIDE_OFFSET[port.side] ?? 0);
-    return { index, kind: port.kind ?? 'item', io: port.io, role: port.role ?? null, x: cell.x, y: (building.y ?? 0) + (port.y ?? 0), z: cell.z, side };
+    return { index, kind: port.kind ?? 'item', io: port.io, role: port.role ?? null, slot: port.slot ?? null, x: cell.x, y: (building.y ?? 0) + (port.y ?? 0), z: cell.z, side };
   });
 }
 

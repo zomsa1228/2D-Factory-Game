@@ -1,0 +1,2489 @@
+{
+  "format": "factory-prototype-world",
+  "version": 1,
+  "savedAt": "2026-12-16T10:53:35.146Z",
+  "world": {
+    "seed": 12345,
+    "size": "giant",
+    "sizeX": 5120,
+    "sizeZ": 5120,
+    "generator": 3,
+    "cutTrees": [
+      "tree_2527_2545",
+      "tree_2527_2555",
+      "tree_2527_2572",
+      "tree_2528_2570",
+      "tree_2529_2543",
+      "tree_2529_2551",
+      "tree_2530_2571",
+      "tree_2531_2552",
+      "tree_2531_2570",
+      "tree_2537_2557",
+      "tree_2537_2563",
+      "tree_2541_2558",
+      "tree_2541_2562",
+      "tree_2542_2544",
+      "tree_2543_2553",
+      "tree_2543_2563",
+      "tree_2544_2539",
+      "tree_2544_2545",
+      "tree_2544_2562",
+      "tree_2544_2567",
+      "tree_2545_2557",
+      "tree_2545_2562",
+      "tree_2545_2563",
+      "tree_2545_2566",
+      "tree_2545_2569",
+      "tree_2546_2552",
+      "tree_2546_2564",
+      "tree_2546_2566",
+      "tree_2546_2569",
+      "tree_2546_2570",
+      "tree_2546_2572",
+      "tree_2547_2563",
+      "tree_2547_2567",
+      "tree_2547_2569",
+      "tree_2547_2572",
+      "tree_2548_2565",
+      "tree_2548_2569",
+      "tree_2548_2570",
+      "tree_2548_2572",
+      "tree_2549_2571",
+      "tree_2549_2572"
+    ],
+    "treeWood": {},
+    "removedRocks": [
+      "rock_2528_2568",
+      "rock_2531_2564",
+      "rock_2532_2546",
+      "rock_2532_2568",
+      "rock_2533_2546",
+      "rock_2537_2559",
+      "rock_2538_2571",
+      "rock_2539_2554",
+      "rock_2540_2557"
+    ]
+  },
+  "tick": 912,
+  "cameraDirection": 0,
+  "cameraYaw": 0,
+  "cameraPitch": 34,
+  "player": {
+    "x": 2535,
+    "y": 0,
+    "z": 2561,
+    "facingAngle": 0,
+    "health": 100
+  },
+  "inventory": {
+    "wood": 60,
+    "wire": 24,
+    "iron_rod": 33,
+    "iron_plate": 54,
+    "empty_cylinder": 100,
+    "nitrogen_cylinder": 20,
+    "oxygen_cylinder": 20,
+    "hydrogen_cylinder": 50,
+    "ammonia_cylinder": 40,
+    "steel_pipe": 100,
+    "motor": 20,
+    "limestone": 100,
+    "fertilizer": 50
+  },
+  "inventoryLayout": [
+    [
+      "wood",
+      60
+    ],
+    [
+      "wire",
+      24
+    ],
+    [
+      "iron_rod",
+      33
+    ],
+    [
+      "iron_plate",
+      54
+    ],
+    [
+      "empty_cylinder",
+      50
+    ],
+    [
+      "empty_cylinder",
+      50
+    ],
+    [
+      "nitrogen_cylinder",
+      20
+    ],
+    [
+      "oxygen_cylinder",
+      20
+    ],
+    [
+      "hydrogen_cylinder",
+      50
+    ],
+    [
+      "ammonia_cylinder",
+      40
+    ],
+    [
+      "steel_pipe",
+      64
+    ],
+    [
+      "steel_pipe",
+      36
+    ],
+    [
+      "motor",
+      20
+    ],
+    [
+      "limestone",
+      64
+    ],
+    [
+      "limestone",
+      36
+    ],
+    [
+      "fertilizer",
+      50
+    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "factory": {
+    "unlocked": [
+      "power_pole",
+      "power_wire",
+      "hub",
+      "foundation",
+      "ramp_foundation_1",
+      "ramp_corner_outer",
+      "ramp_corner_inner",
+      "ramp_foundation",
+      "paint_asphalt",
+      "paint_line_white",
+      "paint_line_yellow",
+      "paint_lane",
+      "paint_stop",
+      "paint_arrow",
+      "paint_start",
+      "paint_goal",
+      "paint_parking",
+      "paint_erase",
+      "target_dummy",
+      "foundation_2x2",
+      "wall",
+      "wall_half",
+      "door",
+      "wall_low",
+      "wall_low_half",
+      "constructor",
+      "smelter",
+      "miner",
+      "belt_mk1",
+      "conveyor_lift_mk1",
+      "biomass_burner",
+      "equipment_workshop",
+      "splitter",
+      "merger",
+      "storage",
+      "cooker",
+      "splitter_priority",
+      "merger_priority",
+      "battery",
+      "storage_small",
+      "space_elevator",
+      "gun_workbench",
+      "assembler",
+      "belt_mk2",
+      "conveyor_lift_mk2",
+      "storage_filter",
+      "container",
+      "truck_route",
+      "truck",
+      "road_terminal",
+      "explorer",
+      "farmland_2x2",
+      "farmland",
+      "water_trough",
+      "water_trough_half",
+      "fence",
+      "fence_gate",
+      "composter",
+      "spinner",
+      "wide_rail",
+      "freight_station",
+      "loco_steam",
+      "wagon_container",
+      "container_terminal_road",
+      "container_truck",
+      "passenger_station_w",
+      "wagon_coach",
+      "pipe_mk1",
+      "water_extractor",
+      "water_pump",
+      "fluid_tank_mk1",
+      "coal_generator",
+      "oil_extractor",
+      "refinery",
+      "pipe_junction",
+      "pump",
+      "fluid_tank",
+      "fluid_tank_mk3",
+      "filler",
+      "loco_diesel",
+      "storage_large",
+      "foundry",
+      "belt_mk3",
+      "conveyor_lift_mk3",
+      "pipe_mk2",
+      "wagon_tank",
+      "electric_wide_rail",
+      "loco_electric",
+      "belt_mk4",
+      "conveyor_lift_mk4",
+      "belt_mk5",
+      "conveyor_lift_mk5",
+      "blender",
+      "fuel_generator",
+      "geyser_power_plant"
+    ],
+    "carriedContainers": [],
+    "buildings": [
+      {
+        "id": "b1",
+        "typeId": "hub",
+        "x": 2557,
+        "y": 0,
+        "z": 2557,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b2",
+        "typeId": "air_compressor",
+        "x": 2534,
+        "y": 0,
+        "z": 2570,
+        "rotation": 0,
+        "shape": null,
+        "fluidOut": {
+          "item": "air",
+          "amount": 0.016666666666666666
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b3",
+        "typeId": "fluid_tank",
+        "x": 2543,
+        "y": 0,
+        "z": 2570,
+        "rotation": 0,
+        "shape": null,
+        "fluidStore": {
+          "item": "water",
+          "amount": 2333.499999999879
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b4",
+        "typeId": "electrolyzer",
+        "x": 2534,
+        "y": 0,
+        "z": 2564,
+        "rotation": 0,
+        "shape": null,
+        "fluidIn": null,
+        "fluidOut": null,
+        "nodeId": null,
+        "recipeId": "split_air",
+        "input": null,
+        "inputs": {
+          "air": 2.6333333333333035
+        },
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b5",
+        "typeId": "electrolyzer",
+        "x": 2543,
+        "y": 0,
+        "z": 2564,
+        "rotation": 0,
+        "shape": null,
+        "fluidIn": null,
+        "fluidOut": null,
+        "nodeId": null,
+        "recipeId": "split_water",
+        "input": null,
+        "inputs": {
+          "water": 50
+        },
+        "output": null,
+        "progress": 0.7166666666666666,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b6",
+        "typeId": "synthesizer",
+        "x": 2539,
+        "y": 0,
+        "z": 2557,
+        "rotation": 0,
+        "shape": null,
+        "fluidIn": null,
+        "fluidOut": null,
+        "nodeId": null,
+        "recipeId": "ammonia",
+        "input": null,
+        "inputs": {
+          "hydrogen": 11.008966251627513,
+          "nitrogen": 2.8924365012382856
+        },
+        "output": null,
+        "progress": 0.2583333333333333,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b7",
+        "typeId": "filler",
+        "x": 2529,
+        "y": 0,
+        "z": 2557,
+        "rotation": 0,
+        "shape": null,
+        "fluidIn": null,
+        "nodeId": null,
+        "recipeId": "pack_oxygen",
+        "input": null,
+        "inputs": {
+          "empty_cylinder": 50,
+          "oxygen": 1.8887360951477727
+        },
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b8",
+        "typeId": "fluid_tank",
+        "x": 2546,
+        "y": 0,
+        "z": 2557,
+        "rotation": 0,
+        "shape": null,
+        "fluidStore": {
+          "item": "oxygen",
+          "amount": 6.999999999999974
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b9",
+        "typeId": "tanker_terminal",
+        "x": 2538,
+        "y": 0,
+        "z": 2548,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "fluidIn": {
+          "item": "ammonia",
+          "amount": 107.68944053892754
+        },
+        "stationName": "アンモニア積み場",
+        "platformMode": "load",
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b10",
+        "typeId": "tanker_terminal",
+        "x": 2538,
+        "y": 0,
+        "z": 2540,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "stationName": "アンモニア降ろし場",
+        "platformMode": "unload",
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b11",
+        "typeId": "filler",
+        "x": 2545,
+        "y": 0,
+        "z": 2540,
+        "rotation": 0,
+        "shape": null,
+        "fluidIn": null,
+        "nodeId": null,
+        "recipeId": "pack_ammonia",
+        "input": null,
+        "inputs": {
+          "empty_cylinder": 50
+        },
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b12",
+        "typeId": "pipe_mk1",
+        "x": 2534,
+        "y": 0,
+        "z": 2569,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b13",
+        "typeId": "pipe_mk1",
+        "x": 2534,
+        "y": 0,
+        "z": 2568,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b14",
+        "typeId": "pipe_mk1",
+        "x": 2534,
+        "y": 0,
+        "z": 2567,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b15",
+        "typeId": "pipe_mk1",
+        "x": 2544,
+        "y": 0,
+        "z": 2572,
+        "rotation": 1,
+        "shape": {
+          "from": 0
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b16",
+        "typeId": "pipe_mk1",
+        "x": 2543,
+        "y": 0,
+        "z": 2572,
+        "rotation": 1,
+        "shape": {
+          "from": 3
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b17",
+        "typeId": "pipe_mk1",
+        "x": 2542,
+        "y": 0,
+        "z": 2572,
+        "rotation": 0,
+        "shape": {
+          "from": 3
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b18",
+        "typeId": "pipe_mk1",
+        "x": 2542,
+        "y": 0,
+        "z": 2571,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b19",
+        "typeId": "pipe_mk1",
+        "x": 2542,
+        "y": 0,
+        "z": 2570,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b20",
+        "typeId": "pipe_mk1",
+        "x": 2542,
+        "y": 0,
+        "z": 2569,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b21",
+        "typeId": "pipe_mk1",
+        "x": 2542,
+        "y": 0,
+        "z": 2568,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b22",
+        "typeId": "pipe_mk1",
+        "x": 2542,
+        "y": 0,
+        "z": 2567,
+        "rotation": 3,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b23",
+        "typeId": "pipe_mk1",
+        "x": 2543,
+        "y": 0,
+        "z": 2567,
+        "rotation": 0,
+        "shape": {
+          "from": 1
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b24",
+        "typeId": "pipe_mk1",
+        "x": 2534,
+        "y": 0,
+        "z": 2563,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b25",
+        "typeId": "pipe_mk1",
+        "x": 2534,
+        "y": 0,
+        "z": 2562,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b26",
+        "typeId": "pipe_mk1",
+        "x": 2534,
+        "y": 0,
+        "z": 2561,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b27",
+        "typeId": "pipe_mk1",
+        "x": 2534,
+        "y": 0,
+        "z": 2560,
+        "rotation": 3,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b28",
+        "typeId": "pipe_mk1",
+        "x": 2535,
+        "y": 0,
+        "z": 2560,
+        "rotation": 3,
+        "shape": {
+          "from": 1
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b29",
+        "typeId": "pipe_mk1",
+        "x": 2536,
+        "y": 0,
+        "z": 2560,
+        "rotation": 3,
+        "shape": {
+          "from": 1
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b30",
+        "typeId": "pipe_mk1",
+        "x": 2537,
+        "y": 0,
+        "z": 2560,
+        "rotation": 3,
+        "shape": {
+          "from": 1
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b31",
+        "typeId": "pipe_mk1",
+        "x": 2538,
+        "y": 0,
+        "z": 2560,
+        "rotation": 3,
+        "shape": {
+          "from": 1
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b32",
+        "typeId": "pipe_mk1",
+        "x": 2539,
+        "y": 0,
+        "z": 2560,
+        "rotation": 0,
+        "shape": {
+          "from": 1
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b33",
+        "typeId": "pipe_mk1",
+        "x": 2543,
+        "y": 0,
+        "z": 2563,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b34",
+        "typeId": "pipe_mk1",
+        "x": 2543,
+        "y": 0,
+        "z": 2562,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b35",
+        "typeId": "pipe_mk1",
+        "x": 2543,
+        "y": 0,
+        "z": 2561,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b36",
+        "typeId": "pipe_mk1",
+        "x": 2543,
+        "y": 0,
+        "z": 2560,
+        "rotation": 1,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b37",
+        "typeId": "pipe_mk1",
+        "x": 2542,
+        "y": 0,
+        "z": 2560,
+        "rotation": 1,
+        "shape": {
+          "from": 3
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b38",
+        "typeId": "pipe_mk1",
+        "x": 2541,
+        "y": 0,
+        "z": 2560,
+        "rotation": 1,
+        "shape": {
+          "from": 3
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b39",
+        "typeId": "pipe_mk1",
+        "x": 2540,
+        "y": 0,
+        "z": 2560,
+        "rotation": 0,
+        "shape": {
+          "from": 3
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b40",
+        "typeId": "pipe_mk1",
+        "x": 2539,
+        "y": 0,
+        "z": 2556,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b41",
+        "typeId": "pipe_mk1",
+        "x": 2539,
+        "y": 0,
+        "z": 2555,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b42",
+        "typeId": "pipe_mk1",
+        "x": 2539,
+        "y": 0,
+        "z": 2554,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b43",
+        "typeId": "pipe_mk1",
+        "x": 2539,
+        "y": 0,
+        "z": 2553,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b44",
+        "typeId": "pipe_mk1",
+        "x": 2539,
+        "y": 0,
+        "z": 2552,
+        "rotation": 3,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b45",
+        "typeId": "pipe_mk1",
+        "x": 2540,
+        "y": 0,
+        "z": 2552,
+        "rotation": 0,
+        "shape": {
+          "from": 1
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b46",
+        "typeId": "pipe_mk1",
+        "x": 2544,
+        "y": 0,
+        "z": 2563,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b47",
+        "typeId": "pipe_mk1",
+        "x": 2544,
+        "y": 0,
+        "z": 2562,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b48",
+        "typeId": "pipe_mk1",
+        "x": 2544,
+        "y": 0,
+        "z": 2561,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b49",
+        "typeId": "pipe_mk1",
+        "x": 2544,
+        "y": 0,
+        "z": 2560,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b50",
+        "typeId": "pipe_mk1",
+        "x": 2544,
+        "y": 0,
+        "z": 2559,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b51",
+        "typeId": "pipe_mk1",
+        "x": 2544,
+        "y": 0,
+        "z": 2558,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b52",
+        "typeId": "pipe_mk1",
+        "x": 2544,
+        "y": 0,
+        "z": 2557,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b53",
+        "typeId": "pipe_mk1",
+        "x": 2544,
+        "y": 0,
+        "z": 2556,
+        "rotation": 3,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b54",
+        "typeId": "pipe_mk1",
+        "x": 2545,
+        "y": 0,
+        "z": 2556,
+        "rotation": 3,
+        "shape": {
+          "from": 1
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b55",
+        "typeId": "pipe_mk1",
+        "x": 2546,
+        "y": 0,
+        "z": 2556,
+        "rotation": 2,
+        "shape": {
+          "from": 1
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b56",
+        "typeId": "pipe_mk1",
+        "x": 2535,
+        "y": 0,
+        "z": 2563,
+        "rotation": 3,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b57",
+        "typeId": "pipe_mk1",
+        "x": 2536,
+        "y": 0,
+        "z": 2563,
+        "rotation": 2,
+        "shape": {
+          "from": 1
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b58",
+        "typeId": "pipe_mk1",
+        "x": 2536,
+        "y": 0,
+        "z": 2564,
+        "rotation": 2,
+        "shape": {
+          "from": 0
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b59",
+        "typeId": "pipe_mk1",
+        "x": 2536,
+        "y": 0,
+        "z": 2565,
+        "rotation": 2,
+        "shape": {
+          "from": 0
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b60",
+        "typeId": "pipe_mk1",
+        "x": 2536,
+        "y": 0,
+        "z": 2566,
+        "rotation": 2,
+        "shape": {
+          "from": 0
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b61",
+        "typeId": "pipe_mk1",
+        "x": 2536,
+        "y": 0,
+        "z": 2567,
+        "rotation": 2,
+        "shape": {
+          "from": 0
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b62",
+        "typeId": "pipe_mk1",
+        "x": 2536,
+        "y": 0,
+        "z": 2568,
+        "rotation": 2,
+        "shape": {
+          "from": 0
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b63",
+        "typeId": "pipe_mk1",
+        "x": 2536,
+        "y": 0,
+        "z": 2569,
+        "rotation": 2,
+        "shape": {
+          "from": 0
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b64",
+        "typeId": "pipe_mk1",
+        "x": 2536,
+        "y": 0,
+        "z": 2570,
+        "rotation": 2,
+        "shape": {
+          "from": 0
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b65",
+        "typeId": "pipe_mk1",
+        "x": 2536,
+        "y": 0,
+        "z": 2571,
+        "rotation": 2,
+        "shape": {
+          "from": 0
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b66",
+        "typeId": "pipe_mk1",
+        "x": 2536,
+        "y": 0,
+        "z": 2572,
+        "rotation": 1,
+        "shape": {
+          "from": 0
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b67",
+        "typeId": "pipe_mk1",
+        "x": 2535,
+        "y": 0,
+        "z": 2572,
+        "rotation": 1,
+        "shape": {
+          "from": 3
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b68",
+        "typeId": "pipe_mk1",
+        "x": 2534,
+        "y": 0,
+        "z": 2572,
+        "rotation": 1,
+        "shape": {
+          "from": 3
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b69",
+        "typeId": "pipe_mk1",
+        "x": 2533,
+        "y": 0,
+        "z": 2572,
+        "rotation": 0,
+        "shape": {
+          "from": 3
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b70",
+        "typeId": "pipe_mk1",
+        "x": 2533,
+        "y": 0,
+        "z": 2571,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b71",
+        "typeId": "pipe_mk1",
+        "x": 2533,
+        "y": 0,
+        "z": 2570,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b72",
+        "typeId": "pipe_mk1",
+        "x": 2533,
+        "y": 0,
+        "z": 2569,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b73",
+        "typeId": "pipe_mk1",
+        "x": 2533,
+        "y": 0,
+        "z": 2568,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b74",
+        "typeId": "pipe_mk1",
+        "x": 2533,
+        "y": 0,
+        "z": 2567,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b75",
+        "typeId": "pipe_mk1",
+        "x": 2533,
+        "y": 0,
+        "z": 2566,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b76",
+        "typeId": "pipe_mk1",
+        "x": 2533,
+        "y": 0,
+        "z": 2565,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b77",
+        "typeId": "pipe_mk1",
+        "x": 2533,
+        "y": 0,
+        "z": 2564,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b78",
+        "typeId": "pipe_mk1",
+        "x": 2533,
+        "y": 0,
+        "z": 2563,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b79",
+        "typeId": "pipe_mk1",
+        "x": 2533,
+        "y": 0,
+        "z": 2562,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b80",
+        "typeId": "pipe_mk1",
+        "x": 2533,
+        "y": 0,
+        "z": 2561,
+        "rotation": 0,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b81",
+        "typeId": "pipe_mk1",
+        "x": 2533,
+        "y": 0,
+        "z": 2560,
+        "rotation": 1,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b82",
+        "typeId": "pipe_mk1",
+        "x": 2532,
+        "y": 0,
+        "z": 2560,
+        "rotation": 1,
+        "shape": {
+          "from": 3
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b83",
+        "typeId": "pipe_mk1",
+        "x": 2531,
+        "y": 0,
+        "z": 2560,
+        "rotation": 1,
+        "shape": {
+          "from": 3
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b84",
+        "typeId": "pipe_mk1",
+        "x": 2530,
+        "y": 0,
+        "z": 2560,
+        "rotation": 1,
+        "shape": {
+          "from": 3
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b85",
+        "typeId": "pipe_mk1",
+        "x": 2529,
+        "y": 0,
+        "z": 2560,
+        "rotation": 0,
+        "shape": {
+          "from": 3
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b86",
+        "typeId": "pipe_mk1",
+        "x": 2541,
+        "y": 0,
+        "z": 2544,
+        "rotation": 3,
+        "shape": {
+          "from": 0
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b87",
+        "typeId": "pipe_mk1",
+        "x": 2542,
+        "y": 0,
+        "z": 2544,
+        "rotation": 0,
+        "shape": {
+          "from": 1
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b88",
+        "typeId": "pipe_mk1",
+        "x": 2542,
+        "y": 0,
+        "z": 2543,
+        "rotation": 3,
+        "shape": {
+          "from": 2
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b89",
+        "typeId": "pipe_mk1",
+        "x": 2543,
+        "y": 0,
+        "z": 2543,
+        "rotation": 3,
+        "shape": {
+          "from": 1
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b90",
+        "typeId": "pipe_mk1",
+        "x": 2544,
+        "y": 0,
+        "z": 2543,
+        "rotation": 3,
+        "shape": {
+          "from": 1
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b91",
+        "typeId": "pipe_mk1",
+        "x": 2545,
+        "y": 0,
+        "z": 2543,
+        "rotation": 0,
+        "shape": {
+          "from": 1
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b92",
+        "typeId": "truck_route",
+        "x": 2538,
+        "y": 0,
+        "z": 2544,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b93",
+        "typeId": "truck_route",
+        "x": 2538,
+        "y": 0,
+        "z": 2546,
+        "rotation": 0,
+        "shape": null,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      }
+    ]
+  },
+  "lines": [
+    {
+      "id": "l1",
+      "kind": "truck",
+      "name": "アンモニア路線",
+      "stops": [
+        "b9",
+        "b10"
+      ]
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "v1",
+      "typeId": "tanker_truck",
+      "name": "液体輸送トラック（自動運転）",
+      "x": 2539,
+      "z": 2544.417747038868,
+      "heading": 3.141592653589793,
+      "cargo": null,
+      "odometer": 5.082252961130628,
+      "lineId": "l1",
+      "auto": true,
+      "stopIndex": 1,
+      "fuel": {
+        "item": "packaged_fuel",
+        "amount": 49
+      },
+      "fuelEnergy": 600,
+      "tank": {
+        "item": "ammonia",
+        "amount": 2400
+      },
+      "hp": 100
+    },
+    {
+      "id": "v2",
+      "typeId": "tanker_truck",
+      "name": "水素満載トラック（事故テスト用）",
+      "x": 2529,
+      "z": 2565.5,
+      "heading": 3.141592653589793,
+      "cargo": null,
+      "odometer": 0,
+      "lineId": null,
+      "auto": false,
+      "stopIndex": 0,
+      "fuel": {
+        "item": "hydrogen_cylinder",
+        "amount": 50
+      },
+      "fuelEnergy": 0,
+      "tank": {
+        "item": "hydrogen",
+        "amount": 2400
+      },
+      "hp": 100
+    },
+    {
+      "id": "v3",
+      "typeId": "tanker_truck",
+      "name": "燃料満載トラック（小爆発テスト用）",
+      "x": 2529,
+      "z": 2569.5,
+      "heading": 3.141592653589793,
+      "cargo": null,
+      "odometer": 0,
+      "lineId": null,
+      "auto": false,
+      "stopIndex": 0,
+      "fuel": {
+        "item": "packaged_fuel",
+        "amount": 50
+      },
+      "fuelEnergy": 0,
+      "tank": {
+        "item": "fuel",
+        "amount": 2400
+      },
+      "hp": 100
+    }
+  ],
+  "trains": [],
+  "timing": {},
+  "hub": {
+    "version": 3,
+    "selectedId": null,
+    "delivered": {},
+    "launch": null,
+    "shuttle": null,
+    "history": [
+      "phase0_1",
+      "phase0_2",
+      "phase0_3",
+      "phase0_4",
+      "phase0_5",
+      "phase0_cook",
+      "phase0_6",
+      "p1_assembler",
+      "p1_fast_belt",
+      "p1_storage",
+      "p1_truck",
+      "p1_explorer",
+      "step_farm_1",
+      "step_farm_2",
+      "step_farm_3",
+      "step_farm_4",
+      "p2_rail",
+      "p2_passenger",
+      "p2_water",
+      "p2_coal_power",
+      "p2_oil",
+      "p2_filler",
+      "p3_foundry",
+      "p3_upgrade",
+      "p3_oil_mass",
+      "p3_upgrade2",
+      "p3_aluminum",
+      "p3_blender"
+    ],
+    "started": [],
+    "tutorialSkipped": true,
+    "tickets": 0,
+    "ticketsEarned": 0,
+    "features": [],
+    "elevator": {
+      "order": null,
+      "delivered": {},
+      "shuttleTicks": 0,
+      "shipping": false,
+      "shipped": 0,
+      "totals": {}
+    },
+    "randomTask": {
+      "task": null,
+      "delivered": 0,
+      "serial": 0,
+      "completed": 0,
+      "rerollTicks": 0
+    }
+  },
+  "cloud": {},
+  "handcraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "equipCraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "gunCraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "gunsmith": {
+    "version": 2,
+    "loadouts": {}
+  },
+  "hotbar": {
+    "slots": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "dismissed": [],
+    "selected": 0
+  },
+  "gear": {
+    "pickaxe": "pickaxe",
+    "axe": "axe",
+    "back": null,
+    "parachute": null
+  },
+  "chainsaw": {
+    "fuelMJ": 0
+  },
+  "mapPoints": {
+    "nextId": 1,
+    "points": []
+  },
+  "story": {
+    "seen": [
+      "unlock_miner",
+      "unlock_belt"
+    ],
+    "log": [
+      {
+        "speaker": "logi",
+        "text": "採掘機を開放しました。あなたの代わりに掘ってくれます。あなたより文句を言いません。"
+      },
+      {
+        "speaker": "logi",
+        "text": "ベルトコンベアを開放しました。当社では年間で数百件程度、ベルトコンベアに乗って亡くなる労災が起こっています。人間はなぜ危険と教えても乗るのでしょうか?"
+      },
+      {
+        "speaker": "player",
+        "text": "ベルトコンベアに乗るのは楽しいというより、ロマンだな。"
+      }
+    ],
+    "items": [
+      "wood",
+      "wire",
+      "iron_rod",
+      "iron_plate",
+      "empty_cylinder",
+      "nitrogen_cylinder",
+      "oxygen_cylinder",
+      "hydrogen_cylinder",
+      "ammonia_cylinder",
+      "steel_pipe",
+      "motor",
+      "limestone",
+      "fertilizer"
+    ],
+    "unlocks": [
+      "power_pole",
+      "power_wire",
+      "hub",
+      "foundation",
+      "ramp_foundation_1",
+      "ramp_corner_outer",
+      "ramp_corner_inner",
+      "ramp_foundation",
+      "paint_asphalt",
+      "paint_line_white",
+      "paint_line_yellow",
+      "paint_lane",
+      "paint_stop",
+      "paint_arrow",
+      "paint_start",
+      "paint_goal",
+      "paint_parking",
+      "paint_erase",
+      "target_dummy",
+      "foundation_2x2",
+      "wall",
+      "wall_half",
+      "door",
+      "wall_low",
+      "wall_low_half",
+      "constructor",
+      "smelter",
+      "miner",
+      "belt_mk1",
+      "conveyor_lift_mk1",
+      "biomass_burner",
+      "equipment_workshop",
+      "splitter",
+      "merger",
+      "storage",
+      "cooker",
+      "splitter_priority",
+      "merger_priority",
+      "battery",
+      "storage_small",
+      "space_elevator",
+      "gun_workbench",
+      "assembler",
+      "belt_mk2",
+      "conveyor_lift_mk2",
+      "storage_filter",
+      "container",
+      "truck_route",
+      "truck",
+      "road_terminal",
+      "explorer",
+      "farmland_2x2",
+      "farmland",
+      "water_trough",
+      "water_trough_half",
+      "fence",
+      "fence_gate",
+      "composter",
+      "spinner",
+      "wide_rail",
+      "freight_station",
+      "loco_steam",
+      "wagon_container",
+      "container_terminal_road",
+      "container_truck",
+      "passenger_station_w",
+      "wagon_coach",
+      "pipe_mk1",
+      "water_extractor",
+      "water_pump",
+      "fluid_tank_mk1",
+      "coal_generator",
+      "oil_extractor",
+      "refinery",
+      "pipe_junction",
+      "pump",
+      "fluid_tank",
+      "fluid_tank_mk3",
+      "filler",
+      "loco_diesel",
+      "storage_large",
+      "foundry",
+      "belt_mk3",
+      "conveyor_lift_mk3",
+      "pipe_mk2",
+      "wagon_tank",
+      "electric_wide_rail",
+      "loco_electric",
+      "belt_mk4",
+      "conveyor_lift_mk4",
+      "belt_mk5",
+      "conveyor_lift_mk5",
+      "blender",
+      "fuel_generator",
+      "geyser_power_plant"
+    ],
+    "biomes": [
+      "plains"
+    ],
+    "placed": [
+      "hub",
+      "air_compressor",
+      "fluid_tank",
+      "electrolyzer",
+      "synthesizer",
+      "filler",
+      "tanker_terminal",
+      "pipe_mk1",
+      "truck_route"
+    ],
+    "farthest": 25,
+    "introDone": true
+  },
+  "dayClock": {
+    "minutes": 428.33,
+    "day": 0
+  },
+  "ammo": {},
+  "farm": {
+    "crops": [],
+    "piles": [],
+    "animals": [
+      {
+        "type": "cow",
+        "x": 2554.87,
+        "z": 2517.86,
+        "y": 1,
+        "hp": 40,
+        "heading": -2.66,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2554.14,
+        "z": 2519.32,
+        "y": 1,
+        "hp": 40,
+        "heading": 1.53,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2558.61,
+        "z": 2518.76,
+        "y": 1,
+        "hp": 40,
+        "heading": 0.7,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2551.95,
+        "z": 2517.09,
+        "y": 1,
+        "hp": 40,
+        "heading": 0.35,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2533.39,
+        "z": 2565.77,
+        "y": 0,
+        "hp": 40,
+        "heading": 1.35,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2526.07,
+        "z": 2564.76,
+        "y": 0,
+        "hp": 40,
+        "heading": -1.53,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2533.06,
+        "z": 2566.83,
+        "y": 0,
+        "hp": 40,
+        "heading": -0.3,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2531.92,
+        "z": 2565.24,
+        "y": 0,
+        "hp": 40,
+        "heading": 1.79,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2567.48,
+        "z": 2569.97,
+        "y": 0,
+        "hp": 40,
+        "heading": 1.2,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2565.83,
+        "z": 2563.43,
+        "y": 0,
+        "hp": 40,
+        "heading": 2.92,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2568.31,
+        "z": 2569.98,
+        "y": 0,
+        "hp": 40,
+        "heading": 2.92,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2567.92,
+        "z": 2570.23,
+        "y": 0,
+        "hp": 40,
+        "heading": 0.31,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "chicken",
+        "x": 2536.13,
+        "z": 2573.21,
+        "y": 0,
+        "hp": 16,
+        "heading": -3.05,
+        "grow": 0,
+        "breed": 0,
+        "egg": 452
+      },
+      {
+        "type": "chicken",
+        "x": 2540.21,
+        "z": 2573.8,
+        "y": 0,
+        "hp": 16,
+        "heading": -0.46,
+        "grow": 0,
+        "breed": 0,
+        "egg": 347
+      },
+      {
+        "type": "chicken",
+        "x": 2536.99,
+        "z": 2567.36,
+        "y": 0,
+        "hp": 16,
+        "heading": 0.74,
+        "grow": 0,
+        "breed": 0,
+        "egg": 397
+      }
+    ]
+  },
+  "gameVersion": "0.7.1",
+  "gunsVersion": 2,
+  "sizeVersion": 2,
+  "creative": true,
+  "mods": [],
+  "loadGuard": {
+    "suppressed": false
+  }
+}

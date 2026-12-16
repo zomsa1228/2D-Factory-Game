@@ -32,6 +32,7 @@ import { FoundationRenderer, STRUCTURE_MODEL_FACTORIES, buildGenericModel } from
 import { VEHICLE_MODEL_FACTORIES } from './vehicleModels.js';
 import { RailRenderer, createRoadRenderer, RAIL_MODEL_FACTORIES, buildLocomotiveModel, buildWagonModel, buildPassengerLocoModel, buildCoachModel, WIDE_TRAIN_MODELS, WIDE_WIRE_HEIGHT } from './railModels.js';
 import { FLUID_MODEL_FACTORIES, buildFluidSourceModel } from './fluidModels.js';
+import { GAS_MODEL_FACTORIES } from './gasModels.js';
 import { PipeRenderer } from './pipeModels.js';
 import { PRODUCTION_MODEL_FACTORIES } from './productionModels.js';
 import { separateCoplanarFaces } from './coplanarFix.js';
@@ -952,7 +953,7 @@ export class WorldRenderer {
     }
     // Object.hasOwn: モデル名 "constructor"（製作機）が Object.prototype.constructor に当たらないように
     const own = (table) => (Object.hasOwn(table, def.model) ? table[def.model] : undefined);
-    const factory = own(FARM_MODEL_FACTORIES) ?? own(BUILDING_MODEL_FACTORIES) ?? own(POWER_MODEL_FACTORIES) ?? own(STORAGE_MODEL_FACTORIES) ?? own(STRUCTURE_MODEL_FACTORIES) ?? own(RAIL_MODEL_FACTORIES) ?? own(FLUID_MODEL_FACTORIES) ?? own(PRODUCTION_MODEL_FACTORIES);
+    const factory = own(FARM_MODEL_FACTORIES) ?? own(BUILDING_MODEL_FACTORIES) ?? own(POWER_MODEL_FACTORIES) ?? own(STORAGE_MODEL_FACTORIES) ?? own(STRUCTURE_MODEL_FACTORIES) ?? own(RAIL_MODEL_FACTORIES) ?? own(FLUID_MODEL_FACTORIES) ?? own(GAS_MODEL_FACTORIES) ?? own(PRODUCTION_MODEL_FACTORIES);
     const instanceKey = factory ? `model:${def.model}` : `generic:${def.id}`;
     // ぴったり重なった面は作った時点で離しておく（2026-12-10 ちらつき対策、coplanarFix.js）
     const buildModel = () => {

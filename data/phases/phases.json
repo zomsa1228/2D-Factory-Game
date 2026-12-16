@@ -521,13 +521,113 @@
       ]
     },
     {
-      "id": "phase_4",
+      "id": "phase_gas",
       "number": 4,
+      "name": "気体",
+      "steps": [
+        {
+          "id": "pg_collect",
+          "stage": "4-1",
+          "title": "気体を集めて分ける",
+          "learn": "気体",
+          "description": "鋼管とモーターを送ると、空気を集める大気圧縮機と、空気や水を分ける分解機が解放される。気体は液体と同じパイプで運べる。",
+          "hint": "1本のパイプに違う気体・液体は混ぜられません。分解機は出口が2つあり、どちらかが詰まると止まります。",
+          "unlocks": [
+            "air_compressor",
+            "electrolyzer"
+          ],
+          "requirements": [
+            {
+              "item": "steel_pipe",
+              "amount": 60
+            },
+            {
+              "item": "motor",
+              "amount": 10
+            }
+          ]
+        },
+        {
+          "id": "pg_cylinder",
+          "stage": "4-2",
+          "title": "気体をボンベに詰める",
+          "learn": "ボンベ",
+          "description": "分解機で空気から窒素と酸素を取り出し、充填機で空きボンベに詰めて送ろう。送ると、気体を合わせる合成機が解放される。",
+          "hint": "空きボンベは製作機で鋼管から作ります。酸素は混合機の「酸素製鋼」で鋼鉄づくりにも使えます。",
+          "unlocks": [
+            "synthesizer"
+          ],
+          "requirements": [
+            {
+              "item": "nitrogen_cylinder",
+              "amount": 20
+            },
+            {
+              "item": "oxygen_cylinder",
+              "amount": 20
+            }
+          ],
+          "requires": [
+            "pg_collect"
+          ]
+        },
+        {
+          "id": "pg_ammonia",
+          "stage": "4-3",
+          "title": "水素とアンモニア",
+          "learn": "合成",
+          "description": "分解機で水から水素を取り出し、合成機で窒素と水素からアンモニアを作ろう。送ると、液体や気体をタンクで運ぶ液体輸送トラックと、その積み下ろし場が解放される。",
+          "hint": "水素は燃料発電機でも燃やせます（水素燃料）。水素ボンベはトラックなどの燃料にもなります。",
+          "unlocks": [
+            "tanker_truck",
+            "tanker_terminal"
+          ],
+          "requirements": [
+            {
+              "item": "hydrogen_cylinder",
+              "amount": 30
+            },
+            {
+              "item": "ammonia_cylinder",
+              "amount": 20
+            }
+          ],
+          "requires": [
+            "pg_cylinder"
+          ]
+        },
+        {
+          "id": "pg_fertilizer",
+          "stage": "4-4",
+          "title": "化学肥料を量産する",
+          "learn": "化学肥料",
+          "description": "アンモニアと石灰石を混合機で合わせると肥料ができる。液体輸送トラックでアンモニアを運び、肥料を量産しよう。",
+          "hint": "液体輸送トラックが大破すると、積荷の気体は大爆発します。運転は慎重に。",
+          "unlocks": [],
+          "requirements": [
+            {
+              "item": "fertilizer",
+              "amount": 100
+            },
+            {
+              "item": "hydrogen_cylinder",
+              "amount": 20
+            }
+          ],
+          "requires": [
+            "pg_ammonia"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase_4",
+      "number": 5,
       "name": "コンピュータ",
       "steps": [
         {
           "id": "p4_manufacturer",
-          "stage": "4-1",
+          "stage": "5-1",
           "title": "製造機を手に入れる",
           "learn": "製造機",
           "description": "組立機で作れるプロセッサとヒートシンクを送ると製造機が解放される。製造機は4種類の材料を組み合わせる。",
@@ -548,7 +648,7 @@
         },
         {
           "id": "p4_smart",
-          "stage": "4-2",
+          "stage": "5-2",
           "title": "コンピューターで仕分ける",
           "learn": "仕分け",
           "description": "製造機でコンピューターを作って送ると、スマート分配器が解放される。出口ごとに通す品物を選んで、混ざったベルトを仕分けよう。",
@@ -568,7 +668,7 @@
         },
         {
           "id": "p4_signal",
-          "stage": "4-3",
+          "stage": "5-3",
           "title": "配線で細かく制御する",
           "learn": "信号回路",
           "description": "ケーブルを送ると、銅線・中継器・変圧器などの信号回路が解放される。ラインを細かく制御しよう。",
@@ -593,7 +693,7 @@
         },
         {
           "id": "p4_internet",
-          "stage": "4-4",
+          "stage": "5-4",
           "title": "インターネット解放",
           "learn": "クラウド",
           "description": "コンピューターを送ると、Hub の保管（クラウドストレージ）がどこからでも使えるようになる。",
@@ -616,12 +716,12 @@
     },
     {
       "id": "phase_5",
-      "number": 5,
+      "number": 6,
       "name": "クラウド物流",
       "steps": [
         {
           "id": "p5_upload",
-          "stage": "5-1",
+          "stage": "6-1",
           "title": "クラウドへ送る",
           "learn": "クラウド投入口",
           "description": "ケーブルとプラスチックを送ると、クラウド投入口が解放される。ベルトで品物をクラウド倉庫へ送ろう。クラウドの中身は、建築のときに持ち物で足りない分の素材として自動で使われる。",
@@ -642,7 +742,7 @@
         },
         {
           "id": "p5_download",
-          "stage": "5-2",
+          "stage": "6-2",
           "title": "クラウドの中身を見る",
           "learn": "クラウド管理端末",
           "description": "ゴムとパック燃料を送ると、クラウド管理端末が解放される。クラウド倉庫に何がどれだけ入っているか、空きがどれだけあるかを確かめられる。",
@@ -666,7 +766,7 @@
         },
         {
           "id": "p5_bulk",
-          "stage": "5-3",
+          "stage": "6-3",
           "title": "大量搬送の仕上げ",
           "learn": "大量搬送",
           "description": "Mk.5 のベルトとクラウドで、大量の品物を一気に運ぼう。",
@@ -690,12 +790,12 @@
     },
     {
       "id": "phase_6",
-      "number": 6,
+      "number": 7,
       "name": "大規模化",
       "steps": [
         {
           "id": "p6_frame",
-          "stage": "6-1",
+          "stage": "7-1",
           "title": "複合部品の量産",
           "learn": "量産",
           "description": "モジュラーフレームを量産するラインを組もう。",
@@ -710,7 +810,7 @@
         },
         {
           "id": "p6_computer",
-          "stage": "6-2",
+          "stage": "7-2",
           "title": "電子部品の量産",
           "learn": "電子部品",
           "description": "コンピューターを量産するラインを組もう。",
@@ -725,7 +825,7 @@
         },
         {
           "id": "p6_motor",
-          "stage": "6-3",
+          "stage": "7-3",
           "title": "動力部品の量産",
           "learn": "動力",
           "description": "モーターとローターを量産するラインを組もう。",
@@ -744,7 +844,7 @@
         },
         {
           "id": "p6_final",
-          "stage": "6-4",
+          "stage": "7-4",
           "title": "最終納品",
           "learn": "最終納品",
           "description": "これまでの全部のラインを使う複合納品。送り出せば惑星の開拓は一区切り。",

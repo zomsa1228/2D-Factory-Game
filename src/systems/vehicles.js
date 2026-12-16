@@ -80,6 +80,9 @@ export class VehicleSystem {
       status: '',
       fuel: restore?.fuel ?? null, // { item, amount }（燃料タンク）
       fuelEnergy: restore?.fuelEnergy ?? 0, // 燃やしている燃料の残り（MJ）
+      // 液体輸送トラック（2026-12-16）: 液体・気体のタンク（1種類だけ）と体力（トラックだけ）
+      tank: def.fluidCapacity ? restore?.tank ?? null : null, // { item, amount }（m³）
+      hp: this.data.config.vehicles[def.vehicle ?? 'truck']?.maxHp ? restore?.hp ?? this.data.config.vehicles[def.vehicle].maxHp : null,
     };
     // 古いセーブ（2026-12-05 より前）: ふつうのトラックが積んでいたコンテナの中身を荷台へ移す。入りきらない分はコンテナのまま持ち運びへ
     if (def.stacks && restore?.cargo?.storage) {
@@ -267,6 +270,117 @@ export class VehicleSystem {
     return put;
   }
 
+  /* ---------------- 液体輸送トラック（2026-12-16） ---------------- */
+  /** タンクの容量（m³）。タンクのない車は 0 */
+  tankCapacity(vehicle) {
+    return this.data.buildings.get(vehicle.typeId)?.fluidCapacity ?? 0;
+  }
+
+  /**
+   * 液体トラックターミナルとのあいだで液体・気体を出し入れする（ターミナルの「積む／降ろす」設定に従う）。
+   * タンクには1種類だけ入る。動かした量（m³）を返す
+   */
+  transferFluid(vehicle, terminal, amount) {
+    const capacity = this.tankCapacity(vehicle);
+    const def = terminal ? this.data.buildings.get(terminal.typeId) : null;
+    if (!capacity || !def?.fluidDock || amount <= 0) return 0;
+    let moved = 0;
+    if (terminal.platformMode === 'load') {
+      const from = terminal.fluidIn;
+      if (!from || from.amount <= 0) return 0;
+      if (vehicle.tank && vehicle.tank.item !== from.item && vehicle.tank.amount > 1e-6) return 0;
+      moved = Math.min(amount, from.amount, capacity - (vehicle.tank?.amount ?? 0));
+      if (moved <= 1e-6) return 0;
+      vehicle.tank = { item: from.item, amount: (vehicle.tank?.amount ?? 0) + moved };
+      from.amount -= moved;
+      if (from.amount <= 1e-6) terminal.fluidIn = null;
+    } else {
+      const from = vehicle.tank;
+      if (!from || from.amount <= 0) return 0;
+      if (terminal.fluidOut && terminal.fluidOut.item !== from.item && terminal.fluidOut.amount > 1e-6) return 0;
+      moved = Math.min(amount, from.amount, (def.fluidCapacity ?? 1200) - (terminal.fluidOut?.amount ?? 0));
+      if (moved <= 1e-6) return 0;
+      terminal.fluidOut = { item: from.item, amount: (terminal.fluidOut?.amount ?? 0) + moved };
+      from.amount -= moved;
+      if (from.amount <= 1e-6) vehicle.tank = null;
+    }
+    if (moved > 0) this.game.events.emit('vehicle:fluidMoved', { vehicle, terminal, moved });
+    return moved;
+  }
+
+  /** タンクの中身を捨てる（トラックの画面のボタン） */
+  dumpTank(vehicle) {
+    vehicle.tank = null;
+  }
+
+  /** 積荷の種類: 'gas'（気体＝大爆発）・'flammable'（燃える液体＝小爆発）・'liquid'（こぼれるだけ）・null（空） */
+  cargoHazard(vehicle) {
+    const item = vehicle.tank?.amount > 1e-6 ? vehicle.tank.item : null;
+    if (!item) return null;
+    if (this.data.items.get(item)?.gas) return 'gas';
+    const flammable = this.specOf(vehicle).explosion?.flammable ?? [];
+    return flammable.includes(item) ? 'flammable' : 'liquid';
+  }
+
+  /** ぶつかったときの傷み（体力のある車だけ。impact = ぶつかる直前の速さ ブロック/秒） */
+  crashDamage(vehicle, impact) {
+    const spec = this.specOf(vehicle);
+    if (vehicle.hp == null || !spec.maxHp || vehicle.wrecked) return;
+    if (impact <= (spec.crashSpeed ?? 5)) return;
+    const damage = (impact - spec.crashSpeed) * (spec.crashDamage ?? 10);
+    vehicle.hp = Math.max(0, vehicle.hp - damage);
+    this.game.events.emit('vehicle:crashed', { vehicle, damage, impact });
+    if (vehicle.hp <= 0) this.wreck(vehicle);
+    else if (this.game.driving === vehicle.id) this.game.hud?.toast(`${vehicle.name}が傷んだ（体力 ${Math.ceil(vehicle.hp)} / ${spec.maxHp}）`, 'warn');
+  }
+
+  /** 大破: 積荷に応じて爆発し、車は消える（2026-12-16 ユーザー: 気体は全部大爆発・近くにいると死亡） */
+  wreck(vehicle) {
+    const spec = this.specOf(vehicle);
+    const hazard = this.cargoHazard(vehicle);
+    const blast = spec.explosion ?? {};
+    const game = this.game;
+    const at = { x: vehicle.x, y: (vehicle.y ?? 0) + 0.8, z: vehicle.z };
+    vehicle.wrecked = true;
+    const driving = game.driving === vehicle.id;
+    if (driving) game.exitVehicle?.();
+    const radius = hazard === 'gas' ? blast.bigRadius ?? 10 : hazard === 'flammable' ? blast.smallRadius ?? 4 : 0;
+    if (radius > 0) {
+      game.renderer?.effects?.explosion(at.x, at.y, at.z, radius);
+      game.audio?.play('explosion', { at, range: 80 });
+    }
+    const player = game.player;
+    const distance = player ? Math.hypot(player.position.x - at.x, player.position.z - at.z) : Infinity;
+    const cargoName = vehicle.tank ? this.data.itemName(vehicle.tank.item) : '';
+    game.hud?.toast(hazard === 'gas'
+      ? `${vehicle.name}が大破し、積荷の${cargoName}が大爆発した`
+      : hazard === 'flammable'
+        ? `${vehicle.name}が大破し、積荷の${cargoName}に火がついて爆発した`
+        : hazard === 'liquid'
+          ? `${vehicle.name}が大破し、積荷の${cargoName}がこぼれた`
+          : `${vehicle.name}が大破した`, 'warn');
+    this.game.events.emit('vehicle:wrecked', { vehicle, hazard });
+    // 車は消える（荷台の品物はなくなる。燃料・タンクも失う）
+    this.vehicles.delete(vehicle.id);
+    this.game.events.emit('vehicle:removed', vehicle);
+    if (player && radius > 0 && distance <= radius) {
+      if (hazard === 'gas') player.damage(player.maxHealth * 10, 'explosion');
+      else player.damage(blast.smallDamage ?? 40, 'explosion');
+    }
+  }
+
+  /** 修理（トラックの画面。repairCost の素材で体力を満タンに） */
+  repair(vehicle) {
+    const spec = this.specOf(vehicle);
+    if (vehicle.hp == null || vehicle.hp >= spec.maxHp) return { ok: false, reason: '傷んでいません' };
+    const cost = spec.repairCost ?? [];
+    const inventory = this.game.inventory;
+    if (!cost.every((entry) => inventory.count(entry.item) >= entry.amount)) return { ok: false, reason: `素材が足りません（${cost.map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('・')}）` };
+    for (const entry of cost) inventory.remove(entry.item, entry.amount);
+    vehicle.hp = spec.maxHp;
+    return { ok: true };
+  }
+
   /* ---------------- 走行（1Tick） ---------------- */
   /**
    * @param {number} dt 秒
@@ -298,6 +412,9 @@ export class VehicleSystem {
       if (terminal && !vehicle.auto) {
         const moved = this.transferCargo(vehicle, terminal, this.autoConfig.cargoStacksPerSecond * 0.5);
         if (moved > 0) vehicle.lastTransfer = `${terminal.stationName}で${terminal.platformMode === 'load' ? '積み込み' : '荷降ろし'}中`;
+        // 液体輸送トラック（2026-12-16）: 液体トラックターミナルの横ではタンクの中身を出し入れする
+        const fluid = this.transferFluid(vehicle, terminal, (this.specOf(vehicle).fluidPerSecond ?? 100) * 0.5);
+        if (fluid > 0) vehicle.lastTransfer = `${terminal.stationName}で${terminal.platformMode === 'load' ? '積み込み' : '荷降ろし'}中`;
       }
       // コンテナトラック: 貨物ターミナルの横に止まったら、自動でコンテナを受け渡す（1回止まるごとに1回。2026-12-03）
       if (this.specOf(vehicle).containerBay && !vehicle.auto) {
@@ -489,19 +606,32 @@ export class VehicleSystem {
       vehicle.dwell -= dt;
       const transferAt = config.dwellSeconds - config.transferSeconds;
       // トラックターミナル（2026-12-05）: 荷台と荷物置き場で品物を出し入れする。動いている間は発車しない
-      if (target.cargoStore) {
+      const fluidDock = this.data.buildings.get(target.typeId)?.fluidDock;
+      if (target.cargoStore || fluidDock) {
         if (vehicle.dwell <= transferAt) {
           if (!vehicle.transferred) this.refuelFromTerminal(vehicle, target);
           vehicle.transferred = true;
-          const moved = this.transferCargo(vehicle, target, config.cargoStacksPerSecond * dt);
-          if (moved > 0) {
-            vehicle.dwell = Math.max(vehicle.dwell, 0.5);
-            vehicle.movedHere = (vehicle.movedHere ?? 0) + moved;
+          if (fluidDock) {
+            // 液体トラックターミナル（2026-12-16）: タンクの出し入れが続いている間は発車しない
+            const moved = this.transferFluid(vehicle, target, (this.specOf(vehicle).fluidPerSecond ?? 100) * dt);
+            if (moved > 0) {
+              vehicle.dwell = Math.max(vehicle.dwell, 0.5);
+              vehicle.movedHere = (vehicle.movedHere ?? 0) + moved;
+            }
+            vehicle.lastTransfer = !this.tankCapacity(vehicle)
+              ? 'タンクがなく受け渡しなし'
+              : `${target.platformMode === 'load' ? '積んだ' : '降ろした'}量 ${Math.round(vehicle.movedHere ?? 0)}m³`;
+          } else {
+            const moved = this.transferCargo(vehicle, target, config.cargoStacksPerSecond * dt);
+            if (moved > 0) {
+              vehicle.dwell = Math.max(vehicle.dwell, 0.5);
+              vehicle.movedHere = (vehicle.movedHere ?? 0) + moved;
+            }
+            const box = this.itemBoxOf(vehicle);
+            vehicle.lastTransfer = !box && !vehicle.storage
+              ? 'コンテナがなく受け渡しなし'
+              : `${target.platformMode === 'load' ? '積んだ' : '降ろした'}品物 ${vehicle.movedHere ?? 0}個`;
           }
-          const box = this.itemBoxOf(vehicle);
-          vehicle.lastTransfer = !box && !vehicle.storage
-            ? 'コンテナがなく受け渡しなし'
-            : `${target.platformMode === 'load' ? '積んだ' : '降ろした'}品物 ${vehicle.movedHere ?? 0}個`;
         }
         vehicle.jammed = false;
         vehicle.status = `${target.stationName}に停車中（${vehicle.lastTransfer ?? '受け渡し待ち'}）`;
@@ -716,6 +846,7 @@ export class VehicleSystem {
     // 引っかかり対策（2026-12-03）: ぶつかったら壁に沿って滑る。すでにめり込んでいるときは、めり込みが増えない向きへは動ける
     const here = this.overlap(vehicle, vehicle.x, vehicle.z, vehicle.heading);
     const there = this.overlap(vehicle, nx, nz, vehicle.heading);
+    const impactSpeed = Math.hypot(vehicle.vx, vehicle.vz); // ぶつかる直前の速さ（体力のある車の傷み、2026-12-16）
     let moved = false;
     if (there === 0 || (here > 0 && there <= here)) {
       moved = true;
@@ -724,15 +855,20 @@ export class VehicleSystem {
       const slideZ = !slideX && this.overlap(vehicle, vehicle.x, nz, vehicle.heading) === 0;
       if ((slideX || slideZ) && Math.hypot(slideX ? vehicle.vx : vehicle.vz, 0) > 0.3) {
         // 斜めに当たったときは当たっていない方向の成分だけ進む（少し減速）
+        // 斜めの当たりは、壁に向かう速さの成分だけを傷みに数える
+        const hit = Math.abs(slideX ? vehicle.vz : vehicle.vx);
         if (slideX) { vehicle.vz *= -spec.bounce; vehicle.vx *= 0.8; }
         else { vehicle.vx *= -spec.bounce; vehicle.vz *= 0.8; }
         vehicle.bumped = 0.25;
         this.moveTo(vehicle, slideX ? nx : vehicle.x, slideX ? vehicle.z : nz);
+        this.crashDamage(vehicle, hit);
       } else {
         vehicle.vx *= -spec.bounce;
         vehicle.vz *= -spec.bounce;
         vehicle.bumped = 0.25;
+        this.crashDamage(vehicle, impactSpeed);
       }
+      if (vehicle.wrecked) return;
     }
     if (moved) this.moveTo(vehicle, nx, nz);
     // それでも動けない（めり込んだまま・アクセルを踏んでも進まない）状態が続いたら、近くの空いている場所へ押し出す
@@ -919,6 +1055,8 @@ export class VehicleSystem {
       stopIndex: vehicle.stopIndex,
       fuel: vehicle.fuel,
       fuelEnergy: vehicle.fuelEnergy,
+      tank: vehicle.tank ?? undefined,
+      hp: vehicle.hp ?? undefined,
     }));
   }
 

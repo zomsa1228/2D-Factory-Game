@@ -152,8 +152,9 @@ export class HubSystem {
    */
   phaseReached(number) {
     if (!number || number < 1) return true;
+    // 銃などの phase は気体フェーズ（2026-12-16、フェーズ3の後）を入れる前の番号なので、id（phase_1〜phase_6）で探す
     const main = this.phases.filter((entry) => !entry.independent);
-    const phase = main[number - 1];
+    const phase = this.phases.find((entry) => entry.id === `phase_${number}`) ?? main[number - 1];
     return phase ? this.phaseOpen(phase) : this.tutorialDone;
   }
 

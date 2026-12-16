@@ -431,6 +431,95 @@
       "note": "充填機で液体の燃料を空き容器に詰めた品。ベルト・トラック・列車で運べ、車両の燃料になる"
     },
     {
+      "id": "air",
+      "name": "空気",
+      "category": "fluid",
+      "gas": true,
+      "color": "#c9e4ee",
+      "stackSize": 0,
+      "note": "気体（2026-12-16）。大気圧縮機でどこでも集められる。分解機で窒素と酸素に分ける"
+    },
+    {
+      "id": "nitrogen",
+      "name": "窒素",
+      "category": "fluid",
+      "gas": true,
+      "color": "#8fa8e8",
+      "stackSize": 0,
+      "note": "気体（2026-12-16）。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。合成機でアンモニアの材料"
+    },
+    {
+      "id": "oxygen",
+      "name": "酸素",
+      "category": "fluid",
+      "gas": true,
+      "color": "#e8f0ff",
+      "stackSize": 0,
+      "note": "気体（2026-12-16）。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。混合機の「酸素製鋼」で鋼鉄を石炭少なめで作れる"
+    },
+    {
+      "id": "hydrogen",
+      "name": "水素",
+      "category": "fluid",
+      "gas": true,
+      "color": "#f4c7e8",
+      "stackSize": 0,
+      "note": "気体（2026-12-16）。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。アンモニアの材料。燃料発電機で燃やせる（水素燃料）"
+    },
+    {
+      "id": "ammonia",
+      "name": "アンモニア",
+      "category": "fluid",
+      "gas": true,
+      "color": "#b8e0a0",
+      "stackSize": 0,
+      "note": "気体（2026-12-16）。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。混合機で石灰石と合わせて肥料になる"
+    },
+    {
+      "id": "empty_cylinder",
+      "name": "空きボンベ",
+      "category": "packaged",
+      "color": "#7d8790",
+      "stackSize": 50,
+      "note": "充填機で気体を詰める容器（液体の空き容器とは別）"
+    },
+    {
+      "id": "nitrogen_cylinder",
+      "name": "窒素ボンベ",
+      "category": "packaged",
+      "gas": true,
+      "color": "#8fa8e8",
+      "stackSize": 50,
+      "note": "充填機で窒素を詰めたボンベ。ベルト・トラック・列車で運べる"
+    },
+    {
+      "id": "oxygen_cylinder",
+      "name": "酸素ボンベ",
+      "category": "packaged",
+      "gas": true,
+      "color": "#e8f0ff",
+      "stackSize": 50,
+      "note": "充填機で酸素を詰めたボンベ"
+    },
+    {
+      "id": "hydrogen_cylinder",
+      "name": "水素ボンベ",
+      "category": "packaged",
+      "gas": true,
+      "color": "#f4c7e8",
+      "stackSize": 50,
+      "note": "充填機で水素を詰めたボンベ。水素燃料として車両の燃料になる"
+    },
+    {
+      "id": "ammonia_cylinder",
+      "name": "アンモニアボンベ",
+      "category": "packaged",
+      "gas": true,
+      "color": "#b8e0a0",
+      "stackSize": 50,
+      "note": "充填機でアンモニアを詰めたボンベ"
+    },
+    {
       "id": "dagger",
       "name": "短剣",
       "category": "equipment",
