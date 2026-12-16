@@ -273,12 +273,21 @@ export class SaveSystem {
     return this.applyChecked(this.parse(text), text, force);
   }
 
-  /* ---------- 自動保存 ---------- */
+  /* ---------- 自動保存・手動保存 ---------- */
+  /**
+   * 自動保存と同じ処理で今すぐ保存する（2026-12-16 ユーザー「自動保存と同じ処理を手動で行うだけよ」）。
+   * セーブ画面の「保存する」もこれを呼ぶ。保存できたら自動保存の間隔を数え直し、同じ通知・効果音を出す。
+   * @param {{manual?: boolean}} [options] manual: 手動（通知の文だけ変わる）
+   */
+  saveNow({ manual = false } = {}) {
+    const ok = this.saveToBrowser();
+    this.ticksSinceAutosave = 0;
+    if (ok) this.game.events.emit('save:autosaved', { manual });
+    return ok;
+  }
+
   tick() {
     this.ticksSinceAutosave += 1;
-    if (this.autosaveIntervalTicks > 0 && this.ticksSinceAutosave >= this.autosaveIntervalTicks) {
-      this.ticksSinceAutosave = 0;
-      if (this.saveToBrowser()) this.game.events.emit('save:autosaved', null);
-    }
+    if (this.autosaveIntervalTicks > 0 && this.ticksSinceAutosave >= this.autosaveIntervalTicks) this.saveNow();
   }
 }

@@ -2881,10 +2881,14 @@ export class Panels {
   renderSave() {
     const saveSystem = this.game.saveSystem;
     const textArea = el('textarea', { class: 'save-text', id: 'save-json', rows: 6, spellcheck: 'false', placeholder: 'ここにセーブデータ（JSON）を貼り付けて「貼り付けから読み込む」' });
-    const status = el('p', { class: 'save-status', 'aria-live': 'polite' });
+    const status = el('p', { class: 'save-status', 'aria-live': 'polite', hidden: true });
+    // 2026-12-16 ユーザー「ブラウザに保存ボタンが完全に動作してない」: 結果の文が画面のいちばん下に出ていて、
+    // 押しても何も起きないように見えていた。結果は見出しのすぐ下に出し、成功・失敗は通知（トースト）でも知らせる
     const setStatus = (text, tone = 'info') => {
+      status.hidden = !text;
       status.textContent = text;
       status.dataset.tone = tone;
+      if (tone !== 'info') this.game.hud?.toast(text, tone);
     };
 
     const fileInput = el('input', { type: 'file', accept: 'application/json,.json', id: 'save-file', class: 'visually-hidden', onchange: async (event) => {
@@ -2935,34 +2939,47 @@ export class Panels {
       }
       storeNote.textContent = saveStore.describe();
     });
-    const lastSaved = saveSystem.lastSavedAt ? `最終保存 ${saveSystem.lastSavedAt.toLocaleTimeString('ja-JP')}` : 'まだ保存していません';
+    const lastSavedText = () => (saveSystem.lastSavedAt ? `最終保存 ${saveSystem.lastSavedAt.toLocaleTimeString('ja-JP')}` : 'まだ保存していません');
+    const lastSavedNote = el('p', { class: 'save-note', text: lastSavedText() });
+    // 「保存する」の結果はボタンのすぐ下に出す
+    const saveResult = el('p', { class: 'save-status', 'aria-live': 'polite', hidden: true });
+    const showSaveResult = (text, tone) => {
+      saveResult.hidden = false;
+      saveResult.textContent = text;
+      saveResult.dataset.tone = tone;
+      lastSavedNote.textContent = lastSavedText();
+      if (tone !== 'info') this.game.hud?.toast(text, tone);
+    };
 
     return [
       this.header('セーブ・ロード', `ワールドはJSONとして保存します。自動保存は${saveSystem.autosaveMinutes}分ごと（ブラウザ内）。`),
+      status,
+      confirmArea,
       el('div', { class: 'save-section' }, [
         el('h3', { class: 'save-section__title', text: 'ブラウザ内に保存' }),
         el('div', { class: 'panel__actions' }, [
           el('button', { class: 'btn btn--primary', type: 'button', onclick: () => {
-            // 2026-12-08: この端末（localStorage）とクラウド（Claudeアカウント）の両方へ。結果を分けて出す
-            if (!saveSystem.saveToBrowser()) {
-              setStatus('この環境ではブラウザ内に保存できません。「JSONを書き出す」か「コピー」で残してください', 'warn');
+            // 自動保存と同じ処理（saveSystem.saveNow）。通知「保存しました」と効果音も自動保存と同じ仕組みで出る（2026-12-16）
+            if (!saveSystem.saveNow({ manual: true })) {
+              showSaveResult('この環境ではブラウザ内に保存できません。「JSONを書き出す」か「コピー」で残してください', 'warn');
               return;
             }
             const { local, cloud, done } = saveSystem.lastWrite;
-            if (!cloud) {
-              setStatus('この端末に保存しました', 'good');
-              return;
-            }
-            setStatus(local ? 'この端末に保存しました。クラウドへ送っています…' : 'クラウドへ送っています…', 'info');
-            done.then(() => {
-              if (saveStore.cloudState === 'on' && !saveStore.cloudError) setStatus(local ? 'この端末とクラウドに保存しました' : 'クラウドに保存しました', 'good');
-              else if (local) setStatus(`この端末に保存しました（${saveStore.cloudError ?? 'クラウドは使えません'}）`, 'good');
-              else setStatus(`保存できませんでした（${saveStore.cloudError ?? 'クラウドは使えません'}）。「JSONを書き出す」で残してください`, 'warn');
+            showSaveResult(cloud ? (local ? 'この端末に保存しました。クラウドへ送っています…' : 'クラウドへ送っています…') : 'この端末に保存しました', 'info');
+            if (!cloud) return;
+            // クラウドの結果はボタンの下に出す（返事が来ないときも待ちっぱなしにしない）
+            const timeout = new Promise((resolve) => setTimeout(() => resolve('timeout'), 20000));
+            Promise.race([done.then(() => 'done'), timeout]).then((result) => {
+              if (result === 'timeout') showSaveResult(local ? 'この端末に保存しました（クラウドはまだ送信中です）' : 'クラウドの返事がありません。「JSONを書き出す」で残してください', local ? 'info' : 'warn');
+              else if (saveStore.cloudState === 'on' && !saveStore.cloudError) showSaveResult(local ? 'この端末とクラウドに保存しました' : 'クラウドに保存しました', 'info');
+              else if (local) showSaveResult(`この端末に保存しました（${saveStore.cloudError ?? 'クラウドは使えません'}）`, 'info');
+              else showSaveResult(`保存できませんでした（${saveStore.cloudError ?? 'クラウドは使えません'}）。「JSONを書き出す」で残してください`, 'warn');
             });
           }, text: '保存する' }),
           el('button', { class: 'btn', type: 'button', onclick: () => tryLoad((options) => saveSystem.loadFromBrowser(options), 'ブラウザ内のセーブを読み込みました'), text: '読み込む' }),
         ]),
-        el('p', { class: 'save-note', text: lastSaved }),
+        saveResult,
+        lastSavedNote,
         storeNote,
         el('label', { class: 'field' }, [el('span', { text: '自動保存の間隔' }), autosaveSelect]),
       ]),
@@ -3036,8 +3053,6 @@ export class Panels {
           this.game.resetWorld();
         }, text: 'ワールドを最初からやり直す' }),
       ]),
-      status,
-      confirmArea,
     ];
   }
 
@@ -3095,6 +3110,7 @@ export class Panels {
     const { mods } = game.data;
     const status = el('p', { class: 'save-status', 'aria-live': 'polite' });
     const setStatus = (text, tone = 'info') => {
+      status.hidden = !text;
       status.textContent = text;
       status.dataset.tone = tone;
     };
