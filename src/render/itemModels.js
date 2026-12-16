@@ -872,7 +872,7 @@ function builderFor(item) {
   const equip = item.equip;
   if (equip?.gunClass) {
     if (equip.handgun) return handgunModel;
-    return BUILDERS[{ sniper: 'pistol', dmr: 'pistol', shotgun: 'shotgun' }[equip.gunClass] ?? 'rifle'];
+    return BUILDERS[{ sniper: 'pistol', dmr: 'pistol', bolt: 'pistol', lever: 'pistol', rifle: 'pistol', shotgun: 'shotgun' }[equip.gunClass] ?? 'rifle'];
   }
   if (item.category === 'ammo' && item.id.startsWith('ammo_')) return item.id === 'ammo_shotgun' ? BUILDERS.shell : BUILDERS.bullet;
   const att = item.attachment;
@@ -884,6 +884,9 @@ function builderFor(item) {
   }
   if (att.slot === 'muzzle') return item.id === 'muzzle_flash_hider' ? flashHiderModel : suppressorModel(item.id);
   if (att.slot === 'underbarrel') return gripModel(att.family, item.id);
+  // 2026-12-16 全面入替で増えた部位（バレル・エルゴノミクス）: 読み込み前の代わりは近い形
+  if (att.slot === 'barrel') return item.id === 'barrel_short' ? BUILDERS.att_short_barrel : BUILDERS.att_long_barrel;
+  if (att.slot === 'mod') return item.id === 'mod_quick_mag' ? BUILDERS.att_quick_mag : BUILDERS.att_ext_mag;
   return null;
 }
 

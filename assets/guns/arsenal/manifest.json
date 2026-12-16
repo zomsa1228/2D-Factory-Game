@@ -1,0 +1,2645 @@
+{
+ "version": 1,
+ "guns": {
+  "gun_west_volcanic_pistol": {
+   "name": "Volcanic Repeating Lever-Action Rocketball Brass Pistol",
+   "caliber": "41_volcanic_rocketball",
+   "flash": "mf_blackpowder_western",
+   "reload": "lever_action",
+   "dims": [
+    0.038,
+    0.36,
+    0.1504
+   ],
+   "parts": [
+    "Hammer",
+    "Lever",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "lever_32ws_win1894_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_lever_load_gate",
+     "foley_lever_down",
+     "foley_lever_up",
+     "foley_lever_full_cycle"
+    ]
+   }
+  },
+  "gun_hist_mauser_c96": {
+   "name": "Mauser C96 'Broomhandle' 7.63mm Clip-Fed Classic Pistol",
+   "caliber": "763x25mm_mauser",
+   "flash": "mf_pistol_compact",
+   "reload": "stripper_clip",
+   "dims": [
+    0.038,
+    0.31,
+    0.15
+   ],
+   "parts": [
+    "Bolt",
+    "Hammer",
+    "Stripper_Clip",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "smg_762x25_ppsh_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_hist_luger_p08": {
+   "name": "DWM Luger P08 9mm Articulated Toggle-Lock Service Pistol",
+   "caliber": "9x19mm_parabellum",
+   "flash": "mf_pistol_compact",
+   "reload": "pistol_slide",
+   "dims": [
+    0.0365,
+    0.2226,
+    0.1385
+   ],
+   "parts": [
+    "Magazine",
+    "Toggle_Bolt",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "pistol_9x19_ppq_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_pistol_mag_insert",
+     "foley_pistol_slide_rack",
+     "foley_pistol_slide_release",
+     "foley_pistol_dry_fire"
+    ]
+   }
+  },
+  "gun_pistol_m1911a1": {
+   "name": "Colt M1911A1 .45 ACP Parkerized Military Service Pistol",
+   "caliber": "45_acp",
+   "flash": "mf_pistol_compact",
+   "reload": "pistol_slide",
+   "dims": [
+    0.036,
+    0.22,
+    0.14
+   ],
+   "parts": [
+    "Hammer",
+    "Magazine",
+    "Slide",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "pistol_45acp_1911_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_pistol_mag_insert",
+     "foley_pistol_slide_rack",
+     "foley_pistol_slide_release",
+     "foley_pistol_dry_fire"
+    ]
+   }
+  },
+  "gun_hist_nambu_type14": {
+   "name": "Nambu Type 14 8mm Japanese Imperial Long-Barrel Service Pistol",
+   "caliber": "8x22mm_nambu",
+   "flash": "mf_pistol_compact",
+   "reload": "pistol_slide",
+   "dims": [
+    0.036,
+    0.23,
+    0.15
+   ],
+   "parts": [
+    "Bolt",
+    "Magazine",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "pistol_9x19_ppq_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_pistol_mag_insert",
+     "foley_pistol_slide_rack",
+     "foley_pistol_slide_release",
+     "foley_pistol_dry_fire"
+    ]
+   }
+  },
+  "gun_pistol_glock_17": {
+   "name": "Glock 17 Gen4 9mm Polymer-Frame Service Pistol",
+   "caliber": "9x19mm_parabellum",
+   "flash": "mf_pistol_compact",
+   "reload": "pistol_slide",
+   "dims": [
+    0.0329,
+    0.21,
+    0.1343
+   ],
+   "parts": [
+    "Magazine",
+    "Slide",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "pistol_9x19_ppq_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_pistol_mag_insert",
+     "foley_pistol_slide_rack",
+     "foley_pistol_slide_release",
+     "foley_pistol_dry_fire"
+    ]
+   }
+  },
+  "gun_pistol_desert_eagle_50": {
+   "name": "IMI Desert Eagle .50 AE Satin Stainless Heavy Magnum Pistol",
+   "caliber": "50_ae",
+   "flash": "mf_rifle_bare_fireball",
+   "reload": "pistol_slide",
+   "dims": [
+    0.0428,
+    0.27,
+    0.1555
+   ],
+   "parts": [
+    "Hammer",
+    "Magazine",
+    "Slide",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "revolver_38spl_sw642_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_pistol_mag_insert",
+     "foley_pistol_slide_rack",
+     "foley_pistol_slide_release",
+     "foley_pistol_dry_fire"
+    ]
+   }
+  },
+  "gun_pistol_sig_p226": {
+   "name": "SIG Sauer P226 9mm Alloy-Frame Tactical Service Pistol",
+   "caliber": "9x19mm_parabellum",
+   "flash": "mf_pistol_compact",
+   "reload": "pistol_slide",
+   "dims": [
+    0.038,
+    0.2005,
+    0.14
+   ],
+   "parts": [
+    "Hammer",
+    "Magazine",
+    "Slide",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "pistol_9x19_ppq_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_pistol_mag_insert",
+     "foley_pistol_slide_rack",
+     "foley_pistol_slide_release",
+     "foley_pistol_dry_fire"
+    ]
+   }
+  },
+  "gun_pistol_beretta_m92fs": {
+   "name": "Beretta 92FS M9 9mm Open-Slide Service Handgun",
+   "caliber": "9x19mm_parabellum",
+   "flash": "mf_pistol_compact",
+   "reload": "pistol_slide",
+   "dims": [
+    0.038,
+    0.22,
+    0.14
+   ],
+   "parts": [
+    "Hammer",
+    "Magazine",
+    "Slide",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "pistol_9x19_ppq_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_pistol_mag_insert",
+     "foley_pistol_slide_rack",
+     "foley_pistol_slide_release",
+     "foley_pistol_dry_fire"
+    ]
+   }
+  },
+  "gun_pistol_hk_usp_tactical": {
+   "name": "Heckler & Koch USP .45 Tactical Threaded Pistol",
+   "caliber": "45_acp",
+   "flash": "mf_pistol_compact",
+   "reload": "pistol_slide",
+   "dims": [
+    0.0362,
+    0.2174,
+    0.1515
+   ],
+   "parts": [
+    "Hammer",
+    "Magazine",
+    "Slide",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "pistol_45acp_1911_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_pistol_mag_insert",
+     "foley_pistol_slide_rack",
+     "foley_pistol_slide_release",
+     "foley_pistol_dry_fire"
+    ]
+   }
+  },
+  "gun_pistol_fn_fiveseven": {
+   "name": "FN Five-seveN 5.7x28mm Tactical Long-Slide Pistol",
+   "caliber": "57x28mm_fn",
+   "flash": "mf_pistol_compact",
+   "reload": "pistol_slide",
+   "dims": [
+    0.0346,
+    0.2106,
+    0.1376
+   ],
+   "parts": [
+    "Magazine",
+    "Slide",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "pistol_9x19_ppq_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_pistol_mag_insert",
+     "foley_pistol_slide_rack",
+     "foley_pistol_slide_release",
+     "foley_pistol_dry_fire"
+    ]
+   }
+  },
+  "gun_west_colt_walker_1847": {
+   "name": "Colt Walker 1847 .44 Cal Heavy Percussion Dragoons Revolver",
+   "caliber": "44_percussion_ball",
+   "flash": "mf_blackpowder_western",
+   "reload": "percussion_cap",
+   "dims": [
+    0.0481,
+    0.39,
+    0.17
+   ],
+   "parts": [
+    "Cylinder",
+    "Hammer",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "lever_32ws_win1894_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_pistol_hammer_cock",
+     "foley_revolver_dry_fire"
+    ]
+   }
+  },
+  "gun_west_remington_1858": {
+   "name": "Remington 1858 New Army Solid-Frame Brass-Guard Revolver",
+   "caliber": "44_percussion_ball",
+   "flash": "mf_blackpowder_western",
+   "reload": "percussion_cap",
+   "dims": [
+    0.042,
+    0.35,
+    0.15
+   ],
+   "parts": [
+    "Cylinder",
+    "Hammer",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "lever_32ws_win1894_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_pistol_hammer_cock",
+     "foley_revolver_dry_fire"
+    ]
+   }
+  },
+  "gun_west_buntline_special": {
+   "name": "Colt Buntline Special 12-Inch Long-Barrel Frontier Cavalry Revolver",
+   "caliber": "45_colt",
+   "flash": "mf_blackpowder_western",
+   "reload": "revolver_gate",
+   "dims": [
+    0.0439,
+    0.45,
+    0.1604
+   ],
+   "parts": [
+    "Cylinder",
+    "Hammer",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "revolver_38spl_sw642_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_revolver_insert_shells",
+     "foley_pistol_hammer_cock",
+     "foley_revolver_dry_fire"
+    ]
+   }
+  },
+  "gun_rev_sw_model29_44": {
+   "name": "Smith & Wesson Model 29 .44 Magnum Classic 6.5-Inch Revolver",
+   "caliber": "44_magnum",
+   "flash": "mf_revolver_cyl_gap",
+   "reload": "revolver_swing",
+   "dims": [
+    0.044,
+    0.3,
+    0.16
+   ],
+   "parts": [
+    "Crane",
+    "Cylinder",
+    "Hammer",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "revolver_38spl_sw642_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_revolver_insert_shells",
+     "foley_pistol_hammer_cock",
+     "foley_revolver_dry_fire"
+    ]
+   }
+  },
+  "gun_rev_colt_python_357": {
+   "name": "Colt Python .357 Magnum Ventilated-Rib Stainless Revolver",
+   "caliber": "357_magnum",
+   "flash": "mf_revolver_cyl_gap",
+   "reload": "revolver_swing",
+   "dims": [
+    0.042,
+    0.29,
+    0.15
+   ],
+   "parts": [
+    "Crane",
+    "Cylinder",
+    "Hammer",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "revolver_38spl_sw642_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_revolver_insert_shells",
+     "foley_pistol_hammer_cock",
+     "foley_revolver_dry_fire"
+    ]
+   }
+  },
+  "gun_rev_manurhin_mr73": {
+   "name": "Manurhin MR73 French GIGN Precision Blued Revolver",
+   "caliber": "357_magnum",
+   "flash": "mf_revolver_cyl_gap",
+   "reload": "revolver_swing",
+   "dims": [
+    0.042,
+    0.2992,
+    0.15
+   ],
+   "parts": [
+    "Crane",
+    "Cylinder",
+    "Hammer",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "revolver_38spl_sw642_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_revolver_insert_shells",
+     "foley_pistol_hammer_cock",
+     "foley_revolver_dry_fire"
+    ]
+   }
+  },
+  "gun_rev_sw_model500": {
+   "name": "Smith & Wesson Model 500 .500 Magnum Compensated Hand Cannon",
+   "caliber": "500_sw_magnum",
+   "flash": "mf_revolver_cyl_gap",
+   "reload": "revolver_swing",
+   "dims": [
+    0.048,
+    0.38,
+    0.17
+   ],
+   "parts": [
+    "Crane",
+    "Cylinder",
+    "Hammer",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "revolver_38spl_sw642_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_revolver_insert_shells",
+     "foley_pistol_hammer_cock",
+     "foley_revolver_dry_fire"
+    ]
+   }
+  },
+  "gun_mp_skorpion_vz61": {
+   "name": "CZ Škorpion vz.61 7.65mm Wire-Stock Compact Machine Pistol",
+   "caliber": "32_acp",
+   "flash": "mf_pistol_compact",
+   "reload": "smg_open_bolt",
+   "dims": [
+    0.044,
+    0.5169,
+    0.1882
+   ],
+   "parts": [
+    "Bolt",
+    "Magazine",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "smg_9x19_m45_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_smg_m45_load",
+     "foley_smg_ppsh_bolt_lock",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_mp_micro_uzi": {
+   "name": "IMI Micro Uzi Compact Side-Folding Wire-Stock Machine Pistol",
+   "caliber": "9x19mm_parabellum",
+   "flash": "mf_smg_staccato",
+   "reload": "smg_open_bolt",
+   "dims": [
+    0.052,
+    0.46,
+    0.21
+   ],
+   "parts": [
+    "Bolt",
+    "Magazine",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "smg_9x19_m45_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_smg_m45_load",
+     "foley_smg_ppsh_bolt_lock",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_mp_glock_18c": {
+   "name": "Glock 18C 9mm Compensated Full-Auto Selector Machine Pistol",
+   "caliber": "9x19mm_parabellum",
+   "flash": "mf_smg_staccato",
+   "reload": "pistol_slide",
+   "dims": [
+    0.0339,
+    0.2294,
+    0.224
+   ],
+   "parts": [
+    "Magazine",
+    "Selector",
+    "Slide",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "smg_9x19_m45_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_pistol_mag_insert",
+     "foley_pistol_slide_rack",
+     "foley_pistol_slide_release",
+     "foley_pistol_dry_fire"
+    ]
+   }
+  },
+  "gun_ww2_thompson_m1928": {
+   "name": "Auto-Ordnance Thompson M1928A1 50-Round Drum Submachine Gun",
+   "caliber": "45_acp",
+   "flash": "mf_smg_staccato",
+   "reload": "smg_open_bolt",
+   "dims": [
+    0.0685,
+    0.85,
+    0.24
+   ],
+   "parts": [
+    "Bolt",
+    "Drum_Mag",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "pistol_45acp_1911_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_smg_m45_load",
+     "foley_smg_ppsh_bolt_lock",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_ww2_mp40": {
+   "name": "Erma MP40 Machined & Stamped Folding-Stock 9mm SMG",
+   "caliber": "9x19mm_parabellum",
+   "flash": "mf_smg_staccato",
+   "reload": "smg_open_bolt",
+   "dims": [
+    0.056,
+    0.83,
+    0.25
+   ],
+   "parts": [
+    "Bolt",
+    "Magazine",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "smg_9x19_m45_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_smg_m45_load",
+     "foley_smg_ppsh_bolt_lock",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_ww2_ppsh41": {
+   "name": "PPSh-41 7.62mm Shroud-Barreled Drum Submachine Gun",
+   "caliber": "762x25mm_tokarev",
+   "flash": "mf_smg_staccato",
+   "reload": "smg_open_bolt",
+   "dims": [
+    0.155,
+    0.84,
+    0.2398
+   ],
+   "parts": [
+    "Bolt",
+    "Drum_Mag",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "smg_762x25_ppsh_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_smg_m45_load",
+     "foley_smg_ppsh_bolt_lock",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_smg_imi_uzi": {
+   "name": "IMI Uzi 9mm Telescoping-Bolt Folding-Stock Submachine Gun",
+   "caliber": "9x19mm_parabellum",
+   "flash": "mf_smg_staccato",
+   "reload": "smg_open_bolt",
+   "dims": [
+    0.052,
+    0.64,
+    0.22
+   ],
+   "parts": [
+    "Bolt",
+    "Magazine",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "smg_9x19_m45_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_smg_m45_load",
+     "foley_smg_ppsh_bolt_lock",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_smg_hk_mp5a3": {
+   "name": "Heckler & Koch MP5A3 9mm Retractable-Stock Submachine Gun",
+   "caliber": "9x19mm_parabellum",
+   "flash": "mf_smg_staccato",
+   "reload": "hk_slap",
+   "dims": [
+    0.0626,
+    0.6799,
+    0.24
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Magazine",
+    "Selector",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "smg_9x19_m45_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_bullpup_fn_p90": {
+   "name": "FN P90 5.7x28mm Top-Loading Translucent-Mag Bullpup PDW",
+   "caliber": "57x28mm_fn",
+   "flash": "mf_smg_staccato",
+   "reload": "p90_top_mag",
+   "dims": [
+    0.056,
+    0.5,
+    0.21
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Magazine",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "pistol_9x19_ppq_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_smg_hk_mp7a1": {
+   "name": "Heckler & Koch MP7A1 4.6x30mm Personal Defense Weapon",
+   "caliber": "46x30mm_hk",
+   "flash": "mf_smg_staccato",
+   "reload": "ar_charging_handle",
+   "dims": [
+    0.0508,
+    0.5603,
+    0.22
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Magazine",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "smg_9x19_m45_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_ar_charging_handle_pull",
+     "foley_ar_charging_handle_return",
+     "foley_ar_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_smg_kriss_vector": {
+   "name": "KRISS Vector .45 ACP Super-V Recoil-Mitigating Submachine Gun",
+   "caliber": "45_acp",
+   "flash": "mf_smg_staccato",
+   "reload": "ar_charging_handle",
+   "dims": [
+    0.0629,
+    0.6199,
+    0.23
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Magazine",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "pistol_45acp_1911_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_ar_charging_handle_pull",
+     "foley_ar_charging_handle_return",
+     "foley_ar_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_smg_cz_scorpion_evo3": {
+   "name": "CZ Scorpion EVO 3 S1 Folding-Stock 9mm Tactical Carbine SMG",
+   "caliber": "9x19mm_parabellum",
+   "flash": "mf_smg_staccato",
+   "reload": "hk_slap",
+   "dims": [
+    0.056,
+    0.66,
+    0.23
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Magazine",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "smg_9x19_m45_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_smg_sig_mpx": {
+   "name": "SIG Sauer MPX Gas-Piston 9mm Law Enforcement Submachine Gun",
+   "caliber": "9x19mm_parabellum",
+   "flash": "mf_smg_staccato",
+   "reload": "ar_charging_handle",
+   "dims": [
+    0.06,
+    0.58,
+    0.223
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Magazine",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "smg_9x19_m45_close",
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_ar_charging_handle_pull",
+     "foley_ar_charging_handle_return",
+     "foley_ar_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_ww2_m1_carbine": {
+   "name": "Inland M1 Carbine Lightweight Semi-Auto WWII Paratrooper Rifle",
+   "caliber": "30_carbine",
+   "flash": "mf_rifle_bare_fireball",
+   "reload": "semi_rifle",
+   "dims": [
+    0.052,
+    0.9,
+    0.19
+   ],
+   "parts": [
+    "Bolt",
+    "Magazine",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "rifle_762x39_ak47_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_rifle_m4a1_sopmod": {
+   "name": "Colt M4A1 SOPMOD 5.56mm Picatinny Quad-Rail Tactical Carbine",
+   "caliber": "556x45mm_nato",
+   "flash": "mf_rifle_flash_hider_a2",
+   "reload": "ar_charging_handle",
+   "dims": [
+    0.0745,
+    0.8081,
+    0.2588
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Magazine",
+    "Selector",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_556x45_ar15_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_ar_charging_handle_pull",
+     "foley_ar_charging_handle_return",
+     "foley_ar_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_rifle_ak47_akm": {
+   "name": "Kalashnikov AK-47 / AKM 7.62x39mm Steel & Hardwood Assault Rifle",
+   "caliber": "762x39mm_soviet",
+   "flash": "mf_rifle_bare_fireball",
+   "reload": "ak_rock_lock",
+   "dims": [
+    0.068,
+    0.88,
+    0.2596
+   ],
+   "parts": [
+    "Bolt",
+    "Magazine",
+    "Selector",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "rifle_762x39_ak47_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_ak_safety_or_release",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_dmr_vss_vintorez": {
+   "name": "VSS Vintorez 9x39mm Integrally Suppressed Special Marksman Rifle",
+   "caliber": "9x39mm_subsonic",
+   "flash": "mf_suppressed_subsonic",
+   "reload": "ak_rock_lock",
+   "dims": [
+    0.0684,
+    0.89,
+    0.23
+   ],
+   "parts": [
+    "Bolt",
+    "Magazine",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "suppressed_300blk_savage10",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_ak_safety_or_release",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_rifle_sig_sg550": {
+   "name": "SIG SG 550 Stgw 90 Swiss Alpine Precision Assault Rifle",
+   "caliber": "556x45mm_nato",
+   "flash": "mf_rifle_flash_hider_a2",
+   "reload": "ak_rock_lock",
+   "dims": [
+    0.072,
+    0.99,
+    0.26
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Magazine",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_556x45_ar15_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_ak_safety_or_release",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_rifle_ak74m": {
+   "name": "AK-74M 5.45mm Black Polymer Modernized Kalashnikov Rifle",
+   "caliber": "545x39mm_soviet",
+   "flash": "mf_rifle_brake_twin",
+   "reload": "ak_rock_lock",
+   "dims": [
+    0.0671,
+    0.94,
+    0.2736
+   ],
+   "parts": [
+    "Bolt",
+    "Magazine",
+    "Selector",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "rifle_762x39_ak47_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_ak_safety_or_release",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_dmr_mk14_ebr": {
+   "name": "Sage Mk14 Mod 0 EBR 7.62mm Aluminum Chassis Battle Rifle",
+   "caliber": "762x51mm_nato",
+   "flash": "mf_rifle_flash_hider_a2",
+   "reload": "m14_rock",
+   "dims": [
+    0.078,
+    1.01,
+    0.2718
+   ],
+   "parts": [
+    "Bolt",
+    "Glass",
+    "Magazine",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_30_06_1917_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_rifle_hk416d": {
+   "name": "Heckler & Koch HK416D Enhanced 5.56mm Piston Assault Carbine",
+   "caliber": "556x45mm_nato",
+   "flash": "mf_rifle_flash_hider_a2",
+   "reload": "ar_charging_handle",
+   "dims": [
+    0.0745,
+    0.799,
+    0.2584
+   ],
+   "parts": [
+    "Bolt",
+    "Charging_Handle",
+    "Magazine",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_556x45_ar15_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_ar_charging_handle_pull",
+     "foley_ar_charging_handle_return",
+     "foley_ar_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_rifle_scar_l_mk16": {
+   "name": "FN SCAR-L MK16 FDE Flat-Dark-Earth Modular Assault Rifle",
+   "caliber": "556x45mm_nato",
+   "flash": "mf_rifle_brake_twin",
+   "reload": "ar_charging_handle",
+   "dims": [
+    0.075,
+    0.86,
+    0.26
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Magazine",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_556x45_ar15_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_ar_charging_handle_pull",
+     "foley_ar_charging_handle_return",
+     "foley_ar_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_bullpup_steyr_aug": {
+   "name": "Steyr AUG A3 5.56mm Olive-Drab Polymer Bullpup Assault Rifle",
+   "caliber": "556x45mm_nato",
+   "flash": "mf_rifle_flash_hider_a2",
+   "reload": "ar_charging_handle",
+   "dims": [
+    0.072,
+    0.79,
+    0.26
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Foregrip",
+    "Magazine",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_556x45_ar15_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_ar_charging_handle_pull",
+     "foley_ar_charging_handle_return",
+     "foley_ar_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_bullpup_famas_f1": {
+   "name": "FAMAS F1 French Clairon Carry-Handle Bullpup Assault Rifle",
+   "caliber": "556x45mm_nato",
+   "flash": "mf_rifle_flash_hider_a2",
+   "reload": "ar_charging_handle",
+   "dims": [
+    0.072,
+    0.76,
+    0.27
+   ],
+   "parts": [
+    "Bipod",
+    "Charging_Handle",
+    "Magazine",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "rifle_556x45_ar15_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_ar_charging_handle_pull",
+     "foley_ar_charging_handle_return",
+     "foley_ar_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_bullpup_sa80_l85a2": {
+   "name": "Enfield SA80 L85A2 5.56mm British Service Bullpup Rifle",
+   "caliber": "556x45mm_nato",
+   "flash": "mf_rifle_flash_hider_a2",
+   "reload": "ar_charging_handle",
+   "dims": [
+    0.0738,
+    0.78,
+    0.2835
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Glass",
+    "Magazine",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_556x45_ar15_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_ar_charging_handle_pull",
+     "foley_ar_charging_handle_return",
+     "foley_ar_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_bullpup_qbz95": {
+   "name": "Norinco QBZ-95 Type-95 5.8mm Chinese Service Bullpup Rifle",
+   "caliber": "58x42mm_chinese",
+   "flash": "mf_rifle_flash_hider_a2",
+   "reload": "ak_rock_lock",
+   "dims": [
+    0.0662,
+    0.74,
+    0.3047
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Magazine",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_762x39_ak47_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_ak_safety_or_release",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_bullpup_iwi_tavor_x95": {
+   "name": "IWI Tavor X95 FDE Micro-Bullpup Special Forces Carbine",
+   "caliber": "556x45mm_nato",
+   "flash": "mf_rifle_bare_fireball",
+   "reload": "ar_charging_handle",
+   "dims": [
+    0.07,
+    0.67,
+    0.25
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Magazine",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_556x45_ar15_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_ar_charging_handle_pull",
+     "foley_ar_charging_handle_return",
+     "foley_ar_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_dmr_fn_fal": {
+   "name": "FN FAL 7.62x51mm NATO 'Right Arm of the Free World' Battle Rifle",
+   "caliber": "762x51mm_nato",
+   "flash": "mf_rifle_flash_hider_a2",
+   "reload": "ar_charging_handle",
+   "dims": [
+    0.068,
+    1.09,
+    0.2356
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Magazine",
+    "Selector",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "rifle_30_06_1917_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_ar_charging_handle_pull",
+     "foley_ar_charging_handle_return",
+     "foley_ar_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_dmr_hk_g3a3": {
+   "name": "Heckler & Koch G3A3 7.62mm Roller-Delayed Battle Rifle",
+   "caliber": "762x51mm_nato",
+   "flash": "mf_rifle_flash_hider_a2",
+   "reload": "hk_slap",
+   "dims": [
+    0.066,
+    1.02,
+    0.24
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Magazine",
+    "Selector",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "rifle_30_06_1917_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_dmr_scar_h_mk17": {
+   "name": "FN SCAR-H MK17 FDE 7.62mm Special Forces Heavy Battle Rifle",
+   "caliber": "762x51mm_nato",
+   "flash": "mf_rifle_brake_twin",
+   "reload": "ar_charging_handle",
+   "dims": [
+    0.076,
+    0.96,
+    0.26
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Magazine",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_30_06_1917_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_pistol_mag_detach",
+     "foley_ar_charging_handle_pull",
+     "foley_ar_charging_handle_return",
+     "foley_ar_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_ww2_m1_garand": {
+   "name": "Springfield M1 Garand .30-06 WWII Semi-Auto Service Rifle",
+   "caliber": "30_06_springfield",
+   "flash": "mf_rifle_bare_fireball",
+   "reload": "garand_clip",
+   "dims": [
+    0.058,
+    1.1,
+    0.19
+   ],
+   "parts": [
+    "Bolt",
+    "EnBloc_Clip",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "rifle_30_06_1917_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_dmr_dragunov_svd": {
+   "name": "Dragunov SVD 7.62x54mmR Skeleton-Wood Soviet Marksman Rifle",
+   "caliber": "762x54mmr_soviet",
+   "flash": "mf_rifle_flash_hider_a2",
+   "reload": "ak_rock_lock",
+   "dims": [
+    0.0798,
+    1.22,
+    0.2523
+   ],
+   "parts": [
+    "Bolt",
+    "Glass",
+    "Magazine",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_762x54r_mosin_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_ak_safety_or_release",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_sniper_remington_m24": {
+   "name": "Remington M24 SWS 7.62mm US Army Bolt-Action Sniper System",
+   "caliber": "762x51mm_nato",
+   "flash": "mf_rifle_bare_fireball",
+   "reload": "bolt_internal",
+   "dims": [
+    0.078,
+    1.09,
+    0.2301
+   ],
+   "parts": [
+    "Bipod",
+    "Bolt",
+    "Glass",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_30_06_tikka_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_bolt_unlock_up",
+     "foley_bolt_pull_back",
+     "foley_bolt_insert_round",
+     "foley_bolt_push_forward",
+     "foley_bolt_lock_down"
+    ]
+   }
+  },
+  "gun_sniper_barrett_m82a1": {
+   "name": "Barrett M82A1 .50 BMG Semi-Auto Anti-Materiel Sniper Rifle",
+   "caliber": "50_bmg",
+   "flash": "mf_sniper_heavy_50bmg",
+   "reload": "semi_heavy_sniper",
+   "dims": [
+    0.098,
+    1.4,
+    0.309
+   ],
+   "parts": [
+    "Bipod",
+    "Charging_Handle",
+    "Glass",
+    "Magazine",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_30_06_tikka_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_sniper_ai_awm": {
+   "name": "Accuracy International AWM .338 Lapua Thumbhole Sniper Rifle",
+   "caliber": "338_lapua_magnum",
+   "flash": "mf_sniper_heavy_50bmg",
+   "reload": "bolt_action",
+   "dims": [
+    0.088,
+    1.23,
+    0.2703
+   ],
+   "parts": [
+    "Bipod",
+    "Bolt",
+    "Glass",
+    "Magazine",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_30_06_tikka_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_bolt_unlock_up",
+     "foley_bolt_pull_back",
+     "foley_bolt_insert_round",
+     "foley_bolt_push_forward",
+     "foley_bolt_lock_down"
+    ]
+   }
+  },
+  "gun_sniper_remington_msr": {
+   "name": "Remington MSR Modular Sniper Rifle in FDE Chassis",
+   "caliber": "338_lapua_magnum",
+   "flash": "mf_sniper_heavy_50bmg",
+   "reload": "bolt_action",
+   "dims": [
+    0.0914,
+    1.18,
+    0.267
+   ],
+   "parts": [
+    "Bipod",
+    "Bolt",
+    "Glass",
+    "Magazine",
+    "Stock",
+    "Cheekpiece",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_30_06_tikka_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_bolt_unlock_up",
+     "foley_bolt_pull_back",
+     "foley_bolt_insert_round",
+     "foley_bolt_push_forward",
+     "foley_bolt_lock_down"
+    ]
+   }
+  },
+  "gun_ww2_mosin_nagant_pu": {
+   "name": "Mosin-Nagant M91/30 PU Scoped Soviet Sniper Rifle",
+   "caliber": "762x54mmr_soviet",
+   "flash": "mf_rifle_bare_fireball",
+   "reload": "bolt_internal",
+   "dims": [
+    0.0678,
+    1.23,
+    0.22
+   ],
+   "parts": [
+    "Bolt",
+    "Glass",
+    "Stripper_Clip",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_762x54r_mosin_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_bolt_unlock_up",
+     "foley_bolt_pull_back",
+     "foley_bolt_insert_round",
+     "foley_bolt_push_forward",
+     "foley_bolt_lock_down"
+    ]
+   }
+  },
+  "gun_ww2_kar98k": {
+   "name": "Mauser Karabiner 98k 7.92mm German WWII Bolt-Action Rifle",
+   "caliber": "792x57mm_mauser",
+   "flash": "mf_rifle_bare_fireball",
+   "reload": "bolt_internal",
+   "dims": [
+    0.0558,
+    1.11,
+    0.18
+   ],
+   "parts": [
+    "Bolt",
+    "Stripper_Clip",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "rifle_30_06_tikka_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_bolt_unlock_up",
+     "foley_bolt_pull_back",
+     "foley_bolt_insert_round",
+     "foley_bolt_push_forward",
+     "foley_bolt_lock_down"
+    ]
+   }
+  },
+  "gun_ww2_arisaka_type99": {
+   "name": "Arisaka Type 99 Japanese Bolt-Action Rifle with Wire Monopod",
+   "caliber": "77x58mm_arisaka",
+   "flash": "mf_rifle_bare_fireball",
+   "reload": "bolt_internal",
+   "dims": [
+    0.085,
+    1.12,
+    0.188
+   ],
+   "parts": [
+    "Bolt",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "rifle_arisaka_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_bolt_unlock_up",
+     "foley_bolt_pull_back",
+     "foley_bolt_insert_round",
+     "foley_bolt_push_forward",
+     "foley_bolt_lock_down"
+    ]
+   }
+  },
+  "gun_sg_coach_sawed_off": {
+   "name": "12-Gauge Sawed-Off Double-Barrel Side-by-Side Coach Shotgun",
+   "caliber": "12_gauge_00_buckshot",
+   "flash": "mf_shotgun_12ga",
+   "reload": "break_action",
+   "dims": [
+    0.068,
+    0.56,
+    0.1698
+   ],
+   "parts": [
+    "Barrel_Hinge",
+    "Hammer",
+    "Top_Lever",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "shotgun_12ga_nova_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_sg_aa12_auto": {
+   "name": "MPS AA-12 Atchisson Full-Auto 12-Gauge Drum Assault Shotgun",
+   "caliber": "12_gauge_00_buckshot",
+   "flash": "mf_shotgun_12ga",
+   "reload": "smg_open_bolt",
+   "dims": [
+    0.088,
+    0.99,
+    0.28
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Drum_Mag",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "shotgun_12ga_nova_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_smg_m45_load",
+     "foley_smg_ppsh_bolt_lock",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_sg_franchi_spas12": {
+   "name": "Franchi SPAS-12 Dual-Mode Combat Shotgun with Folding Hook Stock",
+   "caliber": "12_gauge_00_buckshot",
+   "flash": "mf_shotgun_12ga",
+   "reload": "pump_tube",
+   "dims": [
+    0.062,
+    0.93,
+    0.24
+   ],
+   "parts": [
+    "Bolt",
+    "Pump",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "shotgun_12ga_nova_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_shotgun_load_shell",
+     "foley_shotgun_pump_back",
+     "foley_shotgun_pump_forward",
+     "foley_shotgun_pump_cycle",
+     "foley_shotgun_dry_fire"
+    ]
+   }
+  },
+  "gun_sg_mossberg_590a1": {
+   "name": "Mossberg 590A1 Mil-Spec 12-Gauge Trench Combat Shotgun",
+   "caliber": "12_gauge_00_buckshot",
+   "flash": "mf_shotgun_12ga",
+   "reload": "pump_tube",
+   "dims": [
+    0.058,
+    1.02,
+    0.22
+   ],
+   "parts": [
+    "Bolt",
+    "Pump",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "shotgun_12ga_mossberg190_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_shotgun_load_shell",
+     "foley_shotgun_pump_back",
+     "foley_shotgun_pump_forward",
+     "foley_shotgun_pump_cycle",
+     "foley_shotgun_dry_fire"
+    ]
+   }
+  },
+  "gun_sg_saiga_12k": {
+   "name": "Kalashnikov Saiga-12K Mag-Fed Tactical 12-Gauge Shotgun",
+   "caliber": "12_gauge_00_buckshot",
+   "flash": "mf_shotgun_12ga",
+   "reload": "ak_rock_lock",
+   "dims": [
+    0.072,
+    0.91,
+    0.27
+   ],
+   "parts": [
+    "Bolt",
+    "Magazine",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "shotgun_12ga_nova_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_ak_safety_or_release",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_sg_benelli_m4": {
+   "name": "Benelli M4 Super 90 Auto-Regulating Gas Combat Shotgun",
+   "caliber": "12_gauge_00_buckshot",
+   "flash": "mf_shotgun_12ga",
+   "reload": "pump_tube",
+   "dims": [
+    0.058,
+    0.89,
+    0.22
+   ],
+   "parts": [
+    "Charging_Handle",
+    "Stock",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "shotgun_12ga_nova_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_shotgun_load_shell",
+     "foley_shotgun_pump_back",
+     "foley_shotgun_pump_forward",
+     "foley_shotgun_pump_cycle",
+     "foley_shotgun_dry_fire"
+    ]
+   }
+  },
+  "gun_lmg_mg42": {
+   "name": "Mauser MG 42 Stamped-Shroud Belt-Fed General Purpose Machine Gun",
+   "caliber": "792x57mm_mauser",
+   "flash": "mf_rifle_bare_fireball",
+   "reload": "belt_feed",
+   "dims": [
+    0.176,
+    1.22,
+    0.2699
+   ],
+   "parts": [
+    "Ammo_Drum",
+    "Bipod",
+    "Charging_Handle",
+    "Top_Cover",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "rifle_30_06_1917_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_lmg_pkm": {
+   "name": "Kalashnikov PKM 7.62x54mmR General-Purpose Machine Gun",
+   "caliber": "762x54mmr_soviet",
+   "flash": "mf_rifle_flash_hider_a2",
+   "reload": "belt_feed",
+   "dims": [
+    0.11,
+    1.18,
+    0.2798
+   ],
+   "parts": [
+    "Ammo_Box",
+    "Bipod",
+    "Charging_Handle",
+    "Top_Cover",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "rifle_762x54r_mosin_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_lmg_rpk74_drum": {
+   "name": "RPK-74 / RPK Heavy-Barrel Squad Automatic Rifle with 75-Rd Drum",
+   "caliber": "545x39mm_soviet",
+   "flash": "mf_rifle_brake_twin",
+   "reload": "ak_rock_lock",
+   "dims": [
+    0.085,
+    1.06,
+    0.305
+   ],
+   "parts": [
+    "Bipod",
+    "Bolt",
+    "Drum_Mag",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "rifle_762x39_ak47_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_ak_safety_or_release",
+     "foley_ak_dry_fire"
+    ]
+   }
+  },
+  "gun_lmg_m249_saw": {
+   "name": "FN M249 SAW 5.56mm Belt-Fed Squad Automatic Weapon",
+   "caliber": "556x45mm_nato",
+   "flash": "mf_rifle_flash_hider_a2",
+   "reload": "belt_feed",
+   "dims": [
+    0.115,
+    1.04,
+    0.28
+   ],
+   "parts": [
+    "Ammo_Box",
+    "Bipod",
+    "Charging_Handle",
+    "Top_Cover",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle",
+    "Socket_Optic"
+   ],
+   "audio": {
+    "fire": "rifle_556x45_ar15_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_lmg_m60e4": {
+   "name": "U.S. Ordnance M60E4 Mk43 7.62mm Belt-Fed Light Machine Gun",
+   "caliber": "762x51mm_nato",
+   "flash": "mf_rifle_flash_hider_a2",
+   "reload": "belt_feed",
+   "dims": [
+    0.1418,
+    1.08,
+    0.28
+   ],
+   "parts": [
+    "Bipod",
+    "Charging_Handle",
+    "Top_Cover",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "rifle_30_06_1917_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  },
+  "gun_west_henry_1860": {
+   "name": "Henry 1860 Gunmetal Brass-Receiver 16-Shot Repeating Lever Rifle",
+   "caliber": "44_henry_rimfire",
+   "flash": "mf_blackpowder_western",
+   "reload": "lever_action",
+   "dims": [
+    0.048,
+    1.11,
+    0.19
+   ],
+   "parts": [
+    "Hammer",
+    "Lever",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "lever_3030_marlin_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_lever_load_gate",
+     "foley_lever_down",
+     "foley_lever_up",
+     "foley_lever_full_cycle"
+    ]
+   }
+  },
+  "gun_west_spencer_1860": {
+   "name": "Spencer Model 1860 Butt-Fed Seven-Shot Repeating Carbine",
+   "caliber": "56_56_spencer",
+   "flash": "mf_blackpowder_western",
+   "reload": "lever_action",
+   "dims": [
+    0.0502,
+    0.9915,
+    0.19
+   ],
+   "parts": [
+    "Hammer",
+    "Lever",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "lever_3030_marlin_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_lever_load_gate",
+     "foley_lever_down",
+     "foley_lever_up",
+     "foley_lever_full_cycle"
+    ]
+   }
+  },
+  "gun_west_winchester_1873": {
+   "name": "Winchester Model 1873 Octagonal-Barrel Brass-Carrier Lever Rifle",
+   "caliber": "44_40_winchester",
+   "flash": "mf_blackpowder_western",
+   "reload": "lever_action",
+   "dims": [
+    0.048,
+    1.09,
+    0.1898
+   ],
+   "parts": [
+    "Bolt",
+    "Hammer",
+    "Lever",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Eject",
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "lever_3030_marlin_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_lever_load_gate",
+     "foley_lever_down",
+     "foley_lever_up",
+     "foley_lever_full_cycle"
+    ]
+   }
+  },
+  "gun_west_sharps_1874": {
+   "name": "Sharps Model 1874 Single-Shot Falling-Block Long-Range Buffalo Rifle",
+   "caliber": "45_70_government",
+   "flash": "mf_blackpowder_western",
+   "reload": "falling_block",
+   "dims": [
+    0.052,
+    1.24,
+    0.1902
+   ],
+   "parts": [
+    "Hammer",
+    "Lever",
+    "Trigger"
+   ],
+   "sockets": [
+    "Socket_Grip",
+    "Socket_Handguard",
+    "Socket_Muzzle"
+   ],
+   "audio": {
+    "fire": "lever_3030_marlin_close",
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+     "foley_ak_mag_or_bolt_release",
+     "foley_rifle_dry_fire"
+    ]
+   }
+  }
+ },
+ "attachments": {
+  "opt_backup_iron_flip": true,
+  "opt_reflex_open_rds": true,
+  "opt_tube_red_dot": true,
+  "opt_pistol_micro_rds": true,
+  "opt_holo_tactical": true,
+  "opt_lpvo_1_6x": true,
+  "opt_vintage_25x": true,
+  "opt_prism_4x_combat": true,
+  "opt_sniper_6_24x": true,
+  "muz_flash_birdcage": true,
+  "muz_flash_3prong": true,
+  "muz_suppressor_rifle_qd": true,
+  "muz_suppressor_pistol_osprey": true,
+  "muz_brake_2port": true,
+  "muz_brake_tank_50cal": true,
+  "muz_comp_pistol": true,
+  "muz_choke_breacher": true,
+  "ext_bayonet_m9": true,
+  "rail_vfg_tactical": true,
+  "rail_afg_angled": true,
+  "rail_peq15_laser": true,
+  "rail_flashlight_wml": true,
+  "ext_mag_ar_30_window": true,
+  "ext_mag_ar_60_drum": true,
+  "ext_mag_ak_75_drum": true,
+  "rail_cheek_riser": true
+ },
+ "flashes": {
+  "mf_blackpowder_western": {
+   "scale": 0.42,
+   "decayMs": 110,
+   "intensity": 7.5
+  },
+  "mf_pistol_compact": {
+   "scale": 0.16,
+   "decayMs": 38,
+   "intensity": 4.5
+  },
+  "mf_rifle_bare_fireball": {
+   "scale": 0.34,
+   "decayMs": 58,
+   "intensity": 7.8
+  },
+  "mf_revolver_cyl_gap": {
+   "scale": 0.24,
+   "decayMs": 48,
+   "intensity": 6.2
+  },
+  "mf_smg_staccato": {
+   "scale": 0.18,
+   "decayMs": 30,
+   "intensity": 3.8
+  },
+  "mf_rifle_flash_hider_a2": {
+   "scale": 0.24,
+   "decayMs": 42,
+   "intensity": 5
+  },
+  "mf_suppressed_subsonic": {
+   "scale": 0.14,
+   "decayMs": 28,
+   "intensity": 0.9
+  },
+  "mf_rifle_brake_twin": {
+   "scale": 0.3,
+   "decayMs": 45,
+   "intensity": 6.5
+  },
+  "mf_sniper_heavy_50bmg": {
+   "scale": 0.52,
+   "decayMs": 72,
+   "intensity": 11.5
+  },
+  "mf_shotgun_12ga": {
+   "scale": 0.38,
+   "decayMs": 68,
+   "intensity": 8.4
+  }
+ },
+ "ammo": {
+  "ammo_41_volcanic_rocketball": true,
+  "ammo_763x25mm_mauser": true,
+  "ammo_9x19mm_parabellum": true,
+  "ammo_45_acp": true,
+  "ammo_8x22mm_nambu": true,
+  "ammo_50_ae": true,
+  "ammo_57x28mm_fn": true,
+  "ammo_44_percussion_ball": true,
+  "ammo_45_colt": true,
+  "ammo_44_magnum": true,
+  "ammo_357_magnum": true,
+  "ammo_500_sw_magnum": true,
+  "ammo_32_acp": true,
+  "ammo_762x25mm_tokarev": true,
+  "ammo_46x30mm_hk": true,
+  "ammo_30_carbine": true,
+  "ammo_556x45mm_nato": true,
+  "ammo_762x39mm_soviet": true,
+  "ammo_9x39mm_subsonic": true,
+  "ammo_545x39mm_soviet": true,
+  "ammo_762x51mm_nato": true,
+  "ammo_58x42mm_chinese": true,
+  "ammo_30_06_springfield": true,
+  "ammo_762x54mmr_soviet": true,
+  "ammo_50_bmg": true,
+  "ammo_338_lapua_magnum": true,
+  "ammo_792x57mm_mauser": true,
+  "ammo_77x58mm_arisaka": true,
+  "ammo_12_gauge_00_buckshot": true,
+  "ammo_44_henry_rimfire": true,
+  "ammo_56_56_spencer": true,
+  "ammo_44_40_winchester": true,
+  "ammo_45_70_government": true
+ },
+ "sounds": [
+  {
+   "id": "foley_ak_dry_fire",
+   "variants": 1
+  },
+  {
+   "id": "foley_ak_mag_or_bolt_release",
+   "variants": 1
+  },
+  {
+   "id": "foley_ak_safety_or_release",
+   "variants": 1
+  },
+  {
+   "id": "foley_ar_bolt_release",
+   "variants": 1
+  },
+  {
+   "id": "foley_ar_charging_handle_pull",
+   "variants": 1
+  },
+  {
+   "id": "foley_ar_charging_handle_return",
+   "variants": 1
+  },
+  {
+   "id": "foley_bolt_insert_round",
+   "variants": 1
+  },
+  {
+   "id": "foley_bolt_lock_down",
+   "variants": 1
+  },
+  {
+   "id": "foley_bolt_pull_back",
+   "variants": 1
+  },
+  {
+   "id": "foley_bolt_push_forward",
+   "variants": 1
+  },
+  {
+   "id": "foley_bolt_unlock_up",
+   "variants": 1
+  },
+  {
+   "id": "foley_lever_down",
+   "variants": 1
+  },
+  {
+   "id": "foley_lever_full_cycle",
+   "variants": 1
+  },
+  {
+   "id": "foley_lever_load_gate",
+   "variants": 1
+  },
+  {
+   "id": "foley_lever_up",
+   "variants": 1
+  },
+  {
+   "id": "foley_pistol_dry_fire",
+   "variants": 1
+  },
+  {
+   "id": "foley_pistol_hammer_cock",
+   "variants": 1
+  },
+  {
+   "id": "foley_pistol_mag_detach",
+   "variants": 1
+  },
+  {
+   "id": "foley_pistol_mag_insert",
+   "variants": 1
+  },
+  {
+   "id": "foley_pistol_slide_rack",
+   "variants": 1
+  },
+  {
+   "id": "foley_pistol_slide_release",
+   "variants": 1
+  },
+  {
+   "id": "foley_revolver_dry_fire",
+   "variants": 1
+  },
+  {
+   "id": "foley_revolver_insert_shells",
+   "variants": 1
+  },
+  {
+   "id": "foley_rifle_dry_fire",
+   "variants": 1
+  },
+  {
+   "id": "foley_shotgun_dry_fire",
+   "variants": 1
+  },
+  {
+   "id": "foley_shotgun_load_shell",
+   "variants": 1
+  },
+  {
+   "id": "foley_shotgun_pump_back",
+   "variants": 1
+  },
+  {
+   "id": "foley_shotgun_pump_cycle",
+   "variants": 1
+  },
+  {
+   "id": "foley_shotgun_pump_forward",
+   "variants": 1
+  },
+  {
+   "id": "foley_smg_m45_load",
+   "variants": 1
+  },
+  {
+   "id": "foley_smg_ppsh_bolt_lock",
+   "variants": 1
+  },
+  {
+   "id": "lever_3030_marlin_close",
+   "variants": 1
+  },
+  {
+   "id": "lever_32ws_win1894_close",
+   "variants": 1
+  },
+  {
+   "id": "pistol_45acp_1911_close",
+   "variants": 1
+  },
+  {
+   "id": "pistol_9x19_ppq_close",
+   "variants": 1
+  },
+  {
+   "id": "revolver_38spl_sw642_close",
+   "variants": 1
+  },
+  {
+   "id": "rifle_30_06_1917_close",
+   "variants": 1
+  },
+  {
+   "id": "rifle_30_06_tikka_close",
+   "variants": 1
+  },
+  {
+   "id": "rifle_556x45_ar15_close",
+   "variants": 1
+  },
+  {
+   "id": "rifle_762x39_ak47_close",
+   "variants": 1
+  },
+  {
+   "id": "rifle_762x54r_mosin_close",
+   "variants": 1
+  },
+  {
+   "id": "rifle_arisaka_close",
+   "variants": 1
+  },
+  {
+   "id": "shotgun_12ga_mossberg190_close",
+   "variants": 1
+  },
+  {
+   "id": "shotgun_12ga_nova_close",
+   "variants": 1
+  },
+  {
+   "id": "smg_762x25_ppsh_close",
+   "variants": 1
+  },
+  {
+   "id": "smg_9x19_m45_close",
+   "variants": 1
+  },
+  {
+   "id": "suppressed_300blk_savage10",
+   "variants": 1
+  },
+  {
+   "id": "suppressed_9x19_ppq_muzzle",
+   "variants": 1
+  }
+ ]
+}

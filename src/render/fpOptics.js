@@ -320,7 +320,7 @@ function buildIron(o, { root, box, optic }) {
   // 目の位置（z）: 照門から実物どおりの距離
   //   ピープ（輪）は目の約7.5cm 前、切り欠き・帯のライフルは頬付けで目が握りの約13cm 後ろ（照門まで 20cm 以上）、拳銃は腕を伸ばして約50cm
   const rearStyle = rearKind === 'build' ? style : rearDefault ?? 'notch';
-  const eyeZ = handgun ? rz - 0.5 : rearStyle === 'aperture' ? rz - 0.075 : Math.min(-0.13, rz - 0.2);
+  const eyeZ = handgun ? rz - 0.5 : rearStyle === 'aperture' ? rz - 0.11 : Math.min(-0.13, rz - 0.2);
   // 照準線が目と照星の間で銃に隠れないよう、照門の高さだけ上げる（照星の先は動かさない）
   let ry = ry0;
   if (o.profile && fz > rz) {

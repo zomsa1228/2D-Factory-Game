@@ -1795,7 +1795,7 @@ export class Panels {
       'aria-selected': String(this.gunsmithTab === id),
       onclick: () => { this.gunsmithTab = id; this.render(); },
     }, label)));
-    const head = this.header(def.name, '銃とアタッチメントを作り、銃に付け替えます。アタッチメントは部位ごとに付けられる個数だけ付けられます（どの銃にも付きます）。');
+    const head = this.header(def.name, '銃とアタッチメントを作り、銃に付け替えます。部位は5つで、付けられる数は銃ごとに決まっています（ライフル・SMG・狙撃銃は3つ、ショットガン・拳銃・リボルバーは2つ）。');
     if (this.gunsmithTab === 'craft') {
       const locked = this.game.gunCraft.lockedRecipes();
       const lockNote = locked.length
@@ -1808,27 +1808,45 @@ export class Panels {
     if (!this.gunsmithGun || !owned.some((gun) => gun.id === this.gunsmithGun)) this.gunsmithGun = owned[0]?.id ?? null;
     const gunId = this.gunsmithGun;
     if (!gunId) return [head, tabs, el('p', { class: 'panel__empty', text: '銃を持っていません。「製作」タブで作れます（作った銃は弾0で出来上がります）。' })];
-    const gunPicker = el('div', { class: 'gunsmith__guns' }, owned.map((gun) => el('button', {
-      class: `btn gunsmith__gun${gun.id === gunId ? ' is-active' : ''}`,
-      type: 'button',
-      onclick: () => { this.gunsmithGun = gun.id; this.gunsmithSlot = null; this.render(); },
-    }, [itemIcon(data, gun.id, 'sm'), gun.name])));
+    // 銃の選択: 種類ごとにまとめ、種類の中は年代順（総合仕様）。数が多いので選択欄にする
+    const groups = new Map();
+    for (const gun of owned) {
+      const label = gun.equip?.classLabel ?? 'その他';
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(gun);
+    }
+    const select = el('select', {
+      class: 'gunsmith__gun-select',
+      'aria-label': '銃を選ぶ',
+      onchange: (event) => { this.gunsmithGun = event.target.value; this.gunsmithSlot = null; this.render(); },
+    }, [...groups].map(([label, list]) => el('optgroup', { label }, list.map((gun) => {
+      const option = el('option', { value: gun.id, text: `${gun.name}（${gun.equip?.year ?? '—'}）` });
+      if (gun.id === gunId) option.selected = true;
+      return option;
+    }))));
+    const gunPicker = el('div', { class: 'gunsmith__guns' }, [itemIcon(data, gunId, 'sm'), select]);
 
     const slotNode = (slot) => {
       const ids = gunsmith.installed(gunId, slot.id);
       const max = gunsmith.slotCount(gunId, slot.id);
       return el('button', {
-        class: `gunsmith__slot gunsmith__slot--${slot.id}${this.gunsmithSlot === slot.id ? ' is-selected' : ''}${ids.length ? ' is-filled' : ''}`,
+        class: `gunsmith__slot gunsmith__slot--${slot.id}${this.gunsmithSlot === slot.id ? ' is-selected' : ''}${ids.length ? ' is-filled' : ''}${max <= 0 ? ' is-disabled' : ''}`,
+        disabled: max <= 0,
+        title: max <= 0 ? '元からスコープが付いています' : '',
         type: 'button',
         onclick: () => { this.gunsmithSlot = this.gunsmithSlot === slot.id ? null : slot.id; this.render(); },
       }, [
         el('span', { class: 'gunsmith__slot-name', text: `${slot.name} ${ids.length}/${max}` }),
         ids.length ? itemIcon(data, ids[0], 'md') : icon('plus', { size: 20 }),
-        el('span', { class: 'gunsmith__slot-item', text: ids.length ? ids.map((id) => data.itemName(id)).join('・') : slot.effect }),
+        el('span', { class: 'gunsmith__slot-item', text: ids.length ? ids.map((id) => data.itemName(id)).join('・') : max <= 0 ? '元からスコープ' : slot.effect }),
       ]);
     };
     const wheel = el('div', { class: 'gunsmith__wheel' }, [
-      el('div', { class: 'gunsmith__gun-view' }, [itemIcon(data, gunId, 'lg'), el('span', { text: data.itemName(gunId) })]),
+      el('div', { class: 'gunsmith__gun-view' }, [
+        itemIcon(data, gunId, 'lg'),
+        el('span', { text: data.itemName(gunId) }),
+        el('span', { class: `gunsmith__limit${gunsmith.count(gunId) >= gunsmith.limit(gunId) ? ' is-full' : ''}`, text: `装着 ${gunsmith.count(gunId)} / ${gunsmith.limit(gunId)}` }),
+      ]),
       ...ATTACHMENT_SLOTS.map(slotNode),
     ]);
 
@@ -1846,11 +1864,17 @@ export class Panels {
       ]);
     };
     const text = (label, value) => el('div', { class: 'gunsmith__stat' }, [el('span', { class: 'gunsmith__stat-label', text: label }), el('span', { class: 'gunsmith__stat-value', text: value })]);
-    const MODE = { auto: 'フルオート', burst: `バースト（${base.burst ?? 3}発）`, single: '単発' };
-    const STYLE = { mag: 'マガジン交換', mag_ak: 'マガジン交換（AK式）', bolt_mag: 'ボルト＋マガジン', tube_pump: 'ポンプ＋1発ずつ', tube_semi: '1発ずつ', break: '中折れ（2発）', cylinder: 'シリンダー（1発ずつ）' };
+    // 射撃モードはローマ数字（総合仕様）: Ⅰ 単発・Ⅱ バースト・Ⅲ フルオート
+    const MODE = { auto: 'Ⅲ フルオート', burst: `Ⅱ バースト（${base.burst ?? 3}発）`, single: 'Ⅰ 単発' };
+    const STYLE = {
+      mag: 'マガジン交換', mag_ak: 'マガジン交換（AK式）', bolt_mag: 'ボルト＋マガジン', tube_pump: 'ポンプ＋1発ずつ', tube_semi: '1発ずつ', break: '中折れ（2発）',
+      cylinder: 'スイングアウト（1発ずつ）', gate: 'ローディングゲート（1発ずつ）', clip: 'クリップ装填', belt: 'ベルト給弾', lever: 'レバーアクション（1発ずつ）', single: '単発装填',
+    };
+    const reloadTime = (e) => (e.reloadSeconds ?? ((e.openSeconds ?? 0) + (e.perRoundSeconds ?? 0) * e.magazine + (e.closeSeconds ?? 0)));
     const stats = el('div', { class: 'gunsmith__stats' }, [
       el('h3', { class: 'panel__section', text: '性能' }),
-      text('射撃モード', MODE[base.fireMode] ?? '単発'),
+      text('年式', base.year ? `${base.year}年${base.blackPowder ? '・黒色火薬' : ''}` : '—'),
+      text('射撃モード', MODE[base.fireMode] ?? 'Ⅰ 単発'),
       row(`ダメージ${base.pellets ? `×${base.pellets}` : ''}`, base.damage, now.damage),
       row('レート', base.rpm ?? 60 / base.cooldownSeconds, now.rpm ?? 60 / now.cooldownSeconds, '発/分'),
       row('反動（縦）', plain.recoil.vertical, now.recoil.vertical, '', 'down', 2),
@@ -1858,10 +1882,14 @@ export class Panels {
       row('腰撃ちのばらつき', plain.spreadHip, now.spreadHip, '°', 'down', 1),
       row('構えたときのばらつき', plain.spreadAds, now.spreadAds, '°', 'down', 2),
       row('構える速さ', 100, Math.round(now.aimSpeed * 100), '%'),
+      row('射程', plain.range ?? 0, now.range ?? 0, 'マス'),
       row('気づかれる距離', plain.noticeRange, now.noticeRange, 'マス', 'down'),
-      text('マガジン', `${base.magazine}発・${STYLE[base.reloadStyle] ?? ''}`),
+      row('マガジン', plain.magazine, now.magazine, '発'),
+      text('装填', STYLE[base.reloadStyle] ?? ''),
+      row('装填時間（空から）', reloadTime(plain), reloadTime(now), '秒', 'down', 1),
       text('弾', data.itemName(base.ammo)),
-      text('覗く', now.zoom ? `${data.itemName(now.sightId)}（×${now.zoom}）` : 'サイトなし（銃の照準・×1.25）'),
+      text('覗く', now.zoom ? `${data.itemName(now.sightId)}（×${now.zoom}）` : base.builtInScope ? `元から付いたスコープ（×${base.builtInScope}）` : 'サイトなし（銃の照準・×1.25）'),
+      base.gunClass === 'sniper' ? text('覗いたまま撃つ', now.scopeFire ? 'できる' : 'できない（エルゴノミクスの部品で可）') : null,
     ]);
 
     // 選んだ枠の部品一覧（持っている物と付いている物だけ）
@@ -1870,7 +1898,8 @@ export class Panels {
       const slot = ATTACHMENT_SLOTS.find((entry) => entry.id === this.gunsmithSlot);
       const current = gunsmith.installed(gunId, slot.id);
       const all = gunsmith.attachmentsFor(slot.id);
-      const list = all.filter((item) => this.game.creative || current.includes(item.id) || inventory.count(item.id) > 0);
+      // この銃に付かない物（種類・マガジンが合わない）は出さない
+      const list = all.filter((item) => (this.game.creative || current.includes(item.id) || inventory.count(item.id) > 0) && (current.includes(item.id) || gunsmith.fits(gunId, item.id).ok));
       const rows = list.map((item) => {
         const check = gunsmith.check(gunId, item.id);
         const isOn = current.includes(item.id);

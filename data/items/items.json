@@ -548,143 +548,1216 @@
       }
     },
     {
-      "id": "gun_m38",
-      "name": "M38",
+      "id": "gun_volcanic",
+      "name": "Volcanic pistol",
       "category": "equipment",
-      "color": "#3c4248",
-      "stackSize": 1,
-      "equip": {
-        "type": "auto",
-        "gunClass": "ar",
-        "model": "m38",
-        "fireMode": "auto",
-        "damage": 26,
-        "rpm": 830,
-        "cooldownSeconds": 0.0723,
-        "range": 34,
-        "recoil": {
-          "vertical": 0.79,
-          "horizontal": 41.4
-        },
-        "spreadHip": 7.2,
-        "spreadAds": 3.2,
-        "spreadDegrees": 7.2,
-        "ammo": "ammo_ar",
-        "magazine": 30,
-        "reloadStyle": "mag",
-        "slots": {
-          "muzzle": 1,
-          "underbarrel": 1,
-          "sight": 1
-        },
-        "reloadSeconds": 2.0
-      },
-      "note": "アサルトライフル。フルオート・マガジン交換。ダメージ26・レート830・マガジン30"
-    },
-    {
-      "id": "gun_ak214",
-      "name": "AK-214",
-      "category": "equipment",
-      "color": "#3c4248",
-      "stackSize": 1,
-      "equip": {
-        "type": "auto",
-        "gunClass": "ar",
-        "model": "akm",
-        "fireMode": "auto",
-        "damage": 20,
-        "rpm": 720,
-        "cooldownSeconds": 0.0833,
-        "range": 34,
-        "recoil": {
-          "vertical": 0.51,
-          "horizontal": 7.4
-        },
-        "spreadHip": 6.36,
-        "spreadAds": 0.48,
-        "spreadDegrees": 6.36,
-        "ammo": "ammo_ar",
-        "magazine": 30,
-        "reloadStyle": "mag_ak",
-        "slots": {
-          "muzzle": 1,
-          "underbarrel": 1,
-          "sight": 1
-        },
-        "reloadSeconds": 2.0
-      },
-      "note": "アサルトライフル。フルオート・マガジン交換（AK式）。ダメージ20・レート720・マガジン30"
-    },
-    {
-      "id": "gun_scr17",
-      "name": "SCR-17",
-      "category": "equipment",
-      "color": "#8a7350",
+      "color": "#2c2f33",
       "stackSize": 1,
       "equip": {
         "type": "single",
-        "gunClass": "br",
-        "model": "scar",
-        "fireMode": "burst",
-        "damage": 35,
-        "rpm": 720,
-        "cooldownSeconds": 0.0833,
-        "range": 38,
+        "gunClass": "pistol",
+        "classLabel": "ピストル",
+        "model": "gun_west_volcanic_pistol",
+        "fireMode": "single",
+        "damage": 20,
+        "rpm": 90,
+        "cooldownSeconds": 0.6667,
+        "range": 22,
         "recoil": {
-          "vertical": 1.16,
-          "horizontal": 40.8
+          "vertical": 1.09,
+          "horizontal": 14
         },
-        "spreadHip": 7.2,
-        "spreadAds": 3.32,
-        "spreadDegrees": 7.2,
-        "ammo": "ammo_br",
-        "magazine": 20,
-        "reloadStyle": "mag",
+        "spreadHip": 5.52,
+        "spreadAds": 2.0,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_blackpowder",
+        "magazine": 10,
+        "reloadStyle": "lever",
+        "year": 1855,
         "slots": {
+          "sight": 1,
           "muzzle": 1,
+          "barrel": 1,
           "underbarrel": 1,
-          "sight": 1
+          "mod": 1
         },
-        "burst": 3,
-        "burstGapSeconds": 0.35,
-        "reloadSeconds": 2.5
+        "attachmentLimit": 2,
+        "blackPowder": true,
+        "leverAction": true,
+        "handgun": true,
+        "openSeconds": 0.3,
+        "perRoundSeconds": 0.45,
+        "closeSeconds": 0.35
       },
-      "note": "バトルライフル。バースト（3発）・マガジン交換。ダメージ35・レート720・マガジン20"
+      "note": "ピストル（1855年）。単発・レバー＋1発ずつ。ダメージ20・レート90・マガジン10"
     },
     {
-      "id": "gun_ak6d",
-      "name": "Ak 6D",
+      "id": "gun_mauser_c96",
+      "name": "Mauser C96",
       "category": "equipment",
-      "color": "#8a7350",
+      "color": "#2c2f33",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "pistol",
+        "classLabel": "ピストル",
+        "model": "gun_hist_mauser_c96",
+        "fireMode": "single",
+        "damage": 24,
+        "rpm": 400,
+        "cooldownSeconds": 0.15,
+        "range": 22,
+        "recoil": {
+          "vertical": 1.21,
+          "horizontal": 14
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.0,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_handgun",
+        "magazine": 10,
+        "reloadStyle": "clip",
+        "year": 1896,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "reloadSeconds": 2.2
+      },
+      "note": "ピストル（1896年）。単発・クリップ。ダメージ24・レート400・マガジン10"
+    },
+    {
+      "id": "gun_luger_p08",
+      "name": "Luger P08",
+      "category": "equipment",
+      "color": "#2c2f33",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "pistol",
+        "classLabel": "ピストル",
+        "model": "gun_hist_luger_p08",
+        "fireMode": "single",
+        "damage": 25,
+        "rpm": 400,
+        "cooldownSeconds": 0.15,
+        "range": 22,
+        "recoil": {
+          "vertical": 1.24,
+          "horizontal": 14
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.0,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_handgun",
+        "magazine": 8,
+        "reloadStyle": "mag",
+        "year": 1908,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "reloadSeconds": 1.6
+      },
+      "note": "ピストル（1908年）。単発・マガジン交換。ダメージ25・レート400・マガジン8"
+    },
+    {
+      "id": "gun_m1911a3",
+      "name": "M1911A3",
+      "category": "equipment",
+      "color": "#2c2f33",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "pistol",
+        "classLabel": "ピストル",
+        "model": "gun_pistol_m1911a1",
+        "fireMode": "single",
+        "damage": 33,
+        "rpm": 327,
+        "cooldownSeconds": 0.1835,
+        "range": 22,
+        "recoil": {
+          "vertical": 1.67,
+          "horizontal": 12
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 1.84,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_handgun",
+        "magazine": 7,
+        "reloadStyle": "mag",
+        "year": 1924,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "reloadSeconds": 1.9
+      },
+      "note": "ピストル（1924年）。単発・マガジン交換。ダメージ33・レート327・マガジン7"
+    },
+    {
+      "id": "gun_nambu14",
+      "name": "南部十四年式",
+      "category": "equipment",
+      "color": "#2c2f33",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "pistol",
+        "classLabel": "ピストル",
+        "model": "gun_hist_nambu_type14",
+        "fireMode": "single",
+        "damage": 20,
+        "rpm": 400,
+        "cooldownSeconds": 0.15,
+        "range": 22,
+        "recoil": {
+          "vertical": 1.09,
+          "horizontal": 14
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.0,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_handgun",
+        "magazine": 8,
+        "reloadStyle": "mag",
+        "year": 1925,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "reloadSeconds": 1.6
+      },
+      "note": "ピストル（1925年）。単発・マガジン交換。ダメージ20・レート400・マガジン8"
+    },
+    {
+      "id": "gun_p16",
+      "name": "P16",
+      "category": "equipment",
+      "color": "#2c2f33",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "pistol",
+        "classLabel": "ピストル",
+        "model": "gun_pistol_glock_17",
+        "fireMode": "single",
+        "damage": 25,
+        "rpm": 400,
+        "cooldownSeconds": 0.15,
+        "range": 22,
+        "recoil": {
+          "vertical": 1.2,
+          "horizontal": 15
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.04,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_handgun",
+        "magazine": 17,
+        "reloadStyle": "mag",
+        "year": 1982,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "reloadSeconds": 1.5
+      },
+      "note": "ピストル（1982年）。単発・マガジン交換。ダメージ25・レート400・マガジン17"
+    },
+    {
+      "id": "gun_desert_eagle",
+      "name": "Desert Eagle .50 AE",
+      "category": "equipment",
+      "color": "#2c2f33",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "pistol",
+        "classLabel": "ピストル",
+        "model": "gun_pistol_desert_eagle_50",
+        "fireMode": "single",
+        "damage": 50,
+        "rpm": 300,
+        "cooldownSeconds": 0.2,
+        "range": 22,
+        "recoil": {
+          "vertical": 1.88,
+          "horizontal": 14
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.0,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_handgun",
+        "magazine": 7,
+        "reloadStyle": "mag",
+        "year": 1983,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "reloadSeconds": 2.0
+      },
+      "note": "ピストル（1983年）。単発・マガジン交換。ダメージ50・レート300・マガジン7"
+    },
+    {
+      "id": "gun_p226",
+      "name": "SIG Sauer P226",
+      "category": "equipment",
+      "color": "#2c2f33",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "pistol",
+        "classLabel": "ピストル",
+        "model": "gun_pistol_sig_p226",
+        "fireMode": "single",
+        "damage": 25,
+        "rpm": 400,
+        "cooldownSeconds": 0.15,
+        "range": 22,
+        "recoil": {
+          "vertical": 1.24,
+          "horizontal": 14
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.0,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_handgun",
+        "magazine": 15,
+        "reloadStyle": "mag",
+        "year": 1984,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "reloadSeconds": 1.6
+      },
+      "note": "ピストル（1984年）。単発・マガジン交換。ダメージ25・レート400・マガジン15"
+    },
+    {
+      "id": "gun_m92fs",
+      "name": "Beretta 92FS",
+      "category": "equipment",
+      "color": "#2c2f33",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "pistol",
+        "classLabel": "ピストル",
+        "model": "gun_pistol_beretta_m92fs",
+        "fireMode": "single",
+        "damage": 25,
+        "rpm": 400,
+        "cooldownSeconds": 0.15,
+        "range": 22,
+        "recoil": {
+          "vertical": 1.24,
+          "horizontal": 14
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.0,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_handgun",
+        "magazine": 15,
+        "reloadStyle": "mag",
+        "year": 1985,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "reloadSeconds": 1.6
+      },
+      "note": "ピストル（1985年）。単発・マガジン交換。ダメージ25・レート400・マガジン15"
+    },
+    {
+      "id": "gun_usp45",
+      "name": "H&K USP .45 Tactical",
+      "category": "equipment",
+      "color": "#2c2f33",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "pistol",
+        "classLabel": "ピストル",
+        "model": "gun_pistol_hk_usp_tactical",
+        "fireMode": "single",
+        "damage": 33,
+        "rpm": 350,
+        "cooldownSeconds": 0.1714,
+        "range": 22,
+        "recoil": {
+          "vertical": 1.47,
+          "horizontal": 14
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.0,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_handgun",
+        "magazine": 12,
+        "reloadStyle": "mag",
+        "year": 1993,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "reloadSeconds": 1.6
+      },
+      "note": "ピストル（1993年）。単発・マガジン交換。ダメージ33・レート350・マガジン12"
+    },
+    {
+      "id": "gun_five_seven",
+      "name": "FN Five-seveN",
+      "category": "equipment",
+      "color": "#2c2f33",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "pistol",
+        "classLabel": "ピストル",
+        "model": "gun_pistol_fn_fiveseven",
+        "fireMode": "single",
+        "damage": 22,
+        "rpm": 450,
+        "cooldownSeconds": 0.1333,
+        "range": 22,
+        "recoil": {
+          "vertical": 1.15,
+          "horizontal": 14
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.0,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_handgun",
+        "magazine": 20,
+        "reloadStyle": "mag",
+        "year": 1998,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "reloadSeconds": 1.6
+      },
+      "note": "ピストル（1998年）。単発・マガジン交換。ダメージ22・レート450・マガジン20"
+    },
+    {
+      "id": "gun_colt_walker",
+      "name": "Colt Walker 1847",
+      "category": "equipment",
+      "color": "#3b3530",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "revolver",
+        "classLabel": "リボルバー",
+        "model": "gun_west_colt_walker_1847",
+        "fireMode": "single",
+        "damage": 60,
+        "rpm": 100,
+        "cooldownSeconds": 0.6,
+        "range": 26,
+        "recoil": {
+          "vertical": 5.0,
+          "horizontal": 12
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.96,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_blackpowder",
+        "magazine": 6,
+        "reloadStyle": "gate",
+        "year": 1847,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "blackPowder": true,
+        "handgun": true,
+        "openSeconds": 0.4,
+        "perRoundSeconds": 0.55,
+        "closeSeconds": 0.3
+      },
+      "note": "リボルバー（1847年）。単発・ゲート（1発ずつ）。ダメージ60・レート100・マガジン6"
+    },
+    {
+      "id": "gun_remington_1858",
+      "name": "Remington 1858",
+      "category": "equipment",
+      "color": "#3b3530",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "revolver",
+        "classLabel": "リボルバー",
+        "model": "gun_west_remington_1858",
+        "fireMode": "single",
+        "damage": 50,
+        "rpm": 120,
+        "cooldownSeconds": 0.5,
+        "range": 26,
+        "recoil": {
+          "vertical": 4.48,
+          "horizontal": 12
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.96,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_blackpowder",
+        "magazine": 6,
+        "reloadStyle": "gate",
+        "year": 1858,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "blackPowder": true,
+        "handgun": true,
+        "openSeconds": 0.4,
+        "perRoundSeconds": 0.55,
+        "closeSeconds": 0.3
+      },
+      "note": "リボルバー（1858年）。単発・ゲート（1発ずつ）。ダメージ50・レート120・マガジン6"
+    },
+    {
+      "id": "gun_buntline",
+      "name": "Colt Buntline Special",
+      "category": "equipment",
+      "color": "#3b3530",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "revolver",
+        "classLabel": "リボルバー",
+        "model": "gun_west_buntline_special",
+        "fireMode": "single",
+        "damage": 45,
+        "rpm": 120,
+        "cooldownSeconds": 0.5,
+        "range": 26,
+        "recoil": {
+          "vertical": 4.21,
+          "horizontal": 12
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.96,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_blackpowder",
+        "magazine": 6,
+        "reloadStyle": "gate",
+        "year": 1876,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "blackPowder": true,
+        "handgun": true,
+        "openSeconds": 0.4,
+        "perRoundSeconds": 0.55,
+        "closeSeconds": 0.3
+      },
+      "note": "リボルバー（1876年）。単発・ゲート（1発ずつ）。ダメージ45・レート120・マガジン6"
+    },
+    {
+      "id": "gun_mr44",
+      "name": "MR-44",
+      "category": "equipment",
+      "color": "#3b3530",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "revolver",
+        "classLabel": "リボルバー",
+        "model": "gun_rev_sw_model29_44",
+        "fireMode": "single",
+        "damage": 66,
+        "rpm": 163,
+        "cooldownSeconds": 0.3681,
+        "range": 26,
+        "recoil": {
+          "vertical": 6,
+          "horizontal": 12
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 3.04,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_handgun",
+        "magazine": 6,
+        "reloadStyle": "cylinder",
+        "year": 1955,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "openSeconds": 0.6,
+        "perRoundSeconds": 0.4,
+        "closeSeconds": 0.35
+      },
+      "note": "リボルバー（1955年）。単発・シリンダー（1発ずつ）。ダメージ66・レート163・マガジン6"
+    },
+    {
+      "id": "gun_python",
+      "name": "Colt Python .357",
+      "category": "equipment",
+      "color": "#3b3530",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "revolver",
+        "classLabel": "リボルバー",
+        "model": "gun_rev_colt_python_357",
+        "fireMode": "single",
+        "damage": 50,
+        "rpm": 200,
+        "cooldownSeconds": 0.3,
+        "range": 26,
+        "recoil": {
+          "vertical": 4.48,
+          "horizontal": 12
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.96,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_handgun",
+        "magazine": 6,
+        "reloadStyle": "cylinder",
+        "year": 1955,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "openSeconds": 0.6,
+        "perRoundSeconds": 0.4,
+        "closeSeconds": 0.35
+      },
+      "note": "リボルバー（1955年）。単発・シリンダー（1発ずつ）。ダメージ50・レート200・マガジン6"
+    },
+    {
+      "id": "gun_mr73",
+      "name": "Manurhin MR73",
+      "category": "equipment",
+      "color": "#3b3530",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "revolver",
+        "classLabel": "リボルバー",
+        "model": "gun_rev_manurhin_mr73",
+        "fireMode": "single",
+        "damage": 50,
+        "rpm": 200,
+        "cooldownSeconds": 0.3,
+        "range": 26,
+        "recoil": {
+          "vertical": 4.48,
+          "horizontal": 12
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.96,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_handgun",
+        "magazine": 6,
+        "reloadStyle": "cylinder",
+        "year": 1973,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "openSeconds": 0.6,
+        "perRoundSeconds": 0.4,
+        "closeSeconds": 0.35
+      },
+      "note": "リボルバー（1973年）。単発・シリンダー（1発ずつ）。ダメージ50・レート200・マガジン6"
+    },
+    {
+      "id": "gun_sw500",
+      "name": "S&W Model 500",
+      "category": "equipment",
+      "color": "#3b3530",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "revolver",
+        "classLabel": "リボルバー",
+        "model": "gun_rev_sw_model500",
+        "fireMode": "single",
+        "damage": 100,
+        "rpm": 120,
+        "cooldownSeconds": 0.5,
+        "range": 26,
+        "recoil": {
+          "vertical": 6.79,
+          "horizontal": 12
+        },
+        "spreadHip": 5.52,
+        "spreadAds": 2.96,
+        "spreadDegrees": 5.52,
+        "ammo": "ammo_handgun",
+        "magazine": 5,
+        "reloadStyle": "cylinder",
+        "year": 2003,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "openSeconds": 0.6,
+        "perRoundSeconds": 0.4,
+        "closeSeconds": 0.35
+      },
+      "note": "リボルバー（2003年）。単発・シリンダー（1発ずつ）。ダメージ100・レート120・マガジン5"
+    },
+    {
+      "id": "gun_skorpion",
+      "name": "Skorpion vz.61",
+      "category": "equipment",
+      "color": "#2c2f33",
       "stackSize": 1,
       "equip": {
         "type": "auto",
-        "gunClass": "br",
-        "model": "akm",
+        "gunClass": "mp",
+        "classLabel": "マシンピストル",
+        "model": "gun_mp_skorpion_vz61",
         "fireMode": "auto",
-        "damage": 35,
-        "rpm": 514,
-        "cooldownSeconds": 0.1167,
-        "range": 38,
+        "damage": 20,
+        "rpm": 850,
+        "cooldownSeconds": 0.0706,
+        "range": 18,
         "recoil": {
-          "vertical": 0.85,
-          "horizontal": 20
+          "vertical": 0.63,
+          "horizontal": 36
         },
-        "spreadHip": 7.2,
-        "spreadAds": 3.0,
-        "spreadDegrees": 7.2,
-        "ammo": "ammo_br",
+        "spreadHip": 6.0,
+        "spreadAds": 3.04,
+        "spreadDegrees": 6.0,
+        "ammo": "ammo_smg",
         "magazine": 20,
-        "reloadStyle": "mag_ak",
+        "reloadStyle": "mag",
+        "year": 1961,
         "slots": {
+          "sight": 1,
           "muzzle": 1,
+          "barrel": 1,
           "underbarrel": 1,
-          "sight": 1
+          "mod": 1
         },
-        "reloadSeconds": 2.3,
-        "tint": "#2e3032"
+        "attachmentLimit": 2,
+        "handgun": true,
+        "reloadSeconds": 1.6
       },
-      "note": "バトルライフル。フルオート・マガジン交換（AK式）。ダメージ35・レート514・マガジン20"
+      "note": "マシンピストル（1961年）。フルオート・マガジン交換。ダメージ20・レート850・マガジン20"
+    },
+    {
+      "id": "gun_micro_uzi",
+      "name": "Micro Uzi",
+      "category": "equipment",
+      "color": "#2c2f33",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "mp",
+        "classLabel": "マシンピストル",
+        "model": "gun_mp_micro_uzi",
+        "fireMode": "auto",
+        "damage": 25,
+        "rpm": 1250,
+        "cooldownSeconds": 0.048,
+        "range": 18,
+        "recoil": {
+          "vertical": 0.72,
+          "horizontal": 36
+        },
+        "spreadHip": 6.0,
+        "spreadAds": 3.04,
+        "spreadDegrees": 6.0,
+        "ammo": "ammo_smg",
+        "magazine": 32,
+        "reloadStyle": "mag",
+        "year": 1986,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "reloadSeconds": 1.6
+      },
+      "note": "マシンピストル（1986年）。フルオート・マガジン交換。ダメージ25・レート1250・マガジン32"
+    },
+    {
+      "id": "gun_glock18c",
+      "name": "Glock 18C",
+      "category": "equipment",
+      "color": "#2c2f33",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "mp",
+        "classLabel": "マシンピストル",
+        "model": "gun_mp_glock_18c",
+        "fireMode": "auto",
+        "damage": 25,
+        "rpm": 1200,
+        "cooldownSeconds": 0.05,
+        "range": 18,
+        "recoil": {
+          "vertical": 0.72,
+          "horizontal": 36
+        },
+        "spreadHip": 6.0,
+        "spreadAds": 3.04,
+        "spreadDegrees": 6.0,
+        "ammo": "ammo_smg",
+        "magazine": 33,
+        "reloadStyle": "mag",
+        "year": 1996,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "handgun": true,
+        "reloadSeconds": 1.6
+      },
+      "note": "マシンピストル（1996年）。フルオート・マガジン交換。ダメージ25・レート1200・マガジン33"
+    },
+    {
+      "id": "gun_thompson",
+      "name": "Thompson M1928",
+      "category": "equipment",
+      "color": "#2f3338",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "smg",
+        "classLabel": "SMG",
+        "model": "gun_ww2_thompson_m1928",
+        "fireMode": "auto",
+        "damage": 28,
+        "rpm": 700,
+        "cooldownSeconds": 0.0857,
+        "range": 24,
+        "recoil": {
+          "vertical": 0.64,
+          "horizontal": 31.7
+        },
+        "spreadHip": 6.36,
+        "spreadAds": 2.8,
+        "spreadDegrees": 6.36,
+        "ammo": "ammo_smg",
+        "magazine": 50,
+        "reloadStyle": "mag",
+        "year": 1928,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "SMG（1928年）。フルオート・マガジン交換。ダメージ28・レート700・マガジン50"
+    },
+    {
+      "id": "gun_mp40",
+      "name": "MP40",
+      "category": "equipment",
+      "color": "#2f3338",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "smg",
+        "classLabel": "SMG",
+        "model": "gun_ww2_mp40",
+        "fireMode": "auto",
+        "damage": 25,
+        "rpm": 550,
+        "cooldownSeconds": 0.1091,
+        "range": 24,
+        "recoil": {
+          "vertical": 0.6,
+          "horizontal": 31.7
+        },
+        "spreadHip": 6.36,
+        "spreadAds": 2.8,
+        "spreadDegrees": 6.36,
+        "ammo": "ammo_smg",
+        "magazine": 32,
+        "reloadStyle": "mag",
+        "year": 1940,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "SMG（1940年）。フルオート・マガジン交換。ダメージ25・レート550・マガジン32"
+    },
+    {
+      "id": "gun_ppsh41",
+      "name": "PPSh-41",
+      "category": "equipment",
+      "color": "#2f3338",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "smg",
+        "classLabel": "SMG",
+        "model": "gun_ww2_ppsh41",
+        "fireMode": "auto",
+        "damage": 22,
+        "rpm": 900,
+        "cooldownSeconds": 0.0667,
+        "range": 24,
+        "recoil": {
+          "vertical": 0.56,
+          "horizontal": 31.7
+        },
+        "spreadHip": 6.36,
+        "spreadAds": 2.8,
+        "spreadDegrees": 6.36,
+        "ammo": "ammo_smg",
+        "magazine": 71,
+        "reloadStyle": "mag",
+        "year": 1941,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "SMG（1941年）。フルオート・マガジン交換。ダメージ22・レート900・マガジン71"
+    },
+    {
+      "id": "gun_uzi",
+      "name": "Uzi",
+      "category": "equipment",
+      "color": "#2f3338",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "smg",
+        "classLabel": "SMG",
+        "model": "gun_smg_imi_uzi",
+        "fireMode": "auto",
+        "damage": 25,
+        "rpm": 600,
+        "cooldownSeconds": 0.1,
+        "range": 24,
+        "recoil": {
+          "vertical": 0.6,
+          "horizontal": 31.7
+        },
+        "spreadHip": 6.36,
+        "spreadAds": 2.8,
+        "spreadDegrees": 6.36,
+        "ammo": "ammo_smg",
+        "magazine": 32,
+        "reloadStyle": "mag",
+        "year": 1954,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "SMG（1954年）。フルオート・マガジン交換。ダメージ25・レート600・マガジン32"
+    },
+    {
+      "id": "gun_mp5a3",
+      "name": "H&K MP5A3",
+      "category": "equipment",
+      "color": "#2f3338",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "smg",
+        "classLabel": "SMG",
+        "model": "gun_smg_hk_mp5a3",
+        "fireMode": "auto",
+        "damage": 26,
+        "rpm": 800,
+        "cooldownSeconds": 0.075,
+        "range": 24,
+        "recoil": {
+          "vertical": 0.61,
+          "horizontal": 31.7
+        },
+        "spreadHip": 6.36,
+        "spreadAds": 2.8,
+        "spreadDegrees": 6.36,
+        "ammo": "ammo_smg",
+        "magazine": 30,
+        "reloadStyle": "mag",
+        "year": 1966,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "SMG（1966年）。フルオート・マガジン交換。ダメージ26・レート800・マガジン30"
+    },
+    {
+      "id": "gun_p90",
+      "name": "FN P90",
+      "category": "equipment",
+      "color": "#2f3338",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "smg",
+        "classLabel": "SMG",
+        "model": "gun_bullpup_fn_p90",
+        "fireMode": "auto",
+        "damage": 22,
+        "rpm": 900,
+        "cooldownSeconds": 0.0667,
+        "range": 24,
+        "recoil": {
+          "vertical": 0.56,
+          "horizontal": 31.7
+        },
+        "spreadHip": 6.36,
+        "spreadAds": 2.8,
+        "spreadDegrees": 6.36,
+        "ammo": "ammo_smg",
+        "magazine": 50,
+        "reloadStyle": "mag",
+        "year": 1990,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "SMG（1990年）。フルオート・マガジン交換。ダメージ22・レート900・マガジン50"
+    },
+    {
+      "id": "gun_mp7a1",
+      "name": "H&K MP7A1",
+      "category": "equipment",
+      "color": "#2f3338",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "smg",
+        "classLabel": "SMG",
+        "model": "gun_smg_hk_mp7a1",
+        "fireMode": "auto",
+        "damage": 22,
+        "rpm": 950,
+        "cooldownSeconds": 0.0632,
+        "range": 24,
+        "recoil": {
+          "vertical": 0.56,
+          "horizontal": 31.7
+        },
+        "spreadHip": 6.36,
+        "spreadAds": 2.8,
+        "spreadDegrees": 6.36,
+        "ammo": "ammo_smg",
+        "magazine": 40,
+        "reloadStyle": "mag",
+        "year": 2001,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "SMG（2001年）。フルオート・マガジン交換。ダメージ22・レート950・マガジン40"
+    },
+    {
+      "id": "gun_vector",
+      "name": "KRISS Vector",
+      "category": "equipment",
+      "color": "#2f3338",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "smg",
+        "classLabel": "SMG",
+        "model": "gun_smg_kriss_vector",
+        "fireMode": "auto",
+        "damage": 28,
+        "rpm": 1200,
+        "cooldownSeconds": 0.05,
+        "range": 24,
+        "recoil": {
+          "vertical": 0.64,
+          "horizontal": 31.7
+        },
+        "spreadHip": 6.36,
+        "spreadAds": 2.8,
+        "spreadDegrees": 6.36,
+        "ammo": "ammo_smg",
+        "magazine": 33,
+        "reloadStyle": "mag",
+        "year": 2009,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "SMG（2009年）。フルオート・マガジン交換。ダメージ28・レート1200・マガジン33"
+    },
+    {
+      "id": "gun_evo3",
+      "name": "CZ Scorpion EVO 3",
+      "category": "equipment",
+      "color": "#2f3338",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "smg",
+        "classLabel": "SMG",
+        "model": "gun_smg_cz_scorpion_evo3",
+        "fireMode": "auto",
+        "damage": 25,
+        "rpm": 1150,
+        "cooldownSeconds": 0.0522,
+        "range": 24,
+        "recoil": {
+          "vertical": 0.6,
+          "horizontal": 31.7
+        },
+        "spreadHip": 6.36,
+        "spreadAds": 2.8,
+        "spreadDegrees": 6.36,
+        "ammo": "ammo_smg",
+        "magazine": 30,
+        "reloadStyle": "mag",
+        "year": 2009,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "SMG（2009年）。フルオート・マガジン交換。ダメージ25・レート1150・マガジン30"
     },
     {
       "id": "gun_mp46",
@@ -695,7 +1768,8 @@
       "equip": {
         "type": "auto",
         "gunClass": "smg",
-        "model": "mpx",
+        "classLabel": "SMG",
+        "model": "gun_smg_sig_mpx",
         "fireMode": "auto",
         "damage": 26,
         "rpm": 830,
@@ -711,30 +1785,271 @@
         "ammo": "ammo_smg",
         "magazine": 30,
         "reloadStyle": "mag",
+        "year": 2013,
         "slots": {
+          "sight": 1,
           "muzzle": 1,
+          "barrel": 1,
           "underbarrel": 1,
-          "sight": 1
+          "mod": 1
         },
+        "attachmentLimit": 3,
         "reloadSeconds": 1.5
       },
-      "note": "SMG。フルオート・マガジン交換。ダメージ26・レート830・マガジン30"
+      "note": "SMG（2013年）。フルオート・マガジン交換。ダメージ26・レート830・マガジン30"
     },
     {
-      "id": "gun_mk22",
-      "name": "Mk 22 EBR",
+      "id": "gun_m1_carbine",
+      "name": "M1 Carbine",
       "category": "equipment",
       "color": "#3a3f44",
       "stackSize": 1,
       "equip": {
         "type": "single",
-        "gunClass": "dmr",
-        "model": "mk14",
+        "gunClass": "carbine",
+        "classLabel": "カービン",
+        "model": "gun_ww2_m1_carbine",
+        "fireMode": "single",
+        "damage": 28,
+        "rpm": 350,
+        "cooldownSeconds": 0.1714,
+        "range": 30,
+        "recoil": {
+          "vertical": 0.73,
+          "horizontal": 34
+        },
+        "spreadHip": 6.6,
+        "spreadAds": 2.8,
+        "spreadDegrees": 6.6,
+        "ammo": "ammo_rifle",
+        "magazine": 15,
+        "reloadStyle": "mag",
+        "year": 1942,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "カービン（1942年）。単発・マガジン交換。ダメージ28・レート350・マガジン15"
+    },
+    {
+      "id": "gun_m4a1",
+      "name": "M4A1 SOPMOD",
+      "category": "equipment",
+      "color": "#3a3f44",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "carbine",
+        "classLabel": "カービン",
+        "model": "gun_rifle_m4a1_sopmod",
+        "fireMode": "auto",
+        "damage": 25,
+        "rpm": 900,
+        "cooldownSeconds": 0.0667,
+        "range": 30,
+        "recoil": {
+          "vertical": 0.68,
+          "horizontal": 34
+        },
+        "spreadHip": 6.6,
+        "spreadAds": 2.8,
+        "spreadDegrees": 6.6,
+        "ammo": "ammo_rifle",
+        "magazine": 30,
+        "reloadStyle": "mag",
+        "year": 1994,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "カービン（1994年）。フルオート・マガジン交換。ダメージ25・レート900・マガジン30"
+    },
+    {
+      "id": "gun_ak6d",
+      "name": "Ak 6D",
+      "category": "equipment",
+      "color": "#3c4248",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "ar",
+        "classLabel": "アサルトライフル",
+        "model": "gun_rifle_ak47_akm",
+        "fireMode": "auto",
+        "damage": 35,
+        "rpm": 600,
+        "cooldownSeconds": 0.1,
+        "range": 34,
+        "recoil": {
+          "vertical": 0.85,
+          "horizontal": 20
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.0,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_rifle",
+        "magazine": 30,
+        "reloadStyle": "mag_ak",
+        "year": 1959,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.3
+      },
+      "note": "アサルトライフル（1959年）。フルオート・マガジン交換（AK式）。ダメージ35・レート600・マガジン30"
+    },
+    {
+      "id": "gun_vss",
+      "name": "VSS Vintorez",
+      "category": "equipment",
+      "color": "#3c4248",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "ar",
+        "classLabel": "アサルトライフル",
+        "model": "gun_dmr_vss_vintorez",
+        "fireMode": "auto",
+        "damage": 30,
+        "rpm": 700,
+        "cooldownSeconds": 0.0857,
+        "range": 34,
+        "recoil": {
+          "vertical": 0.76,
+          "horizontal": 30
+        },
+        "spreadHip": 6.84,
+        "spreadAds": 2.4,
+        "spreadDegrees": 6.84,
+        "ammo": "ammo_rifle",
+        "magazine": 20,
+        "reloadStyle": "mag_ak",
+        "year": 1987,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "quiet": true,
+        "noticeRange": 25,
+        "reloadSeconds": 2.2
+      },
+      "note": "アサルトライフル（1987年）。フルオート・マガジン交換（AK式）。ダメージ30・レート700・マガジン20"
+    },
+    {
+      "id": "gun_sg550",
+      "name": "SIG SG 550",
+      "category": "equipment",
+      "color": "#3c4248",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "ar",
+        "classLabel": "アサルトライフル",
+        "model": "gun_rifle_sig_sg550",
+        "fireMode": "auto",
+        "damage": 24,
+        "rpm": 700,
+        "cooldownSeconds": 0.0857,
+        "range": 34,
+        "recoil": {
+          "vertical": 0.67,
+          "horizontal": 30
+        },
+        "spreadHip": 6.84,
+        "spreadAds": 2.4,
+        "spreadDegrees": 6.84,
+        "ammo": "ammo_rifle",
+        "magazine": 30,
+        "reloadStyle": "mag_ak",
+        "year": 1990,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.2
+      },
+      "note": "アサルトライフル（1990年）。フルオート・マガジン交換（AK式）。ダメージ24・レート700・マガジン30"
+    },
+    {
+      "id": "gun_ak214",
+      "name": "AK-214",
+      "category": "equipment",
+      "color": "#3c4248",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "ar",
+        "classLabel": "アサルトライフル",
+        "model": "gun_rifle_ak74m",
+        "fireMode": "auto",
+        "damage": 20,
+        "rpm": 650,
+        "cooldownSeconds": 0.0923,
+        "range": 34,
+        "recoil": {
+          "vertical": 0.51,
+          "horizontal": 7.4
+        },
+        "spreadHip": 6.36,
+        "spreadAds": 0.48,
+        "spreadDegrees": 6.36,
+        "ammo": "ammo_rifle",
+        "magazine": 30,
+        "reloadStyle": "mag_ak",
+        "year": 1991,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.2
+      },
+      "note": "アサルトライフル（1991年）。フルオート・マガジン交換（AK式）。ダメージ20・レート650・マガジン30"
+    },
+    {
+      "id": "gun_mk22",
+      "name": "Mk 22 EBR",
+      "category": "equipment",
+      "color": "#3c4248",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "ar",
+        "classLabel": "アサルトライフル",
+        "model": "gun_dmr_mk14_ebr",
         "fireMode": "single",
         "damage": 41,
         "rpm": 257,
         "cooldownSeconds": 0.2335,
-        "range": 50,
+        "range": 34,
         "recoil": {
           "vertical": 1.75,
           "horizontal": 8
@@ -742,33 +2057,471 @@
         "spreadHip": 7.92,
         "spreadAds": 1.4,
         "spreadDegrees": 7.92,
-        "ammo": "ammo_dmr",
+        "ammo": "ammo_rifle",
         "magazine": 20,
         "reloadStyle": "mag_ak",
+        "year": 2004,
         "slots": {
+          "sight": 1,
           "muzzle": 1,
+          "barrel": 1,
           "underbarrel": 1,
-          "sight": 1
+          "mod": 1
         },
+        "attachmentLimit": 3,
+        "builtInScope": 4,
         "reloadSeconds": 2.6
       },
-      "note": "DMR。単発・マガジン交換（AK式）。ダメージ41・レート257・マガジン20"
+      "note": "アサルトライフル（2004年）。単発・マガジン交換（AK式）。ダメージ41・レート257・マガジン20"
+    },
+    {
+      "id": "gun_m38",
+      "name": "M38",
+      "category": "equipment",
+      "color": "#3c4248",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "ar",
+        "classLabel": "アサルトライフル",
+        "model": "gun_rifle_hk416d",
+        "fireMode": "auto",
+        "damage": 26,
+        "rpm": 830,
+        "cooldownSeconds": 0.0723,
+        "range": 34,
+        "recoil": {
+          "vertical": 0.79,
+          "horizontal": 41.4
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.2,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_rifle",
+        "magazine": 30,
+        "reloadStyle": "mag",
+        "year": 2005,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "アサルトライフル（2005年）。フルオート・マガジン交換。ダメージ26・レート830・マガジン30"
+    },
+    {
+      "id": "gun_scar_l",
+      "name": "FN SCAR-L",
+      "category": "equipment",
+      "color": "#3c4248",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "ar",
+        "classLabel": "アサルトライフル",
+        "model": "gun_rifle_scar_l_mk16",
+        "fireMode": "auto",
+        "damage": 24,
+        "rpm": 625,
+        "cooldownSeconds": 0.096,
+        "range": 34,
+        "recoil": {
+          "vertical": 0.67,
+          "horizontal": 30
+        },
+        "spreadHip": 6.84,
+        "spreadAds": 2.4,
+        "spreadDegrees": 6.84,
+        "ammo": "ammo_rifle",
+        "magazine": 30,
+        "reloadStyle": "mag",
+        "year": 2009,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "アサルトライフル（2009年）。フルオート・マガジン交換。ダメージ24・レート625・マガジン30"
+    },
+    {
+      "id": "gun_aug",
+      "name": "Steyr AUG A3",
+      "category": "equipment",
+      "color": "#3c4248",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "bullpup",
+        "classLabel": "ブルパップ",
+        "model": "gun_bullpup_steyr_aug",
+        "fireMode": "auto",
+        "damage": 24,
+        "rpm": 680,
+        "cooldownSeconds": 0.0882,
+        "range": 34,
+        "recoil": {
+          "vertical": 0.68,
+          "horizontal": 28
+        },
+        "spreadHip": 6.72,
+        "spreadAds": 2.4,
+        "spreadDegrees": 6.72,
+        "ammo": "ammo_rifle",
+        "magazine": 30,
+        "reloadStyle": "mag",
+        "year": 1977,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "ブルパップ（1977年）。フルオート・マガジン交換。ダメージ24・レート680・マガジン30"
+    },
+    {
+      "id": "gun_famas",
+      "name": "FAMAS F1",
+      "category": "equipment",
+      "color": "#3c4248",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "bullpup",
+        "classLabel": "ブルパップ",
+        "model": "gun_bullpup_famas_f1",
+        "fireMode": "auto",
+        "damage": 24,
+        "rpm": 1000,
+        "cooldownSeconds": 0.06,
+        "range": 34,
+        "recoil": {
+          "vertical": 0.68,
+          "horizontal": 28
+        },
+        "spreadHip": 6.72,
+        "spreadAds": 2.4,
+        "spreadDegrees": 6.72,
+        "ammo": "ammo_rifle",
+        "magazine": 25,
+        "reloadStyle": "mag",
+        "year": 1978,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "ブルパップ（1978年）。フルオート・マガジン交換。ダメージ24・レート1000・マガジン25"
+    },
+    {
+      "id": "gun_l85a2",
+      "name": "SA80 L85A2",
+      "category": "equipment",
+      "color": "#3c4248",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "bullpup",
+        "classLabel": "ブルパップ",
+        "model": "gun_bullpup_sa80_l85a2",
+        "fireMode": "auto",
+        "damage": 24,
+        "rpm": 610,
+        "cooldownSeconds": 0.0984,
+        "range": 34,
+        "recoil": {
+          "vertical": 0.68,
+          "horizontal": 28
+        },
+        "spreadHip": 6.72,
+        "spreadAds": 2.4,
+        "spreadDegrees": 6.72,
+        "ammo": "ammo_rifle",
+        "magazine": 30,
+        "reloadStyle": "mag",
+        "year": 1985,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "builtInScope": 4,
+        "reloadSeconds": 2.0
+      },
+      "note": "ブルパップ（1985年）。フルオート・マガジン交換。ダメージ24・レート610・マガジン30"
+    },
+    {
+      "id": "gun_qbz95",
+      "name": "QBZ-95",
+      "category": "equipment",
+      "color": "#3c4248",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "bullpup",
+        "classLabel": "ブルパップ",
+        "model": "gun_bullpup_qbz95",
+        "fireMode": "auto",
+        "damage": 24,
+        "rpm": 650,
+        "cooldownSeconds": 0.0923,
+        "range": 34,
+        "recoil": {
+          "vertical": 0.68,
+          "horizontal": 28
+        },
+        "spreadHip": 6.72,
+        "spreadAds": 2.4,
+        "spreadDegrees": 6.72,
+        "ammo": "ammo_rifle",
+        "magazine": 30,
+        "reloadStyle": "mag_ak",
+        "year": 1995,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.2
+      },
+      "note": "ブルパップ（1995年）。フルオート・マガジン交換（AK式）。ダメージ24・レート650・マガジン30"
+    },
+    {
+      "id": "gun_tavor",
+      "name": "Tavor X95",
+      "category": "equipment",
+      "color": "#3c4248",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "bullpup",
+        "classLabel": "ブルパップ",
+        "model": "gun_bullpup_iwi_tavor_x95",
+        "fireMode": "auto",
+        "damage": 24,
+        "rpm": 900,
+        "cooldownSeconds": 0.0667,
+        "range": 34,
+        "recoil": {
+          "vertical": 0.68,
+          "horizontal": 28
+        },
+        "spreadHip": 6.72,
+        "spreadAds": 2.4,
+        "spreadDegrees": 6.72,
+        "ammo": "ammo_rifle",
+        "magazine": 30,
+        "reloadStyle": "mag",
+        "year": 2009,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "ブルパップ（2009年）。フルオート・マガジン交換。ダメージ24・レート900・マガジン30"
+    },
+    {
+      "id": "gun_fal",
+      "name": "FN FAL",
+      "category": "equipment",
+      "color": "#8a7350",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "heavy_ar",
+        "classLabel": "重AR",
+        "model": "gun_dmr_fn_fal",
+        "fireMode": "auto",
+        "damage": 35,
+        "rpm": 650,
+        "cooldownSeconds": 0.0923,
+        "range": 38,
+        "recoil": {
+          "vertical": 1.0,
+          "horizontal": 30
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.16,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_rifle",
+        "magazine": 20,
+        "reloadStyle": "mag",
+        "year": 1953,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "重AR（1953年）。フルオート・マガジン交換。ダメージ35・レート650・マガジン20"
+    },
+    {
+      "id": "gun_g3a3",
+      "name": "H&K G3A3",
+      "category": "equipment",
+      "color": "#8a7350",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "heavy_ar",
+        "classLabel": "重AR",
+        "model": "gun_dmr_hk_g3a3",
+        "fireMode": "auto",
+        "damage": 35,
+        "rpm": 600,
+        "cooldownSeconds": 0.1,
+        "range": 38,
+        "recoil": {
+          "vertical": 1.0,
+          "horizontal": 30
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.16,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_rifle",
+        "magazine": 20,
+        "reloadStyle": "mag",
+        "year": 1959,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.0
+      },
+      "note": "重AR（1959年）。フルオート・マガジン交換。ダメージ35・レート600・マガジン20"
+    },
+    {
+      "id": "gun_scr17",
+      "name": "SCR-17",
+      "category": "equipment",
+      "color": "#8a7350",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "heavy_ar",
+        "classLabel": "重AR",
+        "model": "gun_dmr_scar_h_mk17",
+        "fireMode": "burst",
+        "damage": 35,
+        "rpm": 720,
+        "cooldownSeconds": 0.0833,
+        "range": 38,
+        "recoil": {
+          "vertical": 1.16,
+          "horizontal": 40.8
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.32,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_rifle",
+        "magazine": 20,
+        "reloadStyle": "mag",
+        "year": 2009,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "burst": 3,
+        "burstGapSeconds": 0.35,
+        "reloadSeconds": 2.5
+      },
+      "note": "重AR（2009年）。バースト（3発）・マガジン交換。ダメージ35・レート720・マガジン20"
+    },
+    {
+      "id": "gun_m1_garand",
+      "name": "M1 Garand",
+      "category": "equipment",
+      "color": "#4a4f38",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "sniper",
+        "classLabel": "スナイパー",
+        "model": "gun_ww2_m1_garand",
+        "fireMode": "single",
+        "damage": 40,
+        "rpm": 300,
+        "cooldownSeconds": 0.2,
+        "range": 80,
+        "recoil": {
+          "vertical": 1.12,
+          "horizontal": 10
+        },
+        "spreadHip": 7.92,
+        "spreadAds": 1.2,
+        "spreadDegrees": 7.92,
+        "ammo": "ammo_sniper",
+        "magazine": 8,
+        "reloadStyle": "clip",
+        "year": 1936,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.4
+      },
+      "note": "スナイパー（1936年）。単発・クリップ。ダメージ40・レート300・マガジン8"
     },
     {
       "id": "gun_svdt",
       "name": "SVD-T",
       "category": "equipment",
-      "color": "#3a3f44",
+      "color": "#4a4f38",
       "stackSize": 1,
       "equip": {
         "type": "single",
-        "gunClass": "dmr",
-        "model": "mk14",
+        "gunClass": "sniper",
+        "classLabel": "スナイパー",
+        "model": "gun_dmr_dragunov_svd",
         "fireMode": "single",
         "damage": 41,
         "rpm": 300,
         "cooldownSeconds": 0.2,
-        "range": 50,
+        "range": 80,
         "recoil": {
           "vertical": 1.57,
           "horizontal": 10
@@ -776,18 +2529,22 @@
         "spreadHip": 7.92,
         "spreadAds": 1.8,
         "spreadDegrees": 7.92,
-        "ammo": "ammo_dmr",
+        "ammo": "ammo_sniper",
         "magazine": 10,
         "reloadStyle": "mag_ak",
+        "year": 1963,
         "slots": {
+          "sight": 1,
           "muzzle": 1,
+          "barrel": 1,
           "underbarrel": 1,
-          "sight": 1
+          "mod": 1
         },
-        "reloadSeconds": 2.6,
-        "tint": "#4a3a2c"
+        "attachmentLimit": 3,
+        "builtInScope": 4,
+        "reloadSeconds": 2.6
       },
-      "note": "DMR。単発・マガジン交換（AK式）。ダメージ41・レート300・マガジン10"
+      "note": "スナイパー（1963年）。単発・マガジン交換（AK式）。ダメージ41・レート300・マガジン10"
     },
     {
       "id": "gun_sv96",
@@ -798,7 +2555,8 @@
       "equip": {
         "type": "single",
         "gunClass": "sniper",
-        "model": "kar98",
+        "classLabel": "スナイパー",
+        "model": "gun_sniper_remington_m24",
         "fireMode": "single",
         "damage": 100,
         "rpm": 38,
@@ -812,17 +2570,103 @@
         "spreadAds": 0.0,
         "spreadDegrees": 7.92,
         "ammo": "ammo_sniper",
-        "magazine": 10,
+        "magazine": 5,
         "reloadStyle": "bolt_mag",
+        "year": 1988,
         "slots": {
+          "sight": 1,
           "muzzle": 1,
+          "barrel": 1,
           "underbarrel": 1,
-          "sight": 1
+          "mod": 1
         },
+        "attachmentLimit": 3,
         "boltAction": true,
+        "builtInScope": 6,
         "reloadSeconds": 3.0
       },
-      "note": "スナイパーライフル。単発・ボルト＋マガジン。ダメージ100・レート38・マガジン10"
+      "note": "スナイパー（1988年）。単発・ボルト＋マガジン。ダメージ100・レート38・マガジン5"
+    },
+    {
+      "id": "gun_m82a1",
+      "name": "Barrett M82A1",
+      "category": "equipment",
+      "color": "#4a4f38",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "sniper",
+        "classLabel": "スナイパー",
+        "model": "gun_sniper_barrett_m82a1",
+        "fireMode": "single",
+        "damage": 150,
+        "rpm": 120,
+        "cooldownSeconds": 0.5,
+        "range": 80,
+        "recoil": {
+          "vertical": 2.6,
+          "horizontal": 10
+        },
+        "spreadHip": 9.0,
+        "spreadAds": 0.0,
+        "spreadDegrees": 9.0,
+        "ammo": "ammo_sniper",
+        "magazine": 10,
+        "reloadStyle": "mag",
+        "year": 1989,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "builtInScope": 6,
+        "reloadSeconds": 3.2
+      },
+      "note": "スナイパー（1989年）。単発・マガジン交換。ダメージ150・レート120・マガジン10"
+    },
+    {
+      "id": "gun_rsr1",
+      "name": "RSR-1",
+      "category": "equipment",
+      "color": "#4a4f38",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "sniper",
+        "classLabel": "スナイパー",
+        "model": "gun_sniper_ai_awm",
+        "fireMode": "single",
+        "damage": 100,
+        "rpm": 38,
+        "cooldownSeconds": 1.5789,
+        "range": 80,
+        "recoil": {
+          "vertical": 1.8,
+          "horizontal": 12
+        },
+        "spreadHip": 8.52,
+        "spreadAds": 0.0,
+        "spreadDegrees": 8.52,
+        "ammo": "ammo_sniper",
+        "magazine": 5,
+        "reloadStyle": "bolt_mag",
+        "year": 1996,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "boltAction": true,
+        "builtInScope": 8,
+        "reloadSeconds": 3.0
+      },
+      "note": "スナイパー（1996年）。単発・ボルト＋マガジン。ダメージ100・レート38・マガジン5"
     },
     {
       "id": "gun_m2018",
@@ -833,7 +2677,8 @@
       "equip": {
         "type": "single",
         "gunClass": "sniper",
-        "model": "sniper",
+        "classLabel": "スナイパー",
+        "model": "gun_sniper_remington_msr",
         "fireMode": "single",
         "damage": 100,
         "rpm": 43,
@@ -849,129 +2694,141 @@
         "ammo": "ammo_sniper",
         "magazine": 5,
         "reloadStyle": "bolt_mag",
+        "year": 2009,
         "slots": {
+          "sight": 1,
           "muzzle": 1,
+          "barrel": 1,
           "underbarrel": 1,
-          "sight": 1
+          "mod": 1
         },
+        "attachmentLimit": 3,
         "boltAction": true,
+        "builtInScope": 8,
         "reloadSeconds": 3.0
       },
-      "note": "スナイパーライフル。単発・ボルト＋マガジン。ダメージ100・レート43・マガジン5"
+      "note": "スナイパー（2009年）。単発・ボルト＋マガジン。ダメージ100・レート43・マガジン5"
     },
     {
-      "id": "gun_rsr1",
-      "name": "RSR-1",
+      "id": "gun_mosin",
+      "name": "Mosin-Nagant（スコープ）",
       "category": "equipment",
-      "color": "#4a4f38",
+      "color": "#4a3a2c",
       "stackSize": 1,
       "equip": {
         "type": "single",
-        "gunClass": "sniper",
-        "model": "prc",
+        "gunClass": "bolt",
+        "classLabel": "ボルトアクション",
+        "model": "gun_ww2_mosin_nagant_pu",
         "fireMode": "single",
-        "damage": 100,
-        "rpm": 38,
-        "cooldownSeconds": 1.5789,
-        "range": 80,
+        "damage": 95,
+        "rpm": 32,
+        "cooldownSeconds": 1.875,
+        "range": 70,
         "recoil": {
-          "vertical": 1.8,
-          "horizontal": 12
+          "vertical": 1.4,
+          "horizontal": 10
         },
-        "spreadHip": 8.52,
-        "spreadAds": 0.0,
-        "spreadDegrees": 8.52,
+        "spreadHip": 7.92,
+        "spreadAds": 0.32,
+        "spreadDegrees": 7.92,
         "ammo": "ammo_sniper",
-        "magazine": 10,
-        "reloadStyle": "bolt_mag",
+        "magazine": 5,
+        "reloadStyle": "clip",
+        "year": 1930,
         "slots": {
+          "sight": 1,
           "muzzle": 1,
+          "barrel": 1,
           "underbarrel": 1,
-          "sight": 1
+          "mod": 1
         },
+        "attachmentLimit": 3,
         "boltAction": true,
-        "reloadSeconds": 3.0
+        "builtInScope": 3,
+        "reloadSeconds": 2.6
       },
-      "note": "スナイパーライフル。単発・ボルト＋マガジン。ダメージ100・レート38・マガジン10"
+      "note": "ボルトアクション（1930年）。単発・クリップ。ダメージ95・レート32・マガジン5"
     },
     {
-      "id": "gun_m37a1",
-      "name": "M37A1",
+      "id": "gun_kar98k",
+      "name": "Kar98k",
       "category": "equipment",
-      "color": "#3d3a36",
+      "color": "#4a3a2c",
       "stackSize": 1,
       "equip": {
-        "type": "shotgun",
-        "gunClass": "shotgun",
-        "model": "mossberg",
+        "type": "single",
+        "gunClass": "bolt",
+        "classLabel": "ボルトアクション",
+        "model": "gun_ww2_kar98k",
         "fireMode": "single",
-        "damage": 134,
-        "rpm": 94,
-        "cooldownSeconds": 0.6383,
-        "range": 14,
+        "damage": 95,
+        "rpm": 35,
+        "cooldownSeconds": 1.7143,
+        "range": 70,
         "recoil": {
-          "vertical": 3.61,
-          "horizontal": 12
+          "vertical": 1.4,
+          "horizontal": 10
         },
-        "spreadHip": 7.2,
-        "spreadAds": 3.6,
-        "spreadDegrees": 7.2,
-        "ammo": "ammo_shotgun",
-        "magazine": 8,
-        "reloadStyle": "tube_pump",
+        "spreadHip": 7.92,
+        "spreadAds": 0.32,
+        "spreadDegrees": 7.92,
+        "ammo": "ammo_sniper",
+        "magazine": 5,
+        "reloadStyle": "clip",
+        "year": 1935,
         "slots": {
+          "sight": 1,
           "muzzle": 1,
+          "barrel": 1,
           "underbarrel": 1,
-          "sight": 1
+          "mod": 1
         },
-        "pellets": 8,
-        "pelletSpread": 10,
-        "falloffRange": 7,
-        "pumpAction": true,
-        "perRoundSeconds": 0.5,
-        "openSeconds": 0.3,
-        "closeSeconds": 0.45
+        "attachmentLimit": 3,
+        "boltAction": true,
+        "reloadSeconds": 2.6
       },
-      "note": "ショットガン。単発・ポンプ＋1発ずつ。ダメージ134・レート94・マガジン8"
+      "note": "ボルトアクション（1935年）。単発・クリップ。ダメージ95・レート35・マガジン5"
     },
     {
-      "id": "gun_m1018",
-      "name": "M1018",
+      "id": "gun_arisaka99",
+      "name": "九九式小銃",
       "category": "equipment",
-      "color": "#3d3a36",
+      "color": "#4a3a2c",
       "stackSize": 1,
       "equip": {
-        "type": "shotgun",
-        "gunClass": "shotgun",
-        "model": "spas",
+        "type": "single",
+        "gunClass": "bolt",
+        "classLabel": "ボルトアクション",
+        "model": "gun_ww2_arisaka_type99",
         "fireMode": "single",
-        "damage": 115,
-        "rpm": 200,
-        "cooldownSeconds": 0.3,
-        "range": 14,
+        "damage": 90,
+        "rpm": 35,
+        "cooldownSeconds": 1.7143,
+        "range": 70,
         "recoil": {
-          "vertical": 2.41,
-          "horizontal": 15
+          "vertical": 1.36,
+          "horizontal": 10
         },
-        "spreadHip": 7.2,
-        "spreadAds": 3.6,
-        "spreadDegrees": 7.2,
-        "ammo": "ammo_shotgun",
-        "magazine": 7,
-        "reloadStyle": "tube_semi",
+        "spreadHip": 7.92,
+        "spreadAds": 0.32,
+        "spreadDegrees": 7.92,
+        "ammo": "ammo_sniper",
+        "magazine": 5,
+        "reloadStyle": "clip",
+        "year": 1939,
         "slots": {
+          "sight": 1,
           "muzzle": 1,
+          "barrel": 1,
           "underbarrel": 1,
-          "sight": 1
+          "mod": 1
         },
-        "pellets": 8,
-        "pelletSpread": 10,
-        "falloffRange": 7,
-        "perRoundSeconds": 0.45,
-        "openSeconds": 0.3,
-        "closeSeconds": 0.4
+        "attachmentLimit": 3,
+        "boltAction": true,
+        "reloadSeconds": 2.6
       },
-      "note": "ショットガン。単発・1発ずつ（セミオート）。ダメージ115・レート200・マガジン7"
+      "note": "ボルトアクション（1939年）。単発・クリップ。ダメージ90・レート35・マガジン5"
     },
     {
       "id": "gun_ss12",
@@ -982,7 +2839,8 @@
       "equip": {
         "type": "shotgun",
         "gunClass": "shotgun",
-        "model": "dbs",
+        "classLabel": "ショットガン",
+        "model": "gun_sg_coach_sawed_off",
         "fireMode": "single",
         "damage": 89,
         "rpm": 150,
@@ -998,140 +2856,622 @@
         "ammo": "ammo_shotgun",
         "magazine": 2,
         "reloadStyle": "break",
+        "year": 1900,
         "slots": {
+          "sight": 1,
           "muzzle": 1,
+          "barrel": 1,
           "underbarrel": 1,
-          "sight": 1
+          "mod": 1
         },
+        "attachmentLimit": 2,
         "pellets": 8,
         "pelletSpread": 8,
         "falloffRange": 7,
         "reloadSeconds": 2.2
       },
-      "note": "ショットガン。単発・中折れ（2発）。ダメージ89・レート150・マガジン2"
+      "note": "ショットガン（1900年）。単発・中折れ（2発）。ダメージ89・レート150・マガジン2"
     },
     {
-      "id": "gun_p16",
-      "name": "P16",
+      "id": "gun_aa12",
+      "name": "AA-12",
       "category": "equipment",
-      "color": "#2c2f33",
+      "color": "#3d3a36",
       "stackSize": 1,
       "equip": {
-        "type": "single",
-        "gunClass": "pistol",
-        "model": "pistol9",
-        "fireMode": "single",
-        "damage": 25,
-        "rpm": 400,
-        "cooldownSeconds": 0.15,
-        "range": 22,
+        "type": "shotgun",
+        "gunClass": "shotgun",
+        "classLabel": "ショットガン",
+        "model": "gun_sg_aa12_auto",
+        "fireMode": "auto",
+        "damage": 100,
+        "rpm": 300,
+        "cooldownSeconds": 0.2,
+        "range": 14,
         "recoil": {
-          "vertical": 1.2,
+          "vertical": 2.55,
+          "horizontal": 13
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.6,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_shotgun",
+        "magazine": 20,
+        "reloadStyle": "mag",
+        "year": 1972,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "pellets": 8,
+        "pelletSpread": 10,
+        "falloffRange": 7,
+        "reloadSeconds": 2.6
+      },
+      "note": "ショットガン（1972年）。フルオート・マガジン交換。ダメージ100・レート300・マガジン20"
+    },
+    {
+      "id": "gun_spas12",
+      "name": "SPAS-12",
+      "category": "equipment",
+      "color": "#3d3a36",
+      "stackSize": 1,
+      "equip": {
+        "type": "shotgun",
+        "gunClass": "shotgun",
+        "classLabel": "ショットガン",
+        "model": "gun_sg_franchi_spas12",
+        "fireMode": "single",
+        "damage": 115,
+        "rpm": 180,
+        "cooldownSeconds": 0.3333,
+        "range": 14,
+        "recoil": {
+          "vertical": 2.77,
+          "horizontal": 13
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.6,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_shotgun",
+        "magazine": 8,
+        "reloadStyle": "tube_semi",
+        "year": 1979,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "pellets": 8,
+        "pelletSpread": 10,
+        "falloffRange": 7,
+        "openSeconds": 0.3,
+        "perRoundSeconds": 0.45,
+        "closeSeconds": 0.4
+      },
+      "note": "ショットガン（1979年）。単発・1発ずつ（セミオート）。ダメージ115・レート180・マガジン8"
+    },
+    {
+      "id": "gun_m37a1",
+      "name": "M37A1",
+      "category": "equipment",
+      "color": "#3d3a36",
+      "stackSize": 1,
+      "equip": {
+        "type": "shotgun",
+        "gunClass": "shotgun",
+        "classLabel": "ショットガン",
+        "model": "gun_sg_mossberg_590a1",
+        "fireMode": "single",
+        "damage": 134,
+        "rpm": 94,
+        "cooldownSeconds": 0.6383,
+        "range": 14,
+        "recoil": {
+          "vertical": 3.61,
+          "horizontal": 12
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.6,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_shotgun",
+        "magazine": 8,
+        "reloadStyle": "tube_pump",
+        "year": 1987,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "pellets": 8,
+        "pelletSpread": 10,
+        "falloffRange": 7,
+        "pumpAction": true,
+        "openSeconds": 0.3,
+        "perRoundSeconds": 0.5,
+        "closeSeconds": 0.45
+      },
+      "note": "ショットガン（1987年）。単発・ポンプ＋1発ずつ。ダメージ134・レート94・マガジン8"
+    },
+    {
+      "id": "gun_saiga12k",
+      "name": "Saiga-12K",
+      "category": "equipment",
+      "color": "#3d3a36",
+      "stackSize": 1,
+      "equip": {
+        "type": "shotgun",
+        "gunClass": "shotgun",
+        "classLabel": "ショットガン",
+        "model": "gun_sg_saiga_12k",
+        "fireMode": "single",
+        "damage": 115,
+        "rpm": 200,
+        "cooldownSeconds": 0.3,
+        "range": 14,
+        "recoil": {
+          "vertical": 2.77,
+          "horizontal": 13
+        },
+        "spreadHip": 7.2,
+        "spreadAds": 3.6,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_shotgun",
+        "magazine": 8,
+        "reloadStyle": "mag_ak",
+        "year": 1997,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "pellets": 8,
+        "pelletSpread": 10,
+        "falloffRange": 7,
+        "reloadSeconds": 2.4
+      },
+      "note": "ショットガン（1997年）。単発・マガジン交換（AK式）。ダメージ115・レート200・マガジン8"
+    },
+    {
+      "id": "gun_m1018",
+      "name": "M1018",
+      "category": "equipment",
+      "color": "#3d3a36",
+      "stackSize": 1,
+      "equip": {
+        "type": "shotgun",
+        "gunClass": "shotgun",
+        "classLabel": "ショットガン",
+        "model": "gun_sg_benelli_m4",
+        "fireMode": "single",
+        "damage": 115,
+        "rpm": 200,
+        "cooldownSeconds": 0.3,
+        "range": 14,
+        "recoil": {
+          "vertical": 2.41,
           "horizontal": 15
         },
-        "spreadHip": 5.52,
-        "spreadAds": 2.04,
-        "spreadDegrees": 5.52,
-        "ammo": "ammo_pistol",
-        "magazine": 17,
-        "reloadStyle": "mag",
-        "slots": {
-          "muzzle": 1,
-          "underbarrel": 1,
-          "sight": 1
-        },
-        "handgun": true,
-        "reloadSeconds": 1.5
-      },
-      "note": "ピストル。単発・マガジン交換。ダメージ25・レート400・マガジン17"
-    },
-    {
-      "id": "gun_m1911a3",
-      "name": "M1911A3",
-      "category": "equipment",
-      "color": "#2c2f33",
-      "stackSize": 1,
-      "equip": {
-        "type": "single",
-        "gunClass": "pistol",
-        "model": "deagle",
-        "fireMode": "single",
-        "damage": 33,
-        "rpm": 327,
-        "cooldownSeconds": 0.1835,
-        "range": 22,
-        "recoil": {
-          "vertical": 1.67,
-          "horizontal": 12
-        },
-        "spreadHip": 5.52,
-        "spreadAds": 1.84,
-        "spreadDegrees": 5.52,
-        "ammo": "ammo_pistol",
+        "spreadHip": 7.2,
+        "spreadAds": 3.6,
+        "spreadDegrees": 7.2,
+        "ammo": "ammo_shotgun",
         "magazine": 7,
-        "reloadStyle": "mag",
+        "reloadStyle": "tube_semi",
+        "year": 1998,
         "slots": {
+          "sight": 1,
           "muzzle": 1,
+          "barrel": 1,
           "underbarrel": 1,
-          "sight": 1
+          "mod": 1
         },
-        "handgun": true,
-        "reloadSeconds": 1.9
+        "attachmentLimit": 2,
+        "pellets": 8,
+        "pelletSpread": 10,
+        "falloffRange": 7,
+        "openSeconds": 0.3,
+        "perRoundSeconds": 0.45,
+        "closeSeconds": 0.4
       },
-      "note": "ピストル。単発・マガジン交換。ダメージ33・レート327・マガジン7"
+      "note": "ショットガン（1998年）。単発・1発ずつ（セミオート）。ダメージ115・レート200・マガジン7"
     },
     {
-      "id": "gun_mr44",
-      "name": "MR-44",
+      "id": "gun_mg42",
+      "name": "MG 42",
       "category": "equipment",
-      "color": "#3b3530",
+      "color": "#3a3d33",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "lmg",
+        "classLabel": "LMG",
+        "model": "gun_lmg_mg42",
+        "fireMode": "auto",
+        "damage": 30,
+        "rpm": 1200,
+        "cooldownSeconds": 0.05,
+        "range": 40,
+        "recoil": {
+          "vertical": 0.99,
+          "horizontal": 40
+        },
+        "spreadHip": 7.8,
+        "spreadAds": 3.0,
+        "spreadDegrees": 7.8,
+        "ammo": "ammo_lmg",
+        "magazine": 50,
+        "reloadStyle": "belt",
+        "year": 1942,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 4.5
+      },
+      "note": "LMG（1942年）。フルオート・ベルト。ダメージ30・レート1200・マガジン50"
+    },
+    {
+      "id": "gun_pkm",
+      "name": "PKM",
+      "category": "equipment",
+      "color": "#3a3d33",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "lmg",
+        "classLabel": "LMG",
+        "model": "gun_lmg_pkm",
+        "fireMode": "auto",
+        "damage": 35,
+        "rpm": 650,
+        "cooldownSeconds": 0.0923,
+        "range": 40,
+        "recoil": {
+          "vertical": 1.09,
+          "horizontal": 40
+        },
+        "spreadHip": 7.8,
+        "spreadAds": 3.0,
+        "spreadDegrees": 7.8,
+        "ammo": "ammo_lmg",
+        "magazine": 100,
+        "reloadStyle": "belt",
+        "year": 1969,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 4.5
+      },
+      "note": "LMG（1969年）。フルオート・ベルト。ダメージ35・レート650・マガジン100"
+    },
+    {
+      "id": "gun_rpk74",
+      "name": "RPK-74",
+      "category": "equipment",
+      "color": "#3a3d33",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "lmg",
+        "classLabel": "LMG",
+        "model": "gun_lmg_rpk74_drum",
+        "fireMode": "auto",
+        "damage": 20,
+        "rpm": 600,
+        "cooldownSeconds": 0.1,
+        "range": 40,
+        "recoil": {
+          "vertical": 0.78,
+          "horizontal": 40
+        },
+        "spreadHip": 7.8,
+        "spreadAds": 3.0,
+        "spreadDegrees": 7.8,
+        "ammo": "ammo_lmg",
+        "magazine": 45,
+        "reloadStyle": "mag_ak",
+        "year": 1974,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 2.2
+      },
+      "note": "LMG（1974年）。フルオート・マガジン交換（AK式）。ダメージ20・レート600・マガジン45"
+    },
+    {
+      "id": "gun_m249",
+      "name": "M249 SAW",
+      "category": "equipment",
+      "color": "#3a3d33",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "lmg",
+        "classLabel": "LMG",
+        "model": "gun_lmg_m249_saw",
+        "fireMode": "auto",
+        "damage": 22,
+        "rpm": 800,
+        "cooldownSeconds": 0.075,
+        "range": 40,
+        "recoil": {
+          "vertical": 0.82,
+          "horizontal": 40
+        },
+        "spreadHip": 7.8,
+        "spreadAds": 3.0,
+        "spreadDegrees": 7.8,
+        "ammo": "ammo_lmg",
+        "magazine": 100,
+        "reloadStyle": "belt",
+        "year": 1984,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 4.5
+      },
+      "note": "LMG（1984年）。フルオート・ベルト。ダメージ22・レート800・マガジン100"
+    },
+    {
+      "id": "gun_m60e4",
+      "name": "M60E4",
+      "category": "equipment",
+      "color": "#3a3d33",
+      "stackSize": 1,
+      "equip": {
+        "type": "auto",
+        "gunClass": "lmg",
+        "classLabel": "LMG",
+        "model": "gun_lmg_m60e4",
+        "fireMode": "auto",
+        "damage": 35,
+        "rpm": 550,
+        "cooldownSeconds": 0.1091,
+        "range": 40,
+        "recoil": {
+          "vertical": 1.09,
+          "horizontal": 40
+        },
+        "spreadHip": 7.8,
+        "spreadAds": 3.0,
+        "spreadDegrees": 7.8,
+        "ammo": "ammo_lmg",
+        "magazine": 100,
+        "reloadStyle": "belt",
+        "year": 1994,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 3,
+        "reloadSeconds": 4.5
+      },
+      "note": "LMG（1994年）。フルオート・ベルト。ダメージ35・レート550・マガジン100"
+    },
+    {
+      "id": "gun_henry_1860",
+      "name": "Henry 1860",
+      "category": "equipment",
+      "color": "#5a4630",
       "stackSize": 1,
       "equip": {
         "type": "single",
-        "gunClass": "revolver",
-        "model": "revolver",
+        "gunClass": "lever",
+        "classLabel": "レバーアクション",
+        "model": "gun_west_henry_1860",
         "fireMode": "single",
-        "damage": 66,
-        "rpm": 163,
-        "cooldownSeconds": 0.3681,
-        "range": 26,
+        "damage": 35,
+        "rpm": 120,
+        "cooldownSeconds": 0.5,
+        "range": 34,
         "recoil": {
-          "vertical": 6,
-          "horizontal": 12
+          "vertical": 1.38,
+          "horizontal": 10
         },
-        "spreadHip": 5.52,
-        "spreadAds": 3.04,
-        "spreadDegrees": 5.52,
-        "ammo": "ammo_revolver",
-        "magazine": 6,
-        "reloadStyle": "cylinder",
+        "spreadHip": 6.6,
+        "spreadAds": 1.6,
+        "spreadDegrees": 6.6,
+        "ammo": "ammo_blackpowder",
+        "magazine": 15,
+        "reloadStyle": "lever",
+        "year": 1860,
         "slots": {
+          "sight": 1,
           "muzzle": 1,
+          "barrel": 1,
           "underbarrel": 1,
-          "sight": 1
+          "mod": 1
         },
-        "handgun": true,
-        "perRoundSeconds": 0.4,
-        "openSeconds": 0.6,
+        "attachmentLimit": 2,
+        "blackPowder": true,
+        "leverAction": true,
+        "openSeconds": 0.3,
+        "perRoundSeconds": 0.45,
         "closeSeconds": 0.35
       },
-      "note": "リボルバー。単発・シリンダー（1発ずつ）。ダメージ66・レート163・マガジン6"
+      "note": "レバーアクション（1860年）。単発・レバー＋1発ずつ。ダメージ35・レート120・マガジン15"
     },
     {
-      "id": "ammo_ar",
-      "name": "アサルトライフル弾",
+      "id": "gun_spencer_1860",
+      "name": "Spencer 1860",
+      "category": "equipment",
+      "color": "#5a4630",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "lever",
+        "classLabel": "レバーアクション",
+        "model": "gun_west_spencer_1860",
+        "fireMode": "single",
+        "damage": 45,
+        "rpm": 90,
+        "cooldownSeconds": 0.6667,
+        "range": 34,
+        "recoil": {
+          "vertical": 1.61,
+          "horizontal": 10
+        },
+        "spreadHip": 6.6,
+        "spreadAds": 1.6,
+        "spreadDegrees": 6.6,
+        "ammo": "ammo_blackpowder",
+        "magazine": 7,
+        "reloadStyle": "lever",
+        "year": 1860,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "blackPowder": true,
+        "leverAction": true,
+        "openSeconds": 0.3,
+        "perRoundSeconds": 0.45,
+        "closeSeconds": 0.35
+      },
+      "note": "レバーアクション（1860年）。単発・レバー＋1発ずつ。ダメージ45・レート90・マガジン7"
+    },
+    {
+      "id": "gun_winchester_1873",
+      "name": "Winchester 1873",
+      "category": "equipment",
+      "color": "#5a4630",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "lever",
+        "classLabel": "レバーアクション",
+        "model": "gun_west_winchester_1873",
+        "fireMode": "single",
+        "damage": 40,
+        "rpm": 130,
+        "cooldownSeconds": 0.4615,
+        "range": 34,
+        "recoil": {
+          "vertical": 1.5,
+          "horizontal": 10
+        },
+        "spreadHip": 6.6,
+        "spreadAds": 1.6,
+        "spreadDegrees": 6.6,
+        "ammo": "ammo_blackpowder",
+        "magazine": 15,
+        "reloadStyle": "lever",
+        "year": 1873,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "blackPowder": true,
+        "leverAction": true,
+        "openSeconds": 0.3,
+        "perRoundSeconds": 0.45,
+        "closeSeconds": 0.35
+      },
+      "note": "レバーアクション（1873年）。単発・レバー＋1発ずつ。ダメージ40・レート130・マガジン15"
+    },
+    {
+      "id": "gun_sharps_1874",
+      "name": "Sharps 1874",
+      "category": "equipment",
+      "color": "#5a4630",
+      "stackSize": 1,
+      "equip": {
+        "type": "single",
+        "gunClass": "rifle",
+        "classLabel": "単発ライフル",
+        "model": "gun_west_sharps_1874",
+        "fireMode": "single",
+        "damage": 100,
+        "rpm": 15,
+        "cooldownSeconds": 4.0,
+        "range": 70,
+        "recoil": {
+          "vertical": 2.2,
+          "horizontal": 8
+        },
+        "spreadHip": 7.92,
+        "spreadAds": 0.4,
+        "spreadDegrees": 7.92,
+        "ammo": "ammo_blackpowder",
+        "magazine": 1,
+        "reloadStyle": "single",
+        "year": 1874,
+        "slots": {
+          "sight": 1,
+          "muzzle": 1,
+          "barrel": 1,
+          "underbarrel": 1,
+          "mod": 1
+        },
+        "attachmentLimit": 2,
+        "blackPowder": true,
+        "openSeconds": 0.4,
+        "perRoundSeconds": 0.9,
+        "closeSeconds": 0.4
+      },
+      "note": "単発ライフル（1874年）。単発・1発ずつ。ダメージ100・レート15・マガジン1"
+    },
+    {
+      "id": "ammo_blackpowder",
+      "name": "黒色火薬弾",
+      "category": "ammo",
+      "color": "#8a6a3a",
+      "stackSize": 100,
+      "iconModel": "ammo_44_40_winchester",
+      "note": "黒色火薬の弾。Volcanic pistol・Colt Walker 1847・Remington 1858・Colt Buntline Special・Henry 1860・Spencer 1860・Winchester 1873・Sharps 1874で使う。1発で1個使う"
+    },
+    {
+      "id": "ammo_rifle",
+      "name": "ライフル弾",
       "category": "ammo",
       "color": "#d6b04a",
       "stackSize": 100,
-      "note": "M38・AK-214の弾。1発で1個使う"
-    },
-    {
-      "id": "ammo_br",
-      "name": "バトルライフル弾",
-      "category": "ammo",
-      "color": "#c99a3a",
-      "stackSize": 100,
-      "note": "SCR-17・Ak 6Dの弾。1発で1個使う"
+      "iconModel": "ammo_556x45mm_nato",
+      "note": "無煙火薬の弾。M1 Carbine・M4A1 SOPMOD・Ak 6D・VSS Vintorez・SIG SG 550・AK-214・Mk 22 EBR・M38・FN SCAR-L・Steyr AUG A3・FAMAS F1・SA80 L85A2・QBZ-95・Tavor X95・FN FAL・H&K G3A3・SCR-17で使う。1発で1個使う"
     },
     {
       "id": "ammo_smg",
@@ -1139,15 +3479,26 @@
       "category": "ammo",
       "color": "#e0c070",
       "stackSize": 100,
-      "note": "MP-46の弾。1発で1個使う"
+      "iconModel": "ammo_9x19mm_parabellum",
+      "note": "無煙火薬の弾。Skorpion vz.61・Micro Uzi・Glock 18C・Thompson M1928・MP40・PPSh-41・Uzi・H&K MP5A3・FN P90・H&K MP7A1・KRISS Vector・CZ Scorpion EVO 3・MP-46で使う。1発で1個使う"
     },
     {
-      "id": "ammo_dmr",
-      "name": "DMR弾",
+      "id": "ammo_handgun",
+      "name": "ハンドガン弾",
       "category": "ammo",
-      "color": "#b8862e",
+      "color": "#e6cf8a",
       "stackSize": 100,
-      "note": "Mk 22 EBR・SVD-Tの弾。1発で1個使う"
+      "iconModel": "ammo_45_acp",
+      "note": "無煙火薬の弾。Mauser C96・Luger P08・M1911A3・南部十四年式・P16・Desert Eagle .50 AE・SIG Sauer P226・Beretta 92FS・H&K USP .45 Tactical・FN Five-seveN・MR-44・Colt Python .357・Manurhin MR73・S&W Model 500で使う。1発で1個使う"
+    },
+    {
+      "id": "ammo_shotgun",
+      "name": "散弾",
+      "category": "ammo",
+      "color": "#c8463c",
+      "stackSize": 100,
+      "iconModel": "ammo_12_gauge_00_buckshot",
+      "note": "無煙火薬の弾。SS-12・AA-12・SPAS-12・M37A1・Saiga-12K・M1018で使う。1発で1個使う"
     },
     {
       "id": "ammo_sniper",
@@ -1155,31 +3506,25 @@
       "category": "ammo",
       "color": "#a87428",
       "stackSize": 100,
-      "note": "SV-96・M2018 ESR・RSR-1の弾。1発で1個使う"
+      "iconModel": "ammo_338_lapua_magnum",
+      "note": "無煙火薬の弾。M1 Garand・SVD-T・SV-96・Barrett M82A1・RSR-1・M2018 ESR・Mosin-Nagant（スコープ）・Kar98k・九九式小銃で使う。1発で1個使う"
     },
     {
-      "id": "ammo_shotgun",
-      "name": "ショットガン弾",
+      "id": "ammo_lmg",
+      "name": "LMG弾",
       "category": "ammo",
-      "color": "#c8463c",
+      "color": "#b89040",
       "stackSize": 100,
-      "note": "M37A1・M1018・SS-12の弾。1発で1個使う"
+      "iconModel": "ammo_762x51mm_nato",
+      "note": "無煙火薬の弾。MG 42・PKM・RPK-74・M249 SAW・M60E4で使う。1発で1個使う"
     },
     {
-      "id": "ammo_pistol",
-      "name": "ピストル弾",
+      "id": "smokeless_powder",
+      "name": "無煙火薬",
       "category": "ammo",
-      "color": "#e6cf8a",
+      "color": "#c9c2a8",
       "stackSize": 100,
-      "note": "P16・M1911A3の弾。1発で1個使う"
-    },
-    {
-      "id": "ammo_revolver",
-      "name": "リボルバー弾",
-      "category": "ammo",
-      "color": "#d4b060",
-      "stackSize": 100,
-      "note": "MR-44の弾。1発で1個使う"
+      "note": "黒色火薬の次の火薬。黒色火薬弾以外の弾の材料"
     },
     {
       "id": "sight_iron_aperture",
@@ -1191,7 +3536,8 @@
         "slot": "sight",
         "zoom": 1,
         "sightType": "iron",
-        "reticle": "sights/iron-1-aperture.svg"
+        "reticle": "sights/iron-1-aperture.svg",
+        "model": "opt_backup_iron_flip"
       },
       "note": "サイト。倍率1倍"
     },
@@ -1205,7 +3551,8 @@
         "slot": "sight",
         "zoom": 1,
         "sightType": "iron",
-        "reticle": "sights/iron-2-notch.svg"
+        "reticle": "sights/iron-2-notch.svg",
+        "model": "opt_backup_iron_flip"
       },
       "note": "サイト。倍率1倍"
     },
@@ -1219,7 +3566,8 @@
         "slot": "sight",
         "zoom": 1,
         "sightType": "iron",
-        "reticle": "sights/iron-3-pistol.svg"
+        "reticle": "sights/iron-3-pistol.svg",
+        "model": "opt_backup_iron_flip"
       },
       "note": "サイト。倍率1倍"
     },
@@ -1233,7 +3581,8 @@
         "slot": "sight",
         "zoom": 1,
         "sightType": "window",
-        "reticle": "sights/reddot-1-dot.svg"
+        "reticle": "sights/reddot-1-dot.svg",
+        "model": "opt_reflex_open_rds"
       },
       "note": "サイト。倍率1倍"
     },
@@ -1247,7 +3596,8 @@
         "slot": "sight",
         "zoom": 1,
         "sightType": "window",
-        "reticle": "sights/reddot-2-circle.svg"
+        "reticle": "sights/reddot-2-circle.svg",
+        "model": "opt_tube_red_dot"
       },
       "note": "サイト。倍率1倍"
     },
@@ -1261,7 +3611,8 @@
         "slot": "sight",
         "zoom": 1,
         "sightType": "window",
-        "reticle": "sights/reddot-3-cross.svg"
+        "reticle": "sights/reddot-3-cross.svg",
+        "model": "opt_pistol_micro_rds"
       },
       "note": "サイト。倍率1倍"
     },
@@ -1275,7 +3626,8 @@
         "slot": "sight",
         "zoom": 1,
         "sightType": "window",
-        "reticle": "sights/holo-1-ring.svg"
+        "reticle": "sights/holo-1-ring.svg",
+        "model": "opt_holo_tactical"
       },
       "note": "サイト。倍率1倍"
     },
@@ -1289,7 +3641,8 @@
         "slot": "sight",
         "zoom": 1,
         "sightType": "window",
-        "reticle": "sights/holo-2-twodot.svg"
+        "reticle": "sights/holo-2-twodot.svg",
+        "model": "opt_holo_tactical"
       },
       "note": "サイト。倍率1倍"
     },
@@ -1303,7 +3656,8 @@
         "slot": "sight",
         "zoom": 1.5,
         "sightType": "scope",
-        "reticle": "sights/zoom-1.5x-cross.svg"
+        "reticle": "sights/zoom-1.5x-cross.svg",
+        "model": "opt_lpvo_1_6x"
       },
       "note": "サイト。倍率1.5倍"
     },
@@ -1317,7 +3671,8 @@
         "slot": "sight",
         "zoom": 1.5,
         "sightType": "scope",
-        "reticle": "sights/zoom-1.5x-chevron.svg"
+        "reticle": "sights/zoom-1.5x-chevron.svg",
+        "model": "opt_lpvo_1_6x"
       },
       "note": "サイト。倍率1.5倍"
     },
@@ -1331,7 +3686,8 @@
         "slot": "sight",
         "zoom": 1.5,
         "sightType": "scope",
-        "reticle": "sights/zoom-1.5x-german.svg"
+        "reticle": "sights/zoom-1.5x-german.svg",
+        "model": "opt_lpvo_1_6x"
       },
       "note": "サイト。倍率1.5倍"
     },
@@ -1345,7 +3701,8 @@
         "slot": "sight",
         "zoom": 2,
         "sightType": "scope",
-        "reticle": "sights/zoom-2x-cross.svg"
+        "reticle": "sights/zoom-2x-cross.svg",
+        "model": "opt_lpvo_1_6x"
       },
       "note": "サイト。倍率2倍"
     },
@@ -1359,7 +3716,8 @@
         "slot": "sight",
         "zoom": 2,
         "sightType": "scope",
-        "reticle": "sights/zoom-2x-chevron.svg"
+        "reticle": "sights/zoom-2x-chevron.svg",
+        "model": "opt_lpvo_1_6x"
       },
       "note": "サイト。倍率2倍"
     },
@@ -1373,7 +3731,8 @@
         "slot": "sight",
         "zoom": 2,
         "sightType": "scope",
-        "reticle": "sights/zoom-2x-german.svg"
+        "reticle": "sights/zoom-2x-german.svg",
+        "model": "opt_lpvo_1_6x"
       },
       "note": "サイト。倍率2倍"
     },
@@ -1387,7 +3746,8 @@
         "slot": "sight",
         "zoom": 2.5,
         "sightType": "scope",
-        "reticle": "sights/zoom-2.5x-cross.svg"
+        "reticle": "sights/zoom-2.5x-cross.svg",
+        "model": "opt_vintage_25x"
       },
       "note": "サイト。倍率2.5倍"
     },
@@ -1401,7 +3761,8 @@
         "slot": "sight",
         "zoom": 2.5,
         "sightType": "scope",
-        "reticle": "sights/zoom-2.5x-chevron.svg"
+        "reticle": "sights/zoom-2.5x-chevron.svg",
+        "model": "opt_vintage_25x"
       },
       "note": "サイト。倍率2.5倍"
     },
@@ -1415,7 +3776,8 @@
         "slot": "sight",
         "zoom": 2.5,
         "sightType": "scope",
-        "reticle": "sights/zoom-2.5x-german.svg"
+        "reticle": "sights/zoom-2.5x-german.svg",
+        "model": "opt_vintage_25x"
       },
       "note": "サイト。倍率2.5倍"
     },
@@ -1429,7 +3791,8 @@
         "slot": "sight",
         "zoom": 3,
         "sightType": "scope",
-        "reticle": "sights/zoom-3x-cross.svg"
+        "reticle": "sights/zoom-3x-cross.svg",
+        "model": "opt_vintage_25x"
       },
       "note": "サイト。倍率3倍"
     },
@@ -1443,7 +3806,8 @@
         "slot": "sight",
         "zoom": 3,
         "sightType": "scope",
-        "reticle": "sights/zoom-3x-chevron.svg"
+        "reticle": "sights/zoom-3x-chevron.svg",
+        "model": "opt_vintage_25x"
       },
       "note": "サイト。倍率3倍"
     },
@@ -1457,7 +3821,8 @@
         "slot": "sight",
         "zoom": 3,
         "sightType": "scope",
-        "reticle": "sights/zoom-3x-german.svg"
+        "reticle": "sights/zoom-3x-german.svg",
+        "model": "opt_vintage_25x"
       },
       "note": "サイト。倍率3倍"
     },
@@ -1471,7 +3836,8 @@
         "slot": "sight",
         "zoom": 4,
         "sightType": "scope",
-        "reticle": "sights/scope4-1-chevron.svg"
+        "reticle": "sights/scope4-1-chevron.svg",
+        "model": "opt_prism_4x_combat"
       },
       "note": "サイト。倍率4倍"
     },
@@ -1485,7 +3851,8 @@
         "slot": "sight",
         "zoom": 4,
         "sightType": "scope",
-        "reticle": "sights/scope4-2-cross.svg"
+        "reticle": "sights/scope4-2-cross.svg",
+        "model": "opt_prism_4x_combat"
       },
       "note": "サイト。倍率4倍"
     },
@@ -1499,7 +3866,8 @@
         "slot": "sight",
         "zoom": 4,
         "sightType": "scope",
-        "reticle": "sights/scope4-3-german4.svg"
+        "reticle": "sights/scope4-3-german4.svg",
+        "model": "opt_prism_4x_combat"
       },
       "note": "サイト。倍率4倍"
     },
@@ -1513,7 +3881,8 @@
         "slot": "sight",
         "zoom": 5,
         "sightType": "scope",
-        "reticle": "sights/zoom-5x-mildot.svg"
+        "reticle": "sights/zoom-5x-mildot.svg",
+        "model": "opt_sniper_6_24x"
       },
       "note": "サイト。倍率5倍"
     },
@@ -1527,7 +3896,8 @@
         "slot": "sight",
         "zoom": 5,
         "sightType": "scope",
-        "reticle": "sights/zoom-5x-duplex.svg"
+        "reticle": "sights/zoom-5x-duplex.svg",
+        "model": "opt_sniper_6_24x"
       },
       "note": "サイト。倍率5倍"
     },
@@ -1541,7 +3911,8 @@
         "slot": "sight",
         "zoom": 5,
         "sightType": "scope",
-        "reticle": "sights/zoom-5x-ladder.svg"
+        "reticle": "sights/zoom-5x-ladder.svg",
+        "model": "opt_sniper_6_24x"
       },
       "note": "サイト。倍率5倍"
     },
@@ -1555,7 +3926,8 @@
         "slot": "sight",
         "zoom": 6,
         "sightType": "scope",
-        "reticle": "sights/zoom-6x-mildot.svg"
+        "reticle": "sights/zoom-6x-mildot.svg",
+        "model": "opt_sniper_6_24x"
       },
       "note": "サイト。倍率6倍"
     },
@@ -1569,7 +3941,8 @@
         "slot": "sight",
         "zoom": 6,
         "sightType": "scope",
-        "reticle": "sights/zoom-6x-duplex.svg"
+        "reticle": "sights/zoom-6x-duplex.svg",
+        "model": "opt_sniper_6_24x"
       },
       "note": "サイト。倍率6倍"
     },
@@ -1583,7 +3956,8 @@
         "slot": "sight",
         "zoom": 6,
         "sightType": "scope",
-        "reticle": "sights/zoom-6x-ladder.svg"
+        "reticle": "sights/zoom-6x-ladder.svg",
+        "model": "opt_sniper_6_24x"
       },
       "note": "サイト。倍率6倍"
     },
@@ -1597,7 +3971,8 @@
         "slot": "sight",
         "zoom": 7,
         "sightType": "scope",
-        "reticle": "sights/zoom-7x-mildot.svg"
+        "reticle": "sights/zoom-7x-mildot.svg",
+        "model": "opt_sniper_6_24x"
       },
       "note": "サイト。倍率7倍"
     },
@@ -1611,7 +3986,8 @@
         "slot": "sight",
         "zoom": 7,
         "sightType": "scope",
-        "reticle": "sights/zoom-7x-duplex.svg"
+        "reticle": "sights/zoom-7x-duplex.svg",
+        "model": "opt_sniper_6_24x"
       },
       "note": "サイト。倍率7倍"
     },
@@ -1625,7 +4001,8 @@
         "slot": "sight",
         "zoom": 7,
         "sightType": "scope",
-        "reticle": "sights/zoom-7x-ladder.svg"
+        "reticle": "sights/zoom-7x-ladder.svg",
+        "model": "opt_sniper_6_24x"
       },
       "note": "サイト。倍率7倍"
     },
@@ -1639,7 +4016,8 @@
         "slot": "sight",
         "zoom": 8,
         "sightType": "scope",
-        "reticle": "sights/zoom-8x-mildot.svg"
+        "reticle": "sights/zoom-8x-mildot.svg",
+        "model": "opt_sniper_6_24x"
       },
       "note": "サイト。倍率8倍"
     },
@@ -1653,7 +4031,8 @@
         "slot": "sight",
         "zoom": 8,
         "sightType": "scope",
-        "reticle": "sights/zoom-8x-duplex.svg"
+        "reticle": "sights/zoom-8x-duplex.svg",
+        "model": "opt_sniper_6_24x"
       },
       "note": "サイト。倍率8倍"
     },
@@ -1667,7 +4046,8 @@
         "slot": "sight",
         "zoom": 8,
         "sightType": "scope",
-        "reticle": "sights/zoom-8x-ladder.svg"
+        "reticle": "sights/zoom-8x-ladder.svg",
+        "model": "opt_sniper_6_24x"
       },
       "note": "サイト。倍率8倍"
     },
@@ -1680,9 +4060,25 @@
       "attachment": {
         "slot": "muzzle",
         "noticeRange": 45,
-        "flash": 0.4
+        "flash": 0.4,
+        "model": "muz_flash_birdcage"
       },
       "note": "マズル。見つかりにくさ小・マズルフラッシュ減少。発砲に気づかれる距離45マス"
+    },
+    {
+      "id": "muzzle_flash_3prong",
+      "name": "3叉フラッシュハイダー",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "muzzle",
+        "noticeRange": 45,
+        "flash": 0.3,
+        "recoil": -0.03,
+        "model": "muz_flash_3prong"
+      },
+      "note": "マズル。見つかりにくさ小・マズルフラッシュ大きく減少。発砲に気づかれる距離45マス"
     },
     {
       "id": "muzzle_standard",
@@ -1693,7 +4089,9 @@
       "attachment": {
         "slot": "muzzle",
         "noticeRange": 30,
-        "hipSpread": 0.15
+        "hipSpread": 0.15,
+        "suppressed": true,
+        "model": "muz_suppressor_rifle_qd"
       },
       "note": "マズル。見つかりにくさ中・腰撃ち精度低下。発砲に気づかれる距離30マス"
     },
@@ -1705,7 +4103,9 @@
       "stackSize": 1,
       "attachment": {
         "slot": "muzzle",
-        "noticeRange": 30
+        "noticeRange": 30,
+        "suppressed": true,
+        "model": "muz_suppressor_pistol_osprey"
       },
       "note": "マズル。見つかりにくさ中。発砲に気づかれる距離30マス"
     },
@@ -1720,7 +4120,9 @@
         "noticeRange": 25,
         "recoil": -0.05,
         "recoilRecovery": 0.25,
-        "hipSpread": 0.15
+        "hipSpread": 0.15,
+        "suppressed": true,
+        "model": "muz_suppressor_pistol_osprey"
       },
       "note": "マズル。見つかりにくさ大・反動の増え方減少・反動の戻り向上・腰撃ち精度低下。発砲に気づかれる距離25マス"
     },
@@ -1736,7 +4138,9 @@
         "recoil": -0.05,
         "recoilRecovery": 0.25,
         "hipSpread": 0.15,
-        "adsSpread": 0.1
+        "adsSpread": 0.1,
+        "suppressed": true,
+        "model": "muz_suppressor_rifle_qd"
       },
       "note": "マズル。見つかりにくさ大・反動の増え方減少・反動の戻り向上・腰撃ち精度低下・構え時のブレ増加。発砲に気づかれる距離20マス"
     },
@@ -1751,21 +4155,129 @@
         "noticeRange": 15,
         "recoil": -0.15,
         "recoilRecovery": 0.25,
-        "hipSpread": 0.1
+        "hipSpread": 0.1,
+        "suppressed": true,
+        "model": "muz_suppressor_rifle_qd"
       },
       "note": "マズル。見つかりにくさ大・反動減少・反動の増え方減少・反動の戻り向上・腰撃ち精度低下。発砲に気づかれる距離15マス"
+    },
+    {
+      "id": "muzzle_brake",
+      "name": "マズルブレーキ",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "muzzle",
+        "recoil": -0.1,
+        "flash": 1.3,
+        "model": "muz_brake_2port"
+      },
+      "note": "マズル。反動軽減小（10％）・マズルフラッシュ増加"
+    },
+    {
+      "id": "muzzle_heavy_brake",
+      "name": "大型マズルブレーキ",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "muzzle",
+        "recoil": -0.2,
+        "flash": 1.6,
+        "noticeRange": 70,
+        "model": "muz_brake_tank_50cal"
+      },
+      "note": "マズル。反動軽減中（20％）・マズルフラッシュ増加・発砲音が遠くまで届く。発砲に気づかれる距離70マス"
+    },
+    {
+      "id": "muzzle_compensator",
+      "name": "コンペンセイター",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "muzzle",
+        "recoil": -0.1,
+        "recoilRecovery": 0.15,
+        "model": "muz_comp_pistol"
+      },
+      "note": "マズル。反動軽減小（10％）・反動の戻り向上"
+    },
+    {
+      "id": "muzzle_choke",
+      "name": "チョーク",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "muzzle",
+        "pelletSpread": -0.25,
+        "fits": {
+          "classes": [
+            "shotgun"
+          ]
+        },
+        "model": "muz_choke_breacher"
+      },
+      "note": "マズル。散弾の広がり減少（25％）"
+    },
+    {
+      "id": "barrel_long",
+      "name": "ロングバレル",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "barrel",
+        "range": 0.25,
+        "aimSpeed": -0.1
+      },
+      "note": "バレル。射程25％延長・照準時間増加"
+    },
+    {
+      "id": "barrel_short",
+      "name": "ショートバレル",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "barrel",
+        "range": -0.2,
+        "hipSpread": -0.15,
+        "aimSpeed": 0.05
+      },
+      "note": "バレル。腰撃ち精度向上・照準時間短縮・射程20％短縮"
+    },
+    {
+      "id": "barrel_bayonet",
+      "name": "銃剣",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "barrel",
+        "hipSpread": -0.1,
+        "aimSpeed": -0.05,
+        "fits": {
+          "handgun": false
+        },
+        "model": "ext_bayonet_m9"
+      },
+      "note": "バレル。腰撃ちが安定する・照準時間増加"
     },
     {
       "id": "grip_folding_vertical",
       "name": "折りたたみバーティカルグリップ",
       "category": "attachment",
-      "color": "#4a4f55",
+      "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
         "slot": "underbarrel",
         "family": "vertical",
         "recoil": -0.1,
-        "adsMoveSpread": 0.25
+        "adsMoveSpread": 0.25,
+        "model": "rail_vfg_tactical"
       },
       "note": "アンダーバレル（バーティカル）。反動軽減小（10％）・移動中のADS精度低下"
     },
@@ -1773,12 +4285,13 @@
       "id": "grip_alloy_vertical",
       "name": "合金製バーティカルグリップ",
       "category": "attachment",
-      "color": "#4a4f55",
+      "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
         "slot": "underbarrel",
         "family": "vertical",
-        "recoil": -0.1
+        "recoil": -0.1,
+        "model": "rail_vfg_tactical"
       },
       "note": "アンダーバレル（バーティカル）。反動軽減小（10％）"
     },
@@ -1786,13 +4299,14 @@
       "id": "grip_ribbed_vertical",
       "name": "リブ付きバーティカルグリップ",
       "category": "attachment",
-      "color": "#4a4f55",
+      "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
         "slot": "underbarrel",
         "family": "vertical",
         "recoil": -0.2,
-        "adsMoveSpread": 0.25
+        "adsMoveSpread": 0.25,
+        "model": "rail_vfg_tactical"
       },
       "note": "アンダーバレル（バーティカル）。反動軽減中（20％）・移動中のADS精度低下"
     },
@@ -1800,14 +4314,15 @@
       "id": "grip_large_vertical",
       "name": "大型バーティカルグリップ",
       "category": "attachment",
-      "color": "#4a4f55",
+      "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
         "slot": "underbarrel",
         "family": "vertical",
         "recoil": -0.3,
         "adsMoveSpeed": -0.15,
-        "adsMoveSpread": 0.25
+        "adsMoveSpread": 0.25,
+        "model": "rail_vfg_tactical"
       },
       "note": "アンダーバレル（バーティカル）。反動軽減大（30％）・ADS中の移動速度低下・移動中のADS精度低下"
     },
@@ -1815,14 +4330,15 @@
       "id": "grip_classic_vertical",
       "name": "旧型バーティカルグリップ",
       "category": "attachment",
-      "color": "#4a4f55",
+      "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
         "slot": "underbarrel",
         "family": "vertical",
         "recoil": -0.4,
         "adsMoveSpeed": -0.15,
-        "adsMoveSpread": 0.25
+        "adsMoveSpread": 0.25,
+        "model": "rail_vfg_tactical"
       },
       "note": "アンダーバレル（バーティカル）。反動軽減特大（40％）・ADS中の移動速度低下・移動中のADS精度低下"
     },
@@ -1830,14 +4346,15 @@
       "id": "grip_folding_stubby",
       "name": "折りたたみスタビーグリップ",
       "category": "attachment",
-      "color": "#4a4f55",
+      "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
         "slot": "underbarrel",
         "family": "stubby",
         "recoil": -0.1,
         "aimSpeed": 0.05,
-        "adsMoveSpread": 0.25
+        "adsMoveSpread": 0.25,
+        "model": "rail_vfg_tactical"
       },
       "note": "アンダーバレル（スタビー）。反動軽減小（10％）・照準時間短縮・移動中のADS精度低下"
     },
@@ -1845,13 +4362,14 @@
       "id": "grip_ribbed_stubby",
       "name": "リブ付きスタビーグリップ",
       "category": "attachment",
-      "color": "#4a4f55",
+      "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
         "slot": "underbarrel",
         "family": "stubby",
         "recoil": -0.1,
-        "aimSpeed": 0.05
+        "aimSpeed": 0.05,
+        "model": "rail_vfg_tactical"
       },
       "note": "アンダーバレル（スタビー）。反動軽減小（10％）・照準時間短縮"
     },
@@ -1859,14 +4377,15 @@
       "id": "grip_offset_stubby",
       "name": "オフセットスタビーグリップ",
       "category": "attachment",
-      "color": "#4a4f55",
+      "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
         "slot": "underbarrel",
         "family": "stubby",
         "recoil": -0.2,
         "aimSpeed": 0.1,
-        "adsMoveSpread": 0.25
+        "adsMoveSpread": 0.25,
+        "model": "rail_vfg_tactical"
       },
       "note": "アンダーバレル（スタビー）。反動軽減中（20％）・照準時間短縮・移動中のADS精度低下"
     },
@@ -1874,7 +4393,7 @@
       "id": "grip_stepped_stubby",
       "name": "段付きスタビーグリップ",
       "category": "attachment",
-      "color": "#4a4f55",
+      "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
         "slot": "underbarrel",
@@ -1882,7 +4401,8 @@
         "recoil": -0.3,
         "aimSpeed": 0.15,
         "adsMoveSpeed": -0.15,
-        "adsMoveSpread": 0.25
+        "adsMoveSpread": 0.25,
+        "model": "rail_vfg_tactical"
       },
       "note": "アンダーバレル（スタビー）。反動軽減大（30％）・照準時間短縮・ADS中の移動速度低下・移動中のADS精度低下"
     },
@@ -1890,7 +4410,7 @@
       "id": "grip_slim_stubby",
       "name": "薄型スタビーグリップ",
       "category": "attachment",
-      "color": "#4a4f55",
+      "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
         "slot": "underbarrel",
@@ -1898,7 +4418,8 @@
         "recoil": -0.4,
         "aimSpeed": 0.2,
         "adsMoveSpeed": -0.15,
-        "adsMoveSpread": 0.25
+        "adsMoveSpread": 0.25,
+        "model": "rail_vfg_tactical"
       },
       "note": "アンダーバレル（スタビー）。反動軽減特大（40％）・照準時間短縮・ADS中の移動速度低下・移動中のADS精度低下"
     },
@@ -1906,7 +4427,7 @@
       "id": "grip_adjustable_angled",
       "name": "調整式アングルグリップ",
       "category": "attachment",
-      "color": "#4a4f55",
+      "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
         "slot": "underbarrel",
@@ -1914,7 +4435,8 @@
         "recoil": -0.1,
         "aimSpeed": 0.05,
         "raiseSpeed": 0.1,
-        "adsMoveSpread": 0.25
+        "adsMoveSpread": 0.25,
+        "model": "rail_afg_angled"
       },
       "note": "アンダーバレル（アングルド）。反動軽減小（10％）・構え速度上昇（小）・照準時間短縮・移動中のADS精度低下"
     },
@@ -1922,14 +4444,15 @@
       "id": "grip_slim_angled",
       "name": "細型アングルグリップ",
       "category": "attachment",
-      "color": "#4a4f55",
+      "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
         "slot": "underbarrel",
         "family": "angled",
         "recoil": -0.1,
         "aimSpeed": 0.05,
-        "raiseSpeed": 0.1
+        "raiseSpeed": 0.1,
+        "model": "rail_afg_angled"
       },
       "note": "アンダーバレル（アングルド）。反動軽減小（10％）・構え速度上昇（小）・照準時間短縮"
     },
@@ -1937,7 +4460,7 @@
       "id": "grip_large_angled",
       "name": "大型アングルグリップ",
       "category": "attachment",
-      "color": "#4a4f55",
+      "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
         "slot": "underbarrel",
@@ -1945,9 +4468,119 @@
         "recoil": -0.2,
         "aimSpeed": 0.1,
         "raiseSpeed": 0.2,
-        "adsMoveSpread": 0.25
+        "adsMoveSpread": 0.25,
+        "model": "rail_afg_angled"
       },
       "note": "アンダーバレル（アングルド）。反動軽減中（20％）・構え速度上昇（中）・照準時間短縮・移動中のADS精度低下"
+    },
+    {
+      "id": "under_laser",
+      "name": "レーザーサイト",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "hipSpread": -0.2,
+        "model": "rail_peq15_laser"
+      },
+      "note": "アンダーバレル。腰撃ち精度向上（20％）"
+    },
+    {
+      "id": "under_flashlight",
+      "name": "フラッシュライト",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "underbarrel",
+        "adsMoveSpread": -0.15,
+        "light": true,
+        "model": "rail_flashlight_wml"
+      },
+      "note": "アンダーバレル。移動中のADS精度向上・前を照らす"
+    },
+    {
+      "id": "mod_quick_mag",
+      "name": "クイックマガジン",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "mod",
+        "reloadSpeed": 0.15,
+        "fits": {
+          "styles": [
+            "mag",
+            "mag_ak"
+          ],
+          "handgun": false
+        },
+        "model": "ext_mag_ar_30_window"
+      },
+      "note": "エルゴノミクス（Mod）。装填時間短縮（15％）"
+    },
+    {
+      "id": "mod_drum_mag",
+      "name": "ドラムマガジン",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "mod",
+        "magazine": 1.0,
+        "reloadSpeed": -0.3,
+        "aimSpeed": -0.1,
+        "fits": {
+          "styles": [
+            "mag"
+          ],
+          "handgun": false
+        },
+        "model": "ext_mag_ar_60_drum"
+      },
+      "note": "エルゴノミクス（Mod）。マガジン容量2倍・装填時間増加・照準時間増加"
+    },
+    {
+      "id": "mod_ak_drum",
+      "name": "大容量ドラム",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "mod",
+        "magazine": 1.5,
+        "reloadSpeed": -0.4,
+        "aimSpeed": -0.15,
+        "fits": {
+          "styles": [
+            "mag_ak"
+          ],
+          "handgun": false
+        },
+        "model": "ext_mag_ak_75_drum"
+      },
+      "note": "エルゴノミクス（Mod）。マガジン容量2.5倍・装填時間増加・照準時間増加"
+    },
+    {
+      "id": "mod_cheek_riser",
+      "name": "チークライザー",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "mod",
+        "adsSpread": -0.1,
+        "scopeFire": true,
+        "fits": {
+          "classes": [
+            "sniper",
+            "bolt"
+          ]
+        },
+        "model": "rail_cheek_riser"
+      },
+      "note": "エルゴノミクス（Mod）。狙撃銃・ボルトアクションで覗いたまま撃てる・構え時のブレ減少"
     },
     {
       "id": "object_scanner",

@@ -23,7 +23,7 @@
  */
 import { buildItemModel } from '../render/itemModels.js';
 import { WEAPON_SPECS } from '../render/hero/heroWeapons.js';
-import { buildWeaponModel, weaponModelKey } from '../render/weaponModels.js';
+import { buildWeaponModel, partLibrary, weaponModelKey } from '../render/weaponModels.js';
 import { reloadPose, cyclePose } from './fpGunAnim.js';
 import { buildOptic } from '../render/fpOptics.js';
 
@@ -42,7 +42,10 @@ const PITCH_LIMIT = (82 * Math.PI) / 180;
 const NO_SIGHT_ZOOM = 1.1; // サイトなしの寄り（仮値）
 const OPEN_SIGHT_ZOOM = 1.2; // アイアンサイト・ドット・ホロの最低の寄り（仮値）
 /** 覗くまでの秒数（種類ごとの仮値。アタッチメントのエイム速度で速くなる） */
-const ADS_SECONDS = { pistol: 0.14, revolver: 0.16, smg: 0.17, ar: 0.21, br: 0.23, shotgun: 0.24, dmr: 0.28, sniper: 0.34 };
+const ADS_SECONDS = {
+  pistol: 0.14, revolver: 0.16, mp: 0.15, smg: 0.17, carbine: 0.19, ar: 0.21, bullpup: 0.22, heavy_ar: 0.25, br: 0.23,
+  shotgun: 0.24, lever: 0.24, rifle: 0.27, bolt: 0.3, dmr: 0.28, sniper: 0.34, lmg: 0.38,
+};
 const RECOIL_RECOVER = 0.2; // 反動で上がった視点が戻る速さ（ラジアン/秒、回復力の倍率を掛ける）
 const RECOIL_RETURN = 0.65; // 上がった分のうち戻る割合
 const RECOIL_HOLD_SECONDS = 0.14; // 撃っている間は戻さない（連射すると反動の分だけ照準が上がっていく）。最後に撃ってからこの秒数で戻り始める
@@ -453,10 +456,21 @@ export class FirstPersonAim {
     if (equip?.gunClass) this.cycle = { equip, start: performance.now() };
     const flashScale = equip?.flashScale ?? 1;
     if (this.view?.flash && equip?.type !== 'bow' && flashScale > 0.05) {
-      this.view.flash.setEnabled(true);
-      this.view.flash.rotation.z = Math.random() * Math.PI;
-      this.view.flash.scaling.setAll(flashScale);
-      this.flashTime = 0.05;
+      const view = this.view;
+      view.flash.setEnabled(true);
+      view.flash.rotation.z = Math.random() * Math.PI * 2;
+      view.flash.scaling.setAll(flashScale * (0.85 + Math.random() * 0.3));
+      // パックのマズルフラッシュ（4×4 コマ）: 撃つたびに別の行のコマを出す
+      if (view.flashTextures?.length) {
+        const row = Math.floor(Math.random() * 4) * 0.25;
+        for (const tex of view.flashTextures) tex.vOffset = row;
+      }
+      this.flashTime = view.flashSeconds ?? 0.05;
+    }
+    // 撃つたびに引き金・撃鉄、リボルバーはシリンダーが1つ回る
+    if (this.view?.isGun) {
+      this.view.fireAt = performance.now();
+      if (this.view.spin) this.view.spin.turns += 1;
     }
   }
 
@@ -646,6 +660,40 @@ export class FirstPersonAim {
       });
       pivots[name] = { at: at.clone(), entries };
     };
+    // パックの銃の動く部品（2026-12-16 銃の全面入替）。部品の原点が回る所（撃鉄・引き金・シリンダー）。
+    // レバー・上蓋は箱の前の端を支点にする（原点が真ん中にある物があるため）
+    const parts = glb?.parts ?? {};
+    const gunPos = (node) => {
+      node.computeWorldMatrix(true);
+      return Vector3.TransformCoordinates(node.getAbsolutePosition(), toGunSpace);
+    };
+    const gunBox = (node) => {
+      let min = new Vector3(Infinity, Infinity, Infinity);
+      let max = new Vector3(-Infinity, -Infinity, -Infinity);
+      for (const mesh of [node, ...node.getDescendants(false)]) {
+        if (!mesh.getTotalVertices?.()) continue;
+        mesh.computeWorldMatrix(true);
+        for (const c of mesh.getBoundingInfo().boundingBox.vectorsWorld) {
+          const v = Vector3.TransformCoordinates(c, toGunSpace);
+          min = Vector3.Minimize(min, v);
+          max = Vector3.Maximize(max, v);
+        }
+      }
+      return Number.isFinite(min.x) ? { min, max } : null;
+    };
+    if (parts.mag) pivotFor('mag', parts.mag, P(spec.mag, [0, -0.04, 0.06]));
+    for (const key of ['bolt', 'slide', 'pump', 'barrel', 'hammer', 'trigger']) if (parts[key]) pivotFor(key, parts[key], key === 'barrel' && glb?.points?.hinge ? glb.points.hinge : gunPos(parts[key]));
+    for (const key of ['lever', 'cover']) {
+      const box = parts[key] && gunBox(parts[key]);
+      if (box) pivotFor(key, parts[key], new Vector3((box.min.x + box.max.x) / 2, key === 'lever' ? box.max.y : (box.min.y + box.max.y) / 2, box.max.z));
+    }
+    if (parts.clip) pivotFor('clip', parts.clip, gunPos(parts.clip));
+    let spin = null;
+    if (parts.cylinder) {
+      // リボルバー: 振り出し（クレーンの軸の周り）と、撃つたび・込めるたびに1つ回る（シリンダーの軸の周り）
+      pivotFor('swing', [parts.crane, parts.cylinder], gunPos(parts.crane ?? parts.cylinder));
+      spin = { node: parts.cylinder, at: gunPos(parts.cylinder), turns: 0, angle: 0, chambers: Math.max(5, equip?.magazine ?? 6) };
+    }
     gunNode.scaling.setAll(s);
     const root = new TransformNode('fp_view', scene);
     root.parent = camera;
@@ -656,15 +704,45 @@ export class FirstPersonAim {
     const muzzle = new TransformNode('fp_muzzle', scene);
     muzzle.parent = gunNode;
     muzzle.position.copyFrom(points.muzzle);
-    const flash = MeshBuilder.CreatePlane('fp_flash', { size: 0.16 / s }, scene);
-    flash.material = emissive(scene, 'fp_flash_mat', '#ffd27a');
+    // マズルフラッシュ: パックの炎（銃ごと・消音器なら小さい物）。読み込み前は光る板
+    const lib = partLibrary(game);
+    const info = glb?.info ?? null;
+    const flashId = equip?.suppressed || equip?.quiet ? 'mf_suppressed_subsonic' : info?.flash;
+    const flash = new TransformNode('fp_flash', scene);
     flash.parent = muzzle;
-    flash.position.z = 0.03 / s;
+    let flashTextures = [];
+    let flashSeconds = 0.05;
+    const flashModel = flashId ? lib.instantiate('flash', flashId, 'fp_flash') : null;
+    if (flashModel) {
+      flashModel.parent = flash;
+      flashModel.rotation.x = Math.PI / 2; // 炎は +Y 向きに作ってある → 銃口の向き（+Z）へ
+      const mats = new Set(flashModel.getChildMeshes(false).map((m) => m.material).filter(Boolean));
+      for (const mat of mats) {
+        for (const tex of [mat.albedoTexture, mat.emissiveTexture, mat.diffuseTexture, mat.opacityTexture]) if (tex && !flashTextures.includes(tex)) flashTextures.push(tex);
+        mat.disableLighting = true;
+      }
+      flashSeconds = Math.max(0.03, (game.gunModels?.manifest?.flashes?.[flashId]?.decayMs ?? 45) / 1000);
+    } else {
+      const plane = MeshBuilder.CreatePlane('fp_flash_plane', { size: 0.16 / s }, scene);
+      plane.material = emissive(scene, 'fp_flash_mat', '#ffd27a');
+      plane.parent = flash;
+      plane.position.z = 0.03 / s;
+    }
     flash.setEnabled(false);
+    // フラッシュライト（アンダーバレル）: 銃口の向きを照らす
+    let light = null;
+    if (equip?.light) {
+      light = new BABYLON.SpotLight('fp_gun_light', Vector3.Zero(), new Vector3(0, 0, 1), 0.6, 6, scene);
+      light.parent = muzzle;
+      light.intensity = 1.6;
+      light.range = 30;
+      light.diffuse = new Color3(1, 0.96, 0.88);
+    }
     // 替えのマガジン（部品が分かれていない銃は、抜く・差す物をこれで見せる）と、手に持つ1発
     const handgun = Boolean(spec.handgun);
     const dark = material(scene, 'fp_mag_mat', '#2a2d30', 0.2);
-    const magSize = handgun ? { width: 0.022, height: 0.1, depth: 0.03 } : { width: 0.03, height: 0.15, depth: 0.07 };
+    const magSize = handgun ? { width: 0.022, height: 0.1, depth: 0.03 }
+      : equip?.reloadStyle === 'belt' ? { width: 0.09, height: 0.11, depth: 0.12 } : { width: 0.03, height: 0.15, depth: 0.07 };
     const proxyMag = MeshBuilder.CreateBox('fp_proxy_mag', magSize, scene);
     proxyMag.material = dark;
     proxyMag.parent = gunNode;
@@ -678,6 +756,14 @@ export class FirstPersonAim {
     round.material = material(scene, 'fp_round_mat', shell ? '#a8322b' : '#c9a04a', 0.5);
     round.rotation.x = Math.PI / 2;
     round.setEnabled(false);
+    // 手に持つ1発は、その銃の弾のモデル（パック）。読み込み前は円柱
+    const roundModel = info?.caliber ? lib.instantiate('ammo', `ammo_${info.caliber}`, 'fp_round_model') : null;
+    if (roundModel) {
+      round.isVisible = false;
+      roundModel.parent = round;
+      roundModel.rotation.x = -Math.PI / 2;
+      roundModel.scaling.setAll(s * 1.3);
+    }
     // 出てくる空薬莢
     const casing = MeshBuilder.CreateCylinder('fp_casing', { height: shell ? 0.06 : 0.035, diameter: shell ? 0.02 : 0.01, tessellation: 6 }, scene);
     casing.material = material(scene, 'fp_casing_mat', shell ? '#a8322b' : '#d4ab52', 0.5);
@@ -726,12 +812,14 @@ export class FirstPersonAim {
       let min = new Vector3(Infinity, Infinity, Infinity);
       let max = new Vector3(-Infinity, -Infinity, -Infinity);
       for (const node of glb.scopeNodes) {
-        node.computeWorldMatrix(true);
-        const bb = node.getBoundingInfo().boundingBox;
-        for (const c of bb.vectorsWorld) {
-          const p = Vector3.TransformCoordinates(c, toGun);
-          min = Vector3.Minimize(min, p);
-          max = Vector3.Maximize(max, p);
+        for (const mesh of [node, ...node.getDescendants(false)]) {
+          if (!mesh.getTotalVertices?.()) continue; // 部品の節（メッシュは子）
+          mesh.computeWorldMatrix(true);
+          for (const c of mesh.getBoundingInfo().boundingBox.vectorsWorld) {
+            const p = Vector3.TransformCoordinates(c, toGun);
+            min = Vector3.Minimize(min, p);
+            max = Vector3.Maximize(max, p);
+          }
         }
       }
       builtInScopeBox = { min, max, center: min.add(max).scale(0.5) };
@@ -751,7 +839,10 @@ export class FirstPersonAim {
       root, holder, gunNode, model, weaponId, muzzle, flash, isBow: false, isGun: true, handgun, s, sightBox, sightNode,
       topY: bounds.max.y, backZ: bounds.min.z, points, pivots, proxyMag, oldProxy, round, casing, right, left,
       hasMag: Boolean(pivots.mag), leftAt: null, casingLife: 0, casingVel: new Vector3(), lastEject: false,
+      flashTextures, flashSeconds, spin, fireAt: -1e9, magDir: info?.reload === 'p90_top_mag' ? -1 : 1,
+      scopeFire: Boolean(equip?.scopeFire), light,
     };
+    game.gunAudio?.prepare(equip);
   }
 
   /** 弓（と銃以外）: 以前の手作りのビューモデル */
@@ -838,7 +929,15 @@ export class FirstPersonAim {
   disposeView() {
     if (!this.view) return;
     this.view.optic?.dispose();
-    this.view.root.dispose(false, true);
+    // 銃・アタッチメントの材質とテクスチャは銃のモデル同士で共有（gunGlb）なので消さない。手前の腕などで作った物（fp_ で始まる）だけ消す
+    const own = new Set();
+    for (const mesh of this.view.root.getChildMeshes(false)) if (mesh.material && /^fp_/.test(mesh.material.name)) own.add(mesh.material);
+    this.view.light?.dispose();
+    if (!this.view.isGun) this.view.root.dispose(false, true);
+    else {
+      this.view.root.dispose(false, false);
+      for (const mat of own) mat.dispose(true, true);
+    }
     this.view = null;
   }
 
@@ -920,18 +1019,29 @@ export class FirstPersonAim {
     if (state && state.item === view.weaponId) {
       const result = reloadPose(state, now, prevNow);
       pose = result.pose;
-      for (const cue of result.cues) game.audio?.play(cue);
+      for (const cue of result.cues) game.gunAudio ? game.gunAudio.cue(equip, cue) : game.audio?.play(cue);
       this.cycle = null;
+      // 1発込めるたびにシリンダーが1つ回る（リボルバー）
+      if (view.spin && state.perRound && state.rounds !== this.lastRounds) {
+        if (this.lastRounds != null && state.rounds > this.lastRounds) view.spin.turns += state.rounds - this.lastRounds;
+        this.lastRounds = state.rounds;
+      }
     } else if (this.cycle) {
+      this.lastRounds = null;
       const age = (now - this.cycle.start) / 1000;
       const result = cyclePose(this.cycle.equip, age, (prevNow - this.cycle.start) / 1000);
       pose = result.pose;
-      for (const cue of result.cues) game.audio?.play(cue);
+      for (const cue of result.cues) game.gunAudio ? game.gunAudio.cue(this.cycle.equip, cue) : game.audio?.play(cue);
       if (result.done) this.cycle = null;
-    }
+    } else this.lastRounds = null;
+    // 狙撃銃: 覗いたまま撃てるのはエルゴノミクス（Mod）のアタッチメントを付けたときだけ（総合仕様）。
+    //   付けていなければ撃つたびにスコープから目を離す（ボルトを引く間・撃った直後）
+    const sniper = equip?.gunClass === 'sniper';
+    const scopeOut = sniper && !equip.scopeFire && this.cycle && (now - this.cycle.start) / 1000 < 0.5;
+    if (pose && this.cycle && equip?.scopeFire) pose.lower = 0;
     const lower = pose?.lower ?? 0;
     // 覗く度合い: 装填中は覗くのをやめる
-    const wantAds = this.active && !(state && state.item === view.weaponId) && lower < 0.2 ? 1 : 0;
+    const wantAds = this.active && !(state && state.item === view.weaponId) && lower < 0.2 && !scopeOut ? 1 : 0;
     const adsStep = deltaSeconds / this.adsSeconds(equip);
     this.ads = wantAds ? Math.min(1, this.ads + adsStep) : Math.max(0, this.ads - adsStep * 1.5);
     const adsEase = this.ads * this.ads * (3 - 2 * this.ads);
@@ -964,6 +1074,7 @@ export class FirstPersonAim {
     // 銃そのものの傾き（握りを中心に）。反動は銃口が上へ跳ねる
     const g = view.gunNode;
     g.rotation.set(-(pose?.pitch ?? 0) - this.kickAmount * (handgun ? 0.25 : 0.1) - lower * 0.1 + (view.optic?.pitch ?? 0) * adsEase, (pose?.yaw ?? 0) - lower * 0.28, -(pose?.roll ?? 0) - lower * 0.15);
+    this.lastDelta = deltaSeconds;
     this.applyGunParts(view, pose, equip);
     this.updateArms(view, pose, deltaSeconds);
     this.updateCasing(view, pose, deltaSeconds);
@@ -978,8 +1089,8 @@ export class FirstPersonAim {
     const size = view.handgun ? 0.35 : 1;
     const M = BABYLON.Matrix;
     const scratch = { s: new Vector3(), p: new Vector3() };
-    // 支点 at の周りに rx/rz だけ回して (dx, dy, dz) ずらす（hide = 見えないほど小さく）
-    const set = (name, dx, dy, dz, rx = 0, rz = 0, hide = false) => {
+    // 支点 at の周りに rx/rz だけ回して (dx, dy, dz) ずらす（hide = 見えないほど小さく）。pre = 部品ごとに先に掛ける動き（銃の座標）
+    const set = (name, dx, dy, dz, rx = 0, rz = 0, hide = false, pre = null) => {
       const pv = pivots[name];
       if (!pv) return;
       const at = pv.at;
@@ -988,7 +1099,8 @@ export class FirstPersonAim {
         .multiply(M.RotationX(rx)).multiply(M.RotationZ(rz))
         .multiply(M.Translation(at.x + dx, at.y + dy, at.z + dz));
       for (const e of pv.entries) {
-        const local = e.rest.multiply(e.C).multiply(D).multiply(e.Cinv);
+        const G = pre && pre.node === e.node ? pre.matrix.multiply(D) : D;
+        const local = e.rest.multiply(e.C).multiply(G).multiply(e.Cinv);
         local.decompose(scratch.s, e.node.rotationQuaternion, scratch.p);
         e.node.scaling.copyFrom(scratch.s);
         e.node.position.copyFrom(scratch.p);
@@ -998,12 +1110,32 @@ export class FirstPersonAim {
     set('slide', 0, 0, -0.03 * (pose?.slide ?? 0) * (view.handgun ? 1 : 0.5));
     set('pump', 0, 0, -0.08 * (pose?.pump ?? 0));
     set('barrel', 0, 0, 0, 0.5 * (pose?.barrelOpen ?? 0));
+    // 撃った瞬間: 引き金を引き、撃鉄が起きて落ちる（パックの部品がある銃）
+    const fireAge = (performance.now() - (view.fireAt ?? -1e9)) / 1000;
+    const trigger = fireAge < 0.12 ? Math.sin((Math.PI * fireAge) / 0.12) : 0;
+    set('trigger', 0, 0, -0.003 * trigger, -0.3 * trigger);
+    const hammerFire = fireAge < 0.18 ? Math.sin((Math.PI * fireAge) / 0.18) : 0;
+    set('hammer', 0, 0, 0, -0.65 * Math.max(pose?.hammer ?? 0, hammerFire));
+    set('lever', 0, 0, 0, -0.95 * (pose?.lever ?? 0));
+    set('cover', 0, 0, 0, 1.15 * (pose?.cover ?? 0));
+    // 挿弾子・クリップ: 込める間だけ上から見せる（ふだんは隠す）
+    if (pose?.clip != null) set('clip', 0, 0.09 * pose.clip, 0);
+    else set('clip', 0, 0, 0, 0, 0, true);
+    // リボルバー: 撃つたび・込めるたびに1つ回り、装填では左へ振り出す
+    if (view.spin) {
+      const sp = view.spin;
+      const target = ((sp.turns + (pose?.spin ?? 0)) * Math.PI * 2) / sp.chambers;
+      sp.angle += (target - sp.angle) * Math.min(1, (this.lastDelta ?? 0.016) * 30);
+      const at = sp.at;
+      const pre = { node: sp.node, matrix: M.Translation(-at.x, -at.y, -at.z).multiply(M.RotationZ(sp.angle)).multiply(M.Translation(at.x, at.y, at.z)) };
+      set('swing', 0, 0, 0, 0, 1.25 * (pose?.cylinderOut ?? 0), false, pre);
+    }
     const oldMag = pose?.oldMag;
     const newMag = pose?.newMag;
     const between = Boolean(pose && pose.magHidden);
     if (view.hasMag) {
       const m = oldMag ?? newMag;
-      if (m) set('mag', 0, m.dy * size, m.dz * size, m.rx);
+      if (m) set('mag', 0, m.dy * size * (view.magDir ?? 1), m.dz * size, m.rx);
       else set('mag', 0, 0, 0, 0, 0, between);
       proxyMag.setEnabled(false);
       oldProxy.setEnabled(false);
@@ -1038,6 +1170,9 @@ export class FirstPersonAim {
       case 'pump': return gun(add(points.fore, 0, -0.01, -0.08 * (p.pump ?? 0)));
       case 'breech': return gun(add(points.hinge, 0, 0.01, 0.02));
       case 'cylinder': return gun(add(points.mag, -0.035, -0.01, 0));
+      case 'gate': return gun(add(points.bolt, 0.035, -0.01, 0.01));
+      case 'clip': return gun(add(points.bolt, 0, 0.06 + 0.09 * (p.clip ?? 0), 0));
+      case 'cover': return gun(add(points.bolt, 0, 0.06, -0.04));
       case 'barrel':
       case 'fore':
       default: return gun(view.handgun ? add(points.fore, -0.01, 0, 0) : points.fore);

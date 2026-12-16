@@ -725,142 +725,844 @@
       "handcraftHammers": 12
     },
     {
-      "id": "craft_gun_m38",
-      "name": "M38",
+      "id": "craft_gun_volcanic",
+      "name": "Volcanic pistol",
       "building": "gun_workbench",
-      "seconds": 5.5,
+      "seconds": 4,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 6
-        },
-        {
-          "item": "iron_rod",
-          "amount": 4
-        },
-        {
-          "item": "plastic",
-          "amount": 2
-        }
-      ],
-      "outputs": [
-        {
-          "item": "gun_m38",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 21,
-      "phase": 3
-    },
-    {
-      "id": "craft_gun_ak214",
-      "name": "AK-214",
-      "building": "gun_workbench",
-      "seconds": 6.0,
-      "inputs": [
-        {
-          "item": "steel_beam",
-          "amount": 6
-        },
-        {
-          "item": "aluminum_casing",
+          "item": "iron_plate",
           "amount": 3
         },
         {
           "item": "iron_rod",
-          "amount": 4
+          "amount": 2
         },
         {
-          "item": "plastic",
+          "item": "wood",
           "amount": 2
         }
       ],
       "outputs": [
         {
-          "item": "gun_ak214",
+          "item": "gun_volcanic",
           "amount": 1
         }
       ],
-      "handcraftHammers": 24,
-      "phase": 4
+      "handcraftHammers": 14
     },
     {
-      "id": "craft_gun_scr17",
-      "name": "SCR-17",
+      "id": "craft_gun_mauser_c96",
+      "name": "Mauser C96",
       "building": "gun_workbench",
-      "seconds": 6.0,
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "wood",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_mauser_c96",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_luger_p08",
+      "name": "Luger P08",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "wood",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_luger_p08",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_m1911a3",
+      "name": "M1911A3",
+      "building": "gun_workbench",
+      "seconds": 4,
       "inputs": [
         {
           "item": "steel_beam",
-          "amount": 6
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m1911a3",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_nambu14",
+      "name": "南部十四年式",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "wood",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_nambu14",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_p16",
+      "name": "P16",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_p16",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_desert_eagle",
+      "name": "Desert Eagle .50 AE",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_desert_eagle",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_p226",
+      "name": "SIG Sauer P226",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
         },
         {
           "item": "aluminum_casing",
+          "amount": 2
+        },
+        {
+          "item": "plastic",
+          "amount": 1
+        },
+        {
+          "item": "screw",
           "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_p226",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_m92fs",
+      "name": "Beretta 92FS",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        },
+        {
+          "item": "plastic",
+          "amount": 1
+        },
+        {
+          "item": "screw",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m92fs",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_usp45",
+      "name": "H&K USP .45 Tactical",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_usp45",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_five_seven",
+      "name": "FN Five-seveN",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_five_seven",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_colt_walker",
+      "name": "Colt Walker 1847",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "wood",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_colt_walker",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_remington_1858",
+      "name": "Remington 1858",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "wood",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_remington_1858",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_buntline",
+      "name": "Colt Buntline Special",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "wood",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_buntline",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_mr44",
+      "name": "MR-44",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_mr44",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_python",
+      "name": "Colt Python .357",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_python",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_mr73",
+      "name": "Manurhin MR73",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_mr73",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_sw500",
+      "name": "S&W Model 500",
+      "building": "gun_workbench",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_sw500",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
+    },
+    {
+      "id": "craft_gun_skorpion",
+      "name": "Skorpion vz.61",
+      "building": "gun_workbench",
+      "seconds": 4.3,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 5
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_skorpion",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 15
+    },
+    {
+      "id": "craft_gun_micro_uzi",
+      "name": "Micro Uzi",
+      "building": "gun_workbench",
+      "seconds": 4.3,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 3
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 5
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_micro_uzi",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 15
+    },
+    {
+      "id": "craft_gun_glock18c",
+      "name": "Glock 18C",
+      "building": "gun_workbench",
+      "seconds": 4.3,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
         },
         {
           "item": "plastic",
           "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 5
         }
       ],
       "outputs": [
         {
-          "item": "gun_scr17",
+          "item": "gun_glock18c",
           "amount": 1
         }
       ],
-      "handcraftHammers": 24,
-      "phase": 4
+      "handcraftHammers": 15
     },
     {
-      "id": "craft_gun_ak6d",
-      "name": "Ak 6D",
+      "id": "craft_gun_thompson",
+      "name": "Thompson M1928",
       "building": "gun_workbench",
-      "seconds": 6.0,
+      "seconds": 4.6,
       "inputs": [
         {
           "item": "steel_beam",
-          "amount": 7
+          "amount": 3
         },
         {
-          "item": "aluminum_casing",
+          "item": "wood",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 5
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_thompson",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 16
+    },
+    {
+      "id": "craft_gun_mp40",
+      "name": "MP40",
+      "building": "gun_workbench",
+      "seconds": 4.6,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 4
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_mp40",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 16
+    },
+    {
+      "id": "craft_gun_ppsh41",
+      "name": "PPSh-41",
+      "building": "gun_workbench",
+      "seconds": 4.6,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 3
+        },
+        {
+          "item": "wood",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 5
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_ppsh41",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 16
+    },
+    {
+      "id": "craft_gun_uzi",
+      "name": "Uzi",
+      "building": "gun_workbench",
+      "seconds": 4.6,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 4
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_uzi",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 16
+    },
+    {
+      "id": "craft_gun_mp5a3",
+      "name": "H&K MP5A3",
+      "building": "gun_workbench",
+      "seconds": 4.6,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 4
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_mp5a3",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 16
+    },
+    {
+      "id": "craft_gun_p90",
+      "name": "FN P90",
+      "building": "gun_workbench",
+      "seconds": 4.6,
+      "inputs": [
+        {
+          "item": "steel_beam",
           "amount": 2
         },
         {
           "item": "plastic",
-          "amount": 2
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 6
         }
       ],
       "outputs": [
         {
-          "item": "gun_ak6d",
+          "item": "gun_p90",
           "amount": 1
         }
       ],
-      "handcraftHammers": 24,
-      "phase": 4
+      "handcraftHammers": 16
+    },
+    {
+      "id": "craft_gun_mp7a1",
+      "name": "H&K MP7A1",
+      "building": "gun_workbench",
+      "seconds": 4.6,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "plastic",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_mp7a1",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 16
+    },
+    {
+      "id": "craft_gun_vector",
+      "name": "KRISS Vector",
+      "building": "gun_workbench",
+      "seconds": 4.6,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "plastic",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_vector",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 16
+    },
+    {
+      "id": "craft_gun_evo3",
+      "name": "CZ Scorpion EVO 3",
+      "building": "gun_workbench",
+      "seconds": 4.6,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "plastic",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_evo3",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 16
     },
     {
       "id": "craft_gun_mp46",
       "name": "MP-46",
       "building": "gun_workbench",
-      "seconds": 5.5,
+      "seconds": 4.6,
       "inputs": [
         {
           "item": "steel_beam",
-          "amount": 4
+          "amount": 2
         },
         {
-          "item": "iron_rod",
-          "amount": 3
-        },
-        {
-          "item": "wire",
-          "amount": 4
+          "item": "aluminum_casing",
+          "amount": 2
         },
         {
           "item": "plastic",
           "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 6
         }
       ],
       "outputs": [
@@ -869,30 +1571,195 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 21,
-      "phase": 3
+      "handcraftHammers": 16
     },
     {
-      "id": "craft_gun_mk22",
-      "name": "Mk 22 EBR",
+      "id": "craft_gun_m1_carbine",
+      "name": "M1 Carbine",
       "building": "gun_workbench",
-      "seconds": 6.0,
+      "seconds": 4.7,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "wood",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m1_carbine",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 16
+    },
+    {
+      "id": "craft_gun_m4a1",
+      "name": "M4A1 SOPMOD",
+      "building": "gun_workbench",
+      "seconds": 4.7,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        },
+        {
+          "item": "plastic",
+          "amount": 1
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m4a1",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 16
+    },
+    {
+      "id": "craft_gun_ak6d",
+      "name": "Ak 6D",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 4
+        },
+        {
+          "item": "wood",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_ak6d",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_vss",
+      "name": "VSS Vintorez",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 4
+        },
+        {
+          "item": "wood",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_vss",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_sg550",
+      "name": "SIG SG 550",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 3
+        },
+        {
+          "item": "plastic",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_sg550",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_ak214",
+      "name": "AK-214",
+      "building": "gun_workbench",
+      "seconds": 5,
       "inputs": [
         {
           "item": "steel_beam",
           "amount": 5
         },
         {
-          "item": "aluminum_casing",
-          "amount": 5
+          "item": "iron_rod",
+          "amount": 3
         },
         {
-          "item": "heat_sink",
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_ak214",
           "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_mk22",
+      "name": "Mk 22 EBR",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 3
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 3
         },
         {
           "item": "plastic",
-          "amount": 1
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 8
         }
       ],
       "outputs": [
@@ -901,30 +1768,338 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 24,
-      "phase": 4
+      "handcraftHammers": 18
     },
     {
-      "id": "craft_gun_svdt",
-      "name": "SVD-T",
+      "id": "craft_gun_m38",
+      "name": "M38",
       "building": "gun_workbench",
-      "seconds": 6.5,
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 3
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 3
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m38",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_scar_l",
+      "name": "FN SCAR-L",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 3
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 3
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_scar_l",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_aug",
+      "name": "Steyr AUG A3",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 3
+        },
+        {
+          "item": "plastic",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_aug",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_famas",
+      "name": "FAMAS F1",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 3
+        },
+        {
+          "item": "plastic",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_famas",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_l85a2",
+      "name": "SA80 L85A2",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 5
+        },
+        {
+          "item": "iron_rod",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_l85a2",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_qbz95",
+      "name": "QBZ-95",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 3
+        },
+        {
+          "item": "plastic",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_qbz95",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_tavor",
+      "name": "Tavor X95",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 3
+        },
+        {
+          "item": "plastic",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_tavor",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_fal",
+      "name": "FN FAL",
+      "building": "gun_workbench",
+      "seconds": 5.3,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 5
+        },
+        {
+          "item": "wood",
+          "amount": 5
+        },
+        {
+          "item": "screw",
+          "amount": 7
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_fal",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 19
+    },
+    {
+      "id": "craft_gun_g3a3",
+      "name": "H&K G3A3",
+      "building": "gun_workbench",
+      "seconds": 5.3,
       "inputs": [
         {
           "item": "steel_beam",
           "amount": 6
         },
         {
-          "item": "aluminum_casing",
-          "amount": 4
+          "item": "iron_rod",
+          "amount": 3
         },
         {
-          "item": "wood",
+          "item": "screw",
+          "amount": 9
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_g3a3",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 19
+    },
+    {
+      "id": "craft_gun_scr17",
+      "name": "SCR-17",
+      "building": "gun_workbench",
+      "seconds": 5.3,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 3
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 3
+        },
+        {
+          "item": "plastic",
           "amount": 2
         },
         {
-          "item": "processor",
+          "item": "screw",
+          "amount": 9
+        },
+        {
+          "item": "heat_sink",
           "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_scr17",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 19
+    },
+    {
+      "id": "craft_gun_m1_garand",
+      "name": "M1 Garand",
+      "building": "gun_workbench",
+      "seconds": 5.6,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 5
+        },
+        {
+          "item": "wood",
+          "amount": 5
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m1_garand",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 20
+    },
+    {
+      "id": "craft_gun_svdt",
+      "name": "SVD-T",
+      "building": "gun_workbench",
+      "seconds": 5.6,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 5
+        },
+        {
+          "item": "wood",
+          "amount": 5
+        },
+        {
+          "item": "screw",
+          "amount": 8
         }
       ],
       "outputs": [
@@ -933,26 +2108,25 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 27,
-      "phase": 5
+      "handcraftHammers": 20
     },
     {
       "id": "craft_gun_sv96",
       "name": "SV-96",
       "building": "gun_workbench",
-      "seconds": 6.5,
+      "seconds": 5.6,
       "inputs": [
         {
           "item": "steel_beam",
-          "amount": 7
-        },
-        {
-          "item": "aluminum_casing",
-          "amount": 3
+          "amount": 5
         },
         {
           "item": "wood",
-          "amount": 3
+          "amount": 5
+        },
+        {
+          "item": "screw",
+          "amount": 8
         }
       ],
       "outputs": [
@@ -961,65 +2135,59 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 27,
-      "phase": 5
+      "handcraftHammers": 20
     },
     {
-      "id": "craft_gun_m2018",
-      "name": "M2018 ESR",
+      "id": "craft_gun_m82a1",
+      "name": "Barrett M82A1",
       "building": "gun_workbench",
-      "seconds": 7.0,
+      "seconds": 5.6,
       "inputs": [
         {
           "item": "steel_beam",
-          "amount": 8
-        },
-        {
-          "item": "aluminum_casing",
           "amount": 6
         },
         {
-          "item": "processor",
-          "amount": 1
+          "item": "iron_rod",
+          "amount": 4
         },
         {
-          "item": "heat_sink",
-          "amount": 2
-        },
-        {
-          "item": "plastic",
-          "amount": 2
+          "item": "screw",
+          "amount": 10
         }
       ],
       "outputs": [
         {
-          "item": "gun_m2018",
+          "item": "gun_m82a1",
           "amount": 1
         }
       ],
-      "handcraftHammers": 30,
-      "phase": 6
+      "handcraftHammers": 20
     },
     {
       "id": "craft_gun_rsr1",
       "name": "RSR-1",
       "building": "gun_workbench",
-      "seconds": 7.0,
+      "seconds": 5.6,
       "inputs": [
         {
           "item": "steel_beam",
-          "amount": 8
+          "amount": 4
         },
         {
           "item": "aluminum_casing",
-          "amount": 8
+          "amount": 4
         },
         {
-          "item": "processor",
-          "amount": 2
+          "item": "plastic",
+          "amount": 3
         },
         {
-          "item": "memory",
+          "item": "screw",
+          "amount": 10
+        },
+        {
+          "item": "heat_sink",
           "amount": 1
         }
       ],
@@ -1029,82 +2197,141 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 30,
-      "phase": 6
+      "handcraftHammers": 20
     },
     {
-      "id": "craft_gun_m37a1",
-      "name": "M37A1",
+      "id": "craft_gun_m2018",
+      "name": "M2018 ESR",
       "building": "gun_workbench",
-      "seconds": 5.0,
-      "inputs": [
-        {
-          "item": "iron_plate",
-          "amount": 6
-        },
-        {
-          "item": "iron_rod",
-          "amount": 3
-        },
-        {
-          "item": "wood",
-          "amount": 2
-        }
-      ],
-      "outputs": [
-        {
-          "item": "gun_m37a1",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 18,
-      "phase": 2
-    },
-    {
-      "id": "craft_gun_m1018",
-      "name": "M1018",
-      "building": "gun_workbench",
-      "seconds": 5.5,
+      "seconds": 5.6,
       "inputs": [
         {
           "item": "steel_beam",
-          "amount": 6
+          "amount": 4
         },
         {
-          "item": "iron_rod",
+          "item": "aluminum_casing",
           "amount": 4
         },
         {
           "item": "plastic",
-          "amount": 2
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 10
+        },
+        {
+          "item": "heat_sink",
+          "amount": 1
         }
       ],
       "outputs": [
         {
-          "item": "gun_m1018",
+          "item": "gun_m2018",
           "amount": 1
         }
       ],
-      "handcraftHammers": 21,
-      "phase": 3
+      "handcraftHammers": 20
+    },
+    {
+      "id": "craft_gun_mosin",
+      "name": "Mosin-Nagant（スコープ）",
+      "building": "gun_workbench",
+      "seconds": 5.2,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 4
+        },
+        {
+          "item": "wood",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 7
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_mosin",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_kar98k",
+      "name": "Kar98k",
+      "building": "gun_workbench",
+      "seconds": 5.2,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 4
+        },
+        {
+          "item": "wood",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 7
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_kar98k",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_arisaka99",
+      "name": "九九式小銃",
+      "building": "gun_workbench",
+      "seconds": 5.2,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 4
+        },
+        {
+          "item": "wood",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 7
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_arisaka99",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
     },
     {
       "id": "craft_gun_ss12",
       "name": "SS-12",
       "building": "gun_workbench",
-      "seconds": 5.0,
+      "seconds": 5,
       "inputs": [
         {
-          "item": "wood",
-          "amount": 2
-        },
-        {
-          "item": "iron_plate",
+          "item": "steel_beam",
           "amount": 4
         },
         {
-          "item": "iron_rod",
-          "amount": 2
+          "item": "wood",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 6
         }
       ],
       "outputs": [
@@ -1113,84 +2340,442 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 18,
-      "phase": 2
+      "handcraftHammers": 18
     },
     {
-      "id": "craft_gun_p16",
-      "name": "P16",
+      "id": "craft_gun_aa12",
+      "name": "AA-12",
       "building": "gun_workbench",
-      "seconds": 4.5,
+      "seconds": 5,
       "inputs": [
         {
-          "item": "iron_plate",
-          "amount": 4
+          "item": "steel_beam",
+          "amount": 5
         },
         {
           "item": "iron_rod",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_aa12",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_spas12",
+      "name": "SPAS-12",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 5
+        },
+        {
+          "item": "iron_rod",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_spas12",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_m37a1",
+      "name": "M37A1",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 5
+        },
+        {
+          "item": "iron_rod",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m37a1",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_saiga12k",
+      "name": "Saiga-12K",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 5
+        },
+        {
+          "item": "iron_rod",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_saiga12k",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_m1018",
+      "name": "M1018",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 3
+        },
+        {
+          "item": "aluminum_casing",
+          "amount": 3
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m1018",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_gun_mg42",
+      "name": "MG 42",
+      "building": "gun_workbench",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 8
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 12
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_mg42",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 22
+    },
+    {
+      "id": "craft_gun_pkm",
+      "name": "PKM",
+      "building": "gun_workbench",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 6
+        },
+        {
+          "item": "wood",
+          "amount": 6
+        },
+        {
+          "item": "screw",
+          "amount": 9
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_pkm",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 22
+    },
+    {
+      "id": "craft_gun_rpk74",
+      "name": "RPK-74",
+      "building": "gun_workbench",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 6
+        },
+        {
+          "item": "wood",
+          "amount": 6
+        },
+        {
+          "item": "screw",
+          "amount": 9
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_rpk74",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 22
+    },
+    {
+      "id": "craft_gun_m249",
+      "name": "M249 SAW",
+      "building": "gun_workbench",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 8
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 12
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m249",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 22
+    },
+    {
+      "id": "craft_gun_m60e4",
+      "name": "M60E4",
+      "building": "gun_workbench",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 8
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        },
+        {
+          "item": "screw",
+          "amount": 12
+        },
+        {
+          "item": "heat_sink",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_m60e4",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 22
+    },
+    {
+      "id": "craft_gun_henry_1860",
+      "name": "Henry 1860",
+      "building": "gun_workbench",
+      "seconds": 4.8,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 5
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        },
+        {
+          "item": "wood",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_henry_1860",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 17
+    },
+    {
+      "id": "craft_gun_spencer_1860",
+      "name": "Spencer 1860",
+      "building": "gun_workbench",
+      "seconds": 4.8,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 5
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        },
+        {
+          "item": "wood",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_spencer_1860",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 17
+    },
+    {
+      "id": "craft_gun_winchester_1873",
+      "name": "Winchester 1873",
+      "building": "gun_workbench",
+      "seconds": 4.8,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 5
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        },
+        {
+          "item": "wood",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_winchester_1873",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 17
+    },
+    {
+      "id": "craft_gun_sharps_1874",
+      "name": "Sharps 1874",
+      "building": "gun_workbench",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 6
+        },
+        {
+          "item": "iron_rod",
+          "amount": 4
+        },
+        {
+          "item": "wood",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "gun_sharps_1874",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "smokeless_powder",
+      "name": "無煙火薬",
+      "building": "blender",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "ammonia",
+          "amount": 2
+        },
+        {
+          "item": "wood",
           "amount": 2
         }
       ],
       "outputs": [
         {
-          "item": "gun_p16",
-          "amount": 1
+          "item": "smokeless_powder",
+          "amount": 4
         }
-      ],
-      "handcraftHammers": 15,
-      "phase": 1
+      ]
     },
     {
-      "id": "craft_gun_m1911a3",
-      "name": "M1911A3",
-      "building": "gun_workbench",
-      "seconds": 5.0,
+      "id": "craft_smokeless_powder",
+      "name": "無煙火薬",
+      "building": "equipment_workshop",
+      "seconds": 3,
       "inputs": [
         {
-          "item": "iron_plate",
-          "amount": 5
+          "item": "black_powder",
+          "amount": 3
         },
         {
-          "item": "iron_rod",
-          "amount": 3
+          "item": "coal",
+          "amount": 1
         }
       ],
       "outputs": [
         {
-          "item": "gun_m1911a3",
+          "item": "smokeless_powder",
           "amount": 1
         }
       ],
-      "handcraftHammers": 18,
-      "phase": 2
+      "handcraftHammers": 6
     },
     {
-      "id": "craft_gun_mr44",
-      "name": "MR-44",
-      "building": "gun_workbench",
-      "seconds": 4.5,
-      "inputs": [
-        {
-          "item": "iron_plate",
-          "amount": 5
-        },
-        {
-          "item": "iron_rod",
-          "amount": 3
-        }
-      ],
-      "outputs": [
-        {
-          "item": "gun_mr44",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 15,
-      "phase": 1
-    },
-    {
-      "id": "ammo_ar",
-      "name": "アサルトライフル弾",
+      "id": "ammo_blackpowder",
+      "name": "黒色火薬弾",
       "building": "assembler",
       "seconds": 4,
       "inputs": [
@@ -1205,14 +2790,14 @@
       ],
       "outputs": [
         {
-          "item": "ammo_ar",
-          "amount": 10
+          "item": "ammo_blackpowder",
+          "amount": 8
         }
       ]
     },
     {
-      "id": "craft_ammo_ar",
-      "name": "アサルトライフル弾",
+      "id": "craft_ammo_blackpowder",
+      "name": "黒色火薬弾",
       "building": "equipment_workshop",
       "seconds": 2,
       "inputs": [
@@ -1227,21 +2812,21 @@
       ],
       "outputs": [
         {
-          "item": "ammo_ar",
-          "amount": 10
+          "item": "ammo_blackpowder",
+          "amount": 8
         }
       ],
       "handcraftHammers": 4
     },
     {
-      "id": "ammo_br",
-      "name": "バトルライフル弾",
+      "id": "ammo_rifle",
+      "name": "ライフル弾",
       "building": "assembler",
       "seconds": 4,
       "inputs": [
         {
-          "item": "black_powder",
-          "amount": 2
+          "item": "smokeless_powder",
+          "amount": 1
         },
         {
           "item": "iron_rod",
@@ -1250,20 +2835,20 @@
       ],
       "outputs": [
         {
-          "item": "ammo_br",
+          "item": "ammo_rifle",
           "amount": 10
         }
       ]
     },
     {
-      "id": "craft_ammo_br",
-      "name": "バトルライフル弾",
+      "id": "craft_ammo_rifle",
+      "name": "ライフル弾",
       "building": "equipment_workshop",
       "seconds": 2,
       "inputs": [
         {
-          "item": "black_powder",
-          "amount": 2
+          "item": "smokeless_powder",
+          "amount": 1
         },
         {
           "item": "iron_rod",
@@ -1272,7 +2857,7 @@
       ],
       "outputs": [
         {
-          "item": "ammo_br",
+          "item": "ammo_rifle",
           "amount": 10
         }
       ],
@@ -1285,7 +2870,7 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "black_powder",
+          "item": "smokeless_powder",
           "amount": 1
         },
         {
@@ -1296,7 +2881,7 @@
       "outputs": [
         {
           "item": "ammo_smg",
-          "amount": 12
+          "amount": 14
         }
       ]
     },
@@ -1307,7 +2892,7 @@
       "seconds": 2,
       "inputs": [
         {
-          "item": "black_powder",
+          "item": "smokeless_powder",
           "amount": 1
         },
         {
@@ -1318,19 +2903,64 @@
       "outputs": [
         {
           "item": "ammo_smg",
+          "amount": 14
+        }
+      ],
+      "handcraftHammers": 4
+    },
+    {
+      "id": "ammo_handgun",
+      "name": "ハンドガン弾",
+      "building": "assembler",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "smokeless_powder",
+          "amount": 1
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_handgun",
+          "amount": 12
+        }
+      ]
+    },
+    {
+      "id": "craft_ammo_handgun",
+      "name": "ハンドガン弾",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "smokeless_powder",
+          "amount": 1
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo_handgun",
           "amount": 12
         }
       ],
       "handcraftHammers": 4
     },
     {
-      "id": "ammo_dmr",
-      "name": "DMR弾",
+      "id": "ammo_shotgun",
+      "name": "散弾",
       "building": "assembler",
       "seconds": 4,
       "inputs": [
         {
-          "item": "black_powder",
+          "item": "smokeless_powder",
           "amount": 2
         },
         {
@@ -1340,19 +2970,19 @@
       ],
       "outputs": [
         {
-          "item": "ammo_dmr",
-          "amount": 8
+          "item": "ammo_shotgun",
+          "amount": 5
         }
       ]
     },
     {
-      "id": "craft_ammo_dmr",
-      "name": "DMR弾",
+      "id": "craft_ammo_shotgun",
+      "name": "散弾",
       "building": "equipment_workshop",
       "seconds": 2,
       "inputs": [
         {
-          "item": "black_powder",
+          "item": "smokeless_powder",
           "amount": 2
         },
         {
@@ -1362,8 +2992,8 @@
       ],
       "outputs": [
         {
-          "item": "ammo_dmr",
-          "amount": 8
+          "item": "ammo_shotgun",
+          "amount": 5
         }
       ],
       "handcraftHammers": 4
@@ -1375,7 +3005,7 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "black_powder",
+          "item": "smokeless_powder",
           "amount": 2
         },
         {
@@ -1397,7 +3027,7 @@
       "seconds": 2,
       "inputs": [
         {
-          "item": "black_powder",
+          "item": "smokeless_powder",
           "amount": 2
         },
         {
@@ -1414,13 +3044,13 @@
       "handcraftHammers": 4
     },
     {
-      "id": "ammo_shotgun",
-      "name": "ショットガン弾",
+      "id": "ammo_lmg",
+      "name": "LMG弾",
       "building": "assembler",
       "seconds": 4,
       "inputs": [
         {
-          "item": "black_powder",
+          "item": "smokeless_powder",
           "amount": 2
         },
         {
@@ -1430,19 +3060,19 @@
       ],
       "outputs": [
         {
-          "item": "ammo_shotgun",
-          "amount": 4
+          "item": "ammo_lmg",
+          "amount": 20
         }
       ]
     },
     {
-      "id": "craft_ammo_shotgun",
-      "name": "ショットガン弾",
+      "id": "craft_ammo_lmg",
+      "name": "LMG弾",
       "building": "equipment_workshop",
       "seconds": 2,
       "inputs": [
         {
-          "item": "black_powder",
+          "item": "smokeless_powder",
           "amount": 2
         },
         {
@@ -1452,98 +3082,8 @@
       ],
       "outputs": [
         {
-          "item": "ammo_shotgun",
-          "amount": 4
-        }
-      ],
-      "handcraftHammers": 4
-    },
-    {
-      "id": "ammo_pistol",
-      "name": "ピストル弾",
-      "building": "assembler",
-      "seconds": 4,
-      "inputs": [
-        {
-          "item": "black_powder",
-          "amount": 1
-        },
-        {
-          "item": "iron_rod",
-          "amount": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "ammo_pistol",
-          "amount": 12
-        }
-      ]
-    },
-    {
-      "id": "craft_ammo_pistol",
-      "name": "ピストル弾",
-      "building": "equipment_workshop",
-      "seconds": 2,
-      "inputs": [
-        {
-          "item": "black_powder",
-          "amount": 1
-        },
-        {
-          "item": "iron_rod",
-          "amount": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "ammo_pistol",
-          "amount": 12
-        }
-      ],
-      "handcraftHammers": 4
-    },
-    {
-      "id": "ammo_revolver",
-      "name": "リボルバー弾",
-      "building": "assembler",
-      "seconds": 4,
-      "inputs": [
-        {
-          "item": "black_powder",
-          "amount": 1
-        },
-        {
-          "item": "iron_rod",
-          "amount": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "ammo_revolver",
-          "amount": 8
-        }
-      ]
-    },
-    {
-      "id": "craft_ammo_revolver",
-      "name": "リボルバー弾",
-      "building": "equipment_workshop",
-      "seconds": 2,
-      "inputs": [
-        {
-          "item": "black_powder",
-          "amount": 1
-        },
-        {
-          "item": "iron_rod",
-          "amount": 1
-        }
-      ],
-      "outputs": [
-        {
-          "item": "ammo_revolver",
-          "amount": 8
+          "item": "ammo_lmg",
+          "amount": 20
         }
       ],
       "handcraftHammers": 4
@@ -1569,8 +3109,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 1
+      "handcraftHammers": 6
     },
     {
       "id": "craft_sight_iron_notch",
@@ -1593,8 +3132,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 1
+      "handcraftHammers": 6
     },
     {
       "id": "craft_sight_iron_pistol",
@@ -1617,8 +3155,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 1
+      "handcraftHammers": 6
     },
     {
       "id": "craft_sight_reddot_dot",
@@ -1645,8 +3182,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 1
+      "handcraftHammers": 6
     },
     {
       "id": "craft_sight_reddot_circle",
@@ -1673,8 +3209,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 2
+      "handcraftHammers": 6
     },
     {
       "id": "craft_sight_reddot_cross",
@@ -1701,8 +3236,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 2
+      "handcraftHammers": 6
     },
     {
       "id": "craft_sight_holo_ring",
@@ -1729,8 +3263,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 2
+      "handcraftHammers": 6
     },
     {
       "id": "craft_sight_holo_twodot",
@@ -1757,8 +3290,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 2
+      "handcraftHammers": 6
     },
     {
       "id": "craft_scope_1_5x_cross",
@@ -1785,8 +3317,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 9,
-      "phase": 3
+      "handcraftHammers": 9
     },
     {
       "id": "craft_scope_1_5x_chevron",
@@ -1813,8 +3344,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 9,
-      "phase": 3
+      "handcraftHammers": 9
     },
     {
       "id": "craft_scope_1_5x_german",
@@ -1841,8 +3371,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 9,
-      "phase": 3
+      "handcraftHammers": 9
     },
     {
       "id": "craft_scope_2x_cross",
@@ -1869,8 +3398,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 9,
-      "phase": 3
+      "handcraftHammers": 9
     },
     {
       "id": "craft_scope_2x_chevron",
@@ -1897,8 +3425,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 9,
-      "phase": 3
+      "handcraftHammers": 9
     },
     {
       "id": "craft_scope_2x_german",
@@ -1925,8 +3452,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 9,
-      "phase": 3
+      "handcraftHammers": 9
     },
     {
       "id": "craft_scope_2_5x_cross",
@@ -1957,8 +3483,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 12,
-      "phase": 4
+      "handcraftHammers": 12
     },
     {
       "id": "craft_scope_2_5x_chevron",
@@ -1989,8 +3514,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 12,
-      "phase": 4
+      "handcraftHammers": 12
     },
     {
       "id": "craft_scope_2_5x_german",
@@ -2021,8 +3545,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 12,
-      "phase": 4
+      "handcraftHammers": 12
     },
     {
       "id": "craft_scope_3x_cross",
@@ -2053,8 +3576,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 12,
-      "phase": 4
+      "handcraftHammers": 12
     },
     {
       "id": "craft_scope_3x_chevron",
@@ -2085,8 +3607,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 12,
-      "phase": 4
+      "handcraftHammers": 12
     },
     {
       "id": "craft_scope_3x_german",
@@ -2117,8 +3638,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 12,
-      "phase": 4
+      "handcraftHammers": 12
     },
     {
       "id": "craft_scope_4x_chevron",
@@ -2149,8 +3669,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 12,
-      "phase": 4
+      "handcraftHammers": 12
     },
     {
       "id": "craft_scope_4x_cross",
@@ -2181,8 +3700,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 12,
-      "phase": 4
+      "handcraftHammers": 12
     },
     {
       "id": "craft_scope_4x_german",
@@ -2213,8 +3731,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 12,
-      "phase": 4
+      "handcraftHammers": 12
     },
     {
       "id": "craft_scope_5x_mildot",
@@ -2245,8 +3762,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 15,
-      "phase": 5
+      "handcraftHammers": 15
     },
     {
       "id": "craft_scope_5x_duplex",
@@ -2277,8 +3793,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 15,
-      "phase": 5
+      "handcraftHammers": 15
     },
     {
       "id": "craft_scope_5x_ladder",
@@ -2309,8 +3824,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 15,
-      "phase": 5
+      "handcraftHammers": 15
     },
     {
       "id": "craft_scope_6x_mildot",
@@ -2341,8 +3855,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 15,
-      "phase": 5
+      "handcraftHammers": 15
     },
     {
       "id": "craft_scope_6x_duplex",
@@ -2373,8 +3886,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 15,
-      "phase": 5
+      "handcraftHammers": 15
     },
     {
       "id": "craft_scope_6x_ladder",
@@ -2405,8 +3917,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 15,
-      "phase": 5
+      "handcraftHammers": 15
     },
     {
       "id": "craft_scope_7x_mildot",
@@ -2437,8 +3948,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 18,
-      "phase": 6
+      "handcraftHammers": 18
     },
     {
       "id": "craft_scope_7x_duplex",
@@ -2469,8 +3979,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 18,
-      "phase": 6
+      "handcraftHammers": 18
     },
     {
       "id": "craft_scope_7x_ladder",
@@ -2501,8 +4010,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 18,
-      "phase": 6
+      "handcraftHammers": 18
     },
     {
       "id": "craft_scope_8x_mildot",
@@ -2533,8 +4041,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 18,
-      "phase": 6
+      "handcraftHammers": 18
     },
     {
       "id": "craft_scope_8x_duplex",
@@ -2565,8 +4072,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 18,
-      "phase": 6
+      "handcraftHammers": 18
     },
     {
       "id": "craft_scope_8x_ladder",
@@ -2597,8 +4103,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 18,
-      "phase": 6
+      "handcraftHammers": 18
     },
     {
       "id": "craft_muzzle_flash_hider",
@@ -2621,8 +4126,30 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 2
+      "handcraftHammers": 6
+    },
+    {
+      "id": "craft_muzzle_flash_3prong",
+      "name": "3叉フラッシュハイダー",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "muzzle_flash_3prong",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 8
     },
     {
       "id": "craft_muzzle_standard",
@@ -2645,8 +4172,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 8,
-      "phase": 3
+      "handcraftHammers": 10
     },
     {
       "id": "craft_muzzle_cqb",
@@ -2669,8 +4195,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 10,
-      "phase": 4
+      "handcraftHammers": 12
     },
     {
       "id": "craft_muzzle_light",
@@ -2693,8 +4218,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 10,
-      "phase": 4
+      "handcraftHammers": 14
     },
     {
       "id": "craft_muzzle_long",
@@ -2721,8 +4245,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 12,
-      "phase": 5
+      "handcraftHammers": 16
     },
     {
       "id": "craft_muzzle_composite",
@@ -2749,8 +4272,176 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 14,
-      "phase": 6
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_muzzle_brake",
+      "name": "マズルブレーキ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "muzzle_brake",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_muzzle_heavy_brake",
+      "name": "大型マズルブレーキ",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "muzzle_heavy_brake",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_muzzle_compensator",
+      "name": "コンペンセイター",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "muzzle_compensator",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_muzzle_choke",
+      "name": "チョーク",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "iron_rod",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "muzzle_choke",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 18
+    },
+    {
+      "id": "craft_barrel_long",
+      "name": "ロングバレル",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 2
+        },
+        {
+          "item": "steel_beam",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "barrel_long",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 8
+    },
+    {
+      "id": "craft_barrel_short",
+      "name": "ショートバレル",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        },
+        {
+          "item": "screw",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "barrel_short",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 10
+    },
+    {
+      "id": "craft_barrel_bayonet",
+      "name": "銃剣",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 1
+        },
+        {
+          "item": "iron_rod",
+          "amount": 1
+        },
+        {
+          "item": "wood",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "barrel_bayonet",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12
     },
     {
       "id": "craft_grip_folding_vertical",
@@ -2773,8 +4464,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 2
+      "handcraftHammers": 6
     },
     {
       "id": "craft_grip_alloy_vertical",
@@ -2797,8 +4487,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 2
+      "handcraftHammers": 6
     },
     {
       "id": "craft_grip_ribbed_vertical",
@@ -2825,8 +4514,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 8,
-      "phase": 3
+      "handcraftHammers": 8
     },
     {
       "id": "craft_grip_large_vertical",
@@ -2853,8 +4541,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 10,
-      "phase": 4
+      "handcraftHammers": 10
     },
     {
       "id": "craft_grip_classic_vertical",
@@ -2885,8 +4572,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 12,
-      "phase": 5
+      "handcraftHammers": 12
     },
     {
       "id": "craft_grip_folding_stubby",
@@ -2909,8 +4595,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 2
+      "handcraftHammers": 6
     },
     {
       "id": "craft_grip_ribbed_stubby",
@@ -2933,8 +4618,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 2
+      "handcraftHammers": 6
     },
     {
       "id": "craft_grip_offset_stubby",
@@ -2961,8 +4645,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 8,
-      "phase": 3
+      "handcraftHammers": 8
     },
     {
       "id": "craft_grip_stepped_stubby",
@@ -2989,8 +4672,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 10,
-      "phase": 4
+      "handcraftHammers": 10
     },
     {
       "id": "craft_grip_slim_stubby",
@@ -3021,8 +4703,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 12,
-      "phase": 5
+      "handcraftHammers": 12
     },
     {
       "id": "craft_grip_adjustable_angled",
@@ -3045,8 +4726,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 2
+      "handcraftHammers": 6
     },
     {
       "id": "craft_grip_slim_angled",
@@ -3069,8 +4749,7 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 6,
-      "phase": 2
+      "handcraftHammers": 6
     },
     {
       "id": "craft_grip_large_angled",
@@ -3097,8 +4776,161 @@
           "amount": 1
         }
       ],
-      "handcraftHammers": 8,
-      "phase": 3
+      "handcraftHammers": 8
+    },
+    {
+      "id": "craft_under_laser",
+      "name": "レーザーサイト",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "quartz",
+          "amount": 2
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "under_laser",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 10
+    },
+    {
+      "id": "craft_under_flashlight",
+      "name": "フラッシュライト",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "quartz",
+          "amount": 2
+        },
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "under_flashlight",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 10
+    },
+    {
+      "id": "craft_mod_quick_mag",
+      "name": "クイックマガジン",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "aluminum_casing",
+          "amount": 2
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "mod_quick_mag",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 8
+    },
+    {
+      "id": "craft_mod_drum_mag",
+      "name": "ドラムマガジン",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 2
+        },
+        {
+          "item": "plastic",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 10
+        }
+      ],
+      "outputs": [
+        {
+          "item": "mod_drum_mag",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 10
+    },
+    {
+      "id": "craft_mod_ak_drum",
+      "name": "大容量ドラム",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 3
+        },
+        {
+          "item": "screw",
+          "amount": 12
+        }
+      ],
+      "outputs": [
+        {
+          "item": "mod_ak_drum",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 12
+    },
+    {
+      "id": "craft_mod_cheek_riser",
+      "name": "チークライザー",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "plastic",
+          "amount": 2
+        },
+        {
+          "item": "rubber",
+          "amount": 2
+        },
+        {
+          "item": "screw",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "mod_cheek_riser",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 14
     },
     {
       "id": "craft_object_scanner",

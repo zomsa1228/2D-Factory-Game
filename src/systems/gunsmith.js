@@ -9,11 +9,20 @@
  *   マズル = 発砲に気づかれる距離（noticeRange、何も付けないと60マス）・反動など、アンダーバレル = 反動軽減・構えの速さ、
  *   サイト = 覗いたときの倍率（zoom）とレティクル（sights/*.svg）。
  * - 性能の物は同じ付け方の間は同じオブジェクトを返す（武器の状態を equip の同一性で見ている所があるため）。
+ *
+ * 2026-12-16 銃の全面入替（総合仕様）:
+ * - 部位は5つ（マズル・バレル・アンダーバレル・サイト・エルゴノミクス(Mod)）、各1枠。
+ * - 付けられる合計の数は銃ごと（equip.attachmentLimit: ライフル系・SMG・狙撃銃 3、ショットガン・拳銃・リボルバー 2）。
+ * - 元からスコープの載っている銃はサイトを付けられない。アタッチメントの fits（種類・装填方式・拳銃）で付く銃を絞る。
+ * - 効果を追加: range（射程）・reloadSpeed（装填の速さ）・magazine（装弾数の倍率）・pelletSpread（散弾の広がり）・
+ *   suppressed（消音）・scopeFire（狙撃銃で覗いたまま撃てる）・light（ライト）。
  */
 export const ATTACHMENT_SLOTS = [
+  { id: 'muzzle', name: 'マズル', effect: '見つかりにくさ・反動' },
+  { id: 'barrel', name: 'バレル', effect: '射程・腰撃ち' },
+  { id: 'underbarrel', name: 'アンダーバレル', effect: '反動軽減・構えの速さ' },
   { id: 'sight', name: 'サイト', effect: '覗いたときの倍率と見た目' },
-  { id: 'muzzle', name: 'マズル', effect: '見つかりにくさ' },
-  { id: 'underbarrel', name: 'アンダーバレル', effect: '反動軽減' },
+  { id: 'mod', name: 'エルゴノミクス', effect: 'マガジン・装填・覗いたまま撃つ' },
 ];
 const SLOT_IDS = new Set(ATTACHMENT_SLOTS.map((slot) => slot.id));
 /** 何も付けないときに発砲で気づかれる距離（マス） */
@@ -43,9 +52,34 @@ export class Gunsmith {
     return [...this.data.items.values()].filter((item) => item.attachment?.slot === slot);
   }
 
-  /** 部位ごとに付けられる個数 */
+  /** 部位ごとに付けられる個数（元からスコープの載っている銃はサイト 0） */
   slotCount(gunId, slot) {
-    return this.data.items.get(gunId)?.equip?.slots?.[slot] ?? 1;
+    const equip = this.data.items.get(gunId)?.equip;
+    if (slot === 'sight' && equip?.builtInScope) return 0;
+    return equip?.slots?.[slot] ?? 1;
+  }
+
+  /** 付けられる合計の数 */
+  limit(gunId) {
+    return this.data.items.get(gunId)?.equip?.attachmentLimit ?? 3;
+  }
+
+  /** 付けている合計の数 */
+  count(gunId) {
+    return Object.values(this.loadout(gunId)).reduce((n, ids) => n + ids.length, 0);
+  }
+
+  /** この銃に付く物か（{ ok, reason }） */
+  fits(gunId, attachmentId) {
+    const att = this.data.items.get(attachmentId)?.attachment;
+    const equip = this.data.items.get(gunId)?.equip;
+    if (!att || !equip) return { ok: false, reason: '付けられません' };
+    if (this.slotCount(gunId, att.slot) <= 0) return { ok: false, reason: att.slot === 'sight' ? '元からスコープが付いています' : 'この銃には付きません' };
+    const f = att.fits;
+    if (f?.classes && !f.classes.includes(equip.gunClass)) return { ok: false, reason: 'この種類の銃には付きません' };
+    if (f?.styles && !f.styles.includes(equip.reloadStyle)) return { ok: false, reason: 'この銃のマガジンには合いません' };
+    if (f?.handgun === false && equip.handgun) return { ok: false, reason: '拳銃には付きません' };
+    return { ok: true };
   }
 
   loadout(gunId) {
@@ -62,6 +96,11 @@ export class Gunsmith {
     if (!att) return { ok: false, reason: 'アタッチメントではありません' };
     if (!this.isGun(gunId)) return { ok: false, reason: '銃ではありません' };
     if (this.installed(gunId, att.slot).includes(attachmentId)) return { ok: false, reason: '付いています' };
+    const fit = this.fits(gunId, attachmentId);
+    if (!fit.ok) return fit;
+    // 合計の上限: 同じ部位の付け替えは数えない
+    const replacing = this.installed(gunId, att.slot).length >= this.slotCount(gunId, att.slot);
+    if (!replacing && this.count(gunId) >= this.limit(gunId)) return { ok: false, reason: `付けられるのは${this.limit(gunId)}個までです` };
     if (!this.creative && this.inventory.count(attachmentId) <= 0) return { ok: false, reason: '持っていません' };
     return { ok: true };
   }
@@ -106,12 +145,14 @@ export class Gunsmith {
   /** 付けた部品の効果の合計 */
   modifiers(loadout) {
     const mod = { recoil: 0, recoilRecovery: 0, hipSpread: 0, adsSpread: 0, adsMoveSpread: 0, adsMoveSpeed: 0, aimSpeed: 0, raiseSpeed: 0,
-      noticeRange: BASE_NOTICE_RANGE, flash: 1, sight: null };
+      range: 0, reloadSpeed: 0, magazine: 0, pelletSpread: 0,
+      noticeRange: BASE_NOTICE_RANGE, flash: 1, sight: null, suppressed: false, scopeFire: false, light: false };
     for (const [slot, ids] of Object.entries(loadout)) {
       for (const id of ids) {
         const att = this.data.items.get(id)?.attachment;
         if (!att) continue;
-        for (const key of ['recoil', 'recoilRecovery', 'hipSpread', 'adsSpread', 'adsMoveSpread', 'adsMoveSpeed', 'aimSpeed', 'raiseSpeed']) mod[key] += att[key] ?? 0;
+        for (const key of ['recoil', 'recoilRecovery', 'hipSpread', 'adsSpread', 'adsMoveSpread', 'adsMoveSpeed', 'aimSpeed', 'raiseSpeed', 'range', 'reloadSpeed', 'magazine', 'pelletSpread']) mod[key] += att[key] ?? 0;
+        for (const key of ['suppressed', 'scopeFire', 'light']) if (att[key]) mod[key] = true;
         if (att.noticeRange != null) mod.noticeRange = Math.min(mod.noticeRange, att.noticeRange);
         if (att.flash != null) mod.flash = Math.min(mod.flash, att.flash);
         if (slot === 'sight' && !mod.sight) mod.sight = { id, ...att };
@@ -138,7 +179,21 @@ export class Gunsmith {
     out.adsMoveSpeed = Math.max(0.3, 1 + m.adsMoveSpeed);
     out.aimSpeed = 1 + m.aimSpeed;
     out.raiseSpeed = 1 + m.raiseSpeed;
-    out.noticeRange = m.noticeRange;
+    // 元から静かな銃（VSS など）は気づかれる距離が短い
+    out.noticeRange = equip.quiet ? Math.min(m.noticeRange, equip.noticeRange ?? 25) : m.noticeRange;
+    out.suppressed = m.suppressed;
+    out.scopeFire = m.scopeFire;
+    out.light = m.light;
+    if (m.range) {
+      out.range = Math.max(1, Math.round((equip.range ?? 10) * (1 + m.range)));
+      if (equip.falloffRange != null) out.falloffRange = equip.falloffRange * (1 + m.range);
+    }
+    if (m.reloadSpeed) {
+      const k = 1 / Math.max(0.3, 1 + m.reloadSpeed);
+      for (const key of ['reloadSeconds', 'openSeconds', 'perRoundSeconds', 'closeSeconds']) if (equip[key] != null) out[key] = equip[key] * k;
+    }
+    if (m.magazine && equip.magazine) out.magazine = Math.round(equip.magazine * (1 + m.magazine));
+    if (m.pelletSpread && equip.pelletSpread != null) out.pelletSpread = equip.pelletSpread * Math.max(0.2, 1 + m.pelletSpread);
     out.flashScale = m.flash;
     out.zoom = m.sight?.zoom ?? 0; // 0 = サイトなし（銃の照準で少しだけ寄る）
     out.sightId = m.sight?.id ?? null;
@@ -148,8 +203,13 @@ export class Gunsmith {
     return out;
   }
 
+  /** 読み込み時の判定（fits の結果だけ） */
+  fitsLoose(gunId, attachmentId) {
+    return this.fits(gunId, attachmentId).ok;
+  }
+
   toJSON() {
-    return { version: 2, loadouts: this.loadouts };
+    return { version: 3, loadouts: this.loadouts };
   }
 
   loadFrom(saved) {
@@ -160,6 +220,16 @@ export class Gunsmith {
       for (const [slot, ids] of Object.entries(slots)) {
         if (!SLOT_IDS.has(slot)) continue;
         const list = (Array.isArray(ids) ? ids : [ids]).filter((id) => this.data.items.get(id)?.attachment?.slot === slot).slice(0, this.slotCount(gun, slot));
+        // 付かない物・上限を超えた物は持ち物へ戻す（全面入替で付けられる銃・数が変わったため）
+        const keep = [];
+        for (const id of list) {
+          const total = Object.values(clean).reduce((n, l) => n + l.length, 0) + keep.length;
+          const fit = this.fitsLoose(gun, id);
+          if (fit && total < this.limit(gun)) keep.push(id);
+          else if (!this.creative) this.inventory.add(id, 1);
+        }
+        list.length = 0;
+        list.push(...keep);
         if (list.length) clean[slot] = list;
       }
       this.loadouts[gun] = clean;

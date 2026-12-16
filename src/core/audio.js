@@ -328,6 +328,20 @@ export class AudioSystem {
     return promise;
   }
 
+  /**
+   * 音を足す（銃ごとの発砲音・操作音など、表に無い音を後から登録する）。同じ名前は上書き
+   * @param {string} name
+   * @param {{ files: string[], bus?: string, volume?: number, pitch?: number, minGap?: number }} sound
+   */
+  define(name, sound) {
+    SOUNDS[name] = { bus: 'sfx', volume: 0.6, ...sound };
+    if (this.ctx) for (const file of SOUNDS[name].files) this.load(file);
+  }
+
+  has(name) {
+    return Boolean(SOUNDS[name]);
+  }
+
   /** 読み込み済みならその場で返す（まだなら null） */
   ready(file) {
     const buffer = this.buffers.get(file);

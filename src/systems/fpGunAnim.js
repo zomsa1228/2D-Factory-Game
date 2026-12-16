@@ -9,6 +9,12 @@
  * - 中折れ: 銃身を下へ折って2発を出し、2発込めて勢いよく閉める
  * - シリンダー: 左へ振り出し、銃口を上げて空薬莢を落とし、銃口を下げて1発ずつ込め、押し戻す
  * - ボルトアクションの「撃つたびの操作」とリロードは別の動き。ポンプ式は撃つたびにポンプを後ろ→前
+ * 2026-12-16 銃の全面入替で追加:
+ * - クリップ（挿弾子・エンブロック）: ボルトを開け、上からクリップごと押し込み、クリップを抜いてボルトを閉じる
+ * - ベルト給弾（機関銃）: 上蓋を上げ、弾薬箱を替えてベルトを載せ、上蓋を閉じてコッキングハンドルを引く
+ * - ゲート（シングルアクションのリボルバー）: 撃鉄を半分起こし、1発込めるたびにシリンダーを1つ回す。最後に撃鉄を起こす
+ * - レバーアクション: 右の装填口から1発ずつ。撃つたび・込め終わりにレバーを下げて戻す
+ * - 単発（落下式の銃尾）: レバーを下げて空薬莢を出し、1発込めてレバーを戻す
  *
  * 時間は game.reloadState（main.reloadWeapon）の秒数に合わせて伸び縮みする（速すぎる動きにしない）。
  * 戻り値はビューモデル（firstPersonAim）が使う姿勢と部品の動き。音の瞬間は cues で返す。
@@ -40,12 +46,16 @@ function rest() {
     newMag: null, // { dy, dz, rx } 新しいマガジン
     round: null, // 手に持った弾（込めている1発）
     bolt: 0, boltUp: 0, pump: 0, slide: 0, barrelOpen: 0, cylinderOut: 0,
+    lever: 0, hammer: 0, cover: 0, // レバー（下げる 0〜1）・撃鉄（起こす 0〜1）・上蓋（上げる 0〜1）
+    clip: null, // 挿弾子・クリップの高さ（0 = 押し込み切った、1 = 上）。null = 見せない
     eject: false, // 空薬莢を出す瞬間
     magHidden: false,
   };
 }
 
 const MAG_CUES = { mag: [[0.22, 'magOut'], [0.56, 'magIn'], [0.78, 'boltRelease']], mag_ak: [[0.24, 'magOut'], [0.58, 'magIn'], [0.78, 'boltRelease']],
+  clip: [[0.14, 'boltAction'], [0.48, 'clipLoad'], [0.78, 'boltRelease']],
+  belt: [[0.14, 'boltAction'], [0.3, 'magOut'], [0.56, 'magIn'], [0.72, 'boltRelease'], [0.82, 'boltAction']],
   bolt_mag: [[0.2, 'magOut'], [0.48, 'magIn'], [0.64, 'boltAction'], [0.84, 'boltRelease']], break: [[0.2, 'boltAction'], [0.47, 'shellLoad'], [0.62, 'shellLoad'], [0.82, 'boltRelease']] };
 
 /** まとめて込める方式（マガジン交換・AK式・ボルト＋マガジン・中折れ）の時刻 u（0〜1）の姿勢 */
@@ -53,6 +63,28 @@ function fullReload(style, u, equip) {
   const p = rest();
   const handgun = Boolean(equip.handgun);
   p.lower = track([[0, 0], [0.12, 1], [0.86, 1], [1, 0]], u);
+  if (style === 'clip') {
+    // クリップ: ボルトを開ける → 上からクリップごと押し込む → (挿弾子は抜く) → ボルトを閉じる
+    const boltGun = Boolean(equip.boltAction);
+    p.roll = track([[0, 0], [0.12, 0.3], [0.85, 0.3], [1, 0]], u);
+    p.boltUp = boltGun ? track([[0.06, 0], [0.12, 1], [0.8, 1], [0.86, 0]], u) : 0;
+    p.bolt = track([[0.1, 0], [0.18, 1], [0.72, 1], [0.8, 0]], u);
+    p.eject = u > 0.18 && u < 0.24;
+    p.clip = u > 0.24 && u < 0.7 ? track([[0.24, 1], [0.36, 0.55], [0.5, 0], [0.6, 0], [0.7, 0.9]], u) : null;
+    p.hand = u < 0.1 ? 'fore' : u < 0.2 ? 'bolt' : u < 0.28 ? 'pouch' : u < 0.62 ? 'clip' : u < 0.86 ? 'bolt' : 'fore';
+    return p;
+  }
+  if (style === 'belt') {
+    // ベルト給弾: 上蓋を上げる → 弾薬箱を替える → ベルトを載せる → 上蓋を閉じる → コッキングハンドル
+    p.roll = track([[0, 0], [0.12, 0.3], [0.86, 0.3], [1, 0]], u);
+    p.cover = track([[0.08, 0], [0.16, 1], [0.66, 1], [0.72, 0]], u);
+    if (u < 0.36) p.oldMag = { dy: track([[0.22, 0], [0.36, -0.32]], u), dz: 0, rx: 0 };
+    p.magHidden = u >= 0.36 && u <= 0.4;
+    if (u > 0.4 && u < 0.56) p.newMag = { dy: track([[0.4, -0.28], [0.54, 0]], u), dz: 0, rx: 0 };
+    p.hand = u < 0.1 ? 'fore' : u < 0.2 ? 'cover' : u < 0.36 ? 'mag' : u < 0.42 ? 'pouch' : u < 0.56 ? 'magLow' : u < 0.74 ? 'cover' : u < 0.88 ? 'bolt' : 'fore';
+    p.bolt = track([[0.78, 0], [0.82, 1], [0.86, 0]], u);
+    return p;
+  }
   if (style === 'break') {
     // 中折れ: 銃身を下へ折る → 2発出る → 2発込める → 勢いよく閉める
     p.barrelOpen = track([[0.1, 0], [0.22, 1], [0.78, 1], [0.82, 0]], u);
@@ -111,6 +143,20 @@ function perRoundReload(style, state, now) {
       p.pitch = track([[0.4, 0], [0.75, 0.9], [1, 0.9]], u);
       p.eject = u > 0.75 && u < 0.85;
       p.hand = 'cylinder';
+    } else if (style === 'gate') {
+      // 撃鉄を半分起こし、右のゲートを開けて見せる
+      p.hammer = track([[0, 0], [0.5, 0.5]], u);
+      p.roll = track([[0, 0], [1, 0.45]], u);
+      p.hand = u < 0.5 ? 'fore' : 'gate';
+    } else if (style === 'single') {
+      // 落下式: レバーを下げて銃尾を開け、空薬莢を出す
+      p.lever = track([[0.1, 0], [0.6, 1]], u);
+      p.pitch = track([[0, 0], [1, 0.15]], u);
+      p.eject = u > 0.55 && u < 0.65;
+      p.hand = 'fore';
+    } else if (style === 'lever') {
+      p.roll = track([[0, 0], [1, 0.45]], u); // 右の装填口を見せる
+      p.hand = 'fore';
     } else {
       p.roll = track([[0, 0], [1, -0.5]], u); // 装填口（下）を見せるように傾ける
       p.hand = 'fore';
@@ -125,6 +171,17 @@ function perRoundReload(style, state, now) {
       p.cylinderOut = 1;
       p.pitch = track([[0, 0.9], [0.25, -0.35]], state.rounds === 0 ? f : 1); // 最初の1発の前に銃口を下へ
       p.hand = f < 0.45 ? 'pouch' : 'cylinder';
+    } else if (style === 'gate') {
+      p.hammer = 0.5;
+      p.roll = 0.45;
+      p.hand = f < 0.45 ? 'pouch' : 'gate';
+    } else if (style === 'single') {
+      p.lever = 1;
+      p.pitch = 0.15;
+      p.hand = f < 0.45 ? 'pouch' : 'breech';
+    } else if (style === 'lever') {
+      p.roll = 0.45;
+      p.hand = f < 0.45 ? 'pouch' : 'gate';
     } else {
       p.roll = -0.5;
       p.hand = f < 0.45 ? 'pouch' : 'port';
@@ -139,6 +196,20 @@ function perRoundReload(style, state, now) {
     p.cylinderOut = track([[0, 1], [0.4, 0]], u);
     p.pitch = track([[0, -0.35], [0.5, 0]], u);
     p.hand = u < 0.5 ? 'cylinder' : 'fore';
+  } else if (style === 'gate') {
+    p.roll = track([[0, 0.45], [0.4, 0]], u);
+    p.hammer = track([[0, 0.5], [0.5, 1], [0.8, 0]], u);
+    p.hand = u < 0.6 ? 'fore' : 'fore';
+  } else if (style === 'single') {
+    p.lever = track([[0, 1], [0.4, 0]], u);
+    p.pitch = track([[0, 0.15], [0.5, 0]], u);
+    p.hammer = track([[0.4, 0], [0.6, 1], [0.8, 0]], u);
+    p.hand = 'fore';
+  } else if (style === 'lever') {
+    p.roll = track([[0, 0.45], [0.3, 0]], u);
+    p.lever = track([[0.2, 0], [0.45, 1], [0.7, 0]], u);
+    p.bolt = p.lever;
+    p.hand = 'fore';
   } else if (style === 'tube_pump') {
     p.roll = track([[0, -0.5], [0.3, 0]], u);
     p.pump = track([[0.15, 0], [0.4, 1], [0.65, 0]], u);
@@ -185,6 +256,26 @@ export function cyclePose(equip, age, previousAge) {
     p.eject = u > 0.42 && u < 0.5;
     at(d * 0.2, 'boltAction');
     at(d * 0.85, 'boltRelease');
+    return { pose: p, cues, done: u >= 1 };
+  }
+  if (equip.leverAction) {
+    // レバーアクション: 撃つたびにレバーを下げて戻す（空薬莢が出て、次の1発が入る）
+    const d = Math.min(0.75, Math.max(0.4, (equip.cooldownSeconds ?? 0.7) * 0.85));
+    const u = age / d;
+    p.lever = track([[0.1, 0], [0.4, 1], [0.55, 1], [0.85, 0]], u);
+    p.bolt = p.lever;
+    p.pitch = track([[0, 0], [0.3, 0.06], [0.85, 0.06], [1, 0]], u);
+    p.eject = u > 0.38 && u < 0.46;
+    at(d * 0.12, 'leverDown');
+    at(d * 0.6, 'leverUp');
+    return { pose: p, cues, done: u >= 1 };
+  }
+  if (equip.reloadStyle === 'gate') {
+    // シングルアクション: 撃つたびに親指で撃鉄を起こす
+    const u = age / 0.45;
+    p.hammer = track([[0.25, 0], [0.6, 1], [0.8, 0]], u);
+    p.roll = track([[0.2, 0], [0.5, 0.12], [1, 0]], u);
+    at(0.27, 'hammer');
     return { pose: p, cues, done: u >= 1 };
   }
   if (equip.pumpAction) {
