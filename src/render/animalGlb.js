@@ -12,7 +12,6 @@
  * - 大きさは種類ごとの「背の高さ」に合わせて縮める。glTF は +Z が正面、ゲームの heading も +Z 基準。
  * - 材質は世界の他の物とそろえて StandardMaterial（光沢ほぼ無し）に置き換える。
  */
-import { paletteColor } from './externalColor.js';
 
 const { TransformNode, StandardMaterial, Color3, Vector3, Quaternion } = BABYLON;
 
@@ -240,4 +239,26 @@ export class AnimalGlbLibrary {
     this.live.add(api);
     return api;
   }
+}
+
+// ---- 外部モデルの色（家畜・銃で共通。2026-12-16 仕様「外部モデルの色は全部まとめて直す」）----
+// glTF の色はリニアなので sRGB に直し、彩度を少し落として明るさを白飛び・黒つぶれしない範囲に収める。
+
+/**
+ * @param {BABYLON.Color3} linear glTF の色（リニア）
+ * @param {{ saturation?: number, min?: number, max?: number }} [options] 彩度の倍率（1 = そのまま）、明るさの下限・上限
+ */
+export function paletteColor(linear, { saturation = 0.82, min = 0.1, max = 0.88 } = {}) {
+  const toGamma = (v) => Math.pow(Math.max(0, Math.min(1, v)), 1 / 2.2);
+  let r = toGamma(linear.r);
+  let g = toGamma(linear.g);
+  let b = toGamma(linear.b);
+  const gray = 0.3 * r + 0.59 * g + 0.11 * b;
+  r = gray + (r - gray) * saturation;
+  g = gray + (g - gray) * saturation;
+  b = gray + (b - gray) * saturation;
+  const peak = Math.max(r, g, b);
+  const scale = peak > max ? max / peak : 1;
+  const clamp = (v) => Math.max(min, v * scale);
+  return new BABYLON.Color3(clamp(r), clamp(g), clamp(b));
 }

@@ -9,7 +9,7 @@
  * - 動く部品（マガジン・ボルト・ポンプ・中折れの銃身など）がモデルに分かれていれば名前で探し、装填の動きで動かす。
  * - 材質は世界の他の物とそろえて StandardMaterial（光沢ほぼ無し）に置き換える。
  */
-import { paletteColor } from './externalColor.js';
+import { paletteColor } from './animalGlb.js';
 
 const { TransformNode, StandardMaterial, Color3, Vector3 } = BABYLON;
 
