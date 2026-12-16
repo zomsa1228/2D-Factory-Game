@@ -756,19 +756,8 @@ body.is-intro #ui-root > *:not(.logi-comms):not(.landing-skip) { visibility: hid
 }
 .landing-skip .icon { width: 16px; height: 16px; }
 
-/* スマホ: ふだんの通信は操作の邪魔をしない（タップを通す）。縦は画面の上の方、横はコンパスの上に小さく */
-body.is-touch .logi-comms:not(.is-dialog) .logi-comms__card { pointer-events: none; }
-body.is-touch .logi-comms { width: min(440px, calc(100% - 16px)); }
-body.is-touch .logi-comms__text { font-size: 12.5px; line-height: 1.5; }
-body.is-touch .logi-comms.is-dialog { bottom: calc(24px + var(--safe-bottom, 0px)); top: auto; }
-body.is-touch .logi-comms.is-dialog .logi-comms__text { font-size: 14px; }
-@media (orientation: portrait) {
-  body.is-touch .logi-comms:not(.is-dialog) { top: calc(236px + var(--safe-top, 0px)); bottom: auto; }
-}
-@media (orientation: landscape) {
-  body.is-touch .logi-comms:not(.is-dialog) { bottom: calc(154px + var(--safe-bottom, 0px)); width: min(400px, calc(100% - 340px)); }
-  body.is-touch .logi-comms:not(.is-dialog) .logi-comms__card { padding: 5px 10px; }
-}
+/* スマホ: ふだんの通信は操作の邪魔をしない（タップを通す）。2.8.0 で縦横とも画面の下に小さく（2026-12-15 ユーザー）。位置は末尾の 2.8.0 の節 */
+html body.is-touch .logi-comms:not(.is-dialog) .logi-comms__card { pointer-events: none; }
 
 /* 1.0.0 段階7c（E18⑤）: 納品数が増えたとき、数字が少し跳ねる */
 .hud-task__count.is-bump { display: inline-block; animation: hud-count-bump 0.32s cubic-bezier(.34,1.56,.64,1); color: #ffd36b; }
@@ -817,3 +806,102 @@ body.is-touch .touch-controls .fps-btn--view.is-active, .touch-controls .fps-btn
 body.is-touch .hud-menu .btn--view { display: none; }
 /* 一人称視点で武器を持っていないときの照準は中央の点だけ */
 .fp-crosshair.is-dot .fp-crosshair__line { display: none; }
+
+/* ---------- 2.8.0 基礎UI・操作（2026-12-16） ---------- */
+/* 建築メニュー: 素材が足りない設備は名前を赤にしてグレーアウト（2026-12-12 ユーザー。選ぶ・メモに足すことはできる） */
+.palette-item.is-short:not(.is-locked) { opacity: 0.55; filter: grayscale(0.7); }
+.palette-item.is-short:not(.is-locked) .palette-item__name { color: var(--danger, #e2574c); }
+.palette-item.is-short.is-selected { opacity: 0.8; }
+.palette-item__memo {
+  position: absolute; right: 6px; top: 5px;
+  display: inline-flex; align-items: center; gap: 2px;
+  font-family: var(--font-mono); font-size: 10px; color: var(--amber);
+}
+
+/* 建築メモ（課題の下） */
+.build-memo { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--plate-edge, #3f454b); pointer-events: auto; }
+.build-memo__head { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; color: var(--ink); user-select: none; }
+.build-memo__title { font-weight: 600; }
+.build-memo__summary { margin-left: auto; font-size: 11px; color: var(--good, #7fd18b); }
+.build-memo__summary.is-short { color: var(--danger, #e2574c); }
+.build-memo__builds, .build-memo__mats { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.build-memo__build, .build-memo__mat { display: flex; align-items: center; gap: 5px; font-size: 12px; min-height: 22px; }
+.build-memo__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.build-memo__build .build-memo__name { flex: 1; }
+.build-memo__mats { padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.build-memo__mat .build-memo__count { margin-left: auto; font-family: var(--font-mono); }
+.build-memo__mat.is-short .build-memo__count, .build-memo__lack { color: var(--danger, #e2574c); }
+.build-memo__lack { font-size: 10px; }
+.build-memo__btn {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border: 1px solid var(--plate-edge, #3f454b); background: rgba(21, 27, 32, 0.7); color: var(--ink-dim, #b9c0c6); cursor: pointer;
+}
+.build-memo__btn:hover { color: var(--ink); border-color: var(--amber); }
+.build-memo__clear { margin-top: 4px; padding: 2px 6px; font: inherit; font-size: 11px; color: var(--ink-faint, #8c9297); background: none; border: 0; cursor: pointer; text-decoration: underline; }
+body.is-compact-portrait .build-memo__build, body.is-compact-portrait .build-memo__mat { font-size: 11px; min-height: 18px; }
+body.is-compact-portrait .build-memo__btn { width: 26px; height: 26px; }
+body.is-compact-portrait .build-memo__clear { display: none; }
+
+/* PC のターゲット切り替えボタン（‹ Z ⇄ X ›） */
+.hud-prompt { pointer-events: auto; }
+.hud-prompt__switch { opacity: 0.9; }
+.hud-prompt__switch-btn {
+  padding: 0 5px; min-height: 18px; font: inherit; font-size: 11px; color: var(--ink);
+  background: rgba(21, 27, 32, 0.55); border: 1px solid rgba(227, 230, 232, 0.6); border-radius: 3px; cursor: pointer; text-shadow: none;
+}
+.hud-prompt__switch-btn:hover { border-color: var(--amber); color: var(--amber); }
+
+/* 整理ボタン・半分に分ける */
+.inventory-tools { margin: 0 0 6px; justify-content: flex-end; }
+.xfer-inv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.sort-button .icon { flex: none; }
+.xfer-split__half { margin-left: 6px; }
+
+/* 音量: 項目ごとのミュート */
+.sound-settings__row--mute { grid-template-columns: 34px 6.5em 1fr 2.5em; }
+.sound-settings__mute.is-active { color: var(--danger, #e2574c); border-color: var(--danger, #e2574c); }
+.sound-settings__row--mute.is-muted input[type="range"], .sound-settings__row--mute.is-muted .sound-settings__value { opacity: 0.4; }
+
+/* セーブ画面: 日時と進行度 */
+.save-info { display: grid; gap: 4px; margin: 0 0 10px; padding: 8px 10px; background: rgba(255, 255, 255, 0.03); border-left: 2px solid var(--amber); }
+.save-info > div { display: grid; grid-template-columns: 9em 1fr; gap: 8px; font-size: 13px; }
+.save-info dt { color: var(--ink-dim, #b9c0c6); }
+.save-info dd { margin: 0; font-family: var(--font-body); }
+
+/* 採掘: 木などの残りHP */
+.mining__hp { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; align-self: stretch; justify-self: stretch; margin: 2px 0 6px; font-size: 12px; }
+.mining__hp[hidden] { display: none; }
+.mining__hp-label { font-family: var(--font-mono); color: var(--ink-dim, #b9c0c6); }
+.mining__hp-bar { min-width: 120px; height: 8px; background: rgba(255, 255, 255, 0.1); border: 1px solid var(--plate-edge, #3f454b); overflow: hidden; }
+.mining__hp-fill { height: 100%; background: #7fd18b; transition: width 0.18s ease-out; }
+.mining__hp[data-level="mid"] .mining__hp-fill { background: #e8b74a; }
+.mining__hp[data-level="low"] .mining__hp-fill { background: #e2574c; }
+.mining__hp-text { font-family: var(--font-mono); min-width: 4.5em; text-align: right; }
+.mining__hp.is-hit .mining__hp-bar { animation: mining-hp-hit 0.2s ease-out; }
+@keyframes mining-hp-hit { 40% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
+
+/* スマホのセリフ（2026-12-15 ユーザー「スマホのセリフUIは下に小さく」）: 縦横とも画面の下、体力バーのすぐ上に小さく。
+   ふだんの通信はタップを通す（上の pointer-events: none）ので、操作ボタンに少し重なっても押せる。会話（着陸後）は HUD が隠れるのでいちばん下 */
+html body.is-touch .logi-comms,
+html body.is-compact-portrait .logi-comms:not(.is-dialog) {
+  top: auto;
+  bottom: calc(var(--logi-touch-bottom, 64px) + var(--safe-bottom));
+  width: min(400px, calc(100% - 16px));
+}
+html body.is-touch .logi-comms.is-dialog,
+html body.is-compact-portrait .logi-comms.is-dialog { top: auto; bottom: calc(16px + var(--safe-bottom)); width: min(480px, calc(100% - 16px)); }
+@media (orientation: portrait) { html body.is-touch { --logi-touch-bottom: 80px; } }
+@media (orientation: landscape) { html body.is-touch { --logi-touch-bottom: 78px; } html body.is-touch .logi-comms:not(.is-dialog) { width: min(380px, calc(100% - 380px)); } }
+html body.is-touch .logi-comms__card { padding: 3px 28px 3px 8px; row-gap: 0; column-gap: 6px; background: linear-gradient(90deg, rgba(14, 22, 26, 0.82), rgba(18, 26, 31, 0.7)); }
+html body.is-touch .logi-comms:not(.is-dialog) .logi-comms__card { padding-right: 8px; }
+html body.is-touch .logi-comms__who { font-size: 9px; }
+html body.is-touch .logi-comms__signal { height: 9px; }
+html body.is-touch .logi-comms__text,
+html body.is-touch .logi-comms.is-dialog .logi-comms__text { font-size: 12px; line-height: 1.4; min-height: 1.4em; margin: 0; }
+html body.is-touch .logi-comms__hint { font-size: 9px; }
+html body.is-touch .logi-comms:not(.is-dialog) .logi-comms__hint { display: none; }
+html body.is-touch .logi-comms .logi-comms__skip { top: 2px; right: 2px; width: 24px; height: 24px; }
+html body.is-touch .logi-comms .logi-comms__skip svg { width: 14px; height: 14px; }
+/* スマホでは建築メモが課題を押し下げすぎないよう、一覧は高さを抑えてスクロール */
+body.is-touch .build-memo:not(.is-folded) .build-memo__builds,
+body.is-touch .build-memo:not(.is-folded) .build-memo__mats { max-height: 22vh; overflow-y: auto; }

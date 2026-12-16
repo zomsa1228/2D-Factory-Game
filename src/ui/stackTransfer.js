@@ -371,6 +371,7 @@ export class StackTransfer {
       this.panels.render();
     };
     const off = !stack;
+    const invIndex = stack && this.pick.key.startsWith('inv:') ? Number(this.pick.key.slice(4)) : null;
     const input = el('input', {
       class: 'input input--num xfer-split__num',
       type: 'number',
@@ -396,6 +397,14 @@ export class StackTransfer {
         el('button', { class: 'btn btn--sm', type: 'button', 'aria-label': '1個減らす', disabled: off || amount <= 1, onclick: () => set(amount - 1), text: '−' }),
         input,
         el('button', { class: 'btn btn--sm', type: 'button', 'aria-label': '1個増やす', disabled: off || amount >= max, onclick: () => set(amount + 1), text: '＋' }),
+        // 半分に分ける（2026-12-15 ユーザー「アイテムは半分に分けるボタンで分ける」）: 持ち物の枠の半分を空き枠へ、押すだけで分ける
+        invIndex !== null ? el('button', { class: 'btn btn--sm btn--primary xfer-split__half', type: 'button', disabled: max < 2 || !this.game.inventory.slots.includes(null), title: max < 2 ? '2個以上で分けられます' : !this.game.inventory.slots.includes(null) ? '空き枠がありません' : '半分を空き枠へ分けます', onclick: () => {
+          const to = this.game.inventory.splitHalf(invIndex);
+          if (to === null) return;
+          this.pick = null;
+          this.game.audio?.play('click');
+          this.panels.render();
+        }, text: '半分に分ける' }) : null,
       ]),
     ]);
   }

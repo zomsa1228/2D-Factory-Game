@@ -1,0 +1,494 @@
+{
+  "format": "factory-prototype-world",
+  "version": 1,
+  "savedAt": "2026-12-16T01:15:41.791Z",
+  "progress": {
+    "text": "チュートリアル 1/6",
+    "done": 0,
+    "total": 37,
+    "percent": 0
+  },
+  "world": {
+    "seed": 12345,
+    "size": "giant",
+    "sizeX": 5120,
+    "sizeZ": 5120,
+    "generator": 3,
+    "cutTrees": [],
+    "treeWood": {}
+  },
+  "tick": 88,
+  "cameraDirection": 0,
+  "cameraYaw": 0,
+  "cameraPitch": 34,
+  "player": {
+    "x": 2550.5,
+    "y": 0,
+    "z": 2571.5,
+    "facingAngle": 0,
+    "health": 100
+  },
+  "inventory": {
+    "iron_ore": 70,
+    "copper_ore": 25,
+    "iron_plate": 7,
+    "limestone": 9,
+    "iron_rod": 6,
+    "wood": 12
+  },
+  "inventoryLayout": [
+    null,
+    [
+      "iron_ore",
+      40
+    ],
+    null,
+    [
+      "copper_ore",
+      25
+    ],
+    null,
+    [
+      "iron_ore",
+      30
+    ],
+    null,
+    null,
+    [
+      "iron_plate",
+      3
+    ],
+    null,
+    null,
+    [
+      "limestone",
+      9
+    ],
+    null,
+    null,
+    [
+      "iron_plate",
+      4
+    ],
+    null,
+    null,
+    [
+      "iron_rod",
+      6
+    ],
+    null,
+    null,
+    [
+      "wood",
+      12
+    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "factory": {
+    "unlocked": [
+      "power_pole",
+      "power_wire",
+      "hub",
+      "foundation",
+      "ramp_foundation_1",
+      "ramp_corner_outer",
+      "ramp_corner_inner",
+      "ramp_foundation",
+      "paint_asphalt",
+      "paint_line_white",
+      "paint_line_yellow",
+      "paint_lane",
+      "paint_stop",
+      "paint_arrow",
+      "paint_start",
+      "paint_goal",
+      "paint_parking",
+      "paint_erase",
+      "target_dummy",
+      "foundation_2x2",
+      "wall",
+      "wall_half",
+      "door",
+      "wall_low",
+      "wall_low_half",
+      "storage_small"
+    ],
+    "carriedContainers": [],
+    "buildings": [
+      {
+        "id": "b1",
+        "typeId": "hub",
+        "x": 2557,
+        "y": 0,
+        "z": 2557,
+        "rotation": 0,
+        "shape": null,
+        "fuel": null,
+        "fuelEnergy": 0,
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      },
+      {
+        "id": "b2",
+        "typeId": "storage_small",
+        "x": 2548,
+        "y": 0,
+        "z": 2573,
+        "rotation": 0,
+        "shape": null,
+        "storage": {
+          "wood": 20,
+          "iron_plate": 5,
+          "iron_ore": 64,
+          "copper_ore": 10,
+          "limestone": 3
+        },
+        "nodeId": null,
+        "recipeId": null,
+        "input": null,
+        "output": null,
+        "progress": 0,
+        "clockSpeed": 1,
+        "startupTicks": 0
+      }
+    ]
+  },
+  "lines": [],
+  "vehicles": [],
+  "trains": [],
+  "timing": {},
+  "hub": {
+    "version": 2,
+    "selectedId": "phase0_1",
+    "delivered": {},
+    "sinkProgress": 0,
+    "launch": null,
+    "shuttle": null,
+    "history": [],
+    "started": [],
+    "tutorialSkipped": false,
+    "tickets": 0,
+    "ticketsEarned": 0,
+    "features": [],
+    "elevator": {
+      "order": null,
+      "delivered": {},
+      "shuttleTicks": 0,
+      "shipping": false,
+      "shipped": 0,
+      "totals": {}
+    }
+  },
+  "cloud": {},
+  "handcraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "equipCraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "gunCraft": {
+    "selectedId": null,
+    "progress": 0
+  },
+  "gunsmith": {
+    "version": 2,
+    "loadouts": {}
+  },
+  "hotbar": {
+    "slots": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "dismissed": [],
+    "selected": 0
+  },
+  "gear": {
+    "pickaxe": "pickaxe",
+    "axe": "axe",
+    "back": null,
+    "parachute": null
+  },
+  "chainsaw": {
+    "fuelMJ": 0
+  },
+  "sink": {
+    "total": 0,
+    "lifetime": 0,
+    "issued": 0
+  },
+  "mapPoints": {
+    "nextId": 1,
+    "points": []
+  },
+  "buildMemo": {
+    "entries": [
+      [
+        "smelter",
+        2
+      ],
+      [
+        "miner",
+        1
+      ],
+      [
+        "constructor",
+        1
+      ]
+    ],
+    "folded": false
+  },
+  "story": {
+    "seen": [
+      "first_iron",
+      "first_copper"
+    ],
+    "log": [
+      {
+        "speaker": "logi",
+        "text": "鉄鉱石を手に入れましたね。鉱石はこのままでは使えないので、精錬してください。手作業で精錬して事故っても労災は出ません。"
+      },
+      {
+        "speaker": "logi",
+        "text": "銅鉱石。電線の材料です。電線で感電しても労災は出ませんが、電線の破損は請求されます。"
+      }
+    ],
+    "items": [
+      "wood",
+      "wire",
+      "iron_ore",
+      "copper_ore",
+      "iron_plate",
+      "limestone",
+      "iron_rod"
+    ],
+    "unlocks": [
+      "power_pole",
+      "power_wire",
+      "hub",
+      "foundation",
+      "ramp_foundation_1",
+      "ramp_corner_outer",
+      "ramp_corner_inner",
+      "ramp_foundation",
+      "paint_asphalt",
+      "paint_line_white",
+      "paint_line_yellow",
+      "paint_lane",
+      "paint_stop",
+      "paint_arrow",
+      "paint_start",
+      "paint_goal",
+      "paint_parking",
+      "paint_erase",
+      "target_dummy",
+      "foundation_2x2",
+      "wall",
+      "wall_half",
+      "door",
+      "wall_low",
+      "wall_low_half",
+      "storage_small"
+    ],
+    "biomes": [
+      "plains"
+    ],
+    "placed": [
+      "hub",
+      "storage_small"
+    ],
+    "farthest": 15,
+    "introDone": true
+  },
+  "dayClock": {
+    "minutes": 421.21,
+    "day": 0
+  },
+  "ammo": {},
+  "farm": {
+    "crops": [],
+    "piles": [],
+    "animals": [
+      {
+        "type": "cow",
+        "x": 2523.81,
+        "z": 2554.81,
+        "y": 0,
+        "hp": 40,
+        "heading": -0.58,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2523.54,
+        "z": 2554.8,
+        "y": 0,
+        "hp": 40,
+        "heading": 4.52,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "cow",
+        "x": 2523.85,
+        "z": 2557.33,
+        "y": 0,
+        "hp": 40,
+        "heading": -0.17,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2597.83,
+        "z": 2557.38,
+        "y": 0,
+        "hp": 40,
+        "heading": 1.91,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2597.75,
+        "z": 2556.75,
+        "y": 0,
+        "hp": 40,
+        "heading": -0.42,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2597.32,
+        "z": 2555.6,
+        "y": 0,
+        "hp": 40,
+        "heading": -1.39,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "sheep",
+        "x": 2597.45,
+        "z": 2557.45,
+        "y": 0,
+        "hp": 40,
+        "heading": -1.33,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2576.96,
+        "z": 2564.12,
+        "y": 0,
+        "hp": 40,
+        "heading": 1.92,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2576.76,
+        "z": 2564.22,
+        "y": 0,
+        "hp": 40,
+        "heading": 1.21,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2577.06,
+        "z": 2562.85,
+        "y": 0,
+        "hp": 40,
+        "heading": 0.03,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "pig",
+        "x": 2576.68,
+        "z": 2563.18,
+        "y": 0,
+        "hp": 40,
+        "heading": 1.83,
+        "grow": 0,
+        "breed": 0,
+        "egg": 0
+      },
+      {
+        "type": "chicken",
+        "x": 2554.41,
+        "z": 2590.85,
+        "y": 0,
+        "hp": 16,
+        "heading": 4.52,
+        "grow": 0,
+        "breed": 0,
+        "egg": 579
+      },
+      {
+        "type": "chicken",
+        "x": 2555.44,
+        "z": 2590,
+        "y": 0,
+        "hp": 16,
+        "heading": 4.36,
+        "grow": 0,
+        "breed": 0,
+        "egg": 320
+      },
+      {
+        "type": "chicken",
+        "x": 2555.4,
+        "z": 2591.35,
+        "y": 0,
+        "hp": 16,
+        "heading": 0.29,
+        "grow": 0,
+        "breed": 0,
+        "egg": 334
+      }
+    ]
+  },
+  "gameVersion": "0.7.1",
+  "gunsVersion": 2,
+  "sizeVersion": 2,
+  "creative": false,
+  "mods": [],
+  "loadGuard": {
+    "suppressed": false
+  }
+}

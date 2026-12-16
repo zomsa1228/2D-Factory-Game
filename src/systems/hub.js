@@ -168,6 +168,26 @@ export class HubSystem {
     return { phase: phase.number, name: phase.name, done: phase.steps.filter((step) => this.isDone(step.id)).length, total: phase.steps.length };
   }
 
+  /**
+   * 進行度の要約（2026-12-15 ユーザー「セーブ画面に日時と進行度を出す」）。セーブにも入れてタイトル・セーブ画面で出す
+   * @returns {{ text: string, done: number, total: number, percent: number }}
+   */
+  progressSummary() {
+    const tasks = this.tasks;
+    const done = tasks.filter((task) => this.isDone(task.id)).length;
+    const total = tasks.length;
+    const percent = total ? Math.floor((done / total) * 100) : 0;
+    let text;
+    if (this.allDone) text = 'すべてのフェーズを完了';
+    else if (!this.tutorialDone && !this.tutorialSkipped) text = `チュートリアル ${Math.min(this.tutorialIndex + 1, this.tutorial.length)}/${this.tutorial.length}`;
+    else {
+      const main = this.phases.filter((phase) => !phase.independent);
+      const phase = main.find((entry) => this.phaseOpen(entry) && entry.steps.some((step) => !this.isDone(step.id))) ?? main[main.length - 1];
+      text = phase ? `フェーズ${phase.number}「${phase.name}」 ${phase.steps.filter((step) => this.isDone(step.id)).length}/${phase.steps.length}` : '';
+    }
+    return { text, done, total, percent };
+  }
+
   get state() {
     if (this.launch) return HubState.LAUNCHING;
     const task = this.currentTask;

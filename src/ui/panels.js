@@ -9,11 +9,12 @@ import { el, itemIcon, formatNumber } from './dom.js';
 import { MapView } from './mapView.js';
 import { ATTACHMENT_SLOTS } from '../systems/gunsmith.js';
 import { HubState } from '../systems/hub.js';
-import { storageOf, isStorageDef, StorageBox } from '../systems/storage.js';
+import { storageOf, isStorageDef, StorageBox, sortCounts } from '../systems/storage.js';
+import { itemSortCompare } from '../systems/inventory.js';
 import { StackTransfer, inventorySlot, boxStacks, boxSlot, bufferSlot } from './stackTransfer.js';
 import { GATE_ROLES, formatTime } from '../systems/timing.js';
 import { isFluidItem } from '../systems/fluids.js';
-import { AUTOSAVE_CHOICES, CompatibilityError, describeCompatibility } from '../systems/saveSystem.js';
+import { AUTOSAVE_CHOICES, CompatibilityError, describeCompatibility, saveHeadline, formatSaveDate } from '../systems/saveSystem.js';
 import { qrTransferSection } from './qrTransfer.js';
 import { saveStore } from '../core/saveStore.js';
 import { showEndlessWorldDialog } from './endlessWorldDialog.js';
@@ -247,6 +248,7 @@ export class Panels {
     const grid = this.inventoryGrid();
     return [
       this.header('持ち物', `${inventory.usedStacks()} / ${inventory.maxStacks} 枠を使用（1枠64個まで）`),
+      el('div', { class: 'panel__actions inventory-tools' }, [this.sortButton('inventory')]),
       el('div', { class: 'inventory-layout' }, [
         this.renderGearWindow(),
         el('div', { class: 'inventory-main' }, [grid, detail]),
@@ -256,6 +258,25 @@ export class Panels {
         ? el('button', { class: 'btn', type: 'button', onclick: () => this.open('cloud'), text: 'クラウドストレージを開く' })
         : null,
     ];
+  }
+
+  /**
+   * 整理ボタン（2026-12-12/12-15 ユーザー）: 同じアイテムをまとめ、並べ替えて空き枠を詰める。
+   * 並べ方はオプション→設定→表示の「整理ボタンの並べ方」（種類順・名前順）。
+   * @param {'inventory'|object} target 'inventory' か、種類ごとの合計で持つ箱の中身（{ item: 個数 }）
+   */
+  sortButton(target, label = '整理') {
+    const game = this.game;
+    const mode = game.settings?.get('sortMode') ?? 'kind';
+    const modeName = mode === 'name' ? '名前順' : '種類順';
+    return el('button', { class: 'btn btn--sm btn--labeled sort-button', type: 'button', title: `${label}: 同じアイテムをまとめて${modeName}に並べ、空き枠を詰めます（並べ方はオプション→設定で切り替え）`, onclick: () => {
+      const compare = itemSortCompare(game.data, mode);
+      if (target === 'inventory') game.inventory.sortBy(compare);
+      else sortCounts(target, compare);
+      this.transfer.pick = null;
+      game.audio?.play('click');
+      this.render();
+    } }, [icon('arrow-down-wide-narrow', { size: 15 }), el('span', { class: 'btn__label', text: `${label}（${modeName}）` })]);
   }
 
   /** 持ち物で選んでいる枠の番号（選んでいなければ null） */
@@ -278,7 +299,10 @@ export class Panels {
   inventoryTransferSection() {
     const { inventory } = this.game;
     return [
-      el('h3', { class: 'panel__section xfer-inv-title', text: `持ち物（${inventory.usedStacks()} / ${inventory.maxStacks} 枠）` }),
+      el('div', { class: 'xfer-inv-head' }, [
+        el('h3', { class: 'panel__section xfer-inv-title', text: `持ち物（${inventory.usedStacks()} / ${inventory.maxStacks} 枠）` }),
+        this.sortButton('inventory', '持ち物を整理'),
+      ]),
       this.inventoryGrid(),
       el('p', { class: 'panel__subtitle xfer-help xfer-help--mouse kb-only', text: 'アイコンをドラッグして出し入れ。右クリックで半分を選ぶ、Shift＋クリックかダブルクリックで反対側へ全部送る。押して選ぶと数を決めて分けられます。' }),
       el('p', { class: 'panel__subtitle xfer-help xfer-help--touch', text: 'アイコンを長押ししてドラッグで出し入れ。押して選ぶと下の帯で数を決め、置きたい枠を押して移動・分割できます。' }),
@@ -1642,6 +1666,7 @@ export class Panels {
       grid,
       rows.length ? null : el('p', { class: 'panel__empty', text: def.deathCrate ? '空です。' : '空です。下の持ち物からアイコンをドラッグして入れられます。' }),
       el('div', { class: 'panel__actions' }, [
+        rows.length > 1 ? this.sortButton(building.storage, '倉庫を整理') : null,
         el('button', { class: 'btn', type: 'button', disabled: rows.length === 0, onclick: () => {
           let full = false;
           for (const [item, amount] of Object.entries(building.storage)) {
@@ -2018,6 +2043,7 @@ export class Panels {
     return [
       el('p', { class: 'panel__subtitle', text: `保管 ${cloud.usedStacks()} / ${cloud.stacks} スタック${factory.features.has('cloud_storage') ? '・インターネット解放済み（どこからでも出し入れできます）' : ''}` }),
       grid,
+      Object.keys(factory.cloudCounts).length > 1 ? el('div', { class: 'panel__actions' }, [this.sortButton(factory.cloudCounts, '保管を整理')]) : null,
       Object.keys(factory.cloudCounts).length ? null : el('p', { class: 'panel__empty', text: 'まだ何も保管していません。下の持ち物からアイコンをドラッグして入れられます。' }),
     ];
   }
@@ -2478,6 +2504,12 @@ export class Panels {
         check('showPerf', '負荷表示（FPS など）を出す', (on) => { game.hud.showPerf = on; }),
         // スマホ縦画面のコンパクトUI（2026-12-10。src/ui/portraitCompact.js）
         check('compactPortrait', 'スマホ縦画面はコンパクトなUIにする（課題はタップでたたむ）'),
+        // 整理ボタンの並べ方（2026-12-15 ユーザー: 種類順と名前順を設定で切り替え）
+        el('label', { class: 'field sound-settings__row options-row' }, [
+          el('span', { text: '整理ボタンの並べ方' }),
+          el('select', { class: 'select', 'aria-label': '整理ボタンの並べ方', onchange: (event) => settings.set('sortMode', event.target.value) },
+            [['kind', '種類順（原料→インゴット→部品…）'], ['name', '名前順']].map(([value, text]) => el('option', { value, text, selected: settings.get('sortMode') === value }))),
+        ]),
         // 垂直同期・FPS上限（2026-12-04 ユーザー指示。仕組みは src/core/frameScheduler.js）
         check('vsync', '垂直同期', () => this.render()),
         el('label', { class: 'field sound-settings__row options-row' }, [
@@ -2592,7 +2624,35 @@ export class Panels {
     ];
     // スマホ（タッチ）ではコントローラーを先に出し、いちばん上に「UI配置の調整」を置く（2026-12-10 ユーザー「UI調整モードを操作設定のタブに」）
     if (game.touch?.enabled) sections.reverse();
-    return [status, this.renderUiLayoutSection(), ...sections].filter(Boolean);
+    return [status, this.renderUiLayoutSection(), this.renderUiInsetSection(), ...sections].filter(Boolean);
+  }
+
+  /**
+   * UIの全体範囲（2026-12-14 ユーザー「iPhoneでUIの全体範囲を調整可能に」）。
+   * 画面の上下左右の端からUI全体を離す量。ノッチ・角の丸み・ホームバーでUIが切れる・押しにくいときに使う。
+   */
+  renderUiInsetSection() {
+    const settings = this.game.settings;
+    const row = (key, label) => {
+      const value = el('span', { class: 'sound-settings__value options-value', text: `${settings.get(key)}px` });
+      const input = el('input', { type: 'range', min: '0', max: '80', step: '2', value: String(settings.get(key)), 'aria-label': `UIの範囲 ${label}`, oninput: (event) => {
+        value.textContent = `${event.target.value}px`;
+        settings.set(key, Number(event.target.value));
+      } });
+      return el('label', { class: 'field sound-settings__row options-row' }, [el('span', { text: label }), input, value]);
+    };
+    return el('div', { class: 'save-section ui-inset-section' }, [
+      el('h3', { class: 'save-section__title', text: 'UIの全体範囲' }),
+      el('p', { class: 'save-note', text: '画面の端からUI全体を離します。iPhone のノッチ（画面上の切り欠き）・角の丸み・下のホームバーでUIが切れたり押しにくいときに広げてください。端末の安全領域に足されます。' }),
+      row('uiInsetTop', '上'),
+      row('uiInsetBottom', '下'),
+      row('uiInsetLeft', '左'),
+      row('uiInsetRight', '右'),
+      el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', onclick: () => {
+        settings.resetUiInsets();
+        this.render();
+      }, text: 'UIの範囲を初期に戻す' })]),
+    ]);
   }
 
   /** 操作設定タブ: スマホのUI配置の調整（操作ボタン・画面の表示・パネル・ダイアログ） */
@@ -2719,15 +2779,18 @@ export class Panels {
   /** 音量（オプションの設定タブ）。スライダーは動かした瞬間に反映して保存する */
   renderSoundSection() {
     const audio = this.game.audio;
-    const muteToggle = el('input', { type: 'checkbox', checked: audio.settings.muted, onchange: (event) => {
-      audio.setMuted(event.target.checked);
-      this.game.hud.refreshMute();
-    } });
     return el('div', { class: 'save-section sound-settings' }, [
       el('h3', { class: 'save-section__title', text: '音量' }),
-      el('label', { class: 'field field--check' }, [muteToggle, el('span', { text: 'すべての音を消す' })]),
       ...AUDIO_BUSES.map((bus) => {
         const value = el('span', { class: 'sound-settings__value', text: `${Math.round(audio.settings[bus.id] * 100)}` });
+        // 項目ごとのミュート（2026-12-14 ユーザー「音量調整項目ごとにミュート可能に」）。音量は覚えたまま消すだけ
+        const busMuted = audio.isBusMuted(bus.id);
+        const mute = el('button', { class: `btn btn--icon btn--sm sound-settings__mute${busMuted ? ' is-active' : ''}`, type: 'button', 'aria-pressed': String(busMuted), 'aria-label': `${bus.label}を${busMuted ? '鳴らす' : 'ミュート'}`, title: `${bus.label}を${busMuted ? '鳴らす（いまはミュート）' : 'ミュートする'}`, onclick: (event) => {
+          event.preventDefault();
+          audio.setBusMuted(bus.id, !audio.isBusMuted(bus.id));
+          if (bus.id === 'master') this.game.hud.refreshMute();
+          this.render();
+        } }, [icon(busMuted ? 'volume-x' : 'volume-2', { size: 16 })]);
         const slider = el('input', { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(audio.settings[bus.id] * 100)), 'aria-label': `${bus.label}の音量`, oninput: (event) => {
           audio.setVolume(bus.id, Number(event.target.value) / 100);
           value.textContent = event.target.value;
@@ -2735,7 +2798,7 @@ export class Panels {
           if (bus.id === 'music') return; // BGM は確認音を鳴らさない（流れている曲の音量がそのまま変わる）
           audio.play(bus.id === 'ui' ? 'click' : bus.id === 'ambient' ? 'container' : bus.id === 'voice' ? 'voiceAttack' : 'place');
         } });
-        return el('label', { class: 'field sound-settings__row' }, [el('span', { text: bus.label }), slider, value]);
+        return el('div', { class: `field sound-settings__row sound-settings__row--mute${busMuted ? ' is-muted' : ''}` }, [mute, el('span', { text: bus.label }), slider, value]);
       }),
       el('p', { class: 'save-note', text: '効果音: 効果音ラボ（soundeffect-lab.info）' }),
       el('p', { class: 'save-note', text: `BGM: PeriTune（peritune.com） ${BGM_CREDITS.join(' / ')}` }),
@@ -2843,12 +2906,25 @@ export class Panels {
       }
       storeNote.textContent = saveStore.describe();
     });
-    const lastSaved = saveSystem.lastSavedAt ? `最終保存 ${saveSystem.lastSavedAt.toLocaleTimeString('ja-JP')}` : 'まだ保存していません';
+    // 2026-12-15 ユーザー「セーブ画面に日時と進行度を出す」: 保存してあるセーブの日時・その時の進行度と、いまの進行度
+    const stored = saveHeadline(saveStore.get?.() ?? null);
+    const savedAt = saveSystem.lastSavedAt ?? stored.savedAt;
+    const progressLine = (progress) => (progress?.text ? `${progress.text}（全体 ${progress.percent ?? 0}%・課題 ${progress.done ?? 0}/${progress.total ?? 0}）` : '—');
+    const nowProgress = this.game.hub.progressSummary();
+    let savedAtNode = null;
+    let savedProgressNode = null;
+    const saveInfo = el('dl', { class: 'save-info' }, [
+      el('div', {}, [el('dt', { text: '保存した日時' }), (savedAtNode = el('dd', { text: savedAt ? formatSaveDate(savedAt) : 'まだ保存していません' }))]),
+      el('div', {}, [el('dt', { text: '保存した時の進行度' }), (savedProgressNode = el('dd', { text: stored.progress ? progressLine(stored.progress) : '—' }))]),
+      el('div', {}, [el('dt', { text: 'いまの進行度' }), el('dd', { text: progressLine(nowProgress) })]),
+    ]);
+    const lastSaved = saveSystem.lastSavedAt ? `最終保存 ${formatSaveDate(saveSystem.lastSavedAt)}` : 'まだ保存していません';
 
     return [
       this.header('セーブ・ロード', `ワールドはJSONとして保存します。自動保存は${saveSystem.autosaveMinutes}分ごと（ブラウザ内）。`),
       el('div', { class: 'save-section' }, [
         el('h3', { class: 'save-section__title', text: 'ブラウザ内に保存' }),
+        saveInfo,
         el('div', { class: 'panel__actions' }, [
           el('button', { class: 'btn btn--primary', type: 'button', onclick: () => {
             // 2026-12-08: この端末（localStorage）とクラウド（Claudeアカウント）の両方へ。結果を分けて出す
@@ -2856,6 +2932,8 @@ export class Panels {
               setStatus('この環境ではブラウザ内に保存できません。「JSONを書き出す」か「コピー」で残してください', 'warn');
               return;
             }
+            savedAtNode.textContent = formatSaveDate(saveSystem.lastSavedAt ?? new Date());
+            savedProgressNode.textContent = progressLine(this.game.hub.progressSummary());
             const { local, cloud, done } = saveSystem.lastWrite;
             if (!cloud) {
               setStatus('この端末に保存しました', 'good');
@@ -3220,7 +3298,7 @@ export class Panels {
       ['リロード（銃）', k('reload'), 'リロードボタン'],
       ['構える（銃・弓、一人称）', `右クリック長押し（${k('aim')} で切り替え）。構えている間はマウスで視点・左クリックで画面の中央へ撃つ`, '「構える」ボタンで切り替え。画面をなぞって視点・攻撃ボタンで画面の中央へ撃つ'],
       ['一人称視点 ⇔ 三人称視点', `${k('view')} / 右上の目のボタン。一人称の間はマウスで視点（カーソルが外れたら画面をクリック）・画面の中央が調べる・撃つ向き。銃・弓は構えずに撃つと腰だめ`, '「視点」ボタンで切り替え。画面をなぞって視点・画面の中央の物を調べる・撃つ'],
-      ['調べる対象（↓）', `マウスカーソルを合わせる（クリックでそのまま実行）/ ${k('targetLeft')} 左の隣 / ${k('targetRight')} 右の隣`, '十字キー（←→ 左右の隣・↑ 一番近いもの・↓ やめる）/ 対象をタップでそのまま実行'],
+      ['調べる対象（↓）', `マウスカーソルを合わせる（クリックでそのまま実行）/ ${k('targetLeft')} 左の隣 / ${k('targetRight')} 右の隣（名前の横の ‹ ⇄ › でも。最初は画面の左端・右端から）`, '十字キー（←→ 左右の隣。最初は左端・右端から・↑ 一番近いもの・↓ やめる）/ 対象をタップでそのまま実行'],
       ['カメラ回転（90°）', '右上の回転ボタン', '右上の回転ボタン'],
       ['カメラ自由回転', '右ドラッグ / 中ドラッグ（銃・弓を持っている間の右ボタンは構える）', '画面をドラッグ'],
       ['建築モード', k('build'), '建築'],

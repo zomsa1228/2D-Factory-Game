@@ -126,7 +126,25 @@ const DEFAULTS = {
   fpsLimit: 240, // 60 / 120 / 240（frameScheduler.FPS_LIMITS）
   firstPersonView: false, // 普段の視点を一人称にする（2026-12-10。H キー・目のボタンで切り替え）
   compactPortrait: true, // スマホ縦画面はコンパクトUI（2026-12-10。src/ui/portraitCompact.js）
+  // 整理ボタンの並べ方（2026-12-15 ユーザー: 種類順と名前順の両方を実装し設定で切り替え）。'kind' / 'name'
+  sortMode: 'kind',
+  // UIの全体範囲（2026-12-14 ユーザー「iPhoneでUIの全体範囲を調整可能に」）: 画面の端からUIを離す量（px）。
+  // 端末の安全領域（ノッチ・角の丸み）に足す。applyUiInsets で --safe-* に当てる
+  uiInsetTop: 0,
+  uiInsetBottom: 0,
+  uiInsetLeft: 0,
+  uiInsetRight: 0,
 };
+
+/** UIの全体範囲（uiInset*）を CSS の --safe-top などに当てる。全UIはこの変数で画面の端から離している */
+export function applyUiInsets(settings) {
+  const root = document.documentElement;
+  for (const [side, key] of [['top', 'uiInsetTop'], ['bottom', 'uiInsetBottom'], ['left', 'uiInsetLeft'], ['right', 'uiInsetRight']]) {
+    const extra = Math.max(0, Math.min(120, Number(settings.get(key)) || 0));
+    if (extra) root.style.setProperty(`--safe-${side}`, `calc(env(safe-area-inset-${side}, 0px) + ${extra}px)`);
+    else root.style.removeProperty(`--safe-${side}`);
+  }
+}
 
 const KEY_NAMES = {
   Space: 'Space', Tab: 'Tab', Enter: 'Enter', Backspace: 'BackSpace', Escape: 'Esc',
@@ -181,6 +199,7 @@ export class GameSettings {
       if (typeof stored[key] === typeof DEFAULTS[key]) this.values[key] = stored[key];
     }
     if (![60, 120, 240].includes(this.values.fpsLimit)) this.values.fpsLimit = DEFAULTS.fpsLimit;
+    if (!['kind', 'name'].includes(this.values.sortMode)) this.values.sortMode = DEFAULTS.sortMode;
     this.keys = cloneBindings(DEFAULT_KEYS);
     if (stored.keysVersion !== KEYS_VERSION) delete stored.keys; // 初期割り当てが変わったので保存済みを使わない
     for (const [action, list] of Object.entries(stored.keys ?? {})) {
@@ -294,6 +313,11 @@ export class GameSettings {
 
   resetPad() {
     this.pad = cloneBindings(DEFAULT_PAD);
+    this.changed();
+  }
+
+  resetUiInsets() {
+    for (const key of ['uiInsetTop', 'uiInsetBottom', 'uiInsetLeft', 'uiInsetRight']) this.values[key] = DEFAULTS[key];
     this.changed();
   }
 

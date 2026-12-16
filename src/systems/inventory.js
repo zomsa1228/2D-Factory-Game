@@ -7,7 +7,25 @@
  * - 使うときは、後ろの枠（右下）から減らす。空になった枠は空きになる（ほかの枠は動かない）。
  * - 枠どうしの入れ替え（move）ができる。同じアイテムなら上限まで重ねる。
  * - 外からは、これまでと同じ count / add / remove / hasAll / counts で扱える。
+ * - 整理ボタン（sortBy）と半分に分ける（splitHalf）は 2026-12-16。
  */
+
+/**
+ * 整理の並べ方（2026-12-15 ユーザー: 種類順と名前順の両方。オプションで切り替え）
+ * - 'kind': items.json の categories の順（原料→インゴット→部品…）、同じ種類の中は items.json の順
+ * - 'name': 名前順（日本語の照合順。漢字は読みではなく文字の順）
+ * @returns {(a:string, b:string)=>number}
+ */
+export function itemSortCompare(data, mode = 'kind') {
+  if (mode === 'name') {
+    const collator = new Intl.Collator('ja');
+    return (a, b) => collator.compare(data.itemName(a), data.itemName(b)) || (a < b ? -1 : 1);
+  }
+  const itemOrder = new Map([...data.items.keys()].map((id, i) => [id, i]));
+  const categoryOrder = new Map((data.itemCategories ?? []).map((category, i) => [category.id ?? category, i]));
+  const categoryOf = (id) => categoryOrder.get(data.items.get(id)?.category) ?? 999;
+  return (a, b) => categoryOf(a) - categoryOf(b) || (itemOrder.get(a) ?? 1e9) - (itemOrder.get(b) ?? 1e9);
+}
 export class Inventory {
   /**
    * @param {number} maxStacks 枠数
@@ -194,6 +212,45 @@ export class Inventory {
     if (source.amount <= 0) this.slots[from] = null;
     if (put > 0) this.notify();
     return put;
+  }
+
+  /**
+   * 整理（2026-12-12/12-15 ユーザー）: 同じアイテムをまとめ、order の順に並べて、空き枠を詰める。
+   * @param {(a:string, b:string)=>number} compare アイテムIDの並べ方
+   */
+  sortBy(compare) {
+    const totals = this.counts;
+    const items = [...totals.keys()].sort(compare);
+    const slots = new Array(this.maxStacks).fill(null);
+    let index = 0;
+    for (const itemId of items) {
+      const stackSize = Math.max(1, this.stackSizeOf(itemId));
+      let left = totals.get(itemId);
+      while (left > 0 && index < slots.length) {
+        const put = Math.min(left, stackSize);
+        slots[index] = { itemId, amount: put };
+        index += 1;
+        left -= put;
+      }
+    }
+    this.slots = slots;
+    this.notify();
+  }
+
+  /**
+   * 半分に分ける（2026-12-15 ユーザー「アイテムは半分に分けるボタンで分ける」）: 枠の半分（切り捨て）を空き枠へ。
+   * @returns {number|null} 分けた先の枠（分けられなければ null）
+   */
+  splitHalf(index) {
+    const slot = this.slots[index];
+    if (!slot || slot.amount < 2) return null;
+    const to = this.slots.indexOf(null);
+    if (to < 0) return null;
+    const half = Math.floor(slot.amount / 2);
+    slot.amount -= half;
+    this.slots[to] = { itemId: slot.itemId, amount: half };
+    this.notify();
+    return to;
   }
 
   /** 枠の一覧（UI 表示用。空き枠は null） */

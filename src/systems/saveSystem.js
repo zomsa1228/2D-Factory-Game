@@ -133,6 +133,8 @@ export class SaveSystem {
       format: SAVE_FORMAT,
       version: SAVE_VERSION,
       savedAt: new Date().toISOString(),
+      // 進行度（2026-12-16。セーブ画面・タイトルの表示用。読み込みには使わない。先頭近くに置いて全体を読まずに取り出せるようにする）
+      progress: game.hub?.progressSummary?.() ?? null,
       world: {
         seed: game.worldConfig.seed,
         size: game.worldConfig.size,
@@ -166,6 +168,7 @@ export class SaveSystem {
       chainsaw: game.chainsaw?.toJSON() ?? null,
       sink: game.sink?.toJSON() ?? null,
       mapPoints: game.mapPoints?.toJSON() ?? null,
+      buildMemo: game.buildMemo?.toJSON() ?? null, // 建築メモ（2026-12-16）
       story: game.story?.toJSON() ?? null, // 1.0.0 段階7b: Logi の通信・ロアの記録
       dayClock: game.dayClock?.toJSON() ?? null,
       ammo: Object.fromEntries(game.ammo ?? []),
@@ -282,4 +285,29 @@ export class SaveSystem {
       if (this.saveToBrowser()) this.game.events.emit('save:autosaved', null);
     }
   }
+}
+
+/**
+ * セーブの文字列の先頭から、保存日時と進行度だけを取り出す（全体を JSON.parse しない。2026-12-16）
+ * @returns {{ savedAt: Date|null, progress: {text:string, percent:number}|null }}
+ */
+export function saveHeadline(text) {
+  if (!text) return { savedAt: null, progress: null };
+  const head = text.slice(0, 600);
+  const at = /"savedAt"\s*:\s*"([^"]+)"/.exec(head)?.[1];
+  const savedAt = at ? new Date(at) : null;
+  let progress = null;
+  const match = /"progress"\s*:\s*(\{[^{}]*\})/.exec(head);
+  if (match) {
+    try {
+      progress = JSON.parse(match[1]);
+    } catch { /* 読めなければ出さない */ }
+  }
+  return { savedAt: savedAt && !Number.isNaN(savedAt.getTime()) ? savedAt : null, progress };
+}
+
+/** 日時の表示（2026/12/16 10:05） */
+export function formatSaveDate(date) {
+  if (!date) return '';
+  return date.toLocaleString('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }

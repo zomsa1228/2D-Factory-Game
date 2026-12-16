@@ -26,7 +26,7 @@ import { WorldRenderer } from './render/worldRenderer.js';
 import { CameraRig } from './render/cameraRig.js';
 import { InputManager } from './input/inputManager.js';
 import { GamepadControls } from './input/gamepad.js';
-import { GameSettings } from './systems/gameSettings.js';
+import { applyUiInsets, GameSettings } from './systems/gameSettings.js';
 import { setBindingResolvers, refreshBindingHints } from './ui/padGlyphs.js';
 import { Player } from './entities/player.js';
 import { Inventory } from './systems/inventory.js';
@@ -35,6 +35,7 @@ import { ManualMining } from './systems/manualMining.js';
 import { HubSystem } from './systems/hub.js';
 import { SinkSystem } from './systems/sink.js';
 import { MapPoints } from './systems/mapPoints.js';
+import { BuildMemo } from './systems/buildMemo.js';
 import { StorySystem } from './systems/story.js';
 import { LandingScene } from './systems/landingScene.js';
 import { PortraitCompact } from './ui/portraitCompact.js';
@@ -190,6 +191,7 @@ class Game {
     this.hub = new HubSystem(data, this.inventory, this.factory, this.events, this.worldConfig.seed);
     this.sink = new SinkSystem(data, this.hub, this.events);
     this.mapPoints = new MapPoints(this.events);
+    this.buildMemo = new BuildMemo(data, this.events); // 建築メモ（2026-12-16）
     this.dayClock = new DayClock(data, this.events); // 昼夜（仕様 13.5）
     this.factory.sink = this.sink;
     this.handcraft = new Handcraft(data, this.inventory, this.events);
@@ -327,7 +329,9 @@ class Game {
       this.input.setKeyBindings(settings.keyBindings());
       this.frameScheduler?.configure({ vsync: settings.get('vsync'), fpsLimit: settings.get('fpsLimit') });
       refreshBindingHints();
+      applyUiInsets(settings);
     });
+    applyUiInsets(this.settings); // UIの全体範囲（2026-12-16）
     this.buildMode = new BuildMode(this);
     this.saveSystem = new SaveSystem(this);
     this.touch = new TouchControls(this, uiRoot);
@@ -474,6 +478,7 @@ class Game {
     this.hub.loadFrom({});
     this.sink.loadFrom({});
     this.mapPoints.loadFrom({});
+    this.buildMemo.loadFrom(null);
     this.story?.loadFrom({ fresh: true });
     this.dayClock.loadFrom(null);
     this.factory.setCloud({});
@@ -825,6 +830,7 @@ class Game {
     this.hub.loadFrom(saved.hub);
     this.sink.loadFrom(saved.sink ?? {});
     this.mapPoints.loadFrom(saved.mapPoints ?? {});
+    this.buildMemo.loadFrom(saved.buildMemo ?? null);
     this.story.loadFrom(saved.story ?? null);
     this.areas.reset();
     this.dayClock.loadFrom(saved.dayClock ?? null);

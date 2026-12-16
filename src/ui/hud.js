@@ -162,6 +162,10 @@ export class Hud {
       this.renderBuildPalette();
     });
     events.on('build:changed', () => this.renderBuildPalette());
+    events.on('buildMemo:changed', () => {
+      this.renderTask();
+      if (this.game.buildMode.active) this.renderBuildPalette();
+    });
     events.on('hotbar:changed', () => this.renderHotbar());
     events.on('save:autosaved', () => this.toast('自動保存しました'));
     // 1.0.0 E6: 採掘機が満杯で止まったら知らせる（読み込み直後と、続けて何台も止まったときはまとめて1回）
@@ -281,6 +285,68 @@ export class Hud {
 
   /* ---------------- 課題カード ---------------- */
   renderTask() {
+    this.renderTaskBody();
+    // 建築メモ（2026-12-16）は課題の下にくっつけて出す（UI配置の調整・縦画面のたたみも課題と一緒）
+    const memo = this.renderBuildMemo();
+    if (memo) this.taskCard.append(memo);
+  }
+
+  /**
+   * 建築メモ（2026-12-12/12-16 ユーザー）: メモした設備と、素材ごとの「必要合計／持っている数」。足りない素材は赤。
+   * 置いても減らさず、−／✕ で手で消す。
+   */
+  renderBuildMemo() {
+    const game = this.game;
+    const memo = game.buildMemo;
+    if (!memo?.size) return null;
+    const { data, inventory } = game;
+    const totals = memo.totals();
+    let shortKinds = 0;
+    const materials = [...totals].map(([item, need]) => {
+      const have = inventory.count(item);
+      const short = !game.creative && have < need;
+      if (short) shortKinds += 1;
+      return el('li', { class: `build-memo__mat${short ? ' is-short' : ''}` }, [
+        itemIcon(data, item, 'sm'),
+        el('span', { class: 'build-memo__name', text: data.itemName(item) }),
+        el('span', { class: 'build-memo__count', text: `${have}/${need}` }),
+        short ? el('span', { class: 'build-memo__lack', text: `不足${need - have}` }) : null,
+      ]);
+    });
+    const stop = (event) => event.stopPropagation();
+    const small = (iconName, label, onclick) => el('button', { class: 'build-memo__btn', type: 'button', 'aria-label': label, title: label, onpointerdown: stop, onclick: (event) => {
+      event.stopPropagation();
+      onclick();
+    } }, [icon(iconName, { size: 13 })]);
+    const head = el('div', { class: 'build-memo__head', role: 'button', tabindex: '0', 'aria-expanded': String(!memo.folded), title: memo.folded ? 'メモをひらく' : 'メモをたたむ', onpointerdown: stop, onclick: (event) => {
+      event.stopPropagation();
+      memo.setFolded(!memo.folded);
+    } }, [
+      icon('clipboard-list', { size: 14 }),
+      el('span', { class: 'build-memo__title', text: `建築メモ（${memo.size}件）` }),
+      el('span', { class: `build-memo__summary${shortKinds ? ' is-short' : ''}`, text: shortKinds ? `素材不足 ${shortKinds}種` : '素材そろっています' }),
+      icon(memo.folded ? 'chevron-down' : 'chevron-up', { size: 14 }),
+    ]);
+    if (memo.folded) return el('div', { class: 'build-memo is-folded' }, [head]);
+    const builds = [...memo.entries].map(([typeId, count]) => el('li', { class: 'build-memo__build' }, [
+      el('span', { class: 'build-memo__name', text: data.buildings.get(typeId)?.name ?? typeId }),
+      small('minus', '1つ減らす', () => memo.setCount(typeId, count - 1)),
+      el('span', { class: 'build-memo__count', text: `×${count}` }),
+      small('plus', '1つ増やす', () => memo.setCount(typeId, count + 1)),
+      small('x', 'メモから消す', () => memo.remove(typeId)),
+    ]));
+    return el('div', { class: 'build-memo' }, [
+      head,
+      el('ul', { class: 'build-memo__builds' }, builds),
+      el('ul', { class: 'build-memo__mats' }, materials),
+      el('button', { class: 'build-memo__clear', type: 'button', onpointerdown: stop, onclick: (event) => {
+        event.stopPropagation();
+        memo.clear();
+      }, text: 'メモを全部消す' }),
+    ]);
+  }
+
+  renderTaskBody() {
     const { hub, data, inventory } = this.game;
     const task = hub.currentTask;
     this.taskCard.replaceChildren();
@@ -500,6 +566,7 @@ export class Hud {
       if (def.capacityMWh) size += `・${def.capacityMWh}MWh`;
       if (def.stacks) size += `・${def.stacks}スタック`;
       const carried = def.kind === 'container' ? game.factory.carriedContainers.length : 0;
+      const memoCount = game.buildMemo?.entries.get(def.id) ?? 0;
       return el(
         'button',
         {
@@ -507,11 +574,18 @@ export class Hud {
           type: 'button',
           disabled: !unlocked,
           onclick: () => buildMode.select(def.id),
-          title: def.description,
+          // PC: 右クリックで建築メモに足す（2026-12-16）
+          oncontextmenu: (event) => {
+            event.preventDefault();
+            game.buildMemo?.add(def.id);
+            game.hud.toast(`${def.name}を建築メモに足しました`);
+          },
+          title: `${def.description ?? ''}${affordable ? '' : '\n（素材が足りません）'}${unlocked ? '\n右クリックで建築メモに足す' : ''}`,
         },
         [
           el('span', { class: 'palette-item__key kb-only', text: index + 1 }),
           el('span', { class: 'palette-item__name', text: def.name }),
+          memoCount ? el('span', { class: 'palette-item__memo', title: `建築メモに${memoCount}個` }, [icon('clipboard-list', { size: 11 }), String(memoCount)]) : null,
           !unlocked ? el('span', { class: 'palette-item__meta' }, [icon('lock', { size: 13 }), '未解放']) : el('span', { class: 'palette-item__meta', text: carried ? `${size}・持ち運び中 ${carried}個（無料で置ける）` : `${size}・${cost}` }),
         ],
       );
@@ -549,6 +623,11 @@ export class Hud {
       foldButton,
       iconButton('rotate-cw', '回転', { key: 'R', pad: 'X', onclick: () => buildMode.rotate() }),
       iconButton('trash', '撤去', { key: 'X', pad: 'Y', className: buildMode.removeMode ? 'is-active' : '', onclick: () => buildMode.toggleRemoveMode() }),
+      // 建築メモに足す（2026-12-16）。選んでいる設備を1つ足す。メモは課題の下に出る
+      def && !buildMode.removeMode ? iconButton('clipboard-list', 'メモ＋', { title: `${def.name}を建築メモに足す（必要な素材の合計が課題の下に出ます）`, onclick: () => {
+        game.buildMemo?.add(def.id);
+        game.hud.toast(`${def.name}を建築メモに足しました`);
+      } }) : null,
       ...levelTools,
       iconButton('layers', buildMode.sliceOn ? 'スライス: 入' : 'スライス: 切', { pad: 'VIEW', title: '縦スライス: いま置く高さの1段上より上を隠して、その層の全体を見る（高さ T/G に付いてくる）', className: buildMode.sliceOn ? 'is-active' : '', onclick: () => buildMode.toggleSlice() }),
       isLine && buildMode.lineStart ? iconButton('undo-2', '取消', { key: 'Esc', pad: 'B', onclick: () => buildMode.cancelLine() }) : null,
@@ -783,7 +862,19 @@ export class Hud {
         parts.push(el('span', { class: 'hud-prompt__name', text: target.label }));
         if (many) {
           if (usingPad && switchButton) parts.push(el('span', { class: 'hud-prompt__switch' }, [padGlyph(switchButton), el('span', { text: '切替' })]));
-          else if (!usingPad && !touch && switchKey) parts.push(el('span', { class: 'hud-prompt__switch', text: `${switchKey} 切替` }));
+          else if (!usingPad && !touch && switchKey) {
+            // PC のターゲット切り替えボタン（2026-12-12/12-16 ユーザー）: ← ⇄ → をクリックでも切り替える。最初の ← は左端・→ は右端から
+            const switchButton = (dir, keyText, label) => el('button', { class: 'hud-prompt__switch-btn', type: 'button', 'aria-label': label, title: label, onpointerdown: (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              game.targeting?.cycle(dir);
+            }, onclick: (event) => event.stopPropagation() }, [dir < 0 ? `‹ ${keyText}` : `${keyText} ›`]);
+            parts.push(el('span', { class: 'hud-prompt__switch' }, [
+              switchButton(-1, game.settings?.keyName('targetLeft') ?? 'Z', '左の対象へ切り替え（最初は画面の左端から）'),
+              icon('arrow-left-right', { size: 14 }),
+              switchButton(1, game.settings?.keyName('targetRight') ?? 'X', '右の対象へ切り替え（最初は画面の右端から）'),
+            ]));
+          }
         }
         // 1.0.0 E3: スマホは対象の名前の右に ✕（選ぶのをやめる）。十字キーの ↓ と同じ
         if (touch) {

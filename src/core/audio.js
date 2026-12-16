@@ -176,7 +176,7 @@ const SOUNDS = {
   waves: { files: ['loop-waves'], bus: 'ambient', volume: 0.55, loop: true, loopPad: 0.1, fade: 1.2 },
 };
 
-const DEFAULTS = { master: 0.8, music: 0.5, sfx: 0.9, ui: 0.8, ambient: 0.6, voice: 0.85, muted: false };
+const DEFAULTS = { master: 0.8, music: 0.5, sfx: 0.9, ui: 0.8, ambient: 0.6, voice: 0.85, muted: false, mutedBuses: {} };
 const BUS_IDS = ['music', 'sfx', 'ui', 'ambient', 'voice'];
 /** 主人公の声（2026-12-03 ユーザー指示で一旦止めている。true に戻すと鳴り、設定に「声」の音量も出る） */
 export const VOICE_ENABLED = false;
@@ -273,7 +273,22 @@ export class AudioSystem {
     const now = this.ctx.currentTime;
     const s = this.settings;
     this.buses.master.gain.setTargetAtTime(s.muted ? 0 : s.master, now, 0.03);
-    for (const id of BUS_IDS) this.buses[id].gain.setTargetAtTime(s[id] ?? DEFAULTS[id], now, 0.03);
+    for (const id of BUS_IDS) this.buses[id].gain.setTargetAtTime(s.mutedBuses?.[id] ? 0 : s[id] ?? DEFAULTS[id], now, 0.03);
+  }
+
+  /** 項目ごとのミュート（2026-12-14 ユーザー）。'master' は全体のミュート（settings.muted）と同じ */
+  isBusMuted(bus) {
+    return bus === 'master' ? Boolean(this.settings.muted) : Boolean(this.settings.mutedBuses?.[bus]);
+  }
+
+  setBusMuted(bus, muted) {
+    if (bus === 'master') {
+      this.setMuted(muted);
+      return;
+    }
+    this.settings.mutedBuses = { ...(this.settings.mutedBuses ?? {}), [bus]: Boolean(muted) };
+    this.applyVolumes();
+    this.saveSettings();
   }
 
   setVolume(bus, value) {

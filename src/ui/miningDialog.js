@@ -1,7 +1,7 @@
 /**
  * miningDialog.js
  * 採掘モードの小型ダイアログ（仕様9-5）。
- * 表示: 採掘対象名・リズム判定・採掘ペース・連続成功数・採掘済み数量（うちボーナス）・成功率
+ * 表示: 採掘対象名・（木などの壊せる物は残りHP）・リズム判定・採掘ペース・連続成功数・採掘済み数量（うちボーナス）・成功率
  * 1回押すと必ず1個。拍に合わせるとボーナス（2026-11-27）。
  *
  * 画面全体のクリック／タップを採掘判定に使う。ただし「中断」ボタンは判定から除外する。
@@ -33,6 +33,14 @@ export class MiningDialog {
     this.efficiency = el('span', { class: 'num' });
     this.speedFill = el('div', { class: 'mining__speed-fill' });
     this.note = el('p', { class: 'mining__note' });
+    // 壊せる物（木など）の残り（HP）。2026-12-14 ユーザー「あとどれぐらいで壊れるか分かりやすく」。鉱床は無限なので出さない
+    this.hpFill = el('div', { class: 'mining__hp-fill' });
+    this.hpText = el('span', { class: 'mining__hp-text' });
+    this.hp = el('div', { class: 'mining__hp', hidden: true, role: 'meter', 'aria-label': '残りの耐久（HP）' }, [
+      el('span', { class: 'mining__hp-label', text: 'HP' }),
+      el('div', { class: 'mining__hp-bar' }, [this.hpFill]),
+      this.hpText,
+    ]);
 
     const stats = el('dl', { class: 'mining__stats' }, [
       el('div', {}, [el('dt', { text: '採掘済み' }), el('dd', {}, [this.mined])]),
@@ -44,6 +52,7 @@ export class MiningDialog {
     this.dialog = el('section', { class: 'mining', role: 'dialog', 'aria-label': '採掘' }, [
       el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じる', title: '中断して閉じる（Esc）', dataset: { noBeat: '' }, onclick: () => game.stopMining() }, ['✕']),
       this.title,
+      this.hp,
       el('div', { class: 'mining__rhythm' }, [this.target, this.ring, this.judge]),
       this.bonusLabel = el('p', { class: 'mining__bonus' }),
       el('div', { class: 'mining__speed', title: '連続成功で次のボーナスが増えるまで' }, [this.speedFill]),
@@ -66,6 +75,31 @@ export class MiningDialog {
       padText('[A]（[X]・[RT]でも）で1個。輪が内側の円に重なる瞬間に押すとボーナス。[B]でやめる', 'span', 'pad-only'),
     );
     this.judge.textContent = '';
+    this.hp.hidden = !node.tree;
+    this.lastHp = null;
+    this.updateHp();
+  }
+
+  /** 木の残り（取った木材1個で1減る。ボーナスの分も減る）。0 で倒れる */
+  updateHp() {
+    const node = this.game.mining.node;
+    if (!node?.tree) return;
+    const max = Math.max(1, node.initialWood ?? node.wood ?? 1);
+    const left = Math.max(0, node.wood ?? 0);
+    if (left === this.lastHp) return;
+    const hit = this.lastHp !== null && left < this.lastHp;
+    this.lastHp = left;
+    const ratio = left / max;
+    this.hpFill.style.width = `${Math.max(0, ratio * 100)}%`;
+    this.hp.dataset.level = ratio <= 0.25 ? 'low' : ratio <= 0.5 ? 'mid' : 'high';
+    this.hpText.textContent = `${left} / ${max}`;
+    this.hp.setAttribute('aria-valuenow', String(left));
+    this.hp.setAttribute('aria-valuemax', String(max));
+    if (hit) {
+      this.hp.classList.remove('is-hit');
+      void this.hp.offsetWidth;
+      this.hp.classList.add('is-hit');
+    }
   }
 
   hide() {
@@ -103,6 +137,7 @@ export class MiningDialog {
     this.combo.textContent = `${mining.combo}`;
     this.mined.textContent = mining.bonusCount ? `${mining.minedCount}（ボーナス${mining.bonusCount}）` : `${mining.minedCount}`;
     this.efficiency.textContent = `${Math.round(mining.efficiency * 100)}%`;
+    this.updateHp();
 
     // 次の成功で取れるボーナスと、次の段階までの連続成功
     const { comboPerExtraBonus = 5, maxBonusItems = 3 } = mining.config;
