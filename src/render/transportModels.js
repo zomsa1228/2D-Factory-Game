@@ -16,7 +16,16 @@ import { DIRS as DIRS4 } from '../world/directions.js';
 
 const { TransformNode, MeshBuilder, Color3, Color4, StandardMaterial, DynamicTexture, Texture, Mesh, VertexData, Matrix } = BABYLON;
 
-const BELT_SURFACE_Y = 0.26;
+/**
+ * 2026-12-16 仕様「地面のベルトはブロック中央で少し浮かせる」: ベルトの本体を BELT_LIFT だけ持ち上げ、
+ * 脚を地面まで伸ばす（地面・土台の面とベルトが重なって見えないように）。運ぶ品物の高さ（conveyor.js の BELT_HEIGHT）も同じだけ上げてある
+ */
+export const BELT_LIFT = 0.12;
+const BELT_SURFACE_Y = 0.26 + BELT_LIFT;
+const lifted = (mesh) => {
+  mesh.bakeTransformIntoVertices(Matrix.Translation(0, BELT_LIFT, 0));
+  return mesh;
+};
 
 /** ベルト面の模様（横桟と中央の矢印）。v 方向 = 進行方向。1ブロックで1周期 */
 function createBeltTexture(scene, accentHex) {
@@ -118,9 +127,9 @@ export class TransportModels {
         kit.box(PALETTE.frameLight, 0.12, 0.03, 1, side * 0.42, 0.28, 0);
       }
       // 脚
-      for (const side of [-1, 1]) kit.box(PALETTE.frameLight, 0.08, 0.08, 0.12, side * 0.4, 0, 0);
+      for (const side of [-1, 1]) kit.box(PALETTE.frameLight, 0.08, 0.08 + BELT_LIFT, 0.12, side * 0.4, -BELT_LIFT, 0);
       kit.box(PALETTE.rubber, 0.74, 0.08, 1, 0, 0.16, 0);
-      const frame = kit.build(null);
+      const frame = lifted(kit.build(null));
       const surface = quad(this.scene, `belt_surface_${def.id}`, [[-0.37, BELT_SURFACE_Y, 0.5], [0.37, BELT_SURFACE_Y, 0.5], [0.37, BELT_SURFACE_Y, -0.5], [-0.37, BELT_SURFACE_Y, -0.5]], 1);
       surface.material = this.surfaceMaterial(def);
       return [frame, surface];
@@ -160,10 +169,10 @@ export class TransportModels {
       for (const angle of [0, Math.PI / 2]) {
         for (const radius of [0.1, 0.9]) {
           const p = at(angle, radius);
-          kit.box(PALETTE.frameLight, 0.08, 0.08, 0.08, p.x, 0, p.z);
+          kit.box(PALETTE.frameLight, 0.08, 0.08 + BELT_LIFT, 0.08, p.x, -BELT_LIFT, p.z);
         }
       }
-      const frame = kit.build(null);
+      const frame = lifted(kit.build(null));
 
       // ベルト面: 円弧の帯。v は進行方向（入口0→出口1）、u は平らなベルトと同じ向きの幅方向
       const positions = [];
@@ -217,12 +226,33 @@ export class TransportModels {
       kit.box(PALETTE.rubber, 0.74, 0.08, length, 0, 0.16 + midY - 0.04, -1, { rx: angle });
       // 中間の支え
       const lowY = rise > 0 ? 0 : -1;
-      kit.box(PALETTE.frameLight, 0.08, 0.5, 0.08, -0.4, lowY + 0.05, -1);
-      kit.box(PALETTE.frameLight, 0.08, 0.5, 0.08, 0.4, lowY + 0.05, -1);
-      const frame = kit.build(null);
+      kit.box(PALETTE.frameLight, 0.08, 0.5 + BELT_LIFT, 0.08, -0.4, lowY + 0.05 - BELT_LIFT, -1);
+      kit.box(PALETTE.frameLight, 0.08, 0.5 + BELT_LIFT, 0.08, 0.4, lowY + 0.05 - BELT_LIFT, -1);
+      const frame = lifted(kit.build(null));
       const start = BELT_SURFACE_Y;
       const end = BELT_SURFACE_Y + rise;
       const surface = quad(this.scene, `ramp_surface_${def.id}`, [[-0.37, start, 0.5], [0.37, start, 0.5], [0.37, end, -2.5], [-0.37, end, -2.5]], length);
+      surface.material = this.surfaceMaterial(def);
+      return [frame, surface];
+    });
+  }
+
+  /** 坂ベルト（2026-12-16）: 地形の斜面・斜面土台の上で、1マスで1段上がる（下がる）。ルートはセルの中心、高さはベルトの y（下りは入口の高さ） */
+  slopeBelt(def, rise) {
+    return this.prototype(`belt_slope_${def.id}_${rise}`, () => {
+      const kit = new ModelKit(this.scene, `slope_${def.id}`);
+      const length = Math.SQRT2;
+      const angle = (Math.PI / 4) * (rise > 0 ? 1 : -1);
+      const midY = rise > 0 ? 0.5 : -0.5;
+      for (const side of [-1, 1]) {
+        kit.box(PALETTE.frame, 0.1, 0.22, length, side * 0.42, 0.06 + midY - 0.11, 0, { rx: angle });
+        kit.box(def.color, 0.03, 0.05, length, side * 0.475, 0.16 + midY - 0.025, 0, { rx: angle });
+      }
+      kit.box(PALETTE.rubber, 0.74, 0.08, length, 0, 0.16 + midY - 0.04, 0, { rx: angle });
+      const frame = lifted(kit.build(null));
+      const start = BELT_SURFACE_Y;
+      const end = BELT_SURFACE_Y + rise;
+      const surface = quad(this.scene, `slope_surface_${def.id}`, [[-0.37, start, 0.5], [0.37, start, 0.5], [0.37, end, -0.5], [-0.37, end, -0.5]], length);
       surface.material = this.surfaceMaterial(def);
       return [frame, surface];
     });
@@ -270,8 +300,8 @@ export class TransportModels {
       kit.box(PALETTE.frame, 0.98, 0.04, 0.98, 0, bottom + height - 0.14, 0);
       kit.hazardStripe(0.8, 0.06, 0.04, 0, inY + 0.06, 0.465, 'x', 5);
       // 入口・出口のベルト面（つながるベルトと同じ高さ）
-      kit.box(PALETTE.rubber, 0.74, 0.08, 0.45, 0, inY + 0.16, 0.25);
-      kit.box(PALETTE.rubber, 0.74, 0.08, 0.45, 0, outY + 0.16, -0.25);
+      kit.box(PALETTE.rubber, 0.74, 0.08, 0.45, 0, inY + 0.16 + BELT_LIFT, 0.25);
+      kit.box(PALETTE.rubber, 0.74, 0.08, 0.45, 0, outY + 0.16 + BELT_LIFT, -0.25);
       return [kit.build(null)];
     });
   }

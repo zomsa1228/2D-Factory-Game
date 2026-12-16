@@ -167,11 +167,13 @@ export class SaveSystem {
       mapPoints: game.mapPoints?.toJSON() ?? null,
       story: game.story?.toJSON() ?? null, // 1.0.0 段階7b: Logi の通信・ロアの記録
       dayClock: game.dayClock?.toJSON() ?? null,
+      ...(game.respawnBedId ? { respawnBedId: game.respawnBedId } : {}),
+      ...(game.hubComplexBuilt ? { hubComplexBuilt: true } : {}),
       ammo: Object.fromEntries(game.ammo ?? []),
       farm: game.farm?.toJSON() ?? null,
       gameVersion: '0.7.1',
       gunsVersion: 2, // 銃とサイトの置き換え（2026-12-10）後のセーブ。無いセーブは gunMigration.js で旧い銃のIDを付け替える
-      sizeVersion: 2, // 1.4.1: 製錬炉などを見た目の大きさ（2×2 など）に広げた後のセーブ。無いセーブは古い大きさで置いてある
+      sizeVersion: 3, // 1.4.1: 製錬炉などを見た目の大きさ（2×2 など）に広げた（2）。2.8.0: 作業台系を3×2に（3）。無いセーブは古い大きさで置いてある
       creative: game.creative,
       mods: game.data.mods.active,
       loadGuard: game.loadGuard?.toJSON() ?? null,

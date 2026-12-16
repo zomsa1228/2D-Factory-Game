@@ -109,6 +109,7 @@ export function terminalRoad(def, building) {
 /** 輸送設備の形の種類 */
 export function shapeKind(building) {
   if (building.shape?.ramp) return 'ramp';
+  if (building.shape?.slope) return 'slope';
   if (building.shape?.lift) return 'lift';
   return 'flat';
 }
@@ -124,6 +125,10 @@ export function buildingCells(def, building) {
       // 階段式: 1段上がる（下がる）のに水平3ブロック（仕様3-4）。占有は低い側の高さ
       const level = y + Math.min(0, building.shape.ramp);
       return [0, 1, 2].map((index) => ({ ...step({ x: building.x, z: building.z }, building.rotation, index), y: level }));
+    }
+    if (kind === 'slope') {
+      // 坂ベルト（2026-12-16）: 地形の斜面・斜面土台の上で、1マスで1段上がる（下がる）。占有は低い側の高さ
+      return [{ x: building.x, y: y + Math.min(0, building.shape.slope), z: building.z }];
     }
     if (kind === 'lift') {
       // 垂直式: 水平距離なしで1ブロック単位で上下する（仕様3-4）
@@ -183,6 +188,12 @@ export function itemEnds(def, building) {
       return {
         inputs: [{ x: c.x, y, z: c.z, dir: d, slot: 0 }],
         outputs: [{ x: c.x, y: y + building.shape.lift, z: c.z, dir: d, slot: 0 }],
+      };
+    }
+    if (kind === 'slope') {
+      return {
+        inputs: [{ x: c.x, y, z: c.z, dir: d, slot: 0 }],
+        outputs: [{ x: c.x, y: y + building.shape.slope, z: c.z, dir: d, slot: 0 }],
       };
     }
     // 角に固定したベルト（shape.curve）: 片方の側面からだけ受け取り、正面へ送る。1=左折（slot 1）2=右折（slot 2）
