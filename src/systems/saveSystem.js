@@ -164,7 +164,6 @@ export class SaveSystem {
       hotbar: game.hotbar.toJSON(),
       gear: game.gear?.toJSON() ?? null,
       chainsaw: game.chainsaw?.toJSON() ?? null,
-      sink: game.sink?.toJSON() ?? null,
       mapPoints: game.mapPoints?.toJSON() ?? null,
       story: game.story?.toJSON() ?? null, // 1.0.0 段階7b: Logi の通信・ロアの記録
       dayClock: game.dayClock?.toJSON() ?? null,
