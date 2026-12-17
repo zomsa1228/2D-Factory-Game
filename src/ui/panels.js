@@ -2716,12 +2716,26 @@ export class Panels {
     const m = viewMetrics();
     const now = Math.round(viewScale.f * 100);
     const note = `${auto < 1 ? `自動: ページが約${(1 / auto).toFixed(2)}倍に拡大されているので${autoPercent}%にします。` : '自動: ページの拡大は見つかっていません（100%）。'}`
-      + ` いま ${now}%（画面 ${m.screenWidth}×${m.screenHeight}・ページ ${m.innerWidth}×${m.innerHeight}・画素比 ${Math.round(m.dpr * 100) / 100}・文字 ${textZoom.k.toFixed(2)}倍）。変えたらいちばん下の「適用」で反映します。`;
+      + ` いま ${now}%（画面 ${m.screenWidth}×${m.screenHeight}・ページ ${m.innerWidth}×${m.innerHeight}・画素比 ${Math.round(m.dpr * 100) / 100}・文字 ${textZoom.k.toFixed(2)}倍・ボタンの文字 ${this.sampleButtonFont()}）。変えたらいちばん下の「適用」で反映します。`;
     return el('div', { class: 'ui-scale-setting' }, [
       el('div', { class: 'field sound-settings__row options-row' }, [el('span', { text: 'UIの大きさ' }), slider, valueNode]),
       el('label', { class: 'field field--check' }, [autoBox, el('span', { text: '自動（ページの拡大に合わせる）' })]),
       el('p', { class: 'save-note', text: note }),
     ]);
+  }
+
+  /** 画面のボタンの文字の大きさ（決めた大きさ / 実際に出ている大きさ）。iPhone で文字だけ大きくなる件の確認用（2026-12-17） */
+  sampleButtonFont() {
+    const button = this.panel?.querySelector('.btn');
+    if (!button) return '—';
+    const computed = parseFloat(getComputedStyle(button).fontSize) || 0;
+    const probe = document.createElement('span');
+    probe.textContent = 'あ';
+    probe.style.cssText = 'display:inline-block;line-height:1;visibility:hidden;position:absolute';
+    button.append(probe);
+    const shown = probe.getBoundingClientRect().height / (viewScale.f || 1);
+    probe.remove();
+    return `${Math.round(computed * 10) / 10}px / ${Math.round(shown * 10) / 10}px`;
   }
 
   /** オプションのいちばん下の「適用」（いまは UIの大きさ を反映する） */

@@ -253,3 +253,16 @@ body:has(.panel-overlay:not([hidden])) .hud-perf { display: none !important; }
 @media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
   .panel-overlay > .panel { overflow-x: hidden; }
 }
+/* 2026-12-17 ユーザー「フォームで使う要素が全部でかいね...」（iPhone の Claude アプリ）:
+   ボタン・入力欄・選択欄・ラベルなど、文字の大きさを親から受け継ぐ要素だけが約2倍になる。
+   iOS の文字の自動拡大（ページが iframe の中にあると viewport の指定が効かず、拡大の対象になる）と見て、
+   ・text-size-adjust を none（iOS で拡大を止める指定。100% が効かない場合に備える）
+   ・フォームの要素は字体・大きさを明示して受け継ぐ（端末の文字サイズ設定に合わせた既定の字体を使わせない） */
+html, body {
+  -webkit-text-size-adjust: none !important;
+  text-size-adjust: none !important;
+}
+:where(button, input, select, textarea, option, optgroup, label, legend) {
+  font-family: inherit;
+  font-size: 1em;
+}
