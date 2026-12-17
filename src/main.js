@@ -394,6 +394,15 @@ class Game {
       this.cameraRig.shake(hit ? 1 : 0.5);
     });
     this.overlay = new WorldOverlay(this, uiRoot);
+    // 落とし物を拾ったとき（2026-12-16）: 頭の上に何を拾ったかの表示と、品物がキャラへ吸い込まれる演出
+    this.events.on('farm:pickup', ({ item, amount, x, y, z }) => {
+      this.overlay.showPickup(item, amount);
+      if (x == null) return;
+      this.renderer.effects.pickupFly(item, { x, y, z }, () => {
+        const player = this.player.position;
+        return { x: player.x, y: player.y, z: player.z };
+      }, (id) => buildItemModel(this.renderer.scene, this.data, id));
+    });
     this.sounds = new SoundHooks(this);
     // 弾倉（銃のアイテムID → 残り弾数）とリロード中の状態（2026-12-03）。動きの中の音（ボルト・弾倉）はキャラから届く
     this.ammo = new Map();

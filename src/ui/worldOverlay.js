@@ -50,6 +50,10 @@ export class WorldOverlay {
     this.layer.append(this.crateMarker);
     root.append(this.scanStatus);
     this.damageNumbers = [];
+    // 拾った品物の通知（2026-12-16 ユーザー「何を拾ったかのダイアログ」）: キャラの頭の上に、アイコン・名前・拾った数・持っている数
+    this.pickupFeed = el('div', { class: 'pickup-feed' });
+    this.layer.append(this.pickupFeed);
+    this.pickups = [];
     this.candidates = [];
     this.frame = 0;
   }
@@ -272,6 +276,75 @@ export class WorldOverlay {
     this.damageNumbers.push({ node, position: { ...position }, age: 0 });
   }
 
+  /**
+   * 拾った品物を知らせる。同じ品物を続けて拾ったら1行にまとめて数を足す。最大3行、2.6秒で消える。
+   * 3D のキャラの上に出すので、UI配置の調整の対象にはしない（世界に付く表示）。
+   */
+  showPickup(itemId, amount) {
+    const data = this.game.data;
+    const have = this.game.inventory?.count?.(itemId) ?? null;
+    let entry = this.pickups.find((p) => p.item === itemId && p.age < 2.2);
+    if (entry) {
+      entry.amount += amount;
+      entry.age = 0;
+      entry.node.classList.remove('is-bump');
+      void entry.node.offsetWidth;
+      entry.node.classList.add('is-bump');
+    } else {
+      const amountNode = el('span', { class: 'pickup-card__amount' });
+      const haveNode = el('span', { class: 'pickup-card__have' });
+      const node = el('div', { class: 'pickup-card' }, [
+        itemIcon(data, itemId, 'sm'),
+        el('span', { class: 'pickup-card__name', text: data.itemName(itemId) }),
+        amountNode,
+        haveNode,
+      ]);
+      this.pickupFeed.append(node);
+      entry = { item: itemId, amount, age: 0, node, amountNode, haveNode };
+      this.pickups.push(entry);
+      while (this.pickups.length > 3) this.pickups.shift().node.remove();
+    }
+    entry.amountNode.textContent = `+${entry.amount}`;
+    entry.haveNode.textContent = have != null ? `所持 ${have}` : '';
+  }
+
+  updatePickups(deltaSeconds, width, height) {
+    if (!this.pickups.length) {
+      this.pickupFeed.hidden = true;
+      return;
+    }
+    for (let index = this.pickups.length - 1; index >= 0; index -= 1) {
+      const entry = this.pickups[index];
+      entry.age += deltaSeconds;
+      if (entry.age > 2.6) {
+        entry.node.remove();
+        this.pickups.splice(index, 1);
+        continue;
+      }
+      entry.node.style.opacity = String(1 - Math.max(0, entry.age - 2.2) / 0.4);
+    }
+    if (!this.pickups.length) {
+      this.pickupFeed.hidden = true;
+      return;
+    }
+    this.pickupFeed.hidden = false;
+    // 一人称視点では画面の中央の少し下、それ以外はキャラの頭の上（画面の外に出ないよう収める）
+    const game = this.game;
+    let x = width / 2;
+    let y = height * 0.62;
+    if (!game.fpAim?.eyeMode) {
+      const p = game.player.position;
+      const screen = game.renderer.effects.project({ x: p.x, y: p.y + 2.05, z: p.z });
+      if (screen.depth > 0 && screen.depth < 1) {
+        x = screen.x;
+        y = screen.y;
+      }
+    }
+    x = Math.min(width - 90, Math.max(90, x));
+    y = Math.min(height - 40, Math.max(120, y));
+    this.pickupFeed.style.transform = `translate(${toUi(x)}px, ${toUi(y)}px) translate(-50%, -100%)`;
+  }
+
   update(deltaSeconds) {
     const game = this.game;
     const effects = game.renderer.effects;
@@ -285,6 +358,7 @@ export class WorldOverlay {
     this.updateScanner(width, height);
     this.updateCrate(width, height);
     this.updateWireLabel();
+    this.updatePickups(deltaSeconds, width, height);
 
     // ダメージの数字: 上へ流れて消える
     for (let index = this.damageNumbers.length - 1; index >= 0; index -= 1) {
