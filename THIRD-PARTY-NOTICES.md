@@ -197,11 +197,19 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 - 制作者: 344 Audio, CB Sounddesign, Cinematic Sound Design, David Dumais Audio, Epic Stock Media, Federico Soler, InMotionAudio, Jake Fielding, Sonic Bat, SoundBits, The Noisery, Victor Ermakov（素材ごとの対応は README の「クレジット」）
 - ライセンスにより、ゲームに組み込んで商用・非商用で使え、クレジットは不要です（このゲームでは全素材を載せています）。音をそのままの形で販売・再配布すること、原作者を名乗ること、AI の学習に使うことは禁止です。`sounds/sn-*` は切り出し・音量の調整・一部モノラル化・ループ加工をしたものです。
 
-## PeriTune（BGM）
+## zukisuzuki（BGM）
+
+- https://zukisuzukibgm.com/ ・ 利用規約: https://zukisuzukibgm.com/terms/
+- 使用曲（2026年4月以前のアーカイブ曲）:
+  Overflow / Reaction / Investment / Sweet Dreams / Call Me Again / Take Care / Access / Destiny / Waffle / My Hometown / Make It / Workshop — Music by zukisuzuki
+- 著作権は zukisuzuki に帰属します。商用利用可・クレジット任意。音源データそのままの二次配布・転売、Content ID や JASRAC などへの登録、AI の学習への利用は禁止です。
+- `music/zs/*.bgm` は 96kbps に再圧縮し、ゲームの中でだけ戻して鳴らせる形にしたものです。曲のファイルとして取り出して使わないでください。
+
+## PeriTune（BGM、曲のファイルが無いときの代わり）
 
 - https://peritune.com/ ・ 利用規約: https://peritune.com/about/
 - 使用曲（すべて2026年2月以前の公開曲で、CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ が適用されます）:
-  Prairie / Desert2 / Desert3 / Sketch_Forest / Forest_Sage / Limpid_Water / Deep_Sea / Sea_Breeze / Pastorale3 / Resort / Realm_Daytime / Realm_Nighttime — Music by PeriTune
+  Prairie / Desert2 / Sketch_Forest / Limpid_Water / Deep_Sea / Sea_Breeze / Pastorale3 / Resort — Music by PeriTune
 - `music/` の曲は、ビットレートを下げて再圧縮しています（ループ版はループ版をそのまま使用）。
 - 作者の規約により、YouTube の Content ID への登録・楽曲ファイル単体の再配布は禁止です。曲はゲームの背景（BGM）としてだけ使っています。
 

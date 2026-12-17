@@ -3064,7 +3064,7 @@ export class Panels {
         return el('div', { class: `field sound-settings__row sound-settings__row--mute${busMuted ? ' is-muted' : ''}` }, [mute, el('span', { text: bus.label }), slider, value]);
       }),
       el('p', { class: 'save-note', text: '効果音: 効果音ラボ（soundeffect-lab.info）' }),
-      el('p', { class: 'save-note', text: `BGM: PeriTune（peritune.com） ${BGM_CREDITS.join(' / ')}` }),
+      el('p', { class: 'save-note', text: `BGM: zukisuzuki（zukisuzukibgm.com） ${BGM_CREDITS.join(' / ')}` }),
     ]);
   }
 

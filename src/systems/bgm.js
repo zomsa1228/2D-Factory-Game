@@ -1,46 +1,67 @@
 /**
  * bgm.js
- * 1.0.0 段階7c: BGM（仕様 13.6）。曲は PeriTune（https://peritune.com/）。
+ * BGM（仕様 13.6）。2.17.0 で曲を zukisuzuki（https://zukisuzukibgm.com/）に入れ替えた（BGM仕様書 2026-12-17）。
  *
- * - いる場所のバイオームで曲を決める。町（エリア判定 systems/areas.js）にいるときは組み合わせの曲を優先する。
- *   旅客駅のある町 = Realm（昼 / 夜で切り替え）、草原系×町 = Pastorale3、海辺×町 = Resort。
- * - 山岳と沖は BGM なし。代わりに風・波の環境音を鳴らす。
+ * - いる場所で曲を決める。優先順: Hub 内部 > Hub 周辺 > 町 > バイオーム。
+ *   Hub 内部 = 複合施設の敷地（15×15、建つ前は Hub 本体の 5×5）。Hub 周辺 = 敷地の真ん中から HUB_AROUND_RADIUS 以内。
+ *   町はエリア判定（systems/areas.js）のまま、BGM だけ1曲（My Hometown）に統合。昼夜で曲は分けない。
+ * - 山岳・沖にも曲を付けた（Destiny / Waffle）。風・波の環境音はそのまま重ねる。
  * - 場所が変わっても、約4秒そこに留まってから約3秒かけてクロスフェードする（境目を行き来しても曲がばたばた変わらない）。
- * - 曲が2つあるバイオームは、入るたびにどちらかを選ぶ。
+ * - 曲のファイルは music/zs/<id>.bgm。規約で音源そのままの二次配布が禁止なので、ゲームの中でだけ戻せる形にしてある
+ *   （tools/pack-bgm.py で作る。戻すのは unpackBgm）。ファイルが無いとき（公開リポジトリなど）は、前の PeriTune の曲で鳴らす。
  * - 曲は <audio> で鳴らす（スマホのメモリを使いすぎないよう、圧縮したまま再生する）。ファイルは鳴らすときに読む。
  *   音量は AudioSystem の music バス（設定の「BGM」）に通す。
  */
+/** 曲 ID → { name: 曲名, fallback: ファイルが無いときに鳴らす PeriTune の曲（music/<fallback>.mp3） } */
 const TRACKS = {
-  prairie: 'Prairie',
-  desert2: 'Desert2',
-  desert3: 'Desert3',
-  sketch_forest: 'Sketch_Forest',
-  forest_sage: 'Forest_Sage',
-  limpid_water: 'Limpid_Water',
-  deep_sea: 'Deep_Sea',
-  sea_breeze: 'Sea_Breeze',
-  pastorale3: 'Pastorale3',
-  resort: 'Resort',
-  realm_daytime: 'Realm_Daytime',
-  realm_nighttime: 'Realm_Nighttime',
+  overflow: { name: 'Overflow', fallback: 'prairie' },
+  reaction: { name: 'Reaction', fallback: 'prairie' },
+  investment: { name: 'Investment', fallback: 'desert2' },
+  sweet_dreams: { name: 'Sweet Dreams', fallback: 'sketch_forest' },
+  call_me_again: { name: 'Call Me Again', fallback: 'limpid_water' },
+  take_care: { name: 'Take Care', fallback: 'deep_sea' },
+  access: { name: 'Access', fallback: 'sea_breeze' },
+  destiny: { name: 'Destiny', fallback: null },
+  waffle: { name: 'Waffle', fallback: null },
+  my_hometown: { name: 'My Hometown', fallback: 'pastorale3' },
+  make_it: { name: 'Make It', fallback: 'prairie' },
+  workshop: { name: 'Workshop', fallback: 'resort' },
 };
 
-/** バイオーム → 曲の候補（空 = BGM なし）。ambient は代わりに鳴らす環境音 */
+/** バイオーム → 曲。ambient は一緒に鳴らす環境音 */
 const BIOME_MUSIC = {
-  plains: { tracks: ['prairie'] },
-  plateau: { tracks: ['prairie'] },
-  hills: { tracks: ['prairie'] }, // 丘陵は仕様に無いので草原と同じ（仮）
-  desert: { tracks: ['desert2', 'desert3'] },
-  geyser: { tracks: ['desert2', 'desert3'] }, // 間欠泉は仕様に無いので荒地と同じ（仮）
-  forest: { tracks: ['sketch_forest', 'forest_sage'] },
-  woodland: { tracks: ['sketch_forest', 'forest_sage'] }, // 疎林は森林と同じ（仮）
-  wetland: { tracks: ['limpid_water'] },
-  sea_shallow: { tracks: ['deep_sea'] },
-  seaside: { tracks: ['sea_breeze'] },
-  mountains: { tracks: [], ambient: 'wind' },
-  sea_open: { tracks: [], ambient: 'waves' },
+  plains: { track: 'overflow' },
+  hills: { track: 'overflow' },
+  plateau: { track: 'reaction' },
+  desert: { track: 'investment' },
+  geyser: { track: 'investment' },
+  forest: { track: 'sweet_dreams' },
+  woodland: { track: 'sweet_dreams' },
+  wetland: { track: 'call_me_again' },
+  sea_shallow: { track: 'take_care' },
+  seaside: { track: 'access' },
+  mountains: { track: 'destiny', ambient: 'wind' },
+  sea_open: { track: 'waffle', ambient: 'waves' },
 };
-const TOWN_BIOMES = { plains: 'pastorale3', plateau: 'pastorale3', hills: 'pastorale3', seaside: 'resort' };
+const TOWN_TRACK = 'my_hometown';
+const HUB_AROUND_TRACK = 'make_it';
+const HUB_INSIDE_TRACK = 'workshop';
+/** Hub 周辺の広さ（複合施設の真ん中からの距離、マス）。仮値 */
+const HUB_AROUND_RADIUS = 48;
+/** 複合施設の大きさと、その中の Hub 本体の位置（systems/hub.js の HUB_COMPLEX_SIZE・HUB_AT と同じ） */
+const HUB_SITE = { size: 15, hubX: 5, hubZ: 0 };
+
+/** music/zs/*.bgm を MP3 に戻す（tools/pack-bgm.py の逆） */
+const BGM_MAGIC = [0x4c, 0x47, 0x42, 0x31];
+const BGM_KEY = new TextEncoder().encode('Logistories-BGM/zukisuzuki-in-game-only');
+export function unpackBgm(buffer) {
+  const bytes = new Uint8Array(buffer);
+  if (bytes.length < 4 || BGM_MAGIC.some((b, i) => bytes[i] !== b)) return null;
+  const out = new Uint8Array(bytes.length - 4);
+  const n = BGM_KEY.length;
+  for (let i = 0; i < out.length; i += 1) out[i] = bytes[i + 4] ^ BGM_KEY[i % n] ^ ((i * 131) & 0xff);
+  return out;
+}
 
 const DWELL_SECONDS = 4;
 const FADE_SECONDS = 3;
@@ -59,6 +80,8 @@ export class BgmSystem {
     /** 再生機（2つを交互に使う）: [{ id, audio, gain, live, fading }] */
     this.decks = [];
     this.urls = new Map();
+    /** 曲 ID → 実際に鳴らしたファイル（'zs' / 'peritune'） */
+    this.sources = new Map();
     this.pollTimer = 0;
     this.enabled = true;
     // 最初の操作のときに再生機を用意する（AudioSystem.unlock より後に動くよう、捕捉ではなく通常の順で受ける）
@@ -74,24 +97,33 @@ export class BgmSystem {
     return this.game.audio;
   }
 
-  /** いまの場所から決まる場面 { key, tracks, ambient, label } */
+  /** Hub の中か周りか（'inside' / 'around' / null） */
+  hubZone(x, z) {
+    const hub = this.game.hubBuilding;
+    if (!hub) return null;
+    const built = this.game.hubComplexBuilt;
+    const minX = built ? hub.x - HUB_SITE.hubX : hub.x;
+    const minZ = built ? hub.z - HUB_SITE.hubZ : hub.z;
+    const size = built ? HUB_SITE.size : 5;
+    if (x >= minX && x <= minX + size && z >= minZ && z <= minZ + size) return 'inside';
+    if (Math.hypot(x - (minX + size / 2), z - (minZ + size / 2)) <= HUB_AROUND_RADIUS) return 'around';
+    return null;
+  }
+
+  /** いまの場所から決まる場面 { key, track, ambient } */
   currentScene() {
     const game = this.game;
     const story = game.story;
     const biome = story?.currentBiome?.() ?? 'plains';
     const position = story?.playerPosition?.() ?? game.player.position;
-    const town = game.areas?.townAt?.(position.x, position.z) ?? null;
-    if (town) {
-      if (town.hasStation) {
-        const night = game.dayClock?.isNight ?? false;
-        return { key: `town_station_${night ? 'night' : 'day'}`, tracks: [night ? 'realm_nighttime' : 'realm_daytime'] };
-      }
-      const combo = TOWN_BIOMES[biome];
-      if (combo) return { key: `town_${combo}`, tracks: [combo] };
-    }
     const entry = BIOME_MUSIC[biome] ?? BIOME_MUSIC.plains;
-    // 同じ曲を使うバイオーム同士は同じ場面にする（草原→台地で曲を選び直さない）
-    return { key: entry.tracks.length ? `b_${entry.tracks.join('+')}` : `amb_${entry.ambient}`, tracks: entry.tracks, ambient: entry.ambient ?? null };
+    const ambient = entry.ambient ?? null;
+    const hub = this.hubZone(position.x, position.z);
+    if (hub === 'inside') return { key: 'hub_inside', track: HUB_INSIDE_TRACK, ambient };
+    if (hub === 'around') return { key: 'hub_around', track: HUB_AROUND_TRACK, ambient };
+    if (game.areas?.townAt?.(position.x, position.z)) return { key: 'town', track: TOWN_TRACK, ambient };
+    // 同じ曲を使うバイオーム同士は同じ場面にする（草原→丘陵で曲を最初からにしない）
+    return { key: `b_${entry.track}`, track: entry.track, ambient };
   }
 
   update(dt) {
@@ -118,8 +150,7 @@ export class BgmSystem {
     if (this.pendingTime < DWELL_SECONDS) return;
     this.sceneKey = scene.key;
     this.pendingKey = null;
-    const id = scene.tracks.length ? scene.tracks[Math.floor(Math.random() * scene.tracks.length)] : null;
-    this.switchTo(id);
+    this.switchTo(scene.track ?? null);
     this.keepAmbient(scene);
   }
 
@@ -130,13 +161,27 @@ export class BgmSystem {
     this.ambient = want;
   }
 
-  /** 曲のファイルを読んで、使える URL を返す（Blob にしておくので、ループのたびにネットへ行かない） */
+  /** 曲のファイルを読んで、使える URL を返す（Blob にしておくので、ループのたびにネットへ行かない）。無ければ PeriTune の曲 */
   async urlOf(id) {
     if (this.urls.has(id)) return this.urls.get(id);
-    const promise = fetch(`music/${id}.mp3`)
-      .then((response) => {
-        if (!response.ok) throw new Error(`${id}: ${response.status}`);
-        return response.blob();
+    const asBlob = async (path, unpack) => {
+      const response = await fetch(path);
+      if (!response.ok) throw new Error(`${path}: ${response.status}`);
+      if (!unpack) return response.blob();
+      const mp3 = unpackBgm(await response.arrayBuffer());
+      if (!mp3) throw new Error(`${path}: 形式が違います`);
+      return new Blob([mp3], { type: 'audio/mpeg' });
+    };
+    const fallback = TRACKS[id]?.fallback;
+    const promise = asBlob(`music/zs/${id}.bgm`, true)
+      .then((blob) => {
+        this.sources.set(id, 'zs');
+        return blob;
+      })
+      .catch((error) => {
+        if (!fallback) throw error;
+        this.sources.set(id, 'peritune');
+        return asBlob(`music/${fallback}.mp3`, false);
       })
       .then((blob) => URL.createObjectURL(blob))
       .catch((error) => {
@@ -225,7 +270,7 @@ export class BgmSystem {
   /** 今流れている曲の表示名（デバッグ・テスト用） */
   get nowPlaying() {
     const deck = this.decks.find((d) => d.live);
-    return deck ? TRACKS[deck.id] : null;
+    return deck ? TRACKS[deck.id]?.name ?? null : null;
   }
 
   /** タイトルに戻るときなど: すぐ全部止める */
@@ -239,4 +284,4 @@ export class BgmSystem {
   }
 }
 
-export const BGM_CREDITS = Object.values(TRACKS);
+export const BGM_CREDITS = Object.values(TRACKS).map((track) => track.name);

@@ -409,21 +409,24 @@ DESIGN.md             UI のデザインルール（色・文字・形・動き�
 
 ### BGM
 
-BGM はすべて **PeriTune**（https://peritune.com/ ）の曲です（CC BY 4.0、`music/` にビットレートを下げて入れています）。
+BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可・クレジット任意。2026年4月以前のアーカイブ曲）。
 
-| ファイル | 曲名 | 流れる場所 |
-|---|---|---|
-| prairie | Prairie | 草原・台地・丘陵 |
-| desert2 / desert3 | Desert2 / Desert3 | 荒地・間欠泉 |
-| sketch_forest / forest_sage | Sketch_Forest / Forest_Sage | 森林・疎林 |
-| limpid_water | Limpid_Water | 湿地 |
-| deep_sea | Deep_Sea | 浅瀬 |
-| sea_breeze | Sea_Breeze | 海辺 |
-| pastorale3 | Pastorale3 | 草原系の町 |
-| resort | Resort | 海辺の町 |
-| realm_daytime / realm_nighttime | Realm_Daytime / Realm_Nighttime | 旅客駅のある町（昼 / 夜） |
+| 曲名 | 流れる場所 |
+|---|---|
+| Overflow | 草原・丘陵 |
+| Reaction | 台地 |
+| Investment | 砂漠・間欠泉 |
+| Sweet Dreams | 森林・疎林 |
+| Call Me Again | 湿地 |
+| Take Care | 浅瀬 |
+| Access | 海辺 |
+| Destiny | 山岳（風の音も一緒に鳴ります） |
+| Waffle | 沖（波の音も一緒に鳴ります） |
+| My Hometown | 町（農場・町・都市のどれでも） |
+| Make It | Hub の周り |
+| Workshop | Hub の中（複合施設の敷地） |
 
-山岳では風の音（Sonniss の Loop Weather Wind Whipping）、沖では波の音（効果音ラボ「海岸1」をループに加工）だけが鳴ります。守ること: Content ID に登録しない。曲のファイルだけを取り出して再配布しない。
+規約で音源データそのままの二次配布が禁止されているため、曲はゲームの中でだけ鳴らせる形（`music/zs/*.bgm`、`tools/pack-bgm.py` で作成）にしています。曲のファイルが無いときは、前の **PeriTune**（https://peritune.com/ 、CC BY 4.0）の曲 Prairie / Desert2 / Sketch_Forest / Limpid_Water / Deep_Sea / Sea_Breeze / Pastorale3 / Resort（`music/*.mp3`）で鳴ります。山岳の風の音は Sonniss の Loop Weather Wind Whipping、沖の波の音は効果音ラボ「海岸1」をループに加工したものです。守ること: Content ID・JASRAC などに登録しない。曲のファイルだけを取り出して再配布しない。
 
 ### 声
 
@@ -556,7 +559,7 @@ CC-BY 3.0（https://creativecommons.org/licenses/by/3.0/ ）のモデルの表�
 - **探索**: 全体マップ（M）、帯型コンパス、目印。昼と夜（70分で1日）
 - **戦闘・装備**: 銃作業台（アタッチメント4枠）、構える（B）、弓、釣り、バッグ、パラシュート
 - **エリア**: 壁と「扉」で囲うと家、家が2軒以上集まると町、柵の中に家畜がいると牧場になります
-- **音**: 場所ごとの BGM（約4秒留まると約3秒かけて切り替え）、山岳の風・沖の波。設置音は物の重さで変わります
+- **音**: 場所ごとの BGM（約4秒留まると約3秒かけて切り替え。Hub の中・周り、町、地形ごとに曲が変わる）、山岳の風・沖の波。設置音は物の重さで変わります
 - **演出**: 新しいワールドの着陸シーンと Logi の通信、ロケットの打ち上げ・着陸、置いたときの潰れと弾み、家畜・主人公・車・設備の動き
 - **操作**: 建築は90°そろえと回転ボタン、縦スライス、ベルト終点の先をタップで延長。閉じられる画面はすべて右上の ✕ で閉じられます
 - **性能**: ベルトや設備のまとめ描き、スマホでは遠くの生産を間引きます。タイトルの「04」でベンチマーク（専用の道のコースを主人公が歩き、列車・トラックも自動運転で走らせて測ります）
@@ -873,6 +876,16 @@ CC-BY 3.0（https://creativecommons.org/licenses/by/3.0/ ）のモデルの表�
   - 残りはゲームが始まってから少しずつ作って画面に入れ、途中までの分も保存して次回は足りない分だけ作る
 - 石除去爆弾にモデルとアイコンを追加（赤い筒を3本束ねて導火線を付けた形。素材サイトに合うものが無いので自作）
 - 動作テスト用セーブ「2.13.2 アイテムのアイコン・石除去爆弾のモデル」を追加
+
+## 2.17.0 で変わったもの
+
+- BGM を zukisuzuki の曲（12曲）に入れ替えた。明るく可愛い、カジュアルな雰囲気に
+  - 草原・丘陵 Overflow、台地 Reaction、砂漠・間欠泉 Investment、森林・疎林 Sweet Dreams、湿地 Call Me Again、浅瀬 Take Care、海辺 Access
+  - 山岳（Destiny）と沖（Waffle）にも曲を付けた（風・波の音はそのまま）
+  - 町の曲は My Hometown 1曲にまとめた（エリア判定はそのまま。昼夜で曲は変えない）
+  - 新しく「Hub の周り」（Make It）と「Hub の中」（Workshop）の曲を追加
+- 曲はゲームの中でだけ鳴らせる形にして入れた（単体の MP3 は置かない）。無いときは前の PeriTune の曲で鳴る
+- 動作テスト用セーブ「2.17.0 BGM の入れ替え」を追加
 
 ## 今後の予定
 
