@@ -231,10 +231,11 @@ body {
    縮める割合は --ui-zoom（UI配置の調整の translate はこれで割って戻す: uiLayout.js）。
    パネル（持ち物・設備・Hub・オプション・セーブ・マップ等）・建築メニュー・採掘・負荷の警告・無限ワールドの警告が対象。 */
 @media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
-  .panel-overlay > .panel,
-  .build-palette,
-  .mining,
-  .guard-dialog {
+  /* iPhone のアプリで文字サイズ設定が掛かっているとき（html.is-text-zoomed）は zoom を使わない（viewScale.js が全体を縮める） */
+  html:not(.is-text-zoomed) .panel-overlay > .panel,
+  html:not(.is-text-zoomed) .build-palette,
+  html:not(.is-text-zoomed) .mining,
+  html:not(.is-text-zoomed) .guard-dialog {
     --ui-zoom: 0.8;
     zoom: var(--ui-zoom);
   }
@@ -264,7 +265,7 @@ html, body {
 }
 :where(button, input, select, textarea, option, optgroup, label, legend) {
   font-family: inherit;
-  font-size: 1em;
+  font-size: inherit;
 }
 /* 2026-12-17 ユーザーのiPhoneのスクショ（2回目）: text-size-adjust を止めても、受け継ぐ文字だけ約1.7倍のまま。
    アプリが body の文字の大きさを端末の文字サイズ設定（Dynamic Type）に合わせて上書きしている可能性があるので、
@@ -275,3 +276,6 @@ html, body {
 }
 body > * { font-size: var(--base-fs); }
 .debug-info { margin: 0; padding: 6px 8px; white-space: pre-wrap; word-break: break-all; font: 10px/1.45 var(--font-mono); color: var(--ink); background: rgba(0, 0, 0, 0.3); border: 1px solid var(--plate-edge); -webkit-user-select: text; user-select: text; }
+/* iPhone 実機（文字サイズ設定 1.24倍）: ボタン・選択欄・入力欄は親から受け継ぐと 1.24倍がもう一度掛かっていた（.btn 22.9px＝親 18.5px×1.24）。
+   文字が大きくなっている端末だけ、フォームの要素は大きさを px で決める（受け継がない） */
+html.is-text-zoomed :is(button, input, select, textarea) { font-size: var(--base-fs); }

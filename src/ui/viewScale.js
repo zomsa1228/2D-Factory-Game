@@ -123,7 +123,7 @@ export function setViewScaleSetting(percent) {
 
 /** 自動で見つけた割合（オプションの説明用） */
 export function autoViewScale() {
-  return detectViewScale();
+  return Math.max(0.4, Math.min(detectViewScale(), isTextZoomed() ? 1 / textZoom.k : 1));
 }
 
 /*
@@ -136,19 +136,16 @@ export const textZoom = { k: 1, after: 1 };
 
 function measureTextZoom() {
   if (!document.body) return 1;
-  const sample = 'MMMMMMMMMM';
+  // 2026-12-17 iPhone 実機のデバッグタブ: 100px と決めた字が 124px になっていた（アプリの文字サイズ設定がページ全体に 1.24倍で掛かる）。
+  // 決めた大きさと、計算された大きさ（getComputedStyle）を比べるのが確実
   const span = document.createElement('span');
-  span.textContent = sample;
+  span.textContent = 'M';
   span.setAttribute('aria-hidden', 'true');
-  span.style.cssText = 'position:absolute;left:-9999px;top:0;font:100px/1 monospace;white-space:nowrap;visibility:hidden;pointer-events:none';
+  span.style.cssText = 'position:absolute;left:-9999px;top:0;font-size:100px;line-height:1;visibility:hidden;pointer-events:none';
   document.body.append(span);
-  const dom = span.offsetWidth; // 縮めた body の transform に左右されない
+  const computed = parseFloat(getComputedStyle(span).fontSize) || 100;
   span.remove();
-  const ctx = document.createElement('canvas').getContext('2d');
-  if (!ctx) return 1;
-  ctx.font = '100px monospace';
-  const ref = ctx.measureText(sample).width;
-  return ref > 0 && dom > 0 ? dom / ref : 1;
+  return computed / 100;
 }
 
 /**
@@ -163,16 +160,29 @@ export function applyTextZoomFix() {
   style.removeProperty('-webkit-text-size-adjust');
   style.removeProperty('text-size-adjust');
   const k = measureTextZoom();
+  const changed = Math.abs(k - textZoom.k) > 0.01;
   textZoom.k = k;
   textZoom.after = k;
+  document.documentElement.classList.toggle('is-text-zoomed', isTextZoomed());
+  if (changed && started) applyViewScale();
   return textZoom;
 }
 
 let onChange = null;
+let started = false;
+
+/** アプリの文字サイズ設定で、ページの文字が全体に大きく（1.1倍より上）なっているか */
+function isTextZoomed() {
+  return textZoom.k > 1.1;
+}
 
 /** 拡大の打ち消しを当てる（起動時・画面の大きさが変わったとき） */
 export function applyViewScale() {
-  const f = manual >= 10 && manual <= 100 ? manual / 100 : detectViewScale();
+  // 自動のときは、文字だけ大きくなっている分（textZoom.k）も UI 全体を縮めて打ち消す（2026-12-17 iPhone 実機: k=1.24）。
+  // 枠も一緒に縮むが、文字は決めた大きさに戻る。CSS の zoom はこのとき使わない（compact.css の html:not(.is-text-zoomed)）:
+  // iPhone では zoom の中で親から受け継ぐ文字・フォームの文字に 1.24 倍がさらに掛かり、約2倍になっていた
+  const auto = () => Math.max(0.4, Math.min(detectViewScale(), isTextZoomed() ? 1 / textZoom.k : 1));
+  const f = manual >= 10 && manual <= 100 ? manual / 100 : auto();
   const root = document.documentElement;
   const changed = f !== viewScale.f;
   viewScale.f = f;
@@ -305,6 +315,7 @@ export function initViewScale(changed) {
   }
   showStartupReset();
   applyTextZoomFix();
+  started = true;
   applyViewScale();
   window.addEventListener('resize', () => applyViewScale());
   window.visualViewport?.addEventListener('resize', () => applyViewScale());
