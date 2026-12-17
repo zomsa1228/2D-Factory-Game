@@ -266,3 +266,12 @@ html, body {
   font-family: inherit;
   font-size: 1em;
 }
+/* 2026-12-17 ユーザーのiPhoneのスクショ（2回目）: text-size-adjust を止めても、受け継ぐ文字だけ約1.7倍のまま。
+   アプリが body の文字の大きさを端末の文字サイズ設定（Dynamic Type）に合わせて上書きしている可能性があるので、
+   body の直下の要素（#ui-root など）で大きさを決め直す（クラスで大きさを決めている要素はそちらが勝つ） */
+:root { --base-fs: 13px; }
+@media (orientation: landscape) and (max-height: 520px), (orientation: portrait) and (max-width: 600px) {
+  :root { --base-fs: 12px; }
+}
+body > * { font-size: var(--base-fs); }
+.debug-info { margin: 0; padding: 6px 8px; white-space: pre-wrap; word-break: break-all; font: 10px/1.45 var(--font-mono); color: var(--ink); background: rgba(0, 0, 0, 0.3); border: 1px solid var(--plate-edge); -webkit-user-select: text; user-select: text; }

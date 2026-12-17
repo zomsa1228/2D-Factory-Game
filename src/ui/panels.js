@@ -2641,7 +2641,7 @@ export class Panels {
     // タイトル画面から開いたとき（2026-12-05）は Mod を出さない（Mod はゲームのデータを読み込むときに効く）
     const fromTitle = Boolean(game.isTitleHost);
     if (fromTitle && this.optionsTab === 'mods') this.optionsTab = 'settings';
-    const tabDefs = [['settings', '設定'], ['controls', '操作設定'], ['help', '操作説明'], ...(fromTitle ? [] : [['mods', 'Mod']])];
+    const tabDefs = [['settings', '設定'], ['controls', '操作設定'], ['help', '操作説明'], ['debug', 'デバッグ'], ...(fromTitle ? [] : [['mods', 'Mod']])];
     const tabs = el('div', { class: 'tabs options-tabs', role: 'tablist' }, tabDefs.map(([id, label]) => el('button', {
       class: `tab${this.optionsTab === id ? ' is-active' : ''}`,
       type: 'button',
@@ -2660,6 +2660,7 @@ export class Panels {
       controls: () => this.renderOptionsControls(),
       help: () => this.renderHelp().slice(1),
       mods: () => this.renderOptionsMods(),
+      debug: () => this.renderOptionsDebug(),
     }[this.optionsTab]?.() ?? [];
     return [
       this.header('オプション', fromTitle ? '設定・操作設定・操作説明（Esc / コントローラーの B で閉じる）。' : game.touch?.enabled ? '設定・操作設定（UI配置もここ）・Mod。セーブは右上の「セーブ」から。' : '設定・操作設定・Mod（Esc / コントローラーの ≡ で開閉）。セーブは右上の「セーブ」から。'),
@@ -2726,8 +2727,10 @@ export class Panels {
 
   /** 画面のボタンの文字の大きさ（決めた大きさ / 実際に出ている大きさ）。iPhone で文字だけ大きくなる件の確認用（2026-12-17） */
   sampleButtonFont() {
-    const button = this.panel?.querySelector('.btn');
-    if (!button) return '—';
+    if (!this.panel) return '—';
+    // 描き直しの途中は画面にボタンがまだ無いので、見えないボタンを一時的に置いて測る
+    const button = el('button', { class: 'btn', type: 'button', 'aria-hidden': 'true', style: 'position:absolute;visibility:hidden;pointer-events:none' });
+    this.panel.append(button);
     const computed = parseFloat(getComputedStyle(button).fontSize) || 0;
     const probe = document.createElement('span');
     probe.textContent = 'あ';
@@ -2735,7 +2738,113 @@ export class Panels {
     button.append(probe);
     const shown = probe.getBoundingClientRect().height / (viewScale.f || 1);
     probe.remove();
+    button.remove();
     return `${Math.round(computed * 10) / 10}px / ${Math.round(shown * 10) / 10}px`;
+  }
+
+  /**
+   * デバッグタブ（2026-12-17 ユーザー「オプションのModと操作説明の間に新規タブ デバッグを追加。全てのUIサイズなどのデバッグ情報を書く」）。
+   * iPhone で文字だけ大きくなる件など、スクショ1枚で原因が分かるように、画面・倍率・文字の大きさ（決めた大きさ / 実際に出ている大きさ）・UIの位置を並べる。
+   * 中身は画面に置いてから測る（描き直しの途中では要素がまだ画面に無いので、次のフレームで埋める）
+   */
+  renderOptionsDebug() {
+    const box = el('pre', { class: 'debug-info', text: '測っています…' });
+    const copy = el('button', { class: 'btn', type: 'button', text: 'コピー', onclick: () => {
+      navigator.clipboard?.writeText(box.textContent).then(() => this.game.hud.toast('デバッグ情報をコピーしました', 'good'), () => {});
+    } });
+    const refresh = el('button', { class: 'btn', type: 'button', text: '測り直す', onclick: () => { box.textContent = this.debugInfoText(); } });
+    requestAnimationFrame(() => { if (box.isConnected) box.textContent = this.debugInfoText(); });
+    return [
+      el('p', { class: 'save-note', text: 'UIの大きさの確認用です。うまく表示されないときは、このタブのスクショを送ってください。' }),
+      el('div', { class: 'panel__actions' }, [copy, refresh]),
+      box,
+    ];
+  }
+
+  /** デバッグタブの中身（文字列） */
+  debugInfoText() {
+    const r = (n) => Math.round(n * 10) / 10;
+    const lines = [];
+    const add = (label, value) => lines.push(`${label}: ${value}`);
+    const html = document.documentElement;
+    const cs = (node) => getComputedStyle(node);
+    const vv = window.visualViewport;
+    const mq = (q) => (window.matchMedia?.(q).matches ? 'はい' : 'いいえ');
+    lines.push('■ 画面');
+    add('画面 screen', `${screen.width}×${screen.height}（使える ${screen.availWidth}×${screen.availHeight}）`);
+    add('ページ inner', `${window.innerWidth}×${window.innerHeight}・outer ${window.outerWidth}×${window.outerHeight}`);
+    add('html の幅', `${html.clientWidth}×${html.clientHeight}`);
+    add('visualViewport', vv ? `${r(vv.width)}×${r(vv.height)}・拡大 ${r(vv.scale * 100) / 100}・ずれ ${r(vv.offsetLeft)},${r(vv.offsetTop)}` : 'なし');
+    add('画素比 dpr', window.devicePixelRatio);
+    add('向き', `${window.innerWidth > window.innerHeight ? '横' : '縦'}・タッチ ${mq('(pointer: coarse)')}・iframe の中 ${window.self !== window.top ? 'はい' : 'いいえ'}`);
+    add('スマホ向けの指定', `縦(幅600以下) ${mq('(orientation: portrait) and (max-width: 600px)')}・横(高さ520以下) ${mq('(orientation: landscape) and (max-height: 520px)')}`);
+    add('body のクラス', document.body.className || '（なし）');
+    const safe = ['--safe-top', '--safe-bottom', '--safe-left', '--safe-right'].map((name) => cs(html).getPropertyValue(name).trim() || '0').join(' / ');
+    add('安全領域 上/下/左/右', safe);
+    lines.push('■ 倍率');
+    add('UIの縮め f（いま）', viewScale.f);
+    add('自動で見つけた割合', r(autoViewScale() * 1000) / 1000);
+    add('設定 UIの大きさ', `${this.game.settings?.get('uiScale') ?? '?'}（0=自動）`);
+    add('文字の倍率 k（参考）', r(textZoom.k * 100) / 100);
+    let orient = '';
+    try { orient = window.localStorage.getItem('factory-proto.view-scale-by-orientation.v1') ?? 'なし'; } catch { orient = '読めない'; }
+    add('縦横で覚えた割合', orient);
+    add('zoom の対応', typeof CSS !== 'undefined' && CSS.supports?.('zoom', '0.8') ? 'あり' : 'なし');
+    lines.push('■ 文字（決めた大きさ / 実際の字の高さ）');
+    add('html', `${cs(html).fontSize}・text-size-adjust ${cs(html).webkitTextSizeAdjust ?? cs(html).textSizeAdjust ?? '?'}`);
+    add('body', `${cs(document.body).fontSize}・字体 ${cs(document.body).fontFamily.slice(0, 40)}`);
+    const uiRoot = document.getElementById('ui-root');
+    if (uiRoot) add('#ui-root', cs(uiRoot).fontSize);
+    const host = this.panel;
+    add('画面（panel）', `${cs(host).fontSize}・zoom ${cs(host).zoom ?? '?'}・幅 ${r(host.getBoundingClientRect().width)}`);
+    // 画面の中に見えない見本を置いて、決めた大きさと実際に出ている字の高さを比べる
+    const probeHeight = (node) => {
+      const probe = document.createElement('span');
+      probe.textContent = 'あ';
+      probe.style.cssText = 'display:inline-block;line-height:1;padding:0;border:0;margin:0';
+      node.append(probe);
+      const height = probe.getBoundingClientRect().height;
+      probe.remove();
+      return height;
+    };
+    const samples = [
+      ['ボタン .btn', () => el('button', { class: 'btn', type: 'button' })],
+      ['ラベル label.field', () => el('label', { class: 'field' })],
+      ['チェックの文字', () => el('label', { class: 'field field--check' }, [el('span')])],
+      ['選択欄 select', () => el('select', { class: 'input' }, [el('option', { text: 'あ' })])],
+      ['入力欄 input', () => el('input', { class: 'input', type: 'text', value: 'あ' })],
+      ['タブ .tab', () => el('button', { class: 'tab', type: 'button' })],
+      ['ただの文字 span', () => el('span')],
+      ['段落 p', () => el('p')],
+      ['説明 .save-note', () => el('p', { class: 'save-note' })],
+      ['見出し下 .panel__subtitle', () => el('p', { class: 'panel__subtitle' })],
+      ['見出し .panel__title', () => el('h2', { class: 'panel__title' })],
+    ];
+    const zoom = parseFloat(cs(host).zoom) || 1;
+    const holder = el('div', { 'aria-hidden': 'true', style: 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none' });
+    host.append(holder);
+    for (const [label, make] of samples) {
+      const node = make();
+      holder.append(node);
+      const target = node.tagName === 'SELECT' || node.tagName === 'INPUT' ? null : (node.querySelector('span') ?? node);
+      const specified = parseFloat(cs(node).fontSize) || 0;
+      let shown = '—';
+      if (target) shown = `${r(probeHeight(target) / zoom / viewScale.f)}px`;
+      else shown = `高さ ${r(node.getBoundingClientRect().height / zoom / viewScale.f)}px`;
+      add(label, `${specified}px / ${shown}`);
+      node.remove();
+    }
+    holder.remove();
+    lines.push('■ UIの位置（左,上 幅×高さ）');
+    for (const [label, selector] of [['右上メニュー', '.hud-topright'], ['課題', '.hud-task'], ['ホットバー', '.hud-hotbar'], ['建築メニュー', '.build-palette'], ['通信', '.logi-comms__card'], ['通知', '.hud-toasts'], ['画面（panel）', '.panel-overlay > .panel']]) {
+      const node = document.querySelector(selector);
+      if (!node || !node.getClientRects().length) { add(label, '出ていない'); continue; }
+      const b = node.getBoundingClientRect();
+      add(label, `${r(b.left)},${r(b.top)} ${r(b.width)}×${r(b.height)}・文字 ${cs(node).fontSize}`);
+    }
+    lines.push('■ その他');
+    add('UA', navigator.userAgent);
+    return lines.join('\n');
   }
 
   /** オプションのいちばん下の「適用」（いまは UIの大きさ を反映する） */
