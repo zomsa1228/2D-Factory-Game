@@ -1,0 +1,250 @@
+/**
+ * fpToolView.js — 一人称で持つ剣・槍・道具・食べ物などの手前の見た目と動き（2026-12-16 ユーザー「剣やその他道具の動きも一応作って」）
+ *
+ * 銃・弓は firstPersonAim.js の buildGunView / buildBowView。それ以外の持ち物はここ。
+ * - 右手（render/fpArms.js の骨入りの腕）で柄を握り、持ち物を画面の右下に出す。チェーンソーだけ左手で上の取っ手を持つ。
+ * - 動き: 振る（剣・短剣・斧・ツルハシ・採掘の1回）、突く（槍）、回す（チェーンソーの震え）、食べる（口へ運ぶ）、使う（前へ差し出す）。
+ *   どの動きも 0〜1 の進みで決まる姿勢（位置・回転）を足すだけ。キャラの三人称の動きとは別に、ここで作る。
+ * - 撮った手の動き（RGB MoCap）は指の形だけ（fpArms の HAND_SHAPES と同じ形）。今は持ち方の形を使う。
+ */
+import { buildItemModel } from '../render/itemModels.js';
+import { WEAPON_SPECS } from '../render/hero/heroWeapons.js';
+import { FpArm, HAND_SHAPES } from '../render/fpArms.js';
+
+const { Vector3, TransformNode, Matrix, Quaternion } = BABYLON;
+
+/** 一人称で手に持って見せる持ち物の種類（equip.type → 動きの種類） */
+export const FP_TOOL_KINDS = {
+  melee: 'swing', thrust: 'thrust', chainsaw: 'saw', food: 'food', scanner: 'device', detonator: 'device',
+  rock_bomb: 'throwable', fishing: 'rod', seed: 'food',
+};
+
+/** 動きの長さ（秒） */
+const DURATION = { swing: 0.42, thrust: 0.38, mine: 0.34, eat: 0.9, use: 0.45, throw: 0.5 };
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (t) => t * t * (3 - 2 * t);
+
+/**
+ * 持ち方（握る所を原点にした持ち物の向き）。rot は持ち物の回転（x: 先を上へ起こす −、y: 左右、z: ひねり）、
+ * hand は右手の向き（持ち物の座標）、shape は指の形
+ */
+const HOLDS = {
+  blade: { pos: [0.17, -0.15, 0.34], rot: [-0.62, -0.32, 0.3], shape: 'fist' },
+  spear: { pos: [0.15, -0.15, 0.28], rot: [-0.12, -0.08, 0.2], shape: 'fist' },
+  tool: { pos: [0.17, -0.15, 0.34], rot: [-0.7, -0.35, 0.35], shape: 'fist' },
+  saw: { pos: [0.17, -0.2, 0.36], rot: [0.05, -0.12, 0], shape: 'pistolGrip' },
+  small: { pos: [0.14, -0.12, 0.32], rot: [-0.2, -0.5, 0.2], shape: 'pinch' },
+  rod: { pos: [0.16, -0.15, 0.32], rot: [-0.6, -0.2, 0.3], shape: 'fist' },
+};
+
+/** 持ち物のモデルと、握る所（モデルの座標、m）・持ち方 */
+function modelFor(game, itemId) {
+  const spec = WEAPON_SPECS[itemId] ?? null;
+  const model = buildItemModel(game.scene, game.data, itemId);
+  let hold = 'small';
+  let grip = [0, 0, 0];
+  let scale = 1;
+  if (spec) {
+    scale = spec.scale ?? 1;
+    grip = spec.grip ?? grip;
+    if (itemId === 'spear') hold = 'spear';
+    else if (spec.kind === 'blade') hold = 'blade';
+    else if (spec.kind === 'saw') hold = 'saw';
+    else if (spec.kind === 'tool') hold = 'tool';
+  } else if (itemId === 'fishing_rod') {
+    hold = 'rod';
+    scale = 1.4;
+  } else {
+    scale = 0.75;
+  }
+  return { model, spec, hold, grip, scale };
+}
+
+/**
+ * 持ち物の手前の見た目を作る
+ * @param {object} aim FirstPersonAim
+ * @param {string} itemId
+ * @param {number} viewScale 手前の武器・腕の大きさ
+ * @param {number} renderGroup 手前の描画グループ
+ */
+export function buildToolView(aim, itemId, viewScale) {
+  const game = aim.game;
+  const scene = game.scene;
+  const camera = game.cameraRig.camera;
+  const root = new TransformNode('fp_view', scene);
+  root.parent = camera;
+  const holder = new TransformNode('fp_tool_holder', scene);
+  holder.parent = root;
+  const swing = new TransformNode('fp_tool_swing', scene);
+  swing.parent = holder;
+  const { model, spec, hold, grip, scale } = modelFor(game, itemId);
+  const s = scale * viewScale * (hold === 'small' ? 1 : hold === 'tool' ? 0.55 : 0.8); // 長い物は画面をふさがないよう少し小さく（ツルハシ・斧は頭が大きいのでさらに）
+  model.scaling.setAll(s);
+  model.parent = swing;
+  model.position.set(-grip[0] * s, -grip[1] * s, -grip[2] * s);
+  const right = new FpArm(scene, 'fp_r_arm', 1, holder, viewScale);
+  right.blendShape(HAND_SHAPES[HOLDS[hold].shape], 0, 0);
+  right.shoulder = new Vector3(0.16, -0.45, 0.06);
+  let left = null;
+  if (hold === 'saw' && spec?.fore) {
+    left = new FpArm(scene, 'fp_l_arm', -1, holder, viewScale);
+    left.blendShape(HAND_SHAPES.foreGrip, 0, 0);
+    left.shoulder = new Vector3(-0.2, -0.45, 0.06);
+  }
+  const fore = spec?.fore ? new Vector3(spec.fore[0] - grip[0], spec.fore[1] - grip[1], spec.fore[2] - grip[2]).scale(s) : null;
+  return { root, holder, swing, model, right, left, hold, fore, itemId, isTool: true, anim: null, scale: s };
+}
+
+/**
+ * 動きを始める
+ * @param {object} view
+ * @param {'swing'|'thrust'|'mine'|'eat'|'use'|'throw'} name
+ * @param {object} [o] strong: 強め（採掘で拍に合ったとき）
+ */
+export function playToolAnim(view, name, o = {}) {
+  if (!view?.isTool) return;
+  // 三人称のキャラと同じ振り（2026-12-16 ユーザー「これらは三人称でも使う」）: キャラの振りの手首の動き・刃の向き（SLASHES）をそのまま使う
+  if (o.slash?.keys?.length) {
+    view.anim = { name: 'slash', time: 0, keys: o.slash.keys, end: o.slash.end ?? 0.6 };
+    return;
+  }
+  // 三人称のキャラと同じタイミング（2026-12-16 ユーザー「これらは三人称でも使う」）: contact（振り始めから当たるまでの秒）が
+  // 分かるときは、振り下ろしの真ん中（進み 0.42）が当たる瞬間に来るよう長さを合わせる
+  let dur = DURATION[name] ?? 0.4;
+  if (o.contact > 0 && (name === 'swing' || name === 'mine')) dur = Math.min(0.9, Math.max(0.25, o.contact / 0.42));
+  if (o.contact > 0 && name === 'thrust') dur = Math.min(0.9, Math.max(0.25, o.contact / 0.35));
+  view.anim = { name, t: 0, dur, strong: o.strong !== false, side: (view.swingSide = -(view.swingSide ?? 1)) };
+}
+
+/**
+ * キャラの振り（胴の座標: x 左・y 上・z 背中側）を手前の座標（x 右・y 上・z 前）に直して、time 秒の手首のずれ・刃の向きを返す。
+ * 始めと終わりは構えの姿勢（ずれ 0・向きは持ち方のまま）につなぐ
+ */
+function slashPose(anim) {
+  // 目の高さから見下ろしにならないよう、上下の動きは半分・刃の向きは少し上げる（キャラの振りは肩の高さで通る）
+  const toView = (v, k = 1) => new Vector3(-v[0] * k, v[1] * k * 0.5, -v[2] * k * 0.6);
+  const toDir = (v) => new Vector3(-v[0], v[1] + 0.55, -v[2]).normalize();
+  const keys = anim.keys;
+  const t = anim.time;
+  const last = keys[keys.length - 1];
+  const WRIST = 0.55; // 手前は画面に収まるよう小さく動かす
+  if (t <= keys[0].t) {
+    const k = ease(t / keys[0].t);
+    return { pos: toView(keys[0].wrist, WRIST * k), dir: toDir(keys[0].dir), weight: k };
+  }
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i];
+    const b = keys[i + 1];
+    if (t <= b.t) {
+      const k = ease((t - a.t) / (b.t - a.t));
+      return { pos: Vector3.Lerp(toView(a.wrist, WRIST), toView(b.wrist, WRIST), k), dir: Vector3.Lerp(toDir(a.dir), toDir(b.dir), k).normalize(), weight: 1 };
+    }
+  }
+  const k = 1 - ease(Math.min(1, (t - last.t) / Math.max(0.05, anim.end - last.t)));
+  return { pos: toView(last.wrist, WRIST * k), dir: toDir(last.dir), weight: k };
+}
+
+/** 動きの進み t（0〜1）の姿勢: 位置のずれ・回転のずれ */
+function animPose(anim) {
+  const t = anim.t;
+  const pos = new Vector3();
+  const rot = new Vector3();
+  switch (anim.name) {
+    case 'swing':
+    case 'mine': {
+      // 振りかぶる（0〜0.3）→ 振り下ろす（0.3〜0.55）→ 戻す
+      const up = t < 0.3 ? ease(t / 0.3) : t < 0.55 ? 1 - ease((t - 0.3) / 0.25) : 0;
+      const down = t < 0.3 ? 0 : t < 0.55 ? ease((t - 0.3) / 0.25) : 1 - ease((t - 0.55) / 0.45);
+      const k = anim.strong ? 1 : 0.7;
+      const across = anim.name === 'swing' ? 1 : 0.35; // 剣は斜めに、採掘は縦に
+      pos.set(lerp(0.02, -0.14 * across, down) * k, (0.07 * up - 0.05 * down) * k, (-0.04 * up + 0.06 * down) * k);
+      rot.set((-0.7 * up + 1.0 * down) * k, (0.25 * up * across - 0.55 * down * across) * k, (0.2 * up - 0.5 * down * across) * k);
+      break;
+    }
+    case 'thrust': {
+      const out = t < 0.35 ? ease(t / 0.35) : 1 - ease((t - 0.35) / 0.65);
+      const back = t < 0.12 ? ease(t / 0.12) * 0.3 : 0;
+      pos.set(-0.03 * out, 0.02 * out, 0.2 * out - 0.04 * back);
+      rot.set(-0.06 * out, -0.08 * out, 0);
+      break;
+    }
+    case 'eat': {
+      const lift = t < 0.25 ? ease(t / 0.25) : t < 0.75 ? 1 : 1 - ease((t - 0.75) / 0.25);
+      const chew = t > 0.25 && t < 0.75 ? Math.sin((t - 0.25) * 40) * 0.012 : 0;
+      pos.set(-0.13 * lift, (0.11 + chew) * lift, -0.14 * lift);
+      rot.set(-0.3 * lift, -0.4 * lift, 0);
+      break;
+    }
+    case 'use':
+    case 'throw': {
+      const out = t < 0.3 ? ease(t / 0.3) : 1 - ease((t - 0.3) / 0.7);
+      pos.set(-0.05 * out, 0.06 * out, 0.1 * out);
+      rot.set(-0.2 * out, 0, 0);
+      break;
+    }
+    default: break;
+  }
+  return { pos, rot };
+}
+
+/**
+ * 毎フレーム: 構えの切り替え（ease）・歩きの揺れ・動きを足して、手を柄に合わせる
+ * @param {object} aim FirstPersonAim
+ */
+export function updateToolView(aim, view, show, bob, deltaSeconds) {
+  const game = aim.game;
+  const hold = HOLDS[view.hold];
+  // チェーンソー: 回している間は前へ出して震わせる
+  const sawing = view.hold === 'saw' && game.action?.equip?.type === 'chainsaw';
+  view.sawing = (view.sawing ?? 0) + ((sawing ? 1 : 0) - (view.sawing ?? 0)) * (1 - Math.exp(-deltaSeconds * 10));
+  let slash = null;
+  if (view.anim?.name === 'slash') {
+    view.anim.time += deltaSeconds;
+    slash = slashPose(view.anim);
+    if (view.anim.time >= view.anim.end) view.anim = null;
+  } else if (view.anim) {
+    view.anim.t += deltaSeconds / view.anim.dur;
+    if (view.anim.t >= 1) view.anim = null;
+  }
+  const pose = view.anim && !slash ? animPose(view.anim) : { pos: slash?.pos ?? new Vector3(), rot: new Vector3() };
+  const low = new Vector3(0.24, -0.42, 0.22);
+  const base = new Vector3(...hold.pos);
+  const pos = Vector3.Lerp(low, base, show).add(pose.pos);
+  pos.x += aim.sway.x + Math.sin(aim.bobTime) * 0.008 * bob;
+  pos.y += aim.sway.y + Math.abs(Math.cos(aim.bobTime)) * 0.008 * bob;
+  if (view.sawing > 0.01) {
+    const buzz = view.sawing * 0.0035;
+    pos.x += (Math.random() - 0.5) * buzz;
+    pos.y += (Math.random() - 0.5) * buzz + 0.03 * view.sawing;
+    pos.z += 0.05 * view.sawing;
+  }
+  view.holder.position.copyFrom(pos);
+  const restQ = Quaternion.FromEulerAngles(hold.rot[0] + pose.rot.x - view.sawing * 0.12, hold.rot[1] + pose.rot.y, hold.rot[2] + pose.rot.z);
+  if (slash && slash.weight > 0) {
+    const toDir = new Quaternion();
+    Quaternion.FromUnitVectorsToRef(Vector3.Forward(), slash.dir, toDir);
+    view.swing.rotationQuaternion = Quaternion.Slerp(restQ, toDir, slash.weight);
+  } else view.swing.rotationQuaternion = restQ;
+  // 右手: 柄を握る（持ち物の座標で、親指が先の方・甲が右）
+  view.holder.computeWorldMatrix(true);
+  view.swing.computeWorldMatrix(true);
+  const toHolder = view.swing.getWorldMatrix().multiply(Matrix.Invert(view.holder.getWorldMatrix()));
+  const dir = (x, y, z) => Vector3.TransformNormal(new Vector3(x, y, z), toHolder).normalize();
+  const contact = Vector3.TransformCoordinates(Vector3.Zero(), toHolder);
+  const small = view.hold === 'small';
+  view.right.blendShape(HAND_SHAPES[hold.shape], deltaSeconds);
+  if (small) {
+    // 小さい物（食べ物・機械）は手のひらに載せて指でつまむ
+    view.right.place({ shoulder: view.right.shoulder, contact, along: dir(-0.3, 0.2, 1), back: dir(0.4, -1, 0), grip: new Vector3(0, -0.035, 0.08), pole: new Vector3(1, -1.2, -0.2) });
+  } else if (view.hold === 'saw') {
+    view.right.place({ shoulder: view.right.shoulder, contact, along: dir(0, 0.25, 1), back: dir(1, 0.12, 0), pole: new Vector3(1, -1.2, -0.2) });
+  } else {
+    view.right.place({ shoulder: view.right.shoulder, contact, along: dir(0, -1, 0), back: dir(1, 0, 0), grip: new Vector3(0, -0.035, 0.06), pole: new Vector3(1, -1.2, -0.2) });
+  }
+  if (view.left && view.fore) {
+    view.left.blendShape(HAND_SHAPES.foreGrip, deltaSeconds);
+    view.left.place({ shoulder: view.left.shoulder, contact: Vector3.TransformCoordinates(view.fore, toHolder), along: dir(0, 0, 1), back: dir(0, 1, 0), grip: new Vector3(0, -0.03, 0.07), pole: new Vector3(-1, -1.2, -0.3) });
+  }
+  view.root.setEnabled(show > 0.02);
+}
