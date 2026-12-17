@@ -417,6 +417,101 @@ export class EffectsRenderer {
     }
   }
 
+  /**
+   * 落とし物を拾ったときの演出（2026-12-16 ユーザー「拾ったのがわかるエフェクト」）:
+   * 1. 拾った品物のモデルが、置いてあった所から弧を描いてキャラへ吸い込まれる（小さくなりながら回る）
+   * 2. 吸い込まれた瞬間、キャラの足元に品物の色の光の輪が広がり、小さな光の粒が立ちのぼる
+   * target() はキャラの今の位置（足元）を返す関数（走っていても追いかける）。
+   */
+  pickupFly(itemId, from, target, buildModel) {
+    this.pickupTemplates ??= new Map();
+    let template = this.pickupTemplates.get(itemId);
+    if (template === undefined) {
+      try {
+        template = buildModel?.(itemId) ?? null;
+      } catch {
+        template = null;
+      }
+      if (template) {
+        template.setEnabled(false);
+        template.isPickable = false;
+      }
+      this.pickupTemplates.set(itemId, template);
+    }
+    const color = this.data.items.get(itemId)?.color ?? '#ffe08a';
+    let fired = false;
+    const fire = () => {
+      if (fired) return;
+      fired = true;
+      this.pickupGlow(target(), color);
+    };
+    if (!template) {
+      fire();
+      return;
+    }
+    const mesh = template.clone(`pickup_${itemId}`, null, false);
+    mesh.setEnabled(true);
+    for (const child of mesh.getChildMeshes(false)) {
+      child.isPickable = false;
+      child.renderingGroupId = 1;
+    }
+    const start = { x: from.x, y: from.y + 0.2, z: from.z };
+    const spin = (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 3);
+    mesh.scaling.setAll(1.5);
+    mesh.position.set(start.x, start.y, start.z);
+    this.addTransient(mesh, 0.5, (m, t) => {
+      const end = target();
+      const ease = t * t * (3 - 2 * t);
+      const lift = Math.sin(t * Math.PI) * 0.9;
+      m.position.set(start.x + (end.x - start.x) * ease, start.y + (end.y + 0.9 - start.y) * ease + lift, start.z + (end.z - start.z) * ease);
+      m.rotation.set(t * 2, spin * t, 0);
+      m.scaling.setAll(1.5 * (1 - t * 0.7) + Math.sin(t * Math.PI) * 1.1);
+      if (t > 0.88) fire();
+    });
+    // 置いてあった所: 小さな輪がしぼむ（そこから取ったことが分かるように）
+    const spot = MeshBuilder.CreateTorus('pickup_spot', { diameter: 0.9, thickness: 0.05, tessellation: 20 }, this.scene);
+    spot.material = this.pickupMaterial(color);
+    spot.position.set(start.x, from.y + 0.06, start.z);
+    this.addTransient(spot, 0.3, (m, t) => {
+      m.scaling.setAll(1 - t * 0.7);
+      m.visibility = 1 - t;
+    });
+  }
+
+  pickupMaterial(hex) {
+    this.pickupMaterials ??= new Map();
+    if (!this.pickupMaterials.has(hex)) this.pickupMaterials.set(hex, glowMaterial(this.scene, `pickup_mat_${hex}`, mixHex(hex, '#ffffff', 0.35), 0.85));
+    return this.pickupMaterials.get(hex);
+  }
+
+  /** 拾った瞬間の光: 足元の輪と、立ちのぼる光の粒 */
+  pickupGlow(at, hex) {
+    const material = this.pickupMaterial(hex);
+    this.pickupSparkMaterial ??= glowMaterial(this.scene, 'pickup_spark', '#fff4c8', 0.95);
+    const ring = MeshBuilder.CreateTorus('pickup_ring', { diameter: 1, thickness: 0.05, tessellation: 28 }, this.scene);
+    ring.material = material;
+    ring.position.set(at.x, at.y + 0.08, at.z);
+    this.addTransient(ring, 0.45, (m, t) => {
+      const grow = 0.4 + (1 - (1 - t) ** 3) * 1.4;
+      m.scaling.set(grow, 1, grow);
+      m.visibility = 1 - t;
+    });
+    for (let index = 0; index < 9; index += 1) {
+      const spark = MeshBuilder.CreateBox('pickup_spark', { size: 0.09 }, this.scene);
+      spark.material = index % 2 ? material : this.pickupSparkMaterial;
+      const angle = (index / 9) * Math.PI * 2 + Math.random() * 0.5;
+      const radius = 0.25 + Math.random() * 0.2;
+      const rise = 1 + Math.random() * 0.7;
+      this.addTransient(spark, 0.5 + Math.random() * 0.2, (m, t) => {
+        const r = radius * (1 - t * 0.5);
+        m.position.set(at.x + Math.cos(angle + t * 2) * r, at.y + 0.3 + rise * t, at.z + Math.sin(angle + t * 2) * r);
+        m.rotation.set(t * 6, t * 4, 0);
+        m.scaling.setAll(1 - t * 0.6);
+        m.visibility = 1 - t * t;
+      });
+    }
+  }
+
   addTransient(mesh, life, update) {
     mesh.isPickable = false;
     mesh.metadata = { noShadow: true };
@@ -430,6 +525,7 @@ export class EffectsRenderer {
       const item = this.transients[index];
       item.life -= deltaSeconds;
       if (item.life <= 0) {
+        item.update?.(item.mesh, 1); // 終わりの合図を取りこぼさないよう、消す前に t=1 で1回呼ぶ（描かれる前に消える）
         item.mesh.dispose();
         this.transients.splice(index, 1);
         continue;

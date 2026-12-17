@@ -3850,3 +3850,89 @@ html.is-view-scaled #game-canvas {
   transform: scale(calc(1 / var(--view-f)));
   transform-origin: 0 0;
 }
+
+/* ---------- 拾った品物の通知（2026-12-16）: キャラの頭の上に積む。新しいものが下（頭に近い側） ---------- */
+.pickup-feed {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.pickup-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  background: rgba(14, 18, 22, 0.82);
+  border: 1px solid rgba(99, 227, 209, 0.55);
+  border-left: 3px solid #63e3d1;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  animation: pickup-card-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+
+.pickup-card .item-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.pickup-card__name {
+  color: #eef3f2;
+}
+
+.pickup-card__amount {
+  color: #ffe08a;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pickup-card__have {
+  color: #9fb3b0;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pickup-card.is-bump .pickup-card__amount {
+  animation: pickup-card-bump 0.25s ease-out;
+}
+
+@keyframes pickup-card-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.85); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes pickup-card-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35); color: #fff6c8; }
+  100% { transform: scale(1); }
+}
+
+/* スマホ: 小さめに（画面を占めないように） */
+.is-touch .pickup-card {
+  font-size: 11px;
+  padding: 2px 8px 2px 3px;
+  gap: 4px;
+}
+
+.is-touch .pickup-card .item-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.is-touch .pickup-card__have {
+  font-size: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pickup-card,
+  .pickup-card.is-bump .pickup-card__amount {
+    animation: none;
+  }
+}

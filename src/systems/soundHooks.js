@@ -71,6 +71,8 @@ export class SoundHooks {
       }
     });
     events.on('mining:mined', () => audio.play('pickup'));
+    // 落とし物を拾った（2026-12-16）: 同じ拾う音を少し高めに
+    events.on('farm:pickup', () => audio.play('pickup', { rate: 1.15 }));
     events.on('tree:depleted', (node) => audio.play('treeFall', { at: node?.x != null ? { x: node.x, z: node.z } : null }));
     // 武器: 剣・短剣は振る音（当たれば斬る音）、銃は発砲音（外れたときはたまに跳弾）
     events.on('combat:attack', ({ equip, hit }) => {
