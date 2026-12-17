@@ -55,6 +55,9 @@ const VIEW_SCALE = 0.72; // 手前の武器・腕の大きさ（キャラが持�
  * 左手の持ち方（fpGunAnim の hand ごと）。along・back は銃の座標の向き（free なら手前の武器の座標）、
  * grip は手の中で合わせる点（手の座標、m。省くと握りこぶしの中）、shape は指の形（HAND_SHAPES）
  */
+/** 一人称の弓の傾き（上が右へ倒れる。左手で斜めに構える） */
+const BOW_TILT = -0.42;
+
 const LEFT_HOLDS = {
   fore: { along: [0.85, 0.2, 0.45], back: [-0.5, -1, 0], shape: 'foreGrip', grip: [0.0, -0.035, 0.075] },
   handgun: { along: [0.35, 0.2, 0.9], back: [-1, -0.35, 0], shape: 'foreGrip', grip: [0.0, -0.03, 0.06] },
@@ -904,7 +907,7 @@ export class FirstPersonAim {
       // 寝かせて作ってある弓を立てて、弦を手前に向ける（少し右へ傾ける）
       const stand = new TransformNode('fp_bow', scene);
       stand.parent = holder;
-      stand.rotation.set(0, Math.PI / 2, -0.22);
+      stand.rotation.set(0, Math.PI / 2, BOW_TILT);
       model.parent = stand;
       model.rotation.x = -Math.PI / 2;
     } else model.parent = holder;
@@ -1029,7 +1032,7 @@ export class FirstPersonAim {
   updateBowView(view, equip, ease, bob, deltaSeconds) {
     const game = this.game;
     const zBase = Math.max(0.22, -view.backZ + 0.08);
-    const aimPos = view.isBow ? new Vector3(-0.03, -0.05, 0.44) : new Vector3(0.085, -view.topY - 0.06, zBase + 0.03);
+    const aimPos = view.isBow ? new Vector3(-0.1, -0.07, 0.46) : new Vector3(0.085, -view.topY - 0.06, zBase + 0.03);
     const lowPos = new Vector3(0.22, -0.34, 0.24);
     const reloading = game.reloadState ? 1 : 0;
     this.reloadLower = (this.reloadLower ?? 0) + (reloading - (this.reloadLower ?? 0)) * (1 - Math.exp(-deltaSeconds * 10));
@@ -1044,8 +1047,8 @@ export class FirstPersonAim {
       const charge = action?.pointerId === 'fp' && action.equip?.type === 'bow' ? game.chargeOf(action.equip, action.startedAt) : 0;
       const hasArrow = game.creative || game.inventory.count(equip.ammo ?? 'arrow') > 0;
       view.arrow.setEnabled(hasArrow);
-      view.arrow.position.z = -charge * 0.1;
-      view.rightArm.position.set(charge * 0.04, -charge * 0.03, -charge * 0.08);
+      view.arrow.position.z = -charge * 0.16;
+      view.rightArm.position.set(charge * 0.05, charge * 0.02, -charge * 0.18);
       view.charge = charge;
     }
     this.placeBowArms(view, deltaSeconds);
@@ -1057,12 +1060,19 @@ export class FirstPersonAim {
     const { right, left } = view;
     if (view.isBow) {
       // 弓は stand で z 周りに -0.22 傾けて立ててある。握りはその傾きに沿う縦の棒
-      const tilt = -0.22;
+      const tilt = BOW_TILT;
       const up = new Vector3(-Math.sin(tilt), Math.cos(tilt), 0);
       const clip = clipFingers('bowDraw', view.charge ?? 0, null, true); // 撮った弓を引く指の動き（あれば）
-      right.blendShape(clip?.R ?? HAND_SHAPES.draw, deltaSeconds);
+      // 細かい弦の動きはざっくり（2026-12-17 ユーザー「ざっくり誤魔化していい」）:
+      // 引いていない間は右手を右下に下ろしておき、引き始めたら弦へ手を掛けて手前へ引く（両手が真ん中で重ならない）
+      const drawing = (view.charge ?? 0) > 0 ? 1 : 0;
+      view.reach = (view.reach ?? 0) + (drawing - (view.reach ?? 0)) * (1 - Math.exp(-deltaSeconds * 14));
+      const reach = view.reach * view.reach * (3 - 2 * view.reach);
+      const atString = view.rightHand.add(view.rightArm.position);
+      const rest = new Vector3(0.15, -0.2, -0.16);
+      right.blendShape(reach > 0.5 ? (clip?.R ?? HAND_SHAPES.draw) : HAND_SHAPES.relaxed, deltaSeconds);
       // 右手は甲を右上に向け、人差し・中・薬指を弦に掛ける（指先の少し手前を矢筈に合わせる）
-      right.place({ shoulder: right.shoulder, contact: view.rightHand.add(view.rightArm.position), along: new Vector3(-0.35, 0.1, 1), back: new Vector3(0.75, 0.65, 0.1), grip: new Vector3(0.0, -0.025, 0.105), pole: new Vector3(1, -0.6, -0.5) });
+      right.place({ shoulder: right.shoulder, contact: Vector3.Lerp(rest, atString, reach), along: new Vector3(-0.35, 0.1, 1), back: new Vector3(0.75, 0.65, 0.1), grip: new Vector3(0.0, -0.025, 0.105), pole: new Vector3(1, -0.6, -0.5) });
       left.blendShape(clip?.L ?? HAND_SHAPES.fist, deltaSeconds);
       // 左手はこぶしを斜めにして握る（親指が上、指は弓の向こう側を巻く）
       left.place({ shoulder: left.shoulder, contact: view.leftHand, along: new Vector3(-0.7, 0, 0.7).add(up.scale(0.1)), back: new Vector3(-0.7, 0, -0.7), pole: new Vector3(-1, -1, -0.2) });
