@@ -391,6 +391,7 @@ class Game {
     // 採掘で押したとき: キャラが振り下ろし、画面を揺らして押したことを伝える（成功は強め、ずれは弱め）
     this.events.on('mining:press', ({ hit }) => {
       this.playerModel.swing(hit);
+      this.fpAim?.playTool('mine', { strong: hit }); // 一人称のツルハシ・斧（2026-12-16）
       this.cameraRig.shake(hit ? 1 : 0.5);
     });
     this.overlay = new WorldOverlay(this, uiRoot);
@@ -425,6 +426,7 @@ class Game {
     this.loadGuardDialog = new LoadGuardDialog(this, uiRoot);
     this.gamepad = new GamepadControls(this, uiRoot); // Xbox 系コントローラー（2026-12-02）
     this.fpAim = new FirstPersonAim(this); // 構え＝一人称視点（2026-12-09）
+    this.renderer.screenRay = (x, y) => this.fpAim.screenRay(x, y); // 一人称の間の地面・物の選択は目からの線で（2026-12-16）
 
     this.startNewWorld();
     if (this.pendingWorld?.saveText) {
@@ -1613,9 +1615,9 @@ class Game {
       if (!isTouch && event.button === 2 && this.fpAim?.canUse()) return;
       const mouseOrbit = !isTouch && (event.button === 1 || event.button === 2);
       // 2026-12-05 ユーザー: 画面タップで使う動作は廃止したので、道具・武器を持っていても1本指ドラッグは常にカメラ
-      const touchOrbit = isTouch && !this.buildMode.active;
+      const touchOrbit = isTouch && (!this.buildMode.active || this.fpAim?.eyeMode); // 一人称視点の建築はなぞりで見回す
       // 建築モードのスマホ: なぞって敷く物以外は、1本指のスライドで見る場所を動かす（1.0.0 仕様 6.2）
-      if (isTouch && this.buildMode.active && this.buildMode.touchPans) {
+      if (isTouch && this.buildMode.active && this.buildMode.touchPans && !this.fpAim?.eyeMode) {
         this.buildPan = { id: event.pointerId, start: point, last: point, moved: false };
         try { this.canvas.setPointerCapture?.(event.pointerId); } catch { /* 指がもう離れている */ }
         return;
@@ -1839,16 +1841,19 @@ class Game {
     const tick = this.loop.tickCount;
     const equip = this.hotbar.equipOf(entry);
     if (equip?.type === 'scanner') {
+      this.fpAim?.playTool('use');
       this.panels.open('scanner');
       return;
     }
     if (equip?.type === 'fishing') {
+      this.fpAim?.playTool('swing', { strong: false });
       this.fishing.use(equip);
       return;
     }
     if (equip?.type !== 'food') return;
     if (!this.combat.canAct(tick)) return;
     const result = this.combat.eat(entry.item, equip, tick);
+    if (result.ok) this.fpAim?.playTool('eat');
     this.hud.toast(result.ok ? `${this.hotbar.nameOf(entry)}を食べて体力が回復しました` : result.reason, result.ok ? 'good' : 'info');
   }
 
@@ -1991,6 +1996,7 @@ class Game {
       const position = this.player.position;
       if (!this.creative) this.inventory.remove(entry.item, 1);
       this.rockBombs.place(equip, { x: position.x - Math.sin(angle) * 3, z: position.z - Math.cos(angle) * 3 });
+      this.fpAim?.playTool('throw');
       this.hud.toast(`石除去爆弾を置きました。${equip.fuseSeconds ?? 3}秒後に爆発します。離れてください`, 'warn');
       this.hud.renderHotbar();
       return;
@@ -2148,7 +2154,9 @@ class Game {
     this.player.faceTowards(normalizeAngle(angle + Math.PI), this.data.config.combat.facingHoldSeconds);
     if (equip.type === 'melee' || equip.type === 'thrust') {
       // キャラが振りかぶってから刃が通る瞬間（contact）に当たり判定と音を出す（2026-12-03）
-      const delay = this.playerModel.slash?.() ?? 0;
+      // 一人称の間はキャラが隠れているので、手前の剣・槍がキャラと同じ振り（heroWeapons の SLASHES）をして当たる瞬間を返す（2026-12-16）
+      const fpContact = this.fpAim?.eyeMode ? this.fpAim.startSlash(this.hotbar.selectedEntry?.item, equip) : null;
+      const delay = fpContact ?? this.playerModel.slash?.() ?? 0;
       this.combat.setCooldown(tick, equip);
       this.pendingStrike = { equip, angle, due: performance.now() + delay * 1000 };
       if (delay <= 0) this.resolvePendingAttacks();
@@ -2793,6 +2801,15 @@ class Game {
       }
       const wheel = input.consumeWheel();
       if (wheel) rig.zoomBy(wheel * 1.5);
+      if (this.fpAim?.eyeMode) {
+        // 一人称視点の建築（2026-12-16）: 見る場所は動かさず、キャラが歩く（置き場所は画面の中央）
+        this.buildMode.focus.copyFrom(this.player.position);
+        this.buildMode.updateFrame(deltaSeconds, { x: 0, y: 0 });
+        const forward = rig.groundForward();
+        const right = rig.groundRight();
+        this.moveDirection = { x: forward.x * move.y + right.x * move.x, z: forward.z * move.y + right.z * move.x };
+        return;
+      }
       this.buildMode.updateFrame(deltaSeconds, move);
       this.moveDirection = { x: 0, z: 0 };
       return;
@@ -2981,7 +2998,7 @@ class Game {
       const lead = 0.35;
       this.cameraRig.follow(new BABYLON.Vector3(driven.x + driven.vx * lead, driven.y ?? 0, driven.z + driven.vz * lead));
       // 運転中はカメラを車の後ろへ回す（2026-12-04 ユーザー指示。オプションで切れる）
-      if (this.settings.get('driveCameraFollow')) this.cameraRig.followHeading(driven.heading ?? 0, driven.speed ?? 0, deltaSeconds);
+      if (this.settings.get('driveCameraFollow') && !this.fpAim?.eyeMode) this.cameraRig.followHeading(driven.heading ?? 0, driven.speed ?? 0, deltaSeconds);
     } else if (!this.buildMode.active) {
       // 進む方向を少し広く映す（先読み）。急に向きを変えても画面が跳ねないよう、先読み量もなめらかに追う
       const leadRate = 1 - Math.exp(-deltaSeconds * 3);

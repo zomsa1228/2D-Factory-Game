@@ -2134,6 +2134,12 @@ export class WorldRenderer {
 
   /** スクリーン座標から地面上の点を求める */
   pickGroundPoint(screenX, screenY) {
+    // 一人称（構え・一人称視点）の間は目からの線で選ぶ（カメラはフレームの途中で三人称の値に戻っていることがある。2026-12-16）
+    const ray = this.screenRay?.(screenX, screenY);
+    if (ray) {
+      const hit = this.scene.pickWithRay(ray, (mesh) => mesh === this.pickGround);
+      return hit?.hit ? hit.pickedPoint : null;
+    }
     const hit = this.scene.pick(screenX, screenY, (mesh) => mesh === this.pickGround);
     return hit?.hit ? hit.pickedPoint : null;
   }
@@ -2158,7 +2164,7 @@ export class WorldRenderer {
   /** スクリーン座標から、高さ height の水平面上の点を求める（建築中の高さ指定用） */
   pickPlanePoint(screenX, screenY, height) {
     if (!height) return this.pickGroundPoint(screenX, screenY);
-    const ray = this.scene.createPickingRay(screenX, screenY, Matrix.Identity(), this.scene.activeCamera);
+    const ray = this.screenRay?.(screenX, screenY) ?? this.scene.createPickingRay(screenX, screenY, Matrix.Identity(), this.scene.activeCamera);
     if (Math.abs(ray.direction.y) < 1e-6) return null;
     const t = (height - ray.origin.y) / ray.direction.y;
     if (t < 0) return null;
@@ -2167,7 +2173,9 @@ export class WorldRenderer {
 
   /** スクリーン座標にある鉱床や設備を探す */
   pickObject(screenX, screenY) {
-    const hit = this.scene.pick(screenX, screenY, (mesh) => mesh.isPickable && mesh.metadata?.pickType);
+    const ray = this.screenRay?.(screenX, screenY);
+    const pickable = (mesh) => mesh.isPickable && mesh.metadata?.pickType;
+    const hit = ray ? this.scene.pickWithRay(ray, pickable) : this.scene.pick(screenX, screenY, pickable);
     if (!hit?.hit) return null;
     const metadata = hit.pickedMesh.metadata;
     if (metadata.treeIds) {

@@ -615,6 +615,7 @@ export function buildHeroModel(scene, options = {}) {
     get weaponId() { return st.weapons?.id ?? st.pendingWeapon?.[0] ?? null; },
     /** 武器を振る。当たる瞬間までの秒数を返す */
     slash() { return st.weapons?.slash() ?? 0; },
+    currentSlash() { return st.weapons?.currentSlash?.() ?? null; },
     /** 銃を構える（押している間 true） */
     setAiming(on) { st.weapons?.setAiming(on); },
     /** チェーンソーを構える（押している間）・回す */

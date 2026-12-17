@@ -165,10 +165,11 @@ export class BuildMode {
     this.removeMode = false;
     this.lineStart = null;
     this.focus.copyFrom(this.game.player.position);
-    this.game.cameraRig.setMode('build');
+    // 一人称視点のままの建築（2026-12-16 ユーザー「一人称視点でフルプレイ可能に」）: 真上の見下ろしにせず、画面の中央に置く
+    if (!this.game.fpAim?.viewFirst) this.game.cameraRig.setMode('build');
     this.game.renderer.setGridVisible(true);
     const pos = this.game.player.position;
-    this.game.renderer.setBuildView?.({ x: pos.x, y: this.game.playerFloor?.() ?? pos.y, z: pos.z });
+    if (!this.game.fpAim?.viewFirst) this.game.renderer.setBuildView?.({ x: pos.x, y: this.game.playerFloor?.() ?? pos.y, z: pos.z });
     this.applySlice();
     // いまの分類に出せる設備がなければ、中身のある最初の分類へ
     if (!this.typesInCategory().length) {
@@ -295,6 +296,8 @@ export class BuildMode {
 
   /** 画面座標 → 設置位置（最小角セル） */
   cursorFromScreen(point) {
+    // 一人称視点の建築は、画面の中央（照準）が置き場所
+    if (this.game.fpAim?.eyeMode) point = { x: this.game.canvas.clientWidth / 2, y: this.game.canvas.clientHeight / 2 };
     // コントローラーの十字キーで動かしたマス（gamepad.stepBuildCursor）。スティック・マウス・タッチで解除
     if (this.padCell) return this.cursorFromGround({ x: this.padCell.x + 0.5, y: 0, z: this.padCell.z + 0.5 });
     // 高さは「地面（地形の段・土台）からの高さ」。地面の高さはセルごとに違う
@@ -840,7 +843,7 @@ export class BuildMode {
     if (!cursor) return;
     this.cursor = cursor;
     // コントローラーは照準が画面の中央に固定で、動くのはカメラ。画面上の遊び（E14）を測れないので、マスが変わったらなぞる
-    const pad = event.pointerId === 'gamepad';
+    const pad = event.pointerId === 'gamepad' || Boolean(this.game.fpAim?.eyeMode); // 一人称視点も照準が中央に固定
     this.trace = { cells: [cursor], pointerId: event.pointerId, start: pad ? null : point, moved: false, fromTail: this.tailTouchKind(cursor) };
   }
 
