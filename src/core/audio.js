@@ -7,6 +7,7 @@
  * - 系統（バス）: master → sfx（採掘・建築・足音など）/ ui（ボタン・パネル）/ ambient（機械・車両のループ）
  * - 音量とミュートはブラウザに保存する（localStorage が使えないときは保存せずに動く）
  * - ブラウザの決まりで、最初のクリックかキー入力までは音を鳴らせない。そのときに準備する
+ *   （タイトルが出たら起動の音を1回鳴らす。止められた端末では最初の操作の中で鳴らす＝playStartup。2026-12-17）
  * - 同じ音を短い間隔で何度も鳴らさない（minGap）。毎回少しだけ高さと大きさを変えて単調さを減らす
  */
 
@@ -225,29 +226,46 @@ export class AudioSystem {
     }
   }
 
-  /** 最初の操作で音の準備をする（ブラウザの自動再生の決まりのため） */
-  unlock() {
+  /**
+   * 音の部品（AudioContext）を作り、よく使う音を読み始める。操作の前に呼んでもよい（そのときは止まった状態で作られ、unlock で動き出す）
+   * @returns {boolean} 作れたか
+   */
+  ensureContext() {
+    if (this.ctx) return true;
     const Ctx = window.AudioContext ?? window.webkitAudioContext;
-    if (!Ctx) return;
-    if (!this.ctx) {
-      try {
-        this.ctx = new Ctx();
-      } catch {
-        return;
-      }
-      const master = this.ctx.createGain();
-      master.connect(this.ctx.destination);
-      this.buses.master = master;
-      for (const id of BUS_IDS) {
-        const gain = this.ctx.createGain();
-        gain.connect(master);
-        this.buses[id] = gain;
-      }
-      this.applyVolumes();
-      // よく使う短い音は先に読んでおく（初回の遅れを減らす）
-      // ループ音は鳴らすときに読む（スマホのメモリを使いすぎないように）
-      for (const sound of Object.values(SOUNDS)) if ((!sound.loop || sound.fromStart) && (VOICE_ENABLED || sound.bus !== 'voice')) for (const file of sound.files) this.load(file);
+    if (!Ctx) return false;
+    // iPhone: マナーモード（消音スイッチ）でも鳴るようにする（iOS 17 以降。2026-12-17 起動時に音が出ない端末の対策）
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    } catch {
+      /* 対応していない */
     }
+    try {
+      this.ctx = new Ctx();
+    } catch {
+      return false;
+    }
+    const master = this.ctx.createGain();
+    master.connect(this.ctx.destination);
+    this.buses.master = master;
+    for (const id of BUS_IDS) {
+      const gain = this.ctx.createGain();
+      gain.connect(master);
+      this.buses[id] = gain;
+    }
+    this.applyVolumes();
+    // よく使う短い音は先に読んでおく（初回の遅れを減らす）
+    // ループ音は鳴らすときに読む（スマホのメモリを使いすぎないように）
+    for (const sound of Object.values(SOUNDS)) if ((!sound.loop || sound.fromStart) && (VOICE_ENABLED || sound.bus !== 'voice')) for (const file of sound.files) this.load(file);
+    return true;
+  }
+
+  /** 最初の操作で音の準備をする（ブラウザの自動再生の決まりのため）。クリック・タップ・キーの中で呼ばれる */
+  unlock() {
+    if (!this.ensureContext()) return;
+    this.unlocked = true;
+    // 起動の音がまだ鳴っていなければ、この操作の中で鳴らす（操作の中で実際に音を鳴らさないと音が出ない端末がある）
+    this.tryStartupSound();
     if (this.ctx.state !== 'running') {
       this.ctx.resume().catch(() => {});
       // 古い iOS Safari は、操作の中で何か1つ鳴らさないと音が出ないことがある（無音を一瞬だけ鳴らす）
@@ -260,6 +278,65 @@ export class AudioSystem {
         /* 鳴らせなくても続ける */
       }
     }
+  }
+
+  /**
+   * 起動の音（タイトルが出た瞬間に1回だけ。2026-12-17 ユーザー「起動時に一回効果音ならそう。そうしないと音が出ないデバイスがある」）
+   * - 自動再生が許されている端末では、その場で鳴る
+   * - 許されていない端末（多くのスマホ・初めて開いたブラウザ）では、最初のタップ・クリック・キーの中で鳴らす
+   * - HTML の audio 要素で鳴らす: Web Audio より自動再生の扱いがゆるく、iPhone ではこれを1回鳴らすと
+   *   マナーモードでも Web Audio の音が出るようになる
+   * @param {string} name SOUNDS の名前
+   */
+  playStartup(name) {
+    if (this.startup || !SOUNDS[name]) return;
+    this.startup = { name, done: false, element: null };
+    this.ensureContext(); // 止まった状態で作って、よく使う音を先に読んでおく（最初のクリック音が抜けないように）
+    this.tryStartupSound();
+  }
+
+  tryStartupSound() {
+    const startup = this.startup;
+    if (!startup || startup.done) return;
+    const sound = SOUNDS[startup.name];
+    const s = this.settings;
+    const volume = s.muted || s.mutedBuses?.[sound.bus] ? 0 : sound.volume * (s.master ?? 1) * (s[sound.bus] ?? DEFAULTS[sound.bus] ?? 1);
+    if (volume <= 0.001) {
+      startup.done = true; // ミュート中は鳴らさない
+      return;
+    }
+    if (!startup.element) {
+      try {
+        const file = sound.files[0];
+        startup.element = new Audio(`${this.basePath}${file}${file.includes('.') ? '' : '.mp3'}`);
+        startup.element.preload = 'auto';
+        startup.element.setAttribute('playsinline', '');
+      } catch {
+        startup.done = true;
+        return;
+      }
+    }
+    const element = startup.element;
+    element.volume = Math.min(1, volume);
+    if (!element.paused) return; // もう鳴っている
+    let result;
+    try {
+      result = element.play();
+    } catch {
+      return; // 次の操作でもう一度
+    }
+    if (result?.then) result.then(() => { startup.done = true; }, () => { /* 自動再生が止められた: 最初の操作でもう一度 */ });
+    else startup.done = true;
+  }
+
+  /** 今すぐ音を出してよいか。操作のあとでまだ動き出していない（resume の途中）ときも鳴らす（最初のクリック音が抜けないように） */
+  canPlay() {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed') return false;
+    if (ctx.state === 'running') return true;
+    if (!this.unlocked || document.hidden) return false;
+    ctx.resume().catch(() => {});
+    return true;
   }
 
   applyVolumes() {
@@ -350,7 +427,7 @@ export class AudioSystem {
    */
   play(name, options = {}) {
     const sound = SOUNDS[name];
-    if (!sound || !this.ctx || this.ctx.state !== 'running' || this.settings.muted) return;
+    if (!sound || !this.canPlay() || this.settings.muted) return;
     const now = this.ctx.currentTime;
     const gap = sound.minGap ?? 0.03;
     if (now - (this.lastPlayed.get(name) ?? -Infinity) < gap) return;
@@ -414,7 +491,7 @@ export class AudioSystem {
    */
   setLoop(name, level, rate = 1, pan = 0) {
     const sound = SOUNDS[name];
-    if (!sound || !this.ctx || this.ctx.state !== 'running') return;
+    if (!sound || !this.canPlay()) return;
     let loop = this.loops.get(name);
     if (!loop && level > 0.01) {
       const buffer = this.ready(sound.files[0]);
