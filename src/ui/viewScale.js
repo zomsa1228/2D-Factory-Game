@@ -123,7 +123,7 @@ export function setViewScaleSetting(percent) {
 
 /** 自動で見つけた割合（オプションの説明用） */
 export function autoViewScale() {
-  return Math.max(0.4, Math.min(detectViewScale(), isTextZoomed() ? 1 / textZoom.k : 1));
+  return detectViewScale();
 }
 
 /*
@@ -164,8 +164,49 @@ export function applyTextZoomFix() {
   textZoom.k = k;
   textZoom.after = k;
   document.documentElement.classList.toggle('is-text-zoomed', isTextZoomed());
+  compensateTextZoom(isTextZoomed() ? k : 1);
   if (changed && started) applyViewScale();
   return textZoom;
+}
+
+/*
+ * 文字の大きさの打ち消し（2026-12-17 iPhone 実機のデバッグタブ・タイトルのスクショ）:
+ * Claude アプリの文字サイズ設定で、決めた文字の大きさがすべて k 倍（1.24倍）になる（枠の px は変わらない）。
+ * text-size-adjust は効かず、UI全体を縮めると枠まで縮んで文字があふれる（ロゴが切れる・「ニューゲーム」が折り返す）。
+ * そこで、読み込んだ CSS の font-size（px・vw・rem・var・calc など、親に対する割合でないもの）をすべて「元の値 / k」に書き換える。
+ * アプリが k 倍するので、出る大きさは決めた大きさに戻る。元の値は覚えておき、k が変わったら付け直す
+ */
+const fontOriginals = new Map(); // CSSStyleDeclaration → { value, priority }
+let fontCompensation = 1;
+const RELATIVE_FONT = /(^|[^r])em\b|%|^(inherit|initial|unset|revert|smaller|larger)$/;
+const ABSOLUTE_FONT = /px|vw|vh|vmin|vmax|rem|var\(|pt\b/;
+function eachStyleRule(rules, visit) {
+  for (const rule of rules) {
+    if (rule.style) visit(rule.style);
+    if (rule.cssRules) eachStyleRule(rule.cssRules, visit);
+  }
+}
+export function compensateTextZoom(k) {
+  if (Math.abs(k - fontCompensation) < 0.005) return;
+  fontCompensation = k;
+  for (const sheet of document.styleSheets) {
+    let rules;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      continue; // 別の場所の CSS は読めない
+    }
+    eachStyleRule(rules, (style) => {
+      let original = fontOriginals.get(style);
+      if (!original) {
+        const value = style.getPropertyValue('font-size').trim();
+        if (!value || RELATIVE_FONT.test(value) || !ABSOLUTE_FONT.test(value)) return;
+        original = { value, priority: style.getPropertyPriority('font-size') };
+        fontOriginals.set(style, original);
+      }
+      style.setProperty('font-size', k === 1 ? original.value : `calc((${original.value}) / ${k})`, original.priority);
+    });
+  }
 }
 
 let onChange = null;
@@ -178,10 +219,8 @@ function isTextZoomed() {
 
 /** 拡大の打ち消しを当てる（起動時・画面の大きさが変わったとき） */
 export function applyViewScale() {
-  // 自動のときは、文字だけ大きくなっている分（textZoom.k）も UI 全体を縮めて打ち消す（2026-12-17 iPhone 実機: k=1.24）。
-  // 枠も一緒に縮むが、文字は決めた大きさに戻る。CSS の zoom はこのとき使わない（compact.css の html:not(.is-text-zoomed)）:
-  // iPhone では zoom の中で親から受け継ぐ文字・フォームの文字に 1.24 倍がさらに掛かり、約2倍になっていた
-  const auto = () => Math.max(0.4, Math.min(detectViewScale(), isTextZoomed() ? 1 / textZoom.k : 1));
+  // 文字だけ大きくなっている分（textZoom.k）は compensateTextZoom が CSS の文字の大きさを 1/k にして打ち消す（枠は縮めない）
+  const auto = () => detectViewScale();
   const f = manual >= 10 && manual <= 100 ? manual / 100 : auto();
   const root = document.documentElement;
   const changed = f !== viewScale.f;

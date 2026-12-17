@@ -231,7 +231,8 @@ body {
    縮める割合は --ui-zoom（UI配置の調整の translate はこれで割って戻す: uiLayout.js）。
    パネル（持ち物・設備・Hub・オプション・セーブ・マップ等）・建築メニュー・採掘・負荷の警告・無限ワールドの警告が対象。 */
 @media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
-  /* iPhone のアプリで文字サイズ設定が掛かっているとき（html.is-text-zoomed）は zoom を使わない（viewScale.js が全体を縮める） */
+  /* iPhone のアプリで文字サイズ設定が掛かっているとき（html.is-text-zoomed）は zoom を使わない:
+     zoom の中では親から受け継ぐ文字・フォームの文字に文字サイズ設定の倍率がさらに掛かり、約2倍になっていた（文字の打ち消しは viewScale.js） */
   html:not(.is-text-zoomed) .panel-overlay > .panel,
   html:not(.is-text-zoomed) .build-palette,
   html:not(.is-text-zoomed) .mining,
@@ -276,6 +277,3 @@ html, body {
 }
 body > * { font-size: var(--base-fs); }
 .debug-info { margin: 0; padding: 6px 8px; white-space: pre-wrap; word-break: break-all; font: 10px/1.45 var(--font-mono); color: var(--ink); background: rgba(0, 0, 0, 0.3); border: 1px solid var(--plate-edge); -webkit-user-select: text; user-select: text; }
-/* iPhone 実機（文字サイズ設定 1.24倍）: ボタン・選択欄・入力欄は親から受け継ぐと 1.24倍がもう一度掛かっていた（.btn 22.9px＝親 18.5px×1.24）。
-   文字が大きくなっている端末だけ、フォームの要素は大きさを px で決める（受け継がない） */
-html.is-text-zoomed :is(button, input, select, textarea) { font-size: var(--base-fs); }
