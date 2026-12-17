@@ -225,3 +225,25 @@ body {
 .test-save { padding: 6px 0; border-top: 1px solid var(--line, rgba(255,255,255,0.12)); }
 .test-save:first-child { border-top: none; }
 .test-save__title { margin: 0 0 2px; font-weight: 700; }
+
+/* ---------- スマホでは画面・メニューをまとめて縮める（2026-12-17 ユーザー「ダイアログの文字サイズ全体的にでかすぎる」「建築・オプション・Hub などのメニューも全体的にでかい」「スマホはできる限り小さくしてフィールドを見せないと」） ----------
+   文字・余白・ボタンを1つずつ小さくする代わりに、画面の箱ごと zoom で縮める（並びは変えない）。
+   縮める割合は --ui-zoom（UI配置の調整の translate はこれで割って戻す: uiLayout.js）。
+   パネル（持ち物・設備・Hub・オプション・セーブ・マップ等）・建築メニュー・採掘・負荷の警告・無限ワールドの警告が対象。 */
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  .panel-overlay > .panel,
+  .build-palette,
+  .mining,
+  .guard-dialog {
+    --ui-zoom: 0.8;
+    zoom: var(--ui-zoom);
+  }
+}
+/* 縦画面の文字を横画面と揃える（2026-12-17 ユーザー「横画面の時と縦幅が同じになるように全調整してくれ。文字サイズも」） */
+@media (orientation: portrait) and (max-width: 600px) {
+  .panel__title { font-size: 14px; }
+}
+/* 縦画面の建築メニューは縮めても横幅いっぱい（zoom で幅まで縮むのを戻す。zoom の中でも % は親の幅どおり。高さは縮んだまま＝フィールドが広く見える） */
+@media (orientation: portrait) and (max-width: 600px) {
+  html body.is-compact-portrait .build-palette { left: 5px; right: 5px; width: auto; transform: none; }
+}

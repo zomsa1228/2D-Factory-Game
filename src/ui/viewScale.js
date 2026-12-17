@@ -76,8 +76,41 @@ export function detectViewScale() {
     if (r < 0.87) found.push(r);
   }
   // 1.15倍より小さい拡大は打ち消さない
-  if (!found.length) return 1;
-  return Math.max(0.4, Math.min(...found));
+  const f = found.length ? Math.max(0.4, Math.min(...found)) : 1;
+  return matchOrientations(f, m);
+}
+
+/*
+ * 縦と横で大きさを揃える（2026-12-17 ユーザー「横画面の時と縦幅が同じになるように全調整してくれ。文字サイズも」）:
+ * 同じスマホでも、縦と横で見つかる拡大の割合が違うことがある（横だけ見つかって縮み、縦は大きいまま、など）。
+ * 向きごとに見つけた割合を覚えておき、もう一方の向きで小さく（縮めて）出していたら、こちらもその大きさに合わせる。
+ * スマホ（画面の短い辺が520px以下）だけ。覚える場所は localStorage（画面の大きさごと）
+ */
+const ORIENT_KEY = 'factory-proto.view-scale-by-orientation.v1';
+function matchOrientations(f, m) {
+  if (!m.screenWidth || !m.screenHeight || Math.min(m.screenWidth, m.screenHeight) > 520) return f;
+  const land = m.innerWidth > m.innerHeight;
+  const key = `${Math.min(m.screenWidth, m.screenHeight)}x${Math.max(m.screenWidth, m.screenHeight)}`;
+  let stored = {};
+  try {
+    stored = JSON.parse(window.localStorage.getItem(ORIENT_KEY) ?? '{}') ?? {};
+  } catch {
+    stored = {};
+  }
+  const entry = stored[key] ?? {};
+  const mine = land ? 'land' : 'port';
+  const other = land ? 'port' : 'land';
+  if (entry[mine] !== f) {
+    entry[mine] = f;
+    stored[key] = entry;
+    try {
+      window.localStorage.setItem(ORIENT_KEY, JSON.stringify(stored));
+    } catch {
+      // 覚えられなくても、この向きの割合はそのまま使う
+    }
+  }
+  const otherF = Number(entry[other]);
+  return otherF > 0 && otherF < f ? Math.max(0.4, otherF) : f;
 }
 
 let manual = 0; // オプションの「UIの大きさ」（%）。0 = 自動
