@@ -512,6 +512,58 @@ export class EffectsRenderer {
     }
   }
 
+  /**
+   * 置いてあった物がゆっくり消える演出（2026-12-17 脱出ポッドを壊したとき。ユーザー「1発で破壊できるが消えるエフェクトをゆっくり入れる」）。
+   * root の下のメッシュを、少し沈ませながら薄くしていき、光の粒を上へ立ちのぼらせる。終わったら root ごと捨てる
+   */
+  fadeAway(root, seconds = 2.6, { width = 2, depth = 2 } = {}) {
+    const meshes = root.getChildMeshes(false);
+    for (const mesh of meshes) {
+      mesh.isPickable = false;
+      mesh.metadata = { ...(mesh.metadata ?? {}), noShadow: true };
+    }
+    this.fadeSparkMaterial ??= glowMaterial(this.scene, 'fade_spark_mat', '#63e3d1', 0.9);
+    const baseY = root.position.y;
+    const center = { x: root.position.x, y: baseY, z: root.position.z };
+    const fades = (this.fades ??= []);
+    fades.push({ root, meshes, age: 0, seconds, baseY, center, width, depth, sparkDebt: 0 });
+  }
+
+  updateFades(deltaSeconds) {
+    const fades = this.fades;
+    if (!fades?.length) return;
+    for (let index = fades.length - 1; index >= 0; index -= 1) {
+      const fade = fades[index];
+      fade.age += deltaSeconds;
+      const t = Math.min(1, fade.age / fade.seconds);
+      // はじめはゆっくり、後半で一気に薄くなる。少し沈み、縦に縮む
+      const alpha = 1 - t * t * (3 - 2 * t);
+      for (const mesh of fade.meshes) if (!mesh.isDisposed()) mesh.visibility = alpha;
+      fade.root.position.y = fade.baseY - t * t * 0.6;
+      fade.root.scaling.y = 1 - t * 0.25;
+      // 光の粒（消えていく間ずっと、だんだん少なく）
+      fade.sparkDebt += deltaSeconds * 26 * (1 - t * 0.7);
+      while (fade.sparkDebt >= 1) {
+        fade.sparkDebt -= 1;
+        const spark = MeshBuilder.CreateBox('fade_spark', { size: 0.07 + Math.random() * 0.06 }, this.scene);
+        spark.material = this.fadeSparkMaterial;
+        const sx = fade.center.x + (Math.random() - 0.5) * fade.width;
+        const sz = fade.center.z + (Math.random() - 0.5) * fade.depth;
+        const sy = fade.center.y + Math.random() * 2.2 * (1 - t * 0.6);
+        const rise = 1.2 + Math.random() * 1.6;
+        this.addTransient(spark, 0.9 + Math.random() * 0.6, (m, k) => {
+          m.position.set(sx, sy + rise * k, sz);
+          m.rotation.set(k * 4, k * 3, 0);
+          m.visibility = 1 - k;
+        });
+      }
+      if (t >= 1) {
+        fade.root.dispose(false, false);
+        fades.splice(index, 1);
+      }
+    }
+  }
+
   addTransient(mesh, life, update) {
     mesh.isPickable = false;
     mesh.metadata = { noShadow: true };
@@ -521,6 +573,7 @@ export class EffectsRenderer {
 
   update(deltaSeconds) {
     this.time += deltaSeconds;
+    this.updateFades(deltaSeconds);
     for (let index = this.transients.length - 1; index >= 0; index -= 1) {
       const item = this.transients[index];
       item.life -= deltaSeconds;
