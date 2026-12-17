@@ -49,6 +49,8 @@ export class TitleScreen {
     this.padMode = false;
     /** 効果音（ゲームを始めたらそのままゲームが使う） */
     this.audio = new AudioSystem('sounds/');
+    // タイトルが出た瞬間に起動の音を1回（自動再生が止められた端末では最初のタップ・クリック・キーで鳴る。2026-12-17）
+    this.audio.playStartup('welcome');
     this.config = null;
     this.configReady = fetch('data/systems/config.json').then((response) => response.json()).then((config) => { this.config = config; }).catch(() => {});
 
