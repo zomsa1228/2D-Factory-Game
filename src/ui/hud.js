@@ -153,6 +153,10 @@ export class Hud {
   bindEvents() {
     const events = this.game.events;
     events.on('hub:changed', () => this.renderTask());
+    // Hub と脱出ポッドが置かれた・無くなったら、「はじまり」の手順と課題を出し直す（2026-12-17）
+    const hubOrPod = (building) => building?.typeId === 'hub' || building?.typeId === 'escape_pod';
+    events.on('building:placed', (building) => { if (hubOrPod(building)) this.renderTask(); });
+    events.on('building:removed', ({ building } = {}) => { if (hubOrPod(building)) this.renderTask(); });
     events.on('hub:shuttleLaunched', (task) => this.toast(`「${task.title}」を打ち上げました`, 'good'));
     events.on('hub:ready', (task) => this.toast(`「${task.title}」の納品が揃いました。Hub で打ち上げできます`, 'good'));
     events.on('hub:tickets', ({ count, reason }) => this.toast(`チケットを${count}枚もらいました${reason ? `（${reason}）` : ''}`, 'good'));
@@ -375,6 +379,30 @@ export class Hud {
     const task = hub.currentTask;
     this.taskCard.replaceChildren();
     this.taskStatus = null;
+
+    // 2026-12-17: Hub がまだ無い（新しいワールドの始まり・解体して置き直す途中）ときは、Hub を建てるまでの手順を出す
+    if (!this.game.hubBuilding && !this.game.benchmarkMode) {
+      const hasParts = this.game.factory.materials.count('hub_parts') > 0;
+      const pod = this.game.escapePod;
+      const steps = [
+        pod || !hasParts ? { text: '脱出ポッドを壊して部品を取り出す', done: !pod && hasParts } : null,
+        { text: '建築メニューの「Hub・特殊」から Hub を置く', done: false },
+      ].filter(Boolean);
+      const list = el('ul', { class: 'hud-task__list' });
+      for (const step of steps) {
+        list.append(el('li', { class: step.done ? 'is-done' : '' }, [
+          itemIcon(data, 'hub_parts', 'sm'),
+          el('span', { class: 'hud-task__name', text: step.text }),
+          el('span', { class: 'hud-task__count', text: step.done ? '済' : '' }),
+        ]));
+      }
+      this.taskCard.append(
+        el('div', { class: 'hud-task__eyebrow', text: 'はじまり' }),
+        el('div', { class: 'hud-task__title', text: pod ? 'Hub を建てる' : 'Hub を置く' }),
+        list,
+      );
+      return;
+    }
 
     if (hub.state === HubState.ALL_DONE) {
       this.taskCard.append(

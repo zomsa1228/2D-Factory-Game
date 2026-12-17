@@ -675,6 +675,10 @@
     "pumpHead": 12,
     "fullFlowFill": 0.5
   },
+  "escapePod": {
+    "_comment": "2026-12-17: 最初に乗ってきた脱出ポッド。調べるボタンをこの回数押すと壊れて Hubの部品一式 が出る（仮値）",
+    "hitsToBreak": 5
+  },
   "hub": {
     "_comment": "仮値。クラウドストレージ（Hubの保管）のスタック枠数",
     "cloudStacks": 120

@@ -210,6 +210,13 @@
       "stackSize": 64
     },
     {
+      "id": "hub_parts",
+      "name": "Hubの部品一式",
+      "category": "industrial_part",
+      "color": "#e3622c",
+      "stackSize": 1
+    },
+    {
       "id": "motor",
       "name": "モーター",
       "category": "industrial_part",
