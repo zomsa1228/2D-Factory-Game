@@ -1593,14 +1593,22 @@ export class BuildMode {
     const factory = this.game.factory;
     const x = Math.floor(this.cursor.raw.x);
     const z = Math.floor(this.cursor.raw.z);
-    const levels = new Set([factory.groundLevel(x, z), factory.terrainLevel(x, z), this.cursor.y ?? 0, 0]);
+    // 高い所の物も見つける（2026-12-17 Issue #34「高さ判定が出来ていない」）: 選んでいる高さ・地面を先に、無ければ上から順に探す
+    const ground = factory.groundLevel(x, z);
+    const terrain = factory.terrainLevel(x, z);
+    const levels = new Set([this.cursor.y ?? ground, ground, terrain, 0]);
+    for (let y = terrain + factory.buildConfig.maxLevel + 4; y >= Math.min(terrain, 0); y -= 1) levels.add(y);
     for (const y of levels) {
       const id = factory.space.get(x, y, z);
       if (id && factory.buildings.has(id)) return factory.buildings.get(id);
     }
     const refId = factory.grid.get(x, z)?.refId;
     const onGrid = refId ? factory.buildings.get(refId) : null;
-    return onGrid && this.game.data.buildings.get(onGrid.typeId)?.kind !== 'foundation' ? onGrid : null;
+    if (onGrid && this.game.data.buildings.get(onGrid.typeId)?.kind !== 'foundation') return onGrid;
+    // 壁はマスの縁にあってマスを占有しないので、カーソルに近い縁から探す（2026-12-17 Issue #34 壁が撤去できない）。
+    // 画面で壁を直接押せなかったとき（細い・低い壁の横、コントローラーのマス単位のカーソル、視点を動かした後のタッチ）
+    const wallId = factory.walls.wallNear(this.cursor.raw.x, this.cursor.raw.z);
+    return wallId ? factory.buildings.get(wallId) ?? null : null;
   }
 
   refreshPreview() {
