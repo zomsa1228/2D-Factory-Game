@@ -22,6 +22,9 @@ const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
  * 指の形（ラジアン、手のひら側へ曲げるのが +）。各指 [付け根, 中, 先]。
  * Thumb は [付け根の寄せ, 中, 先]。spread は指の開き（+ で開く）。
  */
+/** 親指の曲げ軸の傾き（付け根, 先の2関節）。0 なら4本の指と同じ曲げ軸 */
+const THUMB_AXIS = [1.4, 0.5];
+
 export const HAND_SHAPES = {
   relaxed: { Thumb: [0.25, 0.2, 0.15], Index: [0.3, 0.35, 0.25], Middle: [0.35, 0.4, 0.3], Ring: [0.4, 0.45, 0.3], Pinky: [0.45, 0.5, 0.35], spread: 0.05 },
   // 銃の握り（右手）: 人差し指は引き金に掛けて伸ばし気味、他の指は握りを巻く
@@ -253,9 +256,12 @@ export class FpArm {
         const name = `${f}${j + 1}`;
         const i = this.index[name];
         let r = Matrix.RotationX(sh[f][j]);
-        if (f === 'Thumb' && j === 0) {
-          // 親指の付け根: 手のひらの方へ寄せる（骨の周りにひねって、甲の軸の周りに倒す）
-          r = Matrix.RotationZ(-0.5 * sh[f][0] * this.side).multiply(Matrix.RotationY(0.55 * sh[f][0] * this.side));
+        if (f === 'Thumb') {
+          // 親指は4本の指と曲がる面が違う: 手のひらへ倒しつつ、指の方へ横切るように曲げる
+          // （付け根は横切る向きを強く、先の2関節は手のひら寄り。軸は 曲げ軸X と 甲Y の間）
+          const t = j === 0 ? THUMB_AXIS[0] : THUMB_AXIS[1];
+          const axis = new Vector3(Math.cos(t), Math.sin(t) * this.side, 0).normalize();
+          r = Matrix.RotationAxis(axis, sh[f][j] * (j === 0 ? 0.9 : 1));
         } else if (j === 0 && spreadOf[f]) {
           r = r.multiply(Matrix.RotationY(spread * spreadOf[f] * this.side));
         }
