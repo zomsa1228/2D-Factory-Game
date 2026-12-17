@@ -1148,7 +1148,7 @@ class Game {
     const action = this.action;
     if (!action || action.pointerId !== 'fp') return;
     this.action = null;
-    if (action.equip.type === 'bow' && this.fpAim?.firing) { // 構えていない一人称視点でも離すと射る（2.17.3）
+    if (action.equip.type === 'bow' && this.fpAim?.firing) { // 構えていない一人称視点でも離すと射る（2.16.3）
       this.bowCharge = this.chargeOf(action.equip, action.startedAt);
       this.attack(action.equip, null);
     }
