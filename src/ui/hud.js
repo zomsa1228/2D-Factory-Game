@@ -400,6 +400,11 @@ export class Hud {
         el('div', { class: 'hud-task__eyebrow', text: 'はじまり' }),
         el('div', { class: 'hud-task__title', text: pod ? 'Hub を建てる' : 'Hub を置く' }),
         list,
+        // 部品を取り出した後は、Hub 建築のチュートリアル（専用ダイアログ）をいつでも開き直せる
+        !pod && hasParts ? el('button', { class: 'btn hud-task__guide', type: 'button', text: '手順を見る', onpointerdown: (event) => event.stopPropagation(), onclick: (event) => {
+          event.stopPropagation();
+          this.game.hubGuide?.open();
+        } }) : null,
       );
       return;
     }
@@ -620,6 +625,7 @@ export class Hud {
         {
           class: `palette-item${selected ? ' is-selected' : ''}${selected && lastSelection !== def.id ? ' is-pop' : ''}${unlocked ? '' : ' is-locked'}${affordable ? '' : ' is-short'}`,
           type: 'button',
+          'data-type': def.id,
           disabled: !unlocked,
           onclick: () => buildMode.select(def.id),
           // PC: 右クリックで建築メモに足す（2026-12-16）

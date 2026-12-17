@@ -36,7 +36,8 @@ import { HubSystem, buildHubComplex } from './systems/hub.js';
 import { MapPoints } from './systems/mapPoints.js';
 import { BuildMemo } from './systems/buildMemo.js';
 import { StorySystem } from './systems/story.js';
-import { LandingScene } from './systems/landingScene.js';
+import { HubBuildGuide, LandingScene } from './systems/landingScene.js';
+import { buildEscapePodModel } from './render/models.js';
 import { PortraitCompact } from './ui/portraitCompact.js';
 import { LogiComms } from './ui/logiComms.js';
 import { DayClock } from './systems/dayClock.js';
@@ -386,6 +387,7 @@ class Game {
     this.panels = new Panels(this, uiRoot);
     this.miningDialog = new MiningDialog(this, uiRoot);
     this.logiComms = new LogiComms(this, uiRoot);
+    this.hubGuide = new HubBuildGuide(this, uiRoot); // Hub 建築のチュートリアル（2026-12-17）
     // スマホ縦画面のコンパクトUI（2026-12-10）
     this.portraitCompact = new PortraitCompact(this);
     // 採掘で押したとき: キャラが振り下ろし、画面を揺らして押したことを伝える（成功は強め、ずれは弱め）
@@ -535,7 +537,6 @@ class Game {
     // 2026-12-17 ユーザー: 新しいワールドの Hub は最初から建っておらず、着陸した脱出ポッドを壊して出てくる部品で建てる。
     // ポッドは着陸シーンが着地の瞬間に置く（ensureHubSource）。ベンチマークのワールドは今までどおり Hub を建てておく
     if (this.benchmarkMode) this.factory.place('hub', this.layout.hub.x, this.layout.hub.z, 0, null, { free: true });
-    this.podHits = new Map();
     this.inventory.loadFrom({});
     for (const entry of this.data.config.startInventory?.items ?? []) this.inventory.add(entry.item, entry.amount);
     this.hub.loadFrom({});
@@ -1201,43 +1202,42 @@ class Game {
     return this.escapePod;
   }
 
-  /** 脱出ポッドを1回たたく。何回かで壊れて、Hubの部品一式が出てくる */
+  /**
+   * 脱出ポッドを壊す（2026-12-17 ユーザー「1発で破壊できるが消えるエフェクトをゆっくり入れる感じ」）。
+   * 1回振ると壊れて Hubの部品一式が出てきて、ポッドはその場で光の粒になりながらゆっくり消える。
+   * そのあと Hub 建築のチュートリアル（専用ダイアログ）を出す
+   */
   hitEscapePod(building) {
-    const now = performance.now();
-    if (now - (this.podHitAt ?? -1e9) < 380) return;
-    this.podHitAt = now;
     const def = this.data.buildings.get(building.typeId);
     const center = footprintCenter(building.x, building.z, def.size, building.rotation);
     const player = this.player;
     player.facingAngle = Math.atan2(-(center.x - player.position.x), -(center.z - player.position.z));
-    const need = this.data.config.escapePod?.hitsToBreak ?? 5;
-    const hits = (this.podHits.get(building.id) ?? 0) + 1;
-    this.podHits.set(building.id, hits);
     this.playerModel.setTool('pickaxe');
     this.playerModel.swing(true);
     this.fpAim?.playTool('mine', { strong: true });
-    this.cameraRig.shake(hits >= need ? 1.6 : 0.8);
     clearTimeout(this.podToolTimer);
     this.podToolTimer = setTimeout(() => {
       if (!this.mining.active) this.playerModel.setTool(null);
     }, 700);
-    const at = { x: center.x, z: center.z };
-    if (hits < need) {
-      this.audio?.play('hit', { at, range: 24 });
-      this.targeting?.refresh?.();
-      return;
-    }
-    // 壊れた: 撤去と同じく建設コスト（Hubの部品一式）が持ち物に戻る。クリエイティブでも部品は出す
+    // 撤去と同じく建設コスト（Hubの部品一式）が持ち物に戻る。クリエイティブでも部品は出す
     const had = this.inventory.count('hub_parts');
+    const rotation = building.rotation;
+    const y = building.y ?? 0;
     if (!this.factory.remove(building.id, { force: true })) return;
-    this.podHits.delete(building.id);
     if (this.inventory.count('hub_parts') <= had) this.inventory.add('hub_parts', 1);
-    this.audio?.play('explosion', { at, range: 30, volume: 0.6 });
-    this.renderer.effects.placeBurst(center.x, (building.y ?? 0) + 0.2, center.z, def.size.width, def.size.depth, true);
+    // 同じ形のポッドをその場に出して、ゆっくり消す
+    const ghost = buildEscapePodModel(this.renderer.scene, { opened: true, name: 'pod_fade' });
+    ghost.root.position.set(center.x, y, center.z);
+    ghost.root.rotation.y = (rotation * Math.PI) / 2;
+    this.renderer.effects.fadeAway(ghost.root, 2.8, { width: def.size.width * 0.8, depth: def.size.depth * 0.8 });
+    const at = { x: center.x, z: center.z };
+    this.audio?.play('hit', { at, range: 24 });
+    this.audio?.play('powerDown', { at, range: 30 });
+    this.cameraRig.shake(1.2);
     this.overlay?.showPickup?.('hub_parts', 1);
-    this.hud.toast('脱出ポッドを壊して「Hubの部品一式」を取り出しました。建築メニューの「Hub・特殊」から Hub を置いてください', 'good');
     this.hud.renderTask();
     this.targeting?.refresh?.();
+    this.hubGuide?.open();
   }
 
   /* ------------------------------------------------------------ */
@@ -1289,7 +1289,6 @@ class Game {
         continue;
       }
       if (def.kind === 'escape_pod') {
-        const left = (this.data.config.escapePod?.hitsToBreak ?? 5) - (this.podHits?.get(building.id) ?? 0);
         consider({
           key: `b:${building.id}`,
           kind: 'escapePod',
@@ -1297,7 +1296,7 @@ class Game {
           def,
           distance: Math.hypot(dx, dz),
           range,
-          label: `脱出ポッドを壊す（Hubの部品を取り出す・あと${left}回）`,
+          label: '脱出ポッドを壊す（Hubの部品を取り出す）',
           markerPosition: { x: center.x, y: (building.y ?? 0) + def.size.height + 0.6, z: center.z },
         });
         continue;
