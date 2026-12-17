@@ -39,7 +39,7 @@ export function migrateSaveVersion(saved, game) {
   replaceSideLoads(game);
   // 旧い銃のIDは読み込み時に新しい銃へ付け替え済み（gunMigration.js）。その銃の弾を渡す
   let given = 0;
-  for (const [gun, ammo] of [['gun_sv96', 'ammo_sniper'], ['gun_m38', 'ammo_ar']]) {
+  for (const [gun, ammo] of [['gun_sv96', 'ammo_sniper'], ['gun_m38', 'ammo_rifle']]) {
     const count = game.inventory.count(gun) * 50;
     if (count <= 0) continue;
     const added = game.inventory.add(ammo, count);

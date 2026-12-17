@@ -9,6 +9,7 @@
  * - 鳴っているループは最大でも種類の数（7本）なので、設備が何台あっても再生の負荷は増えない
  */
 import { rotatedSize } from '../world/buildGrid.js';
+import { GunAudio } from './gunAudio.js';
 import { VehicleFx } from './vehicleFx.js';
 
 const MACHINE_RANGE = 18; // 設備の音が聞こえる距離（マス）
@@ -52,6 +53,7 @@ export function placeWeight(def) {
 export class SoundHooks {
   constructor(game) {
     this.game = game;
+    game.gunAudio ??= new GunAudio(game);
     const { events } = game;
     const audio = game.audio;
     this.scanTimer = 0;
@@ -79,14 +81,12 @@ export class SoundHooks {
       const heavy = (equip.damage ?? 0) >= 25;
       if (equip.type === 'melee') audio.play(hit ? (heavy ? 'slashSword' : 'slashDagger') : (heavy ? 'swingSword' : 'swingDagger'));
       else if (equip.type === 'thrust') audio.play(hit ? 'spearStab' : 'swingSword', hit ? undefined : { rate: 0.85 });
-      else if (equip.type === 'single') audio.play('pistol');
       else if (equip.type === 'bow') audio.play('whip', { rate: 1.45, volume: 0.6 });
-      else if (equip.type === 'shotgun') {
-        audio.play('shotgun');
-        // ポンプを引く音はポンプ式だけ（セミオート・中折れは鳴らさない）
-        if (equip.pumpAction) setTimeout(() => audio.play('shotgunPump'), (equip.pumpDelaySeconds ?? 0.2) * 1000);
+      else if (equip.model && game.gunAudio.fire(equip)) {
+        // 銃ごとの発砲音（2026-12-16 銃の全面入替）。ポンプ式は撃ったあとにポンプの音
+        if (equip.pumpAction) setTimeout(() => game.gunAudio.cue(equip, 'pump'), (equip.pumpDelaySeconds ?? 0.2) * 1000);
       }
-      // 連射（ライフル）は撃っている間ループを鳴らす（main.updateActions の rifleLoop）
+      // 2026-12-16: 銃はすべて銃ごとの音（gunAudio）。持ってすぐの1発目は読み込み中で鳴らないことがある
       if (equip.type !== 'melee' && equip.type !== 'thrust' && equip.type !== 'bow' && !hit && Math.random() < 0.2) audio.play('ricochet');
       if (equip.type === 'bow' && hit) setTimeout(() => audio.play('arrowHit'), 120);
     });

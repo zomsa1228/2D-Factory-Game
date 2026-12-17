@@ -60,7 +60,7 @@ import { EffectsRenderer } from './render/effects.js';
 import { buildItemModel } from './render/itemModels.js';
 import { FirstPersonAim } from './systems/firstPersonAim.js';
 import { WEAPON_SPECS } from './render/hero/heroWeapons.js';
-import { buildWeaponModel, isHeldWeapon, weaponModelKey } from './render/weaponModels.js';
+import { buildWeaponModel, isHeldWeapon, PER_ROUND, weaponModelKey } from './render/weaponModels.js';
 import { WorldOverlay } from './ui/worldOverlay.js';
 import { LoadGuard } from './systems/loadGuard.js';
 import { LoadGuardDialog } from './ui/loadGuardDialog.js';
@@ -2181,12 +2181,12 @@ class Game {
       // 引き金を引くたびに1回だけ（押しっぱなしで鳴り続けない）
       if (this.dryFired) return;
       this.dryFired = true;
-      this.audio?.play('dryFire');
+      if (equip.model && this.gunAudio) this.gunAudio.cue(equip, 'dryFire'); else this.audio?.play('dryFire');
       this.combat.setCooldown(tick, { cooldownSeconds: 0.3 });
       if (performance.now() - (this.dryHintAt ?? -1e9) > 3000) {
         this.dryHintAt = performance.now();
         const ammoName = equip.ammo ? this.data.itemName(equip.ammo) : '弾';
-        if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) this.hud.toast(`${ammoName}がありません。組立機か装備製作台で作れます（黒色火薬＋鉄のロッド）`, 'warn');
+        if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) this.hud.toast(`${ammoName}がありません。組立機か装備作業場で作れます`, 'warn');
         else this.hud.toast(`弾切れです。リロード: ${this.touch.enabled ? 'リロードボタン' : this.settings.keyName('reload')}（コントローラーは X）`, 'warn');
       }
       return;
@@ -2441,13 +2441,13 @@ class Game {
     if (this.ammoLeft(entry.item, equip) >= equip.magazine) return;
     // 弾は作る（2026-12-05 ユーザー）。手持ちに弾がなければ込められない
     if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) {
-      this.hud.toast(`${this.data.itemName(equip.ammo)}がありません。組立機か装備製作台で作れます（黒色火薬＋鉄のロッド）`, 'warn');
+      this.hud.toast(`${this.data.itemName(equip.ammo)}がありません。組立機か装備作業場で作れます`, 'warn');
       return;
     }
     this.burst = null;
     this.pendingShot = null;
     const style = equip.reloadStyle ?? 'mag';
-    if (style === 'tube_pump' || style === 'tube_semi' || style === 'cylinder') {
+    if (PER_ROUND.has(style)) {
       // 1発ずつ込める（銃とサイトの置き換え 2026-12-10）: 構えを解く → 1発ずつ（1発ごとに区切り、途中で撃てる）→ 撃てる状態にする
       //   ポンプ式はポンプを後ろ→前、セミオートはボルトハンドルを引く、リボルバーはシリンダーを振り出して空薬莢を落としてから込め、最後に戻す
       const open = equip.openSeconds ?? 0.3;
@@ -2490,14 +2490,14 @@ class Game {
             state.phase = 'round';
             state.phaseAt = now;
             state.until = now + state.perRound * 1000;
-            if (state.style === 'cylinder') this.audio?.play('magOut');
+            if (state.style === 'cylinder') this.gunAudio?.cue(state.equip, 'magOut');
           } else if (state.phase === 'round') {
             // 1発込めて、まだ入るなら次の1発。入らなければ撃てる状態にする（ポンプ・ボルトハンドル・シリンダーを戻す）
             const got = this.takeAmmo(state.equip, 1);
             if (got > 0) {
               this.ammo.set(state.item, left + 1);
               state.rounds += 1;
-              this.audio?.play('shellLoad');
+              this.gunAudio?.cue(state.equip, 'shellLoad');
             }
             const more = got > 0 && left + 1 < state.equip.magazine && (this.creative || !state.equip.ammo || this.inventory.count(state.equip.ammo) > 0);
             if (more) state.until = now + state.perRound * 1000;
@@ -2507,7 +2507,7 @@ class Game {
               state.until = now + (state.equip.closeSeconds ?? 0.4) * 1000;
             }
           } else {
-            this.audio?.play(state.style === 'cylinder' ? 'magIn' : 'boltRelease');
+            this.gunAudio?.cue(state.equip, state.style === 'cylinder' || state.style === 'gate' ? 'hammer' : state.style === 'lever' ? 'leverCycle' : 'boltRelease');
             this.stopReload();
           }
         } else {
@@ -2521,10 +2521,7 @@ class Game {
     if (!this.action && !this.useHeld && !this.burst) this.dryFired = false;
     this.resolvePendingAttacks();
     this.updateBurst();
-    // ライフルの連射音: 撃っている間だけループで鳴らす
-    const firingAuto = weapon?.type === 'auto' && (this.action || this.useHeld === weapon) && !this.reloadState
-      && this.ammoLeft(entry?.item, weapon) > 0 && (this.playerModel.aimWeight ?? 1) >= 0.8;
-    this.audio?.setLoop('rifleLoop', firingAuto ? 1 : 0);
+    // 連射の音は1発ずつ（soundHooks → gunAudio。2026-12-16 以前のループ音は廃止）
     // 銃は押している間・撃つ直前に構える
     const gun = weapon && (weapon.type === 'single' || weapon.type === 'auto' || weapon.type === 'shotgun' || weapon.type === 'bow');
     if (this.aimHold && this.aimHold.equip !== weapon) this.aimHold = null;

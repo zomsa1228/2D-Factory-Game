@@ -53,11 +53,11 @@ Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）
 - ホットバー（1〜9）には武器・道具・携帯食を登録できます。武器や道具は使っていない間は背中に背負います
 - 装備製作台で作れるもの: 短剣、剣、槍、オブジェクトスキャナー、起爆装置、チェーンソー、黒色火薬・弾。携帯食は Hub のクラフトテーブルで作ります
 - 武器は範囲と単体に分かれます。近接: 剣・短剣=前の範囲をまとめて斬る、槍=向いた方向へ一直線に突き、最初の1体だけ（届く3.5m）。銃: ショットガン=8粒が広がる、ほかは1発ずつ
-- **銃（16種）**: アサルトライフル（M38・AK-214）、バトルライフル（SCR-17・Ak 6D）、サブマシンガン（MP-46）、マークスマンライフル（Mk 22 EBR・SVD-T）、スナイパーライフル（SV-96・M2018 ESR・RSR-1）、ショットガン（M37A1・M1018・SS-12）、拳銃（P16・M1911A3）、リボルバー（MR-44）。銃とアタッチメントは**銃作業台だけ**で作れ、フェーズを進めると作れる物が増えます
-- 射撃モードは銃ごとに決まっています（フルオート・単発・3点バースト）。ボルトアクションは撃つたびにボルトを操作し、ポンプ式は撃つたびにポンプを引きます
-- **弾は8種類**（アサルトライフル弾・バトルライフル弾・SMG弾・DMR弾・狙撃弾・散弾・拳銃弾・リボルバー弾）で、銃の種類ごとに使う弾が決まっています。黒色火薬＋鉄のロッドから組立機・装備作業場で作ります。クリエイティブでは弾を使いません
-- **装填**は種類ごとに動きが違います: マガジン交換、AK式（前を引っ掛けて回してはめる）、ボルト＋マガジン、1発ずつ（ポンプ式・セミオートのショットガン、リボルバー）、中折れ（2発）。1発ずつ込める銃は、込めている途中でも撃てば止まります
-- **アタッチメント（ガンスミス台）**: サイト・マズル・アンダーバレルの3部位に、部位ごとの枠数（今は仮に各1）まで付けられます。サイトはアイアンサイト・ドットサイト・ホロサイト・スコープ（1.5〜8倍）で、覗くと倍率とレティクルが変わります。マズルは反動・ばらつきと「気づかれる距離」（何も付けないと60マス、コンポジットサプレッサーは15マス）を変え、グリップは反動を減らします（スタビーグリップは構える速さも上がります）。撃った音が届いた家畜は逃げます
+- **銃（72丁）**: ピストル・リボルバー・マシンピストル・SMG・カービン・アサルトライフル・ブルパップ・重AR・スナイパー・ボルトアクション・ショットガン・LMG・レバーアクション・単発ライフルの14種類。19世紀の黒色火薬の銃から現代の銃まであり、作業台では種類ごとに年代順に並び、年式も出ます。銃とアタッチメントは**銃作業台だけ**で作れ、**最初から全部作れます**（フェーズの制限なし）
+- 射撃モードは銃ごとに決まっていて、Ⅰ 単発・Ⅱ バースト・Ⅲ フルオートで表します。ボルトアクションは撃つたびにボルトを、レバーアクションはレバーを操作し、ポンプ式は撃つたびにポンプを引きます。シングルアクションのリボルバーは撃つたびに撃鉄を起こします
+- **弾は7種類**（黒色火薬弾・ライフル弾・SMG弾・ハンドガン弾・散弾・スナイパー弾・LMG弾）で、銃ごとに使う弾が決まっています（黒色火薬の銃はどれも黒色火薬弾）。組立機・装備作業場で作ります。黒色火薬弾は黒色火薬、ほかは無煙火薬（混合機・装備作業場で作る）を使います。クリエイティブでは弾を使いません
+- **装填**は種類ごとに動きが違います: マガジン交換、AK式（前を引っ掛けて回してはめる）、ボルト＋マガジン、クリップ装填（ボルトを開けて上から押し込む）、ベルト給弾（上蓋を上げて弾薬箱を替える）、1発ずつ（ポンプ式・セミオートのショットガン、スイングアウト・ローディングゲートのリボルバー、レバーアクション、単発ライフル）、中折れ（2発）。1発ずつ込める銃は、込めている途中でも撃てば止まります
+- **アタッチメント（銃作業台）**: マズル・バレル・アンダーバレル・サイト・エルゴノミクスの5部位に各1つ。付けられる合計はライフル系・SMG・狙撃銃が3つ、ショットガン・拳銃・リボルバーが2つです。サイトはアイアンサイト・ドットサイト・ホロサイト・スコープ（1.5〜8倍）で、元からスコープの載っている銃には付けられません。マズルは反動と「気づかれる距離」（何も付けないと60マス、サプレッサーは30〜15マス）、バレルは射程、グリップは反動（スタビーグリップは構える速さも）、エルゴノミクスはマガジン容量・装填の速さ・覗いたまま撃つ（狙撃銃は付けないと撃つたびにスコープから目を離す）を変えます。撃った音が届いた家畜は逃げます
 - 単発の銃の狙い: PCは左クリックを押したままカーソルの方向を決めて離すと発射、スマホは攻撃ボタンを押したまま指をずらして方向を決めて離すと発射、コントローラーは RT を押したまま右スティックで方向を決めて離すと発射。ずらさずに離すと向いている方向へ撃ちます
   - **ソナー**: いつでも使える常備機能です。探す資源を選ぶと近い鉱床を順に見つけます
   - **オブジェクトスキャナー**: 止まっている設備・未使用の鉱床・木・車両・標的のうち、一番近いものの方向と距離を出し続けます
@@ -399,9 +399,8 @@ DESIGN.md             UI のデザインルール（色・文字・形・動き�
 | loop-miner / loop-fluid / loop-belt / loop-waves | 洗濯機の運転（低めに再生）、水中、エスカレーター、海岸1をループに加工 | 採掘機、揚水機・油井・ポンプ、ベルト、沖の波 |
 | tree-fall / refuel | 木材が落ちる破壊音（wall-destruction1）、水の流れ（water-flow1） | 木を取り尽くした、給油 |
 | sword-gesture3 / knife-slash-1 | 剣の素振り3、ナイフで切る | 短剣を振る・当たる |
-| sniperrifle--firing1 / sniperrifle-boltaction1 / machinegun-magazine-remove1 / machinegun-magazine-set1 / machinegun-slide1 / handgun-out-bullets1 | 狙撃銃発射・ボルトアクション、サブマシンガンの弾倉を外す・セット・ボルトリリース、拳銃の弾切れ | 銃 |
-| rifle-loop.wav | サブマシンガン発射1（machinegun-firing1）の連射部分をループにしたもの | アサルトライフルを撃っている間 |
-| shotgun-fire / shotgun-pump / shell-load / clip-load | ショットガン発射・ポンプアクション、弾倉に弾を込める（bullet-put1）の切り出し | ショットガン・リロード |
+| sniperrifle-boltaction1 / machinegun-magazine-remove1 / machinegun-magazine-set1 / machinegun-slide1 / handgun-out-bullets1 | 狙撃銃のボルトアクション、サブマシンガンの弾倉を外す・セット・ボルトリリース、拳銃の弾切れ | 銃（銃ごとの操作音が無いときの代わり） |
+| shotgun-pump / shell-load / clip-load | ショットガンのポンプアクション、弾倉に弾を込める（bullet-put1）の切り出し | ショットガン・リロード |
 | charge-set / ricochet | 効果音ラボの素材（元の素材名は記録が残っていません）、跳弾（bullets-bounce1） | 爆薬を置く、外れた弾が跳ねる |
 | hurt / hurt-fall | 服越しに殴る（punch-light2、高音を落とす）、倒れる（real-down1） | ダメージ、落下ダメージ |
 | car-engine-start / car-idle-loop / car-bump / reverse-beep | エンジン始動・車内（car-engine2 の頭）、アイドリング（car-idling1）、ガン（machine-hit2）、心電図の「ピッ」1回 | エンジン、停車中、衝突、後退ブザー |
@@ -481,40 +480,15 @@ BGM はすべて **PeriTune**（https://peritune.com/ ）の曲です（CC BY 4.
 - Chicken by jeremy [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/1YE8U35HXsI ）。動きは付いていないので、歩く・つつく動きはゲーム側で付けています
 - 牛は元の動き（待機・歩き・走り）を使い、羊・豚は待機の動きに、脚と首の骨をゲーム側で動かして歩き・草を食べる動きを付けています
 
-### 3Dモデル（銃）
+### 3Dモデル・音（銃）
 
-銃のモデルは Poly Pizza（https://poly.pizza/ ）で公開されているものを使っています（`assets/guns/gunGlbData.js` に GLB をデータURLにして同梱。面を減らし、大きさ・向き・材質をゲームに合わせ、同じ形を色違いで使い回している物もあります）。マガジンなどの動きはゲーム側で付けています。
+銃・アタッチメント・弾・マズルフラッシュのモデルとテクスチャは **RETROFLESHED「Arsenal 128」**（Marc Macbain / RetroFleshed、https://retrofleshed.itch.io/arsenal-128-free-3d-guns ）を使っています（`assets/guns/arsenal/`）。面を減らし、テクスチャを小さくし、ゲームの中で読み込む形に直しています。
 
-| ゲームの銃 | モデル | 作者 | ライセンス |
-| --- | --- | --- | --- |
-| M38 | [Assault Rifle](https://poly.pizza/m/Bgvuu4CUMV) | Quaternius | CC0 1.0（パブリックドメイン） |
-| AK-214・Ak 6D | [AKM](https://poly.pizza/m/ZBBoDqAn0A) | J-Toastie | CC-BY 3.0 |
-| SCR-17 | [Scar-H](https://poly.pizza/m/9A4jh0k82NZ) | Kristian M | CC-BY 3.0 |
-| MP-46 | [MPX](https://poly.pizza/m/p7sAqeuUWR) | austincford | CC-BY 3.0 |
-| Mk 22 EBR・SVD-T | [MK14](https://poly.pizza/m/lNGPW2NGPZ) | austincford | CC-BY 3.0 |
-| SV-96 | [Kar98k](https://poly.pizza/m/ntijptIGIw) | AdamKokrito | CC-BY 3.0 |
-| M2018 ESR | [Sniper Rifle](https://poly.pizza/m/ASOMZIErq3) | Quaternius | CC0 1.0（パブリックドメイン） |
-| RSR-1 | [Precision Rifle Chassis](https://poly.pizza/m/XAhFlZjqoy) | austincford | CC-BY 3.0 |
-| M37A1 | [Mossberg 590A1](https://poly.pizza/m/eAh1oHY32T) | J-Toastie | CC-BY 3.0 |
-| M1018 | [Spas12 shotgun](https://poly.pizza/m/nG2RqClIj2) | AdamKokrito | CC-BY 3.0 |
-| SS-12 | [Double Barrel Shotgun](https://poly.pizza/m/Emvvx56omx) | J-Toastie | CC-BY 3.0 |
-| P16 | [9mm Pistol](https://poly.pizza/m/BoZWhFdsj4) | Quaternius | CC-BY 3.0 |
-| M1911A3 | [Rigged Desert Eagle](https://poly.pizza/m/e9k4dwOzCX) | PuKkBuMXDD | CC-BY 3.0 |
-| MR-44 | [Revolver](https://poly.pizza/m/9C26wSpMS0) | Quaternius | CC0 1.0（パブリックドメイン） |
+- ライセンス: RetroFleshed Royalty-Free Commercial & Personal Game Asset License（商用・非商用のゲームに組み込んで使えます。クレジット表記は任意）
+- このゲームに組み込んだ形でのみ配布しています。**素材そのもの（モデル・テクスチャ）を取り出して再配布・再販売・素材集として使うことはできません**
+- Copyright (c) 2026 Marc Macbain / RetroFleshed
 
-CC-BY 3.0（https://creativecommons.org/licenses/by/3.0/ ）のモデルの表記:
-
-- AKM by J-Toastie [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/ZBBoDqAn0A ）
-- Scar-H by Kristian M [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/9A4jh0k82NZ ）
-- MPX by austincford [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/p7sAqeuUWR ）
-- MK14 by austincford [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/lNGPW2NGPZ ）
-- Kar98k by AdamKokrito [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/ntijptIGIw ）
-- Precision Rifle Chassis by austincford [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/XAhFlZjqoy ）
-- Mossberg 590A1 by J-Toastie [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/eAh1oHY32T ）
-- Spas12 shotgun by AdamKokrito [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/nG2RqClIj2 ）
-- Double Barrel Shotgun by J-Toastie [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/Emvvx56omx ）
-- 9mm Pistol by Quaternius [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/BoZWhFdsj4 ）
-- Rigged Desert Eagle by PuKkBuMXDD [CC-BY 3.0] via Poly Pizza（https://poly.pizza/m/e9k4dwOzCX ）
+銃の音（`sounds/arsenal/`、発砲・消音・装填の操作音）は同じパックに入っている実銃の録音で、元は **buddingmonkey / FreeFirearmsSFXLibrary**（https://github.com/buddingmonkey/FreeFirearmsSFXLibrary ）の CC0 1.0（パブリックドメイン）の素材です。1発ずつに切り出し、短くしています。
 
 - サイトを覗いたときの絵（`sights/`）はこのゲームの作者が用意したオリジナルです
 

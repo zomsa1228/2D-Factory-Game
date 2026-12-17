@@ -175,7 +175,7 @@ export class SaveSystem {
       ammo: Object.fromEntries(game.ammo ?? []),
       farm: game.farm?.toJSON() ?? null,
       gameVersion: '0.7.1',
-      gunsVersion: 2, // 銃とサイトの置き換え（2026-12-10）後のセーブ。無いセーブは gunMigration.js で旧い銃のIDを付け替える
+      gunsVersion: 3, // 銃の全面入替（2026-12-16、弾を7種に）後のセーブ。無いセーブは gunMigration.js で旧い銃のIDを付け替える
       sizeVersion: 3, // 1.4.1: 製錬炉などを見た目の大きさ（2×2 など）に広げた（2）。2.8.0: 作業台系を3×2に（3）。無いセーブは古い大きさで置いてある
       creative: game.creative,
       mods: game.data.mods.active,
