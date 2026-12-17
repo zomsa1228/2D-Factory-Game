@@ -419,6 +419,48 @@ export function buildBaseTerminalModel(scene) {
   };
 }
 
+/**
+ * 脱出ポッド（3×3、2026-12-17 ユーザー「最初の着陸は単なる脱出ポッドでいい。壊すとHub素材になる」）。
+ * 新しいワールドの始まりに主人公を乗せて降りてくる。焦げた耐熱シールドの上に円すい台の船体、正面（-Z）にハッチ。
+ * opened = ハッチが下へ倒れて地面までの坂になった形（着地後に置かれる設備はこの形）。
+ * 着陸シーン（landingScene.js）も同じ形を使い、hatch を動かす
+ */
+export const POD_HATCH = { y: 0.42, z: -1.16, closed: 0.34, open: -2.12 };
+export function buildEscapePodModel(scene, { opened = true, name = 'escape_pod' } = {}) {
+  const root = new TransformNode(`${name}_root`, scene);
+  const kit = new ModelKit(scene, name);
+  // 耐熱シールド（大気圏で焦げた底）と、船体との継ぎ目
+  kit.cylinder('#2b2724', 0.3, 2.5, 2.62, 0, 0, 0, { tessellation: 12 });
+  kit.cylinder(PALETTE.frame, 0.12, 2.64, 2.6, 0, 0.3, 0, { tessellation: 12 });
+  kit.hazardStripe(1.3, 0.1, 0.06, 0, 0.12, -1.28, 'x', 6);
+  // 船体（下が太い円すい台）と、オレンジの帯
+  kit.cylinder(PALETTE.helmet, 1.5, 2.45, 1.4, 0, 0.42, 0, { tessellation: 12 });
+  kit.cylinder(PALETTE.orange, 0.24, 2.04, 1.88, 0, 1.06, 0, { tessellation: 12 });
+  kit.cylinder(PALETTE.frame, 0.06, 1.5, 1.48, 0, 1.86, 0, { tessellation: 12 });
+  // 屋根とパラシュートの収納筒、アンテナ
+  kit.cylinder(PALETTE.panelShade, 0.26, 1.4, 1.08, 0, 1.92, 0, { tessellation: 12 });
+  kit.cylinder(PALETTE.orange, 0.22, 0.86, 0.74, 0, 2.18, 0, { tessellation: 10 });
+  kit.box(PALETTE.frame, 0.05, 0.62, 0.05, 0.34, 2.2, 0.32);
+  // 横の小窓（左右）と、側面の取っ手
+  kit.box(PALETTE.visor, 0.07, 0.3, 0.42, 0.93, 1.3, 0, { rz: 0.34 });
+  kit.box(PALETTE.visor, 0.07, 0.3, 0.42, -0.93, 1.3, 0, { rz: -0.34 });
+  kit.box(PALETTE.frameLight, 0.5, 0.06, 0.06, 0, 1.5, 0.92);
+  // 開いたハッチの奥（暗い入口）
+  kit.box('#15171b', 0.74, 0.86, 0.05, 0, POD_HATCH.y + 0.04, POD_HATCH.z + 0.06, { rx: POD_HATCH.closed });
+  kit.build(root);
+  // ハッチ（下の辺が蝶番。閉じると船体の斜面に沿い、開くと下へ倒れて地面までの坂になる）
+  const hatch = new TransformNode(`${name}_hatch`, scene);
+  hatch.parent = root;
+  hatch.position.set(0, POD_HATCH.y, POD_HATCH.z);
+  hatch.rotation.x = opened ? POD_HATCH.open : POD_HATCH.closed;
+  const hatchKit = new ModelKit(scene, `${name}_hatch_mesh`);
+  hatchKit.box(PALETTE.panel, 0.84, 0.8, 0.08, 0, 0, -0.04);
+  hatchKit.hazardStripe(0.84, 0.08, 0.1, 0, 0.68, -0.04, 'x', 4);
+  hatchKit.box(PALETTE.frameLight, 0.06, 0.06, 0.3, 0, 0.4, -0.1);
+  hatchKit.build(hatch);
+  return { root, hatch };
+}
+
 export function buildHubModel(scene) {
   const root = new TransformNode('hub_root', scene);
   const kit = new ModelKit(scene, 'hub');
@@ -849,6 +891,7 @@ export const BUILDING_MODEL_FACTORIES = {
   constructor: buildConstructorModel,
   hub: buildHubModel,
   base_terminal: buildBaseTerminalModel,
+  escape_pod: buildEscapePodModel,
 };
 
 export { paint };
