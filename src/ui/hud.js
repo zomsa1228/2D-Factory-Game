@@ -41,7 +41,7 @@ export class Hud {
       const button = event.target?.closest?.('button, [role="button"]');
       this.lastPressed = button ? { button, at: performance.now() } : null;
     }, true);
-    this.showPerf = game.settings?.get('showPerf') ?? true;
+    this.showPerf = game.settings?.get('showPerf') ?? false;
 
     this.buildLayout();
     this.bindEvents();
