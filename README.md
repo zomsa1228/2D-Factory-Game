@@ -409,21 +409,24 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 
 ### BGM
 
-BGM はすべて **PeriTune**（https://peritune.com/ ）の曲です（CC BY 4.0、`music/` にビットレートを下げて入れています）。
+BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可・クレジット任意。2026年4月以前のアーカイブ曲）。
 
-| ファイル | 曲名 | 流れる場所 |
-|---|---|---|
-| prairie | Prairie | 草原・台地・丘陵 |
-| desert2 / desert3 | Desert2 / Desert3 | 荒地・間欠泉 |
-| sketch_forest / forest_sage | Sketch_Forest / Forest_Sage | 森林・疎林 |
-| limpid_water | Limpid_Water | 湿地 |
-| deep_sea | Deep_Sea | 浅瀬 |
-| sea_breeze | Sea_Breeze | 海辺 |
-| pastorale3 | Pastorale3 | 草原系の町 |
-| resort | Resort | 海辺の町 |
-| realm_daytime / realm_nighttime | Realm_Daytime / Realm_Nighttime | 旅客駅のある町（昼 / 夜） |
+| 曲名 | 流れる場所 |
+|---|---|
+| Overflow | 草原・丘陵 |
+| Reaction | 台地 |
+| Investment | 砂漠・間欠泉 |
+| Sweet Dreams | 森林・疎林 |
+| Call Me Again | 湿地 |
+| Take Care | 浅瀬 |
+| Access | 海辺 |
+| Destiny | 山岳（風の音も一緒に鳴ります） |
+| Waffle | 沖（波の音も一緒に鳴ります） |
+| My Hometown | 町（農場・町・都市のどれでも） |
+| Make It | Hub の周り |
+| Workshop | Hub の中（複合施設の敷地） |
 
-山岳では風の音（Sonniss の Loop Weather Wind Whipping）、沖では波の音（効果音ラボ「海岸1」をループに加工）だけが鳴ります。守ること: Content ID に登録しない。曲のファイルだけを取り出して再配布しない。
+規約で音源データそのままの二次配布が禁止されているため、曲はゲームの中でだけ鳴らせる形（`music/zs/*.b64.txt`、`tools/pack-bgm.py` で作成）にしています。曲のファイルが無いときは、前の **PeriTune**（https://peritune.com/ 、CC BY 4.0）の曲 Prairie / Desert2 / Sketch_Forest / Limpid_Water / Deep_Sea / Sea_Breeze / Pastorale3 / Resort（`music/*.mp3`）で鳴ります。山岳の風の音は Sonniss の Loop Weather Wind Whipping、沖の波の音は効果音ラボ「海岸1」をループに加工したものです。守ること: Content ID・JASRAC などに登録しない。曲のファイルだけを取り出して再配布しない。
 
 ### 声
 
