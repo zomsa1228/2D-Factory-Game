@@ -85,6 +85,31 @@ export class WallSystem {
     return list.some((entry) => (low || !entry.low) && !(entry.door?.open && !closedDoors) && entry.y1 > a + 1e-6 && entry.y0 < b - 1e-6);
   }
 
+  /**
+   * 地面の点の近くの縁にある壁を探す（撤去・調べる用。壁はマスを占有しないので、マスからは見つからない。2026-12-17 Issue #34）。
+   * 点を含むマスの4辺のうち、maxDistance 以内でいちばん近い辺の壁を返す。同じ辺に積んだ壁は、高さ level を含む物、無ければいちばん上の物（撤去は上から）。
+   * @returns {string|null} 壁の設備ID
+   */
+  wallNear(px, pz, { maxDistance = 0.5, level = null } = {}) {
+    const cx = Math.floor(px);
+    const cz = Math.floor(pz);
+    const sides = [
+      { key: `h:${cx}:${cz}`, distance: pz - cz },
+      { key: `h:${cx}:${cz + 1}`, distance: cz + 1 - pz },
+      { key: `v:${cx}:${cz}`, distance: px - cx },
+      { key: `v:${cx + 1}:${cz}`, distance: cx + 1 - px },
+    ].sort((a, b) => a.distance - b.distance);
+    for (const side of sides) {
+      if (side.distance > maxDistance + 1e-6) break;
+      const list = this.edges.get(side.key);
+      if (!list?.length) continue;
+      const atLevel = level === null ? null : list.find((entry) => entry.y0 <= level + 1e-6 && entry.y1 > level + 1e-6);
+      const top = list.reduce((best, entry) => (!best || entry.y1 > best.y1 ? entry : best), null);
+      return (atLevel ?? top).id;
+    }
+    return null;
+  }
+
   /** 隣のマスへ水・落とし物・家畜が移れないか（高さ y の床の上） */
   blocksFlow(ax, az, bx, bz, y) {
     const key = edgeKeyBetween(ax, az, bx, bz);
