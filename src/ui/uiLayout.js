@@ -71,7 +71,8 @@ export function buildUiLayoutCss(place) {
     // 画面の大きさが変わったら touchControls が resize で当て直す
     const w = uiWidth();
     const h = uiHeight();
-    if (dx || dy) parts.push(`translate: ${(dx * w).toFixed(1)}px ${(dy * h).toFixed(1)}px !important;`);
+    // スマホでは画面・建築メニューなどを zoom で縮めている（compact.css の --ui-zoom）。zoom は translate の px も縮めるので割って戻す
+    if (dx || dy) parts.push(`translate: calc(${(dx * w).toFixed(1)}px / var(--ui-zoom, 1)) calc(${(dy * h).toFixed(1)}px / var(--ui-zoom, 1)) !important;`);
     if (s !== 1) parts.push(`scale: ${s.toFixed(3)} !important;`);
     rules.push(`${target.selector} { ${parts.join(' ')} }`);
   }

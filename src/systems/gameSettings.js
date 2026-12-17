@@ -113,6 +113,8 @@ export const DEFAULT_PAD = {
 /** 割り当てに使えるボタン（十字キー・メニューは固定） */
 export const PAD_BINDABLE = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'L3', 'R3', 'VIEW'];
 
+const SHOW_PERF_VERSION = 1;
+
 const DEFAULTS = {
   cameraSensitivity: 1, // マウス・タッチのドラッグ
   padCameraSensitivity: 1, // コントローラーの右スティック
@@ -120,7 +122,8 @@ const DEFAULTS = {
   invertY: false,
   // 2026-12-04 ユーザー「車に乗ってる時はカメラ追従してくれた方が楽」: 運転中はカメラが車の後ろへ回る
   driveCameraFollow: true,
-  showPerf: true,
+  // 2026-12-17 ユーザー「F3のやつ最初から表示は違うのでデフォルトはオフに」: 負荷表示（FPS など）は既定で出さない
+  showPerf: false,
   // 描画（2026-12-04 ユーザー指示）。オンかつ 240 は従来どおり＝画面のリフレッシュレートに合わせる
   vsync: true,
   fpsLimit: 240, // 60 / 120 / 240（frameScheduler.FPS_LIMITS）
@@ -203,6 +206,8 @@ export class GameSettings {
     if (![60, 120, 240].includes(this.values.fpsLimit)) this.values.fpsLimit = DEFAULTS.fpsLimit;
     if (!['kind', 'name'].includes(this.values.sortMode)) this.values.sortMode = DEFAULTS.sortMode;
     if (!(this.values.uiScale === 0 || (this.values.uiScale >= 10 && this.values.uiScale <= 100))) this.values.uiScale = DEFAULTS.uiScale;
+    // 負荷表示の既定がオンだった頃の保存（showPerfVersion なし）は、一度だけオフに戻す（2026-12-17）
+    if (stored.showPerfVersion !== SHOW_PERF_VERSION) this.values.showPerf = false;
     this.keys = cloneBindings(DEFAULT_KEYS);
     if (stored.keysVersion !== KEYS_VERSION) delete stored.keys; // 初期割り当てが変わったので保存済みを使わない
     for (const [action, list] of Object.entries(stored.keys ?? {})) {
@@ -241,7 +246,7 @@ export class GameSettings {
 
   changed() {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...this.values, keys: this.keys, pad: this.pad, keysVersion: KEYS_VERSION, padVersion: PAD_VERSION }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...this.values, keys: this.keys, pad: this.pad, keysVersion: KEYS_VERSION, padVersion: PAD_VERSION, showPerfVersion: SHOW_PERF_VERSION }));
     } catch { /* 保存できない環境ではその回だけ */ }
     for (const listener of this.listeners) listener(this);
   }

@@ -76,8 +76,41 @@ export function detectViewScale() {
     if (r < 0.87) found.push(r);
   }
   // 1.15倍より小さい拡大は打ち消さない
-  if (!found.length) return 1;
-  return Math.max(0.4, Math.min(...found));
+  const f = found.length ? Math.max(0.4, Math.min(...found)) : 1;
+  return matchOrientations(f, m);
+}
+
+/*
+ * 縦と横で大きさを揃える（2026-12-17 ユーザー「横画面の時と縦幅が同じになるように全調整してくれ。文字サイズも」）:
+ * 同じスマホでも、縦と横で見つかる拡大の割合が違うことがある（横だけ見つかって縮み、縦は大きいまま、など）。
+ * 向きごとに見つけた割合を覚えておき、もう一方の向きで小さく（縮めて）出していたら、こちらもその大きさに合わせる。
+ * スマホ（画面の短い辺が520px以下）だけ。覚える場所は localStorage（画面の大きさごと）
+ */
+const ORIENT_KEY = 'factory-proto.view-scale-by-orientation.v1';
+function matchOrientations(f, m) {
+  if (!m.screenWidth || !m.screenHeight || Math.min(m.screenWidth, m.screenHeight) > 520) return f;
+  const land = m.innerWidth > m.innerHeight;
+  const key = `${Math.min(m.screenWidth, m.screenHeight)}x${Math.max(m.screenWidth, m.screenHeight)}`;
+  let stored = {};
+  try {
+    stored = JSON.parse(window.localStorage.getItem(ORIENT_KEY) ?? '{}') ?? {};
+  } catch {
+    stored = {};
+  }
+  const entry = stored[key] ?? {};
+  const mine = land ? 'land' : 'port';
+  const other = land ? 'port' : 'land';
+  if (entry[mine] !== f) {
+    entry[mine] = f;
+    stored[key] = entry;
+    try {
+      window.localStorage.setItem(ORIENT_KEY, JSON.stringify(stored));
+    } catch {
+      // 覚えられなくても、この向きの割合はそのまま使う
+    }
+  }
+  const otherF = Number(entry[other]);
+  return otherF > 0 && otherF < f ? Math.max(0.4, otherF) : f;
 }
 
 let manual = 0; // オプションの「UIの大きさ」（%）。0 = 自動
@@ -103,53 +136,92 @@ export const textZoom = { k: 1, after: 1 };
 
 function measureTextZoom() {
   if (!document.body) return 1;
-  const sample = 'MMMMMMMMMM';
+  // 2026-12-17 iPhone 実機のデバッグタブ: 100px と決めた字が 124px になっていた（アプリの文字サイズ設定がページ全体に 1.24倍で掛かる）。
+  // 決めた大きさと、計算された大きさ（getComputedStyle）を比べるのが確実
   const span = document.createElement('span');
-  span.textContent = sample;
+  span.textContent = 'M';
   span.setAttribute('aria-hidden', 'true');
-  span.style.cssText = 'position:absolute;left:-9999px;top:0;font:100px/1 monospace;white-space:nowrap;visibility:hidden;pointer-events:none';
+  span.style.cssText = 'position:absolute;left:-9999px;top:0;font-size:100px;line-height:1;visibility:hidden;pointer-events:none';
   document.body.append(span);
-  const dom = span.offsetWidth; // 縮めた body の transform に左右されない
+  const computed = parseFloat(getComputedStyle(span).fontSize) || 100;
   span.remove();
-  const ctx = document.createElement('canvas').getContext('2d');
-  if (!ctx) return 1;
-  ctx.font = '100px monospace';
-  const ref = ctx.measureText(sample).width;
-  return ref > 0 && dom > 0 ? dom / ref : 1;
+  return computed / 100;
 }
 
-function setTextAdjust(value) {
-  const style = document.documentElement.style;
-  style.setProperty('-webkit-text-size-adjust', value);
-  style.setProperty('text-size-adjust', value);
-}
-
-/** 文字だけの拡大を見つけて打ち消す */
+/**
+ * 文字だけの拡大を測る（表示用だけ。text-size-adjust は変えない）。
+ * 2026-12-17 ユーザーのiPhoneのスクショ: ボタン・ラベルなど「親から文字の大きさを受け継ぐ」文字だけが約2倍になり、左がはみ出していた。
+ * 原因と見ているのは 2.13.1 の打ち消し（実機未確認）: iPhone では DOM と canvas の monospace が別の字体になり、倍率を 1 未満と誤って測って
+ * text-size-adjust を 100% より大きく（例 180%）していた。iOS ではこの値が受け継いだ文字だけに掛かるので、文字が大きくなっていた。
+ * text-size-adjust は CSS（compact.css）の 100% のまま触らない。測った値はオプションの説明に出すだけ
+ */
 export function applyTextZoomFix() {
-  setTextAdjust('100%');
+  const style = document.documentElement.style;
+  style.removeProperty('-webkit-text-size-adjust');
+  style.removeProperty('text-size-adjust');
   const k = measureTextZoom();
+  const changed = Math.abs(k - textZoom.k) > 0.01;
   textZoom.k = k;
   textZoom.after = k;
-  if (k > 1.1 || k < 0.9) {
-    setTextAdjust(`${Math.round(100 / k)}%`);
-    textZoom.after = measureTextZoom();
-    // 打ち消せない環境（値が効かない・逆に効く）なら元に戻す
-    if (Math.abs(textZoom.after - 1) > Math.abs(k - 1)) {
-      setTextAdjust('100%');
-      textZoom.after = k;
-    }
-  } else {
-    document.documentElement.style.removeProperty('-webkit-text-size-adjust');
-    document.documentElement.style.removeProperty('text-size-adjust');
-  }
+  document.documentElement.classList.toggle('is-text-zoomed', isTextZoomed());
+  compensateTextZoom(isTextZoomed() ? k : 1);
+  if (changed && started) applyViewScale();
   return textZoom;
 }
 
+/*
+ * 文字の大きさの打ち消し（2026-12-17 iPhone 実機のデバッグタブ・タイトルのスクショ）:
+ * Claude アプリの文字サイズ設定で、決めた文字の大きさがすべて k 倍（1.24倍）になる（枠の px は変わらない）。
+ * text-size-adjust は効かず、UI全体を縮めると枠まで縮んで文字があふれる（ロゴが切れる・「ニューゲーム」が折り返す）。
+ * そこで、読み込んだ CSS の font-size（px・vw・rem・var・calc など、親に対する割合でないもの）をすべて「元の値 / k」に書き換える。
+ * アプリが k 倍するので、出る大きさは決めた大きさに戻る。元の値は覚えておき、k が変わったら付け直す
+ */
+const fontOriginals = new Map(); // CSSStyleDeclaration → { value, priority }
+let fontCompensation = 1;
+const RELATIVE_FONT = /(^|[^r])em\b|%|^(inherit|initial|unset|revert|smaller|larger)$/;
+const ABSOLUTE_FONT = /px|vw|vh|vmin|vmax|rem|var\(|pt\b/;
+function eachStyleRule(rules, visit) {
+  for (const rule of rules) {
+    if (rule.style) visit(rule.style);
+    if (rule.cssRules) eachStyleRule(rule.cssRules, visit);
+  }
+}
+export function compensateTextZoom(k) {
+  if (Math.abs(k - fontCompensation) < 0.005) return;
+  fontCompensation = k;
+  for (const sheet of document.styleSheets) {
+    let rules;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      continue; // 別の場所の CSS は読めない
+    }
+    eachStyleRule(rules, (style) => {
+      let original = fontOriginals.get(style);
+      if (!original) {
+        const value = style.getPropertyValue('font-size').trim();
+        if (!value || RELATIVE_FONT.test(value) || !ABSOLUTE_FONT.test(value)) return;
+        original = { value, priority: style.getPropertyPriority('font-size') };
+        fontOriginals.set(style, original);
+      }
+      style.setProperty('font-size', k === 1 ? original.value : `calc((${original.value}) / ${k})`, original.priority);
+    });
+  }
+}
+
 let onChange = null;
+let started = false;
+
+/** アプリの文字サイズ設定で、ページの文字が全体に大きく（1.1倍より上）なっているか */
+function isTextZoomed() {
+  return textZoom.k > 1.1;
+}
 
 /** 拡大の打ち消しを当てる（起動時・画面の大きさが変わったとき） */
 export function applyViewScale() {
-  const f = manual >= 10 && manual <= 100 ? manual / 100 : detectViewScale();
+  // 文字だけ大きくなっている分（textZoom.k）は compensateTextZoom が CSS の文字の大きさを 1/k にして打ち消す（枠は縮めない）
+  const auto = () => detectViewScale();
+  const f = manual >= 10 && manual <= 100 ? manual / 100 : auto();
   const root = document.documentElement;
   const changed = f !== viewScale.f;
   viewScale.f = f;
@@ -282,6 +354,7 @@ export function initViewScale(changed) {
   }
   showStartupReset();
   applyTextZoomFix();
+  started = true;
   applyViewScale();
   window.addEventListener('resize', () => applyViewScale());
   window.visualViewport?.addEventListener('resize', () => applyViewScale());

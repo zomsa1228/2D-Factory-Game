@@ -225,3 +225,55 @@ body {
 .test-save { padding: 6px 0; border-top: 1px solid var(--line, rgba(255,255,255,0.12)); }
 .test-save:first-child { border-top: none; }
 .test-save__title { margin: 0 0 2px; font-weight: 700; }
+
+/* ---------- スマホでは画面・メニューをまとめて縮める（2026-12-17 ユーザー「ダイアログの文字サイズ全体的にでかすぎる」「建築・オプション・Hub などのメニューも全体的にでかい」「スマホはできる限り小さくしてフィールドを見せないと」） ----------
+   文字・余白・ボタンを1つずつ小さくする代わりに、画面の箱ごと zoom で縮める（並びは変えない）。
+   縮める割合は --ui-zoom（UI配置の調整の translate はこれで割って戻す: uiLayout.js）。
+   パネル（持ち物・設備・Hub・オプション・セーブ・マップ等）・建築メニュー・採掘・負荷の警告・無限ワールドの警告が対象。 */
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  /* iPhone のアプリで文字サイズ設定が掛かっているとき（html.is-text-zoomed）は zoom を使わない:
+     zoom の中では親から受け継ぐ文字・フォームの文字に文字サイズ設定の倍率がさらに掛かり、約2倍になっていた（文字の打ち消しは viewScale.js） */
+  html:not(.is-text-zoomed) .panel-overlay > .panel,
+  html:not(.is-text-zoomed) .build-palette,
+  html:not(.is-text-zoomed) .mining,
+  html:not(.is-text-zoomed) .guard-dialog {
+    --ui-zoom: 0.8;
+    zoom: var(--ui-zoom);
+  }
+}
+/* 縦画面の文字を横画面と揃える（2026-12-17 ユーザー「横画面の時と縦幅が同じになるように全調整してくれ。文字サイズも」） */
+@media (orientation: portrait) and (max-width: 600px) {
+  .panel__title { font-size: 14px; }
+}
+/* 縦画面の建築メニューは縮めても横幅いっぱい（zoom で幅まで縮むのを戻す。zoom の中でも % は親の幅どおり。高さは縮んだまま＝フィールドが広く見える） */
+@media (orientation: portrait) and (max-width: 600px) {
+  html body.is-compact-portrait .build-palette { left: 5px; right: 5px; width: auto; transform: none; }
+}
+/* 2026-12-17 ユーザーのiPhoneのスクショ（文字が大きいまま・オプションの左が切れる・負荷表示がパネルに重なる）:
+   画面を開いている間は負荷表示を隠す。画面は横にはスクロールさせない（はみ出した分で左が切れて見えていた） */
+body:has(.panel-overlay:not([hidden])) .hud-perf { display: none !important; }
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  .panel-overlay > .panel { overflow-x: hidden; }
+}
+/* 2026-12-17 ユーザー「フォームで使う要素が全部でかいね...」（iPhone の Claude アプリ）:
+   ボタン・入力欄・選択欄・ラベルなど、文字の大きさを親から受け継ぐ要素だけが約2倍になる。
+   iOS の文字の自動拡大（ページが iframe の中にあると viewport の指定が効かず、拡大の対象になる）と見て、
+   ・text-size-adjust を none（iOS で拡大を止める指定。100% が効かない場合に備える）
+   ・フォームの要素は字体・大きさを明示して受け継ぐ（端末の文字サイズ設定に合わせた既定の字体を使わせない） */
+html, body {
+  -webkit-text-size-adjust: none !important;
+  text-size-adjust: none !important;
+}
+:where(button, input, select, textarea, option, optgroup, label, legend) {
+  font-family: inherit;
+  font-size: inherit;
+}
+/* 2026-12-17 ユーザーのiPhoneのスクショ（2回目）: text-size-adjust を止めても、受け継ぐ文字だけ約1.7倍のまま。
+   アプリが body の文字の大きさを端末の文字サイズ設定（Dynamic Type）に合わせて上書きしている可能性があるので、
+   body の直下の要素（#ui-root など）で大きさを決め直す（クラスで大きさを決めている要素はそちらが勝つ） */
+:root { --base-fs: 13px; }
+@media (orientation: landscape) and (max-height: 520px), (orientation: portrait) and (max-width: 600px) {
+  :root { --base-fs: 12px; }
+}
+body > * { font-size: var(--base-fs); }
+.debug-info { margin: 0; padding: 6px 8px; white-space: pre-wrap; word-break: break-all; font: 10px/1.45 var(--font-mono); color: var(--ink); background: rgba(0, 0, 0, 0.3); border: 1px solid var(--plate-edge); -webkit-user-select: text; user-select: text; }
