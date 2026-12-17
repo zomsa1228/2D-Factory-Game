@@ -88,7 +88,7 @@ function buildFenceGateModel(scene) {
   for (const y of [0.35, 0.95]) doorKit.box('#8a6038', 0.8, 0.12, 0.08, 0.4, y, 0);
   doorKit.box('#8a6038', 0.08, 0.8, 0.08, 0.04, 0.25, 0);
   doorKit.box('#8a6038', 0.08, 0.8, 0.08, 0.76, 0.25, 0);
-  doorKit.box(PALETTE.yellow, 0.12, 0.08, 0.1, 0.62, 0.66, 0);
+  doorKit.box(PALETTE.yellow, 0.12, 0.08, 0.1, 0.68, 0.66, 0); // 2026-12-17: 縦木から 4cm 離れて浮いていた
   doorKit.build(hinge);
   let angle = 0;
   return {
@@ -133,7 +133,7 @@ function buildSprinklerModel(scene) {
   kit.build(root);
   const head = new TransformNode('sprinkler_head', scene);
   head.parent = root;
-  head.position.y = 0.72;
+  head.position.y = 0.7; // 2026-12-17: 柱の上から 2cm 浮いていた
   const headKit = new ModelKit(scene, 'sprinkler_head');
   headKit.cylinder(PALETTE.yellow, 0.12, 0.16, 0.16, 0, 0, 0);
   headKit.box(PALETTE.frame, 0.7, 0.05, 0.06, 0, 0.05, 0);

@@ -97,17 +97,18 @@ export function buildStorageModel(scene) {
   warehouseBody(kit, 1.98, 2.98, 1.7, PALETTE.yellow);
   mouthsLeft(kit, 2, 3);
   kit.build(root);
-  const setFill = fillGauge(scene, 'storage', root, 1.0, 0.25, 0, 1.05);
+  const setFill = fillGauge(scene, 'storage', root, 0.85, 0.25, 0, 1.05); // 2026-12-17: 壁から浮いていた → 壁の面
   return { root, animate(dt, state) { setFill(state.fillRatio ?? 0); } };
 }
 
 /** 左の列の搬入口（後ろ）・搬出口（正面） */
 function mouthsLeft(kit, w, d) {
   const x = -w / 2 + 0.5;
-  kit.box(PALETTE.rubber, 0.62, 0.36, 0.05, x, 0.14, -d / 2 - 0.01);
-  kit.box(PALETTE.orange, 0.74, 0.06, 0.08, x, 0.52, -d / 2 - 0.02);
-  kit.box(PALETTE.rubber, 0.62, 0.36, 0.05, x, 0.14, d / 2 + 0.01);
-  kit.box(PALETTE.steel, 0.74, 0.06, 0.08, x, 0.52, d / 2 + 0.02);
+  // 2026-12-17: 口が壁から 10cm 離れて宙に浮いていた → 壁から敷地の端まで届く奥行きにする
+  kit.box(PALETTE.rubber, 0.62, 0.36, 0.14, x, 0.14, -d / 2 + 0.04);
+  kit.box(PALETTE.orange, 0.74, 0.06, 0.16, x, 0.52, -d / 2 + 0.04);
+  kit.box(PALETTE.rubber, 0.62, 0.36, 0.14, x, 0.14, d / 2 - 0.04);
+  kit.box(PALETTE.steel, 0.74, 0.06, 0.16, x, 0.52, d / 2 - 0.04);
 }
 
 export function buildLargeStorageModel(scene) {
@@ -116,10 +117,10 @@ export function buildLargeStorageModel(scene) {
   warehouseBody(kit, 2.98, 3.98, 1.95, PALETTE.yellow);
   mouthsLeft(kit, 3, 4);
   // 屋根の換気塔
-  kit.cylinder(PALETTE.frameLight, 0.3, 0.4, 0.34, 0.8, 1.91, 0.9, { tessellation: 8 });
-  kit.vent(PALETTE.rubber, 1.2, 0.5, 0.6, 0.8, -2.0, 5);
+  kit.cylinder(PALETTE.frameLight, 0.3, 0.4, 0.34, 0.8, 1.9, 0.9, { tessellation: 8 }); // 2026-12-17: 屋根から 1cm 浮いていた
+  kit.vent(PALETTE.rubber, 1.2, 0.5, 0.6, 0.8, -1.91, 5); // 2026-12-17: 壁から 9cm 浮いていた
   kit.build(root);
-  const setFill = fillGauge(scene, 'storage_large', root, 1.5, 0.3, 0, 1.3);
+  const setFill = fillGauge(scene, 'storage_large', root, 1.35, 0.3, 0, 1.3);
   return { root, animate(dt, state) { setFill(state.fillRatio ?? 0); } };
 }
 
@@ -129,13 +130,14 @@ export function buildFilterStorageModel(scene) {
   warehouseBody(kit, 1.98, 2.98, 1.7, PALETTE.glowTeal);
   mouthsLeft(kit, 2, 3);
   // 仕分けの目印: 屋根の上の判定ゲート
-  kit.box(PALETTE.frame, 0.9, 0.3, 0.12, 0.3, 1.7, -0.8);
-  kit.box(PALETTE.frameLight, 0.08, 0.3, 0.7, -0.11, 1.7, -0.45);
-  kit.box(PALETTE.frameLight, 0.08, 0.3, 0.7, 0.71, 1.7, -0.45);
+  // 2026-12-17: 屋根から 5cm 浮いていた → 屋根の上に載せる
+  kit.box(PALETTE.frame, 0.9, 0.3, 0.12, 0.3, 1.65, -0.8);
+  kit.box(PALETTE.frameLight, 0.08, 0.3, 0.7, -0.11, 1.65, -0.45);
+  kit.box(PALETTE.frameLight, 0.08, 0.3, 0.7, 0.71, 1.65, -0.45);
   kit.build(root);
   const lamp = glow(scene, 'storage_filter_lamp', '#63e3d1');
-  glowBox(scene, lamp, 0.6, 0.05, 0.03, 0.3, 1.85, -0.87, root);
-  const setFill = fillGauge(scene, 'storage_filter', root, 1.0, 0.25, 0, 1.05);
+  glowBox(scene, lamp, 0.6, 0.05, 0.03, 0.3, 1.8, -0.87, root);
+  const setFill = fillGauge(scene, 'storage_filter', root, 0.85, 0.25, 0, 1.05);
   return { root, animate(dt, state) { setFill(state.fillRatio ?? 0); } };
 }
 
@@ -160,11 +162,12 @@ export function buildContainerModel(scene) {
     kit.box(PALETTE.frame, 0.1, 0.1, 0.1, sx * (w / 2 - 0.03), y, sz * (d / 2 - 0.03));
   }
   // 正面の観音扉と閂
-  kit.box(PALETTE.frame, 0.02, h - 0.2, 0.02, 0, 0.1, -d / 2 - 0.01);
-  for (const sx of [-0.22, -0.1, 0.1, 0.22]) kit.box(PALETTE.steel, 0.025, h - 0.26, 0.03, sx, 0.13, -d / 2 - 0.02);
-  kit.box(PALETTE.panel, 0.34, 0.12, 0.02, 0, h - 0.3, d / 2 + 0.01);
+  // 2026-12-17: 扉の合わせ目・閂・後ろの札が本体の面から 3cm 浮いていた → 本体の面に付ける
+  kit.box(PALETTE.frame, 0.02, h - 0.2, 0.02, 0, 0.1, -d / 2 + 0.02);
+  for (const sx of [-0.22, -0.1, 0.1, 0.22]) kit.box(PALETTE.steel, 0.025, h - 0.26, 0.03, sx, 0.13, -d / 2 + 0.02);
+  kit.box(PALETTE.panel, 0.34, 0.12, 0.02, 0, h - 0.3, d / 2 - 0.02);
   kit.build(root);
-  const setFill = fillGauge(scene, 'container', root, w / 2 + 0.02, 0.15, 0.55, 0.55);
+  const setFill = fillGauge(scene, 'container', root, w / 2 - 0.005, 0.15, 0.55, 0.55); // 2026-12-17: 波板から 1.5cm 浮いていた
   return { root, animate(dt, state) { setFill(state.fillRatio ?? 0); } };
 }
 

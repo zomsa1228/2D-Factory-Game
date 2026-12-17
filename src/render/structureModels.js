@@ -513,7 +513,7 @@ function buildCloudTerminalModel(scene) {
   kit.chamferBox(PALETTE.concreteDark, 0.8, 0.12, 0.8, 0.08, 0, 0, 0);
   kit.box(PALETTE.frame, 0.36, 0.9, 0.3, 0, 0.12, 0.08);
   kit.chamferBox(PALETTE.panel, 0.7, 0.5, 0.14, 0.05, 0, 1.0, -0.02, { rx: -0.35 });
-  kit.box('#4fd1b8', 0.72, 0.05, 0.16, 0, 1.5, 0.15);
+  kit.box('#4fd1b8', 0.72, 0.05, 0.16, 0, 1.44, -0.17, { rx: -0.35 }); // 2026-12-17: 画面板の後ろの宙に浮いていた → 画面板の上の縁
   kit.build(root);
   const screen = glow(scene, 'cloud_terminal_screen', '#63e3d1');
   const mesh = glowBox(scene, screen, 0.56, 0.36, 0.02, 0, 1.06, -0.11, root);
@@ -551,7 +551,7 @@ export function buildTargetDummyModel(scene) {
   board.parent = pivot;
   const flashMaterial = glow(scene, 'target_flash', '#ffffff');
   flashMaterial.alpha = 0;
-  const flash = MeshBuilder.CreateCylinder('target_flash', { height: 0.2, diameter: 0.96, tessellation: 12 }, scene);
+  const flash = MeshBuilder.CreateCylinder('target_flash', { height: 0.26, diameter: 0.96, tessellation: 12 }, scene); // 2026-12-17: 的の表面と同じ面でちらついた
   flash.material = flashMaterial;
   flash.rotation.x = Math.PI / 2;
   flash.position.y = 1.2;
@@ -580,8 +580,9 @@ export function buildEquipmentWorkshopModel(scene) {
   // 作業台（天板と6本の脚）
   kit.box(PALETTE.steel, 2.5, 0.08, 0.8, 0, 0.86, -0.15);
   kit.box(PALETTE.orange, 2.5, 0.05, 0.04, 0, 0.82, -0.56);
-  for (const x of [-1.18, 0, 1.18]) for (const z of [-0.5, 0.2]) kit.box(PALETTE.frame, 0.08, 0.76, 0.08, x, 0.48, z);
-  kit.box(PALETTE.frameLight, 2.36, 0.05, 0.6, 0, 0.3, -0.15);
+  // 2026-12-17: 脚が床から 36cm 浮いて天板を突き抜けていた → 床から天板の下まで。下の棚は脚まで届く奥行きに
+  for (const x of [-1.18, 0, 1.18]) for (const z of [-0.5, 0.2]) kit.box(PALETTE.frame, 0.08, 0.74, 0.08, x, 0.12, z);
+  kit.box(PALETTE.frameLight, 2.36, 0.05, 0.72, 0, 0.3, -0.15);
   // 万力と、作りかけの道具
   kit.box(PALETTE.frame, 0.22, 0.16, 0.2, 0.85, 0.98, -0.3);
   kit.box(PALETTE.frameLight, 0.06, 0.12, 0.24, 1.0, 1.0, -0.3);
@@ -692,6 +693,7 @@ export function buildHubPowerStationModel(scene) {
   kit.box(PALETTE.rubber, 0.6, 0.4, 0.06, -0.65, 0.3, -0.42);
   // 発電機の筒と煙突
   kit.pipe(PALETTE.frameLight, 0.45, 0.6, 0.6, 0.55, 0.3, 'x');
+  kit.box(PALETTE.frame, 0.4, 0.15, 0.5, 0.6, 0.12, 0.3); // 2026-12-17: 筒が床から 13cm 浮いていた → 受け台
   kit.cylinder(PALETTE.panelShade, 1.4, 0.24, 0.2, 1.1, 0.12, 0.55, { tessellation: 8 });
   kit.cylinder(PALETTE.orange, 0.1, 0.26, 0.26, 1.1, 1.52, 0.55, { tessellation: 8 });
   // 操作盤

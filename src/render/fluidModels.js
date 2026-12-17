@@ -58,13 +58,13 @@ export function buildPumpModel(scene) {
   const kit = new ModelKit(scene, 'pump');
   kit.chamferBox(PALETTE.concreteDark, 0.8, 0.12, 0.8, 0.12, 0, 0, 0);
   kit.pipe(PIPE_COLOR, 0.96, 0.26, 0, PIPE_Y, 0, 'z', { tessellation: 8 });
-  kit.cylinder(PALETTE.orange, 0.34, 0.56, 0.56, 0, 0.14, 0, { tessellation: 10 });
-  kit.cylinder(PALETTE.frame, 0.32, 0.3, 0.26, 0, 0.48, 0.05, { tessellation: 8 });
-  kit.box(PALETTE.yellow, 0.1, 0.04, 0.3, 0, 0.82, -0.05);
-  kit.box(PALETTE.yellow, 0.22, 0.04, 0.08, 0, 0.82, -0.18, { ry: 0 });
+  kit.cylinder(PALETTE.orange, 0.34, 0.56, 0.56, 0, 0.12, 0, { tessellation: 10 }); // 2026-12-17: 台から 2cm 浮いていた
+  kit.cylinder(PALETTE.frame, 0.32, 0.3, 0.26, 0, 0.46, 0.05, { tessellation: 8 });
+  kit.box(PALETTE.yellow, 0.1, 0.04, 0.3, 0, 0.78, -0.05);
+  kit.box(PALETTE.yellow, 0.22, 0.04, 0.08, 0, 0.78, -0.18, { ry: 0 });
   kit.build(root);
   const lamp = glow(scene, 'pump_lamp', '#63e3d1');
-  const light = glowBox(scene, lamp, 0.08, 0.06, 0.08, 0.2, 0.5, -0.2, root);
+  const light = glowBox(scene, lamp, 0.08, 0.06, 0.08, 0.2, 0.46, -0.2, root);
   let t = 0;
   return {
     root,
@@ -272,7 +272,7 @@ export function buildRefineryModel(scene) {
   kit.hazardStripe(1.6, 0.08, 0.05, 0, 0.6, -1.32, 'x', 8);
   kit.build(root);
   const lamp = glow(scene, 'refinery_lamp', '#ff8a2e');
-  const flare = glowBox(scene, lamp, 0.16, 0.24, 0.16, -0.4, 2.92, 0.6, root);
+  const flare = glowBox(scene, lamp, 0.16, 0.24, 0.16, -0.4, 2.9, 0.6, root); // 2026-12-17: 塔の上から 2cm 浮いていた
   let t = 0;
   return {
     root,
@@ -292,7 +292,7 @@ export function buildFillerModel(scene) {
   kit.box(PALETTE.frame, 1.64, 0.12, 1.54, 0, 1.34, 0.1);
   kit.cylinder('#4a8fd0', 0.6, 0.44, 0.44, 0.45, 1.46, 0.35, { tessellation: 10 });
   kit.box(PALETTE.rubber, 0.62, 0.36, 0.05, -0.5, 0.14, -0.68);
-  kit.pipe(PIPE_COLOR, 0.3, 0.26, 0.5, PIPE_Y, -0.82, 'z');
+  kit.pipe(PIPE_COLOR, 0.3, 0.26, 0.5, PIPE_Y, -0.8, 'z'); // 2026-12-17: 本体から 2cm 離れていた
   kit.pipe(PIPE_COLOR, 0.3, 0.26, 0.5, PIPE_Y, 0.92, 'z');
   kit.hazardStripe(1.4, 0.08, 0.05, 0, 0.9, -0.66, 'x', 6);
   kit.build(root);
@@ -322,7 +322,7 @@ export function buildFuelGeneratorModel(scene) {
   kit.hazardStripe(1.6, 0.1, 0.06, 0, 0.3, -1.32, 'x', 8);
   kit.build(root);
   const fire = glow(scene, 'fuel_gen_fire', '#3a1408');
-  glowBox(scene, fire, 0.9, 0.12, 0.03, 0, 1.3, -1.33, root);
+  glowBox(scene, fire, 0.9, 0.12, 0.03, 0, 1.3, -1.315, root); // 2026-12-17: 正面から 1.5cm 浮いていた
   let t = 0;
   return {
     root,

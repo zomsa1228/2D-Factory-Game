@@ -233,19 +233,20 @@ export function buildGunWorkbenchModel(scene) {
   kit.chamferBox('#7a5a3c', 2.8, 0.08, 0.96, 0.1, 0, 0.84, -0.2);
   // 後ろの工具の壁
   kit.box(PALETTE.panel, 2.7, 1.2, 0.08, 0, 0.92, 0.38);
+  for (const x of [-1.31, 1.31]) kit.box(PALETTE.frame, 0.08, 2.0, 0.1, x, 0.12, 0.38); // 2026-12-17: 壁が支えなしで宙に浮いていた → 床からの柱
   kit.box(PALETTE.frameLight, 2.5, 0.04, 0.04, 0, 1.7, 0.33);
-  for (const x of [-1.0, -0.7, -0.35, 0.3, 0.65, 1.0]) kit.box(PALETTE.steel, 0.05, 0.3 + (Math.abs(x) % 0.5) * 0.4, 0.03, x, 1.32, 0.31);
+  for (const x of [-1.0, -0.7, -0.35, 0.3, 0.65, 1.0]) kit.box(PALETTE.steel, 0.05, 0.3 + (Math.abs(x) % 0.5) * 0.4, 0.03, x, 1.32, 0.325); // 2026-12-17: 壁から 1.5cm 浮いていた
   // 壁に掛けた銃の影絵
   kit.box(PALETTE.rubber, 0.9, 0.08, 0.03, -0.05, 1.18, 0.33);
   kit.box(PALETTE.rubber, 0.18, 0.2, 0.03, 0.25, 1.0, 0.33);
   // 万力・分解中の銃・部品箱
   kit.box(PALETTE.steel, 0.22, 0.18, 0.2, -1.0, 0.92, -0.3);
-  kit.box(PALETTE.rubber, 0.7, 0.08, 0.12, 0.1, 0.94, -0.3);
-  kit.box(PALETTE.frame, 0.3, 0.1, 0.08, 0.25, 0.96, -0.3);
+  kit.box(PALETTE.rubber, 0.7, 0.08, 0.12, 0.1, 0.92, -0.3); // 2026-12-17: 天板から 2cm 浮いていた
+  kit.box(PALETTE.frame, 0.3, 0.1, 0.08, 0.25, 0.94, -0.3);
   kit.box(PALETTE.orange, 0.36, 0.12, 0.26, 0.95, 0.92, -0.25);
   kit.box(PALETTE.orange, 2.7, 0.08, 0.1, 0, 2.08, 0.38);
   kit.build(root);
-  glowBox(scene, glow(scene, 'gun_workbench_lamp', PALETTE.glowTeal), 1.8, 0.04, 0.06, 0, 1.92, 0.3, root);
+  glowBox(scene, glow(scene, 'gun_workbench_lamp', PALETTE.glowTeal), 1.8, 0.04, 0.06, 0, 1.92, 0.31, root);
   return { root };
 }
 

@@ -8,6 +8,7 @@
  * - 切り抜きのあるモデルは、アトラスの不透明度で穴を開ける（alphaCutOff）。切り抜きの無い所は、アトラスの白い帯を読む。
  * - データは同期で作れる（画像だけ後から読み込まれる）。
  */
+import { separateCoplanarFaces } from './coplanarFix.js';
 const { Mesh, VertexData, StandardMaterial, Texture, Color3 } = BABYLON;
 
 const materialCache = new WeakMap(); // scene → Map(data → material)
@@ -88,6 +89,8 @@ export function buildSiteModel(scene, data, name, meshName = name) {
   vd.applyToMesh(mesh, false);
   mesh.material = siteMaterial(scene, data.atlas ? data : NO_ATLAS);
   mesh.metadata = { ...(mesh.metadata ?? {}), siteModel: name, siteMasked: masked, siteAtlas: data.atlas ?? null };
+  // 2026-12-17: 素材のモデルには色の違う面がぴったり重なった所がある（車輪のタイヤとホイール、道具の柄など）。ちらつかないよう離す
+  if (!masked) separateCoplanarFaces(mesh, `site:${name}`);
   return mesh;
 }
 

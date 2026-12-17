@@ -86,8 +86,9 @@ export function buildElectrolyzerModel(scene) {
   // 電極の箱と太い電線
   kit.chamferBox(PALETTE.panelShade, 1.4, 0.9, 0.8, 0.12, 0, 0.92, 0.75);
   kit.vent(PALETTE.rubber, 1.0, 0.5, 0, 1.1, 1.16, 4);
-  kit.pipe(PALETTE.copperPipe, 0.9, 0.1, 0, 1.9, 0.75, 'x');
-  for (const x of [-0.45, 0.45]) kit.box(PALETTE.copperPipe, 0.08, 0.5, 0.08, x, 1.4, 0.3);
+  // 2026-12-17: 電線が箱から 3cm、縦の電線が箱から 1cm 浮いていた → 箱に付ける
+  kit.pipe(PALETTE.copperPipe, 0.9, 0.1, 0, 1.87, 0.75, 'x');
+  for (const x of [-0.45, 0.45]) kit.box(PALETTE.copperPipe, 0.08, 0.5, 0.08, x, 1.4, 0.31);
   // 配管: 後ろの左が入口、正面の左右が出口
   kit.pipe(PIPE_COLOR, 0.4, 0.26, -0.5, PIPE_Y, 1.35, 'z');
   kit.pipe(PIPE_COLOR, 0.3, 0.26, -0.5, PIPE_Y, -1.35, 'z');
@@ -169,8 +170,11 @@ export function buildTankerTerminalModel(scene) {
   // 配管: 後ろの入口（x=2 → 0.5）と出口（x=3 → 1.5）
   kit.pipe(PIPE_COLOR, 0.4, 0.26, 0.5, PIPE_Y, 1.82, 'z');
   kit.pipe(PIPE_COLOR, 0.4, 0.26, 1.5, PIPE_Y, 1.82, 'z');
-  kit.box(PIPE_COLOR, 0.14, 0.7, 0.14, 0.5, PIPE_Y, 1.62);
-  kit.box(PIPE_COLOR, 0.14, 0.7, 0.14, 1.5, PIPE_Y, 1.62);
+  // 2026-12-17: 縦の管が床とタンクのどちらにも付かず 15cm 浮いていた → 床から立ててタンクの後ろへつなぐ
+  for (const x of [0.5, 1.5]) {
+    kit.box(PIPE_COLOR, 0.14, 0.9, 0.14, x, 0.12, 1.62);
+    kit.pipe(PIPE_COLOR, 0.32, 0.14, x, 0.95, 1.5, 'z');
+  }
   kit.hazardStripe(1.8, 0.08, 0.05, 1, 0.12, -1.96, 'x', 8);
   kit.build(root);
   const lamp = glow(scene, 'tanker_terminal_lamp', '#9fe8ff');
