@@ -410,6 +410,8 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 .panel[data-kind='machine'] .gunsmith { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 .gunsmith__guns { display: flex; gap: 6px; flex-wrap: wrap; }
 .gunsmith__gun { gap: 6px; }
+.gunsmith__guns { align-items: center; }
+.gunsmith__gun-select { flex: 1; min-width: 0; padding: 6px 8px; font: inherit; color: var(--ink, #e8ecef); background: var(--well, rgba(12, 16, 20, 0.6)); border: 1px solid rgba(227, 230, 232, 0.25); border-radius: 4px; }
 .gunsmith__gun.is-active { border-color: var(--amber, #f2b233); color: var(--amber, #f2b233); }
 .gunsmith__gun small { color: var(--ink-faint, #8a939b); }
 .gunsmith__wheel {
@@ -456,9 +458,16 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 .gunsmith__slot.is-selected { border-color: var(--amber, #f2b233); box-shadow: 0 0 0 2px rgba(242, 178, 51, 0.35); }
 .gunsmith__slot-name { font-weight: 700; color: var(--amber, #f2b233); }
 .gunsmith__slot-item { color: var(--ink-dim, #b9c0c6); line-height: 1.2; }
-.gunsmith__slot--sight { left: 50%; top: 14%; }
-.gunsmith__slot--muzzle { left: 85%; top: 50%; }
-.gunsmith__slot--underbarrel { left: 50%; top: 86%; }
+/* 2026-12-16 銃の全面入替: 5部位（サイト・マズル・バレル・アンダーバレル・エルゴノミクス）を銃の周りに五角形で並べる */
+.gunsmith__slot { width: 27%; }
+.gunsmith__slot--sight { left: 50%; top: 12%; }
+.gunsmith__slot--muzzle { left: 86%; top: 40%; }
+.gunsmith__slot--barrel { left: 73%; top: 84%; }
+.gunsmith__slot--underbarrel { left: 27%; top: 84%; }
+.gunsmith__slot--mod { left: 14%; top: 40%; }
+.gunsmith__slot.is-disabled { opacity: 0.45; border-style: dotted; }
+.gunsmith__limit { text-align: center; font-size: 12px; color: var(--ink-dim, #b9c0c6); }
+.gunsmith__limit.is-full { color: var(--amber, #f2b233); }
 .gunsmith__stats { display: grid; gap: 4px; }
 .gunsmith__stat { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid rgba(227, 230, 232, 0.08); font-size: 13px; }
 .gunsmith__stat-label { color: var(--ink-dim, #b9c0c6); }

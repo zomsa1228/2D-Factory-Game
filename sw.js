@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = 'cd4e43329231';
+const VERSION = 'e31d883e586a';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -12,6 +12,8 @@ const PRECACHE = [
   "assets/animals/animalGlbData.js",
   "assets/fpArmsData.js",
   "assets/fpHandClips.js",
+  "assets/guns/arsenal/common.b64.txt",
+  "assets/guns/gunIcons.js",
   "assets/heroGlbData.js",
   "assets/site/itemModelData.js",
   "assets/site/natureModelData.js",
@@ -31,6 +33,7 @@ const PRECACHE = [
   "data/test-saves/fp-hands-test.json",
   "data/test-saves/fp-view-test.json",
   "data/test-saves/gas-phase-test.json",
+  "data/test-saves/guns-arsenal-test.json",
   "data/test-saves/guns-sights-test.json",
   "data/test-saves/index.json",
   "data/test-saves/item-icons-test.json",
@@ -94,9 +97,7 @@ const PRECACHE = [
   "sounds/refuel.mp3",
   "sounds/reverse-beep.mp3",
   "sounds/ricochet.mp3",
-  "sounds/rifle-loop.wav",
   "sounds/shell-load.mp3",
-  "sounds/shotgun-fire.mp3",
   "sounds/shotgun-pump.mp3",
   "sounds/sn-alarm.mp3",
   "sounds/sn-arrow-hit.mp3",
@@ -166,7 +167,6 @@ const PRECACHE = [
   "sounds/sn-welcome.mp3",
   "sounds/sn-whip.mp3",
   "sounds/sn-wire.mp3",
-  "sounds/sniperrifle--firing1.mp3",
   "sounds/sniperrifle-boltaction1.mp3",
   "sounds/sonar-done.mp3",
   "sounds/sonar.mp3",
@@ -291,6 +291,7 @@ const PRECACHE = [
   "src/systems/fuelMigration.js",
   "src/systems/gameSettings.js",
   "src/systems/gear.js",
+  "src/systems/gunAudio.js",
   "src/systems/gunMigration.js",
   "src/systems/gunsmith.js",
   "src/systems/handcraft.js",

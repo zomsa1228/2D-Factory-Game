@@ -77,22 +77,17 @@ const SOUNDS = {
   slashSword: { files: ['sn-slash-sword'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.1 },
   slashDagger: { files: ['knife-slash-1'], bus: 'sfx', volume: 0.55, pitch: 0.07, minGap: 0.08 },
   // 銃（「戦闘[2]」の素材そのまま: ボルトアクションライフル=狙撃銃発射＋狙撃銃のボルトアクション、リロード=サブマシンガンの弾倉・ボルトリリース）
-  pistol: { files: ['sniperrifle--firing1'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.1 },
   boltAction: { files: ['sniperrifle-boltaction1'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.3 },
   magOut: { files: ['machinegun-magazine-remove1'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.3 },
   magIn: { files: ['machinegun-magazine-set1'], bus: 'sfx', volume: 0.6, pitch: 0.03, minGap: 0.3 },
   boltRelease: { files: ['machinegun-slide1'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.3 },
   // ショットガン・槍（2026-12-05、「戦闘[1][2]」: ショットガン発射・ポンプアクション1・弾倉に弾を込める（1個分を切り出し）・ナイフで突き刺す3）
-  shotgun: { files: ['shotgun-fire'], bus: 'sfx', volume: 0.6, pitch: 0.03, minGap: 0.1 },
   shotgunPump: { files: ['shotgun-pump'], bus: 'sfx', volume: 0.55, pitch: 0.03, minGap: 0.2 },
   shellLoad: { files: ['shell-load'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.1 },
   // ボルトアクションライフルのクリップ装填（2026-12-05）: 「弾倉に弾を込める」の頭1.75秒を2倍速にして、5発を一気に押し込む音にしたもの
   clipLoad: { files: ['clip-load'], bus: 'sfx', volume: 0.65, pitch: 0.03, minGap: 0.2 },
   spearStab: { files: ['sn-spear1', 'sn-spear2'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.1 },
   dryFire: { files: ['handgun-out-bullets1'], bus: 'sfx', volume: 0.5, pitch: 0.04, minGap: 0.25 },
-  // ライフルの連射: 「サブマシンガン発射1」の連射部分（1発目の頭から6発分）をループにしたもの（加工はこれだけ）。
-  // 撃っている間だけ鳴らす。WAV なのは MP3 の前後の無音でループ位置がずれないように。fade: 鳴り始め・止まりの速さ（秒）
-  rifleLoop: { files: ['rifle-loop.wav'], bus: 'sfx', volume: 0.45, loop: true, loopPad: 0.09, fade: 0.015, fromStart: true },
   // チェーンソー（「機械」のチェーンソーの起動・チェーンソーで木を切る2。2026-12-03）。起動は頭の無音を切っただけ、
   // 切る音は鳴り続ける部分 2.6 秒をつなぎ目なしのループ（WAV）にしたもの。押している間だけ鳴らす
   chainsawStart: { files: ['chainsaw-start'], bus: 'sfx', volume: 0.5, minGap: 0.4 },
@@ -309,7 +304,7 @@ export class AudioSystem {
 
   load(file) {
     if (this.buffers.has(file)) return this.buffers.get(file);
-    const promise = fetch(`${this.basePath}${file}${file.includes('.') ? '' : '.mp3'}`)
+    const promise = fetch(/^(blob|data):/.test(file) ? file : `${this.basePath}${file}${file.includes('.') ? '' : '.mp3'}`)
       .then((response) => {
         if (!response.ok) throw new Error(`${file}: ${response.status}`);
         return response.arrayBuffer();
@@ -326,6 +321,20 @@ export class AudioSystem {
       });
     this.buffers.set(file, promise);
     return promise;
+  }
+
+  /**
+   * 音を足す（銃ごとの発砲音・操作音など、表に無い音を後から登録する）。同じ名前は上書き
+   * @param {string} name
+   * @param {{ files: string[], bus?: string, volume?: number, pitch?: number, minGap?: number }} sound
+   */
+  define(name, sound) {
+    SOUNDS[name] = { bus: 'sfx', volume: 0.6, ...sound };
+    if (this.ctx) for (const file of SOUNDS[name].files) this.load(file);
+  }
+
+  has(name) {
+    return Boolean(SOUNDS[name]);
   }
 
   /** 読み込み済みならその場で返す（まだなら null） */

@@ -6,20 +6,27 @@
  *   firstPersonAim はこれで手と銃を合わせる。
  */
 import { buildItemModel } from './itemModels.js';
-import { GunGlbLibrary } from './gunGlb.js';
+import { GunGlbLibrary, ArsenalPartLibrary } from './gunGlb.js';
 import { WEAPON_SPECS } from './hero/heroWeapons.js';
 
 const { Vector3 } = BABYLON;
 const arr = (v) => [v.x, v.y, v.z];
 /** 反動で跳ねる強さ（キャラの動き） */
-const RECOIL = { ar: 0.4, br: 0.6, smg: 0.3, dmr: 0.8, sniper: 1.1, shotgun: 1.2, pistol: 0.7, revolver: 1.1 };
+const RECOIL = { ar: 0.4, bullpup: 0.4, carbine: 0.35, heavy_ar: 0.6, smg: 0.3, mp: 0.35, lmg: 0.5, sniper: 1.1, bolt: 1.1, rifle: 1.2, lever: 0.9, shotgun: 1.2, pistol: 0.7, revolver: 1.1 };
 /** 手作りモデルのときの元のモデル（種類の近い物） */
-const FALLBACK = { sniper: 'pistol', dmr: 'pistol', shotgun: 'shotgun' };
+const FALLBACK = { sniper: 'pistol', bolt: 'pistol', rifle: 'pistol', lever: 'pistol', shotgun: 'shotgun' };
 
 let serial = 0;
+/** 1発ずつ込める装填方式 */
+export const PER_ROUND = new Set(['tube_pump', 'tube_semi', 'cylinder', 'gate', 'lever', 'single']);
 
 export function gunLibrary(game) {
-  game.gunModels ??= new GunGlbLibrary(game.scene);
+  if (!game.gunModels) {
+    game.gunModels = new GunGlbLibrary(game.scene);
+    // 銃の画質（テクスチャ 256 / 512px）は端末で選ぶ: スマホ・タブレット（触れる画面で画面が小さい）は 256、ほかは 512
+    const small = Math.min(screen.width, screen.height) < 820 && (navigator.maxTouchPoints ?? 0) > 0;
+    game.gunModels.setTextureSize(small ? 256 : 512);
+  }
   return game.gunModels;
 }
 
@@ -35,7 +42,7 @@ export function weaponModelKey(game, itemId) {
   const equip = game.data.items.get(itemId)?.equip;
   if (!equip?.gunClass) return itemId;
   const lib = gunLibrary(game);
-  return `${itemId}|${lib.version}|${JSON.stringify(game.gunsmith.loadout(itemId))}`;
+  return `${itemId}|${lib.version}|${game.gunParts?.version ?? 0}|${JSON.stringify(game.gunsmith.loadout(itemId))}`;
 }
 
 /** 銃の持ち方（モデルの点から） */
@@ -60,7 +67,7 @@ function gunSpec(equip, points, muzzleExtra = 0) {
     style: equip.reloadStyle,
     boltAction: Boolean(equip.boltAction),
     pumpAction: Boolean(equip.pumpAction),
-    perRound: ['tube_pump', 'tube_semi', 'cylinder'].includes(equip.reloadStyle),
+    perRound: PER_ROUND.has(equip.reloadStyle),
     handgun,
     gunClass: equip.gunClass,
   };
@@ -75,13 +82,12 @@ export function buildWeaponModel(game, itemId) {
   const equip = item?.equip;
   if (!equip?.gunClass) return buildItemModel(game.scene, game.data, itemId);
   const lib = gunLibrary(game);
-  if (!lib.ready && !lib.failed) lib.load();
   const eff = game.gunsmith?.apply(itemId, equip) ?? equip;
-  if (lib.has(equip.model)) {
+  if (lib.ensure(equip.model)) {
     serial += 1;
-    const root = lib.instantiate(equip.model, `${itemId}_${serial}`, { hideScope: Boolean(eff.sightId), tint: equip.tint });
+    const root = lib.instantiate(equip.model, `${itemId}_${serial}`, { tint: equip.tint });
     const gun = root.metadata.gun;
-    const extra = attachParts(game, root, gun.points, eff, equip, itemId);
+    const extra = attachParts(game, root, gun, eff, equip, itemId);
     root.metadata.weaponSpec = gunSpec(equip, gun.points, extra);
     return root;
   }
@@ -89,43 +95,108 @@ export function buildWeaponModel(game, itemId) {
   const base = FALLBACK[equip.gunClass] ?? 'rifle';
   const mesh = buildItemModel(game.scene, game.data, base);
   const spec = WEAPON_SPECS[base];
-  mesh.metadata = { ...(mesh.metadata ?? {}), weaponSpec: { ...spec, scale: spec.scale * (equip.handgun ? 0.6 : 1), pose: equip.handgun ? 'handgun' : undefined, style: equip.reloadStyle, boltAction: Boolean(equip.boltAction), pumpAction: Boolean(equip.pumpAction), perRound: ['tube_pump', 'tube_semi', 'cylinder'].includes(equip.reloadStyle) } };
+  mesh.metadata = { ...(mesh.metadata ?? {}), weaponSpec: { ...spec, scale: spec.scale * (equip.handgun ? 0.6 : 1), pose: equip.handgun ? 'handgun' : undefined, style: equip.reloadStyle, boltAction: Boolean(equip.boltAction), pumpAction: Boolean(equip.pumpAction), perRound: PER_ROUND.has(equip.reloadStyle) } };
   return mesh;
 }
 
-/** 付けたアタッチメントを銃に載せる。マズルを付けたら銃口が伸びる分（m）を返す */
-function attachParts(game, root, points, eff, equip, itemId) {
+/** アタッチメント・マズルフラッシュ・弾のパックのモデル */
+export function partLibrary(game) {
+  game.gunParts ??= new ArsenalPartLibrary(game.scene);
+  return game.gunParts;
+}
+
+/**
+ * 付けたアタッチメントを銃に載せる（パックのモデル。読み込むまでは手作りの物）。マズルを付けたら銃口が伸びる分（m）を返す
+ * - サイト: Socket_Optic（無い銃は機関部の上に載せ、照門・照星と重ならない所へ動かす）。拳銃のドットサイトは小さい物
+ * - マズル: 銃口。バレル（銃剣）: 銃口の下。アンダーバレル: 先台の下（レーザー・ライトは右横）
+ * - Mod: ドラムマガジンはマガジンの部品に付け、元のマガジンは隠す（装填の動きで一緒に動く）。チークライザーは床尾の上
+ */
+function attachParts(game, root, gun, eff, equip, itemId) {
   const scene = game.scene;
-  const small = equip.handgun ? 0.6 : 1;
+  const parts = partLibrary(game);
+  const points = gun.points;
+  const handgun = Boolean(equip.handgun);
   let muzzleExtra = 0;
-  const place = (itemId, at, scale) => {
-    const mesh = buildItemModel(scene, game.data, itemId);
-    mesh.parent = root;
-    mesh.position.copyFrom(at);
-    mesh.scaling.setAll(scale);
-    mesh.isPickable = false;
-    return mesh;
-  };
-  if (eff.sightId) {
-    // サイトはレールの上（モデルの底が 0 なので、少し下げて載せる）
-    const sight = place(eff.sightId, points.rail.add(new Vector3(0, -0.012 * small, 0)), (eff.zoom >= 1.5 ? 0.9 : 0.8) * small);
-    sight.metadata = { ...(sight.metadata ?? {}), sightPart: true }; // 一人称で覗く位置とサイトの絵を合わせる目印
-    fitSightOnGun(root, sight, points);
-  }
   const ids = game.gunsmith?.loadout(itemId) ?? {};
+  const modelOf = (id) => game.data.items.get(id)?.attachment?.model ?? null;
+  /** パックのモデル（無ければ手作り）を銃の座標の at に置く。yaw = 銃と同じ向きにそろえる */
+  const place = (attId, at, { model = modelOf(attId), parent = root, scale = 1 } = {}) => {
+    let node = model ? parts.instantiate('att', model, `${attId}_${serial}`) : null;
+    if (node) {
+      node.rotation.y = gun.yaw ?? 0;
+    } else {
+      node = buildItemModel(scene, game.data, attId);
+      node.scaling.setAll((handgun ? 0.6 : 1) * scale);
+    }
+    node.parent = parent;
+    node.position.copyFrom(at);
+    if (model && scale !== 1) node.scaling.setAll(scale);
+    node.isPickable = false;
+    return node;
+  };
+  const box = (node) => {
+    node.computeWorldMatrix(true);
+    for (const n of node.getDescendants(false)) n.computeWorldMatrix?.(true);
+    const inv = BABYLON.Matrix.Invert(root.getWorldMatrix());
+    const b = node.getHierarchyBoundingVectors(true);
+    const a = Vector3.TransformCoordinates(b.min, inv);
+    const c = Vector3.TransformCoordinates(b.max, inv);
+    return { min: Vector3.Minimize(a, c), max: Vector3.Maximize(a, c) };
+  };
+  root.computeWorldMatrix(true);
+  if (eff.sightId && !gun.hasScope) {
+    let model = modelOf(eff.sightId);
+    if (handgun && eff.sightType === 'window') model = 'opt_pistol_micro_rds';
+    const sight = place(eff.sightId, points.rail, { model });
+    sight.metadata = { ...(sight.metadata ?? {}), sightPart: true }; // 一人称で覗く位置とサイトの絵を合わせる目印
+    if (!gun.info?.sockets?.includes('Socket_Optic')) fitSightOnGun(root, sight, points);
+  }
   const muzzle = ids.muzzle?.[0];
   if (muzzle) {
-    const att = game.data.items.get(muzzle)?.attachment;
-    const length = (muzzle === 'muzzle_flash_hider' ? 0.06 : muzzle === 'muzzle_long' ? 0.24 : muzzle === 'muzzle_cqb' ? 0.12 : 0.18) * small;
-    const mesh = place(muzzle, points.muzzle.add(new Vector3(0, -0.03 * small, length / 2)), small);
-    mesh.scaling.z = length / 0.22;
-    if (att) muzzleExtra = length;
+    const node = place(muzzle, points.muzzle);
+    const b = box(node);
+    muzzleExtra = Math.max(0, b.max.z - points.muzzle.z);
   }
-  const grip = ids.underbarrel?.[0];
-  if (grip && !equip.handgun) {
-    place(grip, points.fore.add(new Vector3(0, -0.02, 0)), 0.9);
-  } else if (grip) {
-    place(grip, new Vector3(0, -0.01, points.muzzle.z * 0.6), 0.5);
+  const barrel = ids.barrel?.[0];
+  if (barrel && modelOf(barrel)) {
+    const y = gun.profile?.bottom(points.muzzle.z - 0.06, points.muzzle.z);
+    place(barrel, new Vector3(0, Number.isFinite(y) ? y : points.muzzle.y - 0.02, points.muzzle.z - 0.12));
+  }
+  const under = ids.underbarrel?.[0];
+  if (under) {
+    const z = points.fore.z;
+    const low = gun.profile?.bottom(z - 0.02, z + 0.02);
+    const y = Number.isFinite(low) ? low : points.fore.y - 0.02;
+    if (/^under_/.test(under)) {
+      // レーザー・ライトは先台の右横
+      const half = (gun.size?.x ?? 0.05) / 2;
+      place(under, new Vector3(half * 0.8, points.fore.y, z + 0.04));
+    } else {
+      const stubby = game.data.items.get(under)?.attachment?.family === 'stubby';
+      const node = place(under, new Vector3(0, y, z), { scale: 1 });
+      if (stubby) node.scaling.y *= 0.6;
+    }
+  }
+  const mod = ids.mod?.[0];
+  if (mod && !handgun) {
+    const model = modelOf(mod);
+    if (/^mod_(drum|ak_drum|quick)/.test(mod) && gun.parts?.mag) {
+      // ドラム・クイックマガジン: 元のマガジンの部品に付け、元の形は隠す
+      const magNode = gun.parts.mag;
+      for (const m of [magNode, ...magNode.getDescendants(false)]) if (m.getTotalVertices?.() > 0 && !/Ammo_Visible/.test(m.metadata?.gunPartName ?? '')) m.isVisible = false;
+      const node = parts.instantiate('att', model, `${mod}_${serial}`);
+      if (node) {
+        node.parent = root;
+        node.rotation.y = gun.yaw ?? 0;
+        node.position.copyFrom(points.mag);
+        node.computeWorldMatrix(true);
+        node.setParent(magNode);
+      }
+    } else if (mod === 'mod_cheek_riser') {
+      const z = points.butt.z + 0.12;
+      const top = gun.profile?.top(z - 0.03, z + 0.03);
+      place(mod, new Vector3(0, Number.isFinite(top) ? top : 0.05, z));
+    }
   }
   return muzzleExtra;
 }

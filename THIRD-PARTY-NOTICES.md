@@ -149,35 +149,20 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 ---
 
 
-## Poly Pizza の3Dモデル（銃）
+## RETROFLESHED Arsenal 128（銃・アタッチメント・弾・マズルフラッシュ）
 
-`assets/guns/gunGlbData.js` の銃のモデルは Poly Pizza（https://poly.pizza/ ）から入手しました。面を減らし、大きさ・向き・材質を変え、テクスチャを単色にした物があります。
+`assets/guns/arsenal/` のモデルとテクスチャは RETROFLESHED「Arsenal 128」（https://retrofleshed.itch.io/arsenal-128-free-3d-guns ）から入手し、面を減らし、テクスチャを縮小・JPEG にして、ゲームで読み込む形に変えています。
 
-- **Assault Rifle** — Quaternius（https://quaternius.com/ ）。CC0 1.0 Universal（パブリックドメイン、https://creativecommons.org/publicdomain/zero/1.0/ ）。https://poly.pizza/m/Bgvuu4CUMV
-- **AKM** — J-Toastie。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
-  - AKM by J-Toastie [CC-BY] via Poly Pizza（https://poly.pizza/m/ZBBoDqAn0A ）
-- **Scar-H** — Kristian M。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
-  - Scar-H by Kristian M [CC-BY] via Poly Pizza（https://poly.pizza/m/9A4jh0k82NZ ）
-- **MPX** — austincford。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
-  - MPX by austincford [CC-BY] via Poly Pizza（https://poly.pizza/m/p7sAqeuUWR ）
-- **MK14** — austincford。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
-  - MK14 by austincford [CC-BY] via Poly Pizza（https://poly.pizza/m/lNGPW2NGPZ ）
-- **Kar98k** — AdamKokrito。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
-  - Kar98k by AdamKokrito [CC-BY] via Poly Pizza（https://poly.pizza/m/ntijptIGIw ）
-- **Sniper Rifle** — Quaternius（https://quaternius.com/ ）。CC0 1.0 Universal（パブリックドメイン、https://creativecommons.org/publicdomain/zero/1.0/ ）。https://poly.pizza/m/ASOMZIErq3
-- **Precision Rifle Chassis** — austincford。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
-  - Precision Rifle Chassis by austincford [CC-BY] via Poly Pizza（https://poly.pizza/m/XAhFlZjqoy ）
-- **Mossberg 590A1** — J-Toastie。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
-  - Mossberg 590A1 by J-Toastie [CC-BY] via Poly Pizza（https://poly.pizza/m/eAh1oHY32T ）
-- **Spas12 shotgun** — AdamKokrito。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
-  - Spas12 shotgun by AdamKokrito [CC-BY] via Poly Pizza（https://poly.pizza/m/nG2RqClIj2 ）
-- **Double Barrel Shotgun** — J-Toastie。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
-  - Double Barrel Shotgun by J-Toastie [CC-BY] via Poly Pizza（https://poly.pizza/m/Emvvx56omx ）
-- **9mm Pistol** — Quaternius。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
-  - 9mm Pistol by Quaternius [CC-BY] via Poly Pizza（https://poly.pizza/m/BoZWhFdsj4 ）
-- **Rigged Desert Eagle** — PuKkBuMXDD。Creative Commons Attribution 3.0（CC-BY 3.0、https://creativecommons.org/licenses/by/3.0/ ）
-  - Rigged Desert Eagle by PuKkBuMXDD [CC-BY] via Poly Pizza（https://poly.pizza/m/e9k4dwOzCX ）
-- **Revolver** — Quaternius（https://quaternius.com/ ）。CC0 1.0 Universal（パブリックドメイン、https://creativecommons.org/publicdomain/zero/1.0/ ）。https://poly.pizza/m/9C26wSpMS0
+- Copyright (c) 2026 Marc Macbain / RetroFleshed
+- RETROFLESHED ROYALTY-FREE COMMERCIAL & PERSONAL GAME ASSET LICENSE: ゲーム等に組み込んでの使用・改変は無償で可（クレジットは任意）。素材そのもの、または軽く手を加えただけの素材を、素材集・モデル集・テクスチャ集・AI学習用データとして再配布・再パッケージ・アップロード・販売することはできません。配布はこのゲームに組み込んだ形に限ります。
+- 素材は現状のまま提供され、いかなる保証もありません。
+
+## FreeFirearmsSFXLibrary（銃の音）
+
+`sounds/arsenal/` の発砲・消音・装填の音は、Arsenal 128 に同梱された実銃の録音で、元は buddingmonkey / FreeFirearmsSFXLibrary（https://github.com/buddingmonkey/FreeFirearmsSFXLibrary ）です。1発ずつに切り出し、短くして MP3 にしています。
+
+- CC0 1.0 Universal（パブリックドメイン、https://creativecommons.org/publicdomain/zero/1.0/ ）
+
 ## Free Game 3D Assets の3Dモデル（自然物・道具・食べ物・乗り物）
 
 - 配布元: Free Game 3D Assets（https://3d.freegameui.net/ ）
