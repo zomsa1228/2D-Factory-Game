@@ -2716,7 +2716,6 @@ export class Panels {
     const m = viewMetrics();
     const now = Math.round(viewScale.f * 100);
     const note = `${auto < 1 ? `自動: ページが約${(1 / auto).toFixed(2)}倍に拡大されているので${autoPercent}%にします。` : '自動: ページの拡大は見つかっていません（100%）。'}`
-      + (textZoom.k > 1.1 || textZoom.k < 0.9 ? ` 文字だけ約${textZoom.k.toFixed(2)}倍に拡大されていたので打ち消しています（打ち消し後 ${textZoom.after.toFixed(2)}倍）。` : '')
       + ` いま ${now}%（画面 ${m.screenWidth}×${m.screenHeight}・ページ ${m.innerWidth}×${m.innerHeight}・画素比 ${Math.round(m.dpr * 100) / 100}・文字 ${textZoom.k.toFixed(2)}倍）。変えたらいちばん下の「適用」で反映します。`;
     return el('div', { class: 'ui-scale-setting' }, [
       el('div', { class: 'field sound-settings__row options-row' }, [el('span', { text: 'UIの大きさ' }), slider, valueNode]),

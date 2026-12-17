@@ -151,30 +151,20 @@ function measureTextZoom() {
   return ref > 0 && dom > 0 ? dom / ref : 1;
 }
 
-function setTextAdjust(value) {
-  const style = document.documentElement.style;
-  style.setProperty('-webkit-text-size-adjust', value);
-  style.setProperty('text-size-adjust', value);
-}
-
-/** 文字だけの拡大を見つけて打ち消す */
+/**
+ * 文字だけの拡大を測る（表示用だけ。text-size-adjust は変えない）。
+ * 2026-12-17 ユーザーのiPhoneのスクショ: ボタン・ラベルなど「親から文字の大きさを受け継ぐ」文字だけが約2倍になり、左がはみ出していた。
+ * 原因と見ているのは 2.13.1 の打ち消し（実機未確認）: iPhone では DOM と canvas の monospace が別の字体になり、倍率を 1 未満と誤って測って
+ * text-size-adjust を 100% より大きく（例 180%）していた。iOS ではこの値が受け継いだ文字だけに掛かるので、文字が大きくなっていた。
+ * text-size-adjust は CSS（compact.css）の 100% のまま触らない。測った値はオプションの説明に出すだけ
+ */
 export function applyTextZoomFix() {
-  setTextAdjust('100%');
+  const style = document.documentElement.style;
+  style.removeProperty('-webkit-text-size-adjust');
+  style.removeProperty('text-size-adjust');
   const k = measureTextZoom();
   textZoom.k = k;
   textZoom.after = k;
-  if (k > 1.1 || k < 0.9) {
-    setTextAdjust(`${Math.round(100 / k)}%`);
-    textZoom.after = measureTextZoom();
-    // 打ち消せない環境（値が効かない・逆に効く）なら元に戻す
-    if (Math.abs(textZoom.after - 1) > Math.abs(k - 1)) {
-      setTextAdjust('100%');
-      textZoom.after = k;
-    }
-  } else {
-    document.documentElement.style.removeProperty('-webkit-text-size-adjust');
-    document.documentElement.style.removeProperty('text-size-adjust');
-  }
   return textZoom;
 }
 

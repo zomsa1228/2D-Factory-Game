@@ -247,3 +247,9 @@ body {
 @media (orientation: portrait) and (max-width: 600px) {
   html body.is-compact-portrait .build-palette { left: 5px; right: 5px; width: auto; transform: none; }
 }
+/* 2026-12-17 ユーザーのiPhoneのスクショ（文字が大きいまま・オプションの左が切れる・負荷表示がパネルに重なる）:
+   画面を開いている間は負荷表示を隠す。画面は横にはスクロールさせない（はみ出した分で左が切れて見えていた） */
+body:has(.panel-overlay:not([hidden])) .hud-perf { display: none !important; }
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  .panel-overlay > .panel { overflow-x: hidden; }
+}
