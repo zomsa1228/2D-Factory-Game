@@ -3,12 +3,13 @@
 
 曲は規約で「音源データそのままの二次配布」が禁止されているので、
 ゲームの中で鳴らすためだけの形（96kbps に変換して、ゲームだけが戻せるように並びを崩したもの）にして
-music/zs/<id>.bgm に置く。単体の MP3 としては置かない。戻し方は src/systems/bgm.js の unpackBgm。
+music/zs/<id>.b64.txt に置く（公開先の都合で base64 の文字にする）。単体の MP3 としては置かない。戻し方は src/systems/bgm.js の unpackBgm。
 
     python3 tools/pack-bgm.py <元の MP3 があるフォルダ>
 
 元のファイル名は曲ページの名前（overflow.mp3, sweet-dreams.mp3 など）。ffmpeg が必要。
 """
+import base64
 import os
 import subprocess
 import sys
@@ -40,8 +41,8 @@ def main():
                             '-ac', '2', '-ar', '44100', '-b:a', '96k', mp3], check=True)
             with open(mp3, 'rb') as fp:
                 data = scramble(fp.read())
-            with open(os.path.join(dst, name.replace('-', '_') + '.bgm'), 'wb') as fp:
-                fp.write(data)
+            with open(os.path.join(dst, name.replace('-', '_') + '.b64.txt'), 'wb') as fp:
+                fp.write(base64.b64encode(data))
             print(name, len(data))
 
 

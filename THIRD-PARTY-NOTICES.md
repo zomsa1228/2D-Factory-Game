@@ -203,7 +203,7 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 - 使用曲（2026年4月以前のアーカイブ曲）:
   Overflow / Reaction / Investment / Sweet Dreams / Call Me Again / Take Care / Access / Destiny / Waffle / My Hometown / Make It / Workshop — Music by zukisuzuki
 - 著作権は zukisuzuki に帰属します。商用利用可・クレジット任意。音源データそのままの二次配布・転売、Content ID や JASRAC などへの登録、AI の学習への利用は禁止です。
-- `music/zs/*.bgm` は 96kbps に再圧縮し、ゲームの中でだけ戻して鳴らせる形にしたものです。曲のファイルとして取り出して使わないでください。
+- `music/zs/*.b64.txt` は 96kbps に再圧縮し、ゲームの中でだけ戻して鳴らせる形にしたものです。曲のファイルとして取り出して使わないでください。
 
 ## PeriTune（BGM、曲のファイルが無いときの代わり）
 

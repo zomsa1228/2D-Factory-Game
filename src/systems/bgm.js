@@ -7,7 +7,7 @@
  *   町はエリア判定（systems/areas.js）のまま、BGM だけ1曲（My Hometown）に統合。昼夜で曲は分けない。
  * - 山岳・沖にも曲を付けた（Destiny / Waffle）。風・波の環境音はそのまま重ねる。
  * - 場所が変わっても、約4秒そこに留まってから約3秒かけてクロスフェードする（境目を行き来しても曲がばたばた変わらない）。
- * - 曲のファイルは music/zs/<id>.bgm。規約で音源そのままの二次配布が禁止なので、ゲームの中でだけ戻せる形にしてある
+ * - 曲のファイルは music/zs/<id>.b64.txt。規約で音源そのままの二次配布が禁止なので、ゲームの中でだけ戻せる形にしてある
  *   （tools/pack-bgm.py で作る。戻すのは unpackBgm）。ファイルが無いとき（公開リポジトリなど）は、前の PeriTune の曲で鳴らす。
  * - 曲は <audio> で鳴らす（スマホのメモリを使いすぎないよう、圧縮したまま再生する）。ファイルは鳴らすときに読む。
  *   音量は AudioSystem の music バス（設定の「BGM」）に通す。
@@ -51,11 +51,16 @@ const HUB_AROUND_RADIUS = 48;
 /** 複合施設の大きさと、その中の Hub 本体の位置（systems/hub.js の HUB_COMPLEX_SIZE・HUB_AT と同じ） */
 const HUB_SITE = { size: 15, hubX: 5, hubZ: 0 };
 
-/** music/zs/*.bgm を MP3 に戻す（tools/pack-bgm.py の逆） */
+/** music/zs/*.b64.txt を MP3 に戻す（tools/pack-bgm.py の逆） */
 const BGM_MAGIC = [0x4c, 0x47, 0x42, 0x31];
 const BGM_KEY = new TextEncoder().encode('Logistories-BGM/zukisuzuki-in-game-only');
-export function unpackBgm(buffer) {
-  const bytes = new Uint8Array(buffer);
+function base64ToBytes(text) {
+  const binary = atob(text.trim());
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+export function unpackBgm(bytes) {
   if (bytes.length < 4 || BGM_MAGIC.some((b, i) => bytes[i] !== b)) return null;
   const out = new Uint8Array(bytes.length - 4);
   const n = BGM_KEY.length;
@@ -168,12 +173,12 @@ export class BgmSystem {
       const response = await fetch(path);
       if (!response.ok) throw new Error(`${path}: ${response.status}`);
       if (!unpack) return response.blob();
-      const mp3 = unpackBgm(await response.arrayBuffer());
+      const mp3 = unpackBgm(base64ToBytes(await response.text()));
       if (!mp3) throw new Error(`${path}: 形式が違います`);
       return new Blob([mp3], { type: 'audio/mpeg' });
     };
     const fallback = TRACKS[id]?.fallback;
-    const promise = asBlob(`music/zs/${id}.bgm`, true)
+    const promise = asBlob(`music/zs/${id}.b64.txt`, true)
       .then((blob) => {
         this.sources.set(id, 'zs');
         return blob;
