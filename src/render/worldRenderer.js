@@ -795,16 +795,17 @@ export class WorldRenderer {
    * @param {number} centerX 中心セル
    * @param {number} centerZ
    * @param {number} offset 地面からの高さ（輸送設備の高さ指定）
+   * @param {((x: number, z: number) => number)|null} groundAt 地面の高さの代わりに使う高さ（撤去の高さ切り替えは土台を除いた地形から数える）
    */
-  updateGridPatch(centerX, centerZ, offset = 0) {
-    const key = `${centerX},${centerZ},${offset}`;
+  updateGridPatch(centerX, centerZ, offset = 0, groundAt = null) {
+    const key = `${centerX},${centerZ},${offset},${groundAt ? 'custom' : 'ground'}`;
     if (this.gridKey === key && this.gridLines) return;
     this.gridKey = key;
     this.gridLines?.dispose();
     const radius = 12;
     const border = this.gridBorder;
     const lines = [];
-    const level = (x, z) => this.groundLevelAt(x, z) + offset + 0.03;
+    const level = (x, z) => (groundAt ? groundAt(x, z) : this.groundLevelAt(x, z)) + offset + 0.03;
     for (let x = Math.max(border, centerX - radius); x < Math.min(this.gridSize.x - border, centerX + radius); x += 1) {
       for (let z = Math.max(border, centerZ - radius); z < Math.min(this.gridSize.z - border, centerZ + radius); z += 1) {
         if (this.terrainMap?.isLake(x, z)) continue;
@@ -2148,13 +2149,13 @@ export class WorldRenderer {
    * スクリーン座標から、地面（地形の段・土台）から offset だけ上の点を求める。
    * 地面の高さはセルごとに違うので、平面との交点 → そのセルの高さ で数回たどる。
    */
-  pickTerrainPoint(screenX, screenY, offset = 0) {
+  pickTerrainPoint(screenX, screenY, offset = 0, groundAt = null) {
     let height = offset;
     let point = null;
     for (let i = 0; i < 3; i += 1) {
       point = this.pickPlanePoint(screenX, screenY, height);
       if (!point) return null;
-      const next = this.groundLevelAt(Math.floor(point.x), Math.floor(point.z)) + offset;
+      const next = (groundAt ?? this.groundLevelAt)(Math.floor(point.x), Math.floor(point.z)) + offset;
       if (next === height) break;
       height = next;
     }
@@ -2176,6 +2177,25 @@ export class WorldRenderer {
     const ray = this.screenRay?.(screenX, screenY);
     const pickable = (mesh) => mesh.isPickable && mesh.metadata?.pickType;
     const hit = ray ? this.scene.pickWithRay(ray, pickable) : this.scene.pick(screenX, screenY, pickable);
+    return this.pickedInfo(hit);
+  }
+
+  /** スクリーン座標の線上にある物を、手前から順に全部返す（手前の物に隠れた物も含む。撤去の高さ切り替え用） */
+  pickObjects(screenX, screenY) {
+    const ray = this.screenRay?.(screenX, screenY) ?? this.scene.createPickingRay(screenX, screenY, Matrix.Identity(), this.scene.activeCamera);
+    const hits = this.scene.multiPickWithRay(ray, (mesh) => mesh.isPickable && mesh.metadata?.pickType) ?? [];
+    return hits.sort((a, b) => a.distance - b.distance).map((hit) => this.pickedInfo(hit)).filter(Boolean);
+  }
+
+  /** 選んだ列車・車両の今の位置（列車は車両ごと） */
+  movingPositions(picked) {
+    if (picked.pickType === 'train') return (this.trainModels.get(picked.trainId)?.cars ?? []).map((car) => car.root.position);
+    const vehicle = this.vehicleModels.get(picked.vehicleId);
+    return vehicle ? [vehicle.model.root.position] : [];
+  }
+
+  /** 当たった場所の情報 { pickType, buildingId など } */
+  pickedInfo(hit) {
     if (!hit?.hit) return null;
     const metadata = hit.pickedMesh.metadata;
     if (metadata.treeIds) {

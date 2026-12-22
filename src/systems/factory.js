@@ -9,7 +9,7 @@
  * 電力はプロトタイプ範囲外のため、全設備が電力なしで稼働する（仮）。
  * ベルトもプロトタイプ範囲外のため、設備への投入・取り出しはプレイヤーが手で行う。
  */
-import { WallSystem } from './walls.js';
+import { WallSystem, wallSegments } from './walls.js';
 import { CellType, footprintCells } from '../world/buildGrid.js';
 import { Space3D } from '../world/space3d.js';
 import { buildingCells, groundCells, setGroundLevelFunction, terminalTrack, terminalRoad } from './shapes.js';
@@ -716,6 +716,35 @@ export class Factory {
     building.paint = pattern ? { pattern, rotation, ...(part ? { part } : {}) } : null;
     this.events.emit('foundation:painted', building);
     return true;
+  }
+
+  /**
+   * 設備が、地形から level 段目の高さ（0 = 地面に置いた物の段）にあるか。撤去の高さ切り替え用。
+   * 土台は上面の1つ下のブロックの段、壁・電柱は立っている範囲、電線は両端の間の高さで見る
+   */
+  isAtLevel(building, level) {
+    const def = this.data.buildings.get(building.typeId);
+    const y = building.y ?? 0;
+    // 地形の斜面では、坂に沿う物（下の端）と上に乗る物（上の端）のどちらも 0 段目
+    const matches = (x, z, from, to) => {
+      const top = this.terrainTop(x, z) + level;
+      const bottom = level === 0 ? this.terrainLevel(x, z) : top;
+      return from <= top + 1e-6 && to > bottom + 1e-6;
+    };
+    if (def.kind === 'foundation') {
+      return tileCells(def, building.x, building.z).some((cell) => {
+        const from = Math.max(y - 1, this.terrainLevel(cell.x, cell.z)); // 地形と同じ高さに敷いた土台は 0 段目
+        return matches(cell.x, cell.z, from, Math.max(from + 1, def.ramp ? y + 1 : y));
+      });
+    }
+    if (def.kind === 'wall') return wallSegments(def, building).some((segment) => matches(segment.x, segment.z, y, y + (def.wallHeight ?? 2)));
+    if (def.kind === 'pole') return matches(building.x, building.z, Math.floor(y), y + 1);
+    if (def.kind === 'wire') {
+      const heights = (building.path ?? []).map((point) => point.y ?? 0);
+      const from = Math.floor(Math.min(...heights));
+      return (building.path ?? []).some((point) => matches(Math.floor(point.x), Math.floor(point.z), from, Math.max(...heights) + 1e-3));
+    }
+    return buildingCells(def, building).some((cell) => matches(cell.x, cell.z, cell.y, cell.y + 1));
   }
 
   foundationAtCell(x, z) {
