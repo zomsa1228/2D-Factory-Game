@@ -7,7 +7,7 @@
  * - パックの銃は実寸（m）で、持つ所・銃口などに名前の付いた点（Socket_Grip / Socket_Muzzle / Socket_Handguard /
  *   Socket_Optic / Socket_Eject）がある。ゲームの決まり（原点 = 握り、+Z = 銃口、+Y = 上、単位 m）にこの点からそろえる。
  * - 動く部品（マガジン・ボルト・スライド・ポンプ・シリンダー・レバー・撃鉄・引き金など）は名前で探し、装填と発砲の動きで動かす。
- * - 色はテクスチャ（256・1024px。端末で選ぶ: weaponModels.js の gunLibrary）。材質は世界の他の物とそろえて StandardMaterial にする。
+ * - 色はテクスチャ（256・512・1024px。端末で選ぶ: weaponModels.js の gunLibrary）。材質は世界の他の物とそろえて StandardMaterial にする。
  * - アタッチメント（サイト・マズル・グリップなど）とマズルフラッシュ・弾もパックのモデル（AttachmentLibrary）。
  */
 import { paletteColor } from './animalGlb.js';
@@ -57,7 +57,7 @@ const loadContainer = (url, scene) => (BABYLON.LoadAssetContainerAsync
 
 /**
  * まとめたファイル（*.bin を base64 にした *.b64.txt、tools/build-arsenal.mjs）から1つを取り出して blob: の URL にする。
- * まとめは必要になったときに1回だけ読む（銃は種類ごとの2つ、1024px テクスチャ、部品と音）。
+ * まとめは必要になったときに1回だけ読む（銃は種類ごとの2つ、512px と 1024px のテクスチャ、部品と音）。
  * @param {string} rel 元のパス（例 'guns/gun_rifle_ak47_akm.glb'、'sounds/foley_ak_dry_fire.mp3'）
  * @returns {Promise<string|null>}
  */
@@ -98,8 +98,8 @@ export function arsenalUrl(rel) {
   return job;
 }
 
-/** 銃の色テクスチャの場所（256px は銃のモデルと同じまとめ、1024px は別のまとめ） */
-const TEXTURE_FILES = { 256: (model) => `tex256/${model}.jpg`, 1024: (model) => `tex1024/${model}.webp` };
+/** 銃の色テクスチャの場所（256px は銃のモデルと同じまとめ、512px・1024px は別のまとめ） */
+const TEXTURE_FILES = { 256: (model) => `tex256/${model}.jpg`, 512: (model) => `tex512/${model}.jpg`, 1024: (model) => `tex1024/${model}.webp` };
 
 /** パックの表（ソケット・部品・音・まとめの中の場所など）。common.bin の頭に入っている。1回だけ読む */
 let manifestPromise = null;
@@ -219,9 +219,9 @@ export class GunGlbLibrary {
     });
   }
 
-  /** 銃の画質（テクスチャの大きさ 256 / 1024）。変えたら読み込んだ銃を読み直す */
+  /** 銃の画質（テクスチャの大きさ 256 / 512 / 1024、仕様 #435）。変えたら読み込んだ銃を読み直す */
   setTextureSize(size) {
-    const next = size >= 1024 ? 1024 : 256;
+    const next = [1024, 512].find((s) => size >= s) ?? 256;
     if (next === this.textureSize) return;
     this.textureSize = next;
     for (const tex of this.textures.values()) tex.dispose();
@@ -243,7 +243,7 @@ export class GunGlbLibrary {
         this.ready = true;
         const info = manifest.guns?.[model];
         if (!info) throw new Error(`表に無い銃 ${model}`);
-        // まず 256px の色で出す（銃と同じまとめに入っているので待たない）。1024px は後から差し替える
+        // まず 256px の色で出す（銃と同じまとめに入っているので待たない）。細かい物は後から差し替える
         return Promise.all([arsenalUrl(`guns/${model}.glb`), arsenalUrl(TEXTURE_FILES[256](model))]).then(([url, texUrl]) => {
           if (!url) throw new Error(`まとめに無い銃 ${model}`);
           this.texUrls.set(model, texUrl);
