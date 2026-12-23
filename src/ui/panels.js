@@ -185,6 +185,7 @@ export class Panels {
       creative: () => this.renderCreative(),
       vehicle: () => this.renderVehicle(this.current.context),
       train: () => this.renderTrain(this.current.context),
+      power: () => this.renderPowerRestart(),
       map: () => (this.mapView ??= new MapView(this.game)).render(),
     };
     const previousBench = this.benchCraft;
@@ -576,17 +577,51 @@ export class Panels {
       const free = def.powerMW && this.game.creative && this.game.data.config.power.creativeFreePower;
       return el('p', { class: 'power-line is-off', dataset: { live: 'power' }, text: free ? '電線につながっていません（クリエイティブ中は電力なしで動きます）' : '電線につながっていません。外周の角や辺に電線・電柱を触れさせてください。' });
     }
-    return this.powerStatsBlock(stats);
+    return this.powerStatsBlock(stats, building);
   }
 
-  powerStatsBlock(stats) {
+  /** 落ちた電力網の「再開する」（#672）。電力網ごとに1つ */
+  restartPowerButton(network) {
+    return el('button', { class: 'btn', type: 'button', onclick: () => {
+      this.game.hud.restartPower(network);
+      if (this.current) this.render();
+    } }, [icon('zap', { size: 16 }), '再開する']);
+  }
+
+  /** 止まっている電力網が2つ以上あるとき、どれを再開するか選ぶ画面（#672）。原因は書かない（#434） */
+  renderPowerRestart() {
+    const { game } = this;
+    const me = game.player.position;
+    const rows = game.factory.power.trippedNetworks().map((network) => {
+      const machines = network.buildings.filter((building) => {
+        const def = game.data.buildings.get(building.typeId);
+        return def.powerMW || def.railPower;
+      });
+      const distance = (building) => Math.hypot(building.x - me.x, building.z - me.z);
+      const near = machines.reduce((a, b) => (distance(b) < distance(a) ? b : a));
+      return { network, near, count: machines.length, meters: Math.round(distance(near)) };
+    }).sort((a, b) => a.meters - b.meters);
+    return [
+      this.header('止まっている電力網', '電力網ごとに再開します。'),
+      rows.length
+        ? el('ul', { class: 'power-restart' }, rows.map(({ network, near, count, meters }) => el('li', {}, [
+          el('span', { text: `${game.data.buildings.get(near.typeId).name}${count > 1 ? `など${count}台` : ''}（${meters}m 先）` }),
+          this.restartPowerButton(network),
+        ])))
+        : el('p', { class: 'panel__subtitle', text: '止まっている電力網はありません。' }),
+    ];
+  }
+
+  powerStatsBlock(stats, building) {
     const stored = stats.storeCapacity ? `・蓄電 ${formatNumber(stats.stored / 3600, 1)} / ${formatNumber(stats.storeCapacity / 3600, 0)} MWh` : '';
     const flow = stats.batteryFlow > 0 ? `（充電 ${formatNumber(stats.batteryFlow, 1)}MW）` : stats.batteryFlow < 0 ? `（放電 ${formatNumber(-stats.batteryFlow, 1)}MW）` : '';
-    return el('p', {
+    const line = el('p', {
       class: `power-line${stats.powered ? '' : ' is-off'}`,
       dataset: { live: 'power' },
       text: `${stats.powered ? '電力ネットワーク: 正常' : '電力不足でネットワーク全体が停止中'}　発電 ${formatNumber(stats.production, 1)} / 最大 ${formatNumber(stats.capacity, 1)} MW・消費 ${formatNumber(stats.demand, 1)} MW${stored}${flow}　設備${stats.consumers}・発電機${stats.generators}・蓄電池${stats.batteries}`,
     });
+    if (!stats.tripped) return line;
+    return el('div', { class: 'power-stopped' }, [line, this.restartPowerButton(this.game.factory.power.networkAt(building))]);
   }
 
   renderGenerator(building) {
@@ -666,7 +701,7 @@ export class Panels {
     return [
       this.header(def.name, def.description),
       el('p', { class: 'panel__subtitle', text: def.kind === 'wire' ? `長さ ${length} ブロック` : `頂点 (${building.x}, ${building.z})・電線 ${wires} 本` }),
-      stats ? this.powerStatsBlock(stats) : el('p', { class: 'panel__subtitle', text: 'まだどの設備にもつながっていません' }),
+      stats ? this.powerStatsBlock(stats, building) : el('p', { class: 'panel__subtitle', text: 'まだどの設備にもつながっていません' }),
     ];
   }
 
@@ -3850,6 +3885,14 @@ export class Panels {
       this.mapView?.update();
       return;
     }
+    if (this.current.kind === 'power') {
+      const signature = this.game.factory.power.trippedNetworks().map((network) => network.id).join('|');
+      if (this.machineSignature !== signature) {
+        this.machineSignature = signature;
+        this.render();
+      }
+      return;
+    }
     if (this.current.kind === 'machine') {
       const building = this.game.factory.buildings.get(this.current.context);
       if (!building) return;
@@ -3857,7 +3900,7 @@ export class Panels {
       if (bar) this.updateProgress(bar, building);
       // 個数が変わったら作り直す
       const stats = this.game.factory.power.networkStatsOf(building);
-      const signature = `${building.input?.amount ?? 0}|${building.inputs ? Object.values(building.inputs).reduce((a, b) => a + Math.round(b), 0) : ''}|${building.output?.amount ?? 0}|${building.fuel?.amount ?? 0}|${Math.round((building.charge ?? 0) / 360)}|${Math.round(building.generating ?? 0)}|${building.powered}|${Math.round(building.fluidIn?.amount ?? 0)}|${Math.round(building.fluidOut?.amount ?? 0)}|${Math.round(building.fluidStore?.amount ?? 0)}|${building.typeId === 'pipe' || building.typeId === 'pump' ? Math.round(performance.now() / 500) : ''}|${building.slots ? building.slots.map((slot) => (slot ? 1 + Math.floor(Object.values(slot.storage).reduce((a, b) => a + b, 0) / 10) : 0)).join(',') : ''}|${building.storage ? Object.values(building.storage).reduce((a, b) => a + b, 0) + Object.keys(building.storage).length * 1e6 : ''}|${stats ? `${Math.round(stats.demand)}|${Math.round(stats.capacity)}|${stats.powered}` : ''}`;
+      const signature = `${building.input?.amount ?? 0}|${building.inputs ? Object.values(building.inputs).reduce((a, b) => a + Math.round(b), 0) : ''}|${building.output?.amount ?? 0}|${building.fuel?.amount ?? 0}|${Math.round((building.charge ?? 0) / 360)}|${Math.round(building.generating ?? 0)}|${building.powered}|${Math.round(building.fluidIn?.amount ?? 0)}|${Math.round(building.fluidOut?.amount ?? 0)}|${Math.round(building.fluidStore?.amount ?? 0)}|${building.typeId === 'pipe' || building.typeId === 'pump' ? Math.round(performance.now() / 500) : ''}|${building.slots ? building.slots.map((slot) => (slot ? 1 + Math.floor(Object.values(slot.storage).reduce((a, b) => a + b, 0) / 10) : 0)).join(',') : ''}|${building.storage ? Object.values(building.storage).reduce((a, b) => a + b, 0) + Object.keys(building.storage).length * 1e6 : ''}|${stats ? `${Math.round(stats.demand)}|${Math.round(stats.capacity)}|${stats.powered}|${stats.tripped}` : ''}`;
       const typing = this.panel.contains(document.activeElement) && document.activeElement.matches('input, select');
       if (this.machineSignature !== signature && !typing) {
         this.machineSignature = signature;

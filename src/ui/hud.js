@@ -31,7 +31,7 @@ import { BUILD_CATEGORIES, buildGroupOf } from '../systems/buildMode.js';
 
 import { HOTBAR_SIZE, TOOLS } from '../systems/hotbar.js';
 import { itemIconUrl } from './itemIcons.js';
-import { uiWidth } from './viewScale.js';
+import { toUiRect, uiWidth } from './viewScale.js';
 
 export class Hud {
   constructor(game, root) {
@@ -120,6 +120,17 @@ export class Hud {
     // 通知
     this.toastArea = el('div', { class: 'hud-toasts', 'aria-live': 'polite' });
 
+    // 電力不足で止まっている間、出し続ける表示（#707）。原因は書かない（#434「電力不足の理由は探させる」）
+    this.powerAlertText = el('span', { class: 'power-alert__text', text: '電力不足で停止中' });
+    this.powerAlert = el('div', { class: 'power-alert', hidden: true }, [
+      icon('zap', { size: 16 }),
+      this.powerAlertText,
+      // コントローラーは画面のボタンを押せないので、設備の画面の「再開する」を使う
+      el('button', { class: 'btn power-alert__restart', type: 'button', text: '再開する', onclick: () => this.pressRestartPower() }),
+      el('span', { class: 'power-alert__pad pad-only', text: '設備を調べて再開' }),
+    ]);
+    this.powerStopped = 0;
+
     // 運転中の表示（速度・路面・積み荷・計測中のタイム・キー割り当て）と、積み荷・降りるボタン
     this.driveSpeed = el('span', { class: 'drive-bar__speed', text: '0' });
     this.driveInfo = el('span', { class: 'drive-bar__info' });
@@ -146,7 +157,7 @@ export class Hud {
     // スマホは右上の列を出さないので、時計だけコンパスの横に出す
     this.mobileClock = el('div', { class: 'hud-clock hud-clock--mobile' });
     this.root.append(this.mobileClock);
-    this.root.append(this.taskCard, this.topRight, this.perf, this.bottomBar, this.buildPalette, this.buildCamera, this.prompt, this.toastArea, this.driveBar);
+    this.root.append(this.taskCard, this.topRight, this.perf, this.bottomBar, this.buildPalette, this.buildCamera, this.prompt, this.powerAlert, this.toastArea, this.driveBar);
     this.renderHotbar();
   }
 
@@ -274,22 +285,52 @@ export class Hud {
   }
 
   /* ---------------- 通知 ---------------- */
-  toast(message, tone = 'info') {
+  /** quiet: 操作の結果ではない知らせで、音を別に鳴らすもの（音とボタンの揺れを付けない） */
+  toast(message, tone = 'info', { quiet = false } = {}) {
     // 1.0.0 E13: 押したボタンの操作ができなかったときは、そのボタンを小さく揺らす（無反応にしない）
-    if (tone === 'warn' && this.lastPressed && performance.now() - this.lastPressed.at < 450 && this.lastPressed.button.isConnected) {
+    if (!quiet && tone === 'warn' && this.lastPressed && performance.now() - this.lastPressed.at < 450 && this.lastPressed.button.isConnected) {
       const button = this.lastPressed.button;
       button.classList.remove('is-denied');
       void button.offsetWidth;
       button.classList.add('is-denied');
       this.lastPressed = null;
     }
-    if (tone === 'warn') this.game.audio?.play('warn');
+    if (quiet) { /* 音は鳴らさない */ } else if (tone === 'warn') this.game.audio?.play('warn');
     else if (tone === 'good') this.game.audio?.play('success');
     const toast = el('div', { class: `toast toast--${tone}`, text: message });
     this.toastArea.append(toast);
     while (this.toastArea.children.length > 4) this.toastArea.firstElementChild.remove();
     setTimeout(() => toast.classList.add('is-leaving'), 2600);
     setTimeout(() => toast.remove(), 3100);
+  }
+
+  /**
+   * 電力不足で止まったことの通知と、止まっている間の表示（#707）、再開ボタン（#672）。警報の音は soundHooks が鳴らす。
+   * 止まっている電力網が増えたら通知する
+   */
+  updatePowerAlert() {
+    const { power } = this.game.factory;
+    const stopped = power.stoppedNetworks;
+    if (stopped !== this.powerStopped) {
+      if (stopped > this.powerStopped) this.toast('電力不足で電力網が止まりました。つながっている設備は動きません', 'warn', { quiet: true });
+      this.powerStopped = stopped;
+      this.powerAlertText.textContent = stopped > 1 ? `電力不足で停止中（${stopped}か所）` : '電力不足で停止中';
+      this.powerAlert.hidden = !stopped;
+      document.body.classList.toggle('is-power-out', stopped > 0);
+    }
+    if (this.powerAlert.classList.contains('can-restart') !== power.trippedCount > 0) this.powerAlert.classList.toggle('can-restart', power.trippedCount > 0);
+  }
+
+  /** 画面上の「再開する」: 1つならすぐ再開、2つ以上ならどれを再開するか選ぶ画面を開く */
+  pressRestartPower() {
+    const networks = this.game.factory.power.trippedNetworks();
+    if (networks.length > 1) this.game.panels.open('power');
+    else if (networks.length) this.restartPower(networks[0]);
+  }
+
+  restartPower(network) {
+    if (this.game.factory.power.restart(network)) this.toast('電力網を再開しました', 'good', { quiet: true });
+    else this.toast('電力が足りないため、再開できません', 'warn');
   }
 
   /* ---------------- 課題カード ---------------- */
@@ -312,7 +353,7 @@ export class Hud {
       const gap = this.buildPalette.hidden ? 0 : Math.ceil(this.buildPalette.offsetHeight + bottom);
       document.body.style.setProperty('--build-palette-gap', `${gap}px`);
       // 横画面では建築メニューが右側に出るので、セリフはメニューの左に収める
-      const left = this.buildPalette.hidden ? uiWidth() : Math.floor(this.buildPalette.offsetLeft);
+      const left = this.buildPalette.hidden ? uiWidth() : Math.floor(toUiRect(this.buildPalette.getBoundingClientRect()).left); // offsetLeft はスマホの zoom（--ui-zoom）で縮む前の値になる
       document.body.style.setProperty('--build-palette-left', `${left}px`);
     });
   }
@@ -911,6 +952,7 @@ export class Hud {
     this.updateClock();
 
     this.updateTaskStatus();
+    this.updatePowerAlert();
 
     // 調べる対象の名前（2026-12-03 ユーザー指示: ↓ と切り替えボタンがあるので、画面下に小さく名前だけ出す）
     const targeting = game.targeting;
