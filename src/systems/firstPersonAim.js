@@ -192,17 +192,17 @@ export class FirstPersonAim {
   canUse() {
     const game = this.game;
     if (game.buildMode.active || game.driving || game.riding || game.panels.isOpen || game.mining.active) return false;
-    if (game.landing?.blocksInput || game.loadGuard?.paused) return false;
+    if (game.landing?.blocksInput || game.loadGuard?.paused || game.overview?.active) return false;
     return Boolean(this.weapon());
   }
 
   /**
    * 普段の一人称視点が使える場面か。2026-12-16 ユーザー「一人称視点でフルプレイ可能に」: 建築・運転・乗車・採掘も一人称のまま
-   * （以前はこれらの間は三人称に戻していた）。着陸の演出の間だけ三人称
+   * （以前はこれらの間は三人称に戻していた）。着陸の演出と工場の見渡しの間だけ三人称
    */
   canView() {
     const game = this.game;
-    if (game.landing?.blocksInput) return false;
+    if (game.landing?.blocksInput || game.overview?.active) return false; // 見渡しを終えたら一人称に戻る
     return true;
   }
 

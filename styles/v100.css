@@ -362,7 +362,6 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 
 /* ---------- マップ（1.0.0） ---------- */
 .panel[data-kind='map'] { width: min(760px, 100%); }
-.panel[data-kind='overview'] { width: min(960px, 100%); }
 .panel__title { white-space: nowrap; flex-shrink: 0; }
 .map-view { display: grid; gap: 8px; }
 .map-view__frame {
@@ -442,30 +441,6 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 .gunsmith__limit { margin: 0; font-size: 13px; color: var(--ink-dim); }
 .gunsmith__limit.is-full { color: var(--ink); }
 .gunsmith__effects { margin: 0; padding-left: 16px; font-size: 12px; color: var(--ink-dim); }
-
-/* ---------- 工場の見渡し（2.40.0、src/ui/overview.js） ---------- */
-.overview__legend { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: 12px; color: var(--ink-dim); }
-.overview__key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.overview__count { font: 400 13px/1 var(--font-mono, 'Share Tech Mono', monospace); color: var(--ink); }
-/* 印の形は地図の上の印と同じ（止まっている=ひし形、待ち=丸）。色は状態ランプと同じ */
-.overview__mark { flex: none; width: 10px; height: 10px; background: #5fe08a; }
-.overview__mark--wait { background: #f0a33a; border-radius: 50%; }
-.overview__mark--stop { background: #ff4a3d; transform: rotate(45deg); }
-.overview__line { flex: none; width: 16px; height: 4px; background: var(--line); }
-.overview__line--pipe { background: var(--teal); }
-.overview__line--stop { background: #ff4a3d; }
-.overview__side { display: grid; gap: 8px; align-content: start; min-width: 0; }
-/* 横長の画面: 左に地図、右にボタンと一覧（一覧だけがスクロールし、地図とボタンは隠れない） */
-@media (orientation: landscape) and (min-width: 640px) {
-  .overview { grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
-  .overview__legend { grid-column: 1 / -1; }
-  .overview__frame { width: min(calc(62 * var(--vh, 1vh)), calc(50 * var(--vw, 1vw))); max-width: 540px; margin: 0; }
-  .overview__side { grid-template-rows: auto auto minmax(0, 1fr); height: 0; min-height: 100%; }
-  .overview__side .overview__list { overflow-y: auto; }
-}
-.overview__list { display: grid; gap: 4px; align-content: start; }
-.overview__state { flex: none; font-size: 12px; color: var(--ink-dim); }
-
 .gunsmith__stats { display: grid; gap: 4px; }
 .gunsmith__stat { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--plate-edge); font-size: 13px; }
 .gunsmith__stat-label { color: var(--ink-dim); }
@@ -793,6 +768,19 @@ body.is-intro #ui-root > *:not(.logi-comms):not(.landing-skip) { visibility: hid
   font-size: 13px;
 }
 .landing-skip .icon { width: 16px; height: 16px; }
+
+/* 工場を見渡している間は、終了ボタンだけを出す（止めたとき・負荷の警告のダイアログは出す） */
+body.is-overview #ui-root > *:not(.overview-view):not(.guard-backdrop):not(.panel-overlay) { visibility: hidden !important; }
+.overview-view, .overview-view__surface { position: absolute; inset: 0; }
+#ui-root > .overview-view { pointer-events: auto; }
+.overview-view__surface { cursor: grab; touch-action: none; }
+.overview-view__surface:active { cursor: grabbing; }
+.overview-exit {
+  position: absolute;
+  top: calc(12px + var(--safe-top, 0px));
+  right: calc(12px + var(--safe-right, 0px));
+  min-height: 44px;
+}
 
 /* スマホ: ふだんの通信は操作の邪魔をしない（タップを通す）。2.10.0 で縦横とも画面の下に小さく（2026-12-15 ユーザー）。位置は末尾の 2.10.0 の節 */
 html body.is-touch .logi-comms:not(.is-dialog) .logi-comms__card { pointer-events: none; }

@@ -56,9 +56,9 @@ export class DistanceBlur {
   /**
    * @param {BABYLON.Scene} scene
    * @param {BABYLON.Camera} camera
-   * @param {object} options { start, end（ブロック）, pixels（ぼけの半径、画面の px）, magnification（覗いている倍率を返す関数） }
+   * @param {object} options { start, end（ブロック）, pixels（ぼけの半径、画面の px）, magnification（覗いている倍率を返す関数）, shift（ぼける距離を遠ざける量を返す関数） }
    */
-  constructor(scene, camera, { start, end, pixels, magnification }) {
+  constructor(scene, camera, { start, end, pixels, magnification, shift }) {
     this.scene = scene;
     this.engine = scene.getEngine();
     this.camera = camera;
@@ -80,7 +80,7 @@ export class DistanceBlur {
       const radius = (pixels * strength) / this.engine.getHardwareScalingLevel();
       effect.setTexture('depthSampler', this.depth);
       effect.setFloat2('cameraRange', camera.minZ, camera.maxZ);
-      effect.setFloat2('blurRange', start, end);
+      effect.setFloat2('blurRange', start + shift(), end + shift());
       effect.setFloat2('radius', radius / width, radius / height);
       effect.setArray2('taps', taps);
     });

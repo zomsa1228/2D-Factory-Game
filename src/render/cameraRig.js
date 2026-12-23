@@ -3,6 +3,7 @@
  * カメラ制御（仕様4）。
  * - 通常プレイ: 斜め見下ろし。Q/E で東西南北の90°スナップ回転、ドラッグで自由回転（水平）と見下ろし角の調整。
  * - 建築モード: 真上からのトップダウン視点（水平の自由回転のみ可）。
+ * - 見渡し: 工場全体が入るまで上へ引く（systems/factoryOverview.js）。
  *
  * 2026-11-30 巨大マップ対応: 既定を透視投影（config.camera.projection = "perspective"、画角 fovDegrees）にした。
  * 遠くほど小さく見えるので高さ・奥行きが分かり、低めの見下ろし角で先の地形（山・崖）まで見渡せる。
@@ -47,11 +48,13 @@ export class CameraRig {
     this.perspective = (cameraConfig.projection ?? 'perspective') === 'perspective';
     this.camera.mode = this.perspective ? Camera.PERSPECTIVE_CAMERA : Camera.ORTHOGRAPHIC_CAMERA;
     this.camera.fov = ((cameraConfig.fovDegrees ?? 40) * Math.PI) / 180;
+    this.baseFov = this.camera.fov; // 構え・一人称で変える前の画角
     this.camera.lowerBetaLimit = 0.0001;
     // 一人称（構え）で見上げられるよう、下からも見られる範囲にしておく（三人称は playBeta で π/2 までしか使わない）
     this.camera.upperBetaLimit = Math.PI - 0.02;
     this.camera.minZ = this.perspective ? 0.3 : 0.5;
     this.camera.maxZ = cameraConfig.maxZ ?? (this.perspective ? 900 : 250);
+    this.viewDistance = this.camera.maxZ;
     this.setupViewModelDepth(scene);
 
     this.zoom = cameraConfig.zoomDefault; // 画面の縦方向に映るワールド単位数
@@ -88,6 +91,9 @@ export class CameraRig {
     this.fpPitch = 0;
     this.fpZoom = 1;
     this.fpFovDegrees = cameraConfig.fpFovDegrees ?? 72; // 一人称の横の画角
+    // 見渡し: カメラの距離と、引いたぶん遠ざける霧・ぼかし・描画の端（地面までの見え方を変えないため）
+    this.overviewRadius = 0;
+    this.distanceShift = 0;
     this.tpTarget = null; // 三人称の見ている点（一人称の間もこちらで追従を続ける）
   }
 
@@ -196,7 +202,7 @@ export class CameraRig {
    */
   orbit(deltaYaw, deltaPitch = 0) {
     // 建築モードは手で回さない（1.0.0: 開始時に最寄りの90°へそろえ、回転ボタンで90°ずつ回す）
-    if (this.mode === 'build') return;
+    if (this.mode !== 'play') return;
     this.rotation = null;
     if (deltaYaw) this.manualYawAt = performance.now(); // 運転中の追従は、手で回した直後は待つ
     this.camera.alpha -= deltaYaw;
@@ -265,6 +271,60 @@ export class CameraRig {
     this.betaTransition = { from: this.camera.beta, to: targetBeta, elapsed: 0 };
     // 探索中のカメラ距離はプレイヤーが変えた値を覚えておき、建築モードから戻ったときに戻す
     this.targetZoom = mode === 'build' ? this.config.buildZoom : this.playZoom ?? this.config.zoomDefault;
+  }
+
+  /* ---------------- 見渡し ---------------- */
+  /** 今の向きのまま上へ引き始める。戻すのは setMode('play') */
+  startOverview() {
+    this.mode = 'overview';
+    this.rotation = null;
+    this.betaTransition = { from: this.camera.beta, to: Math.PI / 2 - this.overviewPitch(), elapsed: 0 };
+  }
+
+  /** 見渡しの見下ろし角（ラジアン） */
+  overviewPitch() {
+    return (this.config.overviewPitchDegrees * Math.PI) / 180;
+  }
+
+  setOverviewRadius(radius) {
+    const { overviewRadiusMin, overviewRadiusMax } = this.config;
+    this.overviewRadius = Math.min(overviewRadiusMax, Math.max(overviewRadiusMin, radius));
+    this.targetZoom = this.zoomForRadius(this.overviewRadius);
+  }
+
+  scaleOverview(scale) {
+    this.setOverviewRadius(this.overviewRadius * scale);
+  }
+
+  aspect() {
+    return this.engine.getRenderWidth() / Math.max(1, this.engine.getRenderHeight());
+  }
+
+  /** 見ている点で、画面の縦に映るブロック数 */
+  viewHeight() {
+    return 2 * this.camera.radius * Math.tan(this.baseFov / 2);
+  }
+
+  /** カメラの距離 → zoom（update の計算の逆） */
+  zoomForRadius(radius) {
+    const height = 2 * radius * Math.tan(this.baseFov / 2);
+    const aspect = this.aspect();
+    return aspect < 1 ? (height * aspect) / 0.8 : height;
+  }
+
+  /**
+   * 見渡しで引いたぶん、描画の端・霧・ぼかしを遠ざける（地形や木を出す範囲は広げない）。
+   * 近くの面も遠ざけて、遠くの重なった面がちらつかないようにする。戻るときはカメラと一緒に元へ戻す
+   */
+  updateDistanceShift(deltaSeconds) {
+    const camera = this.camera;
+    const overview = this.mode === 'overview';
+    if (!overview && !this.distanceShift) return;
+    const past = Math.max(0, camera.radius - this.config.overviewRadiusMin);
+    this.distanceShift = overview ? past : Math.min(past, this.distanceShift * Math.exp(-deltaSeconds * 6));
+    if (this.distanceShift < 0.5) this.distanceShift = 0;
+    camera.maxZ = this.viewDistance + this.distanceShift;
+    if (!this.fpBlend) camera.minZ = 0.3 + this.distanceShift * 0.1;
   }
 
   /** ズーム（着陸・採掘の演出などで一時的に変える場合も使う） */
@@ -343,7 +403,7 @@ export class CameraRig {
     const aspect = this.engine.getRenderWidth() / Math.max(1, this.engine.getRenderHeight());
     let halfHeight = this.zoom / 2;
     if (aspect < 1) halfHeight = (this.zoom * 0.8) / 2 / aspect;
-    return halfHeight / Math.tan((this.baseFov ?? this.camera.fov) / 2);
+    return halfHeight / Math.tan(this.baseFov / 2);
   }
 
   /**
@@ -544,12 +604,12 @@ export class CameraRig {
     if (this.perspective) {
       // 見ている点で、縦に halfHeight×2 ブロックが映る距離
       // 構えは画角を狭めて寄せる（カメラの位置は変えないので、建物の中に入らない）
-      this.baseFov ??= camera.fov;
       camera.radius = halfHeight / Math.tan(this.baseFov / 2);
       camera.fov = 2 * Math.atan(Math.tan(this.baseFov / 2) / this.ads);
       this.clampRadiusAboveGround();
       this.clampRadiusBeforeSolids(deltaSeconds);
       this.applyFirstPerson(aspect);
+      this.updateDistanceShift(deltaSeconds);
     } else {
       camera.orthoTop = halfHeight;
       camera.orthoBottom = -halfHeight;

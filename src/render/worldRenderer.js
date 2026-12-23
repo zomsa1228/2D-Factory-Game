@@ -381,8 +381,14 @@ export class WorldRenderer {
     scene.fogMode = BABYLON.Scene.FOGMODE_LINEAR;
     const clear = scene.clearColor;
     scene.fogColor = new Color3(clear.r, clear.g, clear.b);
-    scene.fogStart = rendering.fogStart;
-    scene.fogEnd = rendering.fogEnd;
+    this.shiftFog(0);
+  }
+
+  /** 霧の始まりと終わりを、カメラを引いたぶん遠ざける（工場の見渡し） */
+  shiftFog(distance) {
+    const { fogStart, fogEnd } = this.data.config.rendering;
+    this.scene.fogStart = fogStart + distance;
+    this.scene.fogEnd = fogEnd + distance;
   }
 
   /**
