@@ -1320,7 +1320,7 @@ export class BuildMode {
       this.removeAtCursor();
       return true;
     }
-    // 撤去は確認を出さない（2026-12-16 ユーザー決定）。スマホもタップしたらすぐ撤去する（指をずらして離したときは、選ぶだけ）
+    // 撤去は確認を出さない（2026-12-16 ユーザー決定。液体・燃料が消えるときだけ confirmLoss で確かめる＝2026-12-24 ユーザー決定）。スマホもタップしたらすぐ撤去する（指をずらして離したときは、選ぶだけ）
     if (isTouch && this.removeMode) {
       if (moved) return true;
       this.removeAtCursor();
@@ -1808,10 +1808,14 @@ export class BuildMode {
         const defs = train.gauge === 2
           ? [this.game.data.buildings.get(`loco_${train.power}`), ...train.wagons.map((wagon) => this.game.data.buildings.get(wagon.type === 'power' ? `loco_${train.power}` : `wagon_${wagon.type}`))]
           : [this.game.data.buildings.get(train.kind === 'passenger' ? 'passenger_train' : 'locomotive')];
-        if (this.game.riding === train.id) this.game.exitTrain?.(true);
-        this.game.rail.remove(train.id);
-        if (!this.game.creative) for (const def of defs) for (const entry of def?.cost ?? []) this.game.inventory.add(entry.item, entry.amount);
-        this.game.hud.toast(`${train.name}を回収しました（積んでいたコンテナは持ち運びに回しました）`, 'good');
+        const contents = [train.fuel, train.fluidFuel, ...train.wagons.map((wagon) => wagon.fluid)];
+        this.confirmLoss(train.name, '回収', contents, () => {
+          if (this.game.riding === train.id) this.game.exitTrain?.(true);
+          if (!this.game.rail.remove(train.id)) return;
+          if (!this.game.creative) this.game.panels.giveBack(defs.flatMap((def) => def?.cost ?? []));
+          this.game.audio?.play('remove');
+          this.game.hud.toast(`${train.name}を回収しました（積んでいたコンテナは持ち運びに回しました）`, 'good');
+        });
         return;
       }
     }
@@ -1819,9 +1823,12 @@ export class BuildMode {
       const vehicle = this.game.vehicles.vehicles.get(picked.vehicleId);
       if (vehicle) {
         const def = this.game.data.buildings.get(vehicle.typeId);
-        this.game.vehicles.collect(vehicle.id);
-        if (!this.game.creative) for (const entry of def.cost ?? []) this.game.inventory.add(entry.item, entry.amount);
-        this.game.hud.toast(`${vehicle.name}を回収しました`, 'good');
+        this.confirmLoss(vehicle.name, '回収', [vehicle.fuel, vehicle.tank], () => {
+          if (!this.game.vehicles.collect(vehicle.id)) return;
+          if (!this.game.creative) this.game.panels.giveBack(def.cost);
+          this.game.audio?.play('remove');
+          this.game.hud.toast(`${vehicle.name}を回収しました`, 'good');
+        });
         return;
       }
     }
@@ -1837,12 +1844,48 @@ export class BuildMode {
       return;
     }
     const def = this.game.data.buildings.get(building.typeId);
-    if (!this.game.factory.remove(building.id)) {
+    this.confirmLoss(def.name, '撤去', [building.fluidStore], () => this.removeBuilding(building, def));
+  }
+
+  /**
+   * 液体・燃料が消える撤去と回収だけ、先に確かめる（仕様 #712）。消える物が無ければ、今までどおりすぐ行う（2026-12-16 ユーザー決定）
+   * @param {string} name 撤去する物の名前
+   * @param {'撤去'|'回収'} verb
+   * @param {Array<{ item: string, amount: number } | null | undefined>} contents 一緒に消える中身
+   */
+  confirmLoss(name, verb, contents, run) {
+    const lost = this.game.panels.lossText(contents);
+    if (!lost) {
+      run();
+      return;
+    }
+    this.game.panels.confirm({
+      title: `${name}を${verb}しますか？`,
+      text: `${lost}が消えます。元には戻せません。`,
+      confirm: `${verb}する`,
+      onConfirm: () => {
+        run();
+        this.refreshPreview();
+      },
+    });
+  }
+
+  removeBuilding(building, def) {
+    // 持ち物に入りきらずに失われた物を集める（一緒に外れた電線の分も含む）
+    const lost = new Map();
+    const stop = this.game.events.on('building:removed', ({ returned }) => {
+      if (!Array.isArray(returned)) return;
+      for (const entry of returned) if (entry.lost > 0) lost.set(entry.item, (lost.get(entry.item) ?? 0) + entry.lost);
+    });
+    const removed = this.game.factory.remove(building.id);
+    stop();
+    if (!removed) {
       this.game.hud.toast(this.game.factory.lastRemoveError ?? '撤去できませんでした', 'warn');
       return;
     }
+    if (lost.size) this.game.hud.toast(`持ち物に入りきらず、${this.game.panels.lossText([...lost].map(([item, amount]) => ({ item, amount })))}が失われました`, 'warn');
     if (def.kind === 'container') this.game.hud.toast(`${def.name}を中身ごと回収しました（持ち運び中 ${this.game.factory.carriedContainers.length} 個。置くとそのまま倉庫になります）`, 'good');
-    else this.game.hud.toast(`${def.name}を撤去しました（${this.game.creative ? '中身は返却' : '素材と中身は返却'}）`, 'good');
+    else this.game.hud.toast(`${def.name}を撤去しました（${this.game.creative ? '中身は返却' : '素材と中身は返却'}${lost.size ? '。入りきらない分を除く' : ''}）`, 'good');
     this.refreshPreview();
   }
 
