@@ -69,6 +69,7 @@ function gunSpec(equip, points, muzzleExtra = 0) {
     style: equip.reloadStyle,
     boltAction: Boolean(equip.boltAction),
     pumpAction: Boolean(equip.pumpAction),
+    leverAction: Boolean(equip.leverAction),
     perRound: PER_ROUND.has(equip.reloadStyle),
     handgun,
     gunClass: equip.gunClass,

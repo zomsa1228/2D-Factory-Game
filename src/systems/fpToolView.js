@@ -30,13 +30,66 @@ const ease = (t) => t * t * (3 - 2 * t);
  * hand は右手の向き（持ち物の座標）、shape は指の形
  */
 const HOLDS = {
-  blade: { pos: [0.17, -0.15, 0.34], rot: [-0.62, -0.32, 0.3], shape: 'fist' },
+  // 剣: 体の右側に立て、剣先は正面やや上、刃は前向き（仕様 #748。向きは BLADE_STANCE）
+  blade: { pos: [0.19, -0.16, 0.36], rot: [0, 0, 0], shape: 'fist' },
   spear: { pos: [0.15, -0.15, 0.28], rot: [-0.12, -0.08, 0.2], shape: 'fist' },
   tool: { pos: [0.17, -0.15, 0.34], rot: [-0.7, -0.35, 0.35], shape: 'fist' },
   saw: { pos: [0.17, -0.2, 0.36], rot: [0.05, -0.12, 0], shape: 'pistolGrip' },
   small: { pos: [0.14, -0.12, 0.32], rot: [-0.2, -0.5, 0.2], shape: 'pinch' },
   rod: { pos: [0.16, -0.15, 0.32], rot: [-0.6, -0.2, 0.3], shape: 'fist' },
 };
+
+/** 剣・短剣の構えの向き（手前の座標: 右 +X・上 +Y・前 +Z）。dir = 剣先、edge = 刃 */
+const BLADE_STANCE = { dir: [-0.1, 0.66, 0.74], edge: [0.1, -0.74, 0.66] };
+/**
+ * 剣・短剣の一人称の振り（heroWeapons の SLASHES の fp ごと）。振りかぶり → 当たり → 振り抜きの3点で、時刻は SLASHES の keys と同じ。
+ * 三人称の手の位置をそのまま映すと画面の下へ外れるので、画面に収まる位置をここで決める。刃（edge）は進む方向へ向ける
+ */
+const BLADE_SWINGS = {
+  toLeft: [
+    { pos: [0.27, -0.08, 0.3], dir: [0.8, 0.45, 0.25], edge: [-0.3, 0, 0.95] },
+    { pos: [0.06, -0.1, 0.42], dir: [0.15, 0.12, 1], edge: [-1, -0.05, 0.1] },
+    { pos: [-0.17, -0.15, 0.32], dir: [-0.9, 0.0, 0.4], edge: [-0.4, 0, -0.9] },
+  ],
+  toRight: [
+    { pos: [-0.14, -0.12, 0.3], dir: [-0.85, 0.25, 0.4], edge: [0.4, 0, 0.9] },
+    { pos: [0.05, -0.1, 0.42], dir: [0, 0.12, 1], edge: [1, 0, 0] },
+    { pos: [0.26, -0.13, 0.3], dir: [0.9, 0.1, 0.35], edge: [0.35, 0, -0.9] },
+  ],
+  down: [
+    { pos: [0.1, 0.07, 0.32], dir: [0.02, 0.92, -0.35], edge: [0, 0.35, 0.92] },
+    { pos: [0.06, -0.05, 0.42], dir: [0, 0.3, 1], edge: [0, -1, 0.3] },
+    { pos: [0.05, -0.17, 0.38], dir: [-0.02, -0.5, 0.86], edge: [0, -0.86, -0.5] },
+  ],
+  thrust: [
+    { pos: [0.2, -0.19, 0.22], dir: [-0.12, 0.1, 1], edge: [0, -1, 0.1] },
+    { pos: [0.07, -0.11, 0.52], dir: [-0.02, 0.05, 1], edge: [0, -1, 0.05] },
+    { pos: [0.08, -0.12, 0.49], dir: [-0.02, 0.05, 1], edge: [0, -1, 0.05] },
+  ],
+};
+
+/** 剣先の向き dir と刃の向き edge から持ち物の回転（モデルは +Z が剣先、+X が刃、Y が平らな面） */
+function bladeRotation({ dir, edge }) {
+  const z = new Vector3(...dir).normalize();
+  const e = new Vector3(...edge);
+  const x = e.subtract(z.scale(Vector3.Dot(e, z))).normalize();
+  return Quaternion.RotationQuaternionFromAxis(x, Vector3.Cross(z, x), z);
+}
+
+/** 剣・短剣の振りの time 秒の姿勢（構えからのずれ pos と、向き q）。打ち込みは加速し、振り抜いてゆっくり構えへ戻る */
+function bladeSwingPose(anim) {
+  const stance = { pos: HOLDS.blade.pos, ...BLADE_STANCE };
+  const swing = BLADE_SWINGS[anim.fp];
+  const points = [stance, ...swing, stance];
+  const times = [0, ...anim.keys.map((k) => k.t), anim.end];
+  const t = Math.min(anim.time, anim.end);
+  let i = 0;
+  while (i < times.length - 2 && t > times[i + 1]) i += 1;
+  const raw = (t - times[i]) / Math.max(0.01, times[i + 1] - times[i]);
+  const k = i === 1 ? raw * raw * (1.6 - 0.6 * raw) : i === 2 ? raw * (2 - raw) : ease(raw); // 打ち込みは加速、振り抜きは減速
+  const pos = Vector3.Lerp(new Vector3(...points[i].pos), new Vector3(...points[i + 1].pos), k).subtract(new Vector3(...stance.pos));
+  return { pos, q: Quaternion.Slerp(bladeRotation(points[i]), bladeRotation(points[i + 1]), k) };
+}
 
 /** 持ち物のモデルと、握る所（モデルの座標、m）・持ち方 */
 function modelFor(game, itemId) {
@@ -106,7 +159,7 @@ export function playToolAnim(view, name, o = {}) {
   if (!view?.isTool) return;
   // 三人称のキャラと同じ振り（2026-12-16 ユーザー「これらは三人称でも使う」）: キャラの振りの手首の動き・刃の向き（SLASHES）をそのまま使う
   if (o.slash?.keys?.length) {
-    view.anim = { name: 'slash', time: 0, keys: o.slash.keys, end: o.slash.end ?? 0.6 };
+    view.anim = { name: 'slash', time: 0, keys: o.slash.keys, end: o.slash.end ?? 0.6, fp: o.slash.fp };
     return;
   }
   // 三人称のキャラと同じタイミング（2026-12-16 ユーザー「これらは三人称でも使う」）: contact（振り始めから当たるまでの秒）が
@@ -201,7 +254,7 @@ export function updateToolView(aim, view, show, bob, deltaSeconds) {
   let slash = null;
   if (view.anim?.name === 'slash') {
     view.anim.time += deltaSeconds;
-    slash = slashPose(view.anim);
+    slash = view.anim.fp ? bladeSwingPose(view.anim) : slashPose(view.anim);
     if (view.anim.time >= view.anim.end) view.anim = null;
   } else if (view.anim) {
     view.anim.t += deltaSeconds / view.anim.dur;
@@ -220,8 +273,10 @@ export function updateToolView(aim, view, show, bob, deltaSeconds) {
     pos.z += 0.05 * view.sawing;
   }
   view.holder.position.copyFrom(pos);
-  const restQ = Quaternion.FromEulerAngles(hold.rot[0] + pose.rot.x - view.sawing * 0.12, hold.rot[1] + pose.rot.y, hold.rot[2] + pose.rot.z);
-  if (slash && slash.weight > 0) {
+  const blade = view.hold === 'blade';
+  const restQ = blade ? bladeRotation(BLADE_STANCE) : Quaternion.FromEulerAngles(hold.rot[0] + pose.rot.x - view.sawing * 0.12, hold.rot[1] + pose.rot.y, hold.rot[2] + pose.rot.z);
+  if (slash?.q) view.swing.rotationQuaternion = slash.q;
+  else if (slash && slash.weight > 0) {
     const toDir = new Quaternion();
     Quaternion.FromUnitVectorsToRef(Vector3.Forward(), slash.dir, toDir);
     view.swing.rotationQuaternion = Quaternion.Slerp(restQ, toDir, slash.weight);
@@ -239,6 +294,9 @@ export function updateToolView(aim, view, show, bob, deltaSeconds) {
     view.right.place({ shoulder: view.right.shoulder, contact, along: dir(-0.3, 0.2, 1), back: dir(0.4, -1, 0), grip: new Vector3(0, -0.035, 0.08), pole: new Vector3(1, -1.2, -0.2) });
   } else if (view.hold === 'saw') {
     view.right.place({ shoulder: view.right.shoulder, contact, along: dir(0, 0.25, 1), back: dir(1, 0.12, 0), pole: new Vector3(1, -1.2, -0.2) });
+  } else if (blade) {
+    // 柄を握る: 指は刃の側から巻き、親指は柄の左側、人差し指は鍔の近く
+    view.right.place({ shoulder: view.right.shoulder, contact, along: dir(1, 0, 0), back: dir(0, 1, 0), grip: new Vector3(0, -0.035, 0.06), pole: new Vector3(1, -1.2, -0.2) });
   } else {
     view.right.place({ shoulder: view.right.shoulder, contact, along: dir(0, -1, 0), back: dir(1, 0, 0), grip: new Vector3(0, -0.035, 0.06), pole: new Vector3(1, -1.2, -0.2) });
   }
