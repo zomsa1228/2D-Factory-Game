@@ -1165,7 +1165,7 @@ body.is-touch .build-camera .btn__short { display: block; font-size: 10px; line-
     gap: 1px;
     width: auto;
     height: 34px;
-    min-width: 28px;
+    min-width: 30px;
     padding: 0 clamp(1px, calc(0.7 * var(--vw, 1vw)), 4px);
   }
   .hud-topright .hud-menu .btn .icon { width: 16px; height: 16px; }

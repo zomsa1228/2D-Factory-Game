@@ -173,3 +173,9 @@ body.is-compact-portrait .hud-task { max-width: min(300px, calc(64 * var(--vw, 1
   body.is-compact-portrait .touch-controls .fps-btn--view:not(.is-placed) { right: auto; left: calc(20px + var(--safe-left)); bottom: calc(250px + var(--safe-bottom)); }
   body.is-compact-portrait .touch-controls .fps-btn--map:not(.is-placed) { right: auto; left: calc(72px + var(--safe-left)); bottom: calc(250px + var(--safe-bottom)); }
 }
+
+/* 背の低い縦画面の建築中は、課題とカメラのボタンの間が狭いので、停止の表示は1行だけにする（再開ボタンは建築を終えると出る） */
+@media (max-height: 600px) {
+  body.is-compact-portrait:has(.build-palette:not([hidden])) .power-alert__restart { display: none; }
+  body.is-compact-portrait.is-power-out.is-touch:has(.build-palette:not([hidden])):has(.power-alert.can-restart) .hud-toasts { margin-top: 28px; }
+}

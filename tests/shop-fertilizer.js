@@ -25,8 +25,8 @@ const { chromium, devices } = require('playwright');
         const j=JSON.parse(JSON.stringify(f.toJSON())); f.loadFrom(j); const e=f.crops.get('1,1'); o.rt=e.speed&&e.yield; f.loadFrom({crops:[['1,1','wheat',10]],piles:[],animals:[]}); const e2=f.crops.get('1,1'); o.old=!e2.speed&&!e2.yield;
         // 操作対象のラベルと使用（持ち物から1つ減る）
         const pos=game.player.position,x=Math.floor(pos.x),z=Math.floor(pos.z); f.crops.clear(); f.crops.set(`${x},${z}`,{crop:'wheat',growth:0});
-        game.inventory.add('fertilizer',2); game.inventory.add('fertilizer_yield',2); const cand=()=>{const l=[];game.farmCandidates(pos,t=>l.push(t));return l.find(t=>t.x===x&&t.z===z)};
-        const c1=cand(); o.l1=c1?.label; const n1=game.inventory.count('fertilizer'); game.doFarmAction(c1); o.used=n1-game.inventory.count('fertilizer'); const c2=cand(); o.l2=c2?.label; game.doFarmAction(c2); o.l3=cand()?.label??null;
+        game.inventory.add('fertilizer',2); game.inventory.add('fertilizer_yield',2); f.canTill=()=>false; const cand=()=>game.plotTarget(x,z,pos,game.farmReach);
+        const c1=cand(); o.l1=c1?.label; const n1=game.inventory.count('fertilizer'); game.doFarmAction(c1); o.used=n1-game.inventory.count('fertilizer'); const c2=cand(); o.l2=c2?.label; game.doFarmAction(c2); o.l3=cand()?.label??null; delete f.canTill;
         // 投入機
         f.crops.set('1,1',{crop:'wheat',growth:0}); f.frontCell=()=>({x:1,z:1}); const d={held:{item:'fertilizer_yield',amount:3}}; f.fireDispenser(d); f.fireDispenser(d); o.disp=d.held.amount;
         delete f.plotCells; delete f.hydrated; delete f.frontCell; f.crops.clear();

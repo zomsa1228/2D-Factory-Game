@@ -2523,6 +2523,12 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
   body:has(.build-palette:not([hidden])) .power-alert { left: auto; right: calc(100% - var(--build-palette-left, 100%) + 6px); transform: none; animation: none; }
   /* 建築中は幅が足りないので出さない（建築を終えると出る） */
   body:has(.build-palette:not([hidden])) .power-alert__restart { display: none; }
+  /* 幅の狭い横画面は課題とメニューの間に入らないので、課題の札の下に出す */
+  @media (max-width: 700px) {
+    body:has(.build-palette:not([hidden])) .power-alert { left: calc(10px + var(--safe-left, 0px)); right: auto; top: calc(94px + var(--safe-top)); margin-left: 0; }
+    .is-power-out:has(.build-palette:not([hidden])) .hud-toasts,
+    .is-power-out.is-touch:has(.build-palette:not([hidden])):has(.power-alert.can-restart) .hud-toasts { margin-top: 80px; }
+  }
   .is-power-out.is-touch:has(.power-alert.can-restart) .hud-toasts { margin-top: 56px; }
   .is-power-out .hud-toasts { margin-top: 26px; }
 

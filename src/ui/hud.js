@@ -375,9 +375,10 @@ export class Hud {
   // スマホ縦の建築中は、下のセリフが建築メニューに重ならないよう、メニューの上端までの高さを CSS に渡す
   syncPaletteGap() {
     requestAnimationFrame(() => {
-      // 出てくる動き（transform）の途中でも正しいよう、位置ではなく高さ＋下の余白で測る
+      // 出てくる動き（transform）の途中でも正しいよう、位置ではなく高さ＋下の余白で測る。
+      // offsetHeight はスマホの zoom（--ui-zoom）で縮む前の値になるので、画面に出ている高さを使う
       const bottom = parseFloat(getComputedStyle(this.buildPalette).bottom) || 0;
-      const gap = this.buildPalette.hidden ? 0 : Math.ceil(this.buildPalette.offsetHeight + bottom);
+      const gap = this.buildPalette.hidden ? 0 : Math.ceil(toUiRect(this.buildPalette.getBoundingClientRect()).height + bottom);
       document.body.style.setProperty('--build-palette-gap', `${gap}px`);
       // 横画面では建築メニューが右側に出るので、セリフはメニューの左に収める
       const left = this.buildPalette.hidden ? uiWidth() : Math.floor(toUiRect(this.buildPalette.getBoundingClientRect()).left); // offsetLeft はスマホの zoom（--ui-zoom）で縮む前の値になる
