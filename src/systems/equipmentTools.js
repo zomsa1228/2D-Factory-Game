@@ -11,6 +11,7 @@
  * - 長押し（holdSeconds 以上）: 置いた爆薬をすべて起爆する
  * - 爆発の範囲（radius）の木を倒し（木材は半分だけ戻る）、標的にダメージを与える。設備は壊さない
  */
+import { guideText } from '../ui/inputGuide.js';
 
 /** スキャナーで探せるものの種類 */
 export const SCAN_KINDS = [
@@ -20,6 +21,13 @@ export const SCAN_KINDS = [
   { id: 'vehicle', label: '車両・列車', hint: 'トラックと列車' },
   { id: 'target', label: '練習用の標的', hint: '武器の試し打ち用の標的' },
 ];
+
+/** 倒した木の木材を持ち物へ入れ、入りきらない分は木のあった所に落とす（消さない）。取れた数（落とした分も）を返す */
+export function gainWood(game, amount, tree) {
+  const added = game.inventory.add('wood', amount);
+  if (added >= amount) return added;
+  return amount - game.farm.dropItem(tree.x, tree.z, 'wood', amount - added);
+}
 
 const MACHINE_KINDS = new Set(['processor', 'miner', 'generator', 'fluid_extractor', 'refinery']);
 
@@ -120,7 +128,7 @@ export class Detonator {
   /** 爆薬を置く。置けなければ理由を返す */
   place(aim, equip) {
     const { player, factory, renderer } = this.game;
-    if (this.charges.length >= (equip.maxCharges ?? 3)) return { ok: false, reason: `爆薬は${equip.maxCharges ?? 3}個までです。長押しで起爆します` };
+    if (this.charges.length >= (equip.maxCharges ?? 3)) return { ok: false, reason: `爆薬は${equip.maxCharges ?? 3}個までです。${guideText('{attack} の長押しで起爆します')}` };
     const position = player.position;
     let dx = aim.x - position.x;
     let dz = aim.z - position.z;
@@ -162,7 +170,7 @@ export class Detonator {
         if (game.cutTrees.has(tree.id)) continue;
         if (Math.hypot(tree.x + 0.5 - charge.x, tree.z + 0.5 - charge.z) > radius) continue;
         const gained = Math.floor((tree.wood ?? 0) / 2);
-        if (gained > 0) wood += game.inventory.add('wood', gained);
+        if (gained > 0) wood += gainWood(game, gained, tree);
         game.cutTree(tree.id);
         trees += 1;
       }
@@ -240,7 +248,7 @@ export class RockBombs {
       } else if (id.startsWith('tree_') && !game.cutTrees.has(id)) {
         const tree = game.trees.get(id);
         const gained = Math.floor((tree?.wood ?? 0) / 2);
-        if (gained > 0) wood += game.inventory.add('wood', gained);
+        if (gained > 0) wood += gainWood(game, gained, tree);
         game.cutTree(id);
         trees += 1;
       }
@@ -250,7 +258,7 @@ export class RockBombs {
     if (rocks && drop > 0) stone = game.inventory.add('limestone', rocks * drop);
     const parts = [rocks ? `岩を${rocks}個どけました${stone ? `（石灰岩+${stone}）` : ''}` : '近くに岩はありませんでした'];
     if (trees) parts.push(`木を${trees}本倒しました（木材+${wood}）`);
-    game.hud.toast(parts.join('。'), rocks || trees ? 'good' : 'info');
+    game.hud.toast(parts.join('。'), rocks || trees ? 'good' : 'warn');
   }
 
   update(deltaSeconds) {
@@ -272,7 +280,7 @@ export class RockBombs {
 /**
  * チェーンソー（2026-12-03 ユーザー指示「固形バイオ燃料で動き、周辺の木を一括で切る」。2026-12-22 決定で草も一緒に刈る）
  *
- * - 押している間エンジンが回り、cutSeconds 秒ごとに自分の周り（半径 radius）の木をまとめて切り倒す。木材は全部入る
+ * - 押している間エンジンが回り、cutSeconds 秒ごとに自分の周り（半径 radius）の木をまとめて切り倒す。持ち物に入る分だけ切り、満杯になったら止まる
  * - 燃料は固形バイオ燃料だけ。持ち物から1個ずつ自動で入れ、切っている間 powerMW × 秒 の MJ を使う
  * - 近くに木がない・燃料がないときは動かさない（燃料は減らない）
  * - 燃料の残り（fuelMJ）はセーブする
@@ -340,8 +348,9 @@ export class Chainsaw {
   start(equip) {
     if (this.running) return { ok: true };
     if (!this.hasTargets(equip)) return { ok: false, reason: `近く（半径${equip.radius ?? 5}m）に木も草もありません` };
+    if (this.game.inventory.spaceFor('wood') <= 0 && !this.grassInRange(equip).length) return { ok: false, reason: '持ち物がいっぱいで木材が入りません' };
     if (this.fuelMJ <= 0 && !this.refuel(equip, 0.001)) {
-      return { ok: false, reason: `${this.game.data.itemName(equip.fuel ?? 'solid_biofuel')}がありません（木材→バイオマス→固形バイオ燃料。製作機か Hub の作業台で作れます）` };
+      return { ok: false, reason: `${this.game.data.itemName(equip.fuel ?? 'solid_biofuel')}がありません（木材→バイオマス→固形バイオ燃料。製作機かクラフトテーブルで作れます）` };
     }
     this.equip = equip;
     this.running = true;
@@ -381,17 +390,23 @@ export class Chainsaw {
     return result;
   }
 
-  /** 半径内の木と草をまとめて切る */
+  /**
+   * 半径内の木と草をまとめて切る。木は持ち物に入る分だけ切り、入りきらない木は木材を残したまま立たせておく（木材を消さない。2026-12-23）
+   */
   cut(equip) {
     const game = this.game;
     let trees = 0;
     let wood = 0;
-    let lost = 0;
+    let full = false;
     for (const tree of this.treesInRange(equip)) {
       const amount = Math.max(0, tree.wood ?? tree.initialWood ?? 0);
       const added = amount > 0 ? game.inventory.add('wood', amount) : 0;
       wood += added;
-      lost += amount - added;
+      if (added < amount) {
+        tree.wood = amount - added;
+        full = true;
+        break;
+      }
       const y = game.factory.groundLevel(tree.x, tree.z);
       game.renderer.effects.placeBurst(tree.x + 0.5, y, tree.z + 0.5, 1, 1, true);
       game.cutTree(tree.id);
@@ -410,7 +425,8 @@ export class Chainsaw {
       grass += 1;
       grassItems[item] = (grassItems[item] ?? 0) + 1;
     }
-    return { trees, wood, lost, grass, grassItems };
+    if (full) this.stop();
+    return { trees, wood, full, grass, grassItems };
   }
 
   toJSON() {

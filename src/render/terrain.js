@@ -34,6 +34,9 @@ const SNOW = Color3.FromHexString('#e6eaec');
 const LAKE_BED = Color3.FromHexString('#4d5f5a');
 const HIGHLAND = Color3.FromHexString('#a7a57c');
 const WATER = Color3.FromHexString('#4f8fa8');
+/** 水面の色に掛ける値（浅い水・深い水） */
+const SHALLOW_WATER_TINT = [1, 1, 1];
+const DEEP_WATER_TINT = [0.36, 0.46, 0.62];
 
 /**
  * ワールドの外側の丘（見た目だけ）の高さ関数
@@ -254,6 +257,7 @@ const SIDE_NORMALS = [
  * @property {number} border
  * @property {(x:number,z:number)=>number} topAt 正確な地面の高さ（湖は -LAKE_DEPTH、ワールド外は丘）
  * @property {(x:number,z:number)=>number} fastTopAt 遠景用（チャンクを作らずに求める）
+ * @property {(x:number,z:number)=>boolean} [isDeep] 泳げない深い水か
  * @property {(x:number,z:number)=>number} biomeAt バイオーム番号
  * @property {(x:number,z:number)=>number} fastBiomeAt
  * @property {Array} biomes
@@ -524,7 +528,7 @@ export class TerrainStreamer {
     const colors = new Array(12);
     const uv = new Array(8);
     const pos = new Array(12);
-    const ones = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
+    const waterColors = new Array(12);
     const topOf = (i, j) => tops[(j + 1) * pad + (i + 1)];
     const isHole = (i, j) => holes[(j + 1) * pad + (i + 1)] === 1;
     const slopeOf = (i, j) => slopes[(j + 1) * pad + (i + 1)];
@@ -570,7 +574,8 @@ export class TerrainStreamer {
         uv[4] = (x + size) / 2; uv[5] = (z + size) / 2;
         uv[6] = (x + size) / 2; uv[7] = z / 2;
         builder.quad(pos, NORMAL_UP, colors, uv);
-        if (top < 0 && water) water.quad([x, -0.1, z, x, -0.1, z + size, x + size, -0.1, z + size, x + size, -0.1, z], NORMAL_UP, ones, uv);
+        if (top < 0 && water) this.waterColor(cornerCells.map(([ci, cj]) => [x0 + ci * s, z0 + cj * s]), waterColors);
+        if (top < 0 && water) water.quad([x, -0.1, z, x, -0.1, z + size, x + size, -0.1, z + size, x + size, -0.1, z], NORMAL_UP, waterColors, uv);
         for (let j = gj; j < gj + G; j += 1) for (let i = gi; i < gi + G; i += 1) done[j * count + i] = 1;
       }
     }
@@ -615,7 +620,8 @@ export class TerrainStreamer {
         uv[6] = (x + s) / 2; uv[7] = z / 2;
         builder.quad(pos, NORMAL_UP, colors, uv);
         this.lipColor.set(Math.min(1, c00.r * 1.3 + 0.04), Math.min(1, c00.g * 1.3 + 0.04), Math.min(1, c00.b * 1.25 + 0.03));
-        if (top < 0 && water) water.quad([x, -0.1, z, x, -0.1, z + s, x + s, -0.1, z + s, x + s, -0.1, z], NORMAL_UP, ones, uv);
+        if (top < 0 && water) this.waterColor([[x, z], [x, z], [x, z], [x, z]], waterColors);
+        if (top < 0 && water) water.quad([x, -0.1, z, x, -0.1, z + s, x + s, -0.1, z + s, x + s, -0.1, z], NORMAL_UP, waterColors, uv);
         // 低い隣に向けた崖。穴・区画の外に向けてはスカート（下まで）
         for (let dir = 0; dir < 4; dir += 1) {
           let ni = i;
@@ -827,6 +833,14 @@ export class TerrainStreamer {
     uv[4] = ub; uv[5] = y1 / 2;
     uv[6] = ub; uv[7] = y0 / 2;
     builder.quad(pos, SIDE_NORMALS[dir], colors, uv);
+  }
+
+  /** 水面の頂点の色。泳げない深い水（isDeep）は暗い色にして、浅い水と見分けられるようにする（2026-12-23） */
+  waterColor(cells, out) {
+    cells.forEach(([x, z], k) => {
+      const tint = this.source.isDeep?.(x, z) ? DEEP_WATER_TINT : SHALLOW_WATER_TINT;
+      for (let a = 0; a < 3; a += 1) out[k * 3 + a] = tint[a];
+    });
   }
 
   buildNear(cx, cz) {

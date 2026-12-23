@@ -33,6 +33,8 @@ export class ConveyorSystem {
     this.outLinks = new Map();
     /** 設備ID → 入口slotごとの送り元 building（合流機の取り込み用） */
     this.inLinks = new Map();
+    /** 設備ID → 出口slotごとの、ベルトをたどった先（routeOf が作る。つなぎ直したら捨てる） */
+    this.routes = new Map();
     /** 毎Tickの処理順（下流から） */
     this.order = [];
   }
@@ -71,6 +73,7 @@ export class ConveyorSystem {
     }
     this.outLinks.clear();
     this.inLinks.clear();
+    this.routes.clear();
     let directBlocked = 0;
     for (const building of buildings.values()) {
       const def = this.data.buildings.get(building.typeId);
@@ -173,13 +176,38 @@ export class ConveyorSystem {
     else this.factory.insertItem(target, item, slot);
   }
 
-  /** 設備の搬出口から1個送り出せるか試す（factory から呼ぶ） */
-  pushFromMachine(building, item) {
+  /**
+   * 搬出口 slot から、分岐機・合流機を通らずにベルトだけでたどり着く先（2026-12-23）。
+   * @returns {{ belts: object[], target: object|null, slot: number }} target = 最初に当たるベルト以外の設備（行き止まり・輪なら null）
+   */
+  routeOf(building, slot = 0) {
+    if (this.dirty) this.rebuild();
+    let routes = this.routes.get(building.id);
+    if (!routes) this.routes.set(building.id, (routes = []));
+    if (routes[slot]) return routes[slot];
+    const belts = [];
+    const seen = new Set([building.id]);
+    let link = (this.outLinks.get(building.id) ?? [])[slot];
+    while (link && !seen.has(link.building.id) && this.data.buildings.get(link.building.typeId).kind === 'belt') {
+      seen.add(link.building.id);
+      belts.push(link.building);
+      link = (this.outLinks.get(link.building.id) ?? [])[0];
+    }
+    routes[slot] = { belts, target: link && !seen.has(link.building.id) ? link.building : null, slot: link?.slot ?? 0 };
+    return routes[slot];
+  }
+
+  /**
+   * 設備の搬出口から1個送り出せるか試す（factory から呼ぶ）
+   * @param {(route: object) => boolean} [wanted] 出口の先（routeOf）を見て、この品物を送ってよいか決める
+   */
+  pushFromMachine(building, item, wanted = null) {
     const links = this.outLinks.get(building.id) ?? [];
     for (let attempt = 0; attempt < links.length; attempt += 1) {
       const index = ((building.outputCursor ?? 0) + attempt) % links.length;
       const link = links[index];
       if (!link || !this.canAccept(link.building, link.slot, item)) continue;
+      if (wanted && !wanted(this.routeOf(building, index))) continue;
       this.accept(link.building, link.slot, item);
       building.outputCursor = index + 1;
       return true;
@@ -222,6 +250,8 @@ export class ConveyorSystem {
     const link = (this.outLinks.get(building.id) ?? [])[0];
     const nextDef = link ? this.data.buildings.get(link.building.typeId) : null;
     const nextIsBelt = nextDef?.kind === 'belt';
+    // 横から突き当てたベルトは流れ込まない（2026-12-05 の決まり。角になっているときだけ入る）。端で止まる
+    const sideBlocked = nextIsBelt && link.slot > 0 && link.building.sideLocked !== false;
     let moved = false;
 
     for (let index = 0; index < items.length; index += 1) {
@@ -229,7 +259,7 @@ export class ConveyorSystem {
       let limit;
       if (index > 0) {
         limit = items[index - 1].pos - this.spacing;
-      } else if (nextIsBelt) {
+      } else if (nextIsBelt && !sideBlocked) {
         const nextItems = link.building.items;
         limit = nextItems.length ? length + nextItems[nextItems.length - 1].pos - this.spacing : Infinity;
       } else {
@@ -244,7 +274,7 @@ export class ConveyorSystem {
 
     // 先頭が端に着いたら次へ渡す（合流機は自分で取り込むので渡さない）
     const front = items[0];
-    if (front && front.pos >= length - 1e-9 && link) {
+    if (front && front.pos >= length - 1e-9 && link && !sideBlocked) {
       if (nextIsBelt) {
         if (front.pos >= length) {
           items.shift();

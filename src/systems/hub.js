@@ -14,6 +14,7 @@
  */
 import { SpaceElevatorSystem } from './spaceElevator.js';
 import { RandomTaskSystem, ChallengeSystem } from './ticketSources.js';
+import { gainWood } from './equipmentTools.js';
 import { createSeededRandom } from '../core/random.js';
 
 export const HubState = {
@@ -98,6 +99,7 @@ export class HubSystem {
     this.started = []; // 選んだことのあるステップ（古いセーブ用。今は選んでも解放しない）
     this.tutorialSkipped = false;
     this.ending = null; // エンディング（src/ui/ending.js）: { record: 最終納品の時点の記録, seen: 見たか }
+    this.guide = { hidden: false, seen: {} }; // チュートリアルの案内（tutorialGuide.js）: 閉じたか・一度見せた説明
     this.tickets = 0;
     this.ticketsEarned = 0;
     this.tickCount = 0;
@@ -316,9 +318,19 @@ export class HubSystem {
         moved.push({ item: requirement.item, amount: taken });
       }
     }
+    if (moved.length) this.events.emit('hub:delivered', moved);
     if (moved.length && this.isTaskComplete()) this.events.emit('hub:ready', task);
     this.events.emit('hub:changed', null);
     return moved;
+  }
+
+  /** 倉庫の中身を1種類だけ決める（Hub の画面で、納品の枠へ品物を入れた・取り出したとき） */
+  setDelivered(item, amount) {
+    const wasComplete = this.isTaskComplete();
+    if (amount > 0) this.delivered[item] = amount;
+    else delete this.delivered[item];
+    if (!wasComplete && this.isTaskComplete()) this.events.emit('hub:ready', this.currentTask);
+    this.events.emit('hub:changed', null);
   }
 
   /** 打ち上げボタン（倉庫が揃っていて、シャトルが発射台にいるとき） */
@@ -387,7 +399,7 @@ export class HubSystem {
   }
 
   /**
-   * チュートリアルをスキップ（仕様19-7）: フェーズ0の全段階を完了扱いにし、関連設備・機能を一括解放する。
+   * チュートリアルなし（仕様 #745: 新規作成のときに選ぶ。Hub の画面からは飛ばせない）: フェーズ0の全段階を完了扱いにし、関連設備・機能を一括解放する。
    * 進行が詰まらないよう、まだ終えていない段階で建てる設備（deliveries.json の builds）の建設コストと同じアイテムを渡す。
    * 持ち物に入りきらない分は Hub の保管（クラウド）へ。戻り値は渡した内容 { granted, toCloud, lost }（スキップできなければ false）。
    */
@@ -437,6 +449,7 @@ export class HubSystem {
       }
       if (rest > 0) lost[item] = rest;
     }
+    if (Object.keys(toCloud).length || Object.keys(lost).length) this.events.emit('hub:overflow', { toCloud, lost });
     return { granted, toCloud, lost };
   }
 
@@ -532,6 +545,7 @@ export class HubSystem {
       started: this.started,
       tutorialSkipped: this.tutorialSkipped,
       ending: this.ending,
+      guide: this.guide,
       tickets: this.tickets,
       ticketsEarned: this.ticketsEarned,
       features: [...this.factory.features],
@@ -549,6 +563,7 @@ export class HubSystem {
     this.challenge.loadFrom(saved.challenge);
     this.tutorialSkipped = Boolean(saved.tutorialSkipped);
     this.ending = saved.ending ?? null;
+    this.guide = { hidden: Boolean(saved.guide?.hidden), seen: { ...saved.guide?.seen } };
     this.tickets = saved.tickets ?? 0;
     this.ticketsEarned = saved.ticketsEarned ?? this.tickets;
     if (saved.version === 2 || saved.version === 3) {
@@ -723,7 +738,7 @@ export function buildHubComplex(game) {
       if (!id) continue;
       if (id.startsWith('tree_') && !game.cutTrees.has(id)) {
         const wood = game.trees.get(id)?.wood ?? 0;
-        if (wood > 0) game.inventory.add('wood', wood);
+        if (wood > 0) gainWood(game, wood, { x: ox + x, z: oz + z });
         game.cutTree(id);
       } else if (id.startsWith('rock_')) game.removeRock(id, ox + x, oz + z);
     }

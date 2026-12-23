@@ -308,7 +308,8 @@ export class StackTransfer {
       tried.add(endpoint.group);
       left -= this.transfer(key, targetKey, left, { quiet: true });
     }
-    if (left === stack.amount) this.game.hud.toast('入れられる場所がありません', 'warn');
+    if (left === stack.amount) this.game.hud.toast(source.group === 'inv' ? '入れられる場所がありません' : '持ち物がいっぱいです', 'warn');
+    else if (left > 0) this.game.hud.toast(`${stack.amount - left}個だけ移しました（残り ${left}個は入りません）`, 'warn');
     this.pick = null;
     this.panels.render();
   }
