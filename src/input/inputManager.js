@@ -16,6 +16,26 @@ import { DEFAULT_KEYS, FIXED_KEYS } from '../systems/gameSettings.js';
 /** 初期の割り当て。オプション画面で変えたものは setKeyBindings で差し替える（gameSettings.js） */
 const KEY_BINDINGS = { ...DEFAULT_KEYS, ...FIXED_KEYS };
 
+/** スティックの向きがこの角度（度、仮値）より小さくずれていたら、まっすぐ進みたい入力とみなす */
+const STRAIGHT_DEGREES = 10;
+
+/**
+ * 上下左右からの小さな角度のずれを無視する（#741）。コントローラーとスマホのスティックで同じに効く。
+ * 残りの角度は 45° までなめらかに割り当て直すので、斜めにも今までどおり進める（キーボードの8方向は変わらない）
+ */
+export function straightenMove({ x, y }) {
+  const length = Math.hypot(x, y);
+  if (length < 1e-6) return { x, y };
+  const angle = Math.atan2(y, x);
+  const quarter = Math.PI / 2;
+  const axis = Math.round(angle / quarter) * quarter;
+  const off = angle - axis;
+  const dead = (STRAIGHT_DEGREES * Math.PI) / 180;
+  const half = quarter / 2;
+  const kept = Math.abs(off) <= dead ? 0 : (Math.sign(off) * (Math.abs(off) - dead) * half) / (half - dead);
+  return { x: Math.cos(axis + kept) * length, y: Math.sin(axis + kept) * length };
+}
+
 export class InputManager {
   constructor(canvas, bindings = KEY_BINDINGS) {
     this.canvas = canvas;
@@ -197,9 +217,9 @@ export class InputManager {
   }
 
   /* ---------- ゲーム側からの参照 ---------- */
-  isHeld(action) {
+  isHeld(action, { ignoreControl = false } = {}) {
     if (this.heldTouchActions.has(action) || this.padHeld.has(action)) return true;
-    return (this.keyBindings[action] ?? []).some((key) => this.heldKeys.has(key));
+    return (this.keyBindings[action] ?? []).some((key) => this.heldKeys.has(key) && !(ignoreControl && key.startsWith('Control')));
   }
 
   /** このフレームで押されたか（1フレームに1回だけ true） */

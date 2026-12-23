@@ -1786,7 +1786,7 @@ export class WorldRenderer {
   }
 
   /** 線を引く設備のプレビュー（セルごとの半透明の箱と進行方向の矢印） */
-  showLineGhost(pieces, isValid, started, { arrows = true, flat = false, corner = false } = {}) {
+  showLineGhost(pieces, isValid, started, { arrows = true, flat = false, corner = false, cube = null } = {}) {
     this.hideGhostPorts();
     if (this.ghost) {
       this.ghost.isVisible = false;
@@ -1844,6 +1844,16 @@ export class WorldRenderer {
         box.position.set(cell.x + 0.5, cell.y + 0.17 + lift, cell.z + 0.5);
         box.scaling.y = flat ? 0.3 : 1;
         if (flat) box.position.y = cell.y + 0.05;
+        if (cube) {
+          // ブロック類は、判定に使う立方体のマスをそのまま見せる（ブロック・土台は上面の下、斜めブロック・斜面は低い端の上）
+          box.scaling.y = 0.96 / 0.34;
+          box.position.y = cell.y + (cube === 'ramp' ? 0.5 : -0.5);
+          // 地面に埋まるマスは見えないので、地面の上に赤い板で示す
+          if (piece.buried) {
+            box.scaling.y = 0.3;
+            box.position.y = this.terrainTopAt(cell.x, cell.z) + 0.1;
+          }
+        }
         box.isVisible = true;
       }
       if (!arrows) continue;
@@ -1853,7 +1863,7 @@ export class WorldRenderer {
       const d = corner ? slopeArrow(slopeCode('outer', piece.rotation)) : DIRS[piece.rotation];
       const topY = piece.shape?.lift ? piece.y + piece.shape.lift : piece.y;
       const span = Math.sqrt(piece.cells?.length || 1);
-      arrow.position.set(piece.x + span / 2, topY + 0.4, piece.z + span / 2);
+      arrow.position.set(piece.x + span / 2, topY + (cube === 'ramp' ? 1.1 : 0.4), piece.z + span / 2);
       // 角の坂は斜めを指すので長めにする
       arrow.scaling.set(span, 1, corner ? span * 1.25 : span);
       // 矢印の先端（ローカル -Z）を進行方向へ向ける
@@ -1961,7 +1971,11 @@ export class WorldRenderer {
     // 占有セルを囲む箱（電柱・電線はその位置に細い箱）
     let cells = buildingCells(def, building);
     if (def.kind === 'pole') cells = [{ x: building.x - 0.5, y: building.y ?? 0, z: building.z - 0.5 }];
-    if (def.kind === 'foundation') cells = [{ x: building.x, y: (building.y ?? 0) - 0.85, z: building.z }];
+    if (def.kind === 'foundation') {
+      const t = def.tile ?? 1;
+      const y = (building.y ?? 0) - (def.ramp ? 0 : 1);
+      cells = [{ x: building.x, y, z: building.z }, { x: building.x + t - 1, y, z: building.z + t - 1 }];
+    }
     if (def.kind === 'wire') {
       // 両端の接続位置を囲む細い箱（たるみの分だけ下に広げる）
       const xs = building.path.map((p) => p.x);

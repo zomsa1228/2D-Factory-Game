@@ -8,6 +8,10 @@
  * - スライディング中にジャンプすると、スライディングの速度を空中でも引き継ぐ
  *   → 通常移動・ダッシュより若干速く移動できる
  *
+ * - しゃがみ（#739）: 止まっているときにスライディングの操作を押している間。背が低くなって高さ1マスの隙間に入れ、
+ *   高台の端から落ちず、どの向きへも遅く歩く。隙間の中では、離しても立てる所に出るまでしゃがんだまま
+ * - 遊びやすさのごまかし（#741）: 段の上面に足が近ければ少し持ち上げて乗せ、1マスの木・岩・壁に当たったら真横へずらす
+ *
  * - 地形の段・土台の上に立つ。段差が stepHeight 以下なら上れる。1段（1ブロック）はジャンプで上れる
  * - 落下ダメージ（仕様8-4）: 3ブロックを超えた分を切り上げ、1ブロックにつき
  *   1ポイント（HP20中の1）＝体力100換算で5ダメージ
@@ -19,6 +23,7 @@ const { Vector3 } = BABYLON;
 export const PlayerMoveState = {
   NORMAL: 'normal',
   SLIDING: 'sliding',
+  CROUCHING: 'crouching',
 };
 
 export class Player {
@@ -58,6 +63,12 @@ export class Player {
     /** パラシュートを装備しているか（main が装備枠から設定）・開いているか（仕様 4-5） */
     this.hasParachute = false;
     this.parachuteOpen = false;
+    /** しゃがむ操作を押しているか（main が毎フレーム設定） */
+    this.crouchHeld = false;
+    /** しゃがみの深さ 0〜1（見た目と一人称の目の高さをなめらかに変える） */
+    this.crouchAmount = 0;
+    /** このTickの移動入力（長さ0〜1） */
+    this.moveInput = { x: 0, z: 0 };
     /** 採掘中など、移動を止めたいとき true */
     this.movementLocked = false;
   }
@@ -70,6 +81,43 @@ export class Player {
     return this.moveState === PlayerMoveState.SLIDING;
   }
 
+  get isCrouching() {
+    return this.moveState === PlayerMoveState.CROUCHING;
+  }
+
+  /** 今の背の高さ */
+  get bodyHeight() {
+    return this.isCrouching ? this.config.crouchHeight ?? 0.9 : this.config.height ?? 1.7;
+  }
+
+  /** 体（半径の四角）が重なるマス */
+  *bodyCells() {
+    const { radius } = this.config;
+    for (let x = Math.floor(this.position.x - radius); x <= Math.floor(this.position.x + radius); x += 1) {
+      for (let z = Math.floor(this.position.z - radius); z <= Math.floor(this.position.z + radius); z += 1) yield { x, z };
+    }
+  }
+
+  /** 頭の上がふさがっていて立てないか */
+  get lowCeiling() {
+    if (!this.ceilingAt) return false;
+    const { y } = this.position;
+    for (const { x, z } of this.bodyCells()) {
+      if (this.ceilingAt(x, z, y + this.bodyHeight, y + (this.config.height ?? 1.7))) return true;
+    }
+    return false;
+  }
+
+  /** 止まっているときに押したらしゃがむ。離したら立つ（立てない所ではしゃがんだまま） */
+  updateCrouch(dt, inputLength) {
+    if (this.queuedSlide && this.crouchHeld && this.onGround && !this.swimming && this.moveState === PlayerMoveState.NORMAL && inputLength <= 0.1) {
+      this.moveState = PlayerMoveState.CROUCHING;
+    } else if (this.isCrouching && (!this.crouchHeld || this.swimming) && !this.lowCeiling) {
+      this.moveState = PlayerMoveState.NORMAL;
+    }
+    this.crouchAmount += ((this.isCrouching ? 1 : 0) - this.crouchAmount) * Math.min(1, dt * 14);
+  }
+
   /**
    * 1Tick分の更新
    * @param {number} dt Tickの長さ（秒）
@@ -78,6 +126,7 @@ export class Player {
    */
   tick(dt, moveDirection, wantsDash) {
     const config = this.config;
+    this.tickSeconds = dt;
     this.wantsDash = Boolean(wantsDash);
     if (this.movementLocked) {
       moveDirection = { x: 0, z: 0 };
@@ -85,6 +134,8 @@ export class Player {
       this.queuedSlide = false;
     }
     const inputLength = Math.hypot(moveDirection.x, moveDirection.z);
+    this.moveInput = moveDirection;
+    this.updateCrouch(dt, inputLength);
 
     // --- スライディング開始 ---
     if (this.queuedSlide && this.onGround && this.moveState === PlayerMoveState.NORMAL && inputLength > 0.1) {
@@ -136,8 +187,8 @@ export class Player {
       }
     }
 
-    if (this.moveState === PlayerMoveState.NORMAL) {
-      const targetSpeed = (wantsDash ? config.dashSpeed : config.walkSpeed) * (this.swimming ? 0.5 : 1) * (this.speedScale ?? 1); // speedScale: 構えている間は遅く（2026-12-09） // 泳ぐ間は半分の速さ（2026-12-05）
+    if (this.moveState !== PlayerMoveState.SLIDING) {
+      const targetSpeed = (this.isCrouching ? config.crouchSpeed ?? 1.5 : wantsDash ? config.dashSpeed : config.walkSpeed) * (this.swimming ? 0.5 : 1) * (this.speedScale ?? 1); // speedScale: 構えている間は遅く（2026-12-09） // 泳ぐ間は半分の速さ（2026-12-05）
       const targetX = moveDirection.x * targetSpeed;
       const targetZ = moveDirection.z * targetSpeed;
 
@@ -177,8 +228,10 @@ export class Player {
     this.moveAxis('x', this.velocity.x * dt);
     this.moveAxis('z', this.velocity.z * dt);
 
+    this.liftOntoLedge(dt);
+
     // 上下: 足元の地面（段・土台・坂）に立つ。段から踏み出したら落ちる。坂を下るときは地面に沿う
-    const height = this.config.height ?? 1.7;
+    const height = this.bodyHeight;
     const ground = this.surfaceAt(this.position.x, this.position.z, this.position.y + 0.3);
     if (this.onGround && this.position.y > ground + 0.01 && this.position.y - ground < 0.3 && this.velocity.y <= 0) {
       this.position.y = ground;
@@ -256,12 +309,12 @@ export class Player {
 
   /** 通れないセルか（設備・障害物・ワールド外・自分より高い段） */
   isBlocked(cellX, cellZ) {
-    const height = this.config.height ?? 1.7;
+    const height = this.bodyHeight;
+    const step = this.stepUp;
     if (this.walkBlockedAt) {
-      if (this.walkBlockedAt(cellX, cellZ, this.position.y, this.config.stepHeight ?? 0.35, height)) return true;
+      if (this.walkBlockedAt(cellX, cellZ, this.position.y, step, height)) return true;
     } else if (this.grid.isBlockedForWalking(cellX, cellZ)) return true;
     // 坂のセルは、自分にいちばん近い所の高さで判定する（坂の下の端からは入れて、横の高い所からは入れない）
-    const step = this.config.stepHeight ?? 0.35;
     const nearX = Math.max(cellX, Math.min(this.position.x, cellX + 0.999));
     const nearZ = Math.max(cellZ, Math.min(this.position.z, cellZ + 0.999));
     const target = this.surfaceAt(nearX, nearZ, this.position.y + height);
@@ -278,9 +331,102 @@ export class Player {
     return true;
   }
 
-  /** 1軸だけ移動し、通れないセルにめり込んだら押し戻す */
+  /** 足を上げて越えられる高さ。空中では、足が段の上面に近ければ引っかからない（#741） */
+  get stepUp() {
+    const step = this.config.stepHeight ?? 0.35;
+    return this.onGround ? step : Math.max(step, this.config.ledgeAssist ?? 0);
+  }
+
+  /**
+   * ジャンプで段に乗るごまかし（#741）: 落ち始めて、進む先の段の上面が足のすぐ上にあるときは、角から落とさず少しずつ持ち上げる
+   */
+  liftOntoLedge(dt) {
+    const reach = this.config.ledgeAssist ?? 0;
+    if (!reach || this.onGround || this.swimming || this.velocity.y > 0) return;
+    const { x: inputX, z: inputZ } = this.moveInput;
+    if (Math.hypot(inputX, inputZ) < 0.1) return;
+    const { position } = this;
+    const height = this.bodyHeight;
+    for (const { x, z } of this.bodyCells()) {
+      const nearX = Math.max(x, Math.min(position.x, x + 0.999));
+      const nearZ = Math.max(z, Math.min(position.z, z + 0.999));
+      // 進む向きにあるマスだけ
+      if ((nearX - position.x) * inputX + (nearZ - position.z) * inputZ <= 0) continue;
+      const top = this.surfaceAt(nearX, nearZ, position.y + reach);
+      if (top <= position.y + 1e-3 || top - position.y > reach) continue;
+      if (this.ceilingAt?.(x, z, top + 0.05, top + height)) continue;
+      position.y = Math.min(top, position.y + (this.config.ledgeLiftSpeed ?? 6) * dt);
+      this.velocity.y = 0;
+      return;
+    }
+  }
+
+  /** 今の位置で、体が通れないマスに重なっているか */
+  bodyBlocked() {
+    const { radius } = this.config;
+    for (const { x, z } of this.bodyCells()) {
+      const dx = this.position.x - Math.max(x, Math.min(this.position.x, x + 1));
+      const dz = this.position.z - Math.max(z, Math.min(this.position.z, z + 1));
+      if (dx * dx + dz * dz < radius * radius && this.isBlocked(x, z)) return true;
+    }
+    return false;
+  }
+
+  /** 横へ side ずれた所から、axis の向き（sign）へ少し進めるか */
+  clearAhead(axis, sign, side) {
+    const other = axis === 'x' ? 'z' : 'x';
+    const { position } = this;
+    const { radius } = this.config;
+    const keep = { x: position.x, z: position.z };
+    position[other] += side;
+    const lead = position[axis] + sign * radius;
+    const line = sign > 0 ? Math.floor(lead + 0.05) : Math.ceil(lead - 0.05);
+    const wall = Math.abs(line - lead) <= 0.05 && this.edgeBlockedAt?.(axis === 'x' ? 'v' : 'h', line, position[other] - radius + 0.02, position[other] + radius - 0.02, position.y, this.stepUp, this.bodyHeight);
+    position[axis] += sign * radius; // 角をかすめるだけの所では「よけた」とみなさない
+    const clear = !wall && !this.bodyBlocked();
+    position.x = keep.x;
+    position.z = keep.z;
+    return clear;
+  }
+
+  /**
+   * 幅1マスの木・岩・壁に正面から当たったら、真横へずらしてよける（#741）。前には進めないままなので、斜めに回り込む動きにはならない。
+   * 2マス以上続く物や、斜めに押しているとき（ふつうに横へ滑る）は何もしない
+   */
+  sideStep(axis, sign) {
+    const speed = this.config.sideAssistSpeed ?? 0;
+    const other = axis === 'x' ? 'z' : 'x';
+    const ahead = this.moveInput[axis] * sign;
+    const across = this.moveInput[other];
+    if (!speed || ahead < 0.1 || Math.abs(across) > ahead * 0.5) return;
+    const width = 1 + this.config.radius * 2; // 幅1マスの物をよけるのに、左右合わせて動く距離
+    const distance = (way) => {
+      for (let side = 0.05; side <= width + 0.1; side += 0.05) if (this.clearAhead(axis, sign, way * side)) return side;
+      return Infinity;
+    };
+    const minus = distance(-1);
+    const plus = distance(1);
+    if (minus + plus > width + 0.15) return;
+    const way = Math.abs(across) > ahead * 0.15 ? Math.sign(across) : minus < plus ? -1 : 1;
+    const before = this.position[other];
+    this.position[other] += way * Math.min(way < 0 ? minus : plus, speed * (this.tickSeconds ?? 1 / 60));
+    if (this.bodyBlocked()) this.position[other] = before;
+  }
+
+  /** 1軸だけ移動し、通れないセルにめり込んだら押し戻す。しゃがんでいる間は、床の端から先へ出ない */
   moveAxis(axis, amount) {
     if (amount === 0) return;
+    const before = this.position[axis];
+    const inputSign = Math.sign(this.moveInput[axis]);
+    const blocked = this.pushAxis(axis, amount);
+    if (this.isCrouching && this.onGround && this.surfaceAt(this.position.x, this.position.z, this.position.y + 0.3) < this.position.y - (this.config.stepHeight ?? 0.35)) {
+      this.position[axis] = before;
+      this.velocity[axis] = 0;
+    } else if (blocked && inputSign === Math.sign(amount)) this.sideStep(axis, inputSign);
+  }
+
+  /** @returns {boolean} 何かに当たって押し戻したか */
+  pushAxis(axis, amount) {
     const radius = this.config.radius;
     const before = this.position[axis];
     this.position[axis] += amount;
@@ -293,12 +439,11 @@ export class Player {
       const to = this.position[axis] + lead;
       const line = amount > 0 ? Math.floor(to) : Math.ceil(to);
       const crosses = amount > 0 ? line > from - 1e-6 && line <= to : line < from + 1e-6 && line >= to;
-      const height = this.config.height ?? 1.7;
-      if (crosses && this.edgeBlockedAt(lineAxis, line, other - radius + 0.02, other + radius - 0.02, this.position.y, this.config.stepHeight ?? 0.35, height)) {
+      if (crosses && this.edgeBlockedAt(lineAxis, line, other - radius + 0.02, other + radius - 0.02, this.position.y, this.stepUp, this.bodyHeight)) {
         this.position[axis] = line - lead - Math.sign(amount) * 0.001;
         if (axis === 'x') this.velocity.x = 0;
         else this.velocity.z = 0;
-        return;
+        return true;
       }
     }
 
@@ -326,9 +471,10 @@ export class Player {
           if (this.moveState !== PlayerMoveState.SLIDING) this.velocity.z = 0;
           else this.velocity.z *= -0.2;
         }
-        return;
+        return true;
       }
     }
+    return false;
   }
 
   toJSON() {

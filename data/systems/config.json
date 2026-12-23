@@ -182,6 +182,13 @@
     "parachuteFallSpeed": 2.4,
     "fallDamagePerBlock": 5,
     "stepHeight": 0.35,
+    "_crouchComment": "仮値。しゃがみ（#739）: 高さ1マスの隙間に入れる背の高さと、歩く速さ",
+    "crouchHeight": 0.9,
+    "crouchSpeed": 1.5,
+    "_assistComment": "仮値。遊びやすさのごまかし（#741）: ledgeAssist = 空中で足が段の上面のこの高さまで近ければ乗せる、ledgeLiftSpeed = 持ち上げる速さ、sideAssistSpeed = 1マスの木・岩・壁に当たったとき真横へずらす速さ",
+    "ledgeAssist": 0.5,
+    "ledgeLiftSpeed": 6,
+    "sideAssistSpeed": 3.5,
     "_fallComment": "（2026-12-03ユーザー指示）。ダメージ = ceil(落下ブロック数 - safeFallHeight) × fallDamagePerBlock。HP20基準の1ポイントを体力100に換算して5。1ブロック=1マス"
   },
   "manualMining": {
@@ -224,7 +231,8 @@
     "itemSpacing": 0.5
   },
   "build": {
-    "_comment": "仮値。輸送設備を置ける高さの上限、木・岩の上を通せる高さ",
+    "_comment": "仮値。maxLevel = 選べる高さと、床（地形・ブロック類の上面）から設備を置ける高さの上限。obstacleHeight = 木・岩の上を通せる高さ。blockTop = ブロック・土台・斜面を置ける一番上（地形の一番高い所は40）",
+    "blockTop": 64,
     "maxLevel": 12,
     "obstacleHeight": 2,
     "border": 2,

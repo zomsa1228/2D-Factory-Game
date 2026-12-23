@@ -237,7 +237,7 @@ export class TransportModels {
     });
   }
 
-  /** 坂ベルト（2026-12-16）: 地形の斜面・斜面土台の上で、1マスで1段上がる（下がる）。ルートはセルの中心、高さはベルトの y（下りは入口の高さ） */
+  /** 坂ベルト（2026-12-16）: 地形の斜面・斜めブロック・斜面の上で、1マスで1段上がる（下がる）。ルートはセルの中心、高さはベルトの y（下りは入口の高さ） */
   slopeBelt(def, rise) {
     return this.prototype(`belt_slope_${def.id}_${rise}`, () => {
       const kit = new ModelKit(this.scene, `slope_${def.id}`);

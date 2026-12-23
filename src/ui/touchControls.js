@@ -142,6 +142,13 @@ export class TouchControls {
 
     this.jumpButton = press(fpsButton('jump', 'arrow-up', 'ジャンプ', 'fps-btn--jump'), 'jump');
     this.slideButton = press(fpsButton('slide', 'arrow-down-to-line', 'スライド', 'fps-btn--slide'), 'slide');
+    // 止まっているときは、押している間しゃがむ（#739）
+    this.slideButton.addEventListener('pointerdown', (event) => {
+      if (this.editing) return;
+      this.input.setTouchHeld('slide', true);
+      this.slideButton.setPointerCapture?.(event.pointerId);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) this.slideButton.addEventListener(type, () => this.input.setTouchHeld('slide', false));
     this.dashButton = press(fpsButton('dash', 'chevrons-up', 'ダッシュ', 'fps-btn--dash touch-btn--toggle'), 'dash');
 
     // 調べる対象（↓）の切り替え: 十字キー（2026-12-05 ユーザー: 切替ボタン・スワイプを置き換え）。

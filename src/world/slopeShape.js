@@ -1,6 +1,6 @@
 /**
  * slopeShape.js
- * 坂の形の決まり（地形の斜面と斜面土台で共通）。2026-12-02 角斜面を追加。
+ * 坂の形の決まり（地形の斜面と斜めブロック・斜面で共通）。2026-12-02 角斜面を追加。
  *
  * 坂の形は1つの数（コード）で表す。坂でなければ -1。
  * - 0〜3: まっすぐな坂。その向き（0=-Z, 1=-X, 2=+Z, 3=+X。directions.js と同じ）へ1段上る
@@ -78,7 +78,7 @@ export function slopeArrow(code) {
   return { x: (a[0] + b[0]) * Math.SQRT1_2, z: (a[1] + b[1]) * Math.SQRT1_2 };
 }
 
-/** 斜面土台の定義（buildings.json の ramp: true | "outer" | "inner"）と回転から坂のコード */
+/** 斜めブロック・斜面の定義（buildings.json の ramp: true | "outer" | "inner"）と回転から坂のコード */
 export function foundationSlopeCode(def, rotation) {
   if (!def?.ramp) return SLOPE_NONE;
   return slopeCode(def.ramp === true ? 'ramp' : def.ramp, rotation);

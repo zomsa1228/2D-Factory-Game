@@ -353,6 +353,7 @@ export class GamepadControls {
     else this.orbitCamera(right, deltaSeconds);
     if (this.actionPressed('jump')) input.pressTouchAction('jump');
     if (this.actionPressed('slide')) input.pressTouchAction('slide');
+    if (this.actionDown('slide')) input.padHeld.add('slide'); // 止まっているときは、押している間しゃがむ（#739）
     // リロード（銃を持っている間。調べると同じボタンに割り当てたときは銃を持っている間だけリロード）
     if (this.actionPressed('reload') && game.canReload?.()) input.pressTouchAction('reload');
     else if (this.actionPressed('interact')) { input.pressTouchAction('interact'); input.pressTouchAction('vehicle'); }

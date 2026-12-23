@@ -34,6 +34,7 @@ const { Vector3, Quaternion, TransformNode, MeshBuilder, StandardMaterial, Color
 /** 一人称で構えられる武器の種類 */
 export const FP_WEAPON_TYPES = new Set(['single', 'auto', 'shotgun', 'bow']);
 
+const CROUCH_SINK = 0.75; // しゃがんだとき目が下がる量（#739。高さ1マスの隙間に入る。仮値）
 const EYE_HEIGHT = 1.55; // 目の高さ（足元から。キャラの身長に合わせた仮値）
 const VIEW_GROUP = 2; // ビューモデルの描画グループ（深さを消してから描く）
 const MOUSE_RAD_PER_PX = 0.0022; // マウス 1px あたりの回転（ラジアン、感度1・倍率1）
@@ -441,7 +442,7 @@ export class FirstPersonAim {
       return new Vector3(seat.x + fx * seat.forward, seat.y + seat.height, seat.z + fz * seat.forward);
     }
     const position = game.player.position;
-    const sink = this.game.player.swimming ? 1.05 : 0;
+    const sink = this.game.player.swimming ? 1.05 : CROUCH_SINK * (this.game.player.crouchAmount ?? 0);
     return new Vector3(position.x, position.y + EYE_HEIGHT - sink, position.z);
   }
 

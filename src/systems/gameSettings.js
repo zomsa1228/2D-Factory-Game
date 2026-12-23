@@ -19,7 +19,7 @@ export const KEY_ACTIONS = [
   { id: 'moveRight', label: '右へ移動', group: '移動' },
   { id: 'dash', label: 'ダッシュ', group: '移動' },
   { id: 'jump', label: 'ジャンプ（運転中は強ブレーキ）', group: '移動' },
-  { id: 'slide', label: 'スライディング（建築中はベルトのカーブ）', group: '移動' },
+  { id: 'slide', label: 'スライディング・しゃがむ（建築中はベルトのカーブ）', group: '移動' },
   { id: 'interact', label: '調べる・採掘・実行（家畜に餌・扉の開け閉めも）', group: '行動' },
   { id: 'vehicle', label: '乗り降り', group: '行動' },
   { id: 'sonar', label: 'ソナー（探す資源を選んで調査）', group: '行動' },
@@ -85,7 +85,7 @@ export function isReservedKey(code) {
 /** コントローラーで変えられる操作（探索中）。建築・画面の操作とメニュー（≡）は固定 */
 export const PAD_ACTIONS = [
   { id: 'jump', label: 'ジャンプ' },
-  { id: 'slide', label: 'スライディング' },
+  { id: 'slide', label: 'スライディング・しゃがむ' },
   { id: 'interact', label: '調べる・採掘・乗り降り' },
   { id: 'reload', label: 'リロード（銃）' },
   { id: 'build', label: '建築モード' },

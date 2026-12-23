@@ -758,8 +758,8 @@ export class Hud {
         : '電柱か設備の接続口（黄色の矢印）をクリック（タップ→決定）。電線は電柱→電柱、電柱→設備だけで、地面には置けません。1本にケーブル×1。';
     } else if (isArea) {
       hintText = def.placement === 'paint'
-        ? `${buildMode.lineStart ? '反対の角をクリック' : '塗る範囲の角をクリック'}（タップ→決定）。土台の上だけ塗れます。R で模様の向き（矢印の向き）を回します。`
-        : `${buildMode.lineStart ? '反対の角をクリック' : '敷く範囲の角をクリック'}（タップ→決定）。長方形に土台を敷きます（1辺最大${game.data.config.build.maxAreaSide ?? 32}マス）。敷き終えた範囲にもう一度置くと1段積み重ね、高さを上げると宙に浮かせて置けます。`;
+        ? `${buildMode.lineStart ? '反対の角をクリック' : '塗る範囲の角をクリック'}（タップ→決定）。ブロックか土台の上だけ塗れます。R で模様の向き（矢印の向き）を回します。`
+        : `${buildMode.lineStart ? '反対の角をクリック' : '敷く範囲の角をクリック'}（タップ→決定）。${def.name}を長方形に並べます（1辺最大${game.data.config.build.maxAreaSide ?? 32}マス）。始点と同じ高さでまっすぐ並ぶので、谷の上にも渡せます。${def.surface === 'farm' ? '' : '地面と重なる所は赤く出て、置けません。'}`;
     } else if (def?.placement === 'rail_vehicle') {
       hintText = '線路の上をクリック（タップ→設置）して列車を置きます。置いたら列車の画面で、走る路線を選びます。';
     } else if ((def?.kind === 'rail' || def?.kind === 'truck_route') && !buildMode.removeMode) {
