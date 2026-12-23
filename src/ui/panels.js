@@ -2126,7 +2126,7 @@ export class Panels {
     });
     return [
       el('p', { class: 'shop-tickets' }, [icon('ticket', { size: 18 }), el('span', { text: `チケット ${hub.tickets}枚` })]),
-      el('p', { class: 'panel__note', text: `品揃えはゲーム内${hub.shopConfig.rotateDays}日ごとに変わります。次の品替えまであと${hub.shopDaysLeft}日。` }),
+      el('p', { class: 'save-note', text: `品揃えはゲーム内${hub.shopConfig.rotateDays}日ごとに変わります。次の品替えまであと${hub.shopDaysLeft}日。` }),
       el('ul', { class: 'craft-grid' }, tiles),
     ];
   }
