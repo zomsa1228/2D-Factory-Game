@@ -87,6 +87,23 @@ export function buildSmallStorageModel(scene) {
   return { root, animate(dt, state) { setFill(state.fillRatio ?? 0); } };
 }
 
+/** チャレンジ端末の横の取り出し箱: 端末と同じ橙と青緑で、正面に取り出し口がある箱。中に物があると口が光る */
+export function buildChallengeBoxModel(scene) {
+  const root = new TransformNode('challenge_box_root', scene);
+  const kit = new ModelKit(scene, 'challenge_box');
+  kit.chamferBox(PALETTE.concreteDark, 0.92, 0.08, 0.92, 0.1, 0, 0, 0);
+  kit.chamferBox(PALETTE.frame, 0.8, 0.66, 0.7, 0.08, 0, 0.08, 0.04);
+  kit.chamferBox(PALETTE.orange, 0.84, 0.07, 0.74, 0.08, 0, 0.74, 0.04);
+  // 正面の取り出し口と、下の受け皿
+  kit.box(PALETTE.rubber, 0.56, 0.3, 0.03, 0, 0.26, -0.32);
+  kit.box(PALETTE.orange, 0.64, 0.05, 0.05, 0, 0.57, -0.33);
+  kit.box(PALETTE.steel, 0.64, 0.05, 0.14, 0, 0.2, -0.37);
+  for (const sx of [-1, 1]) kit.box(PALETTE.frameLight, 0.05, 0.42, 0.06, sx * 0.32, 0.2, -0.33);
+  kit.build(root);
+  const lamp = glowBox(scene, glow(scene, 'challenge_box_lamp', PALETTE.glowTeal), 0.5, 0.05, 0.02, 0, 0.64, -0.32, root);
+  return { root, animate(dt, state) { lamp.scaling.x = state.fillRatio > 0 ? 1 : 0.15; } };
+}
+
 /**
  * 2026-12-16: 倉庫は最低2×3、大型倉庫は3×4に。ベルト口は正面から見て左の列（ポートの x=0）。
  * 左の列の中心 = -w/2 + 0.5
@@ -178,4 +195,5 @@ export const STORAGE_MODEL_FACTORIES = {
   storage_filter: buildFilterStorageModel,
   container: buildContainerModel,
   death_crate: buildDeathCrateModel,
+  challenge_box: buildChallengeBoxModel,
 };

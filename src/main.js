@@ -950,6 +950,7 @@ class Game {
       if (!this.placeWidened(building, refunds, oldSizeOf(building.typeId, sizeVersion))) refunds.push(building);
     }
     for (const building of oldChallengeTerminals) if (!this.placeChallengeArea(building)) refunds.push(building);
+    this.hub.challenge.ensureBoxes();
     if (this.widenedMoved) {
       this.hud.toast(`大きさが変わった設備 ${this.widenedMoved} 台は、隣に物があって元の向きのまま置き直せなかったので、位置をずらしました。出入口のベルト・パイプをつなぎ直してください`, 'warn');
       this.widenedMoved = 0;

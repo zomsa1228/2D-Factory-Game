@@ -1719,18 +1719,18 @@ export class Panels {
     const filterReason = (item) => (def.filterable && building.filter?.length && !building.filter.includes(item) ? '保管対象ではないアイテムです' : '倉庫がいっぱいです');
     const grid = this.boxGrid(`box-${building.id}`, building.storage, def.stacks, {
       label: def.name,
-      canPut: !def.deathCrate,
+      canPut: !def.deathCrate && !def.takeOnly,
       afterTake: def.deathCrate ? () => setTimeout(afterTake, 0) : null,
       fullReason: filterReason,
     });
     const rows = Object.keys(building.storage);
 
-    const subtitle = `${used} / ${def.stacks} スタック使用・合計 ${box.total()} 個${def.manualOnly ? '・手動のみ' : ''}`;
+    const subtitle = `${def.takeOnly ? '' : `${used} / ${def.stacks} スタック使用・`}合計 ${box.total()} 個${def.takeOnly ? '・取り出し専用' : def.manualOnly ? '・手動のみ' : ''}`;
     const content = [
       this.header(def.name, def.description),
       el('p', { class: 'panel__subtitle', text: subtitle }),
       grid,
-      rows.length ? null : el('p', { class: 'panel__empty', text: def.deathCrate ? '空です。' : '空です。下の持ち物からアイコンをドラッグして入れられます。' }),
+      rows.length ? null : el('p', { class: 'panel__empty', text: def.deathCrate || def.takeOnly ? '空です。' : '空です。下の持ち物からアイコンをドラッグして入れられます。' }),
       el('div', { class: 'panel__actions' }, [
         rows.length > 1 ? this.sortButton(building.storage, '倉庫を整理') : null,
         el('button', { class: 'btn', type: 'button', disabled: rows.length === 0, onclick: () => {
@@ -2512,7 +2512,7 @@ export class Panels {
       ]));
     }
     content.push(el('h3', { class: 'panel__section', text: '段階' }));
-    content.push(el('p', { class: 'panel__subtitle', text: `始めると、このエリア（${def.area}×${def.area}）の中に排出口と投入口が出ます。排出口から出る品物をベルトで投入口へ運び、直近${seconds}秒の速さを目標以上にしてください。挑戦中はエリアを撤去できません。クリアすると、エリアの中に置いた物は全部片付き、素材と中身が返ります。初回クリアでチケットと称号、2回目からはチケット${challenge.config.repeatTickets ?? 1}枚。` }));
+    content.push(el('p', { class: 'panel__subtitle', text: `始めると、このエリア（${def.area}×${def.area}）の中に排出口と投入口が出ます。排出口から出る品物をベルトで投入口へ運び、直近${seconds}秒の速さを目標以上にしてください。挑戦中はエリアを撤去できません。クリアすると、エリアの中に置いた物は全部片付き、素材と中身は端末の横の取り出し箱に入ります。初回クリアでチケットと称号、2回目からはチケット${challenge.config.repeatTickets ?? 1}枚。` }));
     content.push(el('ul', { class: 'challenge-list' }, challenge.stages.map((stage) => {
       const times = challenge.cleared[stage.id] ?? 0;
       const fits = def.area >= stage.area;

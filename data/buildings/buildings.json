@@ -952,6 +952,25 @@
       "description": "倒れた場所に残る箱。倒れたときの持ち物と装備（ピッケル・斧も）が全部入っている。取り出したピッケル・斧は装備枠が空いていれば自動で装備し直す。空になると消える。ベルトはつながらない。建設・撤去はできない。"
     },
     {
+      "id": "challenge_box",
+      "name": "取り出し箱",
+      "kind": "storage",
+      "category": "special",
+      "model": "challenge_box",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "ground",
+      "buildable": false,
+      "stacks": 24,
+      "manualOnly": true,
+      "takeOnly": true,
+      "cost": [],
+      "description": "チャレンジ端末の横に付いている、取り出し専用の箱。クリアして片付いた物の素材と中身が全部ここに入る（いくらでも入る）。物を入れることはできず、端末を撤去すると一緒に無くなる。"
+    },
+    {
       "id": "storage_small",
       "name": "チェスト",
       "kind": "storage",

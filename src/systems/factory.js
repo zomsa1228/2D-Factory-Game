@@ -1059,6 +1059,7 @@ export class Factory {
     this.power.markDirty();
     this.fluids.markDirty();
     this.events.emit('building:placed', building);
+    if (def.area && !restore) this.challenge?.ensureBox(building); // 読み込みでは、全部置き終わってから main が置く
     return { ok: true, building };
   }
 
@@ -1077,8 +1078,11 @@ export class Factory {
     return def.buildable !== false;
   }
 
-  /** @param {{ replaced?: boolean, toCloud?: boolean }} [options] replaced = 上書き設置で置き換えた（演出・音を出さない）、toCloud = 持ち物に入りきらない分をクラウドへ入れる */
-  remove(buildingId, { replaced = false, force = false, toCloud = false } = {}) {
+  /**
+   * @param {{ replaced?: boolean, force?: boolean, into?: Record<string, number> | null }} [options]
+   * replaced = 上書き設置で置き換えた（演出・音を出さない）、into = 中身と素材を持ち物ではなくこの箱（アイテムごとの個数）へ入れる
+   */
+  remove(buildingId, { replaced = false, force = false, into = null } = {}) {
     const building = this.buildings.get(buildingId);
     if (!building || (!force && !this.canRemove(building))) return false;
     const def = this.data.buildings.get(building.typeId);
@@ -1087,6 +1091,12 @@ export class Factory {
     // 挑戦中のエリアは壊せない（2026-12-23 ユーザー決定）。中に敷いたベルトなどは直せるように撤去できる
     if (!force && this.challenge?.active?.terminalId === buildingId) {
       this.lastRemoveError = 'チャレンジ中のエリアは撤去できません。クリアするか、端末で「やめる」を選んでください';
+      return false;
+    }
+    // チャレンジ端末は、横の取り出し箱も一緒に片付ける
+    const returnBox = def.area ? this.challenge?.boxOf(building) : null;
+    if (returnBox && !this.inventoryCanHold(returnBox.storage)) {
+      this.lastRemoveError = '取り出し箱の中身が持ち物に入りきりません。先に取り出してください';
       return false;
     }
     if (def.kind === 'foundation') {
@@ -1104,13 +1114,12 @@ export class Factory {
       }
     }
     // コンテナは中身ごと回収して持ち運ぶ（仕様14-2）
-    if (def.kind === 'container') {
+    if (def.kind === 'container' && !into) {
       this.carriedContainers.push({ storage: { ...(building.storage ?? {}) } });
       building.storage = {};
     } else if (def.kind === 'storage' || building.cargoStore) {
-      if (toCloud) this.emptyStore(building.storage ?? building.cargoStore ?? {});
       // 倉庫・トラックターミナルの中身が持ち物に入りきらないときは撤去しない（中身を失わないため）
-      if (!this.inventoryCanHold(building.storage ?? building.cargoStore ?? {})) {
+      if (!into && !this.inventoryCanHold(building.storage ?? building.cargoStore ?? {})) {
         this.lastRemoveError = '中身が持ち物に入りきりません。先に取り出してください';
         return false;
       }
@@ -1119,9 +1128,12 @@ export class Factory {
     const returned = [];
     const giveBack = (item, amount) => {
       if (!item || amount <= 0) return;
+      if (into) {
+        into[item] = (into[item] ?? 0) + amount;
+        return;
+      }
       const added = this.inventory.add(item, amount);
-      const stored = toCloud && added < amount ? this.cloud.add(item, amount - added) : 0;
-      returned.push({ item, amount: added + stored, lost: amount - added - stored });
+      returned.push({ item, amount: added, lost: amount - added });
     };
     giveBack(building.input?.item, building.input?.amount ?? 0);
     for (const [item, amount] of Object.entries(building.inputs ?? {})) if (!isFluidItem(this.data, item)) giveBack(item, Math.floor(amount));
@@ -1132,9 +1144,15 @@ export class Factory {
     for (const [item, amount] of Object.entries(building.storage ?? {})) giveBack(item, amount);
     for (const [item, amount] of Object.entries(building.cargoStore ?? {})) giveBack(item, amount);
     // プラットフォームに置かれていたコンテナは中身ごと持ち運びに回す
-    for (const slot of building.slots ?? []) if (slot) this.carriedContainers.push({ storage: { ...slot.storage } });
+    for (const slot of building.slots ?? []) {
+      if (!slot) continue;
+      if (into) {
+        for (const [item, amount] of Object.entries(slot.storage ?? {})) giveBack(item, amount);
+        for (const entry of this.data.buildings.get('container')?.cost ?? []) giveBack(entry.item, entry.amount);
+      } else this.carriedContainers.push({ storage: { ...slot.storage } });
+    }
     // コンテナ本体は持ち運ぶので建設コストは返さない
-    if (def.kind === 'container') {
+    if (def.kind === 'container' && !into) {
       this.releaseCells(def, building);
       this.buildings.delete(buildingId);
       this.events.emit('building:removed', { building, returned, carried: true });
@@ -1144,24 +1162,15 @@ export class Factory {
     if (!this.creative) for (const entry of this.placementCost(def, building)) giveBack(entry.item, entry.amount);
     // 電柱・設備を撤去したら、つながっていた電線も外す（ワイヤーは返却）
     if (def.kind === 'pole' || isPowerDef(def)) {
-      for (const wire of [...this.buildings.values()]) if (wire.ends?.includes(buildingId)) this.remove(wire.id);
+      for (const wire of [...this.buildings.values()]) if (wire.ends?.includes(buildingId)) this.remove(wire.id, { into });
     }
 
     this.releaseCells(def, building);
     this.buildings.delete(buildingId);
     this.conveyor.markDirty();
     this.events.emit('building:removed', { building, returned, replaced });
+    if (returnBox) this.remove(returnBox.id, { force: true, replaced: true });
     return true;
-  }
-
-  /** 倉庫の中身を持ち物へ、入りきらない分をクラウドへ移す。どちらにも入らない分は残す */
-  emptyStore(counts) {
-    for (const [item, amount] of Object.entries(counts)) {
-      const added = this.inventory.add(item, amount);
-      const left = amount - added - (added < amount ? this.cloud.add(item, amount - added) : 0);
-      if (left > 0) counts[item] = left;
-      else delete counts[item];
-    }
   }
 
   /** コンテナを車両・貨車に積むため、中身ごと設備一覧から外す（返却も持ち運びもしない） */

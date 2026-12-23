@@ -19,6 +19,7 @@ import { wallBox } from './walls.js';
 /** エリアの中身として片付ける高さ（床からの段）。これより上を通るベルトなどは、エリアの物とみなさない */
 const AREA_HEIGHT = 5;
 /** エリアにかかっていても片付けない設備 */
+const RETURN_BOX = 'challenge_box'; // 端末の横の取り出し箱
 const KEEP_KINDS = new Set(['hub', 'space_elevator', 'escape_pod', 'challenge_terminal']);
 
 export class RandomTaskSystem {
@@ -168,7 +169,7 @@ export class RandomTaskSystem {
  * - 報酬: 段階の初回クリアでチケット（stage.tickets）と称号（stage.title）。2回目以降は repeatTickets。自動生成はレベルと同じ枚数。
  * - クリア・やめると、排出口と投入口は消える。数値は仮値（Claude判断）。
  * - 挑戦中は端末（エリア）を撤去できない（factory.remove）。クリアすると、エリアの中に置いた物を全部片付ける（2026-12-23 ユーザー決定）。
- *   素材と中身は持ち物へ、入りきらなければクラウドへ返す。やめたとき・段階を切り替えたときは残す
+ *   素材と中身は、端末の横に付いている取り出し箱へ入れる（同日ユーザー決定）。やめたとき・段階を切り替えたときは残す
  */
 export class ChallengeSystem {
   constructor(gameData, factory, events, seed = 1, hub = null) {
@@ -422,9 +423,9 @@ export class ChallengeSystem {
     const name = active.name;
     const terminal = this.factory.buildings.get(active.terminalId);
     this.end();
-    const kept = terminal ? this.clearArea(terminal) : 0;
+    const { kept, returned } = terminal ? this.clearArea(terminal) : { kept: 0, returned: 0 };
     this.hub?.addTickets(tickets, `三次元チャレンジ ${name}`);
-    this.events.emit('challenge:cleared', { name, tickets, title, kept });
+    this.events.emit('challenge:cleared', { name, tickets, title, kept, returned });
   }
 
   /** エリアの中に少しでもかかっている設備 */
@@ -459,16 +460,46 @@ export class ChallengeSystem {
     });
   }
 
-  /** エリアの中に置いた物を全部片付ける。戻り値は片付けられず残った数（中身がどこにも入らない倉庫など） */
+  /** 取り出し箱を置くマス（端末の隣。どの段階の排出口・投入口とも重ならない） */
+  boxCell(terminal) {
+    return localToWorldCell(this.data.buildings.get(terminal.typeId), terminal, 1, 0);
+  }
+
+  /** 端末の横の取り出し箱（無ければ null） */
+  boxOf(terminal) {
+    const cell = this.boxCell(terminal);
+    const building = this.factory.buildings.get(this.factory.space.get(cell.x, terminal.y ?? 0, cell.z));
+    return building?.typeId === RETURN_BOX ? building : null;
+  }
+
+  /** 取り出し箱が無ければ置く。前のセーブでそのマスに物があるときは置けず null（次にエリアを片付けたときに置く） */
+  ensureBox(terminal) {
+    const box = this.boxOf(terminal);
+    if (box) return box;
+    const cell = this.boxCell(terminal);
+    const result = this.factory.place(RETURN_BOX, cell.x, cell.z, terminal.rotation, null, { free: true, y: terminal.y ?? 0 });
+    return result.ok ? result.building : null;
+  }
+
+  /** 読み込みの後: 取り出し箱が付く前のセーブの端末にも箱を置く */
+  ensureBoxes() {
+    for (const building of [...this.factory.buildings.values()]) if (this.areaOf(building)) this.ensureBox(building);
+  }
+
+  /** エリアの中に置いた物を全部片付け、素材と中身を取り出し箱へ入れる。戻り値は { kept: 片付けられず残った数, returned: 箱へ入れた個数 } */
   clearArea(terminal) {
     // 土台は上の物を片付けてから、高い順に
     const isFoundation = (building) => this.data.buildings.get(building.typeId).kind === 'foundation';
     const list = this.contentsOf(terminal).sort((a, b) => Number(isFoundation(a)) - Number(isFoundation(b)) || (b.y ?? 0) - (a.y ?? 0));
+    const counts = {};
     let kept = 0;
     for (const building of list) {
-      if (this.factory.buildings.has(building.id) && !this.factory.remove(building.id, { replaced: true, toCloud: true })) kept += 1;
+      if (this.factory.buildings.has(building.id) && !this.factory.remove(building.id, { replaced: true, into: counts })) kept += 1;
     }
-    return kept;
+    const box = this.ensureBox(terminal);
+    if (box) for (const [item, amount] of Object.entries(counts)) box.storage[item] = (box.storage[item] ?? 0) + amount;
+    else this.hub?.giveItems(counts); // 箱のマスが落とし物ボックスなどでふさがっているとき
+    return { kept, returned: Object.values(counts).reduce((sum, amount) => sum + amount, 0) };
   }
 
   toJSON() {
