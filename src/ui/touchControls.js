@@ -3,7 +3,7 @@
  * スマートフォン用の操作（仕様8-1・23-1）。2026-11-30 ユーザー指示でスマホFPSでよくある配置に再設計。
  * - 左側: 浮動スティック。左の移動ゾーンのどこを触っても、その場所にスティックが出る（離すと元の位置へ戻る）
  *   オートラン（ダッシュ固定）は 2026-11-30 ユーザー指示で廃止。指を離せば必ず止まる
- * - 右下: 「攻撃・使う」（射撃ボタンに相当・一番大きい）を中心に、ジャンプ・スライド・ダッシュを弧に並べ、その上に「調べる」
+ * - 右下: 「攻撃・使う」（射撃ボタンに相当・一番大きい）を中心に、ジャンプ・スライド・ダッシュを弧に並べる（施設を開くのも同じボタン）
  * - UI配置の調整（オプション→操作設定）: ボタンの位置（ドラッグ）・大きさ・透明度と、画面の表示・パネル・ダイアログの位置と大きさ
  *   （uiLayout.js）を変えられ、縦横の画面ごとに localStorage へ保存する
  * - 車両に乗っている間は、上の2つを隠して運転用の操作に切り替える
@@ -18,7 +18,7 @@ import { UI_GROUPS, UI_TARGETS, UI_TARGET_BY_ID, buildUiLayoutCss, previewRect, 
 import { toUi, toUiRect, uiHeight, uiWidth } from './viewScale.js';
 
 const LAYOUT_KEY = 'factory-proto-touch-layout';
-/** 調べる・攻撃・使うボタンの文字 → アイコン */
+/** 「使う」ボタンの文字 → アイコン */
 const USE_ICONS = { 調べる: 'scan-search', 採掘: 'pickaxe', 伐採: 'axe', 切る: 'axe', 攻撃: 'swords', 射撃: 'crosshair', 連射: 'target', 食べる: 'utensils', 使う: 'hand', 蒔く: 'hand', あげる: 'hand', 収穫: 'hand', 刈る: 'scissors', 耕す: 'shovel', 肥料: 'sprout', 開く: 'panel-top-open', 開ける: 'door-open', 閉める: 'door-open', 乗る: 'car', 運転: 'car', 壊す: 'hammer', 眠る: 'moon', 切替: 'arrow-left-right', 起爆: 'bomb', スキャン: 'scan-search' };
 
 export class TouchControls {
@@ -77,8 +77,7 @@ export class TouchControls {
       return button;
     };
 
-    // 調べると「攻撃・使う」は別のボタン（2026-12-05 ユーザー「調べるボタンと攻撃ボタンと使うボタン分離」「画面タップで使うは廃止」
-    // 「使うと攻撃は統合、選択してるホットバーのアイテムで変える」）。攻撃・使うは押している間を数える（連射・チェーンソー・起爆装置の長押し、単発銃の狙い）
+    // 画面のタップでは手の物を使わない（2026-12-05 ユーザー「画面タップで使うは廃止」）。「使う」ボタンは押している間を数える（連射・チェーンソー・起爆装置の長押し、単発銃の狙い）
     const holdButton = (button, onDown) => {
       let pointer;
       let from = null;
@@ -122,21 +121,12 @@ export class TouchControls {
       window.addEventListener('pointercancel', release, true);
       return () => { pointer = undefined; release(); };
     };
-    // 攻撃・使う: 一番大きいボタン（武器=攻撃、食べ物=食べる、種=蒔く…）
+    // 使う: 一番大きいボタン。施設を選んでいれば開く・乗る、選んでいなければ手の物を使う（武器=攻撃、食べ物=食べる、種=蒔く…）。
+    // 「調べる」ボタンはここへ統一した（2026-12-24 ユーザー「使うボタンに統一」）
     this.attackButton = fpsButton('attack', 'hand', '使う', 'fps-btn--use fps-btn--attack');
     this.attackLabel = this.attackButton.querySelector('.fps-btn__label');
     this.attackIcon = this.attackButton.querySelector('.fps-btn__icon');
-    const releaseAttack = holdButton(this.attackButton, () => game.actionButtonDown());
-    // 調べる: 鉱石・木の採取、設備・家畜・畑・扉
-    this.interactButton = fpsButton('interact', 'scan-search', '調べる', 'fps-btn--interact');
-    this.interactLabel = this.interactButton.querySelector('.fps-btn__label');
-    this.interactIcon = this.interactButton.querySelector('.fps-btn__icon');
-    this.interactButton.addEventListener('pointerdown', (event) => {
-      if (this.editing) return;
-      event.preventDefault();
-      this.flash(this.interactButton);
-      game.interactButton();
-    });
+    const releaseAttack = holdButton(this.attackButton, () => game.touchUseDown());
     this.releaseUseButton = releaseAttack;
     // 古い名前（ほかのファイルから参照される）
     this.useButton = this.attackButton;
@@ -206,7 +196,7 @@ export class TouchControls {
     this.sonarButton = press(fpsButton('sonar', 'radar', 'ソナー', 'fps-btn--sonar'), 'sonar');
     // マップ（1.0.0 仕様 6.6: スマホは調べる対象の十字キーの上）
     this.mapButton = press(fpsButton('map', 'map', 'マップ', 'fps-btn--map'), 'map');
-    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.attackButton, this.interactButton, this.targetButton, this.reloadButton, this.aimButton, this.viewButton, this.sonarButton, this.mapButton]);
+    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.attackButton, this.targetButton, this.reloadButton, this.aimButton, this.viewButton, this.sonarButton, this.mapButton]);
     this.blockGhostClicks();
 
     /* ---------- 運転用の操作（押している間だけ効く）。値は main.js の運転処理が drive から読む ---------- */
@@ -311,8 +301,8 @@ export class TouchControls {
     this.viewButton?.classList.toggle('is-active', Boolean(active));
   }
 
-  /** 選んでいる道具・対象に合わせて、調べる・攻撃/使うのボタンの文字とアイコンを変える。使えないボタンは薄くする */
-  setButtonLabels({ interact, attack }) {
+  /** 選んでいる道具・対象に合わせて、「使う」ボタンの文字とアイコンを変える。使えないボタンは薄くする */
+  setButtonLabels({ attack }) {
     const apply = (button, labelEl, iconEl, state) => {
       if (labelEl.textContent !== state.text) {
         labelEl.textContent = state.text;
@@ -321,7 +311,6 @@ export class TouchControls {
       }
       button.classList.toggle('is-idle', !state.ready);
     };
-    apply(this.interactButton, this.interactLabel, this.interactIcon, interact);
     apply(this.attackButton, this.attackLabel, this.attackIcon, attack);
   }
 

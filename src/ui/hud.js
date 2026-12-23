@@ -910,7 +910,7 @@ export class Hud {
 
   /* ---------------- 毎フレームの更新 ---------------- */
   /**
-   * 調べると「攻撃・使う」のボタンの文字（2026-12-05 ユーザー）。ready が false のボタンは薄く出す
+   * 調べる（PC・コントローラー）と「攻撃・使う」のボタンの文字。スマホは attack だけを使う。ready が false のボタンは薄く出す
    */
   buttonLabels() {
     const game = this.game;
@@ -926,7 +926,8 @@ export class Hud {
     // 攻撃・使う（1つのボタン。選んでいる物で変わる）
     const attackLabels = { melee: '攻撃', thrust: '攻撃', single: '射撃', shotgun: '射撃', auto: '連射', bow: '射撃', fishing: '釣る' };
     // 素手・ピッケルなどの道具は「調べる」と同じ
-    let attack = !type || type === 'tool' ? interact : { text: '使う', ready: false };
+    const touch = game.touch?.enabled && !game.gamepad?.usingPad;
+    let attack = !type && !usable && touch ? { text: '使う', ready: false } : !type || type === 'tool' ? interact : { text: '使う', ready: false };
     if (attackLabels[type]) attack = { text: attackLabels[type], ready: true };
     else if (type === 'food') attack = { text: game.feedTarget(true) ? 'あげる' : game.canPlantFood(selected.item) ? '植える' : '食べる', ready: true };
     else if (type === 'feed') attack = { text: 'あげる', ready: Boolean(game.feedTarget()) };
@@ -935,6 +936,8 @@ export class Hud {
     else if (type === 'detonator') attack = { text: '起爆', ready: true };
     else if (type === 'rock_bomb') attack = { text: '置く', ready: true };
     else if (type === 'chainsaw') attack = { text: '切る', ready: true };
+    const facility = game.buttonTarget();
+    if (facility) attack = { text: targetVerb(facility), ready: Boolean(reach(facility)) }; // スマホの「使う」は、選んだ施設を優先する
     return { interact, attack };
   }
 
@@ -962,11 +965,6 @@ export class Hud {
       el('span', { class: `hud-ammo__group${spare <= 0 && !game.creative ? ' is-empty' : ''}` }, [itemIcon(data, equip.ammo, 'sm'), el('span', { class: 'hud-ammo__num', text: spareText })]),
       el('span', { class: `hud-ammo__group${loaded <= 0 ? ' is-empty' : ''}` }, [itemIcon(data, entry.item, 'sm'), el('span', { class: 'hud-ammo__num', text: reloading ? `装填中 ${loaded}/${equip.magazine}` : `${loaded}/${equip.magazine}` })]),
     );
-  }
-
-  /** 古い呼び名（使うボタン1つだった頃）。いまは調べるボタンの文字 */
-  useLabelText() {
-    return this.buttonLabels().interact.text;
   }
 
   updateFrame() {

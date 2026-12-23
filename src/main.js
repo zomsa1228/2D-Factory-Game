@@ -2145,7 +2145,9 @@ class Game {
         this.hud.toast('もっと近づいてください', 'warn');
         return;
       }
-      if (target.key && targetGroup(target) === 'facility') this.targeting.lockKey = target.key;
+      // スマホで手に物を持っているときは選んだままにしない（次に「使う」を押したとき、また開いてしまう）
+      const keep = event.pointerType !== 'touch' || !heldEquip(this);
+      if (keep && target.key && targetGroup(target) === 'facility') this.targeting.lockKey = target.key;
       this.interact(target);
     });
   }
@@ -2286,7 +2288,7 @@ class Game {
   }
 
   /**
-   * 調べる・攻撃・使うは別のボタン（2026-12-05 ユーザー「調べるボタンと攻撃ボタンと使うボタン分離して欲しい」）。
+   * PC・コントローラーの調べる・攻撃・使うは別のボタン（2026-12-05）。スマホは「使う」1つにまとめた（touchUseDown。2026-12-24）。
    * 調べる = interactButton（鉱石・木の採取、設備・家畜・畑・扉）、攻撃 = attackButtonDown（武器）、使う = useItemDown（食べる・蒔く・道具）
    */
   canUseButtons() {
@@ -2312,10 +2314,31 @@ class Game {
       return;
     }
     const noun = TOOL_TARGETS[heldToolTarget(this)]?.noun;
-    if (this.targeting.candidates.length) this.hud.toast('右下の十字キーで調べる施設を選んでください', 'warn');
+    if (this.targeting.candidates.length) this.hud.toast('右下の十字キーで使う施設を選んでください', 'warn');
     else if (noun === '草') this.hud.toast('近くに刈れる草がないか、持ち物がいっぱいです', 'warn');
     else if (noun === '畑') this.hud.toast('近くに、耕す・収穫する畑がありません', 'warn');
     else this.hud.toast(noun ? `近くに${noun}がありません` : '近くに調べられる施設がありません', 'warn');
+  }
+
+  /**
+   * スマホの「使う」ボタンで開く・乗る施設。素手なら↓の付いた施設。手に物を持っているときは、十字キーで選んだ施設だけにする
+   * （一人称は「+」を向けるだけで↓が付くので、撃とうとして施設を開かないように）。無ければ null = 手の物を使う
+   */
+  buttonTarget() {
+    const target = this.interactionTarget;
+    if (!target || !this.touch?.enabled || this.gamepad?.usingPad) return null;
+    return !heldEquip(this) || this.targeting.lockKey === target.key ? target : null;
+  }
+
+  /** スマホの「使う」ボタン。施設を選んでいればそれを開く・乗る、選んでいなければ手の物を使う（2026-12-24 ユーザー「使うボタンに統一」） */
+  touchUseDown() {
+    const target = this.canUseButtons() ? this.buttonTarget() : null;
+    if (!target) {
+      this.actionButtonDown();
+      return;
+    }
+    this.interact(target);
+    if (heldEquip(this)) this.targeting.clear(); // 次に押したときは手の物を使えるように、選ぶのをやめる
   }
 
   /** 攻撃ボタン（スマホの「攻撃」・パッドの RT）: 持っている武器で攻撃。武器は近くの標的へ自動で狙う */

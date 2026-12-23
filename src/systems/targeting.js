@@ -30,6 +30,7 @@ export class TargetSelector {
     this.current = null; // いまのターゲット { key, kind, markerPosition, label, distance, ... }
     this.candidates = [];
     this.toolTarget = null; // 手の道具・餌が効く物（↓ は出さない）
+    this.heldItem = null;
     this.hoverKey = null;
     this.hoverAt = 0;
     this.lastHoverPoint = null;
@@ -50,6 +51,10 @@ export class TargetSelector {
       this.toolTarget = null;
       return;
     }
+    // スマホで持ち替えたら選ぶのをやめる（「使う」ボタンが施設を開くままにならないように）
+    const held = game.hotbar.selectedEntry?.item ?? null;
+    if (held !== this.heldItem && held && game.touch?.enabled && !game.gamepad?.usingPad) this.lockKey = null;
+    this.heldItem = held;
     const list = game.findInteractionCandidates(selectableGroups(game));
     const near = game.findInteractionCandidates(toolGroups(game));
     this.candidates = list;
@@ -121,7 +126,8 @@ export class TargetSelector {
 
   /** 一番近い対象を選ぶ（スマホの十字キー↑） */
   selectNearest() {
-    const first = this.switchable()[0];
+    // 一人称は「+」の先の施設があれば、それを選ぶ
+    const first = (this.game.fpAim?.eyeMode && this.current) || this.switchable()[0];
     if (!first) {
       this.game.hud?.toast('近くに調べられる施設がありません', 'warn');
       return;

@@ -541,12 +541,12 @@ export class TutorialGuide {
     const candidate = game.targeting.candidates.find(match);
     if (!candidate) return this.walkStep(at, name);
     const touch = inputMode() === 'touch';
-    const current = touch ? game.buttonTarget?.() ?? game.interactionTarget : game.interactionTarget;
+    const current = touch ? game.buttonTarget() : game.interactionTarget;
     const point = candidate.markerPosition ?? at;
-    if (current && match(current)) return { text: `<touch>「${this.labelOf(game.touch?.interactLabel, '調べる')}」を1本指でタップ: ${name}</touch><kb|pad>{interact} で${name}を調べる</kb|pad>`, role, at: point, ui: [game.touch?.interactButton] };
+    if (current && match(current)) return { text: `<touch>「${this.labelOf(game.touch?.attackLabel, '使う')}」を1本指でタップ: ${name}</touch><kb|pad>{interact} で${name}を調べる</kb|pad>`, role, at: point, ui: [game.touch?.attackButton] };
     if (touch) {
-      const next = Boolean(game.interactionTarget);
-      return { text: `{target${next ? 'Right' : 'Nearest'}} で${name}を選ぶ`, role: '調べる対象は、「対象」の十字キーで選びます。上がいちばん近い物、左右が隣の物です', at: point, ui: [game.touch.targetPad.querySelector(next ? '.fps-dpad__btn--right' : '.fps-dpad__btn--up')] };
+      const next = Boolean(game.interactionTarget) && !match(game.interactionTarget);
+      return { text: `{target${next ? 'Right' : 'Nearest'}} で${name}を選ぶ`, role: '使う施設は、「対象」の十字キーで選びます。上がいちばん近い物、左右が隣の物です', at: point, ui: [game.touch.targetPad.querySelector(next ? '.fps-dpad__btn--right' : '.fps-dpad__btn--up')] };
     }
     if (game.fpAim?.eyeMode) return { text: `画面の中央の「+」を${name}に合わせる`, role: '名前の札が出ている物が、いま調べられる物です', at: point };
     return { text: `<kb>カーソルを${name}に合わせる</kb><pad>{targetRight} で${name}を選ぶ</pad>`, role: '名前の札が出ている物が、いま調べられる物です', at: point };
@@ -557,7 +557,7 @@ export class TutorialGuide {
     const { game } = this;
     const target = game.targeting.toolTarget;
     if (!target || !match(target)) return this.walkStep(at, name);
-    return { text: `<touch>「${this.labelOf(game.touch?.interactLabel, '調べる')}」を1本指でタップ: ${name}</touch><kb|pad>{interact} で${name}に使う</kb|pad>`, role, at: target.markerPosition ?? at, ui: [game.touch?.interactButton] };
+    return { text: `<touch>「${this.labelOf(game.touch?.attackLabel, '使う')}」を1本指でタップ: ${name}</touch><kb|pad>{interact} で${name}に使う</kb|pad>`, role, at: target.markerPosition ?? at, ui: [game.touch?.attackButton] };
   }
 
   /** Hub の画面を開いて、決まったタブにする。開けていたら inside() の手順 */
