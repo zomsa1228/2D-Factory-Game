@@ -40,6 +40,8 @@ const GAIT = { walk: 1.066 * LEG_RATIO, run: 3.763 * LEG_RATIO, sprint: 4.039 * 
 const MAX_CYCLE_RATE = 2.0;
 /** 下ろした腕を外へ開く角度（ラジアン） */
 const ARM_OPEN = 0.24;
+/** 立ち姿は元の動きのままだと顎が上がって見えるので、頭を少し引く角度（ラジアン）。走っているときは引かない */
+const HEAD_NOD = 0.2;
 /** 振り: 振り上げが終わる時刻・当たる時刻（秒）。連続で振るときは振り上げた姿勢から始める */
 /** 前かがみになる回転の向き（root の X 軸回り）。検査で決めた符号 */
 const LEAN_SIGN = 1;
@@ -800,6 +802,7 @@ export function buildHeroModel(scene, options = {}) {
         addRot('neck', new Vector3(1, 0, 0), -st.lookS.pitch * 0.4);
         addRot('head', new Vector3(1, 0, 0), -st.lookS.pitch * 0.6);
       }
+      addRot('head', new Vector3(1, 0, 0), HEAD_NOD * (1 - move * 0.6) * (1 - clamp(swimW, 0, 1)));
       if (st.toolName && st.toolAxis) alignTool(dt);
       // 腰の道具入れに手が埋まらないよう、下ろした腕を少し外へ開く（道具を振る間と泳ぐ間は開かない）
       const open = ARM_OPEN * (1 - clamp(st.swingW, 0, 1)) * (1 - clamp(swimW, 0, 1)) * (1 - slide);
