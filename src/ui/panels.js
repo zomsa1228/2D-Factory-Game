@@ -281,6 +281,14 @@ export class Panels {
     showConfirmDialog(this.overlay.parentElement ?? document.body, options);
   }
 
+  /** 失われる物を「石炭 5個と水 30.0 m³」の形にする。contents は { item, amount }（空の物は飛ばす） */
+  lossText(contents) {
+    const { data } = this.game;
+    return contents.filter((entry) => entry?.item && entry.amount > 0)
+      .map((entry) => `${data.itemName(entry.item)} ${isFluidItem(data, entry.item) ? `${formatNumber(entry.amount, 1)} m³` : `${formatNumber(entry.amount, 0)}個`}`)
+      .join('と');
+  }
+
   /** 液体を捨てる前の確認と、捨てた後の音・通知。fluid は { item, amount } */
   confirmDump(fluid, from, dump) {
     const text = `${this.game.data.itemName(fluid.item)} ${formatNumber(fluid.amount, 1)} m³`;
@@ -931,10 +939,7 @@ export class Panels {
   /** 乗り物を回収する。積み荷は持ち物（入りきらなければコンテナ）へ戻るが、燃料とタンクの中身は消えるので先に確かめる */
   collectVehicle(vehicle, def) {
     const { game } = this;
-    const lost = [
-      vehicle.fuel?.amount > 0 ? `燃料の${game.data.itemName(vehicle.fuel.item)} ${formatNumber(vehicle.fuel.amount, 0)}個` : null,
-      vehicle.tank?.amount > 0 ? `タンクの${game.data.itemName(vehicle.tank.item)} ${formatNumber(vehicle.tank.amount, 0)} m³` : null,
-    ].filter(Boolean).join('と');
+    const lost = this.lossText([vehicle.fuel, vehicle.tank]);
     const collect = () => {
       game.vehicles.collect(vehicle.id);
       if (!game.creative) this.giveBack(def.cost);
