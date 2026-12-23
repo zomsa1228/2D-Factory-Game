@@ -746,13 +746,13 @@ export class Hud {
       ? [
         el('div', { class: 'palette-level' }, [
           iconButton('chevron-down', '低くする', { key: '@levelDown', pad: 'LT', iconOnly: true, short: '低く', onclick: () => buildMode.changeLevel(-1) }),
-          el('span', { class: 'palette-level__value', text: `地面+${buildMode.level}` }),
+          el('span', { class: 'palette-level__value', text: `${def?.kind === 'roof' ? '壁の上' : '地面'}+${buildMode.level}` }),
           iconButton('chevron-up', '高くする', { key: '@levelUp', pad: 'RT', iconOnly: true, short: '高く', onclick: () => buildMode.changeLevel(1) }),
         ]),
         buildMode.canCurve
           ? iconButton(['arrow-up', 'corner-up-left', 'corner-up-right'][buildMode.curveMode], ['カーブ: なし', 'カーブ: 左', 'カーブ: 右'][buildMode.curveMode], { key: '@slide', pad: 'R3', title: guideText('ベルトのカーブ（{curve}）: なし → 左 → 右'), className: buildMode.curveMode ? 'is-active' : '', onclick: () => buildMode.cycleCurveMode() })
           : null,
-        isLine ? iconButton('move-vertical', buildMode.liftMode === 'stair' ? '上下: 階段' : '上下: 垂直', { key: '@liftMode', pad: 'L3', title: guideText('上下の方式（{liftMode}）'), onclick: () => buildMode.toggleLiftMode() }) : null,
+        isLine && def.kind !== 'roof' ? iconButton('move-vertical', buildMode.liftMode === 'stair' ? '上下: 階段' : '上下: 垂直', { key: '@liftMode', pad: 'L3', title: guideText('上下の方式（{liftMode}）'), onclick: () => buildMode.toggleLiftMode() }) : null,
       ]
       : [];
     // スマホ縦画面のコンパクトUIだけ: 一覧をたたんで操作ボタンだけにする（ほかの画面では CSS で隠す）
@@ -794,7 +794,7 @@ export class Hud {
     } else if (isArea) {
       hintText = def.placement === 'paint'
         ? `${corner}を{place}選びます。ブロックか土台の上だけ塗れます。{rotate} で模様の向き（矢印の向き）を回します。`
-        : `${corner}を{place}選びます。${def.name}を長方形に並べます（1辺最大${game.data.config.build.maxAreaSide ?? 32}マス）。始点と同じ高さでまっすぐ並ぶので、谷の上にも渡せます。${def.surface === 'farm' ? '' : '地面と重なる所は赤く出て、置けません。'}`;
+        : `${corner}を{place}選びます。${def.name}を長方形に並べます（1辺最大${game.data.config.build.maxAreaSide ?? 32}マス）。${def.kind === 'roof' ? 'まわりの壁の上にのり、壁が無ければ床から2段上に浮きます。' : '始点と同じ高さでまっすぐ並ぶので、谷の上にも渡せます。'}${def.surface === 'farm' ? '' : '地面と重なる所は赤く出て、置けません。'}`;
     } else if (def?.placement === 'rail_vehicle') {
       hintText = '線路の上に{place}列車を置きます。置いたら列車の画面で、走る路線を選びます。';
     } else if (isRoute) {

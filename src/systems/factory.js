@@ -9,7 +9,7 @@
  * 電力はプロトタイプ範囲外のため、全設備が電力なしで稼働する（仮）。
  * ベルトもプロトタイプ範囲外のため、設備への投入・取り出しはプレイヤーが手で行う。
  */
-import { WallSystem, wallSegments } from './walls.js';
+import { ROOF_THICKNESS, RoofSystem, WallSystem, wallSegments } from './walls.js';
 import { CellType, footprintCells } from '../world/buildGrid.js';
 import { Space3D } from '../world/space3d.js';
 import { buildingCells, worldPorts, portOutsideCell, groundCells, setGroundLevelFunction, terminalTrack, terminalRoad } from './shapes.js';
@@ -75,6 +75,7 @@ export class Factory {
     /** 液体（パイプ・ポンプ・タンク） */
     this.fluids = new FluidSystem(this);
     this.walls = new WallSystem(this);
+    this.roofs = new RoofSystem(this);
     /** 頂点 → 電柱ID */
     this.poleAt = new Map();
     /** セル "x,z" → 一番上の土台ID（地面の高さ・塗装・撤去に使う） */
@@ -305,11 +306,16 @@ export class Factory {
         break;
       }
     }
+    for (const roof of this.roofs.at(cx, cz)) {
+      const top = roof.y + ROOF_THICKNESS;
+      if (top <= ref + 1e-6 && top > best) best = top;
+    }
     return best;
   }
 
-  /** 列 (cx, cz) で、高さ a〜b の間に人がぶつかる物（土台・設備）があるか */
-  solidInSpan(cx, cz, a, b) {
+  /** 列 (cx, cz) で、高さ a〜b の間に人がぶつかる物（土台・設備・屋根）があるか。roofs: false なら屋根は数えない */
+  solidInSpan(cx, cz, a, b, { roofs = true } = {}) {
+    if (roofs && this.roofs.inSpan(cx, cz, a, b)) return true;
     // 斜めブロック・斜面は、下から当たるときだけふさぐ（上は表面の高さで歩く）
     for (const building of this.foundationsAt(cx, cz)) {
       const y = building.y ?? 0;
@@ -580,6 +586,7 @@ export class Factory {
     if (def.kind === 'pole') return this.checkVertexPlacement(def, x, z, path, ignoreCost);
     if (def.groupOf) return this.checkGroupPlacement(def, x, z, rotation, { ignoreCost, y });
     if (def.kind === 'foundation') return this.checkFoundationPlacement(def, x, z, ignoreCost, y, restoring);
+    if (def.kind === 'roof') return this.roofs.checkPlacement(def, x, z, { ignoreCost, y });
     if (def.placement === 'edge') return this.walls.checkPlacement(def, x, z, rotation, { ignoreCost, y, shape });
 
     if (def.kind === 'hub' || def.kind === 'space_elevator') {
@@ -588,6 +595,7 @@ export class Factory {
     const cells = buildingCells(def, { x, y, z, rotation, shape });
     if (!cells.every((cell) => this.grid.isInside(cell.x, cell.z))) return { ok: false, reason: 'ワールドの外です' };
     if (cells.some((cell) => cell.y < 0)) return { ok: false, reason: '地面より下には置けません' };
+    if (this.roofs.cutsThrough(cells)) return { ok: false, reason: '屋根と重なっています' };
     // 高さの上限は、その場所の床（地形・ブロック類の上面）からの高さ。谷に渡した土台の上にも置ける（#740）
     if (cells.length) {
       const base = Math.min(...cells.map((cell) => cell.y));
@@ -795,6 +803,7 @@ export class Factory {
       });
     }
     if (def.kind === 'wall') return wallSegments(def, building).some((segment) => matches(segment.x, segment.z, y, y + (def.wallHeight ?? 2)));
+    if (def.kind === 'roof') return RoofSystem.tileCells(def, building).some((cell) => matches(cell.x, cell.z, y, y + ROOF_THICKNESS));
     if (def.kind === 'pole') return matches(building.x, building.z, Math.floor(y), y + 1);
     if (def.kind === 'wire') {
       const heights = (building.path ?? []).map((point) => point.y ?? 0);
@@ -928,6 +937,7 @@ export class Factory {
       else if (kind === 'pole') y = this.vertexLevel(x, z);
       else if (kind === 'wire') y = 0; // 電線の高さは両端の接続位置（path）が持つ
       else if (kind === 'wall') y = this.walls.baseLevel(this.data.buildings.get(typeId), x, z, rotation);
+      else if (kind === 'roof') y = this.roofs.defaultLevel(RoofSystem.tileCells(this.data.buildings.get(typeId), { x, z }));
       else y = 0;
     }
     const shape = restore?.shape ?? options.shape ?? null;
@@ -1130,6 +1140,7 @@ export class Factory {
     }
     if (def.kind === 'foundation') this.addFoundationToColumns(def, building);
     if (def.kind === 'wall') this.walls.add(def, building);
+    if (def.kind === 'roof') this.roofs.add(def, building);
     this.conveyor.markDirty();
     this.power.markDirty();
     this.fluids.markDirty();
@@ -1337,6 +1348,7 @@ export class Factory {
   /** 占有を解除。採掘機の下にあった鉱床は元に戻す */
   releaseCells(def, building) {
     if (def?.kind === 'wall') this.walls.remove(def, building);
+    if (def?.kind === 'roof') this.roofs.remove(def, building);
     for (const cell of building.gridCells ?? groundCells(def, building)) {
       if (this.grid.get(cell.x, cell.z)?.refId !== building.id) continue;
       if (building.nodeId) this.grid.set(cell.x, cell.z, CellType.NODE, building.nodeId);

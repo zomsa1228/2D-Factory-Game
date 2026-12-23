@@ -8,6 +8,7 @@
 import { ModelKit, toColor4 } from './modelKit.js';
 import { CORNER_UV, cornerHeights, diagonalStart, slopeCode } from '../world/slopeShape.js';
 import { PALETTE } from './models.js';
+import { ROOF_THICKNESS, RoofSystem } from '../systems/walls.js';
 
 const { TransformNode, MeshBuilder, StandardMaterial, Color3, DynamicTexture, Texture, Matrix, Quaternion, Vector3, VertexData, VertexBuffer } = BABYLON;
 
@@ -342,6 +343,91 @@ export class FoundationRenderer {
     fill(this.cornerInner, inners);
     fill(this.pillar, pillars);
     for (const mesh of this.decals.values()) fill(mesh, byDecal.get(mesh) ?? []);
+  }
+}
+
+/** 壁の上から外へ出る軒（のき）の長さ */
+const EAVES = 0.12;
+
+/**
+ * 屋根をまとめて描く（2.48.0）。高さごとに1つのメッシュに分け、hideAbove 以上の高さの屋根は丸ごと描かない
+ * （描かない屋根は影も落とさず、クリックでも選べない）
+ */
+export class RoofRenderer {
+  constructor(scene, shadowGenerator) {
+    this.scene = scene;
+    this.shadowGenerator = shadowGenerator;
+    this.dirty = true;
+    /** 高さ y → メッシュ */
+    this.layers = new Map();
+    this.hideAbove = Infinity;
+    this.defOf = () => null;
+  }
+
+  markDirty() {
+    this.dirty = true;
+  }
+
+  layer(y) {
+    if (!this.layers.has(y)) {
+      const kit = new ModelKit(this.scene, `roof_${y}`);
+      kit.box(PALETTE.frame, 1, ROOF_THICKNESS - 0.03, 1, 0, 0, 0);
+      kit.box(PALETTE.steel, 0.97, 0.03, 0.97, 0, ROOF_THICKNESS - 0.03, 0);
+      // 折板屋根の山（上に乗った足が埋まらないよう低くする）
+      for (const x of [-0.25, 0.25]) kit.box(PALETTE.frameLight, 0.06, 0.02, 0.97, x, ROOF_THICKNESS, 0);
+      const mesh = kit.build(null);
+      mesh.receiveShadows = true;
+      mesh.metadata = { pickType: 'building', instanceIds: [] };
+      mesh.thinInstanceEnablePicking = true;
+      this.shadowGenerator?.addShadowCaster(mesh, false);
+      this.layers.set(y, mesh);
+    }
+    return this.layers.get(y);
+  }
+
+  /** 屋根の一覧から作り直す（変更があったときだけ） */
+  rebuild(buildings) {
+    if (!this.dirty) return;
+    this.dirty = false;
+    const byLevel = new Map([...this.layers.keys()].map((y) => [y, []]));
+    const covered = new Set();
+    for (const building of buildings) {
+      const def = this.defOf(building.typeId);
+      if (def?.kind !== 'roof') continue;
+      const y = building.y ?? 0;
+      if (!byLevel.has(y)) byLevel.set(y, []);
+      byLevel.get(y).push({ building, tile: def.tile ?? 1 });
+      for (const cell of RoofSystem.tileCells(def, building)) covered.add(`${cell.x},${y},${cell.z}`);
+    }
+    for (const [y, list] of byLevel) {
+      const mesh = this.layer(y);
+      // 隣に屋根が無い辺は、軒の分だけ外へ伸ばす
+      const eave = (tile, cellAt) => (Array.from({ length: tile }, (_, i) => cellAt(i)).some(([x, z]) => covered.has(`${x},${y},${z}`)) ? 0 : EAVES);
+      fill(mesh, list.map(({ building: { x, z }, tile }) => {
+        const x0 = x - eave(tile, (i) => [x - 1, z + i]);
+        const x1 = x + tile + eave(tile, (i) => [x + tile, z + i]);
+        const z0 = z - eave(tile, (i) => [x + i, z - 1]);
+        const z1 = z + tile + eave(tile, (i) => [x + i, z + tile]);
+        return Matrix.Compose(new Vector3(x1 - x0, 1, z1 - z0), Quaternion.Identity(), new Vector3((x0 + x1) / 2, y, (z0 + z1) / 2));
+      }));
+      mesh.metadata.instanceIds = list.map(({ building }) => building.id);
+    }
+    this.applyVisibility();
+  }
+
+  /** この高さ以上の屋根を描かない（Infinity で全部描く） */
+  setHideAbove(y) {
+    if (y === this.hideAbove) return;
+    this.hideAbove = y;
+    this.applyVisibility();
+  }
+
+  isHidden(y) {
+    return y >= this.hideAbove;
+  }
+
+  applyVisibility() {
+    for (const [y, mesh] of this.layers) mesh.setEnabled(mesh.thinInstanceCount > 0 && !this.isHidden(y));
   }
 }
 

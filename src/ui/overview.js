@@ -35,7 +35,7 @@ const COLORS = {
 };
 const TRACK_KINDS = new Set(['rail', 'truck_route']);
 // 流れにも停止にも関わらないもの（床・壁・電線・飾り・着陸ポッド・落とし物）は描かない
-const HIDDEN_KINDS = new Set(['wire', 'pole', 'foundation', 'wall', 'fence', 'paint', 'signal_wire', 'repeater', 'rail_signal', 'target', 'hub', 'escape_pod', 'bed']);
+const HIDDEN_KINDS = new Set(['wire', 'pole', 'foundation', 'wall', 'roof', 'fence', 'paint', 'signal_wire', 'repeater', 'rail_signal', 'target', 'hub', 'escape_pod', 'bed']);
 
 export class FactoryOverview extends MapView {
   constructor(game) {

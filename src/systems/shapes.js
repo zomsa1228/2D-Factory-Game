@@ -117,7 +117,7 @@ export function shapeKind(building) {
 /** 占有する3Dセル一覧 */
 export function buildingCells(def, building) {
   const y = building.y ?? 0;
-  if (def.kind === 'pole' || def.kind === 'wire' || def.kind === 'wall') return []; // 頂点・境界線に置く（セルを占有しない。壁はグリッドの縁）
+  if (def.kind === 'pole' || def.kind === 'wire' || def.kind === 'wall' || def.kind === 'roof') return []; // 頂点・境界線に置く（セルを占有しない。壁はグリッドの縁、屋根は壁の上）
   if (def.kind === 'foundation') return []; // 土台は床。上に設備を置ける（占有は factory.foundationAt で管理）
   if (def.kind === 'belt' || def.kind === 'pipe') {
     const kind = shapeKind(building);

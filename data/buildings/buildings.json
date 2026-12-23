@@ -4455,6 +4455,50 @@
       "description": "幅1の低い壁。水と落とし物を止める。"
     },
     {
+      "id": "roof",
+      "name": "屋根",
+      "kind": "roof",
+      "category": "wall",
+      "model": "roof",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 0.14
+      },
+      "placement": "area",
+      "tile": 2,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "壁の上にのせる2×2の薄い屋根。2点を指定して長方形に置く。まわりの壁のいちばん上に合わせてのる。下には設備を置け、上には人が乗れる。屋根の下に入ると、頭より上の屋根は見えなくなる。"
+    },
+    {
+      "id": "roof_half",
+      "name": "屋根（ハーフ）",
+      "kind": "roof",
+      "category": "wall",
+      "model": "roof",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 0.14
+      },
+      "placement": "area",
+      "tile": 1,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 1
+        }
+      ],
+      "unlockedAtStart": true,
+      "description": "1×1の屋根。2×2の屋根では余る端のマスに置く。"
+    },
+    {
       "id": "fence",
       "name": "柵",
       "kind": "fence",
