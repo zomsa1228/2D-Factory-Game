@@ -75,7 +75,7 @@ import { saveStore } from './core/saveStore.js';
 import { readPendingWorld, clearPendingWorld, browserSaveWorld, makeWorldConfig, reloadIntoWorld, seedFromText } from './systems/worldSession.js';
 import { migrateLegacyPipes } from './systems/pipeLinks.js';
 import { migrateFluidFuels } from './systems/fuelMigration.js';
-import { FarmWorld, CROPS, PLANTABLE } from './systems/farmWorld.js';
+import { FarmWorld, CROPS, PLANTABLE, TRANSFORMER_MODES, repeaterDelayText } from './systems/farmWorld.js';
 import { ANIMALS } from './systems/animals.js';
 import { wallBox } from './systems/walls.js';
 import { AreaSystem } from './systems/areas.js';
@@ -108,7 +108,6 @@ function targetRank(candidate) {
       return 4;
   }
 }
-const TRANSFORMER_MODE_NAMES = { on: '常に出す', off: '止める', pulse: '時計（点滅）' };
 import { FarmRenderer } from './render/farmRenderer.js';
 import { migrateSaveVersion } from './systems/migrations07.js';
 import { DeathCrates } from './systems/deathCrate.js';
@@ -439,7 +438,7 @@ class Game {
       // 別のワールドのセーブを読み込むために開き直した
       try {
         this.saveSystem.loadFromText(this.pendingWorld.saveText, { force: true });
-        this.hud.toast('セーブデータを読み込みました');
+        this.hud.toast('セーブデータを読み込みました', 'good');
       } catch (error) {
         this.hud.toast(error.message, 'warn');
       }
@@ -570,7 +569,7 @@ class Game {
     if (!this.saveSystem.hasBrowserSave()) return;
     try {
       const report = this.saveSystem.loadFromBrowser({ force: true });
-      this.hud.toast('前回の続きから再開しました（ブラウザ内のセーブ）');
+      this.hud.toast('前回の続きから再開しました（ブラウザ内のセーブ）', 'good');
       if (report) this.hud.toast('Modの構成が前回と違うため、見つからない設備・アイテムを取り除きました（詳しくはセーブ画面）', 'warn');
       this.lastCompatibilityReport = report;
     } catch (error) {
@@ -665,7 +664,7 @@ class Game {
     }
     if (!this.deepWaterWarned || performance.now() - this.deepWaterWarned > 6000) {
       this.deepWaterWarned = performance.now();
-      this.hud.toast('深すぎて泳げません。岸へ戻ってください');
+      this.hud.toast('深すぎて泳げません。岸へ戻ってください', 'warn');
       this.events.emit('player:deepWater', null);
     }
     // 近い浅い水か陸の方へ押し戻す
@@ -711,7 +710,7 @@ class Game {
     this.player.loadFrom({ x, y, z, facingAngle: 0, health: this.player.maxHealth });
     const place = bedSpot ? 'ベッド' : 'Hubの前';
     if (!dropped) this.hud.toast(`倒れたため、${place}に戻りました`, 'warn');
-    else if (dropped.toHub) this.hud.toast(`倒れたため、${place}に戻りました。持ち物と装備は近くに置けなかったため、Hubの保管に入れました`, 'warn');
+    else if (dropped.toHub) this.hud.toast(`倒れたため、${place}に戻りました。持ち物と装備は近くに置けなかったため、クラウド倉庫に入れました`, 'warn');
     else this.hud.toast(`倒れたため、${place}に戻りました。持ち物と装備は倒れた場所の落とし物ボックスにあります（橙の光の柱が目印）`, 'warn');
   }
 
@@ -727,9 +726,9 @@ class Game {
       clock.minutes = 6 * 60;
       this.events.emit('day:phase', 'day');
       this.player.health = this.player.maxHealth;
-      this.hud.toast('朝まで眠りました。このベッドが復活地点です', 'info');
+      this.hud.toast('朝まで眠りました。このベッドが復活地点です', 'good');
     } else {
-      this.hud.toast('このベッドを復活地点にしました（夜に使うと朝まで眠れます）', 'info');
+      this.hud.toast('このベッドを復活地点にしました（夜に使うと朝まで眠れます）', 'good');
     }
     this.audio?.play?.('toggle');
   }
@@ -835,7 +834,7 @@ class Game {
       }
     }
     const names = [...new Set(list.map((building) => REMOVED_BUILDINGS[building.typeId].name))].join('・');
-    this.hud.toast(`${names}は廃止になったので、建っていた${list.length}台を撤去して素材を${toCloud ? '手持ちと Hub の保管' : '手持ち'}に戻しました`, 'warn');
+    this.hud.toast(`${names}は廃止になったので、建っていた${list.length}台を撤去して素材を${toCloud ? '手持ちとクラウド倉庫' : '手持ち'}に戻しました`, 'warn');
   }
 
   refundUnplaced(list) {
@@ -864,7 +863,7 @@ class Game {
     const shown = list.filter((building) => !building.quiet); // 重なって撤去したベルト・パイプは別のお知らせで伝える
     if (!shown.length) return;
     const names = [...new Set(shown.map((building) => this.data.buildings.get(building.typeId)?.name))].join('・');
-    this.hud.toast(`設備の大きさが変わり、置き直せなかった設備（${names} ${shown.length}台）の素材と中身を${toCloud ? '手持ちと Hub の保管' : '手持ち'}に戻しました`, 'warn');
+    this.hud.toast(`設備の大きさが変わり、置き直せなかった設備（${names} ${shown.length}台）の素材と中身を${toCloud ? '手持ちとクラウド倉庫' : '手持ち'}に戻しました`, 'warn');
   }
 
   applySave(saved, text = null) {
@@ -1053,7 +1052,7 @@ class Game {
     if (!result) return;
     this.hud.toast(result.skipped
       ? `Hub が壁で囲まれた複合施設になりました（ほかの物があった ${result.skipped} か所は建てていません）`
-      : 'Hub が壁で囲まれた複合施設になりました。司令部・掲示板・ショップ・作業台・射撃演習所があります', 'good');
+      : 'Hub が壁で囲まれた複合施設になりました。司令部・掲示板・ショップ・クラフトテーブル・射撃演習所があります', 'good');
   }
 
   /** プレイヤーがクラフトテーブル（2026-12-16）の近くにいるか */
@@ -1143,7 +1142,7 @@ class Game {
     const equip = entry ? this.hotbar.equipOf(entry) : null;
     if (!equip || !this.fpAim?.firing || !this.canUseButtons()) return;
     if (!this.hotbar.isAvailable(entry)) {
-      this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
+      this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`, 'warn');
       return;
     }
     // 単発・ショットガンは押した瞬間に撃つ。弓は押している間引き絞って離すと射る。ライフルは押している間撃ち続ける
@@ -1394,12 +1393,12 @@ class Game {
     return list.sort((a, b) => a.rank - b.rank || a.distance - b.distance);
   }
 
-  /** 柵の扉・変圧器・中継器はその場で切り替える（パネルを開かない） */
+  /** 柵の扉・ベッドはその場で使う。変圧器・中継器は画面を開いて設定する（#690） */
   farmBuildingAction(building, def) {
     if (def.kind === 'fence' && def.gate) return { action: 'gate', label: building.open ? '柵の扉を閉める' : '柵の扉を開ける' };
     if (def.kind === 'wall' && def.gate) return { action: 'gate', label: building.open ? '扉を閉める' : '扉を開ける' };
-    if (def.kind === 'transformer') return { action: 'transformer', label: `変圧器の切替（今: ${TRANSFORMER_MODE_NAMES[building.mode ?? 'on']}）` };
-    if (def.kind === 'repeater') return { action: 'repeater', label: `中継器の遅れ（今: ${building.delay ?? 1}）` };
+    if (def.kind === 'transformer') return { action: 'open', label: `変圧器を開く（今: ${TRANSFORMER_MODES[building.mode ?? 'on'].name}）` };
+    if (def.kind === 'repeater') return { action: 'open', label: `中継器を開く（今: 遅れ${repeaterDelayText(building.delay)}）` };
     // ベッド（2026-12-16）: 使うと復活地点になり、夜なら朝まで眠る
     if (def.kind === 'bed') return { action: 'bed', label: this.dayClock?.isNight ? 'ベッドで眠る（朝まで・復活地点にする）' : 'ベッドを復活地点にする' };
     return null;
@@ -1449,18 +1448,12 @@ class Game {
       farm.waterDirty = true;
       const b = target.building;
       this.audio?.play?.(b.open ? 'doorOpen' : 'doorClose', { at: { x: b.x + 0.5, z: b.z + 0.5 }, range: 30 });
-    } else if (target.action === 'transformer') {
-      const order = ['on', 'off', 'pulse'];
-      const b = target.building;
-      b.mode = order[(order.indexOf(b.mode ?? 'on') + 1) % order.length];
-      this.audio?.play?.('toggle');
-      this.hud.toast(`変圧器: ${TRANSFORMER_MODE_NAMES[b.mode]}`);
+    } else if (target.action === 'open') {
+      this.panels.machineSignature = null;
+      this.panels.open('machine', target.building.id);
+      return;
     } else if (target.action === 'bed') {
       this.useBed(target.building);
-    } else if (target.action === 'repeater') {
-      target.building.delay = ((target.building.delay ?? 1) % 4) + 1;
-      this.audio?.play?.('toggle');
-      this.hud.toast(`中継器の遅れ: ${target.building.delay}（0.1秒単位）`);
     } else if (target.action === 'harvest') {
       const out = farm.harvestPlot(target.x, target.z) ?? {};
       for (const [item, count] of Object.entries(out)) {
@@ -1476,7 +1469,7 @@ class Game {
       if (farm.fertilize(target.x, target.z)) this.inventory.remove('fertilizer', 1);
     } else if (target.action === 'feed') {
       if (farm.animals.feed(target.animal, target.item)) this.inventory.remove(target.item, 1);
-      else this.hud.toast('今は食べません');
+      else this.hud.toast('今は食べません', 'warn');
     }
     this.targeting?.refresh?.();
   }
@@ -1688,7 +1681,7 @@ class Game {
     this.miningDialog.hide();
     if (this.zoomBeforeMining) this.cameraRig.setZoom(this.zoomBeforeMining);
     document.body.classList.remove('is-mining');
-    if (mined > 0) this.hud.toast(`${this.data.itemName(resource)}を${mined}個${resource === 'wood' ? '採取' : '採掘'}しました`);
+    if (mined > 0) this.hud.toast(`${this.data.itemName(resource)}を${mined}個${resource === 'wood' ? '採取' : '採掘'}しました`, 'good');
   }
 
   /**
@@ -1837,7 +1830,7 @@ class Game {
       // 1.0.0 E4: 見えている設備を直接タップしたときは、調べるキーより少し遠くまで届く（大きい設備で届かなかった）
       const tapRange = target.kind === 'building' || target.kind === 'hub' ? target.range * 1.6 : target.range;
       if (target.distance > tapRange) {
-        this.hud.toast('もっと近づいてください');
+        this.hud.toast('もっと近づいてください', 'warn');
         return;
       }
       if (target.key) this.targeting.lockKey = target.key;
@@ -1889,7 +1882,7 @@ class Game {
       if ((equip.type === 'food' || equip.type === 'seed') && this.targetAtPointer(point)) return;
       this.actionConsumedPointer = event.pointerId;
       if (!this.hotbar.isAvailable(entry)) {
-        this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
+        this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`, 'warn');
         return;
       }
       if (equip.type === 'seed') {
@@ -1946,7 +1939,7 @@ class Game {
     if (!this.combat.canAct(tick)) return;
     const result = this.combat.eat(entry.item, equip, tick);
     if (result.ok) this.fpAim?.playTool('eat');
-    this.hud.toast(result.ok ? `${this.hotbar.nameOf(entry)}を食べて体力が回復しました` : result.reason, result.ok ? 'good' : 'info');
+    this.hud.toast(result.ok ? `${this.hotbar.nameOf(entry)}を食べて体力が回復しました` : result.reason, result.ok ? 'good' : 'warn');
   }
 
   /** ソナー調査を始める（resource が null ならすべての資源）。運転中は車の位置から */
@@ -1955,7 +1948,7 @@ class Game {
     const origin = driven ? { x: driven.x, y: driven.y ?? 0, z: driven.z } : this.player.position;
     this.sonar.start(origin, this.loop.tickCount, resource);
     const name = resource ? this.data.itemName(resource) : 'すべての資源';
-    this.hud.toast(`ソナー調査を開始しました: ${name}（遠いものほど時間がかかります）`);
+    this.hud.toast(`ソナー調査を開始しました: ${name}（遠いものほど時間がかかります）`, 'good');
   }
 
   /** 選んでいるチェーンソー（持っていて使えるときだけ。なければ null） */
@@ -2018,8 +2011,8 @@ class Game {
       return;
     }
     if (this.interactionTarget) this.interact();
-    else if (this.touch.enabled && this.targeting.candidates.length) this.hud.toast('十字キーで調べる対象を選んでください');
-    else this.hud.toast('近くに調べられるものがありません');
+    else if (this.touch.enabled && this.targeting.candidates.length) this.hud.toast('十字キーで調べる対象を選んでください', 'warn');
+    else this.hud.toast('近くに調べられるものがありません', 'warn');
   }
 
   /** 攻撃ボタン（スマホの「攻撃」・パッドの RT）: 持っている武器で攻撃。武器は近くの標的へ自動で狙う */
@@ -2029,7 +2022,7 @@ class Game {
     const equip = entry ? this.hotbar.equipOf(entry) : null;
     if (!equip || !WEAPON_TYPES.has(equip.type)) return;
     if (!this.hotbar.isAvailable(entry)) {
-      this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
+      this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`, 'warn');
       return;
     }
     if (this.fpAim?.firing && FP_TYPES.has(equip.type)) this.fpTriggerDown();
@@ -2048,11 +2041,11 @@ class Game {
     }
     const equip = entry ? this.hotbar.equipOf(entry) : null;
     if (!equip || WEAPON_TYPES.has(equip.type)) {
-      if (!equip) this.hud.toast('ホットバーで武器・食べ物・種などを選んでください（調べるのは「調べる」）');
+      if (!equip) this.hud.toast('ホットバーで武器・食べ物・種などを選んでください（調べるのは「調べる」）', 'warn');
       return;
     }
     if (!this.hotbar.isAvailable(entry)) {
-      this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
+      this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`, 'warn');
       return;
     }
     if (equip.type === 'fishing') {
@@ -2064,7 +2057,7 @@ class Game {
       const plantable = (c) => c?.kind === 'farmAction' && c.action === 'plant' && (c.distance ?? 0) <= (c.range ?? Infinity);
       const target = plantable(this.interactionTarget) ? this.interactionTarget : (this.targeting?.candidates ?? []).find(plantable);
       if (target) this.interact(target);
-      else this.hud.toast('近くに蒔ける畑土台がありません');
+      else this.hud.toast('近くに蒔ける畑土台がありません', 'warn');
       return;
     }
     // 食べ物: 家畜を選んでいて、その家畜の餌ならあげる。それ以外は食べる
@@ -2188,18 +2181,18 @@ class Game {
   placeCharge(equip, aim) {
     const result = this.detonator.place(aim, equip);
     if (!result.ok) this.hud.toast(result.reason, 'warn');
-    else if (result.count === 1) this.hud.toast('爆薬を置きました。長押しで起爆します');
+    else if (result.count === 1) this.hud.toast('爆薬を置きました。長押しで起爆します', 'good');
   }
 
   detonateCharges(equip) {
     const result = this.detonator.detonate(equip, this.loop.tickCount);
     if (!result.ok) {
-      this.hud.toast(result.reason);
+      this.hud.toast(result.reason, 'warn');
       return;
     }
     const parts = [`爆薬${result.count}個を起爆しました`];
     if (result.trees) parts.push(`木を${result.trees}本倒しました（木材+${result.wood}）`);
-    this.hud.toast(parts.join('。'), result.trees ? 'good' : 'info');
+    this.hud.toast(parts.join('。'), 'good');
   }
 
   /** ボタン攻撃の狙い: 射程内でいちばん近い相手。いなければ向いている方向 */
@@ -2277,7 +2270,7 @@ class Game {
       if (performance.now() - (this.dryHintAt ?? -1e9) > 3000) {
         this.dryHintAt = performance.now();
         const ammoName = equip.ammo ? this.data.itemName(equip.ammo) : '弾';
-        if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) this.hud.toast(`${ammoName}がありません。組立機か装備作業場で作れます`, 'warn');
+        if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) this.hud.toast(`${ammoName}がありません。組立機か装備製作台で作れます`, 'warn');
         else this.hud.toast(`弾切れです。リロード: ${this.touch.enabled ? 'リロードボタン' : this.settings.keyName('reload')}（コントローラーは X）`, 'warn');
       }
       return;
@@ -2532,7 +2525,7 @@ class Game {
     if (this.ammoLeft(entry.item, equip) >= equip.magazine) return;
     // 弾は作る（2026-12-05 ユーザー）。手持ちに弾がなければ込められない
     if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) {
-      this.hud.toast(`${this.data.itemName(equip.ammo)}がありません。組立機か装備作業場で作れます`, 'warn');
+      this.hud.toast(`${this.data.itemName(equip.ammo)}がありません。組立機か装備製作台で作れます`, 'warn');
       return;
     }
     this.burst = null;
@@ -2819,7 +2812,7 @@ class Game {
         const back = input.isHeld('moveDown') || pad.throttle < 0 || gamepad.throttle < 0;
         const steer = (input.isHeld('moveRight') ? 1 : 0) - (input.isHeld('moveLeft') ? 1 : 0) + pad.steer + gamepad.steer;
         if (back && !this.trainBackLatch && (ridingTrain.speed ?? 0) < 0.05) {
-          if (this.rail.reverseTrain(ridingTrain)) this.hud.toast('列車の向きを変えました');
+          if (this.rail.reverseTrain(ridingTrain)) this.hud.toast('列車の向きを変えました', 'good');
           else if (ridingTrain.gauge === 2 && (ridingTrain.speed ?? 0) < 0.05) this.hud.toast('動力車が先頭だけなので後ろへは走れません（最後尾にも動力車をつなぐと双方向に走れます）', 'warn');
         }
         this.trainBackLatch = back;

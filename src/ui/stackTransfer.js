@@ -363,7 +363,7 @@ export class StackTransfer {
       this.moved.push({ item: stack.item, amount: accepted, from, to, toKey, into: target.group !== 'inv' });
       source.afterTake?.();
     }
-    if (accepted < want && !quiet && accepted > 0) this.game.hud.toast(`${accepted}個だけ入りました`, 'info');
+    if (accepted < want && !quiet && accepted > 0) this.game.hud.toast(`${accepted}個だけ入りました`, 'warn');
     return accepted;
   }
 

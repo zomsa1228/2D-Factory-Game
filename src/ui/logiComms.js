@@ -2,7 +2,7 @@
  * logiComms.js
  * 1.0.0 段階7b: AI「Logi」の通信の字幕（仕様1.7）。
  * - ふだん: 画面下に短く出して、時間がたつと次へ（プレイは止めない）。タップすると早送り→次へ。
- * - 会話（着陸後の自己紹介）: playDialog() でタップごとに進む。右上の✕（スキップ）で全部飛ばせる。
+ * - 会話（着陸後の自己紹介）: playDialog() でタップごとに進む。右上の「スキップ」で全部飛ばせる。
  * 文字は1文字ずつ出す（タップで全部出す）。
  * セリフ送り（2026-12-15 ユーザー決定）: 1回目は全文を表示、2回目で次へ。タップ・クリック・Enter（会話中は Space も）・パッドの A。
  * スマホは縦横とも画面の下に小さく出す（2026-12-15 ユーザー「スマホのセリフUIは下に小さく」。styles/v100.css）。
@@ -23,7 +23,7 @@ export class LogiComms {
     this.text = el('p', { class: 'logi-comms__text' });
     this.hint = el('span', { class: 'logi-comms__hint', text: 'タップで次へ' });
     this.skip = el('button', {
-      class: 'ui-close-x logi-comms__skip',
+      class: 'logi-comms__skip',
       type: 'button',
       'aria-label': 'スキップ',
       title: 'スキップ',
@@ -31,7 +31,7 @@ export class LogiComms {
         event.stopPropagation();
         this.skipAll();
       },
-    }, [icon('x')]);
+    }, [icon('skip-forward', { size: 13 }), el('span', { text: 'スキップ' })]);
     this.card = el('div', { class: 'logi-comms__card' }, [
       el('span', { class: 'logi-comms__signal', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i')]),
       this.who,

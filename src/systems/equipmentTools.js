@@ -257,7 +257,7 @@ export class RockBombs {
     if (rocks && drop > 0) stone = game.inventory.add('limestone', rocks * drop);
     const parts = [rocks ? `岩を${rocks}個どけました${stone ? `（石灰岩+${stone}）` : ''}` : '近くに岩はありませんでした'];
     if (trees) parts.push(`木を${trees}本倒しました（木材+${wood}）`);
-    game.hud.toast(parts.join('。'), rocks || trees ? 'good' : 'info');
+    game.hud.toast(parts.join('。'), rocks || trees ? 'good' : 'warn');
   }
 
   update(deltaSeconds) {
@@ -336,7 +336,7 @@ export class Chainsaw {
     if (!this.treesInRange(equip).length) return { ok: false, reason: `近く（半径${equip.radius ?? 5}m）に木がありません` };
     if (this.game.inventory.spaceFor('wood') <= 0) return { ok: false, reason: '持ち物がいっぱいで木材が入りません' };
     if (this.fuelMJ <= 0 && !this.refuel(equip, 0.001)) {
-      return { ok: false, reason: `${this.game.data.itemName(equip.fuel ?? 'solid_biofuel')}がありません（木材→バイオマス→固形バイオ燃料。製作機か Hub の作業台で作れます）` };
+      return { ok: false, reason: `${this.game.data.itemName(equip.fuel ?? 'solid_biofuel')}がありません（木材→バイオマス→固形バイオ燃料。製作機かクラフトテーブルで作れます）` };
     }
     this.equip = equip;
     this.running = true;

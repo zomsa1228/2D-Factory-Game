@@ -243,13 +243,6 @@
   letter-spacing: 0.06em;
 }
 
-.title-menu__sub {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  color: var(--ink-faint);
-}
-
 .title-menu__item:not(:disabled):hover,
 .title-menu__item:focus-visible,
 .title-menu__item.pad-focus,
@@ -574,7 +567,6 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   }
   .title-menu__index { font-size: 10px; }
   .title-menu__label { font-size: 14px; letter-spacing: 0.04em; }
-  .title-menu__sub { font-size: 9px; letter-spacing: 0.12em; }
   .title-menu__item:not(:disabled):hover,
   .title-menu__item:focus-visible,
   .title-menu__item.pad-focus,

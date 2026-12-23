@@ -700,12 +700,12 @@ body.is-fps canvas { cursor: none; }
 .bench-result__text { width: 100%; height: 160px; margin-top: 8px; font: 11px/1.4 ui-monospace, monospace; }
 .bench-result__text[hidden] { display: none; }
 
-/* 1.0.0 E3: 調べる対象の名前の ✕（スマホ） */
+/* 1.0.0 E3: 調べる対象の名前の「やめる」（スマホ） */
 .hud-prompt__close {
-  pointer-events: auto; margin-left: 8px; width: 26px; height: 26px; padding: 0;
-  display: inline-grid; place-items: center; vertical-align: middle;
-  background: rgba(0, 0, 0, 0.25); color: inherit; border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 50%;
-  font-size: 13px; line-height: 1; position: relative;
+  pointer-events: auto; margin-left: 8px; height: 26px; padding: 0 7px;
+  display: inline-flex; align-items: center; gap: 3px; vertical-align: middle;
+  background: rgba(0, 0, 0, 0.25); color: inherit; border: 1px solid rgba(0, 0, 0, 0.35);
+  font-size: 11px; line-height: 1; position: relative; white-space: nowrap;
 }
 .hud-prompt__close::after { content: ''; position: absolute; inset: -8px; }
 
@@ -753,7 +753,16 @@ body.is-fps canvas { cursor: none; }
 .logi-comms__hint { grid-area: hint; justify-self: end; font-size: 11px; color: var(--ink-faint, #8c9297); }
 .logi-comms__hint:empty { display: none; }
 .logi-comms.is-player .logi-comms__card { border-left-width: 1px; border-right: 3px solid var(--who); }
-.logi-comms .logi-comms__skip { top: -40px; right: 0; }
+/* 飛ばす・やめるは✕ではなく、別の形と言葉にする（✕は閉じるだけ、#691） */
+.logi-comms__skip, .landing-skip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 10px;
+  font: inherit; font-size: 12px; line-height: 1; white-space: nowrap; cursor: pointer;
+  background: rgba(20, 26, 32, 0.9); color: var(--ink); border: 1px solid var(--plate-edge); border-radius: var(--radius);
+}
+.logi-comms__skip:hover, .landing-skip:hover { border-color: var(--amber); color: var(--amber); }
+/* 枠は角を切り落として描いているので、外へ出すと見えなくなる。枠の中の右上に置く */
+.logi-comms .logi-comms__skip { position: absolute; z-index: 3; top: 6px; right: 6px; height: 28px; }
+.logi-comms.is-dialog .logi-comms__text { padding-right: 88px; }
 .logi-comms .logi-comms__skip[hidden] { display: none; }
 .logi-comms.is-dialog { bottom: calc(40px + var(--safe-bottom, 0px)); }
 .logi-comms.is-dialog .logi-comms__text { font-size: 15px; }
@@ -827,10 +836,19 @@ body.is-touch .hud-menu .btn--view { display: none; }
 .fp-crosshair.is-dot .fp-crosshair__line { display: none; }
 
 /* ---------- 2.10.0 基礎UI・操作（2026-12-16） ---------- */
-/* 建築メニュー: 素材が足りない設備は名前を赤にしてグレーアウト（2026-12-12 ユーザー。選ぶ・メモに足すことはできる） */
-.palette-item.is-short:not(.is-locked) { opacity: 0.55; filter: grayscale(0.7); }
-.palette-item.is-short:not(.is-locked) .palette-item__name { color: var(--danger, #e2574c); }
-.palette-item.is-short.is-selected { opacity: 0.8; }
+/* 素材・チケットが足りない: 弱い文字と点線の枠だけ（赤・灰色・半透明にしない。仕様 #62・#416・#689、DESIGN.md）。
+   建築メニュー・作業台・ショップ・建築メモで同じ見た目。選ぶ・メモに足すことはできる */
+.palette-item.is-short, .craft-tile.is-short, .build-memo__mat.is-short { border-style: dashed; }
+.palette-item.is-short .palette-item__name,
+.palette-item.is-short .palette-item__meta,
+.craft-tile.is-short .craft-tile__name,
+.craft-tile.is-short .craft-tile__count,
+.craft-tile.is-short .craft-tile__amount,
+.build-memo__summary.is-short,
+.build-memo__mat.is-short .build-memo__name,
+.build-memo__mat.is-short .build-memo__count,
+.build-memo__lack { color: var(--ink-faint); }
+.build-memo__mat.is-short { border-width: 1px; border-color: var(--plate-edge-strong); padding: 0 4px; }
 .palette-item__memo {
   position: absolute; right: 6px; top: 5px;
   display: inline-flex; align-items: center; gap: 2px;
@@ -842,14 +860,12 @@ body.is-touch .hud-menu .btn--view { display: none; }
 .build-memo__head { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; color: var(--ink); user-select: none; }
 .build-memo__title { font-weight: 600; }
 .build-memo__summary { margin-left: auto; font-size: 11px; color: var(--good, #7fd18b); }
-.build-memo__summary.is-short { color: var(--danger, #e2574c); }
 .build-memo__builds, .build-memo__mats { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
 .build-memo__build, .build-memo__mat { display: flex; align-items: center; gap: 5px; font-size: 12px; min-height: 22px; }
 .build-memo__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .build-memo__build .build-memo__name { flex: 1; }
 .build-memo__mats { padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
 .build-memo__mat .build-memo__count { margin-left: auto; font-family: var(--font-mono); }
-.build-memo__mat.is-short .build-memo__count, .build-memo__lack { color: var(--danger, #e2574c); }
 .build-memo__lack { font-size: 10px; }
 .build-memo__btn {
   display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0;
@@ -875,7 +891,7 @@ body.is-touch .hud-menu .btn--view { display: none; }
 
 /* 音量: 項目ごとのミュート */
 .sound-settings__row--mute { grid-template-columns: 34px 6.5em 1fr 2.5em; }
-.sound-settings__mute.is-active { color: var(--danger, #e2574c); border-color: var(--danger, #e2574c); }
+.sound-settings__mute.is-active { color: var(--warn); border-color: var(--warn); }
 .sound-settings__row--mute.is-muted input[type="range"], .sound-settings__row--mute.is-muted .sound-settings__value { opacity: 0.4; }
 
 /* セーブ画面: 日時と進行度 */
@@ -916,7 +932,8 @@ html body.is-touch .logi-comms__text,
 html body.is-touch .logi-comms.is-dialog .logi-comms__text { font-size: 12px; line-height: 1.4; min-height: 1.4em; margin: 0; }
 html body.is-touch .logi-comms__hint { font-size: 9px; }
 html body.is-touch .logi-comms:not(.is-dialog) .logi-comms__hint { display: none; }
-html body.is-touch .logi-comms .logi-comms__skip { top: 2px; right: 2px; width: 24px; height: 24px; }
+html body.is-touch .logi-comms .logi-comms__skip { top: 2px; right: 2px; height: 24px; padding: 0 6px; font-size: 10px; }
+html body.is-touch .logi-comms .logi-comms__skip::after { content: ''; position: absolute; inset: -10px; } /* 押せる範囲は44px */
 html body.is-touch .logi-comms .logi-comms__skip svg { width: 14px; height: 14px; }
 /* スマホ（2026-12-16 ユーザー「スマホで見るとサイズがでかい」）: 2.10.0 で足したUIは小さく、画面を取らないように */
 body.is-touch .build-memo { margin-top: 4px; padding-top: 4px; }
@@ -973,3 +990,19 @@ html body:not(.is-touch):has(.launch-button:not(.launch-button--panel):not([hidd
 .options-apply { justify-content: flex-end; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--plate-edge, #3f454b); }
 .options-apply__btn[disabled] { opacity: 0.45; cursor: default; }
 .ui-scale-setting .sound-settings__row input[type="range"] { width: 100%; accent-color: var(--amber); }
+
+/* 通知: 結果が分かるよう、できた・できないにアイコンを添える（#692） */
+.toast { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* どれか1つを選ぶ設定（変圧器・中継器、#690） */
+.choice-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; }
+.choice-list__item {
+  display: grid; align-content: start; gap: 4px; min-height: 44px; padding: 8px 12px; text-align: left; font: inherit; color: var(--ink);
+  background: var(--plate-raised); border: 1px solid var(--plate-edge); border-top: 3px solid transparent; cursor: pointer;
+}
+.choice-list__item:hover { border-color: var(--line-dim); }
+.choice-list__item.is-selected { border-top-color: var(--line); }
+.choice-list__item:focus-visible { outline: 2px solid var(--line); outline-offset: -2px; }
+.choice-list__name { font-size: 14px; font-weight: 500; }
+.choice-list__note { font-size: 12px; color: var(--ink-dim); }
+.choice-list__now { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--line); }

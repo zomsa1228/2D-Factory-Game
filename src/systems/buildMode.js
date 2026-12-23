@@ -922,7 +922,7 @@ export class BuildMode {
     for (const piece of plan.pieces) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
     this.applyPipeRewires(plan.rewires);
     this.rememberTail(def, trace.cells);
-    this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました${this.lineTail ? '（青いマスをタップ／クリックすると、その方向へ伸ばせます）' : ''}`);
+    this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました${this.lineTail ? '（青いマスをタップ／クリックすると、その方向へ伸ばせます）' : ''}`, 'good');
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
     return true;
@@ -1173,7 +1173,7 @@ export class BuildMode {
   /** 設置または撤去を確定（タッチの「設置／撤去」ボタンからも呼ぶ） */
   confirm() {
     if (!this.cursor) {
-      this.game.hud.toast('設置する場所をタップしてください');
+      this.game.hud.toast('設置する場所をタップしてください', 'warn');
       return;
     }
     if (this.removeMode) {
@@ -1218,7 +1218,7 @@ export class BuildMode {
       if (blocked.length) {
         const names = [...new Set(blocked.map(({ port, what }) => `${port.kind === 'fluid' ? '液体口' : port.io === 'out' ? '搬出口' : '搬入口'}の前が${what}`))];
         this.game.hud.toast(`${def.name}を設置しました。${names.join('、')}でふさがっています`, 'warn');
-      } else this.game.hud.toast(`${def.name}を設置しました`);
+      } else this.game.hud.toast(`${def.name}を設置しました`, 'good');
     }
     this.refreshPreview();
   }
@@ -1322,7 +1322,7 @@ export class BuildMode {
           }
         }
       }
-      this.game.hud.toast(done ? `${def.name}: ${done}マス塗りました` : '土台の上だけ塗れます', done ? 'info' : 'warn');
+      this.game.hud.toast(done ? `${def.name}: ${done}マス塗りました` : '土台の上だけ塗れます', done ? 'good' : 'warn');
     } else {
       for (const piece of plan) {
         // 斜面土台は向き（上る方向）を持つ。ふつうの土台は向きなし
@@ -1334,7 +1334,7 @@ export class BuildMode {
         done += 1;
       }
       const skipped = this.areaCells().length - done;
-      this.game.hud.toast(`${def.name}を${done}マス敷きました${skipped ? `（${skipped}マスは置けないか素材不足）` : ''}`, done ? 'info' : 'warn');
+      this.game.hud.toast(`${def.name}を${done}マス敷きました${skipped ? `（${skipped}マスは置けないか素材不足）` : ''}`, done ? 'good' : 'warn');
     }
     this.lineStart = null;
     this.refreshPreview();
@@ -1364,7 +1364,7 @@ export class BuildMode {
       return;
     }
     if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
-    game.hud.toast(`${def.name}をつなぎました（${train.name}・${train.wagons.length}両）`);
+    game.hud.toast(`${def.name}をつなぎました（${train.name}・${train.wagons.length}両）`, 'good');
     this.refreshPreview();
   }
 
@@ -1384,7 +1384,7 @@ export class BuildMode {
           return;
         }
         if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
-        game.hud.toast(`${def.name}を最後尾に後ろ向きでつなぎました（${tailTrain.name}は双方向に走れます）`);
+        game.hud.toast(`${def.name}を最後尾に後ろ向きでつなぎました（${tailTrain.name}は双方向に走れます）`, 'good');
         this.refreshPreview();
         return;
       }
@@ -1402,7 +1402,7 @@ export class BuildMode {
       }
       if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
       const train = game.rail.spawn(Math.floor(this.cursor.x / 2), Math.floor(this.cursor.z / 2), null, null, { gauge: 2, power: def.power });
-      game.hud.toast(`${train.name}を置きました（後ろの線路にコンテナ車・タンク車か客車を建ててつなぐ）`);
+      game.hud.toast(`${train.name}を置きました（後ろの線路にコンテナ車・タンク車か客車を建ててつなぐ）`, 'good');
       this.refreshPreview();
       return;
     }
@@ -1416,7 +1416,7 @@ export class BuildMode {
     }
     if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
     const train = game.rail.spawn(this.cursor.x, this.cursor.z, null, def.trainKind ?? 'freight');
-    game.hud.toast(`${train.name}を置きました（クリックして路線か時刻表に駅を登録${train.kind === 'passenger' ? '・燃料を入れる' : ''}）`);
+    game.hud.toast(`${train.name}を置きました（クリックして路線か時刻表に駅を登録${train.kind === 'passenger' ? '・燃料を入れる' : ''}）`, 'good');
     this.refreshPreview();
   }
 
@@ -1429,7 +1429,7 @@ export class BuildMode {
     }
     if (!factory.creative) for (const entry of def.cost ?? []) this.game.factory.materials.remove(entry.item, entry.amount);
     const vehicle = this.game.vehicles.spawn(def.id, this.cursor.x, this.cursor.z, this.rotation);
-    this.game.hud.toast(`${vehicle.name}を置きました（近づいて F で運転）`);
+    this.game.hud.toast(`${vehicle.name}を置きました（近づいて F で運転）`, 'good');
     this.refreshPreview();
   }
 
@@ -1455,7 +1455,7 @@ export class BuildMode {
       this.game.hud.toast(result.reason, 'warn');
       return;
     }
-    this.game.hud.toast(`${def.name}をつなぎました`);
+    this.game.hud.toast(`${def.name}をつなぎました`, 'good');
     this.lineStart = null;
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
@@ -1477,7 +1477,7 @@ export class BuildMode {
     const h = (this.cursor.y ?? 0) - start.y;
     const piece = { x: start.x, z: start.z, y: start.y, rotation: this.rotation, shape: { lift: h || 1 } };
     const plan = this.checkPieces(def, [piece]);
-    if (!h) return { ...plan, ok: false, reason: '上の高さを底と違う高さにしてください（高さ ▲▼ で選ぶ）' };
+    if (!h) return { ...plan, ok: false, reason: '上の高さを底と違う高さにしてください（高さのボタンで選ぶ）' };
     return plan;
   }
 
@@ -1505,7 +1505,7 @@ export class BuildMode {
       this.game.hud.toast(result.reason, 'warn');
       return;
     }
-    this.game.hud.toast(`${def.name}（${piece.shape.lift > 0 ? '上り' : '下り'}${Math.abs(piece.shape.lift)}段）を設置しました`);
+    this.game.hud.toast(`${def.name}（${piece.shape.lift > 0 ? '上り' : '下り'}${Math.abs(piece.shape.lift)}段）を設置しました`, 'good');
     this.lineStart = null;
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
@@ -1520,7 +1520,7 @@ export class BuildMode {
         return;
       }
       for (const piece of plan.pieces) this.game.factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
-      this.game.hud.toast(`${def.name}（カーブ）を設置しました`);
+      this.game.hud.toast(`${def.name}（カーブ）を設置しました`, 'good');
       this.refreshPreview();
       this.game.events.emit('build:changed', null);
       return;
@@ -1539,7 +1539,7 @@ export class BuildMode {
     const factory = this.game.factory;
     for (const piece of plan.pieces) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
     this.applyPipeRewires(plan.rewires);
-    this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました`);
+    this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました`, 'good');
     if (plan.pieces.length >= 2) this.rememberTail(def, plan.pieces.map((piece) => ({ x: piece.x, z: piece.z, y: piece.y })));
     this.lineStart = null;
     this.refreshPreview();
@@ -1558,7 +1558,7 @@ export class BuildMode {
         if (this.game.riding === train.id) this.game.exitTrain?.(true);
         this.game.rail.remove(train.id);
         if (!this.game.creative) for (const def of defs) for (const entry of def?.cost ?? []) this.game.inventory.add(entry.item, entry.amount);
-        this.game.hud.toast(`${train.name}を回収しました（積んでいたコンテナは持ち運びに回しました）`);
+        this.game.hud.toast(`${train.name}を回収しました（積んでいたコンテナは持ち運びに回しました）`, 'good');
         return;
       }
     }
@@ -1568,7 +1568,7 @@ export class BuildMode {
         const def = this.game.data.buildings.get(vehicle.typeId);
         this.game.vehicles.collect(vehicle.id);
         if (!this.game.creative) for (const entry of def.cost ?? []) this.game.inventory.add(entry.item, entry.amount);
-        this.game.hud.toast(`${vehicle.name}を回収しました`);
+        this.game.hud.toast(`${vehicle.name}を回収しました`, 'good');
         return;
       }
     }
@@ -1576,7 +1576,7 @@ export class BuildMode {
     this.pickedForRemoval = null;
     if (!building && this.cursor?.raw) building = this.game.factory.foundationAtCell(Math.floor(this.cursor.raw.x), Math.floor(this.cursor.raw.z));
     if (!building) {
-      this.game.hud.toast('撤去できる設備がありません');
+      this.game.hud.toast('撤去できる設備がありません', 'warn');
       return;
     }
     if (!this.game.factory.canRemove(building)) {
@@ -1588,8 +1588,8 @@ export class BuildMode {
       this.game.hud.toast(this.game.factory.lastRemoveError ?? '撤去できませんでした', 'warn');
       return;
     }
-    if (def.kind === 'container') this.game.hud.toast(`${def.name}を中身ごと回収しました（持ち運び中 ${this.game.factory.carriedContainers.length} 個。置くとそのまま倉庫になります）`);
-    else this.game.hud.toast(`${def.name}を撤去しました（${this.game.creative ? '中身は返却' : '素材と中身は返却'}）`);
+    if (def.kind === 'container') this.game.hud.toast(`${def.name}を中身ごと回収しました（持ち運び中 ${this.game.factory.carriedContainers.length} 個。置くとそのまま倉庫になります）`, 'good');
+    else this.game.hud.toast(`${def.name}を撤去しました（${this.game.creative ? '中身は返却' : '素材と中身は返却'}）`, 'good');
     this.refreshPreview();
   }
 

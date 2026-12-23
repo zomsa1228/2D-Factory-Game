@@ -25,7 +25,7 @@ export const UI_TARGETS = [
   { id: 'pedals', group: 'buttons', label: 'ペダル（運転中）', selector: '.drive-pad--pedals', fallback: { land: [0.771, 0.728, 0.218, 0.244], port: [0.534, 0.862, 0.442, 0.124] } },
 
   // 画面の表示（HUD）
-  { id: 'task', group: 'hud', label: '作業（課題）', selector: '.hud-task', fallback: { land: [0.012, 0.028, 0.254, 0.172], port: [0.019, 0.055, 0.629, 0.086], compact: [0.019, 0.083, 0.53, 0.083] } },
+  { id: 'task', group: 'hud', label: '課題', selector: '.hud-task', fallback: { land: [0.012, 0.028, 0.254, 0.172], port: [0.019, 0.055, 0.629, 0.086], compact: [0.019, 0.083, 0.53, 0.083] } },
   { id: 'menu', group: 'hud', label: '右上のメニュー', selector: '.hud-topright', fallback: { land: [0.629, 0.017, 0.362, 0.089], port: [0.019, 0.007, 0.961, 0.041], compact: [0.08, 0.005, 0.9, 0.041] } },
   { id: 'compass', group: 'hud', label: 'コンパス', selector: '.compass-bar', fallback: { land: [0.3, 0.614, 0.4, 0.117], port: [0.14, 0.148, 0.72, 0.048], compact: [0.019, 0.05, 0.79, 0.029] } },
   { id: 'clock', group: 'hud', label: '時計', selector: '.hud-clock', fallback: { land: [0.612, 0.535, 0.088, 0.067], port: [0.14, 0.198, 0.299, 0.027], compact: [0.82, 0.052, 0.16, 0.022] } },

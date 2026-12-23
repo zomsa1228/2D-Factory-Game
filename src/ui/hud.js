@@ -33,6 +33,11 @@ import { HOTBAR_SIZE, TOOLS } from '../systems/hotbar.js';
 import { itemIconUrl } from './itemIcons.js';
 import { uiWidth } from './viewScale.js';
 
+/** 通知の色に添えるアイコン（色だけに頼らない。DESIGN.md） */
+const TOAST_ICONS = { good: 'circle-check', warn: 'triangle-alert' };
+/** 操作の結果として鳴る音。これが鳴ったばかりの「できた」の通知は、成功の音を重ねない */
+const RESULT_SOUNDS = ['place', 'placeHeavy', 'remove', 'container', 'pickup', 'craft', 'shopBuy', 'save', 'tickets', 'taskDone', 'hubReady', 'celebrate', 'sonar', 'chargeSet', 'explosion'];
+
 export class Hud {
   constructor(game, root) {
     this.game = game;
@@ -160,12 +165,12 @@ export class Hud {
     events.on('hub:shuttleLaunched', (task) => this.toast(`「${task.title}」を打ち上げました`, 'good'));
     events.on('hub:ready', (task) => this.toast(`「${task.title}」の納品が揃いました。Hub で打ち上げできます`, 'good'));
     events.on('hub:tickets', ({ count, reason }) => this.toast(`チケットを${count}枚もらいました${reason ? `（${reason}）` : ''}`, 'good'));
-    events.on('challenge:started', (active) => this.toast(`チャレンジ「${active.name}」開始。排出口の品物をベルトで投入口へ運んでください（目標 ${active.target}個/分）`, 'good'));
+    events.on('challenge:started', (active) => this.toast(`チャレンジ「${active.name}」開始。排出口の品物をベルトで投入口へ運んでください（目標 毎分${active.target}個）`, 'good'));
     events.on('challenge:ended', ({ message }) => this.toast(message));
     events.on('challenge:cleared', ({ name, title }) => this.toast(`チャレンジ「${name}」クリア！${title ? `称号「${title}」を手に入れました` : ''}`, 'good'));
     events.on('hub:taskCompleted', (task) => {
       // 納品→解放（2026-12-16）: フェーズのステップも帰還したときに解放される
-      const names = [...(task.unlocks ?? []).map((id) => this.game.data.buildings.get(id)?.name), ...(task.features ?? []).map((id) => (id === 'cloud_storage' ? 'インターネット' : null))].filter(Boolean);
+      const names = [...(task.unlocks ?? []).map((id) => this.game.data.buildings.get(id)?.name), ...(task.features ?? []).map((id) => (id === 'cloud_storage' ? 'クラウド倉庫をどこからでも使える機能' : null))].filter(Boolean);
       const unlockText = names.length ? `${names.join('、')}が解放されました。` : `「${task.title}」完了。`;
       this.toast(`シャトルが帰還しました。${unlockText}`, 'good');
       this.renderBuildPalette();
@@ -176,17 +181,7 @@ export class Hud {
       if (this.game.buildMode.active) this.renderBuildPalette();
     });
     events.on('hotbar:changed', () => this.renderHotbar());
-    events.on('save:autosaved', (info) => this.toast(info?.manual ? '保存しました' : '自動保存しました'));
-    // 1.0.0 E6: 採掘機が満杯で止まったら知らせる（読み込み直後と、続けて何台も止まったときはまとめて1回）
-    this.hudStartedAt = performance.now();
-    events.on('miner:full', ({ building, resource }) => {
-      const now = performance.now();
-      if (now - this.hudStartedAt < 15000 || now - (this.minerFullAt ?? -1e9) < 30000) return;
-      this.minerFullAt = now;
-      const game = this.game;
-      const where = game.player ? Math.round(Math.hypot(building.x - game.player.position.x, building.z - game.player.position.z)) : null;
-      this.toast(`採掘機（${game.data.itemName(resource)}）が満杯で止まりました${where != null ? `（${where}m 先）` : ''}。排出口にベルトをつなぐか、中身を取り出してください`, 'warn');
-    });
+    events.on('save:autosaved', (info) => this.toast(info?.manual ? '保存しました' : '自動保存しました', info?.manual ? 'good' : 'info'));
     this.game.inventory.onChange(() => {
       this.renderTask();
       this.renderHotbar();
@@ -274,6 +269,10 @@ export class Hud {
   }
 
   /* ---------------- 通知 ---------------- */
+  /**
+   * tone は全画面で同じ意味にそろえる（#692）
+   *   warn = できなかった・気を付ける（注意の音、押したボタンの揺れ） / good = 操作がうまくいった（成功の音） / info = 知らせ・操作の案内（音なし）
+   */
   toast(message, tone = 'info') {
     // 1.0.0 E13: 押したボタンの操作ができなかったときは、そのボタンを小さく揺らす（無反応にしない）
     if (tone === 'warn' && this.lastPressed && performance.now() - this.lastPressed.at < 450 && this.lastPressed.button.isConnected) {
@@ -284,8 +283,8 @@ export class Hud {
       this.lastPressed = null;
     }
     if (tone === 'warn') this.game.audio?.play('warn');
-    else if (tone === 'good') this.game.audio?.play('success');
-    const toast = el('div', { class: `toast toast--${tone}`, text: message });
+    else if (tone === 'good' && !this.game.audio?.playedWithin?.(RESULT_SOUNDS, 0.25)) this.game.audio?.play('success'); // 設置音など、その操作の音が鳴ったばかりなら重ねない
+    const toast = el('div', { class: `toast toast--${tone}` }, [TOAST_ICONS[tone] ? icon(TOAST_ICONS[tone], { size: 15 }) : null, el('span', { text: message })]);
     this.toastArea.append(toast);
     while (this.toastArea.children.length > 4) this.toastArea.firstElementChild.remove();
     setTimeout(() => toast.classList.add('is-leaving'), 2600);
@@ -301,8 +300,8 @@ export class Hud {
   }
 
   /**
-   * 建築メモ（2026-12-12/12-16 ユーザー）: メモした設備と、素材ごとの「必要合計／持っている数」。足りない素材は赤。
-   * 置いても減らさず、−／✕ で手で消す。
+   * 建築メモ（2026-12-12/12-16 ユーザー）: メモした設備と、素材ごとの「必要合計／持っている数」。足りない素材は薄い文字と点線（#416）。
+   * 置いても減らさず、−／ごみ箱で手で消す。
    */
   // スマホ縦の建築中は、下のセリフが建築メニューに重ならないよう、メニューの上端までの高さを CSS に渡す
   syncPaletteGap() {
@@ -361,7 +360,7 @@ export class Hud {
       small('minus', '1つ減らす', () => memo.setCount(typeId, count - 1)),
       el('span', { class: 'build-memo__count', text: `×${count}` }),
       small('plus', '1つ増やす', () => memo.setCount(typeId, count + 1)),
-      small('x', 'メモから消す', () => memo.remove(typeId)),
+      small('trash-2', 'メモから消す', () => memo.remove(typeId)),
     ]));
     return el('div', { class: 'build-memo' }, [
       head,
@@ -422,7 +421,7 @@ export class Hud {
     if (!task || hub.isDone(task.id) || hub.shuttle?.taskId === task.id) {
       this.taskCard.append(
         el('div', { class: 'hud-task__eyebrow', text: hub.inTutorial ? 'フェーズ0（チュートリアル）' : 'Hub 課題' }),
-        el('div', { class: 'hud-task__title', text: '次の作業を選んでください' }),
+        el('div', { class: 'hud-task__title', text: '次の課題を選んでください' }),
       );
       this.taskStatus = el('p', { class: 'hud-task__note' });
       this.taskCard.append(this.taskStatus);
@@ -512,10 +511,10 @@ export class Hud {
     this.updateShuttleBanner();
     this.updateLaunchButton();
     if (!this.taskStatus) return;
-    let text = 'Hub の「納品」で、持ち物から倉庫に入れます。';
+    let text = 'Hub の「納品」で、持ち物から納品します。';
     if (hub.state === HubState.READY) text = hub.shuttle ? 'シャトルの帰還を待っています。戻ったら打ち上げられます。' : '揃いました。Hub で打ち上げボタンを押してください。';
     if (hub.state === HubState.LAUNCHING) text = '打ち上げ中…';
-    if (hub.state === HubState.SHUTTLE || hub.state === HubState.AWAITING_SELECTION) text = 'Hub で次の作業を選べます（シャトルが飛んでいる間も選べます）。';
+    if (hub.state === HubState.SHUTTLE || hub.state === HubState.AWAITING_SELECTION) text = 'Hub で次の課題を選べます（シャトルが飛んでいる間も選べます）。';
     if (this.taskStatus.textContent !== text) this.taskStatus.textContent = text;
   }
 
@@ -542,7 +541,7 @@ export class Hud {
       const challenge = hub.challenge;
       const active = challenge.active;
       const seconds = challenge.config.seconds ?? 60;
-      text = `チャレンジ ${active.name}: ${challenge.rate} / ${active.target} 個/分`;
+      text = `チャレンジ ${active.name}: 毎分${challenge.rate} / ${active.target}個`;
       if (challenge.elapsedSeconds < seconds) text += `（計測 ${challenge.elapsedSeconds}/${seconds}秒）`;
       ratio = Math.min(1, challenge.rate / Math.max(1, active.target));
     }
@@ -634,7 +633,7 @@ export class Hud {
           oncontextmenu: (event) => {
             event.preventDefault();
             game.buildMemo?.add(def.id);
-            game.hud.toast(`${def.name}を建築メモに足しました`);
+            game.hud.toast(`${def.name}を建築メモに足しました`, 'good');
           },
           title: `${def.description ?? ''}${affordable ? '' : '\n（素材が足りません）'}${unlocked ? '\n右クリックで建築メモに足す' : ''}`,
         },
@@ -682,7 +681,7 @@ export class Hud {
       // 建築メモに足す（2026-12-16）。選んでいる設備を1つ足す。メモは課題の下に出る
       def && !buildMode.removeMode ? iconButton('clipboard-list', 'メモ＋', { title: `${def.name}を建築メモに足す（必要な素材の合計が課題の下に出ます）`, onclick: () => {
         game.buildMemo?.add(def.id);
-        game.hud.toast(`${def.name}を建築メモに足しました`);
+        game.hud.toast(`${def.name}を建築メモに足しました`, 'good');
       } }) : null,
       ...levelTools,
       iconButton('layers', buildMode.sliceOn ? 'スライス: 入' : 'スライス: 切', { pad: 'VIEW', title: '縦スライス: いま置く高さの1段上より上を隠して、その層の全体を見る（高さ T/G に付いてくる）', className: buildMode.sliceOn ? 'is-active' : '', onclick: () => buildMode.toggleSlice() }),
@@ -929,7 +928,7 @@ export class Hud {
               event.preventDefault();
               event.stopPropagation();
               game.targeting?.cycle(dir);
-            }, onclick: (event) => event.stopPropagation() }, [dir < 0 ? `‹ ${keyText}` : `${keyText} ›`]);
+            }, onclick: (event) => event.stopPropagation() }, dir < 0 ? [icon('chevron-left', { size: 12 }), keyText] : [keyText, icon('chevron-right', { size: 12 })]);
             parts.push(el('span', { class: 'hud-prompt__switch' }, [
               switchButton(-1, game.settings?.keyName('targetLeft') ?? 'Z', '左の対象へ切り替え（最初は画面の左端から）'),
               icon('arrow-left-right', { size: 14 }),
@@ -937,13 +936,13 @@ export class Hud {
             ]));
           }
         }
-        // 1.0.0 E3: スマホは対象の名前の右に ✕（選ぶのをやめる）。十字キーの ↓ と同じ
+        // 1.0.0 E3: スマホは対象の名前の右に「やめる」（選ぶのをやめる。✕ は閉じるだけに使う #691）。十字キーの ↓ と同じ
         if (touch) {
-          parts.push(el('span', { class: 'hud-prompt__close', role: 'button', 'aria-label': '選ぶのをやめる', title: '選ぶのをやめる', text: '✕', onpointerdown: (event) => {
+          parts.push(el('span', { class: 'hud-prompt__close', role: 'button', 'aria-label': '選ぶのをやめる', title: '選ぶのをやめる', onpointerdown: (event) => {
             event.preventDefault();
             event.stopPropagation();
             game.targeting?.clear();
-          }, onclick: (event) => event.stopPropagation() }));
+          }, onclick: (event) => event.stopPropagation() }, [icon('locate-off', { size: 13 }), el('span', { text: 'やめる' })]));
         }
         this.prompt.replaceChildren(...parts);
       }
@@ -958,7 +957,7 @@ export class Hud {
         `Tick ${formatNumber(stats.tickMs, 2)}ms  ${stats.ticksPerFrame}tick/フレーム  遅延 ${stats.droppedTicks}`,
         `CPU ${Math.round(stats.cpuLoad * 100)}%  GPU ${formatNumber(stats.gpuMs, 1)}ms${stats.gpuMeasured ? '' : '(推定)'}  GPUメモリ 約${formatNumber(stats.gpuMemoryMB, 0)}MB`,
         `描画 ${stats.renderResolution}  メッシュ ${stats.activeMeshes}`,
-        `設備 ${game.factory.buildings.size}${game.loadGuard.suppressed ? '  負荷警告: 停止中（監視は継続）' : ''}${game.loadGuard.dangerous?.length ? '  ⚠ 高負荷' : ''}`,
+        `設備 ${game.factory.buildings.size}${game.loadGuard.suppressed ? '  負荷警告: 停止中（監視は継続）' : ''}${game.loadGuard.dangerous?.length ? '  高負荷' : ''}`,
       ].join('\n');
     }
   }

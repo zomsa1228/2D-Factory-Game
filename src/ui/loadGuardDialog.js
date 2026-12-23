@@ -4,6 +4,7 @@
  * 再開するには「保証しないこと」への同意（チェック）が必要。
  */
 import { el } from './dom.js';
+import { icon } from './icons.js';
 
 export class LoadGuardDialog {
   constructor(game, root) {
@@ -28,7 +29,9 @@ export class LoadGuardDialog {
       resumeSuppress.disabled = !agree.checked;
     });
     const dialog = el('div', { class: 'guard-dialog' }, [
-      el('div', { class: 'guard-dialog__eyebrow', text: 'EMERGENCY STOP' }),
+      // 閉じる = ゲームに戻る（まだ重ければ、もう一度止まる）
+      el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じて再開', title: '閉じて再開', onclick: () => game.loadGuard.resume() }, [icon('x', { size: 18 })]),
+      el('div', { class: 'guard-dialog__eyebrow', text: '緊急停止' }),
       el('h2', { class: 'guard-dialog__title', id: 'guard-title', text: '負荷が高いため、ゲームを一時停止しました' }),
       el('p', { class: 'guard-dialog__text', text: '次の値が危険な状態のまま続いています。工場・輸送・電力などの時間は止まっています。' }),
       el('ul', { class: 'guard-dialog__reasons' }, reasons.map((reason) => el('li', {}, [el('span', { text: reason.label }), el('span', { class: 'num', text: reason.value }), el('span', { class: 'guard-dialog__limit', text: reason.limit })]))),

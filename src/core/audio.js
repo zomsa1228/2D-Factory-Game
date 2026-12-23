@@ -427,6 +427,12 @@ export class AudioSystem {
     return buffer instanceof AudioBuffer ? buffer : null;
   }
 
+  /** names のどれかが、いまから seconds 秒以内に鳴ったか */
+  playedWithin(names, seconds) {
+    const now = this.ctx?.currentTime;
+    return now !== undefined && names.some((name) => now - (this.lastPlayed.get(name) ?? -Infinity) < seconds);
+  }
+
   /**
    * 音を1回鳴らす
    * @param {string} name SOUNDS の名前

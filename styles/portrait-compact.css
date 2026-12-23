@@ -110,7 +110,7 @@ body.is-compact-portrait .logi-comms:not(.is-dialog) .logi-comms__hint { display
 body.is-compact-portrait .logi-comms.is-dialog { bottom: calc(24px + var(--safe-bottom)); width: calc(100% - 16px); }
 body.is-compact-portrait .logi-comms.is-dialog .logi-comms__text { font-size: 13px; }
 /* 右上の✕は札の中の右上に置く（上に飛び出すと課題に重なる） */
-body.is-compact-portrait .logi-comms:not(.is-dialog) .logi-comms__skip { top: 2px; right: 2px; width: 24px; height: 24px; }
+body.is-compact-portrait .logi-comms:not(.is-dialog) .logi-comms__skip { top: 2px; right: 2px; height: 24px; }
 body.is-compact-portrait .logi-comms:not(.is-dialog) .logi-comms__skip svg { width: 14px; height: 14px; }
 
 /* ---------- 通知: 通信（無ければ課題）の下に、小さく ---------- */
@@ -159,7 +159,6 @@ body.is-compact-portrait .build-palette .palette-item__name {
 body.is-compact-portrait .build-palette .palette-item__key,
 body.is-compact-portrait .build-palette .palette-item__meta { display: none; }
 body.is-compact-portrait .build-palette .palette-item.is-locked .palette-item__meta { display: none; }
-body.is-compact-portrait .build-palette .palette-item.is-locked .palette-item__name::before { content: '🔒 '; font-size: 9px; }
 body.is-compact-portrait .build-palette .palette-group { grid-column: 1 / -1; font-size: 9px; margin: 1px 0 0; }
 body.is-compact-portrait .build-palette .palette-hint { display: none; }
 .palette-info { display: none; }

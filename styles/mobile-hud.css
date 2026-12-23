@@ -325,11 +325,6 @@ body.is-editing-hud .touch-controls .fps-ctl.is-selected {
   align-items: baseline;
   gap: 4px 10px;
 }
-.fps-editor__eyebrow {
-  font: 11px/1 var(--font-mono);
-  letter-spacing: 0.14em;
-  color: var(--line);
-}
 .fps-editor__title {
   font-weight: 700;
   font-size: 14px;
@@ -710,7 +705,6 @@ body.is-touch .touch-controls .fps-btn--interact { --d: 58px; }
     padding: 0;
     margin-bottom: -4px; /* 中身は✕（バーの右上に重ねて置く）だけなので段のすき間を詰める */
   }
-  .fps-editor__eyebrow,
   .fps-editor__title {
     display: none;
   }

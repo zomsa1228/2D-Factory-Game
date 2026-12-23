@@ -69,13 +69,13 @@ export class Fishing {
         const added = game.inventory.add('fish', 1);
         game.audio?.play('pickup');
         game.hud.toast(added ? '魚が釣れました' : '持ち物がいっぱいで魚を逃がしました', added ? 'good' : 'warn');
-      } else if (state.phase === 'bite') game.hud.toast('逃げられました');
-      else game.hud.toast('まだ掛かっていません。浮きが沈んだら引きます');
+      } else if (state.phase === 'bite') game.hud.toast('逃げられました', 'warn');
+      else game.hud.toast('まだ掛かっていません。浮きが沈んだら引きます', 'warn');
       return;
     }
     const { cell, reason } = this.findWater(equip.range ?? 6);
     if (!cell) {
-      game.hud.toast(reason);
+      game.hud.toast(reason, 'warn');
       return;
     }
     const y = game.factory.surfaceHeight?.(cell.x, cell.z) ?? 0;

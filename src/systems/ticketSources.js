@@ -116,7 +116,7 @@ export class RandomTaskSystem {
       const name = this.data.itemName ? this.data.itemName(task.item) : task.item;
       this.task = null;
       this.delivered = 0;
-      this.hub?.addTickets(task.tickets, `ランダムタスク ${name}×${task.amount}`);
+      this.hub?.addTickets(task.tickets, `ランダム課題 ${name}×${task.amount}`);
       this.events.emit('randomTask:completed', task);
     }
     this.events.emit('hub:changed', null);
