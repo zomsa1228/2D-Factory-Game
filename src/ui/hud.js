@@ -847,7 +847,7 @@ export class Hud {
     // 素手・ピッケルなどの道具は「調べる」と同じ（選んでいる対象に使う）
     let attack = !type || type === 'tool' || type === 'feed' ? interact : { text: '使う', ready: false };
     if (attackLabels[type]) attack = { text: attackLabels[type], ready: true };
-    else if (type === 'food') attack = { text: target?.kind === 'farmAction' && target.action === 'feed' && target.item === selected.item && reach(target) ? 'あげる' : '食べる', ready: true };
+    else if (type === 'food') attack = { text: target?.kind === 'farmAction' && target.action === 'feed' && target.item === selected.item && reach(target) ? 'あげる' : game.canPlantFood(selected.item) ? '植える' : '食べる', ready: true };
     else if (type === 'seed') attack = { text: '蒔く', ready: Boolean(game.seedSpot()) };
     else if (type === 'scanner') attack = { text: 'スキャン', ready: true };
     else if (type === 'detonator') attack = { text: '起爆', ready: true };

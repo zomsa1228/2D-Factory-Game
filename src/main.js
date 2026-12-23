@@ -76,7 +76,7 @@ import { saveStore } from './core/saveStore.js';
 import { readPendingWorld, clearPendingWorld, browserSaveWorld, makeWorldConfig, reloadIntoWorld, seedFromText } from './systems/worldSession.js';
 import { migrateLegacyPipes } from './systems/pipeLinks.js';
 import { migrateFluidFuels } from './systems/fuelMigration.js';
-import { FarmWorld, CROPS } from './systems/farmWorld.js';
+import { FarmWorld, CROPS, PLANTABLE } from './systems/farmWorld.js';
 import { ANIMALS } from './systems/animals.js';
 import { wallBox } from './systems/walls.js';
 import { AreaSystem } from './systems/areas.js';
@@ -1594,6 +1594,11 @@ class Game {
     return best;
   }
 
+  /** 食べ物のうち植えられる物（人参）で、近くに耕した空きの畑がある */
+  canPlantFood(item, point = null) {
+    return Boolean(PLANTABLE[item]) && this.data.items.get(item)?.equip?.type === 'food' && Boolean(this.seedSpot(point));
+  }
+
   /** 種を蒔く。畑の1マス（2×2）にまとめて植え、種は植えた数だけ使う（2026-12-16） */
   sowSeed(item, point = null) {
     const spot = this.seedSpot(point);
@@ -2044,7 +2049,7 @@ class Game {
         this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
         return;
       }
-      if (equip.type === 'seed') {
+      if (equip.type === 'seed' || this.canPlantFood(entry.item, point)) {
         if (this.canUseButtons()) this.sowSeed(entry.item, point);
         return;
       }
@@ -2210,11 +2215,15 @@ class Game {
       this.sowSeed(entry.item);
       return;
     }
-    // 食べ物: 家畜を選んでいて、その家畜の餌ならあげる。それ以外は食べる
+    // 食べ物: 家畜を選んでいて、その家畜の餌ならあげる。人参のように植えられる物は、近くに耕した空きの畑があれば植える。それ以外は食べる
     if (equip.type === 'food') {
       const target = this.interactionTarget;
       if (target?.kind === 'farmAction' && target.action === 'feed' && target.item === entry.item && (target.distance ?? 0) <= (target.range ?? Infinity)) {
         this.interact(target);
+        return;
+      }
+      if (this.canPlantFood(entry.item)) {
+        this.sowSeed(entry.item);
         return;
       }
       this.useSelectedTool();
