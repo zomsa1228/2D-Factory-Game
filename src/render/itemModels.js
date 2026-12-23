@@ -198,6 +198,43 @@ function ingot(k, color) {
   k.box(shade(color, 0.8), 0.05, 0.004, 0.12, 0, 0.075, 0);
 }
 
+/* ---------- 同じ形を使い回す部品 ---------- */
+/** 管（鋼管・鉄管） */
+function tube(k, c) {
+  k.pipe(c, 0.28, 0.105, 0, 0.0525, 0, 'z', { tessellation: 8 });
+  k.pipe('#17191c', 0.282, 0.07, 0, 0.0525, 0, 'z', { tessellation: 8 });
+  k.pipe(shade(c, 1.25), 0.025, 0.113, 0, 0.0525, -0.1, 'z', { tessellation: 8 });
+  k.pipe(shade(c, 1.25), 0.025, 0.113, 0, 0.0525, 0.1, 'z', { tessellation: 8 });
+}
+
+/** 銃のバレル: 薬室側が太い筒と銃口 */
+function gunBarrel(k, c) {
+  k.pipe(c, 0.28, 0.042, 0, 0.04, 0, 'z', { tessellation: 10 });
+  k.pipe(shade(c, 0.85), 0.09, 0.075, 0, 0.04, -0.095, 'z', { tessellation: 10 });
+  k.pipe(shade(c, 1.3), 0.012, 0.08, 0, 0.04, -0.05, 'z', { tessellation: 10 });
+  k.pipe(shade(c, 1.3), 0.03, 0.054, 0, 0.04, 0.125, 'z', { tessellation: 10 });
+  k.pipe('#17191c', 0.004, 0.026, 0, 0.04, 0.141, 'z', { tessellation: 8 });
+}
+
+/** 銃のボルト: 丸い本体と、横に出たハンドル */
+function gunBolt(k, c) {
+  k.pipe(c, 0.2, 0.062, -0.02, 0.034, 0, 'z', { tessellation: 10 });
+  k.pipe(shade(c, 1.25), 0.04, 0.046, -0.02, 0.034, 0.115, 'z', { tessellation: 10 });
+  k.pipe(shade(c, 0.7), 0.025, 0.072, -0.02, 0.036, -0.1, 'z', { tessellation: 10 });
+  k.pipe(shade(c, 1.1), 0.09, 0.02, 0.045, 0.036, -0.06, 'x', { tessellation: 8 });
+  k.box(shade(c, 0.7), 0.036, 0.036, 0.036, 0.1, 0.018, -0.06, { ry: Math.PI / 4 });
+}
+
+/** 銃のフレーム: 横に寝かせた機関部（前後に長い胴・握り・用心金）。素材は色と留め具の色で分ける */
+function gunFrame(k, c, pin) {
+  k.box(c, 0.07, 0.045, 0.27, -0.04, 0, 0);
+  k.box(shade(c, 0.8), 0.03, 0.047, 0.15, -0.055, 0, 0.02);
+  k.box(shade(c, 0.9), 0.11, 0.04, 0.055, 0.045, 0, -0.095, { ry: 0.3 });
+  k.box(shade(c, 0.7), 0.05, 0.02, 0.012, 0.02, 0.012, 0.03);
+  k.box(shade(c, 0.7), 0.012, 0.02, 0.09, 0.045, 0.012, -0.012);
+  for (const z of [-0.105, 0.105]) k.cylinder(pin, 0.008, 0.02, 0.02, -0.03, 0.045, z, { tessellation: 8 });
+}
+
 /* ---------- アイテムごとのモデル ---------- */
 const BUILDERS = {
   iron_ore: (k, c) => orePile(k, c, '#4f5358', 11),
@@ -268,12 +305,24 @@ const BUILDERS = {
       k.box(DARK, 0.04, 0.004, 0.008, x, 0.101, z, { ry });
     }
   },
-  steel_pipe: (k, c) => {
-    k.pipe(c, 0.28, 0.105, 0, 0.0525, 0, 'z', { tessellation: 8 });
-    k.pipe('#17191c', 0.282, 0.07, 0, 0.0525, 0, 'z', { tessellation: 8 });
-    k.pipe(shade(c, 1.25), 0.025, 0.113, 0, 0.0525, -0.1, 'z', { tessellation: 8 });
-    k.pipe(shade(c, 1.25), 0.025, 0.113, 0, 0.0525, 0.1, 'z', { tessellation: 8 });
+  steel_pipe: (k, c) => tube(k, c),
+  /* 銃の部品（gen-guns.py の PARTS）。鉄と鋼は形を同じにして色で分ける */
+  iron_pipe: (k, c) => tube(k, c),
+  steel_rod: (k, c) => {
+    for (const [x, y] of [[-0.024, 0.018], [0.024, 0.018], [0, 0.056]]) {
+      k.pipe(c, 0.28, 0.038, x, y, 0, 'z', { tessellation: 6 });
+      for (const z of [-0.132, 0.132]) k.pipe(shade(c, 1.35), 0.02, 0.041, x, y, z, 'z', { tessellation: 6 });
+    }
   },
+  iron_barrel: (k, c) => gunBarrel(k, c),
+  steel_barrel: (k, c) => gunBarrel(k, c),
+  iron_bolt: (k, c) => gunBolt(k, c),
+  steel_bolt: (k, c) => gunBolt(k, c),
+  wood_frame: (k, c) => gunFrame(k, c, BRASS),
+  iron_frame: (k, c) => gunFrame(k, c, GUNMETAL),
+  steel_frame: (k, c) => gunFrame(k, c, STEEL),
+  aluminum_frame: (k, c) => gunFrame(k, c, DARK),
+  polymer_frame: (k, c) => gunFrame(k, c, ORANGE),
   steel_beam: (k, c) => {
     k.box(c, 0.13, 0.02, 0.28, 0, 0, 0);
     k.box(shade(c, 0.85), 0.026, 0.08, 0.28, 0, 0.02, 0);
@@ -994,6 +1043,7 @@ export const ICON_VIEWS = {
   object_scanner: SIDE,
   chainsaw: SIDE,
   iron_rod: { alpha: -Math.PI / 2 - 0.9, beta: 0.8 },
+  steel_rod: { alpha: -Math.PI / 2 - 0.9, beta: 0.8 },
   bow: TOP_DIAGONAL,
   fish: SIDE,
   cooked_fish: { alpha: -Math.PI / 2 - 0.6, beta: 0.75 },

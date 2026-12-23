@@ -555,6 +555,83 @@
       }
     },
     {
+      "id": "iron_pipe",
+      "name": "鉄管",
+      "category": "basic_part",
+      "color": "#8f979f",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_rod",
+      "name": "鋼鉄のロッド",
+      "category": "basic_part",
+      "color": "#737d88",
+      "stackSize": 64
+    },
+    {
+      "id": "iron_barrel",
+      "name": "鉄バレル",
+      "category": "basic_part",
+      "color": "#7d858d",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_barrel",
+      "name": "鋼バレル",
+      "category": "basic_part",
+      "color": "#4c545d",
+      "stackSize": 64
+    },
+    {
+      "id": "iron_bolt",
+      "name": "鉄ボルト",
+      "category": "basic_part",
+      "color": "#a0a8b0",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_bolt",
+      "name": "鋼ボルト",
+      "category": "basic_part",
+      "color": "#66707b",
+      "stackSize": 64
+    },
+    {
+      "id": "wood_frame",
+      "name": "木材フレーム",
+      "category": "basic_part",
+      "color": "#8b6a3e",
+      "stackSize": 64
+    },
+    {
+      "id": "iron_frame",
+      "name": "鉄フレーム",
+      "category": "basic_part",
+      "color": "#8d959d",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_frame",
+      "name": "鋼鉄フレーム",
+      "category": "basic_part",
+      "color": "#565e68",
+      "stackSize": 64
+    },
+    {
+      "id": "aluminum_frame",
+      "name": "アルミフレーム",
+      "category": "basic_part",
+      "color": "#aab6bf",
+      "stackSize": 64
+    },
+    {
+      "id": "polymer_frame",
+      "name": "ポリマーフレーム",
+      "category": "basic_part",
+      "color": "#3a3f45",
+      "stackSize": 64
+    },
+    {
       "id": "gun_volcanic",
       "name": "Volcanic pistol",
       "category": "equipment",

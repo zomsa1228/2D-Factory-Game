@@ -8,6 +8,7 @@
  *     <展開したフォルダ>/
  *       RetroFleshed_Arsenal128_v2_GameReady_256_Lossless/
  *       RetroFleshed_Arsenal128_v2_GameReady_512_Lossless/
+ *       RetroFleshed_Arsenal128_v2_GameReady_1024_Lossless/（あれば。画面の細かいPC用）
  *       RetroFleshed_Arsenal128_v2_Ammo_Attachments_MuzzleVFX/
  *       RetroFleshed_Arsenal128_v2_RealAudio_CC0_WAV_OGG/
  *
@@ -15,6 +16,7 @@
  *   guns/<id>.glb        銃の形（LOD0。動く部品・ソケットの名前はそのまま、テクスチャは外す）
  *   tex256/<id>.jpg      銃の色のテクスチャ 256px（ふだん）
  *   tex512/<id>.jpg      同じく 512px（オプションで選ぶ高画質）
+ *   tex1024/<id>.jpg     同じく 1024px（1024 のパックがあるときだけ）
  *   att/<id>.glb         アタッチメント（LOD1＋256px の色テクスチャを中に入れる）
  *   flash/<id>.glb       マズルフラッシュ（4×4 コマの炎、テクスチャは 256px）
  *   ammo/<id>.glb        弾と空薬莢（LOD1＋256px）
@@ -37,6 +39,8 @@ const OUT = path.join(ROOT, 'assets', 'guns', 'arsenal');
 const SOUND_OUT = path.join(OUT, '_sounds'); // 作業用（最後に sounds.bin にまとめて消す）
 const P256 = path.join(PACKS, 'RetroFleshed_Arsenal128_v2_GameReady_256_Lossless');
 const P512 = path.join(PACKS, 'RetroFleshed_Arsenal128_v2_GameReady_512_Lossless');
+const P1024 = path.join(PACKS, 'RetroFleshed_Arsenal128_v2_GameReady_1024_Lossless');
+const TEXTURES = [[256, P256], [512, P512], ...(fs.existsSync(P1024) ? [[1024, P1024]] : [])];
 const EXTRA = path.join(PACKS, 'RetroFleshed_Arsenal128_v2_Ammo_Attachments_MuzzleVFX');
 const AUDIO = path.join(PACKS, 'RetroFleshed_Arsenal128_v2_RealAudio_CC0_WAV_OGG', 'audio');
 
@@ -49,7 +53,7 @@ const weapons = new Map(manifest.weapons.map((w) => [w.id, w]));
 const flashProfiles = JSON.parse(fs.readFileSync(path.join(EXTRA, 'muzzle_flashes', 'muzzle_flash_profiles.json'), 'utf8')).profiles;
 const audioProfiles = JSON.parse(fs.readFileSync(path.join(AUDIO, 'audio_profiles.json'), 'utf8'));
 
-for (const dir of ['guns', 'tex256', 'tex512', 'att', 'flash', 'ammo']) fs.mkdirSync(path.join(OUT, dir), { recursive: true });
+for (const dir of ['guns', 'tex256', 'tex512', 'tex1024', 'att', 'flash', 'ammo']) fs.mkdirSync(path.join(OUT, dir), { recursive: true });
 fs.mkdirSync(SOUND_OUT, { recursive: true });
 
 const jpg = (file, size) => sharp(file).resize(size, size, { fit: 'fill' }).flatten({ background: '#000' }).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
@@ -93,9 +97,9 @@ for (const id of gunModels) {
   const doc = await io.read(rel(P256));
   await slimGeometry(doc);
   await io.write(path.join(OUT, 'guns', `${id}.glb`), doc);
-  for (const [size, dir, outDir] of [[256, P256, 'tex256'], [512, P512, 'tex512']]) {
+  for (const [size, dir] of TEXTURES) {
     const file = path.join(dir, 'textures', w.class, id, 'albedo.png');
-    fs.writeFileSync(path.join(OUT, outDir, `${id}.jpg`), await jpg(file, size));
+    fs.writeFileSync(path.join(OUT, `tex${size}`, `${id}.jpg`), await jpg(file, size));
   }
   const a = audioProfiles[id] ?? w.audio_profile ?? {};
   for (const clip of [a.fire_close, a.suppressed, ...(a.foley ?? [])]) if (clip) sounds.add(clip);
@@ -184,7 +188,7 @@ out.sounds.sort((a, b) => a.id.localeCompare(b.id));
 
 // ---- まとめる（.bin） ----
 // 遊べる版は置けるファイルの数に上限があるので、1つずつのファイルを数個の .bin にまとめる。
-// 銃は2つ（銃のモデル＋256px の色テクスチャ）、512px のテクスチャ、common（表・アタッチメント・炎・弾・音）。
+// 銃は2つ（銃のモデル＋256px の色テクスチャ）、512px（と1024px）のテクスチャ、common（表・アタッチメント・炎・弾・音）。
 // manifest.files に「元のパス → [まとめたファイル, 始まり, 長さ]」を入れ、ゲームは必要なまとまりを1回だけ読んで切り出す。
 const GROUP = { pistol: 'a', revolver: 'a', mp: 'a', smg: 'a', carbine: 'a', shotgun: 'a' }; // ほかは b（ライフル・狙撃・機関銃・レバー）
 const classOf = new Map(items.filter((i) => i.equip?.model).map((i) => [i.equip.model, i.equip.gunClass]));
@@ -198,7 +202,7 @@ for (const id of Object.keys(out.guns)) {
   const bin = `guns-${GROUP[classOf.get(id)] ?? 'b'}.bin`;
   put(bin, `guns/${id}.glb`, path.join(OUT, 'guns', `${id}.glb`));
   put(bin, `tex256/${id}.jpg`, path.join(OUT, 'tex256', `${id}.jpg`));
-  put('tex512.bin', `tex512/${id}.jpg`, path.join(OUT, 'tex512', `${id}.jpg`));
+  for (const size of [512, 1024]) put(`tex${size}.bin`, `tex${size}/${id}.jpg`, path.join(OUT, `tex${size}`, `${id}.jpg`));
 }
 for (const kind of ['att', 'flash', 'ammo']) for (const f of fs.readdirSync(path.join(OUT, kind)).sort()) put('common.bin', `${kind}/${f}`, path.join(OUT, kind, f));
 for (const f of fs.readdirSync(SOUND_OUT).filter((n) => n.endsWith('.mp3')).sort()) put('common.bin', `sounds/${f}`, path.join(SOUND_OUT, f));
@@ -223,7 +227,7 @@ for (const [bin, list] of bins) {
   head.writeUInt32LE(json.length, 0);
   write(Buffer.concat([head, json, body]));
 }
-for (const dir of ['guns', 'tex256', 'tex512', 'att', 'flash', 'ammo']) fs.rmSync(path.join(OUT, dir), { recursive: true, force: true });
+for (const dir of ['guns', 'tex256', 'tex512', 'tex1024', 'att', 'flash', 'ammo']) fs.rmSync(path.join(OUT, dir), { recursive: true, force: true });
 fs.rmSync(SOUND_OUT, { recursive: true, force: true });
 
 fs.rmSync(path.join(OUT, 'manifest.json'), { force: true });
