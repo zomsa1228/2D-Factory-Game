@@ -180,7 +180,10 @@ PARTS = [
 ]
 PART_IDS = {p[0] for p in PARTS}
 
-# ---- 銃の材料（アイテムツリー item-tree/gunpowder-guns の「レシピ材料」そのまま。72丁とも「製品決定」） ----
+# 1つのレシピで直接使う素材の種類の上限（仕様 #668）
+MAX_INPUTS = 4
+
+# ---- 銃の材料（アイテムツリー item-tree/gunpowder-guns の「レシピ材料」どおり。違うのは KRISS Vector だけ。72丁とも「製品決定」） ----
 # フレームは素材だけ書く（iron = iron_frame）。右の名前はツリーでの名前（ゲームの名前と違う銃だけ）
 GUN_PARTS = {
     'gun_p16': 'polymer:5 iron:2 steel_bolt:1 steel_barrel:1',  # Glock 17
@@ -208,7 +211,8 @@ GUN_PARTS = {
     'gun_mp7a1': 'polymer:8 iron:3 steel_bolt:2 steel_barrel:2',
     'gun_p90': 'polymer:9 iron:2 steel_bolt:2 steel_barrel:2',
     'gun_uzi': 'steel:9 steel_bolt:2 wood:2 steel_barrel:2',
-    'gun_vector': 'polymer:8 aluminum:2 iron:2 steel_bolt:1 steel_barrel:2',
+    # ツリーは鉄フレーム2も入れて5種類。素材は4つまで（仕様 #668）なので、鉄フレームの分をアルミフレームへ寄せた（仮）
+    'gun_vector': 'polymer:8 aluminum:4 steel_bolt:1 steel_barrel:2',
     'gun_mp46': 'aluminum:7 iron:4 steel_bolt:2 steel_barrel:2',  # SIG MPX
     'gun_evo3': 'polymer:8 iron:3 steel_bolt:2 steel_barrel:2',
     'gun_ppsh41': 'steel:5 steel_bolt:2 wood:3 steel_barrel:2',
@@ -585,6 +589,8 @@ def main():
         new_r.append(recipe(f'craft_{aid}', name, 'equipment_workshop', 2, [(powder, amount), ('iron_rod', rod)], [(aid, count)], 4))
     new_r += att_recipes
     recipes_doc['recipes'] = kept_r[:insert_r] + new_r + kept_r[insert_r:]
+    too_many = [r['id'] for r in recipes_doc['recipes'] if len(r['inputs']) > MAX_INPUTS]
+    assert not too_many, f'素材が{MAX_INPUTS}つを超えるレシピ: {too_many}'
 
     ids = {it['id'] for it in items_doc['items']}
     for r in new_r:
