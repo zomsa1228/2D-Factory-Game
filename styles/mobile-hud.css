@@ -227,6 +227,13 @@ body.is-driving .touch-controls .fps-zone {
   body.is-touch .touch-controls .fps-btn--dash { --d: 48px; }
 }
 
+/* ---------- 幅の狭いタブレット（縦画面など） ----------
+   既定の配置だと、ホットバーの右端が「スライド」に重なる。道具の説明とホットバーの上、ジャンプの左へ移す */
+@media (min-width: 601px) and (max-width: 900px) and (min-height: 521px) {
+  .touch-controls .fps-btn--jump { bottom: calc(118px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--slide { right: calc(206px + var(--safe-right)); bottom: calc(130px + var(--safe-bottom)); }
+}
+
 /* ---------- スマホ縦画面（下端のホットバーの上にまとめる） ---------- */
 @media (orientation: portrait) and (max-width: 600px) {
   .touch-controls .fps-zone { width: calc(55 * var(--vw, 1vw)); height: calc(42 * var(--vh, 1vh)); bottom: calc(86px + var(--safe-bottom)); }

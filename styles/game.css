@@ -81,7 +81,9 @@ body {
   font-family: var(--font-pixel);
 }
 
-#ui-root > * {
+/* 直下の要素は押せる。:where で弱くして、表示だけの物（印・方位・セリフなど）の pointer-events: none が勝つようにする。
+   強いままだと、表示の所を押したときに、その下の地面・設備に届かない（2.51.1） */
+:where(#ui-root > *) {
   pointer-events: auto;
 }
 
