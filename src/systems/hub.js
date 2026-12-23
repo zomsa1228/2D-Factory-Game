@@ -204,6 +204,26 @@ export class HubSystem {
     return { text, done, total, percent };
   }
 
+  /**
+   * 解放の進み具合（2026-12-23 ユーザー決定 #728 #658。課題の進み具合とは混ぜない）。
+   * 分母は課題（チュートリアル＋全フェーズ）で解放される設備・機能。最初から使える設備は数えない。
+   * @returns {{ done:number, total:number, percent:number, groups: Array<{ name:string, open:boolean, entries: Array<{ id:string, feature:boolean, done:boolean, stage:string }> }> }}
+   */
+  unlockProgress() {
+    const seen = new Set();
+    const entriesOf = (tasks) => tasks.flatMap((task) => [
+      ...(task.unlocks ?? []).filter((id) => this.data.buildings.has(id) && !this.data.buildings.get(id).legacy).map((id) => ({ id, feature: false, done: this.factory.unlocked.has(id), stage: task.stage })),
+      ...(task.features ?? []).map((id) => ({ id, feature: true, done: this.factory.features.has(id), stage: task.stage })),
+    ]).filter((entry) => !seen.has(entry.id) && seen.add(entry.id));
+    const groups = [
+      { name: 'チュートリアル', open: true, entries: entriesOf(this.tutorial) },
+      ...this.phases.map((phase) => ({ name: phase.independent ? phase.name : `フェーズ${phase.number}「${phase.name}」`, open: this.phaseOpen(phase), entries: entriesOf(phase.steps) })),
+    ].filter((group) => group.entries.length);
+    const all = groups.flatMap((group) => group.entries);
+    const done = all.filter((entry) => entry.done).length;
+    return { done, total: all.length, percent: all.length ? Math.floor((done / all.length) * 100) : 0, groups };
+  }
+
   get state() {
     if (this.launch) return HubState.LAUNCHING;
     const task = this.currentTask;
