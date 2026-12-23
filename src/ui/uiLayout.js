@@ -39,7 +39,7 @@ export const UI_TARGETS = [
   { id: 'buildCamera', group: 'hud', label: '建築中のカメラボタン', selector: '.build-camera', fallback: { land: [0.019, 0.267, 0.109, 0.122], port: [0.743, 0.473, 0.228, 0.052] } },
   { id: 'driveBar', group: 'hud', label: '運転中の表示', selector: '.drive-bar', fallback: { land: [0.342, 0.836, 0.316, 0.147], port: [0.019, 0.79, 0.961, 0.058] } },
   { id: 'shuttle', group: 'hud', label: 'シャトルの表示', selector: '.shuttle-banner', fallback: { land: [0.411, 0, 0.177, 0.15], port: [0.314, 0, 0.372, 0.064] } },
-  { id: 'powerAlert', group: 'hud', label: '電力不足の表示', selector: '.power-alert', fallback: { land: [0.4, 0.103, 0.2, 0.062], port: [0.27, 0.162, 0.46, 0.036], compact: [0.27, 0.25, 0.46, 0.034] } },
+  { id: 'powerAlert', group: 'hud', label: '電力不足の表示', selector: '.power-alert', fallback: { land: [0.36, 0.103, 0.28, 0.123], port: [0.18, 0.162, 0.64, 0.07], compact: [0.18, 0.25, 0.64, 0.07] } },
   { id: 'launch', group: 'hud', label: '打ち上げボタン', selector: '.launch-button', fallback: { land: [0.475, 0.45, 0.153, 0.1], port: [0.447, 0.764, 0.32, 0.043] } },
 
   // パネル・ダイアログ・通知

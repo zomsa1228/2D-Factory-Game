@@ -411,6 +411,17 @@ body {
   animation: power-alert-in 0.22s var(--ease-out, ease-out);
 }
 .power-alert[hidden] { display: none; }
+/* 再開ボタン（#672）。落ちた電力網があるときだけ出す */
+.power-alert__restart { pointer-events: auto !important; min-height: 32px; margin: 0 -8px 0 4px; }
+.power-alert__pad { color: var(--ink); font-weight: 400; }
+.power-alert:not(.can-restart) :is(.power-alert__restart, .power-alert__pad) { display: none !important; }
+.is-touch .power-alert__restart { min-height: 44px; }
+.is-power-out:has(.power-alert.can-restart) .hud-toasts { margin-top: 70px; }
+.is-power-out.is-touch:has(.power-alert.can-restart) .hud-toasts { margin-top: 82px; }
+.power-stopped { display: grid; gap: 8px; justify-items: start; }
+.power-restart { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.power-restart li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.is-touch :is(.power-stopped, .power-restart) .btn { min-height: 44px; }
 .is-power-out .hud-toasts { margin-top: 58px; }
 @keyframes power-alert-in { from { opacity: 0; transform: translate(-50%, -8px); } }
 @media (prefers-reduced-motion: reduce) { .power-alert { animation: none; } }
@@ -2437,6 +2448,9 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
   .power-alert { padding: 2px 8px 2px 16px; }
   /* 建築中は右側の建築メニューに重ならないよう、メニューのすぐ左に寄せる */
   body:has(.build-palette:not([hidden])) .power-alert { left: auto; right: calc(100% - var(--build-palette-left, 100%) + 6px); transform: none; animation: none; }
+  /* 建築中は幅が足りないので出さない（建築を終えると出る） */
+  body:has(.build-palette:not([hidden])) .power-alert__restart { display: none; }
+  .is-power-out.is-touch:has(.power-alert.can-restart) .hud-toasts { margin-top: 56px; }
   .is-power-out .hud-toasts { margin-top: 26px; }
 
   .hud-perf {
@@ -3060,6 +3074,7 @@ body.is-touch.is-driving .hud-bottom {
     font-size: 12px;
   }
   .is-power-out .hud-toasts { margin-top: 34px; }
+  .is-power-out.is-touch:has(.power-alert.can-restart) .hud-toasts { margin-top: 58px; }
 
   /* 右下のボタンは小さめの 2×2 にまとめ、画面の中央を空ける */
   .touch-actions {

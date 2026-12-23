@@ -196,7 +196,7 @@ components:
 
 - **状態ランプ** → `@src/render/statusLamps.js`: 設備の正面の右の角の信号塔。緑 #5fe08a=動作、橙 #f0a33a=待ち、赤 #ff4a3d=停止（赤だけ明滅）。
 - **搬入出口** → `@src/render/transportModels.js#portMarker`: ベルトの出入り口（ベルト幅の開口＋のれん）。縁の色で搬入 #4fd1b8・搬出 #f08a2c、燃料口は庇が黄黒の縞。
-- **電力不足の表示** → `@styles/game.css#.power-alert`: 電力網が止まっている間、上の中央に出し続ける板。枠と文字は warn、左端に黄黒の警告帯、稲妻のアイコン。通知はこの下に出す。
+- **電力不足の表示** → `@styles/game.css#.power-alert`: 電力網が止まっている間、上の中央に出し続ける板。枠と文字は warn、左端に黄黒の警告帯、稲妻のアイコン。再開ボタンはふつうのボタンの色（主ボタンにしない）。通知はこの下に出す。
 - **停車位置** → `@src/render/statusLamps.js#StopMarkings`: 白い枠と斜線の地面の模様。
 
 ## Do's and Don'ts

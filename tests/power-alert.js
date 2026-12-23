@@ -1,4 +1,4 @@
-// 電力不足で止まったときの通知と画面の表示（#707）。使い方: python3 -m http.server 8765 を起動してから node tests/power-alert.js
+// 電力不足で止まったときの通知と画面の表示と再開ボタン（#707・#672）。使い方: python3 -m http.server 8765 を起動してから node tests/power-alert.js
 const { chromium, devices } = require('playwright');
 const OUT = process.env.OUT_DIR || '.';
 const ONLY = process.env.ONLY?.split(',');
@@ -69,10 +69,25 @@ const TARGETS = [
     }, count);
     let now = await state();
     check('材料が無くて動かない間は出ない', !now.shown && now.stopped === 0, JSON.stringify(now));
+    const fuel = (amount) => page.evaluate((n) => window.grids.forEach(({ generator }) => {
+      generator.fuel = n ? { item: 'wood', amount: n } : null;
+      if (!n) generator.fuelEnergy = 0;
+    }), amount);
+    const until = (test) => page.waitForFunction(test, null, { timeout: 15000 }).catch(() => {});
+    const press = (selector) => (options.hasTouch ? page.locator(selector).first().tap() : page.locator(selector).first().click());
+    const restartShown = () => page.evaluate(() => Boolean(document.querySelector('.power-alert__restart')?.checkVisibility()));
     await work(1);
-    await page.waitForFunction(() => !document.querySelector('.power-alert').hidden, null, { timeout: 20000 }).catch(() => {});
+    await until(() => !document.querySelector('.power-alert').hidden);
     now = await state();
-    check('止まったら表示と通知が出る', now.shown && now.inside && now.toasts === 1, JSON.stringify(now));
+    check('燃料が無いと表示と通知が出る', now.shown && now.toasts === 1, JSON.stringify(now));
+    check('まだ動いたことが無い電力網には再開ボタンを出さない', !(await restartShown()));
+    await fuel(50);
+    await until(() => document.querySelector('.power-alert').hidden);
+    check('初めての発電はそのまま動く', !(await state()).shown);
+    await fuel(0);
+    await until(() => game.factory.power.trippedCount === 1 && !document.querySelector('.power-alert').hidden);
+    now = await state();
+    check('動いていた電力網が落ちたら表示・通知・再開ボタン', now.shown && now.inside && now.toasts === 2 && await restartShown(), JSON.stringify(now));
     await page.waitForTimeout(700);
     // 重なり: 課題・右上のメニュー・コンパス・時計・通知
     const overlaps = () => page.evaluate(() => {
@@ -94,17 +109,40 @@ const TARGETS = [
     check('建築中も重ならない', hit.length === 0, hit.join(' '));
     await page.screenshot({ path: `${OUT}/power_${name}_build.png` });
     await page.evaluate(() => game.toggleBuildMode());
+    await press('.power-alert__restart');
+    await page.waitForTimeout(300);
+    check('電力が足りないと再開しない', await page.evaluate(() => game.factory.power.trippedCount === 1 && window.toasts.at(-1).includes('再開できません')));
+    await fuel(50);
+    await page.waitForTimeout(1500);
+    check('燃料を足しても自動では再開しない', await page.evaluate(() => game.factory.power.trippedCount === 1 && !window.grids[0].maker.powered && window.grids[0].generator.fuel.amount === 50));
+    check('落ちた印がセーブに残る', await page.evaluate(() => game.factory.toJSON().buildings.filter((b) => b.tripped).length === 2));
+    await press('.power-alert__restart');
+    await until(() => document.querySelector('.power-alert').hidden);
+    check('押すと再開する', await page.evaluate(() => window.grids[0].maker.powered && game.factory.power.trippedCount === 0));
     await work(2);
-    await page.waitForFunction(() => game.hud.powerStopped === 2, null, { timeout: 20000 }).catch(() => {});
+    await until(() => window.grids[1].maker.energized && window.grids[1].maker.running);
+    await fuel(0);
+    await until(() => game.factory.power.trippedCount === 2 && game.hud.powerStopped === 2);
     now = await state();
-    check('2つ目が止まったら数が出る', now.text.includes('2か所'), JSON.stringify(now));
-    await page.evaluate(() => window.grids.forEach(({ generator }) => { generator.fuel = { item: 'wood', amount: 50 }; }));
-    await page.waitForFunction(() => document.querySelector('.power-alert').hidden, null, { timeout: 30000 }).catch(() => {});
-    now = await state();
-    check('電力が戻ったら消える', !now.shown && now.stopped === 0, JSON.stringify(now));
+    check('2つ落ちたら数が出る', now.text.includes('2か所'), JSON.stringify(now));
+    await fuel(50);
+    await press('.power-alert__restart');
+    await page.waitForTimeout(500);
+    const rows = await page.locator('.power-restart li').count();
+    check('2つ以上なら選ぶ画面が開く', rows === 2, String(rows));
+    await page.screenshot({ path: `${OUT}/power_${name}_list.png` });
+    await press('.power-restart .btn');
+    await until(() => game.factory.power.trippedCount === 1);
+    check('選んだ電力網だけ再開する', await page.evaluate(() => game.factory.power.trippedCount === 1));
+    await page.evaluate(() => game.panels.open('machine', window.grids.find((g) => g.maker.tripped).maker.id));
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}/power_${name}_machine.png` });
+    await press('.power-stopped .btn');
+    await until(() => document.querySelector('.power-alert').hidden);
+    check('設備の画面からも再開できる', await page.evaluate(() => game.factory.power.trippedCount === 0));
     await page.waitForTimeout(900);
-    const sounds = await page.evaluate(() => window.sounds.filter((s) => ['alarm', 'powerDown', 'powerUp', 'warn'].includes(s)));
-    check('音は今までどおり（警報→落ちる音→入る音）', sounds.join() === 'alarm,powerDown,powerUp', sounds.join());
+    const sounds = await page.evaluate(() => window.sounds.filter((s) => ['alarm', 'powerDown', 'powerUp'].includes(s)).join());
+    check('音（警報→落ちる音→入る音）', sounds === Array(3).fill('alarm,powerDown,powerUp').join(), sounds);
     check('例外なし', errors.length === 0, errors.join(' / '));
     await context.close();
   }

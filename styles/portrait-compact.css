@@ -122,6 +122,7 @@ body.is-compact-portrait .hud-toasts {
 }
 body.is-compact-portrait .power-alert { top: calc(var(--pc-logi-bottom, 74px) + 4px); font-size: 11px; padding: 2px 8px 2px 16px; }
 body.is-compact-portrait.is-power-out .hud-toasts { margin-top: 28px; }
+body.is-compact-portrait.is-power-out.is-touch:has(.power-alert.can-restart) .hud-toasts { margin-top: 54px; }
 body.is-compact-portrait .hud-toasts .toast { padding: 3px 8px; line-height: 1.4; }
 
 /* ---------- 負荷表示・操作のヒント ---------- */

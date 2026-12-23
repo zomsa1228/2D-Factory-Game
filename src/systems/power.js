@@ -10,7 +10,8 @@
  * - 送電距離の制限はない（15-2）。1本の電線の長さだけ config.power.wireMaxLengthで制限する。
  * - ネットワークごとに発電量・消費量・蓄電量を管理する（15-3）。
  *   電力不足になったら、そのネットワークの設備はすべて止まる。優先順位はない。別のネットワークには影響しない。
- *   判定は毎Tick行う（電力が足りれば自動で再開する。ヒューズの手動復旧は仕様にないため設けない）。
+ *   判定は毎Tick行う。動いていた電力網が電力不足で落ちたら、発電が足りても自動では再開せず、画面の「再開する」で動かす（#672、restart）。
+ *   まだ一度も電力が届いていない電力網（つないだばかりで燃料が無いなど）は「落ちた」とは数えず、発電が始まればそのまま動く。
  * - 蓄電池は余剰を貯め、不足時に放電する。空になって不足したらネットワーク全体が止まる（15-4）。
  * - 発電機の燃料は自動供給（ベルトの搬入口）。手で入れることもできる（15-5）。
  *   発電機は負荷に応じて燃料を燃やす（消費電力が少なければ燃料も少なく済む）。
@@ -211,6 +212,8 @@ export class PowerSystem {
     this.networkOf = new Map();
     /** 電力不足で止まっている電力網の数。音（soundHooks）・画面の表示（hud）・通信（story）はこれを見る */
     this.stoppedNetworks = 0;
+    /** そのうち「再開する」を押すまで動かない数 */
+    this.trippedCount = 0;
   }
 
   markDirty() {
@@ -272,6 +275,7 @@ export class PowerSystem {
         building.powered = this.factory.creative && this.data.config.power.creativeFreePower;
         building.powerState = building.powered ? 'creative' : 'none';
       }
+      if (building.tripped && !this.networkOf.has(building.id)) building.tripped = false;
       // 線路へ送電する駅は、クリエイティブでも電力網につながないと電気を送らない（列車は電気が無いと走らない）
       if (def.railPower && !this.networkOf.has(building.id)) {
         building.powered = false;
@@ -280,6 +284,7 @@ export class PowerSystem {
     }
 
     let stoppedNetworks = 0;
+    let trippedCount = 0;
     for (const network of this.networks.values()) {
       let demand = 0;
       let capacity = 0;
@@ -326,6 +331,13 @@ export class PowerSystem {
         batteryFlow = -(demand - capacity);
       } else {
         powered = false; // 電力不足: ネットワーク全体が止まる
+        // 動いていた電力網が落ちた: 「再開する」を押すまで止めたままにする（設備ごとに印を付け、網の組み替えやセーブの後も残す）
+        if (consumers.some((building) => building.energized)) for (const building of network.buildings) building.tripped = true;
+      }
+      const tripped = consumers.length > 0 && network.buildings.some((building) => building.tripped);
+      for (const building of network.buildings) building.tripped = tripped;
+      if (tripped) powered = false;
+      if (!powered) {
         generatorLoad = 0;
         batteryFlow = 0;
       }
@@ -352,6 +364,9 @@ export class PowerSystem {
       for (const building of consumers) {
         building.powered = powered;
         building.powerState = powered ? 'on' : 'shortage';
+        // 実際に電力が届いているか（発電機も蓄電池も空なら、使う設備が無くて powered でも届いていない）
+        if (!powered) building.energized = false;
+        else if (capacity + batteryAvailable > 0) building.energized = true;
       }
       network.stats = {
         capacity,
@@ -361,13 +376,17 @@ export class PowerSystem {
         stored,
         storeCapacity,
         powered,
+        tripped,
+        available: capacity + batteryAvailable,
         consumers: consumers.length,
         generators: generators.length,
         batteries: batteries.length,
       };
       if (!powered) stoppedNetworks += 1;
+      if (tripped) trippedCount += 1;
     }
     this.stoppedNetworks = stoppedNetworks;
+    this.trippedCount = trippedCount;
   }
 
   /** 発電機の最大出力（間欠泉発電所は下の間欠泉の純度で変わる） */
@@ -433,6 +452,30 @@ export class PowerSystem {
     }
   }
 
+  /* ---------------- 再開（#672） ---------------- */
+  /** 落ちたままの電力網の一覧 */
+  trippedNetworks() {
+    if (this.dirty) this.rebuild();
+    return [...this.networks.values()].filter((network) => network.buildings.some((building) => building.tripped));
+  }
+
+  /** 設備・電柱・電線が属する電力網 */
+  networkAt(building) {
+    if (this.dirty) this.rebuild();
+    const root = this.nodeRoot?.(building.ends?.[0] ?? building.id);
+    return root ? this.networks.get(root) ?? null : null;
+  }
+
+  /** 落ちた電力網を再開する。今の発電と蓄電で足りなければ再開せず false */
+  restart(network) {
+    if (!network || network.stats.demand > network.stats.available) return false;
+    for (const building of network.buildings) {
+      building.tripped = false;
+      building.energized = true; // 再開した直後にまた足りなくなっても「落ちた」として扱う
+    }
+    return true;
+  }
+
   /* ---------------- UI用 ---------------- */
   /** 電柱・電線が属するネットワークの統計（設備がつながっていなければ null） */
   statsAtVertex(building) {
@@ -456,7 +499,7 @@ export class PowerSystem {
 }
 
 function emptyStats() {
-  return { capacity: 0, demand: 0, production: 0, batteryFlow: 0, stored: 0, storeCapacity: 0, powered: true, consumers: 0, generators: 0, batteries: 0 };
+  return { capacity: 0, demand: 0, production: 0, batteryFlow: 0, stored: 0, storeCapacity: 0, powered: true, tripped: false, available: 0, consumers: 0, generators: 0, batteries: 0 };
 }
 
 export { DIRS };

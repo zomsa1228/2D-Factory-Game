@@ -122,7 +122,13 @@ export class Hud {
 
     // 電力不足で止まっている間、出し続ける表示（#707）。原因は書かない（#434「電力不足の理由は探させる」）
     this.powerAlertText = el('span', { class: 'power-alert__text', text: '電力不足で停止中' });
-    this.powerAlert = el('div', { class: 'power-alert', hidden: true }, [icon('zap', { size: 16 }), this.powerAlertText]);
+    this.powerAlert = el('div', { class: 'power-alert', hidden: true }, [
+      icon('zap', { size: 16 }),
+      this.powerAlertText,
+      // コントローラーは画面のボタンを押せないので、設備の画面の「再開する」を使う
+      el('button', { class: 'btn power-alert__restart kb-only', type: 'button', text: '再開する', onclick: () => this.pressRestartPower() }),
+      el('span', { class: 'power-alert__pad pad-only', text: '設備を調べて再開' }),
+    ]);
     this.powerStopped = 0;
 
     // 運転中の表示（速度・路面・積み荷・計測中のタイム・キー割り当て）と、積み荷・降りるボタン
@@ -299,24 +305,32 @@ export class Hud {
   }
 
   /**
-   * 電力不足で止まったことの通知と、止まっている間の表示（#707）。警報の音は soundHooks が鳴らす。
-   * 止まっている電力網が増えたら通知する。設備の動き出しで一瞬だけ戻ることがあるので、減ったときは1秒続いてから消す
+   * 電力不足で止まったことの通知と、止まっている間の表示（#707）、再開ボタン（#672）。警報の音は soundHooks が鳴らす。
+   * 止まっている電力網が増えたら通知する
    */
   updatePowerAlert() {
-    const now = performance.now();
-    const stopped = this.game.factory.power.stoppedNetworks;
-    if (stopped >= this.powerStopped) this.powerFewerSince = null;
-    else this.powerFewerSince ??= now;
-    if (stopped === this.powerStopped || (stopped < this.powerStopped && now - this.powerFewerSince < 1000)) return;
-    if (stopped > this.powerStopped && now - (this.powerToastAt ?? -1e9) > 10000) {
-      this.powerToastAt = now;
-      this.toast('電力不足で電力網が止まりました。つながっている設備は動きません', 'warn', { quiet: true });
+    const { power } = this.game.factory;
+    const stopped = power.stoppedNetworks;
+    if (stopped !== this.powerStopped) {
+      if (stopped > this.powerStopped) this.toast('電力不足で電力網が止まりました。つながっている設備は動きません', 'warn', { quiet: true });
+      this.powerStopped = stopped;
+      this.powerAlertText.textContent = stopped > 1 ? `電力不足で停止中（${stopped}か所）` : '電力不足で停止中';
+      this.powerAlert.hidden = !stopped;
+      document.body.classList.toggle('is-power-out', stopped > 0);
     }
-    this.powerStopped = stopped;
-    this.powerFewerSince = null;
-    if (stopped) this.powerAlertText.textContent = stopped > 1 ? `電力不足で停止中（${stopped}か所）` : '電力不足で停止中';
-    this.powerAlert.hidden = !stopped;
-    document.body.classList.toggle('is-power-out', stopped > 0);
+    if (this.powerAlert.classList.contains('can-restart') !== power.trippedCount > 0) this.powerAlert.classList.toggle('can-restart', power.trippedCount > 0);
+  }
+
+  /** 画面上の「再開する」: 1つならすぐ再開、2つ以上ならどれを再開するか選ぶ画面を開く */
+  pressRestartPower() {
+    const networks = this.game.factory.power.trippedNetworks();
+    if (networks.length > 1) this.game.panels.open('power');
+    else if (networks.length) this.restartPower(networks[0]);
+  }
+
+  restartPower(network) {
+    if (this.game.factory.power.restart(network)) this.toast('電力網を再開しました', 'good', { quiet: true });
+    else this.toast('電力が足りないため、再開できません', 'warn');
   }
 
   /* ---------------- 課題カード ---------------- */

@@ -963,6 +963,7 @@ export class Factory {
       building.fuelEnergy = restore?.fuelEnergy ?? 0;
     }
     if (def.kind === 'battery') building.charge = restore?.charge ?? 0;
+    if (restore?.tripped) building.tripped = true; // 電力不足で落ちたまま（power.js の restart で戻す）
     // 2026-12-05: 柵の扉・信号回路・投入機・水槽土台の状態
     if (def.gate) building.open = restore?.open ?? false;
     if (def.kind === 'transformer') {
@@ -1714,6 +1715,7 @@ export class Factory {
         fuel: building.fuel,
         fuelEnergy: building.fuelEnergy,
         charge: building.charge,
+        tripped: building.tripped || undefined,
         fluidIn: building.fluidIn,
         fluidOut: building.fluidOut,
         fluidOut2: building.fluidOut2 ?? undefined,
