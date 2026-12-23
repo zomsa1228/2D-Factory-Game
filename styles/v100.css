@@ -968,3 +968,46 @@ body.is-touch .inventory-tools { margin-bottom: 4px; }
 .options-apply { justify-content: flex-end; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--plate-edge, #3f454b); }
 .options-apply__btn[disabled] { opacity: 0.45; cursor: default; }
 .ui-scale-setting .sound-settings__row input[type="range"] { width: 100%; accent-color: var(--amber); }
+
+/* ---------- 進み具合の帯・解放の一覧・図鑑（2026-12-23） ---------- */
+.progress-band { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 2px 8px; font-size: 13px; }
+.progress-band__label { color: var(--ink-dim); }
+.progress-band__count { font-family: var(--font-mono); color: var(--ink-dim); }
+.progress-band__percent { font: 400 16px/1.2 var(--font-mono); color: var(--ink); }
+.progress-band__bar { grid-column: 1 / -1; height: 4px; background: var(--plate-edge); overflow: hidden; }
+.progress-band__fill { display: block; height: 100%; background: var(--line); transform-origin: left; }
+
+.unlock-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 20px; font-size: 13px; }
+.unlock-list__item { display: flex; align-items: center; gap: 6px; padding: 3px 0; color: var(--ink-faint); }
+.unlock-list__item .icon { flex: none; }
+.unlock-list__item.is-done { color: var(--ink); }
+.unlock-list__item.is-done .icon { color: var(--good); }
+.unlock-list__stage { margin-left: auto; font-size: 12px; white-space: nowrap; }
+
+.codex-tabs__percent { font: 12px/1 var(--font-mono); color: var(--ink-faint); }
+.codex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px; }
+.codex-tile {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 6px 3px 5px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--well);
+  border: 1px solid var(--plate-edge);
+  cursor: pointer;
+}
+.codex-tile .item-icon, .codex-tile__symbol, .codex-tile__land { width: 36px; height: 36px; }
+.codex-tile__symbol { display: grid; place-items: center; color: var(--ink-dim); }
+.codex-tile__land { border: 1px solid var(--plate-edge-strong); }
+.codex-tile__name { max-width: 100%; font-size: 12px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.codex-tile.is-unknown { color: var(--ink-faint); border-style: dashed; }
+.codex-tile.is-unknown .codex-tile__symbol { color: var(--ink-faint); }
+.codex-tile.is-picked { border-color: var(--line); box-shadow: inset 0 2px 0 var(--line); }
+/* 説明は画面の下に貼り付けて、一覧を送っても見えるようにする */
+.codex-detail { position: sticky; bottom: -14px; margin: 0 -14px -14px; padding: 8px 14px 12px; background: var(--plate-raised); border-top: 1px solid var(--plate-edge-strong); font-size: 13px; color: var(--ink-dim); max-height: calc(34 * var(--vh, 1vh)); overflow-y: auto; }
+.codex-detail__name { margin: 0 0 2px; font-size: 14px; color: var(--ink); }
+.codex-detail p { margin: 0; }

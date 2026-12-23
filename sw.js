@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '4fc0d7531ac0';
+const VERSION = 'ea9b3f04389f';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -277,6 +277,7 @@ const PRECACHE = [
   "src/systems/bgm.js",
   "src/systems/buildMemo.js",
   "src/systems/buildMode.js",
+  "src/systems/codex.js",
   "src/systems/combat.js",
   "src/systems/containerSwap.js",
   "src/systems/conveyor.js",
@@ -323,6 +324,7 @@ const PRECACHE = [
   "src/systems/vehicles.js",
   "src/systems/walls.js",
   "src/systems/worldSession.js",
+  "src/ui/codex.js",
   "src/ui/compassBar.js",
   "src/ui/dom.js",
   "src/ui/endlessWorldDialog.js",

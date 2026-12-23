@@ -169,6 +169,7 @@ export class SaveSystem {
       mapPoints: game.mapPoints?.toJSON() ?? null,
       buildMemo: game.buildMemo?.toJSON() ?? null, // 建築メモ（2026-12-16）
       story: game.story?.toJSON() ?? null, // 1.0.0 段階7b: Logi の通信・ロアの記録
+      codex: game.codex?.toJSON() ?? null, // 図鑑（2026-12-23）
       dayClock: game.dayClock?.toJSON() ?? null,
       ...(game.respawnBedId ? { respawnBedId: game.respawnBedId } : {}),
       ...(game.hubComplexBuilt ? { hubComplexBuilt: true } : {}),

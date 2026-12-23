@@ -36,6 +36,7 @@ import { HubSystem, buildHubComplex } from './systems/hub.js';
 import { MapPoints } from './systems/mapPoints.js';
 import { BuildMemo } from './systems/buildMemo.js';
 import { StorySystem } from './systems/story.js';
+import { CodexSystem } from './systems/codex.js';
 import { HubBuildGuide, LandingScene } from './systems/landingScene.js';
 import { buildEscapePodModel } from './render/models.js';
 import { PortraitCompact } from './ui/portraitCompact.js';
@@ -276,6 +277,7 @@ class Game {
     this.cameraRig = new CameraRig(this.scene, this.engine, data.config.camera);
     // 1.0.0 段階7b: Logi の通信・ロアの記録（story）と、記録の在りかの見た目
     this.story = new StorySystem(this);
+    this.codex = new CodexSystem(this); // 図鑑（2026-12-23 #730）
     // 1.0.0 段階7c: エリア判定（家・町・牧場）と BGM
     this.areas = new AreaSystem(this);
     // 1.0.0 段階7d: 打ち上げの瞬間、近くにいれば画面が揺れる
@@ -557,6 +559,7 @@ class Game {
     this.loadGuard?.loadFrom({});
     this.player.loadFrom({ x: this.layout.spawn.x, y: 0, z: this.layout.spawn.z, facingAngle: 0 });
     this.farm.loadFrom(null); // 新しいワールド: 近くに家畜の群れを置く
+    this.codex.loadFrom(null);
     this.restoreTrees([]);
     this.cameraRig.setDirection(0);
     this.cameraRig.camera.target.set(this.player.position.x, 0, this.player.position.z);
@@ -997,6 +1000,7 @@ class Game {
     this.restoreRemovedRocks(saved.world?.removedRocks);
     this.player.loadFrom(saved.player);
     this.farm.loadFrom(saved.farm ?? null);
+    this.codex.loadFrom(saved.codex ?? null, saved.story ?? null);
     if (typeof saved.cameraYaw === 'number') this.cameraRig.setView(saved.cameraYaw, saved.cameraPitch);
     else this.cameraRig.setDirection(saved.cameraDirection ?? 0);
     this.cameraRig.camera.target.set(this.player.position.x, 0, this.player.position.z);
@@ -3034,6 +3038,7 @@ class Game {
     this.benchmark?.frame(deltaSeconds); // ベンチマーク中: コースの道を歩かせて数値を取る
     this.landing?.update(deltaSeconds);
     this.story.update(deltaSeconds);
+    this.codex.update(deltaSeconds);
     this.areas.update(deltaSeconds);
     this.bgm.update(deltaSeconds);
     this.logiComms.update(deltaSeconds);

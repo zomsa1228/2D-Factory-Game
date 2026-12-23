@@ -23,6 +23,7 @@ import { insertWagon, canRunBothWays } from '../systems/rail.js';
 import { AUDIO_BUSES } from '../core/audio.js';
 import { BGM_CREDITS } from '../systems/bgm.js';
 import { icon } from './icons.js';
+import { renderCodex, renderUnlocks, taskProgress } from './codex.js';
 import { padHint, padText, padGlyph } from './padGlyphs.js';
 import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey } from '../systems/gameSettings.js';
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
@@ -154,7 +155,7 @@ export class Panels {
 
   /** 内容が変わったときに作り直す（入力中のテキストは保持したいので save は除外） */
   refresh() {
-    if (!this.current || this.current.kind === 'save' || this.current.kind === 'help' || this.current.kind === 'mods' || this.current.kind === 'options') return;
+    if (!this.current || this.current.kind === 'save' || this.current.kind === 'help' || this.current.kind === 'mods' || this.current.kind === 'options' || this.current.kind === 'codex') return;
     // アイテムをドラッグしている間は作り直さない（離したら作り直す）
     if (this.transfer?.dragging) {
       this.pendingRender = true;
@@ -185,6 +186,7 @@ export class Panels {
       creative: () => this.renderCreative(),
       vehicle: () => this.renderVehicle(this.current.context),
       train: () => this.renderTrain(this.current.context),
+      codex: () => renderCodex(this),
       map: () => (this.mapView ??= new MapView(this.game)).render(),
     };
     const previousBench = this.benchCraft;
@@ -249,7 +251,10 @@ export class Panels {
     const grid = this.inventoryGrid();
     return [
       this.header('持ち物', `${inventory.usedStacks()} / ${inventory.maxStacks} 枠を使用（1枠64個まで）`),
-      el('div', { class: 'panel__actions inventory-tools' }, [this.sortButton('inventory')]),
+      el('div', { class: 'panel__actions inventory-tools' }, [
+        this.sortButton('inventory'),
+        el('button', { class: 'btn btn--sm btn--labeled', type: 'button', title: '見つけた物を図鑑で見る', onclick: () => this.open('codex') }, [icon('book-open', { size: 15 }), el('span', { class: 'btn__label', text: '図鑑を開く' })]),
+      ]),
       el('div', { class: 'inventory-layout' }, [
         this.renderGearWindow(),
         el('div', { class: 'inventory-main' }, [grid, detail]),
@@ -2061,6 +2066,7 @@ export class Panels {
   renderHub() {
     const tabs = el('div', { class: 'tabs', role: 'tablist' }, [
       ['deliver', '納品'],
+      ['unlocks', '解放'],
       ['cloud', '保管'],
       ['workbench', 'クラフトテーブル'],
       ['power', '発電所'],
@@ -2079,6 +2085,7 @@ export class Panels {
     })));
     const subtitles = {
       deliver: '作業を選んで、ロケットの横の倉庫へ納品。揃ったら打ち上げ。',
+      unlocks: '作業を終えると使えるようになる設備と機能。',
       cloud: 'Hub のスタック倉庫（クラウドストレージ）。アイコンをドラッグして出し入れ。Hub を移設しても中身は失われません。',
       workbench: '手作り。製作ボタンを押している間だけ進む（短押しで連続製作）。数字は今の素材で出来上がる個数。作業台は Hub にしかありません。',
       power: 'Hub 内蔵の発電所（バイオマス発電機と同じ。木材で最大30MW）。背面の接続口に電柱から電線をつなぐと、通常の電力ネットワークに送電します。',
@@ -2087,7 +2094,8 @@ export class Panels {
     if (this.hubTab === 'power' && this.game.hub.growthStage < 1) this.hubTab = 'deliver';
     const header = this.header('Hub', subtitles[this.hubTab]);
     let body;
-    if (this.hubTab === 'deliver') body = [...this.renderDelivery(), this.renderRandomTask()].filter(Boolean);
+    if (this.hubTab === 'deliver') body = [taskProgress(this.game.hub), ...this.renderDelivery(), this.renderRandomTask()].filter(Boolean);
+    else if (this.hubTab === 'unlocks') body = renderUnlocks(this.game, FEATURE_NAMES);
     else if (this.hubTab === 'cloud') body = this.renderCloud();
     else if (this.hubTab === 'workbench') body = this.renderWorkbench();
     else if (this.hubTab === 'shop') body = this.renderShop();
@@ -2669,6 +2677,7 @@ export class Panels {
         fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('save') }, [icon('save'), el('span', { class: 'btn__label', text: 'セーブ・ロード' })]),
         // 右上メニューにしか無かったもの（2026-12-10: コントローラーでも開けるように、オプションにも置く）
         fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('map') }, [icon('map'), el('span', { class: 'btn__label', text: 'マップ' })]),
+        fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('codex') }, [icon('book-open'), el('span', { class: 'btn__label', text: '図鑑' })]),
         fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('creative') }, [icon('flask-conical'), el('span', { class: 'btn__label', text: 'クリエイティブ' })]),
         // タイトルに戻る（1.0.0 仕様 6.5）: 2回押しで、セーブしてからタイトル画面へ
         fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: (event) => {
