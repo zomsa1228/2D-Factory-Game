@@ -1487,17 +1487,6 @@ export class Factory {
     building.input = { item, amount: (building.input?.amount ?? 0) + 1 };
   }
 
-  /** 持ち物から発電機へ燃料を入れられるだけ入れる */
-  insertFuelFromInventory(building, item) {
-    let moved = 0;
-    while (this.inventory.count(item) > 0 && this.canInsertItem(building, item)) {
-      this.inventory.remove(item, 1);
-      this.insertItem(building, item);
-      moved += 1;
-    }
-    return moved;
-  }
-
   /** 電力が必要な設備で、電力が来ていない（動けない）か */
   needsPowerAndOff(building, def) {
     return Boolean(def.powerMW) && !building.powered;
@@ -1709,53 +1698,28 @@ export class Factory {
     return this.data.stackSize(item) * (def.inputSlots ?? 1);
   }
 
-  /** インベントリから材料（すべての種類）を入れる。crafts を指定するとその回数分まで、なければ入れられるだけ */
-  insertFromInventory(building, crafts = Infinity) {
-    const recipe = this.data.recipes.get(building.recipeId);
-    building.inputs ??= {};
-    let total = 0;
-    for (const item of this.acceptedInputs(building)) {
-      const space = this.inputCapacity(building, item) - (building.inputs[item] ?? 0);
-      const need = (recipe?.inputs.find((entry) => entry.item === item)?.amount ?? 1) * crafts;
-      const moved = this.inventory.remove(item, Math.min(space, need, this.inventory.count(item)));
-      if (moved > 0) building.inputs[item] = (building.inputs[item] ?? 0) + moved;
-      total += Math.max(0, moved);
-    }
-    return total;
+  /** レシピを recipeId に変えると捨てることになる液体（材料に残った分と、新しいレシピで出さない出口の分） */
+  fluidLostByRecipe(building, recipeId) {
+    if (building.recipeId === recipeId) return [];
+    const lost = new Map();
+    const add = (item, amount) => { if (amount > 1e-6) lost.set(item, (lost.get(item) ?? 0) + amount); };
+    for (const [item, amount] of Object.entries(building.inputs ?? {})) if (isFluidItem(this.data, item)) add(item, amount);
+    for (const buffer of this.strandedFluids(building, this.data.recipes.get(recipeId))) add(building[buffer].item, building[buffer].amount);
+    return [...lost].map(([item, amount]) => ({ item, amount }));
   }
 
-  /** 入れた材料（固体）をインベントリへ戻す。戻せた数と、入りきらず残った数を返す */
-  returnInputs(building) {
-    let moved = 0;
-    let left = 0;
-    for (const item of Object.keys(building.inputs ?? {})) {
-      if (isFluidItem(this.data, item)) continue;
-      const amount = Math.floor(building.inputs[item]);
-      const added = amount > 0 ? this.inventory.add(item, amount) : 0;
-      moved += added;
-      left += amount - added;
-      building.inputs[item] -= added;
-      if (building.inputs[item] <= 1e-6) delete building.inputs[item];
-    }
-    return { moved, left };
-  }
-
-  /** 完成品をインベントリへ取り出せるだけ取り出す */
-  takeOutput(building) {
-    if (!building.output) return 0;
-    const moved = this.inventory.add(building.output.item, building.output.amount);
-    building.output.amount -= moved;
-    if (building.output.amount <= 0) building.output = null;
-    return moved;
+  /** 液体の出口（fluidOut・fluidOut2）のうち、recipe では出さない液体が残っているもの */
+  strandedFluids(building, recipe) {
+    return ['fluidOut', 'fluidOut2'].filter((key) => building[key] && !(recipe?.outputs ?? []).some((entry) => entry.item === building[key].item && this.fluidOutKey(recipe, entry.item) === key));
   }
 
   /**
    * レシピ変更。投入済みの材料と、新しいレシピで作らない完成品はインベントリに戻す。
    * 出口のベルトに残った前の品も、先の設備が受け取らない物は戻す（残ると下流が詰まったままになる。2026-12-23）
-   * @returns {{ ok: boolean, reason?: string, returned?: number }} 持ち物に入りきらないときは変えない（中身を失わないため）
+   * @returns {{ ok: boolean, reason?: string, returned?: number, back?: Object<string, number> }} returned はベルトから、back は設備の中から持ち物へ戻した物。持ち物に入りきらないときは変えない（中身を失わないため）
    */
   setRecipe(building, recipeId) {
-    if (building.recipeId === recipeId) return { ok: true, returned: 0 };
+    if (building.recipeId === recipeId) return { ok: true, returned: 0, back: {} };
     const next = this.data.recipes.get(recipeId);
     const oldOutput = building.output && !(next?.outputs ?? []).some((entry) => entry.item === building.output.item) ? building.output : null;
     const back = {};
@@ -1780,11 +1744,8 @@ export class Factory {
     building.progress = 0;
     // 新しいレシピで出さない液体が出口に残っていたら捨てる（残ったままだと詰まって止まる。2026-12-16）
     const recipe = this.data.recipes.get(recipeId);
-    for (const key of ['fluidOut', 'fluidOut2']) {
-      const buffer = building[key];
-      if (buffer && !(recipe?.outputs ?? []).some((entry) => entry.item === buffer.item && this.fluidOutKey(recipe, entry.item) === key)) building[key] = null;
-    }
-    return { ok: true, returned: this.reclaimStrandedOutput(building, recipe) };
+    for (const key of this.strandedFluids(building, recipe)) building[key] = null;
+    return { ok: true, returned: this.reclaimStrandedOutput(building, recipe), back };
   }
 
   /** 出口のベルトに残った、今のレシピで作らない品のうち、先の設備が受け取らない物を持ち物へ戻す（入りきらない分は残す） */

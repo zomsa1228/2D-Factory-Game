@@ -945,7 +945,7 @@ body.is-touch .save-info > div { grid-template-columns: 6em 1fr; gap: 6px; font-
 body.is-touch .sound-settings__row--mute { grid-template-columns: 20px 6.5em 1fr 2.2em; gap: 6px; }
 body.is-touch .sound-settings__mute { width: 20px; height: 20px; min-height: 0; padding: 0; border: 0; background: none; }
 body.is-touch .sound-settings__mute .icon { width: 13px; height: 13px; }
-body.is-touch .sort-button { min-height: 26px; padding: 2px 8px; font-size: 11px; }
+body.is-touch .sort-button, body.is-touch .take-all { min-height: 26px; padding: 2px 8px; font-size: 11px; }
 body.is-touch .inventory-tools { margin-bottom: 4px; }
 /* スマホ縦の建築中: セリフは建築メニューのすぐ上へ（メニューに重ねない） */
 @media (orientation: portrait) {

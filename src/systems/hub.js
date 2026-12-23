@@ -292,6 +292,15 @@ export class HubSystem {
     return moved;
   }
 
+  /** 倉庫の中身を1種類だけ決める（Hub の画面で、納品の枠へ品物を入れた・取り出したとき） */
+  setDelivered(item, amount) {
+    const wasComplete = this.isTaskComplete();
+    if (amount > 0) this.delivered[item] = amount;
+    else delete this.delivered[item];
+    if (!wasComplete && this.isTaskComplete()) this.events.emit('hub:ready', this.currentTask);
+    this.events.emit('hub:changed', null);
+  }
+
   /** 打ち上げボタン（倉庫が揃っていて、シャトルが発射台にいるとき） */
   get canLaunch() {
     return this.state === HubState.READY && !this.shuttle && !this.launch;
@@ -407,6 +416,7 @@ export class HubSystem {
       }
       if (rest > 0) lost[item] = rest;
     }
+    if (Object.keys(toCloud).length || Object.keys(lost).length) this.events.emit('hub:overflow', { toCloud, lost });
     return { granted, toCloud, lost };
   }
 
