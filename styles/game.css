@@ -414,6 +414,7 @@ body {
 /* 再開ボタン（#672）。落ちた電力網があるときだけ出す */
 .power-alert__restart { pointer-events: auto !important; min-height: 32px; margin: 0 -8px 0 4px; }
 .power-alert__pad { color: var(--ink); font-weight: 400; }
+body.is-pad .power-alert__restart { display: none !important; }
 .power-alert:not(.can-restart) :is(.power-alert__restart, .power-alert__pad) { display: none !important; }
 .is-touch .power-alert__restart { min-height: 44px; }
 .is-power-out:has(.power-alert.can-restart) .hud-toasts { margin-top: 70px; }

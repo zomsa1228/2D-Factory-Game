@@ -126,7 +126,7 @@ export class Hud {
       icon('zap', { size: 16 }),
       this.powerAlertText,
       // コントローラーは画面のボタンを押せないので、設備の画面の「再開する」を使う
-      el('button', { class: 'btn power-alert__restart kb-only', type: 'button', text: '再開する', onclick: () => this.pressRestartPower() }),
+      el('button', { class: 'btn power-alert__restart', type: 'button', text: '再開する', onclick: () => this.pressRestartPower() }),
       el('span', { class: 'power-alert__pad pad-only', text: '設備を調べて再開' }),
     ]);
     this.powerStopped = 0;
