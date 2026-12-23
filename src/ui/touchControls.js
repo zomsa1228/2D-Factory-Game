@@ -169,7 +169,7 @@ export class TouchControls {
       arm('up', 'locate', 'targetNearest', '一番近い対象（クイック）'),
       arm('left', 'chevron-left', 'targetLeft', '左の対象'),
       arm('right', 'chevron-right', 'targetRight', '右の対象'),
-      arm('down', 'x', 'targetClear', '選ぶのをやめる（キャンセル）'),
+      arm('down', 'locate-off', 'targetClear', '選ぶのをやめる（キャンセル）'),
       el('span', { class: 'fps-dpad__hub', text: '対象' }),
     ]);
     this.register('target', this.targetPad, '調べる対象の十字キー');
@@ -499,7 +499,6 @@ export class TouchControls {
     this.ghostLayer = el('div', { class: 'ui-ghosts', hidden: true });
     this.editorBar = el('div', { class: 'fps-editor__bar', hidden: true, role: 'dialog', 'aria-label': 'UI配置の調整' }, [
       el('div', { class: 'fps-editor__head' }, [
-        el('span', { class: 'fps-editor__eyebrow', text: 'HUD LAYOUT' }),
         el('span', { class: 'fps-editor__title', text: 'UI配置の調整' }),
         this.hintText,
         el('button', { class: 'ui-close-x fps-editor__close', type: 'button', 'aria-label': '閉じる（保存しない）', title: '閉じる（保存しない）', onclick: () => this.closeEditor(false) }, [icon('x')]),

@@ -82,7 +82,7 @@ export class TargetSelector {
   selectNearest() {
     const first = this.candidates[0];
     if (!first) {
-      this.game.hud?.toast('近くに調べられるものがありません');
+      this.game.hud?.toast('近くに調べられるものがありません', 'warn');
       return;
     }
     this.lockKey = first.key;
@@ -104,7 +104,7 @@ export class TargetSelector {
   cycle(dir = 0) {
     const list = this.candidates;
     if (!list.length) {
-      this.game.hud?.toast('近くに調べられるものがありません');
+      this.game.hud?.toast('近くに調べられるものがありません', 'warn');
       return false;
     }
     const project = (c) => this.game.renderer.effects.project(c.markerPosition).x;

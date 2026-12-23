@@ -314,7 +314,7 @@ export class VehicleSystem {
     vehicle.tank = null;
   }
 
-  /** 積荷の種類: 'gas'（気体＝大爆発）・'flammable'（燃える液体＝小爆発）・'liquid'（こぼれるだけ）・null（空） */
+  /** 積み荷の種類: 'gas'（気体＝大爆発）・'flammable'（燃える液体＝小爆発）・'liquid'（こぼれるだけ）・null（空） */
   cargoHazard(vehicle) {
     const item = vehicle.tank?.amount > 1e-6 ? vehicle.tank.item : null;
     if (!item) return null;
@@ -335,7 +335,7 @@ export class VehicleSystem {
     else if (this.game.driving === vehicle.id) this.game.hud?.toast(`${vehicle.name}が傷んだ（体力 ${Math.ceil(vehicle.hp)} / ${spec.maxHp}）`, 'warn');
   }
 
-  /** 大破: 積荷に応じて爆発し、車は消える（2026-12-16 ユーザー: 気体は全部大爆発・近くにいると死亡） */
+  /** 大破: 積み荷に応じて爆発し、車は消える（2026-12-16 ユーザー: 気体は全部大爆発・近くにいると死亡） */
   wreck(vehicle) {
     const spec = this.specOf(vehicle);
     const hazard = this.cargoHazard(vehicle);
@@ -354,11 +354,11 @@ export class VehicleSystem {
     const distance = player ? Math.hypot(player.position.x - at.x, player.position.z - at.z) : Infinity;
     const cargoName = vehicle.tank ? this.data.itemName(vehicle.tank.item) : '';
     game.hud?.toast(hazard === 'gas'
-      ? `${vehicle.name}が大破し、積荷の${cargoName}が大爆発した`
+      ? `${vehicle.name}が大破し、積み荷の${cargoName}が大爆発した`
       : hazard === 'flammable'
-        ? `${vehicle.name}が大破し、積荷の${cargoName}に火がついて爆発した`
+        ? `${vehicle.name}が大破し、積み荷の${cargoName}に火がついて爆発した`
         : hazard === 'liquid'
-          ? `${vehicle.name}が大破し、積荷の${cargoName}がこぼれた`
+          ? `${vehicle.name}が大破し、積み荷の${cargoName}がこぼれた`
           : `${vehicle.name}が大破した`, 'warn');
     this.game.events.emit('vehicle:wrecked', { vehicle, hazard });
     // 車は消える（荷台の品物はなくなる。燃料・タンクも失う）

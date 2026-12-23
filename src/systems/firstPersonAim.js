@@ -275,7 +275,7 @@ export class FirstPersonAim {
       return;
     }
     if (!this.canUse()) {
-      this.game.hud.toast('構えられるのは銃と弓です');
+      this.game.hud.toast('構えられるのは銃と弓です', 'warn');
       return;
     }
     this.toggled = true;

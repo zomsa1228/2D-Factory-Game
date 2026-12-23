@@ -108,7 +108,7 @@ body.is-compact-portrait .logi-comms:not(.is-dialog) .logi-comms__hint { display
 body.is-compact-portrait .logi-comms.is-dialog { bottom: calc(24px + var(--safe-bottom)); width: calc(100% - 16px); }
 body.is-compact-portrait .logi-comms.is-dialog .logi-comms__text { font-size: 13px; }
 /* 右上の✕は札の中の右上に置く（上に飛び出すと課題に重なる） */
-body.is-compact-portrait .logi-comms:not(.is-dialog) .logi-comms__skip { top: 2px; right: 2px; width: 24px; height: 24px; }
+body.is-compact-portrait .logi-comms:not(.is-dialog) .logi-comms__skip { top: 2px; right: 2px; height: 24px; }
 body.is-compact-portrait .logi-comms:not(.is-dialog) .logi-comms__skip svg { width: 14px; height: 14px; }
 
 /* ---------- 通知: 通信（無ければ課題）の下に、小さく ---------- */
@@ -146,15 +146,7 @@ body.is-compact-portrait .build-palette .palette-fold { display: inline-flex; }
 body.is-compact-portrait.pc-palette-folded .build-palette .palette-tabs,
 body.is-compact-portrait.pc-palette-folded .build-palette .palette-items { display: none; }
 
-/* 建築中のスティック・カメラボタンは、低くなった建築メニューの上へ */
-body.is-compact-portrait:has(.build-palette:not([hidden])) .touch-controls .fps-stick {
-  bottom: calc(var(--build-palette-gap, calc(36 * var(--vh, 1vh))) + 14px) !important;
-  --d: 92px;
-}
-body.is-compact-portrait.pc-palette-folded:has(.build-palette:not([hidden])) .touch-controls .fps-stick {
-  bottom: calc(84px + var(--safe-bottom)) !important;
-}
-body.is-compact-portrait:has(.build-palette:not([hidden])) .touch-controls .fps-zone { bottom: calc(36 * var(--vh, 1vh)); }
+/* 建築中のカメラボタンは、低くなった建築メニューの上へ */
 body.is-compact-portrait .build-camera { bottom: calc(var(--build-palette-gap, calc(36 * var(--vh, 1vh))) + 14px); top: auto; }
 body.is-compact-portrait.pc-palette-folded .build-camera { bottom: calc(84px + var(--safe-bottom)); }
 
@@ -163,8 +155,8 @@ body.is-compact-portrait .gear-window { height: 236px; }
 body.is-compact-portrait .gear-slot__box { width: 40px; height: 40px; }
 body.is-compact-portrait .gear-slot__label { font-size: 11px; }
 body.is-compact-portrait .gear-slot--head, body.is-compact-portrait .gear-slot--body,
-body.is-compact-portrait .gear-slot--back, body.is-compact-portrait .gear-slot--pickaxe { left: 8px; }
-body.is-compact-portrait .gear-slot--axe, body.is-compact-portrait .gear-slot--hand,
+body.is-compact-portrait .gear-slot--back { left: 8px; }
+body.is-compact-portrait .gear-slot--hand,
 body.is-compact-portrait .gear-slot--parachute, body.is-compact-portrait .gear-slot--foot { right: 8px; }
 
 /* ---------- 幅の狭い縦画面（iPhone SE など 360px 未満）: メニューとホットバーを画面幅に合わせて縮める ---------- */

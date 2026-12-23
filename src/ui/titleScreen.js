@@ -16,6 +16,7 @@
  *   コントローラー（十字・左スティックで選ぶ・A 決定・B 戻る・LB RB タブ。ゲームの gamepad.js はまだ無いのでここで読む）
  */
 import { el } from './dom.js';
+import { icon } from './icons.js';
 import { padHint } from './padGlyphs.js';
 import { seedFromText } from '../systems/worldSession.js';
 import { showEndlessWorldDialog } from './endlessWorldDialog.js';
@@ -69,19 +70,18 @@ export class TitleScreen {
     this.config = null;
     this.configReady = fetch('data/systems/config.json').then((response) => response.json()).then((config) => { this.config = config; }).catch(() => {});
 
-    const item = (index, label, sub, onclick) => el('button', { class: 'title-menu__item', type: 'button', onclick: () => {
+    const item = (index, label, onclick) => el('button', { class: 'title-menu__item', type: 'button', onclick: () => {
       this.click();
       onclick();
     } }, [
       el('span', { class: 'title-menu__index', text: index }),
       el('span', { class: 'title-menu__label', text: label }),
-      el('span', { class: 'title-menu__sub', text: sub }),
     ]);
     this.menu = el('nav', { class: 'title-menu', 'aria-label': 'タイトルメニュー' }, [
-      item('01', 'ニューゲーム', 'NEW GAME', () => this.showNewGame()),
-      item('02', 'ロード', 'LOAD', () => this.showLoad()),
-      item('03', 'オプション', 'OPTIONS', () => this.openOptions()),
-      item('04', 'ベンチマーク', 'BENCHMARK', () => this.start({ kind: 'benchmark' })),
+      item('01', 'ニューゲーム', () => this.showNewGame()),
+      item('02', 'ロード', () => this.showLoad()),
+      item('03', 'オプション', () => this.openOptions()),
+      item('04', 'ベンチマーク', () => this.start({ kind: 'benchmark' })),
     ]);
     this.sub = el('section', { class: 'title-newgame', hidden: true });
 
@@ -114,7 +114,7 @@ export class TitleScreen {
         el('header', { class: 'title-brand' }, [
           el('div', { class: 'title-brand__eyebrow' }, [
             el('span', { class: 'title-brand__tick', 'aria-hidden': 'true' }),
-            el('span', { text: 'LOGISTICS × STORIES' }),
+            el('span', { text: 'Logistics × Stories' }),
           ]),
           el('h1', { class: 'title-brand__name', text: GAME_TITLE }),
           el('div', { class: 'title-brand__rule', 'aria-hidden': 'true' }, [el('span'), el('span'), el('span')]),
@@ -234,7 +234,7 @@ export class TitleScreen {
     this.view = view;
     this.root.classList.add('is-newgame');
     // 右上の✕（全画面の決まり、2026-12-09）
-    const closeX = el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じる', title: '閉じる（Esc）', onclick: () => { this.click(); this.back(); } }, ['✕']);
+    const closeX = el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じる', title: '閉じる（Esc）', onclick: () => { this.click(); this.back(); } }, [icon('x', { size: 18 })]);
     this.sub.replaceChildren(closeX, ...children);
     this.sub.dataset.view = view;
     this.menu.hidden = true;

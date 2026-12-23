@@ -40,6 +40,16 @@ const FERTILIZER_YIELD_FACTOR = 2;
 
 export const PLANTABLE = { seeds: 'wheat', cotton_seeds: 'cotton', carrot: 'carrot', potato: 'potato' };
 
+/** 変圧器の信号の出し方（building.mode）。画面と対象の名前で使う */
+export const TRANSFORMER_MODES = {
+  on: { name: '常に出す', note: () => '電気がある間、ずっと信号を出します' },
+  off: { name: '止める', note: () => '信号を出しません' },
+  pulse: { name: '時計（点滅）', note: (building) => `${Math.max(1, building.pulseSeconds ?? 60)}秒ごとに、短く1回だけ出します` },
+};
+/** 中継器の遅れ（building.delay）。1 = 回路の1回分 = 0.1秒 */
+export const REPEATER_DELAYS = [1, 2, 3, 4];
+export const repeaterDelayText = (delay = 1) => `${(delay / 10).toFixed(1)}秒`;
+
 export class FarmWorld {
   constructor(game) {
     this.game = game;

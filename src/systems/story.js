@@ -115,7 +115,6 @@ export class StorySystem {
       if (this.game.player.health <= 0) this.fire('death');
       else this.fire('damage', { reason });
     });
-    events.on('miner:full', () => this.fire('minerFull'));
   }
 
   /** すでにある物を「見たこと」にする（読み込み直後・新しいワールド） */

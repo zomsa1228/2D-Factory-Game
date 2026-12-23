@@ -562,10 +562,6 @@ body.is-touch .hud-menu :is(.btn--power, .btn--pause) { display: none; }
   color: var(--ink-faint);
 }
 
-.palette-item.is-short .palette-item__meta {
-  color: var(--warn);
-}
-
 .palette-item__key {
   position: absolute;
   left: 8px;
@@ -808,7 +804,6 @@ body.is-touch .hud-menu :is(.btn--power, .btn--pause) { display: none; }
 .machine-flow__arrow {
   align-self: center;
   color: var(--amber);
-  font-size: 20px;
 }
 
 .buffer {
@@ -1598,7 +1593,6 @@ body:has(.build-palette:not([hidden])) .joystick {
 
 .hud-task__eyebrow {
   color: var(--line);
-  text-transform: uppercase;
 }
 
 .hud-compass {

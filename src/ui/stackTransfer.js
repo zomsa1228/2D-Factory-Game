@@ -364,7 +364,7 @@ export class StackTransfer {
       source.afterTake?.();
     }
     // 1個しか入らない枠（銃・アタッチメント）は、余りが戻るのが当たり前なので知らせない
-    if (accepted < want && !quiet && accepted > 0 && !target.single) this.game.hud.toast(`${accepted}個だけ入りました`, 'info');
+    if (accepted < want && !quiet && accepted > 0 && !target.single) this.game.hud.toast(`${accepted}個だけ入りました`, 'warn');
     return accepted;
   }
 

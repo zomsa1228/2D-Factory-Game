@@ -18,6 +18,7 @@
  * 結果は グラフ＋テキスト（保存・コピー）。ベンチマーク中はセーブしない（今のセーブを上書きしない）。
  */
 import { el } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
 
 export const BENCHMARK_SEED = 20261207;
 export const BENCHMARK_GENERATOR = 3;
@@ -544,7 +545,7 @@ export class Benchmark {
     this.statusText = el('div', { class: 'bench-hud__status', text: '準備しています…' });
     this.tableBody = el('tbody');
     this.overlay = el('div', { class: 'bench-hud', role: 'status' }, [
-      el('button', { class: 'ui-close-x', type: 'button', title: 'ベンチマークを中止', 'aria-label': 'ベンチマークを中止', text: '✕', onclick: () => this.abort() }),
+      el('button', { class: 'ui-close-x', type: 'button', title: '中止して閉じる', 'aria-label': '中止して閉じる', onclick: () => this.abort() }, [icon('x', { size: 18 })]),
       el('div', { class: 'bench-hud__title', text: 'ベンチマーク' }),
       this.statusText,
       el('table', { class: 'bench-table bench-table--mini' }, [
@@ -639,7 +640,7 @@ export class Benchmark {
     };
     this.resultRoot = el('div', { class: 'bench-result', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'ベンチマークの結果' }, [
       el('div', { class: 'bench-result__panel' }, [
-        el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じてタイトルへ', title: '閉じてタイトルへ', text: '✕', onclick: close }),
+        el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じてタイトルへ', title: '閉じてタイトルへ', onclick: close }, [icon('x', { size: 18 })]),
         el('h2', { class: 'bench-result__title', text: 'ベンチマークの結果' }),
         stopped,
         common,

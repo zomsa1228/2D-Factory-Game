@@ -124,7 +124,7 @@ export class LandingScene {
     game.cameraRig.setZoom(Math.max(this.zoomBefore, 22));
     document.body.classList.add('is-intro');
     this.skipButton = el('button', {
-      class: 'ui-close-x landing-skip',
+      class: 'landing-skip',
       type: 'button',
       'aria-label': 'シーンを飛ばす',
       title: 'シーンを飛ばす',
@@ -132,7 +132,7 @@ export class LandingScene {
         event.stopPropagation();
         this.skip();
       },
-    }, [el('span', { class: 'landing-skip__text', text: 'スキップ' }), padHint('B', null, 'btn__pad'), icon('x')]);
+    }, [el('span', { class: 'landing-skip__text', text: 'スキップ' }), padHint('B', null, 'btn__pad'), icon('skip-forward', { size: 14 })]);
     document.getElementById('ui-root')?.append(this.skipButton);
     this.phase = 'descend';
     this.time = 0;
@@ -557,7 +557,7 @@ export class HubBuildGuide {
       this.touchWas = document.body.classList.contains('is-touch');
       this.list.replaceChildren(...[0, 1, 2].map((index) => el('li', {
         class: `hub-guide__step${index < now ? ' is-done' : index === now ? ' is-now' : ''}`,
-      }, [el('span', { class: 'hub-guide__num', text: index < now ? '✓' : String(index + 1) }), el('span', {}, this.stepContent(index))])));
+      }, [el('span', { class: 'hub-guide__num' }, [index < now ? icon('check', { size: 12, label: '済み' }) : String(index + 1)]), el('span', {}, this.stepContent(index))])));
     }
     this.highlight(now);
   }
