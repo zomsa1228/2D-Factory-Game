@@ -209,6 +209,8 @@ export class PowerSystem {
     this.networks = new Map();
     /** 設備ID → ネットワークID */
     this.networkOf = new Map();
+    /** 電力不足で止まっている電力網の数。音（soundHooks）・画面の表示（hud）・通信（story）はこれを見る */
+    this.stoppedNetworks = 0;
   }
 
   markDirty() {
@@ -277,6 +279,7 @@ export class PowerSystem {
       }
     }
 
+    let stoppedNetworks = 0;
     for (const network of this.networks.values()) {
       let demand = 0;
       let capacity = 0;
@@ -362,7 +365,9 @@ export class PowerSystem {
         generators: generators.length,
         batteries: batteries.length,
       };
+      if (!powered) stoppedNetworks += 1;
     }
+    this.stoppedNetworks = stoppedNetworks;
   }
 
   /** 発電機の最大出力（間欠泉発電所は下の間欠泉の純度で変わる） */

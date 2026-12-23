@@ -388,6 +388,33 @@ body {
   z-index: 40; /* 2026-12-16: セーブ画面などのパネルを開いていても通知が見えるように（パネルの下に隠れていた） */
 }
 
+/* 電力不足で止まっている間の表示（#707）。右上のメニューの下・中央に出し、通知はその下へずらす */
+.power-alert {
+  position: absolute;
+  top: calc(88px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 20px;
+  background: repeating-linear-gradient(135deg, var(--hazard) 0 5px, #160c03 5px 10px) left / 10px 100% no-repeat, var(--plate);
+  border: 1px solid var(--warn);
+  color: var(--warn);
+  font-family: var(--font-body);
+  font-weight: 700;
+  line-height: 1.4;
+  max-width: max-content;
+  white-space: nowrap;
+  pointer-events: none !important;
+  animation: power-alert-in 0.22s var(--ease-out, ease-out);
+}
+.power-alert[hidden] { display: none; }
+.is-power-out .hud-toasts { margin-top: 58px; }
+@keyframes power-alert-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+@media (prefers-reduced-motion: reduce) { .power-alert { animation: none; } }
+
 .toast {
   background: var(--plate);
   border: 1px solid var(--plate-edge);
@@ -2402,10 +2429,15 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
     font-size: 11px;
   }
 
-  .hud-toasts {
+  .hud-toasts,
+  .power-alert {
     top: calc(40px + var(--safe-top));
     font-size: 11px;
   }
+  .power-alert { padding: 2px 8px 2px 16px; }
+  /* 建築中は右側の建築メニューに重ならないよう、メニューのすぐ左に寄せる */
+  body:has(.build-palette:not([hidden])) .power-alert { left: auto; right: calc(100% - var(--build-palette-left, 100%) + 6px); transform: none; animation: none; }
+  .is-power-out .hud-toasts { margin-top: 26px; }
 
   .hud-perf {
     display: none;
@@ -3021,11 +3053,13 @@ body.is-touch.is-driving .hud-bottom {
   }
 
   /* 通知は課題の下、中央寄せ */
-  .hud-toasts {
+  .hud-toasts,
+  .power-alert {
     top: calc(136px + var(--safe-top));
     width: calc(calc(100 * var(--vw, 1vw)) - 16px);
     font-size: 12px;
   }
+  .is-power-out .hud-toasts { margin-top: 34px; }
 
   /* 右下のボタンは小さめの 2×2 にまとめ、画面の中央を空ける */
   .touch-actions {
