@@ -5212,7 +5212,7 @@
     },
     {
       "id": "baked_potato",
-      "name": "焼きジャガイモ",
+      "name": "ベイクドポテト",
       "building": "cooker",
       "seconds": 3,
       "inputs": [

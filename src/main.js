@@ -609,9 +609,21 @@ class Game {
     return !this.pickedGrass.has(grass.id) && !this.grid.get(grass.x, grass.z) && !this.factory.hasGroundFoundation(grass.x, grass.z);
   }
 
+  /** その草から採れる種。草の場所で決まるので、摘む前の表示と採れる物が必ず同じになる */
+  grassItem(grass) {
+    const { items } = this.data.config.grass;
+    const total = items.reduce((sum, entry) => sum + entry.weight, 0);
+    let roll = ((Math.imul(grass.x, 73856093) ^ Math.imul(grass.z, 19349663)) >>> 8) % total;
+    for (const entry of items) {
+      if (roll < entry.weight) return entry.item;
+      roll -= entry.weight;
+    }
+    return items[0].item;
+  }
+
   /** 草を1つ摘む。持ち物に入らなければ摘まずに false（道具・採掘モードは要らない） */
   pickGrass(grass) {
-    const item = this.data.config.grass.item;
+    const item = this.grassItem(grass);
     if (!this.canPickGrass(grass) || this.inventory.add(item, 1) < 1) return false;
     this.pickedGrass.add(grass.id);
     this.renderer.removeGrass(grass);
@@ -1436,7 +1448,7 @@ class Game {
       grass,
       distance: Math.hypot(grass.x + 0.5 - position.x, grass.z + 0.5 - position.z) - 0.5,
       range: this.data.config.manualMining.range,
-      label: `草を摘む（${this.data.itemName(this.data.config.grass.item)}）`,
+      label: `草を摘む（${this.data.itemName(this.grassItem(grass))}）`,
       markerPosition: { x: grass.x + 0.5, y: (grass.y ?? 0) + 1.3, z: grass.z + 0.5 },
     };
   }
@@ -2234,7 +2246,7 @@ class Game {
     else if (result.trees || result.grass) {
       const parts = [];
       if (result.trees) parts.push(`木を${result.trees}本切り倒しました（木材+${result.wood}）`);
-      if (result.grass) parts.push(`草を${result.grass}つ刈りました（${this.data.itemName(this.data.config.grass.item)}+${result.grass}）`);
+      if (result.grass) parts.push(`草を${result.grass}つ刈りました（${Object.entries(result.grassItems).map(([item, count]) => `${this.data.itemName(item)}+${count}`).join('・')}）`);
       let text = parts.join('。');
       if (result.lost > 0) text += `。持ち物がいっぱいで木材${result.lost}個は拾えませんでした`;
       this.hud.toast(text, result.lost > 0 ? 'warn' : 'good');
