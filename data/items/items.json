@@ -555,6 +555,83 @@
       }
     },
     {
+      "id": "iron_pipe",
+      "name": "鉄管",
+      "category": "basic_part",
+      "color": "#8f979f",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_rod",
+      "name": "鋼鉄のロッド",
+      "category": "basic_part",
+      "color": "#737d88",
+      "stackSize": 64
+    },
+    {
+      "id": "iron_barrel",
+      "name": "鉄バレル",
+      "category": "basic_part",
+      "color": "#7d858d",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_barrel",
+      "name": "鋼バレル",
+      "category": "basic_part",
+      "color": "#4c545d",
+      "stackSize": 64
+    },
+    {
+      "id": "iron_bolt",
+      "name": "鉄ボルト",
+      "category": "basic_part",
+      "color": "#a0a8b0",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_bolt",
+      "name": "鋼ボルト",
+      "category": "basic_part",
+      "color": "#66707b",
+      "stackSize": 64
+    },
+    {
+      "id": "wood_frame",
+      "name": "木材フレーム",
+      "category": "basic_part",
+      "color": "#8b6a3e",
+      "stackSize": 64
+    },
+    {
+      "id": "iron_frame",
+      "name": "鉄フレーム",
+      "category": "basic_part",
+      "color": "#8d959d",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_frame",
+      "name": "鋼鉄フレーム",
+      "category": "basic_part",
+      "color": "#565e68",
+      "stackSize": 64
+    },
+    {
+      "id": "aluminum_frame",
+      "name": "アルミフレーム",
+      "category": "basic_part",
+      "color": "#aab6bf",
+      "stackSize": 64
+    },
+    {
+      "id": "polymer_frame",
+      "name": "ポリマーフレーム",
+      "category": "basic_part",
+      "color": "#3a3f45",
+      "stackSize": 64
+    },
+    {
       "id": "gun_volcanic",
       "name": "Volcanic pistol",
       "category": "equipment",
@@ -589,6 +666,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "blackPowder": true,
         "leverAction": true,
         "handgun": true,
@@ -633,6 +712,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "ドイツ",
         "handgun": true,
         "reloadSeconds": 2.2
       },
@@ -673,6 +754,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "ドイツ",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -713,6 +796,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "handgun": true,
         "reloadSeconds": 1.9
       },
@@ -753,6 +838,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "日本",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -793,6 +880,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "reloadSeconds": 1.5
       },
@@ -833,6 +922,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "handgun": true,
         "reloadSeconds": 2.0
       },
@@ -873,6 +964,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -913,6 +1006,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -953,6 +1048,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "ドイツ",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -993,6 +1090,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -1033,6 +1132,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "blackPowder": true,
         "handgun": true,
         "openSeconds": 0.4,
@@ -1076,6 +1177,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "blackPowder": true,
         "handgun": true,
         "openSeconds": 0.4,
@@ -1119,6 +1222,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "blackPowder": true,
         "handgun": true,
         "openSeconds": 0.4,
@@ -1162,6 +1267,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "handgun": true,
         "openSeconds": 0.6,
         "perRoundSeconds": 0.4,
@@ -1204,6 +1311,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "handgun": true,
         "openSeconds": 0.6,
         "perRoundSeconds": 0.4,
@@ -1246,6 +1355,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "openSeconds": 0.6,
         "perRoundSeconds": 0.4,
@@ -1288,6 +1399,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "handgun": true,
         "openSeconds": 0.6,
         "perRoundSeconds": 0.4,
@@ -1330,6 +1443,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -1370,6 +1485,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -1410,6 +1527,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -1450,6 +1569,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "アメリカ",
         "reloadSeconds": 2.0
       },
       "note": "SMG（1928年）。フルオート・マガジン交換。ダメージ28・レート700・マガジン50"
@@ -1489,6 +1610,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "ドイツ",
         "reloadSeconds": 2.0
       },
       "note": "SMG（1940年）。フルオート・マガジン交換。ダメージ25・レート550・マガジン32"
@@ -1528,6 +1651,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "ソ連・ロシア",
         "reloadSeconds": 2.0
       },
       "note": "SMG（1941年）。フルオート・マガジン交換。ダメージ22・レート900・マガジン71"
@@ -1567,6 +1692,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "SMG（1954年）。フルオート・マガジン交換。ダメージ25・レート600・マガジン32"
@@ -1606,6 +1733,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "ドイツ",
         "reloadSeconds": 2.0
       },
       "note": "SMG（1966年）。フルオート・マガジン交換。ダメージ26・レート800・マガジン30"
@@ -1645,6 +1774,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "SMG（1990年）。フルオート・マガジン交換。ダメージ22・レート900・マガジン50"
@@ -1684,6 +1815,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "ドイツ",
         "reloadSeconds": 2.0
       },
       "note": "SMG（2001年）。フルオート・マガジン交換。ダメージ22・レート950・マガジン40"
@@ -1723,6 +1856,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "アメリカ",
         "reloadSeconds": 2.0
       },
       "note": "SMG（2009年）。フルオート・マガジン交換。ダメージ28・レート1200・マガジン33"
@@ -1762,6 +1897,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "SMG（2009年）。フルオート・マガジン交換。ダメージ25・レート1150・マガジン30"
@@ -1801,6 +1938,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "アメリカ",
         "reloadSeconds": 1.5
       },
       "note": "SMG（2013年）。フルオート・マガジン交換。ダメージ26・レート830・マガジン30"
@@ -1840,6 +1979,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "アメリカ",
         "reloadSeconds": 2.0
       },
       "note": "カービン（1942年）。単発・マガジン交換。ダメージ28・レート350・マガジン15"
@@ -1879,6 +2020,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "アメリカ",
         "reloadSeconds": 2.0
       },
       "note": "カービン（1994年）。フルオート・マガジン交換。ダメージ25・レート900・マガジン30"
@@ -1918,6 +2061,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "ソ連・ロシア",
         "reloadSeconds": 2.3
       },
       "note": "アサルトライフル（1959年）。フルオート・マガジン交換（AK式）。ダメージ35・レート600・マガジン30"
@@ -1957,6 +2102,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "ソ連・ロシア",
         "quiet": true,
         "noticeRange": 25,
         "reloadSeconds": 2.2
@@ -1998,6 +2145,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "reloadSeconds": 2.2
       },
       "note": "アサルトライフル（1990年）。フルオート・マガジン交換（AK式）。ダメージ24・レート700・マガジン30"
@@ -2037,6 +2186,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "ソ連・ロシア",
         "reloadSeconds": 2.2
       },
       "note": "アサルトライフル（1991年）。フルオート・マガジン交換（AK式）。ダメージ20・レート650・マガジン30"
@@ -2076,6 +2227,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "アメリカ",
         "builtInScope": 4,
         "reloadSeconds": 2.6
       },
@@ -2116,6 +2269,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "ドイツ",
         "reloadSeconds": 2.0
       },
       "note": "アサルトライフル（2005年）。フルオート・マガジン交換。ダメージ26・レート830・マガジン30"
@@ -2155,6 +2310,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "アサルトライフル（2009年）。フルオート・マガジン交換。ダメージ24・レート625・マガジン30"
@@ -2194,6 +2351,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "ブルパップ（1977年）。フルオート・マガジン交換。ダメージ24・レート680・マガジン30"
@@ -2233,6 +2392,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "ブルパップ（1978年）。フルオート・マガジン交換。ダメージ24・レート1000・マガジン25"
@@ -2272,6 +2433,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "builtInScope": 4,
         "reloadSeconds": 2.0
       },
@@ -2312,6 +2475,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "reloadSeconds": 2.2
       },
       "note": "ブルパップ（1995年）。フルオート・マガジン交換（AK式）。ダメージ24・レート650・マガジン30"
@@ -2351,6 +2516,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "ブルパップ（2009年）。フルオート・マガジン交換。ダメージ24・レート900・マガジン30"
@@ -2390,6 +2557,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "重AR（1953年）。フルオート・マガジン交換。ダメージ35・レート650・マガジン20"
@@ -2429,6 +2598,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "ドイツ",
         "reloadSeconds": 2.0
       },
       "note": "重AR（1959年）。フルオート・マガジン交換。ダメージ35・レート600・マガジン20"
@@ -2468,6 +2639,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "burst": 3,
         "burstGapSeconds": 0.35,
         "reloadSeconds": 2.5
@@ -2509,6 +2682,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "アメリカ",
         "reloadSeconds": 2.4
       },
       "note": "スナイパー（1936年）。単発・クリップ。ダメージ40・レート300・マガジン8"
@@ -2548,6 +2723,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "ソ連・ロシア",
         "builtInScope": 4,
         "reloadSeconds": 2.6
       },
@@ -2588,6 +2765,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "アメリカ",
         "boltAction": true,
         "builtInScope": 6,
         "reloadSeconds": 3.0
@@ -2629,6 +2808,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "アメリカ",
         "builtInScope": 6,
         "reloadSeconds": 3.2
       },
@@ -2669,6 +2850,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "その他",
         "boltAction": true,
         "builtInScope": 8,
         "reloadSeconds": 3.0
@@ -2710,6 +2893,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "アメリカ",
         "boltAction": true,
         "builtInScope": 8,
         "reloadSeconds": 3.0
@@ -2751,6 +2936,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "ソ連・ロシア",
         "boltAction": true,
         "builtInScope": 3,
         "reloadSeconds": 2.6
@@ -2792,6 +2979,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "ドイツ",
         "boltAction": true,
         "reloadSeconds": 2.6
       },
@@ -2832,6 +3021,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "日本",
         "boltAction": true,
         "reloadSeconds": 2.6
       },
@@ -2872,6 +3063,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "shotgun",
+        "country": "その他",
         "pellets": 8,
         "pelletSpread": 8,
         "falloffRange": 7,
@@ -2914,6 +3107,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "shotgun",
+        "country": "アメリカ",
         "pellets": 8,
         "pelletSpread": 10,
         "falloffRange": 7,
@@ -2956,6 +3151,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "shotgun",
+        "country": "その他",
         "pellets": 8,
         "pelletSpread": 10,
         "falloffRange": 7,
@@ -3000,6 +3197,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "shotgun",
+        "country": "アメリカ",
         "pellets": 8,
         "pelletSpread": 10,
         "falloffRange": 7,
@@ -3045,6 +3244,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "shotgun",
+        "country": "ソ連・ロシア",
         "pellets": 8,
         "pelletSpread": 10,
         "falloffRange": 7,
@@ -3087,6 +3288,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "shotgun",
+        "country": "その他",
         "pellets": 8,
         "pelletSpread": 10,
         "falloffRange": 7,
@@ -3131,6 +3334,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "lmg",
+        "country": "ドイツ",
         "reloadSeconds": 4.5
       },
       "note": "LMG（1942年）。フルオート・ベルト。ダメージ30・レート1200・マガジン50"
@@ -3170,6 +3375,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "lmg",
+        "country": "ソ連・ロシア",
         "reloadSeconds": 4.5
       },
       "note": "LMG（1969年）。フルオート・ベルト。ダメージ35・レート650・マガジン100"
@@ -3209,6 +3416,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "lmg",
+        "country": "ソ連・ロシア",
         "reloadSeconds": 2.2
       },
       "note": "LMG（1974年）。フルオート・マガジン交換（AK式）。ダメージ20・レート600・マガジン45"
@@ -3248,6 +3457,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "lmg",
+        "country": "その他",
         "reloadSeconds": 4.5
       },
       "note": "LMG（1984年）。フルオート・ベルト。ダメージ22・レート800・マガジン100"
@@ -3287,6 +3498,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "lmg",
+        "country": "アメリカ",
         "reloadSeconds": 4.5
       },
       "note": "LMG（1994年）。フルオート・ベルト。ダメージ35・レート550・マガジン100"
@@ -3326,6 +3539,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "rifle",
+        "country": "アメリカ",
         "blackPowder": true,
         "leverAction": true,
         "openSeconds": 0.3,
@@ -3369,6 +3584,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "rifle",
+        "country": "アメリカ",
         "blackPowder": true,
         "leverAction": true,
         "openSeconds": 0.3,
@@ -3412,6 +3629,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "rifle",
+        "country": "アメリカ",
         "blackPowder": true,
         "leverAction": true,
         "openSeconds": 0.3,
@@ -3455,6 +3674,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "rifle",
+        "country": "アメリカ",
         "blackPowder": true,
         "openSeconds": 0.4,
         "perRoundSeconds": 0.9,

@@ -4,7 +4,7 @@
  * - アタッチメントは「部位ごとに付けられる個数（スロット数）」だけで制限する。ポイント計算はしない。
  *   部位はマズル・アンダーバレル・サイトの3つ。個数は銃ごとの equip.slots（仕様では未定なので仮値で各1）。
  * - アタッチメントは全部の銃で使える（銃ごとに付く・付かないの制限はない）。
- * - 付けると持ち物から1個減り、外すと持ち物へ戻る。付け方は銃の種類ごとに1つ（同じ銃を2丁持っても同じ）。
+ * - 付けると持ち物から1個減り、外すと持ち物へ戻る（物を動かすのは画面側の stackTransfer）。付け方は銃の種類ごとに1つ（同じ銃を2丁持っても同じ）。
  * - 性能: 付けた部品の割合を足して元の性能に掛ける（例: recoil -0.2 = 反動20%軽減）。
  *   マズル = 発砲に気づかれる距離（noticeRange、何も付けないと60マス）・反動など、アンダーバレル = 反動軽減・構えの速さ、
  *   サイト = 覗いたときの倍率（zoom）とレティクル（sights/*.svg）。
@@ -101,40 +101,34 @@ export class Gunsmith {
     // 合計の上限: 同じ部位の付け替えは数えない
     const replacing = this.installed(gunId, att.slot).length >= this.slotCount(gunId, att.slot);
     if (!replacing && this.count(gunId) >= this.limit(gunId)) return { ok: false, reason: `付けられるのは${this.limit(gunId)}個までです` };
-    if (!this.creative && this.inventory.count(attachmentId) <= 0) return { ok: false, reason: '持っていません' };
     return { ok: true };
   }
 
-  /** 付ける。枠がいっぱいなら一番古い物と入れ替える（1枠なら付け替え） */
-  install(gunId, attachmentId) {
+  /**
+   * 付ける。枠がいっぱいなら一番古い物と入れ替える（1枠なら付け替え）。
+   * 物の出し入れは画面のドラッグ＆ドロップ（stackTransfer.js）が行うので、ここでは持ち物を触らない。
+   * @returns {{ ok: boolean, reason?: string, replaced?: string|null }} replaced = 入れ替わりで外れた物（呼ぶ側が持ち物へ戻す）
+   */
+  attach(gunId, attachmentId) {
     const result = this.check(gunId, attachmentId);
     if (!result.ok) return result;
-    const att = this.data.items.get(attachmentId).attachment;
-    const list = [...this.installed(gunId, att.slot)];
-    const max = this.slotCount(gunId, att.slot);
-    let removed = null;
-    if (list.length >= max) removed = list.shift();
-    if (!this.creative) this.inventory.remove(attachmentId, 1);
-    if (removed && !this.creative) this.inventory.add(removed, 1);
-    list.push(attachmentId);
-    this.loadouts[gunId] = { ...this.loadout(gunId), [att.slot]: list };
+    const { slot } = this.data.items.get(attachmentId).attachment;
+    const list = [...this.installed(gunId, slot)];
+    const replaced = list.length >= this.slotCount(gunId, slot) ? list.shift() : null;
+    this.loadouts[gunId] = { ...this.loadout(gunId), [slot]: [...list, attachmentId] };
     this.changed();
-    return { ok: true };
+    return { ok: true, replaced };
   }
 
-  /** 外す（attachmentId を省くと、その部位の全部） */
-  uninstall(gunId, slot, attachmentId = null) {
+  /** 1個外す。外したら true（外した物は呼ぶ側が受け取る） */
+  detach(gunId, slot, attachmentId) {
     const list = this.installed(gunId, slot);
-    const take = attachmentId ? list.filter((id) => id === attachmentId) : list;
-    if (!take.length) return { ok: false, reason: '付いていません' };
-    if (!this.creative) {
-      for (const id of take) if (this.inventory.add(id, 1) < 1) return { ok: false, reason: '持ち物がいっぱいです' };
-    }
-    const next = { ...this.loadout(gunId), [slot]: attachmentId ? list.filter((id) => id !== attachmentId) : [] };
+    if (!list.includes(attachmentId)) return false;
+    const next = { ...this.loadout(gunId), [slot]: list.filter((id) => id !== attachmentId) };
     if (!next[slot].length) delete next[slot];
     this.loadouts[gunId] = next;
     this.changed();
-    return { ok: true };
+    return true;
   }
 
   changed() {

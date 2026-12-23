@@ -485,7 +485,7 @@ export class Panels {
       const down = this.game.combat.down.has(building.id);
       return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: down ? '倒れています（まもなく起き上がります）' : `体力 ${building.hp ?? def.hp} / ${def.hp}` })];
     }
-    if (def.kind === 'gunsmith') return this.renderGunsmith(def);
+    if (def.kind === 'gunsmith') return this.renderGunsmith(building, def);
     // クラフトテーブル（2026-12-16）: Hub の「クラフトテーブル」タブと同じ手作り
     if (def.kind === 'craft_table') {
       return [this.header(def.name, '手作り（インゴット・板・部品など）。製作ボタンを押している間だけ進む（短押しで連続製作・電気不要）。'), this.renderCraftBench(this.game.handcraft), ...this.renderWorkbench(this.game.handcraft)];
@@ -1781,76 +1781,183 @@ export class Panels {
     return content;
   }
 
-  /* ---------------- ガンスミス台（1.0.0 仕様 7.6） ---------------- */
+  /* ---------------- ガンスミス台（1.0.0 仕様 7.6、2026-12-23 作り直し） ---------------- */
   /**
-   * 中央に銃、周りにアタッチメントの枠を放射状に並べ、右に性能を出す。
-   * タブ: 「カスタマイズ」（付け替え）と「製作」（アタッチメントの手作り）。
+   * 「製作」が最初の画面。種類ごとのタブで選んで手作りする。
+   * 「カスタマイズ」はタブではなく別のボタンで開く。倉庫と同じ画面で、銃とアタッチメントを枠へドラッグして付ける。
    */
-  renderGunsmith(def) {
-    const { data, gunsmith, inventory } = this.game;
-    this.gunsmithTab ??= 'custom';
-    const tabs = el('div', { class: 'tabs', role: 'tablist' }, [['custom', 'カスタマイズ'], ['craft', '製作']].map(([id, label]) => el('button', {
-      class: `tab${this.gunsmithTab === id ? ' is-active' : ''}`,
+  renderGunsmith(building, def) {
+    return this.gunsmithCustom ? this.renderGunCustom(building, def) : this.renderGunCraft(def);
+  }
+
+  /** 製作: 武器の種類のタブと、その中の小分け（黒色火薬 = 武器種、ほかの銃 = 製造国、アタッチメント = 部位） */
+  renderGunCraft(def) {
+    const { data, gunCraft } = this.game;
+    const groups = gunCraftGroups(data, gunCraft.recipes());
+    this.gunCraftSub ??= {}; // タブごとに、最後に開いた小分けを覚える
+    const tab = GUN_CRAFT_TABS.find(([id]) => id === this.gunCraftTab && groups.has(id)) ?? GUN_CRAFT_TABS.find(([id]) => groups.has(id));
+    const tabId = tab?.[0];
+    const subs = groups.get(tabId) ?? new Map();
+    const names = [...subs.keys()];
+    const sub = names.includes(this.gunCraftSub[tabId]) ? this.gunCraftSub[tabId] : names[0];
+    const recipes = subs.get(sub) ?? [];
+    // 見えていない物が選ばれたままにならないように、開いた小分けに無ければ選択を外す
+    const show = (nextTab, nextSub) => {
+      this.gunCraftTab = nextTab;
+      if (nextSub) this.gunCraftSub[nextTab] = nextSub;
+      const list = groups.get(nextTab);
+      const shown = list.get(this.gunCraftSub[nextTab]) ?? [...list.values()][0];
+      if (!shown.some((recipe) => recipe.id === gunCraft.selectedId)) gunCraft.select(null);
+      this.render();
+    };
+    const tabs = el('div', { class: 'tabs gunsmith__tabs', role: 'tablist', 'aria-label': '武器の種類' }, GUN_CRAFT_TABS.filter(([id]) => groups.has(id)).map(([id, label]) => el('button', {
+      class: `tab${id === tabId ? ' is-active' : ''}`,
       type: 'button',
       role: 'tab',
-      'aria-selected': String(this.gunsmithTab === id),
-      onclick: () => { this.gunsmithTab = id; this.render(); },
+      'aria-selected': String(id === tabId),
+      onclick: () => show(id),
     }, label)));
-    const head = this.header(def.name, '銃とアタッチメントを作り、銃に付け替えます。部位は5つで、付けられる数は銃ごとに決まっています（ライフル・SMG・狙撃銃は3つ、ショットガン・拳銃・リボルバーは2つ）。');
-    if (this.gunsmithTab === 'craft') {
-      const locked = this.game.gunCraft.lockedRecipes();
-      const lockNote = locked.length
-        ? el('p', { class: 'panel__subtitle', text: `まだ作れない物が${locked.length}種あります（フェーズを進めると解放。次は${data.itemName(locked.sort((a, b) => a.phase - b.phase)[0].outputs[0].item)}がフェーズ${locked[0].phase}で解放）。` })
-        : null;
-      return [head, tabs, lockNote, this.renderCraftBench(this.game.gunCraft), ...this.renderWorkbench(this.game.gunCraft)];
-    }
-    const guns = gunsmith.guns();
-    const owned = guns.filter((gun) => this.game.creative || inventory.count(gun.id) > 0);
-    if (!this.gunsmithGun || !owned.some((gun) => gun.id === this.gunsmithGun)) this.gunsmithGun = owned[0]?.id ?? null;
-    const gunId = this.gunsmithGun;
-    if (!gunId) return [head, tabs, el('p', { class: 'panel__empty', text: '銃を持っていません。「製作」タブで作れます（作った銃は弾0で出来上がります）。' })];
-    // 銃の選択: 種類ごとにまとめ、種類の中は年代順（総合仕様）。数が多いので選択欄にする
-    const groups = new Map();
-    for (const gun of owned) {
-      const label = gun.equip?.classLabel ?? 'その他';
-      if (!groups.has(label)) groups.set(label, []);
-      groups.get(label).push(gun);
-    }
-    const select = el('select', {
-      class: 'gunsmith__gun-select',
-      'aria-label': '銃を選ぶ',
-      onchange: (event) => { this.gunsmithGun = event.target.value; this.gunsmithSlot = null; this.render(); },
-    }, [...groups].map(([label, list]) => el('optgroup', { label }, list.map((gun) => {
-      const option = el('option', { value: gun.id, text: `${gun.name}（${gun.equip?.year ?? '—'}）` });
-      if (gun.id === gunId) option.selected = true;
-      return option;
-    }))));
-    const gunPicker = el('div', { class: 'gunsmith__guns' }, [itemIcon(data, gunId, 'sm'), select]);
-
-    const slotNode = (slot) => {
-      const ids = gunsmith.installed(gunId, slot.id);
-      const max = gunsmith.slotCount(gunId, slot.id);
-      return el('button', {
-        class: `gunsmith__slot gunsmith__slot--${slot.id}${this.gunsmithSlot === slot.id ? ' is-selected' : ''}${ids.length ? ' is-filled' : ''}${max <= 0 ? ' is-disabled' : ''}`,
-        disabled: max <= 0,
-        title: max <= 0 ? '元からスコープが付いています' : '',
+    const subLabel = tabId === 'black' ? '武器種' : tabId === 'attachment' ? '部位' : '製造国';
+    const subRow = names.length && names[0] ? el('div', { class: 'gunsmith__subs', role: 'group', 'aria-label': subLabel }, [
+      el('span', { class: 'gunsmith__subs-label', text: subLabel }),
+      ...names.map((name) => el('button', {
+        class: `btn gunsmith__sub${name === sub ? ' is-active' : ''}`,
         type: 'button',
-        onclick: () => { this.gunsmithSlot = this.gunsmithSlot === slot.id ? null : slot.id; this.render(); },
-      }, [
-        el('span', { class: 'gunsmith__slot-name', text: `${slot.name} ${ids.length}/${max}` }),
-        ids.length ? itemIcon(data, ids[0], 'md') : icon('plus', { size: 20 }),
-        el('span', { class: 'gunsmith__slot-item', text: ids.length ? ids.map((id) => data.itemName(id)).join('・') : max <= 0 ? '元からスコープ' : slot.effect }),
-      ]);
-    };
-    const wheel = el('div', { class: 'gunsmith__wheel' }, [
-      el('div', { class: 'gunsmith__gun-view' }, [
-        itemIcon(data, gunId, 'lg'),
-        el('span', { text: data.itemName(gunId) }),
-        el('span', { class: `gunsmith__limit${gunsmith.count(gunId) >= gunsmith.limit(gunId) ? ' is-full' : ''}`, text: `装着 ${gunsmith.count(gunId)} / ${gunsmith.limit(gunId)}` }),
+        'aria-pressed': String(name === sub),
+        onclick: () => show(tabId, name),
+      }, name)),
+    ]) : null;
+    const locked = tabId === 'attachment' ? gunCraft.lockedRecipes().sort((x, y) => x.phase - y.phase) : [];
+    return [
+      this.header(def.name, '銃・アタッチメント・弾薬を手作りします。作った銃は弾0で出来上がります。'),
+      el('div', { class: 'gunsmith__switch gunsmith__switch--craft' }, [
+        el('button', { class: 'btn', type: 'button', onclick: () => { this.gunsmithCustom = true; gunCraft.setHolding(false); this.render(); } }, [icon('settings', { size: 20 }), 'カスタマイズする']),
       ]),
-      ...ATTACHMENT_SLOTS.map(slotNode),
-    ]);
+      tabs,
+      subRow,
+      locked.length ? el('p', { class: 'panel__subtitle', text: `まだ作れない物が${locked.length}種あります（フェーズを進めると解放。次は${data.itemName(locked[0].outputs[0].item)}がフェーズ${locked[0].phase}で解放）。` }) : null,
+      this.renderCraftBench(gunCraft),
+      ...this.renderWorkbench(gunCraft, recipes, 'craft-grid--wide'),
+    ];
+  }
 
+  /** カスタマイズ: 銃の枠と部位の枠。下の持ち物からドラッグ（または選んで置く）で入れ、逆へ動かすと外れる */
+  renderGunCustom(building, def) {
+    const { data, gunsmith, inventory } = this.game;
+    const gunId = building.benchGun ?? null;
+    const count = gunId ? gunsmith.count(gunId) : 0;
+    const limit = gunId ? gunsmith.limit(gunId) : 0;
+
+    const cell = (key, endpoint, title, note, options = {}) => el('div', { class: `gunsmith__cell${options.off ? ' is-off' : ''}` }, [
+      el('span', { class: 'gunsmith__cell-title', text: title }),
+      this.transfer.slot(key, endpoint, { className: `gunsmith__slot${options.off ? ' is-off' : ''}`, label: `${title}: ${note}`, text: ' ' }),
+      el('span', { class: 'gunsmith__cell-note', text: note }),
+    ]);
+    const gunCell = cell('gunsmith:gun', this.gunEndpoint(building), '銃', gunId ? data.itemName(gunId) : 'ここに銃を入れる');
+    const partCells = ATTACHMENT_SLOTS.map((slot) => {
+      const id = gunId ? gunsmith.installed(gunId, slot.id)[0] : null;
+      const off = Boolean(gunId) && gunsmith.slotCount(gunId, slot.id) <= 0;
+      return cell(`gunsmith:${slot.id}`, this.attachmentEndpoint(building, slot), slot.name, id ? data.itemName(id) : off ? '元からスコープ' : slot.effect, { off });
+    });
+    const effects = gunId ? Object.values(gunsmith.loadout(gunId)).flat().map((id) => {
+      const text = attachmentText(data.items.get(id).attachment) || data.items.get(id).note;
+      return text ? el('li', { text: `${data.itemName(id)}: ${text}` }) : null;
+    }).filter(Boolean) : [];
+
+    return [
+      this.header(`${def.name}: カスタマイズ`, '持ち物から銃を入れ、付けたいアタッチメントを部位の枠へ入れます。持ち物へ戻すと外れます。'),
+      el('div', { class: 'gunsmith__switch' }, [
+        el('button', { class: 'btn', type: 'button', onclick: () => { this.gunsmithCustom = false; this.render(); } }, [icon('hammer', { size: 20 }), '製作に戻る']),
+        el('button', {
+          class: 'btn',
+          type: 'button',
+          disabled: !gunId,
+          onclick: () => {
+            if (inventory.add(gunId, 1) < 1) this.game.hud.toast('持ち物がいっぱいです', 'warn');
+            else {
+              building.benchGun = null;
+              this.game.audio?.play('click');
+            }
+            this.render();
+          },
+        }, [icon('log-out', { size: 20 }), '銃を取り出す']),
+      ]),
+      el('div', { class: `gunsmith${gunId ? '' : ' is-empty'}` }, [
+        el('div', { class: 'gunsmith__bench' }, [
+          el('div', { class: 'gunsmith__cells' }, [gunCell, ...partCells]),
+          gunId ? el('p', { class: `gunsmith__limit${count >= limit ? ' is-full' : ''}`, text: `アタッチメント ${count} / ${limit}個${count >= limit ? '（これ以上は付けられません）' : ''}` }) : null,
+          effects.length ? el('ul', { class: 'gunsmith__effects' }, effects) : null,
+        ]),
+        gunId ? this.gunStats(gunId) : null,
+      ]),
+    ];
+  }
+
+  /**
+   * 銃の枠。別の銃を入れると、前の銃は持ち物へ戻る。
+   * アタッチメントを銃に重ねたときも、合う部位へ付ける。
+   */
+  gunEndpoint(building) {
+    const { data, gunsmith, inventory } = this.game;
+    const partOf = (item) => {
+      const slot = ATTACHMENT_SLOTS.find((entry) => entry.id === data.items.get(item)?.attachment?.slot);
+      return slot ? this.attachmentEndpoint(building, slot) : null;
+    };
+    return {
+      group: 'gunsmith',
+      single: true,
+      get: () => (building.benchGun ? { item: building.benchGun, amount: 1 } : null),
+      space: (item) => (gunsmith.isGun(item) ? Number(item !== building.benchGun) : partOf(item)?.space(item) ?? 0),
+      put: (item) => {
+        if (!gunsmith.isGun(item)) return partOf(item).put(item);
+        const before = building.benchGun;
+        if (before && inventory.add(before, 1) < 1) {
+          this.game.hud.toast('持ち物がいっぱいで、前の銃を戻せません', 'warn');
+          return 0;
+        }
+        building.benchGun = item;
+        return 1;
+      },
+      take: () => {
+        building.benchGun = null;
+        return 1;
+      },
+      fullReason: (item) => (gunsmith.isGun(item) ? 'その銃はもう入っています' : partOf(item)?.fullReason(item) ?? 'カスタマイズできる銃ではありません'),
+    };
+  }
+
+  /** 部位の枠。付いている物の上に入れると付け替えになり、前の物は持ち物へ戻る */
+  attachmentEndpoint(building, slot) {
+    const { data, gunsmith, inventory } = this.game;
+    const installed = () => (building.benchGun ? gunsmith.installed(building.benchGun, slot.id)[0] ?? null : null);
+    const check = (item) => {
+      const attachment = data.items.get(item)?.attachment;
+      if (!attachment) return { ok: false, reason: 'ここにはアタッチメントを入れます' };
+      if (!building.benchGun) return { ok: false, reason: '先に銃を入れてください' };
+      if (attachment.slot !== slot.id) return { ok: false, reason: `${data.itemName(item)}は「${ATTACHMENT_SLOTS.find((entry) => entry.id === attachment.slot)?.name}」の枠に付きます` };
+      return gunsmith.check(building.benchGun, item);
+    };
+    return {
+      group: 'gunsmith',
+      single: true,
+      get: () => (installed() ? { item: installed(), amount: 1 } : null),
+      space: (item) => Number(check(item).ok),
+      put: (item) => {
+        const before = installed();
+        if (before && inventory.add(before, 1) < 1) {
+          this.game.hud.toast('持ち物がいっぱいで、前のアタッチメントを戻せません', 'warn');
+          return 0;
+        }
+        return Number(gunsmith.attach(building.benchGun, item).ok);
+      },
+      take: (item) => Number(gunsmith.detach(building.benchGun, slot.id, item)),
+      fullReason: (item) => check(item).reason,
+    };
+  }
+
+  /** 銃の性能の一覧（元 → 今） */
+  gunStats(gunId) {
+    const { data, gunsmith } = this.game;
     // 性能（元 → 今）
     const base = data.items.get(gunId).equip;
     const plain = gunsmith.apply(gunId, base, {});
@@ -1872,7 +1979,7 @@ export class Panels {
       cylinder: 'スイングアウト（1発ずつ）', gate: 'ローディングゲート（1発ずつ）', clip: 'クリップ装填', belt: 'ベルト給弾', lever: 'レバーアクション（1発ずつ）', single: '単発装填',
     };
     const reloadTime = (e) => (e.reloadSeconds ?? ((e.openSeconds ?? 0) + (e.perRoundSeconds ?? 0) * e.magazine + (e.closeSeconds ?? 0)));
-    const stats = el('div', { class: 'gunsmith__stats' }, [
+    return el('div', { class: 'gunsmith__stats' }, [
       el('h3', { class: 'panel__section', text: '性能' }),
       text('年式', base.year ? `${base.year}年${base.blackPowder ? '・黒色火薬' : ''}` : '—'),
       text('射撃モード', MODE[base.fireMode] ?? 'Ⅰ 単発'),
@@ -1892,45 +1999,6 @@ export class Panels {
       text('覗く', now.zoom ? `${data.itemName(now.sightId)}（×${now.zoom}）` : base.builtInScope ? `元から付いたスコープ（×${base.builtInScope}）` : 'サイトなし（銃の照準・×1.25）'),
       base.gunClass === 'sniper' ? text('覗いたまま撃つ', now.scopeFire ? 'できる' : 'できない（エルゴノミクスの部品で可）') : null,
     ]);
-
-    // 選んだ枠の部品一覧（持っている物と付いている物だけ）
-    let picker = null;
-    if (this.gunsmithSlot) {
-      const slot = ATTACHMENT_SLOTS.find((entry) => entry.id === this.gunsmithSlot);
-      const current = gunsmith.installed(gunId, slot.id);
-      const all = gunsmith.attachmentsFor(slot.id);
-      // この銃に付かない物（種類・マガジンが合わない）は出さない
-      const list = all.filter((item) => (this.game.creative || current.includes(item.id) || inventory.count(item.id) > 0) && (current.includes(item.id) || gunsmith.fits(gunId, item.id).ok));
-      const rows = list.map((item) => {
-        const check = gunsmith.check(gunId, item.id);
-        const isOn = current.includes(item.id);
-        const count = this.game.creative ? '∞' : inventory.count(item.id);
-        return el('div', { class: `gunsmith__part${isOn ? ' is-on' : ''}` }, [
-          itemIcon(data, item.id, 'sm'),
-          el('div', { class: 'gunsmith__part-text' }, [
-            el('strong', { text: item.name }),
-            el('small', { text: `${attachmentText(item.attachment) || item.note || ''}　所持 ${count}` }),
-          ]),
-          isOn
-            ? el('button', { class: 'btn', type: 'button', onclick: () => this.gunsmithAction(gunsmith.uninstall(gunId, slot.id, item.id)) }, '外す')
-            : el('button', { class: 'btn btn--primary', type: 'button', disabled: !check.ok, title: check.ok ? '' : check.reason, onclick: () => this.gunsmithAction(gunsmith.install(gunId, item.id)) }, check.ok ? (current.length >= gunsmith.slotCount(gunId, slot.id) ? '付け替える' : '付ける') : check.reason),
-        ]);
-      });
-      const missing = all.length - list.length;
-      picker = el('div', { class: 'gunsmith__picker' }, [
-        el('h3', { class: 'panel__section', text: `${slot.name}（${slot.effect}・${gunsmith.slotCount(gunId, slot.id)}個まで）` }),
-        ...rows,
-        rows.length ? null : el('p', { class: 'panel__empty', text: `${slot.name}を持っていません。` }),
-        missing > 0 ? el('p', { class: 'panel__subtitle', text: `ほかに${missing}種あります。「製作」タブで作れます。` }) : null,
-      ]);
-    }
-    return [head, tabs, gunPicker, el('div', { class: 'gunsmith' }, [wheel, stats]), picker];
-  }
-
-  gunsmithAction(result) {
-    if (!result.ok) this.game.hud.toast(result.reason, 'warn');
-    else this.game.audio?.play('click');
-    this.render();
   }
 
   /* ---------------- 分岐機・合流機 ---------------- */
@@ -2310,9 +2378,10 @@ export class Panels {
    * 作業台のレシピ一覧（タップで選ぶ）。2026-12-04 ユーザー「作業台なんてリストである理由ないし」→
    * アイコンの並ぶグリッドに変更。材料・ハンマー数は選んだあと上の製作欄に出る（長押し・ホバーでも見える）。
    */
-  renderWorkbench(handcraft = this.game.handcraft) {
+  /** @param {string} [className] 枠の並べ方を変えるクラス */
+  renderWorkbench(handcraft = this.game.handcraft, recipes = handcraft.recipes(), className = '') {
     const { data } = this.game;
-    const tiles = handcraft.recipes().map((recipe) => {
+    const tiles = recipes.map((recipe) => {
       const craftable = handcraft.craftableCount(recipe);
       const inputs = recipe.inputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ');
       const output = recipe.outputs[0];
@@ -2335,7 +2404,7 @@ export class Panels {
         el('span', { class: 'craft-tile__name', text: name }),
       ])]);
     });
-    return [el('ul', { class: 'craft-grid' }, tiles)];
+    return [el('ul', { class: `craft-grid${className ? ` ${className}` : ''}` }, tiles)];
   }
 
   /* ---------------- Hub: 納品 ---------------- */
@@ -3847,6 +3916,41 @@ export class Panels {
       if (waiting && hub.shuttle && !hub.launch) waiting.textContent = `シャトル帰還待ち（${hub.shuttleSecondsLeft}秒）`;
     }
   }
+}
+
+/** ガンスミス台の製作タブ [id, 表示名]。銃の id は items.json の equip.family（アイテムツリーの枠） */
+const GUN_CRAFT_TABS = [
+  ['black', '黒色火薬'],
+  ['pistol', 'ピストル'],
+  ['smg', 'SMG'],
+  ['rifle', 'ライフル'],
+  ['sniper', 'スナイパーライフル'],
+  ['shotgun', 'ショットガン'],
+  ['lmg', 'LMG'],
+  ['attachment', 'アタッチメント'],
+  ['ammo', '弾薬'],
+];
+/** 製造国の並び（アイテムツリーの順） */
+const GUN_COUNTRIES = ['アメリカ', 'ドイツ', 'ソ連・ロシア', '日本', 'その他'];
+
+/** 製作のレシピを タブ → 小分け → レシピ に分ける。小分けの無いタブ（弾薬）は '' に入れる */
+function gunCraftGroups(data, recipes) {
+  const groups = new Map();
+  for (const recipe of recipes) {
+    const { equip, attachment } = data.items.get(recipe.outputs[0].item) ?? {};
+    let place = ['ammo', ''];
+    if (attachment) place = ['attachment', ATTACHMENT_SLOTS.find((slot) => slot.id === attachment.slot)?.name ?? 'その他'];
+    else if (equip?.gunClass) place = equip.blackPowder ? ['black', equip.classLabel] : [equip.family, equip.country ?? 'その他'];
+    const [tab, sub] = place;
+    if (!groups.has(tab)) groups.set(tab, new Map());
+    const subs = groups.get(tab);
+    if (!subs.has(sub)) subs.set(sub, []);
+    subs.get(sub).push(recipe);
+  }
+  for (const [tab, subs] of groups) {
+    if (GUN_COUNTRIES.some((name) => subs.has(name))) groups.set(tab, new Map([...subs].sort(([x], [y]) => GUN_COUNTRIES.indexOf(x) - GUN_COUNTRIES.indexOf(y))));
+  }
+  return groups;
 }
 
 /** アタッチメントの効果の書き方（ガンスミス台） */

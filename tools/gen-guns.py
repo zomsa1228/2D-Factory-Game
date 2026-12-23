@@ -9,7 +9,8 @@ data/items/items.json と data/recipes/recipes.json に書き込む。何度実�
 - 研究所はまだ無いので、銃・弾・アタッチメントは全部最初から作れる（2026-12-16「銃は一旦全開放」。recipe.phase を付けない）。
 - 前からある16丁（M38 など）はアイテムIDと名前をそのまま使う（セーブ互換）。新しい銃の名前は元の銃の名前のまま（後で全部変える前提）。
 - 数値: ダメージ・レート・マガジンは仕様書の表。反動・腰撃ち精度・精度は前の16丁の値（同じ銃はそのまま、新しい銃は種類ごとの基準を
-  ダメージで少し増減した仮値）。射程・装填秒数・材料の個数は仮値（銃材料表が届いたら差し替える）。
+  ダメージで少し増減した仮値）。射程・装填秒数は仮値。
+- 材料は GUN_PARTS（アイテムツリーどおり）。銃の部品（バレル・ボルト・フレーム）と鉄管・鋼鉄のロッドもここで書き込む。
 - 弾は7種（黒色火薬弾・ライフル弾・SMG弾・ハンドガン弾・散弾・スナイパー弾・LMG弾）。DMRの種類と DMR弾は廃止。
 """
 import json
@@ -63,95 +64,94 @@ STYLE_NAME = {'mag': 'マガジン交換', 'mag_ak': 'マガジン交換（AK式
 MODE_NAME = {'auto': 'フルオート', 'burst': 'バースト（3発）', 'single': '単発'}
 
 # ---- 銃72丁 ----
-# (アイテムID, 名前, 種類, パックのモデル, 射撃モード, ダメージ, レート, マガジン, 装填方式, 登場年, 材料の系統, 黒色火薬か, 個別の値)
-# 材料の系統: poly = ポリマー（プラスチック多め）, alu = アルミ, steel = 鋼, wood = 鋼＋木材, iron = 鉄＋木材（古い銃）
+# (アイテムID, 名前, 種類, パックのモデル, 射撃モード, ダメージ, レート, マガジン, 装填方式, 登場年, 黒色火薬か, 個別の値)
 # 個別の値: 前の16丁の反動・精度など（'rv','rh','hip','ads'）、'reload' = 装填秒、'tint' など
 G = [
     # ピストル
-    ('gun_p16', 'P16', 'pistol', 'gun_pistol_glock_17', 'single', 25, 400, 17, 'mag', 1982, 'poly', False, {'rv': 1.2, 'rh': 15, 'hip': 54, 'ads': 49, 'reload': 1.5}),
-    ('gun_m1911a3', 'M1911A3', 'pistol', 'gun_pistol_m1911a1', 'single', 33, 327, 7, 'mag', 1924, 'steel', False, {'rv': 1.67, 'rh': 12, 'hip': 54, 'ads': 54, 'reload': 1.9}),
-    ('gun_desert_eagle', 'Desert Eagle .50 AE', 'pistol', 'gun_pistol_desert_eagle_50', 'single', 50, 300, 7, 'mag', 1983, 'steel', False, {'reload': 2.0}),
-    ('gun_five_seven', 'FN Five-seveN', 'pistol', 'gun_pistol_fn_fiveseven', 'single', 22, 450, 20, 'mag', 1998, 'poly', False, {}),
-    ('gun_m92fs', 'Beretta 92FS', 'pistol', 'gun_pistol_beretta_m92fs', 'single', 25, 400, 15, 'mag', 1985, 'alu', False, {}),
-    ('gun_p226', 'SIG Sauer P226', 'pistol', 'gun_pistol_sig_p226', 'single', 25, 400, 15, 'mag', 1984, 'alu', False, {}),
-    ('gun_usp45', 'H&K USP .45 Tactical', 'pistol', 'gun_pistol_hk_usp_tactical', 'single', 33, 350, 12, 'mag', 1993, 'poly', False, {}),
-    ('gun_luger_p08', 'Luger P08', 'pistol', 'gun_hist_luger_p08', 'single', 25, 400, 8, 'mag', 1908, 'iron', False, {}),
-    ('gun_mauser_c96', 'Mauser C96', 'pistol', 'gun_hist_mauser_c96', 'single', 24, 400, 10, 'clip', 1896, 'iron', False, {'reload': 2.2}),
-    ('gun_nambu14', '南部十四年式', 'pistol', 'gun_hist_nambu_type14', 'single', 20, 400, 8, 'mag', 1925, 'iron', False, {}),
-    ('gun_volcanic', 'Volcanic pistol', 'pistol', 'gun_west_volcanic_pistol', 'single', 20, 90, 10, 'lever', 1855, 'iron', True, {}),
+    ('gun_p16', 'P16', 'pistol', 'gun_pistol_glock_17', 'single', 25, 400, 17, 'mag', 1982, False, {'rv': 1.2, 'rh': 15, 'hip': 54, 'ads': 49, 'reload': 1.5}),
+    ('gun_m1911a3', 'M1911A3', 'pistol', 'gun_pistol_m1911a1', 'single', 33, 327, 7, 'mag', 1924, False, {'rv': 1.67, 'rh': 12, 'hip': 54, 'ads': 54, 'reload': 1.9}),
+    ('gun_desert_eagle', 'Desert Eagle .50 AE', 'pistol', 'gun_pistol_desert_eagle_50', 'single', 50, 300, 7, 'mag', 1983, False, {'reload': 2.0}),
+    ('gun_five_seven', 'FN Five-seveN', 'pistol', 'gun_pistol_fn_fiveseven', 'single', 22, 450, 20, 'mag', 1998, False, {}),
+    ('gun_m92fs', 'Beretta 92FS', 'pistol', 'gun_pistol_beretta_m92fs', 'single', 25, 400, 15, 'mag', 1985, False, {}),
+    ('gun_p226', 'SIG Sauer P226', 'pistol', 'gun_pistol_sig_p226', 'single', 25, 400, 15, 'mag', 1984, False, {}),
+    ('gun_usp45', 'H&K USP .45 Tactical', 'pistol', 'gun_pistol_hk_usp_tactical', 'single', 33, 350, 12, 'mag', 1993, False, {}),
+    ('gun_luger_p08', 'Luger P08', 'pistol', 'gun_hist_luger_p08', 'single', 25, 400, 8, 'mag', 1908, False, {}),
+    ('gun_mauser_c96', 'Mauser C96', 'pistol', 'gun_hist_mauser_c96', 'single', 24, 400, 10, 'clip', 1896, False, {'reload': 2.2}),
+    ('gun_nambu14', '南部十四年式', 'pistol', 'gun_hist_nambu_type14', 'single', 20, 400, 8, 'mag', 1925, False, {}),
+    ('gun_volcanic', 'Volcanic pistol', 'pistol', 'gun_west_volcanic_pistol', 'single', 20, 90, 10, 'lever', 1855, True, {}),
     # リボルバー
-    ('gun_mr44', 'MR-44', 'revolver', 'gun_rev_sw_model29_44', 'single', 66, 163, 6, 'cylinder', 1955, 'steel', False, {'rv': 6, 'rh': 12, 'hip': 54, 'ads': 24}),
-    ('gun_python', 'Colt Python .357', 'revolver', 'gun_rev_colt_python_357', 'single', 50, 200, 6, 'cylinder', 1955, 'steel', False, {}),
-    ('gun_mr73', 'Manurhin MR73', 'revolver', 'gun_rev_manurhin_mr73', 'single', 50, 200, 6, 'cylinder', 1973, 'steel', False, {}),
-    ('gun_sw500', 'S&W Model 500', 'revolver', 'gun_rev_sw_model500', 'single', 100, 120, 5, 'cylinder', 2003, 'steel', False, {}),
-    ('gun_colt_walker', 'Colt Walker 1847', 'revolver', 'gun_west_colt_walker_1847', 'single', 60, 100, 6, 'gate', 1847, 'iron', True, {}),
-    ('gun_remington_1858', 'Remington 1858', 'revolver', 'gun_west_remington_1858', 'single', 50, 120, 6, 'gate', 1858, 'iron', True, {}),
-    ('gun_buntline', 'Colt Buntline Special', 'revolver', 'gun_west_buntline_special', 'single', 45, 120, 6, 'gate', 1876, 'iron', True, {}),
+    ('gun_mr44', 'MR-44', 'revolver', 'gun_rev_sw_model29_44', 'single', 66, 163, 6, 'cylinder', 1955, False, {'rv': 6, 'rh': 12, 'hip': 54, 'ads': 24}),
+    ('gun_python', 'Colt Python .357', 'revolver', 'gun_rev_colt_python_357', 'single', 50, 200, 6, 'cylinder', 1955, False, {}),
+    ('gun_mr73', 'Manurhin MR73', 'revolver', 'gun_rev_manurhin_mr73', 'single', 50, 200, 6, 'cylinder', 1973, False, {}),
+    ('gun_sw500', 'S&W Model 500', 'revolver', 'gun_rev_sw_model500', 'single', 100, 120, 5, 'cylinder', 2003, False, {}),
+    ('gun_colt_walker', 'Colt Walker 1847', 'revolver', 'gun_west_colt_walker_1847', 'single', 60, 100, 6, 'gate', 1847, True, {}),
+    ('gun_remington_1858', 'Remington 1858', 'revolver', 'gun_west_remington_1858', 'single', 50, 120, 6, 'gate', 1858, True, {}),
+    ('gun_buntline', 'Colt Buntline Special', 'revolver', 'gun_west_buntline_special', 'single', 45, 120, 6, 'gate', 1876, True, {}),
     # マシンピストル
-    ('gun_glock18c', 'Glock 18C', 'mp', 'gun_mp_glock_18c', 'auto', 25, 1200, 33, 'mag', 1996, 'poly', False, {}),
-    ('gun_micro_uzi', 'Micro Uzi', 'mp', 'gun_mp_micro_uzi', 'auto', 25, 1250, 32, 'mag', 1986, 'steel', False, {}),
-    ('gun_skorpion', 'Skorpion vz.61', 'mp', 'gun_mp_skorpion_vz61', 'auto', 20, 850, 20, 'mag', 1961, 'steel', False, {}),
+    ('gun_glock18c', 'Glock 18C', 'mp', 'gun_mp_glock_18c', 'auto', 25, 1200, 33, 'mag', 1996, False, {}),
+    ('gun_micro_uzi', 'Micro Uzi', 'mp', 'gun_mp_micro_uzi', 'auto', 25, 1250, 32, 'mag', 1986, False, {}),
+    ('gun_skorpion', 'Skorpion vz.61', 'mp', 'gun_mp_skorpion_vz61', 'auto', 20, 850, 20, 'mag', 1961, False, {}),
     # SMG
-    ('gun_mp5a3', 'H&K MP5A3', 'smg', 'gun_smg_hk_mp5a3', 'auto', 26, 800, 30, 'mag', 1966, 'steel', False, {}),
-    ('gun_mp7a1', 'H&K MP7A1', 'smg', 'gun_smg_hk_mp7a1', 'auto', 22, 950, 40, 'mag', 2001, 'poly', False, {}),
-    ('gun_p90', 'FN P90', 'smg', 'gun_bullpup_fn_p90', 'auto', 22, 900, 50, 'mag', 1990, 'poly', False, {}),
-    ('gun_uzi', 'Uzi', 'smg', 'gun_smg_imi_uzi', 'auto', 25, 600, 32, 'mag', 1954, 'steel', False, {}),
-    ('gun_vector', 'KRISS Vector', 'smg', 'gun_smg_kriss_vector', 'auto', 28, 1200, 33, 'mag', 2009, 'poly', False, {}),
-    ('gun_mp46', 'MP-46', 'smg', 'gun_smg_sig_mpx', 'auto', 26, 830, 30, 'mag', 2013, 'alu', False, {'rv': 0.6, 'rh': 31.7, 'hip': 47, 'ads': 30, 'reload': 1.5}),
-    ('gun_evo3', 'CZ Scorpion EVO 3', 'smg', 'gun_smg_cz_scorpion_evo3', 'auto', 25, 1150, 30, 'mag', 2009, 'poly', False, {}),
-    ('gun_ppsh41', 'PPSh-41', 'smg', 'gun_ww2_ppsh41', 'auto', 22, 900, 71, 'mag', 1941, 'wood', False, {}),
-    ('gun_mp40', 'MP40', 'smg', 'gun_ww2_mp40', 'auto', 25, 550, 32, 'mag', 1940, 'steel', False, {}),
-    ('gun_thompson', 'Thompson M1928', 'smg', 'gun_ww2_thompson_m1928', 'auto', 28, 700, 50, 'mag', 1928, 'wood', False, {}),
+    ('gun_mp5a3', 'H&K MP5A3', 'smg', 'gun_smg_hk_mp5a3', 'auto', 26, 800, 30, 'mag', 1966, False, {}),
+    ('gun_mp7a1', 'H&K MP7A1', 'smg', 'gun_smg_hk_mp7a1', 'auto', 22, 950, 40, 'mag', 2001, False, {}),
+    ('gun_p90', 'FN P90', 'smg', 'gun_bullpup_fn_p90', 'auto', 22, 900, 50, 'mag', 1990, False, {}),
+    ('gun_uzi', 'Uzi', 'smg', 'gun_smg_imi_uzi', 'auto', 25, 600, 32, 'mag', 1954, False, {}),
+    ('gun_vector', 'KRISS Vector', 'smg', 'gun_smg_kriss_vector', 'auto', 28, 1200, 33, 'mag', 2009, False, {}),
+    ('gun_mp46', 'MP-46', 'smg', 'gun_smg_sig_mpx', 'auto', 26, 830, 30, 'mag', 2013, False, {'rv': 0.6, 'rh': 31.7, 'hip': 47, 'ads': 30, 'reload': 1.5}),
+    ('gun_evo3', 'CZ Scorpion EVO 3', 'smg', 'gun_smg_cz_scorpion_evo3', 'auto', 25, 1150, 30, 'mag', 2009, False, {}),
+    ('gun_ppsh41', 'PPSh-41', 'smg', 'gun_ww2_ppsh41', 'auto', 22, 900, 71, 'mag', 1941, False, {}),
+    ('gun_mp40', 'MP40', 'smg', 'gun_ww2_mp40', 'auto', 25, 550, 32, 'mag', 1940, False, {}),
+    ('gun_thompson', 'Thompson M1928', 'smg', 'gun_ww2_thompson_m1928', 'auto', 28, 700, 50, 'mag', 1928, False, {}),
     # カービン
-    ('gun_m4a1', 'M4A1 SOPMOD', 'carbine', 'gun_rifle_m4a1_sopmod', 'auto', 25, 900, 30, 'mag', 1994, 'alu', False, {}),
-    ('gun_m1_carbine', 'M1 Carbine', 'carbine', 'gun_ww2_m1_carbine', 'single', 28, 350, 15, 'mag', 1942, 'wood', False, {}),
+    ('gun_m4a1', 'M4A1 SOPMOD', 'carbine', 'gun_rifle_m4a1_sopmod', 'auto', 25, 900, 30, 'mag', 1994, False, {}),
+    ('gun_m1_carbine', 'M1 Carbine', 'carbine', 'gun_ww2_m1_carbine', 'single', 28, 350, 15, 'mag', 1942, False, {}),
     # アサルトライフル（旧DMRの Mk 22 EBR・VSS もここ）
-    ('gun_ak6d', 'Ak 6D', 'ar', 'gun_rifle_ak47_akm', 'auto', 35, 600, 30, 'mag_ak', 1959, 'wood', False, {'rv': 0.85, 'rh': 20, 'hip': 40, 'ads': 25, 'reload': 2.3}),
-    ('gun_ak214', 'AK-214', 'ar', 'gun_rifle_ak74m', 'auto', 20, 650, 30, 'mag_ak', 1991, 'steel', False, {'rv': 0.51, 'rh': 7.4, 'hip': 47, 'ads': 88}),
-    ('gun_m38', 'M38', 'ar', 'gun_rifle_hk416d', 'auto', 26, 830, 30, 'mag', 2005, 'alu', False, {'rv': 0.79, 'rh': 41.4, 'hip': 40, 'ads': 20}),
-    ('gun_scar_l', 'FN SCAR-L', 'ar', 'gun_rifle_scar_l_mk16', 'auto', 24, 625, 30, 'mag', 2009, 'alu', False, {}),
-    ('gun_sg550', 'SIG SG 550', 'ar', 'gun_rifle_sig_sg550', 'auto', 24, 700, 30, 'mag_ak', 1990, 'poly', False, {}),
-    ('gun_mk22', 'Mk 22 EBR', 'ar', 'gun_dmr_mk14_ebr', 'single', 41, 257, 20, 'mag_ak', 2004, 'alu', False, {'rv': 1.75, 'rh': 8, 'hip': 34, 'ads': 65, 'reload': 2.6}),
-    ('gun_vss', 'VSS Vintorez', 'ar', 'gun_dmr_vss_vintorez', 'auto', 30, 700, 20, 'mag_ak', 1987, 'wood', False, {'quiet': True}),
+    ('gun_ak6d', 'Ak 6D', 'ar', 'gun_rifle_ak47_akm', 'auto', 35, 600, 30, 'mag_ak', 1959, False, {'rv': 0.85, 'rh': 20, 'hip': 40, 'ads': 25, 'reload': 2.3}),
+    ('gun_ak214', 'AK-214', 'ar', 'gun_rifle_ak74m', 'auto', 20, 650, 30, 'mag_ak', 1991, False, {'rv': 0.51, 'rh': 7.4, 'hip': 47, 'ads': 88}),
+    ('gun_m38', 'M38', 'ar', 'gun_rifle_hk416d', 'auto', 26, 830, 30, 'mag', 2005, False, {'rv': 0.79, 'rh': 41.4, 'hip': 40, 'ads': 20}),
+    ('gun_scar_l', 'FN SCAR-L', 'ar', 'gun_rifle_scar_l_mk16', 'auto', 24, 625, 30, 'mag', 2009, False, {}),
+    ('gun_sg550', 'SIG SG 550', 'ar', 'gun_rifle_sig_sg550', 'auto', 24, 700, 30, 'mag_ak', 1990, False, {}),
+    ('gun_mk22', 'Mk 22 EBR', 'ar', 'gun_dmr_mk14_ebr', 'single', 41, 257, 20, 'mag_ak', 2004, False, {'rv': 1.75, 'rh': 8, 'hip': 34, 'ads': 65, 'reload': 2.6}),
+    ('gun_vss', 'VSS Vintorez', 'ar', 'gun_dmr_vss_vintorez', 'auto', 30, 700, 20, 'mag_ak', 1987, False, {'quiet': True}),
     # ブルパップ
-    ('gun_famas', 'FAMAS F1', 'bullpup', 'gun_bullpup_famas_f1', 'auto', 24, 1000, 25, 'mag', 1978, 'poly', False, {}),
-    ('gun_aug', 'Steyr AUG A3', 'bullpup', 'gun_bullpup_steyr_aug', 'auto', 24, 680, 30, 'mag', 1977, 'poly', False, {}),
-    ('gun_tavor', 'Tavor X95', 'bullpup', 'gun_bullpup_iwi_tavor_x95', 'auto', 24, 900, 30, 'mag', 2009, 'poly', False, {}),
-    ('gun_qbz95', 'QBZ-95', 'bullpup', 'gun_bullpup_qbz95', 'auto', 24, 650, 30, 'mag_ak', 1995, 'poly', False, {}),
-    ('gun_l85a2', 'SA80 L85A2', 'bullpup', 'gun_bullpup_sa80_l85a2', 'auto', 24, 610, 30, 'mag', 1985, 'steel', False, {}),
+    ('gun_famas', 'FAMAS F1', 'bullpup', 'gun_bullpup_famas_f1', 'auto', 24, 1000, 25, 'mag', 1978, False, {}),
+    ('gun_aug', 'Steyr AUG A3', 'bullpup', 'gun_bullpup_steyr_aug', 'auto', 24, 680, 30, 'mag', 1977, False, {}),
+    ('gun_tavor', 'Tavor X95', 'bullpup', 'gun_bullpup_iwi_tavor_x95', 'auto', 24, 900, 30, 'mag', 2009, False, {}),
+    ('gun_qbz95', 'QBZ-95', 'bullpup', 'gun_bullpup_qbz95', 'auto', 24, 650, 30, 'mag_ak', 1995, False, {}),
+    ('gun_l85a2', 'SA80 L85A2', 'bullpup', 'gun_bullpup_sa80_l85a2', 'auto', 24, 610, 30, 'mag', 1985, False, {}),
     # 重AR
-    ('gun_scr17', 'SCR-17', 'heavy_ar', 'gun_dmr_scar_h_mk17', 'burst', 35, 720, 20, 'mag', 2009, 'alu', False, {'rv': 1.16, 'rh': 40.8, 'hip': 40, 'ads': 17, 'reload': 2.5}),
-    ('gun_fal', 'FN FAL', 'heavy_ar', 'gun_dmr_fn_fal', 'auto', 35, 650, 20, 'mag', 1953, 'wood', False, {}),
-    ('gun_g3a3', 'H&K G3A3', 'heavy_ar', 'gun_dmr_hk_g3a3', 'auto', 35, 600, 20, 'mag', 1959, 'steel', False, {}),
+    ('gun_scr17', 'SCR-17', 'heavy_ar', 'gun_dmr_scar_h_mk17', 'burst', 35, 720, 20, 'mag', 2009, False, {'rv': 1.16, 'rh': 40.8, 'hip': 40, 'ads': 17, 'reload': 2.5}),
+    ('gun_fal', 'FN FAL', 'heavy_ar', 'gun_dmr_fn_fal', 'auto', 35, 650, 20, 'mag', 1953, False, {}),
+    ('gun_g3a3', 'H&K G3A3', 'heavy_ar', 'gun_dmr_hk_g3a3', 'auto', 35, 600, 20, 'mag', 1959, False, {}),
     # スナイパー（旧DMRの SVD-T・M1 Garand もここ）
-    ('gun_svdt', 'SVD-T', 'sniper', 'gun_dmr_dragunov_svd', 'single', 41, 300, 10, 'mag_ak', 1963, 'wood', False, {'rv': 1.57, 'rh': 10, 'hip': 34, 'ads': 55, 'reload': 2.6}),
-    ('gun_m1_garand', 'M1 Garand', 'sniper', 'gun_ww2_m1_garand', 'single', 40, 300, 8, 'clip', 1936, 'wood', False, {'ads': 70, 'reload': 2.4}),
-    ('gun_rsr1', 'RSR-1', 'sniper', 'gun_sniper_ai_awm', 'single', 100, 38, 5, 'bolt_mag', 1996, 'alu', False, {'rv': 1.8, 'rh': 12, 'hip': 29, 'ads': 100, 'reload': 3.0}),
-    ('gun_m82a1', 'Barrett M82A1', 'sniper', 'gun_sniper_barrett_m82a1', 'single', 150, 120, 10, 'mag', 1989, 'steel', False, {'rv': 2.6, 'hip': 25, 'reload': 3.2}),
-    ('gun_sv96', 'SV-96', 'sniper', 'gun_sniper_remington_m24', 'single', 100, 38, 5, 'bolt_mag', 1988, 'wood', False, {'rv': 1.25, 'rh': 10, 'hip': 34, 'ads': 100, 'reload': 3.0}),
-    ('gun_m2018', 'M2018 ESR', 'sniper', 'gun_sniper_remington_msr', 'single', 100, 43, 5, 'bolt_mag', 2009, 'alu', False, {'rv': 1.5, 'rh': 10, 'hip': 34, 'ads': 100, 'reload': 3.0}),
+    ('gun_svdt', 'SVD-T', 'sniper', 'gun_dmr_dragunov_svd', 'single', 41, 300, 10, 'mag_ak', 1963, False, {'rv': 1.57, 'rh': 10, 'hip': 34, 'ads': 55, 'reload': 2.6}),
+    ('gun_m1_garand', 'M1 Garand', 'sniper', 'gun_ww2_m1_garand', 'single', 40, 300, 8, 'clip', 1936, False, {'ads': 70, 'reload': 2.4}),
+    ('gun_rsr1', 'RSR-1', 'sniper', 'gun_sniper_ai_awm', 'single', 100, 38, 5, 'bolt_mag', 1996, False, {'rv': 1.8, 'rh': 12, 'hip': 29, 'ads': 100, 'reload': 3.0}),
+    ('gun_m82a1', 'Barrett M82A1', 'sniper', 'gun_sniper_barrett_m82a1', 'single', 150, 120, 10, 'mag', 1989, False, {'rv': 2.6, 'hip': 25, 'reload': 3.2}),
+    ('gun_sv96', 'SV-96', 'sniper', 'gun_sniper_remington_m24', 'single', 100, 38, 5, 'bolt_mag', 1988, False, {'rv': 1.25, 'rh': 10, 'hip': 34, 'ads': 100, 'reload': 3.0}),
+    ('gun_m2018', 'M2018 ESR', 'sniper', 'gun_sniper_remington_msr', 'single', 100, 43, 5, 'bolt_mag', 2009, False, {'rv': 1.5, 'rh': 10, 'hip': 34, 'ads': 100, 'reload': 3.0}),
     # ボルトアクション
-    ('gun_kar98k', 'Kar98k', 'bolt', 'gun_ww2_kar98k', 'single', 95, 35, 5, 'clip', 1935, 'wood', False, {}),
-    ('gun_mosin', 'Mosin-Nagant（スコープ）', 'bolt', 'gun_ww2_mosin_nagant_pu', 'single', 95, 32, 5, 'clip', 1930, 'wood', False, {}),
-    ('gun_arisaka99', '九九式小銃', 'bolt', 'gun_ww2_arisaka_type99', 'single', 90, 35, 5, 'clip', 1939, 'wood', False, {}),
+    ('gun_kar98k', 'Kar98k', 'bolt', 'gun_ww2_kar98k', 'single', 95, 35, 5, 'clip', 1935, False, {}),
+    ('gun_mosin', 'Mosin-Nagant（スコープ）', 'bolt', 'gun_ww2_mosin_nagant_pu', 'single', 95, 32, 5, 'clip', 1930, False, {}),
+    ('gun_arisaka99', '九九式小銃', 'bolt', 'gun_ww2_arisaka_type99', 'single', 90, 35, 5, 'clip', 1939, False, {}),
     # ショットガン
-    ('gun_m37a1', 'M37A1', 'shotgun', 'gun_sg_mossberg_590a1', 'single', 134, 94, 8, 'tube_pump', 1987, 'steel', False, {'rv': 3.61, 'rh': 12, 'hip': 40, 'ads': 10}),
-    ('gun_m1018', 'M1018', 'shotgun', 'gun_sg_benelli_m4', 'single', 115, 200, 7, 'tube_semi', 1998, 'alu', False, {'rv': 2.41, 'rh': 15, 'hip': 40, 'ads': 10}),
-    ('gun_spas12', 'SPAS-12', 'shotgun', 'gun_sg_franchi_spas12', 'single', 115, 180, 8, 'tube_semi', 1979, 'steel', False, {}),
-    ('gun_saiga12k', 'Saiga-12K', 'shotgun', 'gun_sg_saiga_12k', 'single', 115, 200, 8, 'mag_ak', 1997, 'steel', False, {'reload': 2.4}),
-    ('gun_aa12', 'AA-12', 'shotgun', 'gun_sg_aa12_auto', 'auto', 100, 300, 20, 'mag', 1972, 'steel', False, {'reload': 2.6}),
-    ('gun_ss12', 'SS-12', 'shotgun', 'gun_sg_coach_sawed_off', 'single', 89, 150, 2, 'break', 1900, 'wood', False, {'rv': 2.71, 'rh': 15, 'hip': 40, 'ads': 6, 'reload': 2.2}),
+    ('gun_m37a1', 'M37A1', 'shotgun', 'gun_sg_mossberg_590a1', 'single', 134, 94, 8, 'tube_pump', 1987, False, {'rv': 3.61, 'rh': 12, 'hip': 40, 'ads': 10}),
+    ('gun_m1018', 'M1018', 'shotgun', 'gun_sg_benelli_m4', 'single', 115, 200, 7, 'tube_semi', 1998, False, {'rv': 2.41, 'rh': 15, 'hip': 40, 'ads': 10}),
+    ('gun_spas12', 'SPAS-12', 'shotgun', 'gun_sg_franchi_spas12', 'single', 115, 180, 8, 'tube_semi', 1979, False, {}),
+    ('gun_saiga12k', 'Saiga-12K', 'shotgun', 'gun_sg_saiga_12k', 'single', 115, 200, 8, 'mag_ak', 1997, False, {'reload': 2.4}),
+    ('gun_aa12', 'AA-12', 'shotgun', 'gun_sg_aa12_auto', 'auto', 100, 300, 20, 'mag', 1972, False, {'reload': 2.6}),
+    ('gun_ss12', 'SS-12', 'shotgun', 'gun_sg_coach_sawed_off', 'single', 89, 150, 2, 'break', 1900, False, {'rv': 2.71, 'rh': 15, 'hip': 40, 'ads': 6, 'reload': 2.2}),
     # LMG
-    ('gun_m249', 'M249 SAW', 'lmg', 'gun_lmg_m249_saw', 'auto', 22, 800, 100, 'belt', 1984, 'steel', False, {}),
-    ('gun_m60e4', 'M60E4', 'lmg', 'gun_lmg_m60e4', 'auto', 35, 550, 100, 'belt', 1994, 'steel', False, {}),
-    ('gun_mg42', 'MG 42', 'lmg', 'gun_lmg_mg42', 'auto', 30, 1200, 50, 'belt', 1942, 'steel', False, {}),
-    ('gun_pkm', 'PKM', 'lmg', 'gun_lmg_pkm', 'auto', 35, 650, 100, 'belt', 1969, 'wood', False, {}),
-    ('gun_rpk74', 'RPK-74', 'lmg', 'gun_lmg_rpk74_drum', 'auto', 20, 600, 45, 'mag_ak', 1974, 'wood', False, {}),
+    ('gun_m249', 'M249 SAW', 'lmg', 'gun_lmg_m249_saw', 'auto', 22, 800, 100, 'belt', 1984, False, {}),
+    ('gun_m60e4', 'M60E4', 'lmg', 'gun_lmg_m60e4', 'auto', 35, 550, 100, 'belt', 1994, False, {}),
+    ('gun_mg42', 'MG 42', 'lmg', 'gun_lmg_mg42', 'auto', 30, 1200, 50, 'belt', 1942, False, {}),
+    ('gun_pkm', 'PKM', 'lmg', 'gun_lmg_pkm', 'auto', 35, 650, 100, 'belt', 1969, False, {}),
+    ('gun_rpk74', 'RPK-74', 'lmg', 'gun_lmg_rpk74_drum', 'auto', 20, 600, 45, 'mag_ak', 1974, False, {}),
     # レバーアクション・単発ライフル（黒色火薬）
-    ('gun_henry_1860', 'Henry 1860', 'lever', 'gun_west_henry_1860', 'single', 35, 120, 15, 'lever', 1860, 'iron', True, {}),
-    ('gun_spencer_1860', 'Spencer 1860', 'lever', 'gun_west_spencer_1860', 'single', 45, 90, 7, 'lever', 1860, 'iron', True, {}),
-    ('gun_winchester_1873', 'Winchester 1873', 'lever', 'gun_west_winchester_1873', 'single', 40, 130, 15, 'lever', 1873, 'iron', True, {}),
-    ('gun_sharps_1874', 'Sharps 1874', 'rifle', 'gun_west_sharps_1874', 'single', 100, 15, 1, 'single', 1874, 'iron', True, {}),
+    ('gun_henry_1860', 'Henry 1860', 'lever', 'gun_west_henry_1860', 'single', 35, 120, 15, 'lever', 1860, True, {}),
+    ('gun_spencer_1860', 'Spencer 1860', 'lever', 'gun_west_spencer_1860', 'single', 45, 90, 7, 'lever', 1860, True, {}),
+    ('gun_winchester_1873', 'Winchester 1873', 'lever', 'gun_west_winchester_1873', 'single', 40, 130, 15, 'lever', 1873, True, {}),
+    ('gun_sharps_1874', 'Sharps 1874', 'rifle', 'gun_west_sharps_1874', 'single', 100, 15, 1, 'single', 1874, True, {}),
 ]
 
 # 装填の秒数（仮値）。1発ずつの方式は [開ける, 1発, 閉じる]
@@ -160,18 +160,135 @@ PER_ROUND = {'tube_pump': (0.3, 0.5, 0.45), 'tube_semi': (0.3, 0.45, 0.4), 'cyli
              'gate': (0.4, 0.55, 0.3), 'lever': (0.3, 0.45, 0.35), 'single': (0.4, 0.9, 0.4)}
 HANDGUN_RELOAD = 1.6
 
-# ---- 材料（仮値。銃材料表が届いたら差し替える） ----
-# 種類ごとの重さ（個数の倍率）: 拳銃が一番軽い
+# ---- 銃の部品（仕様 #25「部品の形」とアイテムツリーの「中間素材決定」） ----
+# 決まっているもの: 鋼管→鋼バレル、鋼鉄のロッド→鋼ボルト、鉄管→鉄バレル、鉄のロッド→鉄ボルト（どれも1個から1個）、フレームは素材別の5種。
+# 仮値: 鉄管・鋼鉄のロッドの作り方、フレームの個数、秒数。素材は #25 の「ポリマー→プラスチック、アルミ→アルミ板、鋼→鋼板」だが、
+# アルミ板と鋼板というアイテムはまだ無いので、前と同じくアルミケースと鋼梁で代える。
+# (id, 名前, 色, 秒, 材料, 材料の数, できる数, 手作りの工程数。None = 設備だけ。鋼管・プラスチックなどと同じ)
+PARTS = [
+    ('iron_pipe', '鉄管', '#8f979f', 6, 'iron_ingot', 3, 2, 2),
+    ('steel_rod', '鋼鉄のロッド', '#737d88', 4, 'steel_ingot', 1, 1, None),
+    ('iron_barrel', '鉄バレル', '#7d858d', 4, 'iron_pipe', 1, 1, 2),
+    ('steel_barrel', '鋼バレル', '#4c545d', 4, 'steel_pipe', 1, 1, None),
+    ('iron_bolt', '鉄ボルト', '#a0a8b0', 4, 'iron_rod', 1, 1, 2),
+    ('steel_bolt', '鋼ボルト', '#66707b', 4, 'steel_rod', 1, 1, None),
+    ('wood_frame', '木材フレーム', '#8b6a3e', 4, 'wood', 1, 1, 2),
+    ('iron_frame', '鉄フレーム', '#8d959d', 4, 'iron_plate', 1, 1, 2),
+    ('steel_frame', '鋼鉄フレーム', '#565e68', 4, 'steel_beam', 1, 2, None),
+    ('aluminum_frame', 'アルミフレーム', '#aab6bf', 4, 'aluminum_casing', 1, 1, None),
+    ('polymer_frame', 'ポリマーフレーム', '#3a3f45', 4, 'plastic', 1, 1, None),
+]
+PART_IDS = {p[0] for p in PARTS}
+
+# ---- 銃の材料（アイテムツリー item-tree/gunpowder-guns の「レシピ材料」そのまま。72丁とも「製品決定」） ----
+# フレームは素材だけ書く（iron = iron_frame）。右の名前はツリーでの名前（ゲームの名前と違う銃だけ）
+GUN_PARTS = {
+    'gun_p16': 'polymer:5 iron:2 steel_bolt:1 steel_barrel:1',  # Glock 17
+    'gun_m1911a3': 'steel:4 steel_bolt:1 wood:1 steel_barrel:1',  # Colt M1911A1
+    'gun_desert_eagle': 'steel:6 steel_bolt:2 steel_barrel:1',
+    'gun_five_seven': 'polymer:5 iron:2 steel_bolt:1 steel_barrel:1',
+    'gun_m92fs': 'aluminum:4 steel:3 steel_bolt:1 steel_barrel:1',
+    'gun_p226': 'aluminum:4 steel:3 steel_bolt:1 steel_barrel:1',
+    'gun_usp45': 'polymer:5 iron:2 steel_bolt:1 steel_barrel:1',
+    'gun_luger_p08': 'steel:5 steel_bolt:1 steel_barrel:1',
+    'gun_mauser_c96': 'steel:4 steel_bolt:1 wood:1 steel_barrel:1',
+    'gun_nambu14': 'steel:4 steel_bolt:1 wood:1 steel_barrel:1',  # Nambu Type 14
+    'gun_volcanic': 'iron:3 iron_bolt:1 wood:1 iron_barrel:1',
+    'gun_mr44': 'steel:6 steel_bolt:1 wood:1 steel_barrel:1',  # S&W Model 29 .44
+    'gun_python': 'steel:6 steel_bolt:1 wood:1 steel_barrel:1',
+    'gun_mr73': 'steel:6 steel_bolt:1 wood:1 steel_barrel:1',
+    'gun_sw500': 'steel:7 steel_bolt:1 steel_barrel:1',
+    'gun_colt_walker': 'iron:3 wood:1 iron_bolt:1 iron_barrel:1',
+    'gun_remington_1858': 'iron:3 wood:1 iron_bolt:1 iron_barrel:1',
+    'gun_buntline': 'iron:3 wood:1 iron_bolt:1 iron_barrel:1',
+    'gun_glock18c': 'polymer:6 iron:3 steel_bolt:1 steel_barrel:1',
+    'gun_micro_uzi': 'steel:7 iron:2 steel_bolt:1 steel_barrel:1',
+    'gun_skorpion': 'steel:6 steel_bolt:2 wood:2 steel_barrel:1',
+    'gun_mp5a3': 'steel:7 polymer:4 steel_bolt:2 steel_barrel:2',
+    'gun_mp7a1': 'polymer:8 iron:3 steel_bolt:2 steel_barrel:2',
+    'gun_p90': 'polymer:9 iron:2 steel_bolt:2 steel_barrel:2',
+    'gun_uzi': 'steel:9 steel_bolt:2 wood:2 steel_barrel:2',
+    'gun_vector': 'polymer:8 aluminum:2 iron:2 steel_bolt:1 steel_barrel:2',
+    'gun_mp46': 'aluminum:7 iron:4 steel_bolt:2 steel_barrel:2',  # SIG MPX
+    'gun_evo3': 'polymer:8 iron:3 steel_bolt:2 steel_barrel:2',
+    'gun_ppsh41': 'steel:5 steel_bolt:2 wood:3 steel_barrel:2',
+    'gun_mp40': 'steel:7 steel_bolt:2 polymer:1 steel_barrel:2',
+    'gun_thompson': 'steel:6 steel_bolt:1 wood:3 steel_barrel:2',
+    'gun_m4a1': 'aluminum:7 polymer:5 steel_bolt:4 steel_barrel:2',
+    'gun_m1_carbine': 'wood:4 steel:6 steel_bolt:2 steel_barrel:2',
+    'gun_ak6d': 'iron:10 wood:4 steel_bolt:4 steel_barrel:2',  # AKM
+    'gun_ak214': 'iron:9 polymer:5 steel_bolt:4 steel_barrel:2',  # AK-74M
+    'gun_m38': 'aluminum:9 iron:5 steel_bolt:4 steel_barrel:2',  # HK416D
+    'gun_scar_l': 'polymer:9 aluminum:5 steel_bolt:4 steel_barrel:2',
+    'gun_sg550': 'iron:8 polymer:6 steel_bolt:4 steel_barrel:2',
+    'gun_mk22': 'aluminum:10 polymer:6 steel_bolt:5 steel_barrel:3',  # Mk14 EBR
+    'gun_vss': 'iron:13 wood:4 steel_bolt:4 steel_barrel:3',
+    'gun_famas': 'polymer:10 iron:5 steel_bolt:3 steel_barrel:2',
+    'gun_aug': 'polymer:10 aluminum:4 steel_bolt:4 steel_barrel:2',
+    'gun_tavor': 'polymer:11 iron:4 steel_bolt:3 steel_barrel:2',
+    'gun_qbz95': 'polymer:10 iron:5 steel_bolt:3 steel_barrel:2',
+    'gun_l85a2': 'iron:9 polymer:6 steel_bolt:3 steel_barrel:2',
+    'gun_scr17': 'polymer:11 aluminum:6 steel_bolt:4 steel_barrel:3',  # FN SCAR-H
+    'gun_fal': 'iron:11 wood:5 steel_bolt:5 steel_barrel:3',
+    'gun_g3a3': 'iron:13 polymer:4 steel_bolt:4 steel_barrel:3',
+    'gun_svdt': 'iron:12 wood:5 steel_bolt:4 steel_barrel:3',  # Dragunov SVD
+    'gun_m1_garand': 'wood:5 steel:8 steel_bolt:3 steel_barrel:2',
+    'gun_rsr1': 'aluminum:9 polymer:8 steel_bolt:6 steel_barrel:3',  # AI AWM
+    'gun_m82a1': 'iron:12 aluminum:6 steel_bolt:5 steel_barrel:3',
+    'gun_sv96': 'steel:12 polymer:6 steel_bolt:5 steel_barrel:3',  # Remington M24
+    'gun_m2018': 'aluminum:11 polymer:6 steel_bolt:6 steel_barrel:3',  # Remington MSR
+    'gun_kar98k': 'wood:5 steel:8 steel_bolt:3 steel_barrel:3',
+    'gun_mosin': 'wood:5 steel:8 steel_bolt:3 steel_barrel:3',
+    'gun_arisaka99': 'wood:5 steel:8 steel_bolt:3 steel_barrel:3',  # Arisaka Type 99
+    'gun_m37a1': 'iron:10 polymer:5 steel_bolt:3 steel_barrel:2',  # Mossberg 590A1
+    'gun_m1018': 'aluminum:8 polymer:6 steel_bolt:4 steel_barrel:2',  # Benelli M4
+    'gun_spas12': 'iron:11 polymer:4 steel_bolt:3 steel_barrel:2',
+    'gun_saiga12k': 'iron:12 polymer:3 steel_bolt:3 steel_barrel:2',
+    'gun_aa12': 'iron:12 polymer:3 steel_bolt:3 steel_barrel:2',
+    'gun_ss12': 'wood:4 iron:7 steel_bolt:3 steel_barrel:2',  # sawed-off double barrel
+    'gun_m249': 'iron:14 aluminum:7 steel_bolt:5 steel_barrel:3',
+    'gun_m60e4': 'iron:16 polymer:5 steel_bolt:5 steel_barrel:3',
+    'gun_mg42': 'iron:15 steel_bolt:5 steel_barrel:3',
+    'gun_pkm': 'iron:17 wood:4 steel_bolt:5 steel_barrel:3',
+    'gun_rpk74': 'iron:17 polymer:4 steel_bolt:5 steel_barrel:3',
+    'gun_henry_1860': 'wood:4 iron:5 iron_bolt:2 iron_barrel:2',
+    'gun_spencer_1860': 'wood:4 iron:5 iron_bolt:2 iron_barrel:2',
+    'gun_winchester_1873': 'wood:4 iron:5 iron_bolt:2 iron_barrel:2',
+    'gun_sharps_1874': 'wood:4 iron:6 iron_bolt:2 iron_barrel:2',
+}
+
+# ---- 台のタブと小分け（アイテムツリーの「枠 › 製造国」そのまま。2026-12-23 ガンスミス台の作り直し） ----
+GUN_TREE = {
+    ('pistol', 'アメリカ'): 'gun_volcanic gun_m1911a3 gun_desert_eagle gun_colt_walker gun_remington_1858 gun_buntline gun_mr44 gun_python gun_sw500',
+    ('pistol', 'ドイツ'): 'gun_mauser_c96 gun_luger_p08 gun_usp45',
+    ('pistol', '日本'): 'gun_nambu14',
+    ('pistol', 'その他'): 'gun_p16 gun_p226 gun_m92fs gun_five_seven gun_mr73 gun_skorpion gun_micro_uzi gun_glock18c',
+    ('smg', 'アメリカ'): 'gun_thompson gun_vector gun_mp46',
+    ('smg', 'ドイツ'): 'gun_mp40 gun_mp5a3 gun_mp7a1',
+    ('smg', 'ソ連・ロシア'): 'gun_ppsh41',
+    ('smg', 'その他'): 'gun_uzi gun_p90 gun_evo3',
+    ('rifle', 'アメリカ'): 'gun_m1_carbine gun_m4a1 gun_m1_garand gun_henry_1860 gun_spencer_1860 gun_winchester_1873 gun_sharps_1874',
+    ('rifle', 'ドイツ'): 'gun_m38 gun_g3a3',
+    ('rifle', 'ソ連・ロシア'): 'gun_ak6d gun_ak214',
+    ('rifle', 'その他'): 'gun_sg550 gun_scar_l gun_aug gun_famas gun_l85a2 gun_qbz95 gun_tavor gun_fal gun_scr17',
+    ('sniper', 'アメリカ'): 'gun_mk22 gun_sv96 gun_m82a1 gun_m2018',
+    ('sniper', 'ドイツ'): 'gun_kar98k',
+    ('sniper', 'ソ連・ロシア'): 'gun_vss gun_svdt gun_mosin',
+    ('sniper', '日本'): 'gun_arisaka99',
+    ('sniper', 'その他'): 'gun_rsr1',
+    ('shotgun', 'アメリカ'): 'gun_aa12 gun_m37a1',
+    ('shotgun', 'ソ連・ロシア'): 'gun_saiga12k',
+    ('shotgun', 'その他'): 'gun_ss12 gun_spas12 gun_m1018',
+    ('lmg', 'アメリカ'): 'gun_m60e4',
+    ('lmg', 'ドイツ'): 'gun_mg42',
+    ('lmg', 'ソ連・ロシア'): 'gun_pkm gun_rpk74',
+    ('lmg', 'その他'): 'gun_m249',
+}
+GUN_FAMILY = {gid: key for key, ids in GUN_TREE.items() for gid in ids.split()}
+
+# 種類ごとの重さ（作る秒数と工程数の倍率）: 拳銃が一番軽い
 WEIGHT = {'pistol': 1, 'revolver': 1, 'mp': 1.3, 'smg': 1.6, 'carbine': 1.7, 'ar': 2, 'bullpup': 2, 'heavy_ar': 2.3,
           'sniper': 2.6, 'bolt': 2.2, 'shotgun': 2, 'lmg': 3, 'lever': 1.8, 'rifle': 2}
-# 系統ごとの材料（1あたりの個数）
-MATS = {
-    'poly': [('steel_beam', 1.5), ('plastic', 2), ('screw', 4)],
-    'alu': [('steel_beam', 1.5), ('aluminum_casing', 1.5), ('plastic', 1), ('screw', 4)],
-    'steel': [('steel_beam', 2.5), ('iron_rod', 1.5), ('screw', 4)],
-    'wood': [('steel_beam', 2), ('wood', 2), ('screw', 3)],
-    'iron': [('iron_plate', 3), ('iron_rod', 2), ('wood', 2)],
-}
 
 
 # 元からスコープが載っている銃（パックの Glass 部品。src/render/gunGlb.js の BUILT_IN_SCOPE と同じ）
@@ -180,16 +297,12 @@ BUILT_IN_SCOPE = {
     'gun_dmr_dragunov_svd': 4, 'gun_dmr_mk14_ebr': 4, 'gun_bullpup_sa80_l85a2': 4, 'gun_ww2_mosin_nagant_pu': 3,
 }
 
-def gun_recipe_inputs(cls, mat, year):
-    w = WEIGHT[cls]
+
+def gun_recipe_inputs(gid):
     out = []
-    for item, per in MATS[mat]:
-        out.append((item, max(1, round(per * w))))
-    # 新しい銃ほど少し手間（回路は無し。電子部品の要る銃は無い）
-    if year >= 1990 and cls in ('sniper', 'lmg', 'heavy_ar'):
-        out.append(('heat_sink', 1))
-    if cls == 'carbine':  # カービンはARより安く（仕様書の原則）
-        out = [(i, max(1, a - 1)) for i, a in out]
+    for entry in GUN_PARTS[gid].split():
+        part, amount = entry.split(':')
+        out.append((part if part in PART_IDS else f'{part}_frame', int(amount)))
     return out
 
 
@@ -212,7 +325,7 @@ def spread_ads(ads):
 
 
 def gun_item(row):
-    gid, name, cls, model, mode, dmg, rpm, mag, style, year, mat, black, extra = row
+    gid, name, cls, model, mode, dmg, rpm, mag, style, year, black, extra = row
     cname, ammo, rng, _base, _dmg, limit, color = CLASSES[cls]
     if black:
         ammo = BLACKPOWDER
@@ -240,6 +353,7 @@ def gun_item(row):
         'slots': {'sight': 1, 'muzzle': 1, 'barrel': 1, 'underbarrel': 1, 'mod': 1},
         'attachmentLimit': limit,
     }
+    equip['family'], equip['country'] = GUN_FAMILY[gid]
     if black:
         equip['blackPowder'] = True
     if mode == 'burst':
@@ -429,7 +543,7 @@ def main():
     items = items_doc['items']
 
     def is_old_item(it):
-        return it['id'] in OLD_ITEMS or it['id'].startswith(('att_', 'gun_', 'ammo_', 'sight_', 'scope_', 'muzzle_', 'grip_', 'barrel_', 'under_', 'mod_'))
+        return it['id'] in OLD_ITEMS or it['id'] in PART_IDS or it['id'].startswith(('att_', 'gun_', 'ammo_', 'sight_', 'scope_', 'muzzle_', 'grip_', 'barrel_', 'under_', 'mod_'))
     gun_at = next((i for i, it in enumerate(items) if it['id'] in ('pistol', 'gun_m38', 'gun_p16')), len(items))
     kept = [it for it in items if not is_old_item(it)]
     insert_at = len([it for it in items[:gun_at] if not is_old_item(it)])
@@ -446,21 +560,23 @@ def main():
     powder_item = {'id': 'smokeless_powder', 'name': '無煙火薬', 'category': 'ammo', 'color': '#c9c2a8', 'stackSize': 100,
                    'note': '黒色火薬の次の火薬。黒色火薬弾以外の弾の材料'}
     att_items, att_recipes = attachment_items_and_recipes()
-    items_doc['items'] = kept[:insert_at] + guns + ammo + [powder_item] + att_items + kept[insert_at:]
+    parts = [{'id': pid, 'name': name, 'category': 'basic_part', 'color': color, 'stackSize': 64} for pid, name, color, *_ in PARTS]
+    items_doc['items'] = kept[:insert_at] + parts + guns + ammo + [powder_item] + att_items + kept[insert_at:]
 
     recipes = recipes_doc['recipes']
 
     def is_old_recipe(r):
-        return r['id'] in OLD_RECIPES or r['id'].startswith(('craft_att_', 'craft_gun_', 'ammo_', 'craft_ammo_', 'craft_sight_', 'craft_scope_',
+        return r['id'] in OLD_RECIPES or r['id'] in PART_IDS or r['id'].startswith(('craft_att_', 'craft_gun_', 'ammo_', 'craft_ammo_', 'craft_sight_', 'craft_scope_',
                                                               'craft_muzzle_', 'craft_grip_', 'craft_barrel_', 'craft_under_', 'craft_mod_'))
     at = next((i for i, r in enumerate(recipes) if r['id'] in ('craft_pistol', 'craft_gun_m38', 'craft_gun_p16')), len(recipes))
     kept_r = [r for r in recipes if not is_old_recipe(r)]
     insert_r = len([r for r in recipes[:at] if not is_old_recipe(r)])
-    new_r = []
+    new_r = [recipe(pid, name, 'constructor', seconds, [(src, need)], [(pid, count)], hammers)
+             for pid, name, _color, seconds, src, need, count, hammers in PARTS]
     for row in rows:
-        gid, name, cls, _m, _mode, _d, _r, _mag, _s, year, mat, _b, _e = row
+        gid, name, cls = row[:3]
         hammers = int(10 + WEIGHT[cls] * 4)
-        new_r.append(recipe(f'craft_{gid}', name, 'gun_workbench', round(3 + WEIGHT[cls], 1), gun_recipe_inputs(cls, mat, year), [(gid, 1)], hammers))
+        new_r.append(recipe(f'craft_{gid}', name, 'gun_workbench', round(3 + WEIGHT[cls], 1), gun_recipe_inputs(gid), [(gid, 1)], hammers))
     # 無煙火薬（仮値）: 混合機でアンモニアと木材から。気体フェーズの前でも作れるよう、装備製作台で黒色火薬から高くつく作り方も置く
     new_r.append(recipe('smokeless_powder', '無煙火薬', 'blender', 4, [('ammonia', 2), ('wood', 2)], [('smokeless_powder', 4)]))
     new_r.append(recipe('craft_smokeless_powder', '無煙火薬', 'equipment_workshop', 3, [('black_powder', 3), ('coal', 1)], [('smokeless_powder', 1)], 6))

@@ -83,6 +83,7 @@ export class SaveSystem {
     for (const building of saved.factory?.buildings ?? []) {
       if (!data.buildings.has(building.typeId)) unknownBuildings.add(building.typeId);
       checkItems(building.storage);
+      if (building.benchGun) checkItems({ [building.benchGun]: 1 });
     }
     for (const vehicle of saved.vehicles ?? []) if (!data.buildings.has(vehicle.typeId)) unknownBuildings.add(vehicle.typeId);
     checkItems(saved.inventory);

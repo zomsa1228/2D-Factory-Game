@@ -725,22 +725,229 @@
       "handcraftHammers": 12
     },
     {
+      "id": "iron_pipe",
+      "name": "鉄管",
+      "building": "constructor",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "iron_ingot",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "iron_pipe",
+          "amount": 2
+        }
+      ],
+      "handcraftHammers": 2
+    },
+    {
+      "id": "steel_rod",
+      "name": "鋼鉄のロッド",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_ingot",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "steel_rod",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "iron_barrel",
+      "name": "鉄バレル",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "iron_pipe",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "iron_barrel",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 2
+    },
+    {
+      "id": "steel_barrel",
+      "name": "鋼バレル",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_pipe",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "steel_barrel",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "iron_bolt",
+      "name": "鉄ボルト",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "iron_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "iron_bolt",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 2
+    },
+    {
+      "id": "steel_bolt",
+      "name": "鋼ボルト",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_rod",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "steel_bolt",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "wood_frame",
+      "name": "木材フレーム",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "wood",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "wood_frame",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 2
+    },
+    {
+      "id": "iron_frame",
+      "name": "鉄フレーム",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "iron_frame",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 2
+    },
+    {
+      "id": "steel_frame",
+      "name": "鋼鉄フレーム",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "steel_beam",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "steel_frame",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "aluminum_frame",
+      "name": "アルミフレーム",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "aluminum_casing",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "aluminum_frame",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "polymer_frame",
+      "name": "ポリマーフレーム",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "plastic",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "polymer_frame",
+          "amount": 1
+        }
+      ]
+    },
+    {
       "id": "craft_gun_volcanic",
       "name": "Volcanic pistol",
       "building": "gun_workbench",
       "seconds": 4,
       "inputs": [
         {
-          "item": "iron_plate",
+          "item": "iron_frame",
           "amount": 3
         },
         {
-          "item": "iron_rod",
-          "amount": 2
+          "item": "iron_bolt",
+          "amount": 1
         },
         {
-          "item": "wood",
-          "amount": 2
+          "item": "wood_frame",
+          "amount": 1
+        },
+        {
+          "item": "iron_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -758,16 +965,20 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "iron_plate",
-          "amount": 3
+          "item": "steel_frame",
+          "amount": 4
         },
         {
-          "item": "iron_rod",
-          "amount": 2
+          "item": "steel_bolt",
+          "amount": 1
         },
         {
-          "item": "wood",
-          "amount": 2
+          "item": "wood_frame",
+          "amount": 1
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -785,16 +996,16 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "iron_plate",
-          "amount": 3
+          "item": "steel_frame",
+          "amount": 5
         },
         {
-          "item": "iron_rod",
-          "amount": 2
+          "item": "steel_bolt",
+          "amount": 1
         },
         {
-          "item": "wood",
-          "amount": 2
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -812,16 +1023,20 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 2
-        },
-        {
-          "item": "iron_rod",
-          "amount": 2
-        },
-        {
-          "item": "screw",
+          "item": "steel_frame",
           "amount": 4
+        },
+        {
+          "item": "steel_bolt",
+          "amount": 1
+        },
+        {
+          "item": "wood_frame",
+          "amount": 1
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -839,16 +1054,20 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "iron_plate",
-          "amount": 3
+          "item": "steel_frame",
+          "amount": 4
         },
         {
-          "item": "iron_rod",
-          "amount": 2
+          "item": "steel_bolt",
+          "amount": 1
         },
         {
-          "item": "wood",
-          "amount": 2
+          "item": "wood_frame",
+          "amount": 1
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -866,16 +1085,20 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "polymer_frame",
+          "amount": 5
+        },
+        {
+          "item": "iron_frame",
           "amount": 2
         },
         {
-          "item": "plastic",
-          "amount": 2
+          "item": "steel_bolt",
+          "amount": 1
         },
         {
-          "item": "screw",
-          "amount": 4
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -893,16 +1116,16 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "steel_frame",
+          "amount": 6
+        },
+        {
+          "item": "steel_bolt",
           "amount": 2
         },
         {
-          "item": "iron_rod",
-          "amount": 2
-        },
-        {
-          "item": "screw",
-          "amount": 4
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -920,20 +1143,20 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 2
+          "item": "aluminum_frame",
+          "amount": 4
         },
         {
-          "item": "aluminum_casing",
-          "amount": 2
+          "item": "steel_frame",
+          "amount": 3
         },
         {
-          "item": "plastic",
+          "item": "steel_bolt",
           "amount": 1
         },
         {
-          "item": "screw",
-          "amount": 4
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -951,20 +1174,20 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 2
+          "item": "aluminum_frame",
+          "amount": 4
         },
         {
-          "item": "aluminum_casing",
-          "amount": 2
+          "item": "steel_frame",
+          "amount": 3
         },
         {
-          "item": "plastic",
+          "item": "steel_bolt",
           "amount": 1
         },
         {
-          "item": "screw",
-          "amount": 4
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -982,16 +1205,20 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "polymer_frame",
+          "amount": 5
+        },
+        {
+          "item": "iron_frame",
           "amount": 2
         },
         {
-          "item": "plastic",
-          "amount": 2
+          "item": "steel_bolt",
+          "amount": 1
         },
         {
-          "item": "screw",
-          "amount": 4
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -1009,16 +1236,20 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "polymer_frame",
+          "amount": 5
+        },
+        {
+          "item": "iron_frame",
           "amount": 2
         },
         {
-          "item": "plastic",
-          "amount": 2
+          "item": "steel_bolt",
+          "amount": 1
         },
         {
-          "item": "screw",
-          "amount": 4
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -1036,16 +1267,20 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "iron_plate",
+          "item": "iron_frame",
           "amount": 3
         },
         {
-          "item": "iron_rod",
-          "amount": 2
+          "item": "wood_frame",
+          "amount": 1
         },
         {
-          "item": "wood",
-          "amount": 2
+          "item": "iron_bolt",
+          "amount": 1
+        },
+        {
+          "item": "iron_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -1063,16 +1298,20 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "iron_plate",
+          "item": "iron_frame",
           "amount": 3
         },
         {
-          "item": "iron_rod",
-          "amount": 2
+          "item": "wood_frame",
+          "amount": 1
         },
         {
-          "item": "wood",
-          "amount": 2
+          "item": "iron_bolt",
+          "amount": 1
+        },
+        {
+          "item": "iron_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -1090,16 +1329,20 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "iron_plate",
+          "item": "iron_frame",
           "amount": 3
         },
         {
-          "item": "iron_rod",
-          "amount": 2
+          "item": "wood_frame",
+          "amount": 1
         },
         {
-          "item": "wood",
-          "amount": 2
+          "item": "iron_bolt",
+          "amount": 1
+        },
+        {
+          "item": "iron_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -1117,16 +1360,20 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 2
+          "item": "steel_frame",
+          "amount": 6
         },
         {
-          "item": "iron_rod",
-          "amount": 2
+          "item": "steel_bolt",
+          "amount": 1
         },
         {
-          "item": "screw",
-          "amount": 4
+          "item": "wood_frame",
+          "amount": 1
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -1144,16 +1391,20 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 2
+          "item": "steel_frame",
+          "amount": 6
         },
         {
-          "item": "iron_rod",
-          "amount": 2
+          "item": "steel_bolt",
+          "amount": 1
         },
         {
-          "item": "screw",
-          "amount": 4
+          "item": "wood_frame",
+          "amount": 1
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -1171,16 +1422,20 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 2
+          "item": "steel_frame",
+          "amount": 6
         },
         {
-          "item": "iron_rod",
-          "amount": 2
+          "item": "steel_bolt",
+          "amount": 1
         },
         {
-          "item": "screw",
-          "amount": 4
+          "item": "wood_frame",
+          "amount": 1
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -1198,16 +1453,16 @@
       "seconds": 4,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 2
+          "item": "steel_frame",
+          "amount": 7
         },
         {
-          "item": "iron_rod",
-          "amount": 2
+          "item": "steel_bolt",
+          "amount": 1
         },
         {
-          "item": "screw",
-          "amount": 4
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -1225,16 +1480,20 @@
       "seconds": 4.3,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 3
+          "item": "steel_frame",
+          "amount": 6
         },
         {
-          "item": "iron_rod",
+          "item": "steel_bolt",
           "amount": 2
         },
         {
-          "item": "screw",
-          "amount": 5
+          "item": "wood_frame",
+          "amount": 2
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -1252,16 +1511,20 @@
       "seconds": 4.3,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 3
+          "item": "steel_frame",
+          "amount": 7
         },
         {
-          "item": "iron_rod",
+          "item": "iron_frame",
           "amount": 2
         },
         {
-          "item": "screw",
-          "amount": 5
+          "item": "steel_bolt",
+          "amount": 1
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -1279,16 +1542,20 @@
       "seconds": 4.3,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 2
+          "item": "polymer_frame",
+          "amount": 6
         },
         {
-          "item": "plastic",
+          "item": "iron_frame",
           "amount": 3
         },
         {
-          "item": "screw",
-          "amount": 5
+          "item": "steel_bolt",
+          "amount": 1
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 1
         }
       ],
       "outputs": [
@@ -1306,16 +1573,20 @@
       "seconds": 4.6,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "steel_frame",
+          "amount": 6
+        },
+        {
+          "item": "steel_bolt",
+          "amount": 1
+        },
+        {
+          "item": "wood_frame",
           "amount": 3
         },
         {
-          "item": "wood",
-          "amount": 3
-        },
-        {
-          "item": "screw",
-          "amount": 5
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1333,16 +1604,20 @@
       "seconds": 4.6,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 4
+          "item": "steel_frame",
+          "amount": 7
         },
         {
-          "item": "iron_rod",
+          "item": "steel_bolt",
           "amount": 2
         },
         {
-          "item": "screw",
-          "amount": 6
+          "item": "polymer_frame",
+          "amount": 1
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1360,16 +1635,20 @@
       "seconds": 4.6,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 3
-        },
-        {
-          "item": "wood",
-          "amount": 3
-        },
-        {
-          "item": "screw",
+          "item": "steel_frame",
           "amount": 5
+        },
+        {
+          "item": "steel_bolt",
+          "amount": 2
+        },
+        {
+          "item": "wood_frame",
+          "amount": 3
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1387,16 +1666,20 @@
       "seconds": 4.6,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 4
+          "item": "steel_frame",
+          "amount": 9
         },
         {
-          "item": "iron_rod",
+          "item": "steel_bolt",
           "amount": 2
         },
         {
-          "item": "screw",
-          "amount": 6
+          "item": "wood_frame",
+          "amount": 2
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1414,16 +1697,20 @@
       "seconds": 4.6,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "steel_frame",
+          "amount": 7
+        },
+        {
+          "item": "polymer_frame",
           "amount": 4
         },
         {
-          "item": "iron_rod",
+          "item": "steel_bolt",
           "amount": 2
         },
         {
-          "item": "screw",
-          "amount": 6
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1441,16 +1728,20 @@
       "seconds": 4.6,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "polymer_frame",
+          "amount": 9
+        },
+        {
+          "item": "iron_frame",
           "amount": 2
         },
         {
-          "item": "plastic",
-          "amount": 3
+          "item": "steel_bolt",
+          "amount": 2
         },
         {
-          "item": "screw",
-          "amount": 6
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1468,16 +1759,20 @@
       "seconds": 4.6,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 2
+          "item": "polymer_frame",
+          "amount": 8
         },
         {
-          "item": "plastic",
+          "item": "iron_frame",
           "amount": 3
         },
         {
-          "item": "screw",
-          "amount": 6
+          "item": "steel_bolt",
+          "amount": 2
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1495,16 +1790,24 @@
       "seconds": 4.6,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "polymer_frame",
+          "amount": 8
+        },
+        {
+          "item": "aluminum_frame",
           "amount": 2
         },
         {
-          "item": "plastic",
-          "amount": 3
+          "item": "iron_frame",
+          "amount": 2
         },
         {
-          "item": "screw",
-          "amount": 6
+          "item": "steel_bolt",
+          "amount": 1
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1522,16 +1825,20 @@
       "seconds": 4.6,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 2
+          "item": "polymer_frame",
+          "amount": 8
         },
         {
-          "item": "plastic",
+          "item": "iron_frame",
           "amount": 3
         },
         {
-          "item": "screw",
-          "amount": 6
+          "item": "steel_bolt",
+          "amount": 2
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1549,20 +1856,20 @@
       "seconds": 4.6,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "aluminum_frame",
+          "amount": 7
+        },
+        {
+          "item": "iron_frame",
+          "amount": 4
+        },
+        {
+          "item": "steel_bolt",
           "amount": 2
         },
         {
-          "item": "aluminum_casing",
+          "item": "steel_barrel",
           "amount": 2
-        },
-        {
-          "item": "plastic",
-          "amount": 2
-        },
-        {
-          "item": "screw",
-          "amount": 6
         }
       ],
       "outputs": [
@@ -1580,16 +1887,20 @@
       "seconds": 4.7,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 2
-        },
-        {
-          "item": "wood",
-          "amount": 2
-        },
-        {
-          "item": "screw",
+          "item": "wood_frame",
           "amount": 4
+        },
+        {
+          "item": "steel_frame",
+          "amount": 6
+        },
+        {
+          "item": "steel_bolt",
+          "amount": 2
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1607,20 +1918,20 @@
       "seconds": 4.7,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "aluminum_frame",
+          "amount": 7
+        },
+        {
+          "item": "polymer_frame",
+          "amount": 5
+        },
+        {
+          "item": "steel_bolt",
+          "amount": 4
+        },
+        {
+          "item": "steel_barrel",
           "amount": 2
-        },
-        {
-          "item": "aluminum_casing",
-          "amount": 2
-        },
-        {
-          "item": "plastic",
-          "amount": 1
-        },
-        {
-          "item": "screw",
-          "amount": 6
         }
       ],
       "outputs": [
@@ -1638,16 +1949,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "iron_frame",
+          "amount": 10
+        },
+        {
+          "item": "wood_frame",
           "amount": 4
         },
         {
-          "item": "wood",
+          "item": "steel_bolt",
           "amount": 4
         },
         {
-          "item": "screw",
-          "amount": 6
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1665,16 +1980,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "iron_frame",
+          "amount": 13
+        },
+        {
+          "item": "wood_frame",
           "amount": 4
         },
         {
-          "item": "wood",
+          "item": "steel_bolt",
           "amount": 4
         },
         {
-          "item": "screw",
-          "amount": 6
+          "item": "steel_barrel",
+          "amount": 3
         }
       ],
       "outputs": [
@@ -1692,16 +2011,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 3
+          "item": "iron_frame",
+          "amount": 8
         },
         {
-          "item": "plastic",
+          "item": "polymer_frame",
+          "amount": 6
+        },
+        {
+          "item": "steel_bolt",
           "amount": 4
         },
         {
-          "item": "screw",
-          "amount": 8
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1719,16 +2042,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "iron_frame",
+          "amount": 9
+        },
+        {
+          "item": "polymer_frame",
           "amount": 5
         },
         {
-          "item": "iron_rod",
-          "amount": 3
+          "item": "steel_bolt",
+          "amount": 4
         },
         {
-          "item": "screw",
-          "amount": 8
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1746,20 +2073,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "aluminum_frame",
+          "amount": 10
+        },
+        {
+          "item": "polymer_frame",
+          "amount": 6
+        },
+        {
+          "item": "steel_bolt",
+          "amount": 5
+        },
+        {
+          "item": "steel_barrel",
           "amount": 3
-        },
-        {
-          "item": "aluminum_casing",
-          "amount": 3
-        },
-        {
-          "item": "plastic",
-          "amount": 2
-        },
-        {
-          "item": "screw",
-          "amount": 8
         }
       ],
       "outputs": [
@@ -1777,20 +2104,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 3
+          "item": "aluminum_frame",
+          "amount": 9
         },
         {
-          "item": "aluminum_casing",
-          "amount": 3
+          "item": "iron_frame",
+          "amount": 5
         },
         {
-          "item": "plastic",
+          "item": "steel_bolt",
+          "amount": 4
+        },
+        {
+          "item": "steel_barrel",
           "amount": 2
-        },
-        {
-          "item": "screw",
-          "amount": 8
         }
       ],
       "outputs": [
@@ -1808,20 +2135,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 3
+          "item": "polymer_frame",
+          "amount": 9
         },
         {
-          "item": "aluminum_casing",
-          "amount": 3
+          "item": "aluminum_frame",
+          "amount": 5
         },
         {
-          "item": "plastic",
+          "item": "steel_bolt",
+          "amount": 4
+        },
+        {
+          "item": "steel_barrel",
           "amount": 2
-        },
-        {
-          "item": "screw",
-          "amount": 8
         }
       ],
       "outputs": [
@@ -1839,16 +2166,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 3
+          "item": "polymer_frame",
+          "amount": 10
         },
         {
-          "item": "plastic",
+          "item": "aluminum_frame",
           "amount": 4
         },
         {
-          "item": "screw",
-          "amount": 8
+          "item": "steel_bolt",
+          "amount": 4
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1866,16 +2197,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "polymer_frame",
+          "amount": 10
+        },
+        {
+          "item": "iron_frame",
+          "amount": 5
+        },
+        {
+          "item": "steel_bolt",
           "amount": 3
         },
         {
-          "item": "plastic",
-          "amount": 4
-        },
-        {
-          "item": "screw",
-          "amount": 8
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1893,16 +2228,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 5
+          "item": "iron_frame",
+          "amount": 9
         },
         {
-          "item": "iron_rod",
+          "item": "polymer_frame",
+          "amount": 6
+        },
+        {
+          "item": "steel_bolt",
           "amount": 3
         },
         {
-          "item": "screw",
-          "amount": 8
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1920,16 +2259,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "polymer_frame",
+          "amount": 10
+        },
+        {
+          "item": "iron_frame",
+          "amount": 5
+        },
+        {
+          "item": "steel_bolt",
           "amount": 3
         },
         {
-          "item": "plastic",
-          "amount": 4
-        },
-        {
-          "item": "screw",
-          "amount": 8
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1947,16 +2290,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 3
+          "item": "polymer_frame",
+          "amount": 11
         },
         {
-          "item": "plastic",
+          "item": "iron_frame",
           "amount": 4
         },
         {
-          "item": "screw",
-          "amount": 8
+          "item": "steel_bolt",
+          "amount": 3
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -1974,16 +2321,20 @@
       "seconds": 5.3,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "iron_frame",
+          "amount": 11
+        },
+        {
+          "item": "wood_frame",
           "amount": 5
         },
         {
-          "item": "wood",
+          "item": "steel_bolt",
           "amount": 5
         },
         {
-          "item": "screw",
-          "amount": 7
+          "item": "steel_barrel",
+          "amount": 3
         }
       ],
       "outputs": [
@@ -2001,16 +2352,20 @@
       "seconds": 5.3,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 6
+          "item": "iron_frame",
+          "amount": 13
         },
         {
-          "item": "iron_rod",
+          "item": "polymer_frame",
+          "amount": 4
+        },
+        {
+          "item": "steel_bolt",
+          "amount": 4
+        },
+        {
+          "item": "steel_barrel",
           "amount": 3
-        },
-        {
-          "item": "screw",
-          "amount": 9
         }
       ],
       "outputs": [
@@ -2028,24 +2383,20 @@
       "seconds": 5.3,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "polymer_frame",
+          "amount": 11
+        },
+        {
+          "item": "aluminum_frame",
+          "amount": 6
+        },
+        {
+          "item": "steel_bolt",
+          "amount": 4
+        },
+        {
+          "item": "steel_barrel",
           "amount": 3
-        },
-        {
-          "item": "aluminum_casing",
-          "amount": 3
-        },
-        {
-          "item": "plastic",
-          "amount": 2
-        },
-        {
-          "item": "screw",
-          "amount": 9
-        },
-        {
-          "item": "heat_sink",
-          "amount": 1
         }
       ],
       "outputs": [
@@ -2063,16 +2414,20 @@
       "seconds": 5.6,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "wood_frame",
           "amount": 5
         },
         {
-          "item": "wood",
-          "amount": 5
-        },
-        {
-          "item": "screw",
+          "item": "steel_frame",
           "amount": 8
+        },
+        {
+          "item": "steel_bolt",
+          "amount": 3
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -2090,16 +2445,20 @@
       "seconds": 5.6,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "iron_frame",
+          "amount": 12
+        },
+        {
+          "item": "wood_frame",
           "amount": 5
         },
         {
-          "item": "wood",
-          "amount": 5
+          "item": "steel_bolt",
+          "amount": 4
         },
         {
-          "item": "screw",
-          "amount": 8
+          "item": "steel_barrel",
+          "amount": 3
         }
       ],
       "outputs": [
@@ -2117,16 +2476,20 @@
       "seconds": 5.6,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "steel_frame",
+          "amount": 12
+        },
+        {
+          "item": "polymer_frame",
+          "amount": 6
+        },
+        {
+          "item": "steel_bolt",
           "amount": 5
         },
         {
-          "item": "wood",
-          "amount": 5
-        },
-        {
-          "item": "screw",
-          "amount": 8
+          "item": "steel_barrel",
+          "amount": 3
         }
       ],
       "outputs": [
@@ -2144,16 +2507,20 @@
       "seconds": 5.6,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "iron_frame",
+          "amount": 12
+        },
+        {
+          "item": "aluminum_frame",
           "amount": 6
         },
         {
-          "item": "iron_rod",
-          "amount": 4
+          "item": "steel_bolt",
+          "amount": 5
         },
         {
-          "item": "screw",
-          "amount": 10
+          "item": "steel_barrel",
+          "amount": 3
         }
       ],
       "outputs": [
@@ -2171,24 +2538,20 @@
       "seconds": 5.6,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 4
+          "item": "aluminum_frame",
+          "amount": 9
         },
         {
-          "item": "aluminum_casing",
-          "amount": 4
+          "item": "polymer_frame",
+          "amount": 8
         },
         {
-          "item": "plastic",
+          "item": "steel_bolt",
+          "amount": 6
+        },
+        {
+          "item": "steel_barrel",
           "amount": 3
-        },
-        {
-          "item": "screw",
-          "amount": 10
-        },
-        {
-          "item": "heat_sink",
-          "amount": 1
         }
       ],
       "outputs": [
@@ -2206,24 +2569,20 @@
       "seconds": 5.6,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 4
+          "item": "aluminum_frame",
+          "amount": 11
         },
         {
-          "item": "aluminum_casing",
-          "amount": 4
+          "item": "polymer_frame",
+          "amount": 6
         },
         {
-          "item": "plastic",
+          "item": "steel_bolt",
+          "amount": 6
+        },
+        {
+          "item": "steel_barrel",
           "amount": 3
-        },
-        {
-          "item": "screw",
-          "amount": 10
-        },
-        {
-          "item": "heat_sink",
-          "amount": 1
         }
       ],
       "outputs": [
@@ -2241,16 +2600,20 @@
       "seconds": 5.2,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 4
+          "item": "wood_frame",
+          "amount": 5
         },
         {
-          "item": "wood",
-          "amount": 4
+          "item": "steel_frame",
+          "amount": 8
         },
         {
-          "item": "screw",
-          "amount": 7
+          "item": "steel_bolt",
+          "amount": 3
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 3
         }
       ],
       "outputs": [
@@ -2268,16 +2631,20 @@
       "seconds": 5.2,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 4
+          "item": "wood_frame",
+          "amount": 5
         },
         {
-          "item": "wood",
-          "amount": 4
+          "item": "steel_frame",
+          "amount": 8
         },
         {
-          "item": "screw",
-          "amount": 7
+          "item": "steel_bolt",
+          "amount": 3
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 3
         }
       ],
       "outputs": [
@@ -2295,16 +2662,20 @@
       "seconds": 5.2,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 4
+          "item": "wood_frame",
+          "amount": 5
         },
         {
-          "item": "wood",
-          "amount": 4
+          "item": "steel_frame",
+          "amount": 8
         },
         {
-          "item": "screw",
-          "amount": 7
+          "item": "steel_bolt",
+          "amount": 3
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 3
         }
       ],
       "outputs": [
@@ -2322,16 +2693,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "wood_frame",
           "amount": 4
         },
         {
-          "item": "wood",
-          "amount": 4
+          "item": "iron_frame",
+          "amount": 7
         },
         {
-          "item": "screw",
-          "amount": 6
+          "item": "steel_bolt",
+          "amount": 3
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -2349,16 +2724,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 5
+          "item": "iron_frame",
+          "amount": 12
         },
         {
-          "item": "iron_rod",
+          "item": "polymer_frame",
           "amount": 3
         },
         {
-          "item": "screw",
-          "amount": 8
+          "item": "steel_bolt",
+          "amount": 3
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -2376,16 +2755,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 5
+          "item": "iron_frame",
+          "amount": 11
         },
         {
-          "item": "iron_rod",
+          "item": "polymer_frame",
+          "amount": 4
+        },
+        {
+          "item": "steel_bolt",
           "amount": 3
         },
         {
-          "item": "screw",
-          "amount": 8
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -2403,16 +2786,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
+          "item": "iron_frame",
+          "amount": 10
+        },
+        {
+          "item": "polymer_frame",
           "amount": 5
         },
         {
-          "item": "iron_rod",
+          "item": "steel_bolt",
           "amount": 3
         },
         {
-          "item": "screw",
-          "amount": 8
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -2430,16 +2817,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 5
+          "item": "iron_frame",
+          "amount": 12
         },
         {
-          "item": "iron_rod",
+          "item": "polymer_frame",
           "amount": 3
         },
         {
-          "item": "screw",
-          "amount": 8
+          "item": "steel_bolt",
+          "amount": 3
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -2457,20 +2848,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 3
-        },
-        {
-          "item": "aluminum_casing",
-          "amount": 3
-        },
-        {
-          "item": "plastic",
-          "amount": 2
-        },
-        {
-          "item": "screw",
+          "item": "aluminum_frame",
           "amount": 8
+        },
+        {
+          "item": "polymer_frame",
+          "amount": 6
+        },
+        {
+          "item": "steel_bolt",
+          "amount": 4
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -2488,16 +2879,16 @@
       "seconds": 6,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 8
+          "item": "iron_frame",
+          "amount": 15
         },
         {
-          "item": "iron_rod",
-          "amount": 4
+          "item": "steel_bolt",
+          "amount": 5
         },
         {
-          "item": "screw",
-          "amount": 12
+          "item": "steel_barrel",
+          "amount": 3
         }
       ],
       "outputs": [
@@ -2515,16 +2906,20 @@
       "seconds": 6,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 6
+          "item": "iron_frame",
+          "amount": 17
         },
         {
-          "item": "wood",
-          "amount": 6
+          "item": "wood_frame",
+          "amount": 4
         },
         {
-          "item": "screw",
-          "amount": 9
+          "item": "steel_bolt",
+          "amount": 5
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 3
         }
       ],
       "outputs": [
@@ -2542,16 +2937,20 @@
       "seconds": 6,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 6
+          "item": "iron_frame",
+          "amount": 17
         },
         {
-          "item": "wood",
-          "amount": 6
+          "item": "polymer_frame",
+          "amount": 4
         },
         {
-          "item": "screw",
-          "amount": 9
+          "item": "steel_bolt",
+          "amount": 5
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 3
         }
       ],
       "outputs": [
@@ -2569,16 +2968,20 @@
       "seconds": 6,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 8
+          "item": "iron_frame",
+          "amount": 14
         },
         {
-          "item": "iron_rod",
-          "amount": 4
+          "item": "aluminum_frame",
+          "amount": 7
         },
         {
-          "item": "screw",
-          "amount": 12
+          "item": "steel_bolt",
+          "amount": 5
+        },
+        {
+          "item": "steel_barrel",
+          "amount": 3
         }
       ],
       "outputs": [
@@ -2596,20 +2999,20 @@
       "seconds": 6,
       "inputs": [
         {
-          "item": "steel_beam",
-          "amount": 8
+          "item": "iron_frame",
+          "amount": 16
         },
         {
-          "item": "iron_rod",
-          "amount": 4
+          "item": "polymer_frame",
+          "amount": 5
         },
         {
-          "item": "screw",
-          "amount": 12
+          "item": "steel_bolt",
+          "amount": 5
         },
         {
-          "item": "heat_sink",
-          "amount": 1
+          "item": "steel_barrel",
+          "amount": 3
         }
       ],
       "outputs": [
@@ -2627,16 +3030,20 @@
       "seconds": 4.8,
       "inputs": [
         {
-          "item": "iron_plate",
+          "item": "wood_frame",
+          "amount": 4
+        },
+        {
+          "item": "iron_frame",
           "amount": 5
         },
         {
-          "item": "iron_rod",
-          "amount": 4
+          "item": "iron_bolt",
+          "amount": 2
         },
         {
-          "item": "wood",
-          "amount": 4
+          "item": "iron_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -2654,16 +3061,20 @@
       "seconds": 4.8,
       "inputs": [
         {
-          "item": "iron_plate",
+          "item": "wood_frame",
+          "amount": 4
+        },
+        {
+          "item": "iron_frame",
           "amount": 5
         },
         {
-          "item": "iron_rod",
-          "amount": 4
+          "item": "iron_bolt",
+          "amount": 2
         },
         {
-          "item": "wood",
-          "amount": 4
+          "item": "iron_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -2681,16 +3092,20 @@
       "seconds": 4.8,
       "inputs": [
         {
-          "item": "iron_plate",
+          "item": "wood_frame",
+          "amount": 4
+        },
+        {
+          "item": "iron_frame",
           "amount": 5
         },
         {
-          "item": "iron_rod",
-          "amount": 4
+          "item": "iron_bolt",
+          "amount": 2
         },
         {
-          "item": "wood",
-          "amount": 4
+          "item": "iron_barrel",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -2708,16 +3123,20 @@
       "seconds": 5,
       "inputs": [
         {
-          "item": "iron_plate",
+          "item": "wood_frame",
+          "amount": 4
+        },
+        {
+          "item": "iron_frame",
           "amount": 6
         },
         {
-          "item": "iron_rod",
-          "amount": 4
+          "item": "iron_bolt",
+          "amount": 2
         },
         {
-          "item": "wood",
-          "amount": 4
+          "item": "iron_barrel",
+          "amount": 2
         }
       ],
       "outputs": [

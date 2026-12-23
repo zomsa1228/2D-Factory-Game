@@ -7,7 +7,7 @@
  * - パックの銃は実寸（m）で、持つ所・銃口などに名前の付いた点（Socket_Grip / Socket_Muzzle / Socket_Handguard /
  *   Socket_Optic / Socket_Eject）がある。ゲームの決まり（原点 = 握り、+Z = 銃口、+Y = 上、単位 m）にこの点からそろえる。
  * - 動く部品（マガジン・ボルト・スライド・ポンプ・シリンダー・レバー・撃鉄・引き金など）は名前で探し、装填と発砲の動きで動かす。
- * - 色はテクスチャ（256px か 512px。オプションの「銃の画質」）。材質は世界の他の物とそろえて StandardMaterial にする。
+ * - 色はテクスチャ（256・512・1024px。端末で選ぶ: weaponModels.js の gunLibrary）。材質は世界の他の物とそろえて StandardMaterial にする。
  * - アタッチメント（サイト・マズル・グリップなど）とマズルフラッシュ・弾もパックのモデル（AttachmentLibrary）。
  */
 import { paletteColor } from './animalGlb.js';
@@ -57,7 +57,7 @@ const loadContainer = (url, scene) => (BABYLON.LoadAssetContainerAsync
 
 /**
  * まとめたファイル（*.bin を base64 にした *.b64.txt、tools/build-arsenal.mjs）から1つを取り出して blob: の URL にする。
- * まとめは必要になったときに1回だけ読む（銃は種類ごとの4つ、512px テクスチャ、部品、音）。
+ * まとめは必要になったときに1回だけ読む（銃は種類ごとの2つ、512px と 1024px のテクスチャ、部品と音）。
  * @param {string} rel 元のパス（例 'guns/gun_rifle_ak47_akm.glb'、'sounds/foley_ak_dry_fire.mp3'）
  * @returns {Promise<string|null>}
  */
@@ -89,7 +89,7 @@ export function arsenalUrl(rel) {
     const [bin, offset, length] = entry;
     const skip = bin === 'common.bin' ? headSize : 0; // common.bin は頭に表が入っている
     return readBin(bin).then((buffer) => {
-      const type = rel.endsWith('.glb') ? 'model/gltf-binary' : rel.endsWith('.jpg') ? 'image/jpeg' : rel.endsWith('.mp3') ? 'audio/mpeg' : 'application/octet-stream';
+      const type = rel.endsWith('.glb') ? 'model/gltf-binary' : rel.endsWith('.jpg') ? 'image/jpeg' : rel.endsWith('.webp') ? 'image/webp' : rel.endsWith('.mp3') ? 'audio/mpeg' : 'application/octet-stream';
       return URL.createObjectURL(new Blob([new Uint8Array(buffer, skip + offset, length)], { type }));
     });
   });
@@ -97,6 +97,9 @@ export function arsenalUrl(rel) {
   job.catch(() => fileUrls.delete(rel));
   return job;
 }
+
+/** 銃の色テクスチャの場所（256px は銃のモデルと同じまとめ、512px・1024px は別のまとめ） */
+const TEXTURE_FILES = { 256: (model) => `tex256/${model}.jpg`, 512: (model) => `tex512/${model}.jpg`, 1024: (model) => `tex1024/${model}.webp` };
 
 /** パックの表（ソケット・部品・音・まとめの中の場所など）。common.bin の頭に入っている。1回だけ読む */
 let manifestPromise = null;
@@ -202,7 +205,7 @@ export class GunGlbLibrary {
     this.textures = new Map();
     this.version = 0; // 銃を1丁読み終わるたびに増える（持っている銃を作り直す合図）
     this.textureSize = 256;
-    this.texUrls = new Map(); // `${model}_${size}` → blob: の URL
+    this.texUrls = new Map(); // 銃 → 256px の色テクスチャの blob: の URL
     this.manifest = null;
     this.ready = false; // 互換: 表を読み終えたか
     this.failed = false;
@@ -216,9 +219,9 @@ export class GunGlbLibrary {
     });
   }
 
-  /** 銃の画質（テクスチャの大きさ 256 / 512）。変えたら読み込んだ銃を読み直す */
+  /** 銃の画質（テクスチャの大きさ 256 / 512 / 1024、仕様 #435）。変えたら読み込んだ銃を読み直す */
   setTextureSize(size) {
-    const next = size >= 512 ? 512 : 256;
+    const next = [1024, 512].find((s) => size >= s) ?? 256;
     if (next === this.textureSize) return;
     this.textureSize = next;
     for (const tex of this.textures.values()) tex.dispose();
@@ -240,15 +243,16 @@ export class GunGlbLibrary {
         this.ready = true;
         const info = manifest.guns?.[model];
         if (!info) throw new Error(`表に無い銃 ${model}`);
-        // 色テクスチャの URL も先に用意しておく（material() で使う）
-        return Promise.all([arsenalUrl(`guns/${model}.glb`), arsenalUrl(`tex${size}/${model}.jpg`)]).then(([url, texUrl]) => {
+        // まず 256px の色で出す（銃と同じまとめに入っているので待たない）。細かい物は後から差し替える
+        return Promise.all([arsenalUrl(`guns/${model}.glb`), arsenalUrl(TEXTURE_FILES[256](model))]).then(([url, texUrl]) => {
           if (!url) throw new Error(`まとめに無い銃 ${model}`);
-          this.texUrls.set(`${model}_${size}`, texUrl);
+          this.texUrls.set(model, texUrl);
           return loadContainer(url, this.scene);
         }).then((container) => {
           if (size !== this.textureSize) { container.dispose(); return; } // 読み込み中に画質が変わった
           this.prepare(model, container, info);
           this.version += 1;
+          if (size > 256) this.sharpen(model, size);
         });
       })
       .catch((err) => {
@@ -260,21 +264,35 @@ export class GunGlbLibrary {
     return job;
   }
 
+  /** 色テクスチャを細かい物に差し替える。読めなければ 256px のまま使う */
+  sharpen(model, size) {
+    return arsenalUrl(TEXTURE_FILES[size](model)).then((url) => {
+      if (!url || size !== this.textureSize) return;
+      const fine = new BABYLON.Texture(url, this.scene, false, false, undefined, () => {
+        const old = this.textures.get(model);
+        if (size !== this.textureSize || !old) { fine.dispose(); return; } // 読み込み中に画質が変わった
+        for (const mat of this.materials.values()) if (mat.diffuseTexture === old) mat.diffuseTexture = fine;
+        this.textures.set(model, fine);
+        old.dispose();
+      }, () => fine.dispose());
+      fine.gammaSpace = true;
+    }).catch((err) => console.warn('銃の細かいテクスチャを読めないので 256px のまま使う', model, err));
+  }
+
   /** 全部の銃を読む（アイコンを作る道具など） */
   requestAll(models) {
     return Promise.all(models.map((m) => this.request(m)));
   }
 
   texture(model) {
-    const key = `${model}_${this.textureSize}`;
-    if (!this.textures.has(key)) {
-      const url = this.texUrls.get(key);
+    if (!this.textures.has(model)) {
+      const url = this.texUrls.get(model);
       if (!url) return null;
       const tex = new BABYLON.Texture(url, this.scene, false, false);
       tex.gammaSpace = true;
-      this.textures.set(key, tex);
+      this.textures.set(model, tex);
     }
-    return this.textures.get(key);
+    return this.textures.get(model);
   }
 
   material(model, source) {
