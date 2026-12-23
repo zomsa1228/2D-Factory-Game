@@ -1112,7 +1112,7 @@ html body:not(.is-touch):has(.launch-button:not(.launch-button--panel):not([hidd
 .codex-tile.is-unknown .codex-tile__symbol { color: var(--ink-faint); }
 .codex-tile.is-picked { border-color: var(--line); box-shadow: inset 0 2px 0 var(--line); }
 /* 説明は画面の下に貼り付けて、一覧を送っても見えるようにする */
-.codex-detail { position: sticky; bottom: -14px; margin: 0 -14px -14px; padding: 8px 14px 12px; background: var(--plate-raised); border-top: 1px solid var(--plate-edge-strong); font-size: 13px; color: var(--ink-dim); max-height: calc(34 * var(--vh, 1vh)); overflow-y: auto; }
+.codex-detail { position: sticky; bottom: -8px; margin: 0 -10px -8px; padding: 8px 10px 12px; background: var(--plate-raised); border-top: 1px solid var(--plate-edge-strong); font-size: 13px; color: var(--ink-dim); max-height: calc(34 * var(--vh, 1vh)); overflow-y: auto; }
 .codex-detail__name { margin: 0 0 2px; font-size: 14px; color: var(--ink); }
 .codex-detail p { margin: 0; }
 
@@ -1308,3 +1308,21 @@ body.is-compact-portrait .tutorial-guide:not(.is-inline) { top: calc(var(--pc-ta
 .choice-list__name { font-size: 14px; font-weight: 500; }
 .choice-list__note { font-size: 12px; color: var(--ink-dim); }
 .choice-list__now { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--line); }
+
+/* PCの建築中: ソナーの状況表示が建築メニューの説明に重ならないよう、メニューの上に出す。通信（Logi）も出ているときは、その上にずらす（2.46.0） */
+html body:not(.is-touch):has(.build-palette:not([hidden])) #ui-root > .sonar-status { bottom: calc(var(--build-palette-gap, 0px) + 8px); }
+html body:not(.is-touch):has(.build-palette:not([hidden])):has(#ui-root > .sonar-status:not([hidden])) .logi-comms:not(.is-dialog) { bottom: calc(var(--build-palette-gap, 0px) + 48px); }
+
+/* 運転中: 手に持った道具の説明が、運転の表示の後ろに重なって出ないようにする（2.46.0） */
+#ui-root:has(.drive-bar:not([hidden])) .hud-hotbar-label { display: none; }
+
+/* スマホの採掘中: セリフが採掘の画面の数字に重ならないよう、横画面は左に、縦画面は上にずらす。HP の数字は✕を避ける（2.46.0） */
+@media (orientation: landscape) {
+  html body.is-touch:has(.mining-layer:not([hidden])) .logi-comms:not(.is-dialog) { left: calc((100% - 380px) / 2); width: min(380px, calc(100% - 396px)); }
+}
+@media (orientation: portrait) {
+  html body.is-touch:has(.mining-layer:not([hidden])) .logi-comms:not(.is-dialog) { bottom: calc(300px + var(--safe-bottom)); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  body.is-touch .mining__hp { padding-right: 36px; }
+}

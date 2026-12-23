@@ -621,7 +621,7 @@ export class Hud {
       if (challenge.elapsedSeconds < seconds) text += `（計測 ${challenge.elapsedSeconds}/${seconds}秒）`;
       ratio = Math.min(1, challenge.rate / Math.max(1, active.target));
     }
-    this.shuttleBanner.hidden = !text;
+    this.shuttleBanner.hidden = !text || Boolean(this.game.panels?.isOpen); // 画面を開いている間は、題名と✕に重なるので出さない
     if (this.shuttleBannerText.textContent !== text) this.shuttleBannerText.textContent = text;
     this.shuttleBannerFill.style.transform = `scaleX(${ratio})`;
   }
