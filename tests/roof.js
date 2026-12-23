@@ -1,4 +1,4 @@
-// 屋根（#761）。使い方: python3 -m http.server 8765 を起動してから node tests/roof.js
+// 屋根（#762）。使い方: python3 -m http.server 8765 を起動してから node tests/roof.js
 const { chromium, devices } = require('playwright');
 const OUT = process.env.OUT_DIR || '.';
 const TARGETS = [['PC', { viewport: { width: 1280, height: 760 } }], ['iPhone13横', devices['iPhone 13 landscape']], ['iPhone13', devices['iPhone 13']]];

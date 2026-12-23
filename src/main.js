@@ -3306,7 +3306,7 @@ class Game {
     return this.factory.roofs.inSpan(x1, z1, low, high) && this.renderer.visibleRoofAt(this.factory.roofs.at(x1, z1)) !== null;
   }
 
-  /** 屋根の下にいる間は、頭より上の屋根を全部隠す（2026-12-24 ユーザー指定、#760・#761） */
+  /** 屋根の下にいる間は、頭より上の屋根を全部隠す（2026-12-24 ユーザー指定、#760・#762） */
   updateRoofs() {
     const { position, bodyHeight } = this.player;
     const head = position.y + bodyHeight - 0.05;
