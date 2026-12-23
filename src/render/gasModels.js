@@ -180,7 +180,7 @@ export function buildRoasterModel(scene) {
   };
 }
 
-/** 高炉（2×3、高さ3）。下がふくらんだ高い炉と、原料を上げる斜めの橋、気体を集める管 */
+/** 高炉（2×3、高さ3）。下がふくらんだ高い炉と、原料を上げる斜めの橋 */
 export function buildBlastFurnaceModel(scene) {
   const root = new TransformNode('blast_root', scene);
   const kit = new ModelKit(scene, 'blast');
@@ -196,10 +196,10 @@ export function buildBlastFurnaceModel(scene) {
   // 原料を炉の頭へ上げる塔と渡し
   kit.box(PALETTE.frameLight, 0.5, 2.1, 0.4, 0, 0.54, 0.95);
   kit.box(PALETTE.yellow, 0.54, 0.1, 1.1, 0, 2.6, 0.5);
-  // 気体を集めて正面の右へ下ろす管
-  kit.pipe(PIPE_COLOR, 0.75, 0.2, 0.36, 2.42, -0.3, 'x');
-  kit.box(PIPE_COLOR, 0.2, 2.1, 0.2, 0.7, 0.42, -0.3);
-  kit.pipe(PIPE_COLOR, 1.1, 0.26, 0.5, PIPE_Y, -0.95, 'z');
+  // 熱い風を炉の下へ送る管
+  kit.pipe(PIPE_COLOR, 0.4, 0.2, 0.7, 0.8, -0.3, 'x');
+  kit.box(PIPE_COLOR, 0.2, 1.3, 0.2, 0.78, 0.54, 0.6);
+  kit.pipe(PIPE_COLOR, 0.9, 0.2, 0.78, 0.8, 0.15, 'z');
   kit.hazardStripe(1.6, 0.08, 0.05, 0, 0.14, -1.27, 'x', 8);
   kit.build(root);
   const mouth = glowBox(scene, glow(scene, 'blast_mouth', PALETTE.glowOrange), 0.42, 0.3, 0.04, -0.2, 0.62, -0.95, root);

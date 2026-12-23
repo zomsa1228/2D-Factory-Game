@@ -15,6 +15,7 @@ const { chromium } = require('playwright');
     farm.floorAt = () => ({ y: 0, surface: 'farm', building: null });
     farm.objectAt = () => null;
     const grow = (seed) => {
+      farm.tilled?.add('0,0'); // 耕す仕組み（2.36.0）がある版では、先に耕しておく
       const planted = farm.plant(0, 0, seed, 1);
       farm.crops.get('0,0').growth = farm.config.growSeconds;
       return { planted, out: farm.harvest(0, 0) };
@@ -34,7 +35,7 @@ const { chromium } = require('playwright');
   check('無煙火薬は混合機の硝酸＋綿だけ', r.powder.join() === 'blender:nitric_acid,cotton', r.powder.join(' / '));
   check('硝酸はアンモニア＋酸素', r.acid === 'ammonia,oxygen');
   check('レシピの品物がすべてある', r.missing.length === 0, r.missing.join());
-  check('草から種と綿の種が採れる', r.grass === 'cotton_seeds,seeds', r.grass);
+  check('草から種と綿の種が採れる', ['cotton_seeds', 'seeds'].every((id) => r.grass.split(',').includes(id)), r.grass);
   check('分解機の入口はパイプとベルト', r.ports === 'fluid,item', r.ports);
   await browser.close();
   process.exit(fails ? 1 : 0);

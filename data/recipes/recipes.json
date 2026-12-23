@@ -6345,6 +6345,28 @@
       "legacy": true
     },
     {
+      "id": "split_air_co2",
+      "name": "空気を分ける（二酸化炭素）",
+      "building": "electrolyzer",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "air",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "nitrogen",
+          "amount": 6
+        },
+        {
+          "item": "carbon_dioxide",
+          "amount": 2
+        }
+      ]
+    },
+    {
       "id": "split_ammonia",
       "name": "アンモニアを分ける（ニッケル触媒）",
       "building": "electrolyzer",
@@ -6451,10 +6473,6 @@
         {
           "item": "nickel_ingot",
           "amount": 2
-        },
-        {
-          "item": "carbon_dioxide",
-          "amount": 2
         }
       ]
     },
@@ -6476,10 +6494,6 @@
       "outputs": [
         {
           "item": "nickel_ingot",
-          "amount": 2
-        },
-        {
-          "item": "carbon_dioxide",
           "amount": 2
         }
       ]

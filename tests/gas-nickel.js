@@ -44,7 +44,7 @@ const check = (name, ok, detail = '') => {
   const made = await page.evaluate(() => {
     game.setCreative(true, { silent: true });
     const { factory, data } = game;
-    const ids = ['ammonia', 'split_water', 'split_ammonia', 'split_ammonia_pure', 'ozone', 'nickel_oxide', 'nickel_ingot', 'nickel_ingot_coal', 'pure_nickel', 'refine_coke',
+    const ids = ['ammonia', 'split_water', 'split_air_co2', 'split_ammonia', 'split_ammonia_pure', 'ozone', 'nickel_oxide', 'nickel_ingot', 'nickel_ingot_coal', 'pure_nickel', 'refine_coke',
       'urea_fertilizer', 'urea_fertilizer_yield', 'semiconductor_ozone', 'fuel_cell', 'nimh_battery', 'nimh_battery_pure', 'pack_ozone', 'pack_carbon_monoxide', 'unpack_carbon_dioxide'];
     const result = {};
     for (const id of ids) {
