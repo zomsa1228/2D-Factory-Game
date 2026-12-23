@@ -14,6 +14,8 @@
  * - 一人称（構え・一人称視点、2026-12-10）: どの端末でも画面の中央（照準）の先の物を選ぶ。
  * - 切り替えたときは小さなカチッという音（ui-click）。
  */
+import { pickFilter } from './handTools.js';
+
 export class TargetSelector {
   constructor(game) {
     this.game = game;
@@ -73,7 +75,7 @@ export class TargetSelector {
     if (!moved && now - this.hoverAt < 150) return this.hoverKey;
     this.lastHoverPoint = { x: point.x, y: point.y };
     this.hoverAt = now;
-    const picked = game.renderer.pickObject(point.x, point.y);
+    const picked = game.renderer.pickObject(point.x, point.y, pickFilter(game));
     this.hoverKey = picked ? pickKey(picked) : null;
     return this.hoverKey;
   }
