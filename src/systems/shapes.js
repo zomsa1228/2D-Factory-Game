@@ -127,7 +127,7 @@ export function buildingCells(def, building) {
       return [0, 1, 2].map((index) => ({ ...step({ x: building.x, z: building.z }, building.rotation, index), y: level }));
     }
     if (kind === 'slope') {
-      // 坂ベルト（2026-12-16）: 地形の斜面・斜面土台の上で、1マスで1段上がる（下がる）。占有は低い側の高さ
+      // 坂ベルト（2026-12-16）: 地形の斜面・斜めブロック・斜面の上で、1マスで1段上がる（下がる）。占有は低い側の高さ
       return [{ x: building.x, y: y + Math.min(0, building.shape.slope), z: building.z }];
     }
     if (kind === 'lift') {

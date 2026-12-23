@@ -169,15 +169,31 @@ export class Factory {
     return ids ? ids.map((id) => this.buildings.get(id)).filter(Boolean) : [];
   }
 
-  /** 土台が占める3Dのセル。地面より上に浮かせた土台は、上面の1つ下のセル（厚さ1ブロック）。斜面土台は坂の部分（上面の高さのセル）も */
+  /**
+   * ブロック類の立方体の段（#740）。ブロック・土台の y は上面の高さなので、立方体はその1つ下の段。
+   * 斜めブロック・斜面の y は低い端の高さで、立方体は y の段（1マスの中で y から y+1 まで上がる）
+   */
+  foundationCellY(def, y) {
+    return def.ramp ? y : y - 1;
+  }
+
+  /** ブロック類が占める立方体のマス。地面と同じ高さに敷いた床（畑土台、2.11.0 より前のセーブの土台）は厚みが無いので占めない */
   foundationSpaceCells(def, building) {
-    const y = building.y ?? 0;
-    const cells = [];
-    for (const cell of tileCells(def, building.x, building.z)) {
-      if (y - 1 >= this.terrainTop(cell.x, cell.z)) cells.push({ x: cell.x, y: y - 1, z: cell.z });
-      if (def.ramp) cells.push({ x: cell.x, y, z: cell.z });
-    }
-    return cells;
+    const y = this.foundationCellY(def, building.y ?? 0);
+    return tileCells(def, building.x, building.z)
+      .filter((cell) => y >= this.terrainTop(cell.x, cell.z))
+      .map((cell) => ({ x: cell.x, y, z: cell.z }));
+  }
+
+  /** 立方体 (x, y, z) にある斜めブロック・斜面（無ければ null） */
+  rampAt(x, y, z) {
+    return this.foundationsAt(x, z).find((building) => (building.y ?? 0) === y && this.data.buildings.get(building.typeId)?.ramp) ?? null;
+  }
+
+  /** 立方体のマスがほかの物で埋まっているか。坂に沿う物（線路・道・坂ベルト）は、斜めブロック・斜面と同じマスに乗る */
+  cellTaken(cell, followsSlope = false) {
+    const id = this.space.get(cell.x, cell.y, cell.z);
+    return Boolean(id) && !(followsSlope && this.rampAt(cell.x, cell.y, cell.z)?.id === id);
   }
 
   addFoundationToColumns(def, building) {
@@ -185,7 +201,11 @@ export class Factory {
       const key = `${cell.x},${cell.z}`;
       const ids = this.foundationStacks.get(key) ?? [];
       ids.push(building.id);
-      ids.sort((a, b) => (this.buildings.get(a)?.y ?? 0) - (this.buildings.get(b)?.y ?? 0));
+      const cellY = (id) => {
+        const entry = this.buildings.get(id);
+        return entry ? this.foundationCellY(this.data.buildings.get(entry.typeId), entry.y ?? 0) : 0;
+      };
+      ids.sort((a, b) => cellY(a) - cellY(b));
       this.foundationStacks.set(key, ids);
       this.foundationAt.set(key, ids[ids.length - 1]);
     }
@@ -212,7 +232,7 @@ export class Factory {
     return this.foundationsAt(x, z).some((building) => (building.y ?? 0) <= this.terrainTop(x, z));
   }
 
-  /** 土台の上面の高さ（斜面土台なら点 (x, z) での高さ） */
+  /** 土台の上面の高さ（斜めブロック・斜面なら点 (x, z) での高さ） */
   foundationSurface(building, x, z) {
     const def = this.data.buildings.get(building.typeId);
     const y = building.y ?? 0;
@@ -232,7 +252,7 @@ export class Factory {
     return code < 0 ? level : level + slopeHeight(code, x - cx, z - cz);
   }
 
-  /** 人が乗れる（ぶつかる）設備のセルか。ベルト・パイプなどの輸送設備は通り抜けられる。斜面土台の坂の部分は表面の高さで扱う */
+  /** 人が乗れる（ぶつかる）設備のセルか。ベルト・パイプなどの輸送設備は通り抜けられる。斜めブロック・斜面の坂の部分は表面の高さで扱う */
   isWalkSolid(id, cellY) {
     const building = this.buildings.get(id);
     if (!building) return false;
@@ -280,6 +300,11 @@ export class Factory {
 
   /** 列 (cx, cz) で、高さ a〜b の間に人がぶつかる物（土台・設備）があるか */
   solidInSpan(cx, cz, a, b) {
+    // 斜めブロック・斜面は、下から当たるときだけふさぐ（上は表面の高さで歩く）
+    for (const building of this.foundationsAt(cx, cz)) {
+      const y = building.y ?? 0;
+      if (y > a && y < b && this.data.buildings.get(building.typeId)?.ramp) return true;
+    }
     for (let c = Math.floor(a); c < b; c += 1) {
       if (c + 1 <= a) continue;
       const id = this.space.get(cx, c, cz);
@@ -304,14 +329,16 @@ export class Factory {
     return this.solidInSpan(cx, cz, feet + step + 0.1, feet + height);
   }
 
-  /** 水面のセルか（湖・川・海で、土台を敷いていない） */
+  /** 水面のセルか（湖・川・海で、水面に土台を置いていない）。上に浮かせて渡した土台の下は水面のまま */
   isWaterCell(x, z) {
     const info = this.grid.get(x, z);
-    return info?.type === CellType.OBSTACLE && info.refId === 'lake' && !this.foundationAt.has(`${x},${z}`);
+    if (info?.type !== CellType.OBSTACLE || info.refId !== 'lake') return false;
+    const water = this.terrainTop(x, z);
+    return !this.foundationsAt(x, z).some((building) => this.foundationCellY(this.data.buildings.get(building.typeId), building.y ?? 0) <= water);
   }
 
   /**
-   * 坂ベルト（2026-12-16）を置けるか: セルが1マスで1段のまっすぐな坂（地形の斜面か 1×1 の斜面土台）で、
+   * 坂ベルト（2026-12-16）を置けるか: セルが1マスで1段のまっすぐな坂（地形の斜面か 斜めブロック）で、
    * 上りのベルトなら進む向きと上る向きが同じ、下りなら反対
    */
   slopeBeltFits(x, z, rotation, slope) {
@@ -325,7 +352,7 @@ export class Factory {
     return slope > 0 ? code === rotation : code === (rotation + 2) % 4;
   }
 
-  /** セルが坂（地形の斜面か斜面土台）なら上る向き、そうでなければ -1 */
+  /** セルが坂（地形の斜面か斜めブロック・斜面）なら上る向き、そうでなければ -1 */
   slopeDirAt(x, z) {
     const foundationId = this.foundationAt.get(`${x},${z}`);
     if (foundationId) {
@@ -337,7 +364,7 @@ export class Factory {
 
   /**
    * 点 (x, z) の地面の表面の高さ（小数）。坂の上ではなめらかに変わる（人・車が坂を上り下りするのに使う）
-   * 斜面土台は2×2の区画全体で1段、地形の斜面は1セルで1段上がる
+   * 斜面は2×2の区画全体で1段、地形の斜面は1セルで1段上がる
    */
   surfaceHeight(x, z) {
     const cx = Math.floor(x);
@@ -360,7 +387,7 @@ export class Factory {
   }
 
   /**
-   * セルの地面の一番高い所（土台の上面。斜面土台・地形の斜面なら上の端）。
+   * セルの地面の一番高い所（土台の上面。斜めブロック・斜面・地形の斜面なら上の端）。
    * 設備はこれより下には置けない（2026-12-03 ユーザー指定: 地形に当たる所は自動で地面の上に乗せる）
    */
   groundTop(x, z) {
@@ -542,7 +569,7 @@ export class Factory {
     if (def.kind === 'wire') return this.checkWireLink(def, ends, ignoreCost);
     if (def.kind === 'pole') return this.checkVertexPlacement(def, x, z, path, ignoreCost);
     if (def.groupOf) return this.checkGroupPlacement(def, x, z, rotation, { ignoreCost, y });
-    if (def.kind === 'foundation') return this.checkFoundationPlacement(def, x, z, ignoreCost, y);
+    if (def.kind === 'foundation') return this.checkFoundationPlacement(def, x, z, ignoreCost, y, restoring);
     if (def.placement === 'edge') return this.walls.checkPlacement(def, x, z, rotation, { ignoreCost, y, shape });
 
     if (def.kind === 'hub' || def.kind === 'space_elevator') {
@@ -551,25 +578,25 @@ export class Factory {
     const cells = buildingCells(def, { x, y, z, rotation, shape });
     if (!cells.every((cell) => this.grid.isInside(cell.x, cell.z))) return { ok: false, reason: 'ワールドの外です' };
     if (cells.some((cell) => cell.y < 0)) return { ok: false, reason: '地面より下には置けません' };
-    // 高さの上限は、その場所の地形からの高さ（2026-12-03: 山の上でも同じだけ積める）
+    // 高さの上限は、その場所の床（地形・ブロック類の上面）からの高さ。谷に渡した土台の上にも置ける（#740）
     if (cells.length) {
       const base = Math.min(...cells.map((cell) => cell.y));
-      const terrain = Math.min(...cells.map((cell) => this.terrainLevel(cell.x, cell.z)));
-      if (base - terrain > this.buildConfig.maxLevel) return { ok: false, reason: `地面から高さ${this.buildConfig.maxLevel}より上には置けません` };
+      const floor = Math.max(...cells.map((cell) => this.groundLevel(cell.x, cell.z)));
+      if (base - floor > this.buildConfig.maxLevel) return { ok: false, reason: `地面から高さ${this.buildConfig.maxLevel}より上には置けません` };
     }
 
     let nodeId = null;
-    // 線路・トラック用の道・車両は坂に沿うので段の高さ、ほかは坂・斜面土台の上の端より下に置けない
+    // 線路・トラック用の道・車両は坂に沿うので段の高さ、ほかは坂・斜めブロック・斜面の上の端より下に置けない
     // 坂ベルト（2026-12-16）は坂に沿って低い側の段に置く
     const slopeBelt = def.kind === 'belt' && shape?.slope ? this.slopeBeltFits(x, z, rotation, shape.slope) : false;
-    if (def.kind === 'belt' && shape?.slope && !slopeBelt) return { ok: false, reason: '坂ベルトは、上る向きの合った坂（地形の斜面・1マスの斜面土台）の上にだけ置けます' };
+    if (def.kind === 'belt' && shape?.slope && !slopeBelt) return { ok: false, reason: '坂ベルトは、上る向きの合った坂（地形の斜面・斜めブロック）の上にだけ置けます' };
     const followsSlope = ['rail', 'truck_route', 'vehicle'].includes(def.kind) || slopeBelt;
     for (const cell of cells) {
       const floor = followsSlope ? this.groundLevel(cell.x, cell.z) : this.groundTop(cell.x, cell.z);
       if (cell.y < floor) return { ok: false, reason: '地面より下には置けません' };
     }
     const ground = cells.filter((cell) => cell.y === this.groundLevel(cell.x, cell.z));
-    // 坂（地形の斜面・斜面土台）の上には、線路・トラック用の道・車両しか置けない
+    // 坂（地形の斜面・斜めブロック・斜面）の上には、線路・トラック用の道・車両しか置けない
     if (!['rail', 'truck_route', 'vehicle'].includes(def.kind) && !slopeBelt && ground.some((cell) => this.slopeDirAt(cell.x, cell.z) >= 0)) {
       return { ok: false, reason: '坂の上には置けません（土台で平らにしてください）' };
     }
@@ -610,7 +637,7 @@ export class Factory {
         return { ok: false, reason: '木や岩、丘と重なっています' };
       }
     }
-    if (!this.space.isFree(cells)) return { ok: false, reason: 'ほかの物と重なっています' };
+    if (cells.some((cell) => this.cellTaken(cell, followsSlope))) return { ok: false, reason: 'ほかの物と重なっています' };
 
     const cost = this.placementCost(def, { shape });
     if (!ignoreCost && !this.creative && !(def.kind === 'container' && this.carriedContainers.length) && !this.materials.hasAll(cost)) {
@@ -648,7 +675,7 @@ export class Factory {
   }
 
   groupTop(def, x, z) {
-    return Math.max(...this.groupCells(def, x, z).map((cell) => this.terrainTop(cell.x, cell.z)));
+    return this.foundationGroundY(def, x, z);
   }
 
   placeGroup(def, x, z, rotation, options = {}) {
@@ -664,44 +691,44 @@ export class Factory {
     return last ? { ok: true, building: last } : { ok: false, reason: '置けませんでした' };
   }
 
-  /** 土台（床）の設置判定。木・岩・丘の上と、すでに土台がある所には置けない */
-  checkFoundationPlacement(def, x, z, ignoreCost, y = null) {
-    // 土台は2×2ブロック。4マスすべてが置ける所でなければならない。高さは4マスのうち一番高い地形に合わせる
-    const cells = tileCells(def, x, z);
-    const top = Math.max(...cells.map((cell) => this.terrainTop(cell.x, cell.z)));
-    for (const cell of cells) {
-      const check = this.checkFoundationCell(cell.x, cell.z, y ?? top, def);
+  /** ブロック類を地面に置くときの高さ（占める範囲の一番高い地形の上） */
+  foundationGroundY(def, x, z) {
+    const top = Math.max(...tileCells(def, x, z).map((cell) => this.terrainTop(cell.x, cell.z)));
+    return def.ramp || def.surface === 'farm' ? top : top + 1;
+  }
+
+  /** ブロック類の設置判定。占める立方体のマスがすべて空いていれば、地面から離れていても置ける（#740） */
+  checkFoundationPlacement(def, x, z, ignoreCost, y = null, restoring = false) {
+    const level = y ?? this.foundationGroundY(def, x, z);
+    for (const cell of tileCells(def, x, z)) {
+      const check = this.checkFoundationCell(cell.x, cell.z, level, def, restoring);
       if (!check.ok) return check;
     }
     if (!ignoreCost && !this.creative && !this.materials.hasAll(def.cost ?? [])) return { ok: false, reason: '素材が足りません' };
     return { ok: true, cells: [] };
   }
 
-  checkFoundationCell(x, z, y, def = null) {
+  /** 1マス分の判定。restoring（読み込み）では、2.11.0 より前に地面と同じ高さに敷いた土台もそのまま戻す */
+  checkFoundationCell(x, z, level, def, restoring = false) {
     if (!this.grid.isInside(x, z)) return { ok: false, reason: 'ワールドの外です' };
-    const terrainY = this.terrainTop(x, z);
-    const level = y ?? terrainY;
-    if (level < terrainY) return { ok: false, reason: '地形より低い所には置けません' };
-    if (level - this.terrainLevel(x, z) > this.buildConfig.maxLevel) return { ok: false, reason: `地面から高さ${this.buildConfig.maxLevel}より上には置けません` };
     const info = this.grid.get(x, z);
-    // 2026-12-03 ユーザー指定: 土台は宙に浮かせて置ける。木・岩・湖・鉱床・設備の上にも、ぶつからない高さなら置ける
-    if (info?.type === CellType.OBSTACLE) {
-      if (info.refId === 'border') return { ok: false, reason: 'ワールドの外です' };
-      // 水（湖・川・海）の上は水面の高さにそのまま敷ける（2026-12-05: 浅瀬に土台）
-      if (info.refId !== 'lake' && level - 1 < this.terrainLevel(x, z) + (this.buildConfig.obstacleHeight ?? 2)) return { ok: false, reason: '木や岩の上は、高さを上げて浮かせてください' };
+    if (info?.type === CellType.OBSTACLE && info.refId === 'border') return { ok: false, reason: 'ワールドの外です' };
+    const terrainY = this.terrainTop(x, z);
+    const onGround = level <= terrainY;
+    const cell = { x, y: this.foundationCellY(def, level), z };
+    const flush = !def.ramp && level === terrainY && (def.surface === 'farm' || restoring);
+    if (cell.y < terrainY && !flush) return { ok: false, reason: '地面と重なっています。高さを上げてください', buried: true };
+    const top = this.buildConfig.blockTop ?? 64;
+    if (cell.y + 1 > top) return { ok: false, reason: `高さ${top}より上には置けません` };
+    if (info?.type === CellType.OBSTACLE && info.refId !== 'lake' && cell.y < this.terrainLevel(x, z) + (this.buildConfig.obstacleHeight ?? 2)) {
+      return { ok: false, reason: '木や岩と重なっています。高さを上げてください' };
     }
-    if (info?.type === CellType.NODE && level <= terrainY) return { ok: false, reason: '鉱床の上は、高さを上げて浮かせてください' };
-    // 同じ列の土台と重ならない（上面の高さが1以上離れていれば積める）
-    for (const other of this.foundationsAt(x, z)) {
-      if (Math.abs((other.y ?? 0) - level) < 1) return { ok: false, reason: 'すでに土台があります' };
-    }
-    if (level <= terrainY) {
-      // 地面に敷く土台: 下に物があると置けない
-      if (info && info.type !== CellType.OBSTACLE && info.type !== CellType.NODE) return { ok: false, reason: 'ほかの物と重なっています' };
-    } else if (this.space.get(x, level - 1, z)) {
-      return { ok: false, reason: 'ほかの物と重なっています' };
-    }
-    if (def?.ramp && this.space.get(x, level, z)) return { ok: false, reason: 'ほかの物と重なっています' };
+    if (info?.type === CellType.NODE && onGround) return { ok: false, reason: '鉱床と重なっています。高さを上げてください' };
+    const sameCell = this.foundationsAt(x, z).some((other) => this.foundationCellY(this.data.buildings.get(other.typeId), other.y ?? 0) === cell.y);
+    if (sameCell) return { ok: false, reason: 'すでにブロックや土台があります' };
+    // 地面に敷く物は、2次元の占有（ターミナルの道など、立方体を占めない物）も見る
+    if (onGround && info && info.type !== CellType.OBSTACLE) return { ok: false, reason: 'ほかの物と重なっています' };
+    if (!flush && this.cellTaken(cell)) return { ok: false, reason: 'ほかの物と重なっています' };
     return { ok: true };
   }
 
@@ -733,8 +760,8 @@ export class Factory {
     };
     if (def.kind === 'foundation') {
       return tileCells(def, building.x, building.z).some((cell) => {
-        const from = Math.max(y - 1, this.terrainLevel(cell.x, cell.z)); // 地形と同じ高さに敷いた土台は 0 段目
-        return matches(cell.x, cell.z, from, Math.max(from + 1, def.ramp ? y + 1 : y));
+        const from = Math.max(this.foundationCellY(def, y), this.terrainLevel(cell.x, cell.z)); // 地形と同じ高さに敷いた土台は 0 段目
+        return matches(cell.x, cell.z, from, from + 1);
       });
     }
     if (def.kind === 'wall') return wallSegments(def, building).some((segment) => matches(segment.x, segment.z, y, y + (def.wallHeight ?? 2)));
@@ -867,7 +894,7 @@ export class Factory {
     // 電柱はいつも頂点の地面の上に立てる（古いセーブで埋まっていた電柱も持ち上げる）
     if (kind === 'pole') y = Math.max(y ?? -Infinity, this.vertexLevel(x, z));
     if (y === undefined) {
-      if (kind === 'foundation') y = Math.max(...tileCells(this.data.buildings.get(typeId), x, z).map((cell) => this.terrainTop(cell.x, cell.z)));
+      if (kind === 'foundation') y = this.foundationGroundY(this.data.buildings.get(typeId), x, z);
       else if (kind === 'pole') y = this.vertexLevel(x, z);
       else if (kind === 'wire') y = 0; // 電線の高さは両端の接続位置（path）が持つ
       else if (kind === 'wall') y = this.walls.baseLevel(this.data.buildings.get(typeId), x, z, rotation);
@@ -1090,12 +1117,12 @@ export class Factory {
 
     this.lastRemoveError = null;
     if (def.kind === 'foundation') {
-      // 持ち上げた土台の上に物があると撤去しない（宙に浮くため）
-      // 上に乗っている物（設備・積んだ土台）があると撤去しない（宙に浮くため）
+      // 上に設備が乗っていると撤去しない（設備が宙に浮くため）。ブロック類どうしは、下を外しても上は浮いたまま残る（#740）
       const onTop = tileCells(def, building.x, building.z).some((cell) => {
-        if ((building.y ?? 0) <= this.terrainTop(cell.x, cell.z)) return false; // 地面に敷いた土台の上の物は地面に乗っている
+        // 地面に敷いた土台の上の物は地面に乗っている（斜めブロック・斜面の上の線路・道は、坂と同じマスにある）
+        if (!def.ramp && (building.y ?? 0) <= this.terrainTop(cell.x, cell.z)) return false;
         const id = this.space.get(cell.x, building.y ?? 0, cell.z);
-        return Boolean(id) && id !== building.id;
+        return Boolean(id) && id !== building.id && this.data.buildings.get(this.buildings.get(id)?.typeId)?.kind !== 'foundation';
       });
       if (onTop) {
         this.lastRemoveError = '上に設備があります。先に上の設備を撤去してください';
@@ -1180,6 +1207,13 @@ export class Factory {
       else this.grid.clear(cell.x, cell.z);
     }
     this.space.release(this.solidCells(def, building), building.id);
+    // 斜めブロック・斜面に乗っていた線路・道・坂ベルトを外したら、そのマスは坂の物に戻る
+    if (TRANSPORT_KINDS.has(def.kind)) {
+      for (const cell of this.solidCells(def, building)) {
+        const ramp = this.rampAt(cell.x, cell.y, cell.z);
+        if (ramp && !this.space.get(cell.x, cell.y, cell.z)) this.space.occupy([cell], ramp.id);
+      }
+    }
     if (def.kind === 'pole' && this.poleAt.get(vertexKey(building.x, building.z)) === building.id) this.poleAt.delete(vertexKey(building.x, building.z));
     if (def.kind === 'foundation') {
       this.removeFoundationFromColumns(def, building);

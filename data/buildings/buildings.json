@@ -1140,14 +1140,14 @@
     },
     {
       "id": "foundation",
-      "name": "土台（ハーフ）",
+      "name": "ブロック",
       "kind": "foundation",
       "category": "flat",
       "model": "foundation",
       "size": {
         "width": 1,
         "depth": 1,
-        "height": 0.2
+        "height": 1
       },
       "placement": "area",
       "cost": [
@@ -1157,12 +1157,12 @@
         }
       ],
       "unlockedAtStart": true,
-      "description": "1×1の床（土台のハーフ）。端を埋めるのに使う。2点を指定して長方形に敷く。上に設備を置ける。",
+      "description": "1×1×1の立方体。2点を指定して長方形に置く。浮かせても、ブロックや土台の上にも置ける。上に設備を置ける。地面と重なる所には置けない。",
       "tile": 1
     },
     {
       "id": "ramp_foundation_1",
-      "name": "斜面土台（ハーフ）",
+      "name": "斜めブロック",
       "kind": "foundation",
       "ramp": true,
       "category": "slope",
@@ -1180,12 +1180,12 @@
         }
       ],
       "unlockedAtStart": true,
-      "description": "1×1ブロックで1段上がる坂の土台（地形の坂と同じ傾き）。回転（R）で上る向きを決める。人も車も上り下りできる。並べると広い坂、つなげると続く坂になる。上に設備は置けない（線路・トラック用の道は可）。",
+      "description": "1×1×1の坂。1マスで1段上がる。回転（R）で上る向きを決める。人も車も上り下りできる。並べると広い坂、上る向きに続けると長い坂になる。上に設備は置けない（線路・トラック用の道・坂ベルトは可）。",
       "tile": 1
     },
     {
       "id": "ramp_corner_outer",
-      "name": "角斜面土台（外角）",
+      "name": "斜めブロック（外角）",
       "kind": "foundation",
       "ramp": "outer",
       "category": "slope",
@@ -1203,12 +1203,12 @@
         }
       ],
       "unlockedAtStart": true,
-      "description": "坂の出っ張った角をつなぐ土台（1×1）。角が1つだけ高い。回転（R）で高い角の向きを決める。2方向の坂が出会う外側の角に置く。上に設備は置けない。",
+      "description": "坂の出っ張った角をつなぐ1×1×1のブロック。角が1つだけ高い。回転（R）で高い角の向きを決める。2方向の坂が出会う外側の角に置く。上に設備は置けない。",
       "tile": 1
     },
     {
       "id": "ramp_corner_inner",
-      "name": "角斜面土台（内角）",
+      "name": "斜めブロック（内角）",
       "kind": "foundation",
       "ramp": "inner",
       "category": "slope",
@@ -1226,12 +1226,12 @@
         }
       ],
       "unlockedAtStart": true,
-      "description": "坂のへこんだ角をつなぐ土台（1×1）。角が1つだけ低い。回転（R）で向きを決める。2方向の坂が出会う内側の角に置く。上に設備は置けない。",
+      "description": "坂のへこんだ角をつなぐ1×1×1のブロック。角が1つだけ低い。回転（R）で向きを決める。2方向の坂が出会う内側の角に置く。上に設備は置けない。",
       "tile": 1
     },
     {
       "id": "ramp_foundation",
-      "name": "緩い斜面土台",
+      "name": "斜面",
       "kind": "foundation",
       "ramp": true,
       "category": "slope",
@@ -1249,7 +1249,7 @@
         }
       ],
       "unlockedAtStart": true,
-      "description": "2×2ブロックで1段上がる緩い坂の土台。回転（R）で上る向きを決める。人も車も上り下りできる。上に設備は置けない（線路・トラック用の道は可）。",
+      "description": "2×1×2の緩い坂。奥行き2マスで1段上がる。回転（R）で上る向きを決める。人も車も上り下りできる。上に設備は置けない（線路・トラック用の道は可）。",
       "tile": 2
     },
     {
@@ -3815,7 +3815,7 @@
       "size": {
         "width": 2,
         "depth": 2,
-        "height": 0.2
+        "height": 1
       },
       "placement": "area",
       "groupOf": "foundation",
@@ -3827,7 +3827,7 @@
         }
       ],
       "unlockedAtStart": true,
-      "description": "建築の基本になる床（2×2）。2マスごとの目にそろう。置くと土台（ハーフ）4枚になる。上に設備を置ける。"
+      "description": "2×1×2（ブロック4個分）の床。2マスごとの目にそろう。渓谷の上に浮かせて渡しても、土台の上に積んでもよい。上に設備を置ける。地面と重なる所には置けない。"
     },
     {
       "id": "farmland_2x2",

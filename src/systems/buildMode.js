@@ -329,7 +329,7 @@ export class BuildMode {
     }
     // 高さは「地面（地形の段・土台）からの高さ」。地面の高さはセルごとに違う
     const level = this.usesLevel ? this.level : 0;
-    const groundPoint = this.game.renderer.pickTerrainPoint(point.x, point.y, level);
+    const groundPoint = this.pickAreaPlane(point) ?? this.game.renderer.pickTerrainPoint(point.x, point.y, level);
     // 電線は、指した電柱・設備（の接続口）を優先する（背の高い設備は地面より先に当たる）
     if (this.selectedDef?.placement === 'wire' && !this.removeMode) {
       const picked = this.pickBuilding(point);
@@ -338,6 +338,20 @@ export class BuildMode {
     }
     if (!groundPoint) return null;
     return this.cursorFromGround(groundPoint);
+  }
+
+  /**
+   * ブロック類の反対の角は、始点と同じ高さの水平面で選ぶ（#740）。
+   * 地面をたどると、谷の上では谷底のマスを指してしまい、向こう岸まで渡せない
+   */
+  pickAreaPlane(point) {
+    const def = this.selectedDef;
+    if (this.removeMode || !this.lineStart || def?.kind !== 'foundation') return null;
+    const hit = this.game.renderer.pickPlanePoint(point.x, point.y, this.areaBaseY(def));
+    const limit = this.game.data.config.build.maxAreaSide ?? 32;
+    // 一人称視点でほぼ水平を向いているときなど、平面と遠くで交わるときは地面で選ぶ
+    if (!hit || Math.hypot(hit.x - this.lineStart.x, hit.z - this.lineStart.z) > limit * 3) return null;
+    return hit;
   }
 
   /**
@@ -1240,7 +1254,7 @@ export class BuildMode {
   }
 
   /**
-   * 斜面土台の上る向き {x, z}（各成分 -1・0・1）。坂の形の高さの差から求める（角の斜面は斜めに上る）。
+   * 斜めブロック・斜面の上る向き {x, z}（各成分 -1・0・1）。坂の形の高さの差から求める（角の斜面は斜めに上る）。
    * この向きに1マス進むごとに1段上げると、隣の坂の高い端と次の坂の低い端がそろう
    */
   rampRise(def) {
@@ -1266,43 +1280,54 @@ export class BuildMode {
     return cells;
   }
 
+  /** 区画（tile×tile）の中で一番高い値 */
+  tileTop(def, x, z, fn) {
+    const tile = def.tile ?? 1;
+    let top = -Infinity;
+    for (let dx = 0; dx < tile; dx += 1) for (let dz = 0; dz < tile; dz += 1) top = Math.max(top, fn(x + dx, z + dz));
+    return top;
+  }
+
+  /**
+   * 敷く高さ: 始点の床（地形・ブロック類の上面）＋選んだ高さ。
+   * 地面に置くブロック・土台は、立方体1つ分が地面の上に乗る（上面 = 地面 + 1）。
+   * ブロック類の上を始点にすると、そのブロックと横に並ぶ高さになる（areaPlan が、埋まっていれば上に積む）
+   */
+  areaBaseY(def) {
+    const factory = this.game.factory;
+    const start = this.lineStart ?? this.cursor;
+    const block = def.kind === 'foundation' && !def.ramp && def.surface !== 'farm';
+    const onFoundation = factory.foundationsAt(start.x, start.z).length > 0;
+    return this.tileTop(def, start.x, start.z, (x, z) => factory.groundTop(x, z)) + this.level + (block && !onFoundation ? 1 : 0);
+  }
+
   /** 範囲の各セルについて、置ける（塗れる）か */
   areaPlan(def) {
     const factory = this.game.factory;
     const tile = def.tile ?? 1;
-    const topOf = (x, z, fn) => {
-      let top = -Infinity;
-      for (let dx = 0; dx < tile; dx += 1) for (let dz = 0; dz < tile; dz += 1) top = Math.max(top, fn(x + dx, z + dz));
-      return top;
-    };
-    // 土台の高さ（2026-12-03 ユーザー指定）: 始点の地面（土台があればその上面）＋高さ。
-    // 範囲の中で地形がそれより高い所は、自動で地面の上に乗せる（地面に埋めない）
     const start = this.lineStart ?? this.cursor;
-    // 2026-12-16 仕様「土台は三次元ブロック単位（2×1×2 が普通）」: 地面に置く土台は地面に埋めず、高さ1のブロックとして
-    // 地面の上に乗せる（上面 = 地面 + 1）。土台の上を狙えばその上に、土台の横の地面を狙えば隣のブロックと同じ高さに並ぶ
-    const block = def.kind === 'foundation' && !def.ramp && def.surface !== 'farm';
-    const onFoundation = factory.foundationsAt(start.x, start.z).length > 0;
-    const planeY = topOf(start.x, start.z, (x, z) => factory.groundTop(x, z)) + this.level + (block && !onFoundation ? 1 : 0);
     const cellsInArea = this.areaCells();
-    const filled = (x, z, y) => factory.foundationsAt(x, z).some((other) => Math.abs((other.y ?? 0) - y) < 1);
-    // 範囲がすべて同じ高さの土台で埋まっていれば、その上に1段積む（ブロックを積む感覚。2026-12-03 ユーザー指定）。
+    let layer = this.areaBaseY(def);
+    // 範囲がすべて同じ段のブロック類で埋まっていれば、その上に1段積む（ブロックを積む感覚。2026-12-03 ユーザー指定）。
     // 空いた所があれば、始点の高さで横に広げる
-    let layer = planeY;
+    const filled = (x, z, y) => {
+      const cellY = factory.foundationCellY(def, y);
+      return factory.foundationsAt(x, z).some((other) => factory.foundationCellY(this.game.data.buildings.get(other.typeId), other.y ?? 0) === cellY);
+    };
     if (def.kind === 'foundation' && !def.ramp) {
       while (cellsInArea.every((cell) => filled(cell.x, cell.z, layer))) layer += 1;
     }
-    // 斜面土台を並べたときは、上る向きに1枚ごとに1段ずつ上げて、つながった1本の坂にする（2026-12-03 ユーザー指定）。
-    // 上る向きと直角の方向は同じ高さ（幅の広い坂）。坂全体が地形に埋まらないよう、まとめて持ち上げる
+    // 斜めブロック・斜面を並べたときは、上る向きに1枚ごとに1段ずつ上げて、つながった1本の坂にする（2026-12-03 ユーザー指定）。
+    // 上る向きと直角の方向は同じ高さ（幅の広い坂）
     const rampStep = def.kind === 'foundation' && def.ramp ? this.rampRise(def) : null;
     const rise = (cell) => (rampStep ? Math.round(((cell.x - start.x) * rampStep.x + (cell.z - start.z) * rampStep.z) / tile) : 0);
-    if (rampStep) {
-      let lift = 0;
-      for (const cell of cellsInArea) lift = Math.max(lift, topOf(cell.x, cell.z, (x, z) => factory.terrainTop(x, z)) - (layer + rise(cell)));
-      layer += lift;
-    }
+    // 畑土台は地面に敷く床なので、範囲の中の高い所では地面の高さに合わせる。
+    // ブロック類は立方体の段をそろえたままにして、地面と重なるマスは置けないと示す（#740）
+    const followsGround = def.surface === 'farm';
     return cellsInArea.map((cell) => {
-      const terrain = topOf(cell.x, cell.z, (x, z) => factory.terrainTop(x, z));
-      const y = def.kind === 'foundation' ? Math.max(layer + rise(cell), terrain) : factory.groundLevel(cell.x, cell.z);
+      const planned = layer + rise(cell);
+      const y = def.kind !== 'foundation' ? factory.groundLevel(cell.x, cell.z)
+        : followsGround ? Math.max(planned, this.tileTop(def, cell.x, cell.z, (x, z) => factory.terrainTop(x, z))) : planned;
       // 塗装は区画（tile×tile）のどこかに平らな土台があれば塗れる
       const paintable = (x, z) => {
         const foundation = factory.foundationAtCell(x, z);
@@ -1310,13 +1335,21 @@ export class BuildMode {
       };
       let anyPaintable = false;
       if (def.placement === 'paint') for (let dx = 0; dx < tile; dx += 1) for (let dz = 0; dz < tile; dz += 1) anyPaintable ||= paintable(cell.x + dx, cell.z + dz);
-      const ok = def.placement === 'paint'
-        ? anyPaintable
-        : factory.checkPlacement(def.id, cell.x, cell.z, this.rotation, { ignoreCost: true, y }).ok;
+      const check = def.placement === 'paint'
+        ? { ok: anyPaintable, reason: 'ブロックか土台の上だけ塗れます' }
+        : factory.checkPlacement(def.id, cell.x, cell.z, this.rotation, { ignoreCost: true, y });
       const cells = [];
       for (let dx = 0; dx < tile; dx += 1) for (let dz = 0; dz < tile; dz += 1) cells.push({ x: cell.x + dx, y, z: cell.z + dz });
-      return { x: cell.x, z: cell.z, y, rotation: this.rotation, shape: null, ok, cells };
+      return { x: cell.x, z: cell.z, y, rotation: this.rotation, shape: null, ok: check.ok, reason: check.reason, cells, buried: !check.ok && Boolean(check.buried) };
     });
+  }
+
+  /** 範囲の中の置けないマスの理由（地面との重なりを先に、あとは多い順）。全部置けるなら null */
+  areaProblem(pieces) {
+    const counts = new Map();
+    for (const piece of pieces) if (!piece.ok && piece.reason) counts.set(piece.reason, (counts.get(piece.reason) ?? 0) + 1);
+    const reasons = [...counts].sort((a, b) => b[1] - a[1]).map(([reason]) => reason);
+    return reasons.find((reason) => reason.startsWith('地面と重なって')) ?? reasons[0] ?? null;
   }
 
   confirmArea(def) {
@@ -1327,7 +1360,8 @@ export class BuildMode {
       return;
     }
     const factory = this.game.factory;
-    const plan = this.areaPlan(def).filter((piece) => piece.ok);
+    const pieces = this.areaPlan(def);
+    const plan = pieces.filter((piece) => piece.ok);
     let done = 0;
     if (def.placement === 'paint') {
       const tile = def.tile ?? 1;
@@ -1338,19 +1372,29 @@ export class BuildMode {
           }
         }
       }
-      this.game.hud.toast(done ? `${def.name}: ${done}マス塗りました` : '土台の上だけ塗れます', done ? 'info' : 'warn');
+      this.game.hud.toast(done ? `${def.name}: ${done}マス塗りました` : 'ブロックか土台の上だけ塗れます', done ? 'info' : 'warn');
     } else {
+      let short = false;
       for (const piece of plan) {
-        // 斜面土台は向き（上る方向）を持つ。ふつうの土台は向きなし
+        // 斜めブロック・斜面は向き（上る方向）を持つ。ブロック・土台は向きなし
         const result = factory.place(def.id, piece.x, piece.z, def.ramp ? piece.rotation : 0, null, { y: piece.y });
-        if (!result.ok) {
-          if (result.reason?.startsWith('素材')) break;
-          continue;
+        if (result.ok) done += 1;
+        else if (result.reason?.startsWith('素材')) {
+          short = true;
+          break;
         }
-        done += 1;
       }
-      const skipped = this.areaCells().length - done;
-      this.game.hud.toast(`${def.name}を${done}マス敷きました${skipped ? `（${skipped}マスは置けないか素材不足）` : ''}`, done ? 'info' : 'warn');
+      const problem = this.areaProblem(pieces);
+      const notes = [];
+      if (problem) notes.push(`${pieces.length - plan.length}個は置けません: ${problem}`);
+      if (short) notes.push(`${plan.length - done}個は素材不足`);
+      if (!done) {
+        this.game.hud.toast(problem ?? '素材が足りません', 'warn');
+        // 始点を残して、高さや範囲を直せるようにする（取消・Esc でやめる）
+        this.refreshPreview();
+        return;
+      }
+      this.game.hud.toast(`${def.name}を${done}個置きました${notes.length ? `（${notes.join('、')}）` : ''}`, notes.length ? 'warn' : 'info');
     }
     this.lineStart = null;
     this.refreshPreview();
@@ -1755,8 +1799,9 @@ export class BuildMode {
     }
     if (def.placement === 'area' || def.placement === 'paint') {
       const pieces = this.areaPlan(def);
-      this.lastCheck = { ok: pieces.some((piece) => piece.ok) };
-      renderer.showLineGhost(pieces, true, Boolean(this.lineStart), { arrows: (def.placement === 'paint' || def.ramp) && pieces.length <= 64, flat: true, corner: def.ramp === 'outer' || def.ramp === 'inner' });
+      this.lastCheck = { ok: pieces.some((piece) => piece.ok), reason: this.areaProblem(pieces) };
+      const cube = def.kind === 'foundation' && def.surface !== 'farm' ? (def.ramp ? 'ramp' : 'block') : null;
+      renderer.showLineGhost(pieces, true, Boolean(this.lineStart), { arrows: (def.placement === 'paint' || Boolean(def.ramp)) && pieces.length <= 64, flat: true, cube, corner: def.ramp === 'outer' || def.ramp === 'inner' });
       return;
     }
     if (def.placement === 'lift') {

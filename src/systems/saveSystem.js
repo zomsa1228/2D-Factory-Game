@@ -177,6 +177,7 @@ export class SaveSystem {
       gameVersion: '0.7.1',
       gunsVersion: 3, // 銃の全面入替（2026-12-16、弾を7種に）後のセーブ。無いセーブは gunMigration.js で旧い銃のIDを付け替える
       sizeVersion: 3, // 1.4.1: 製錬炉などを見た目の大きさ（2×2 など）に広げた（2）。2.8.0: 作業台系を3×2に（3）。無いセーブは古い大きさで置いてある
+      cubeVersion: 1, // 2.28.0（#740）: 斜めブロック・斜面の立方体を1つにした。無いセーブは、浮いた坂の下に付いていた1段分をブロックに直す（main.restoreRampBases）
       creative: game.creative,
       mods: game.data.mods.active,
       loadGuard: game.loadGuard?.toJSON() ?? null,

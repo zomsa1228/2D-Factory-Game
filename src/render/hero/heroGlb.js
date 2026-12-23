@@ -553,6 +553,23 @@ export function buildHeroModel(scene, options = {}) {
     addRotFresh('hips', X, -pitch - breast * w * 0.12 * Math.sin(2 * Math.PI * (p - 0.2)));
     st.swimPitch = pitch;
   };
+  /** しゃがみ（#739）: 腰を落としてひざを曲げ、高さ1マスの隙間に収まるよう背を丸めて前を見る。歩きの足運びはそのまま重ねる */
+  const applyCrouch = (w) => {
+    const hips = st.nodes.hips;
+    const bend = 1.2 * w;
+    for (const side of ['L', 'R']) {
+      addRotFresh(`thigh.${side}`, X, bend);
+      addRotFresh(`shin.${side}`, X, -2 * bend);
+      addRotFresh(`foot.${side}`, X, bend);
+    }
+    // ひざを曲げて浮いた分だけ腰を下げ、低い方の足首を地面の高さにそろえる（骨の座標は Z が上）
+    const ankle = 0.1;
+    const feet = ['L', 'R'].map((side) => st.nodes[`foot.${side}`].getAbsolutePosition().y);
+    hips.position.z -= Math.max(0, Math.min(...feet) - root.getAbsolutePosition().y - ankle);
+    addRotFresh('spine', X, -0.85 * w);
+    addRotFresh('neck', X, 0.35 * w);
+    addRotFresh('head', X, 0.3 * w);
+  };
   const handPrev = new Vector3(); const handVel = new Vector3(0, -1, 0);
   /** 手首を回して道具を向ける: 振りの間は柄 = 肩の中点→手（腕の延長）、刃 = 手の動く向き。持ち歩きは柄を斜め下へ */
   const alignTool = (dt) => {
@@ -761,6 +778,8 @@ export function buildHeroModel(scene, options = {}) {
       addRot('neck', new Vector3(0, 1, 0), st.headLead * 0.4);
       addRot('head', new Vector3(0, 1, 0), st.headLead * 0.6);
       if (swimW > 0) applySwim(dt, swimW, move);
+      st.crouch = (st.crouch ?? 0) + ((state.isCrouching ? 1 : 0) - (st.crouch ?? 0)) * (1 - Math.exp(-14 * dt));
+      if (st.crouch > 0.01) applyCrouch(st.crouch);
       // 泳ぐ間は手の道具（つるはし・斧）をしまう
       const hideTool = swimW > 0.3;
       if (hideTool !== Boolean(st.toolHidden) && st.toolName && st.tools[st.toolName]) {

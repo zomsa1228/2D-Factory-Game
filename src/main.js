@@ -24,7 +24,7 @@ import { generateWorld } from './world/worldGenerator.js';
 import { generateChunkedWorld } from './world/chunkWorld.js';
 import { WorldRenderer } from './render/worldRenderer.js';
 import { CameraRig } from './render/cameraRig.js';
-import { InputManager } from './input/inputManager.js';
+import { InputManager, straightenMove } from './input/inputManager.js';
 import { GamepadControls } from './input/gamepad.js';
 import { applyUiInsets, GameSettings } from './systems/gameSettings.js';
 import { setBindingResolvers, refreshBindingHints } from './ui/padGlyphs.js';
@@ -338,6 +338,7 @@ class Game {
     });
     this.renderer.isFloorCell = (x, z) => this.factory.foundationAt.has(`${x},${z}`);
     this.renderer.groundLevelAt = (x, z) => this.factory.groundLevel(x, z);
+    this.renderer.terrainTopAt = (x, z) => this.factory.terrainTop(x, z);
     this.renderer.surfaceAt = (x, z) => this.factory.surfaceHeight(x, z);
     // カメラの地形よけ（2026-12-04: カメラが山・崖の裏や地面の中に入る不具合の修正）
     this.cameraRig.heightAt = (x, z) => this.factory.surfaceHeight(x, z);
@@ -955,6 +956,7 @@ class Game {
         }
       }
     }
+    if (!saved.cubeVersion) this.restoreRampBases();
     // 設備の読み込み中に移した分（古いトラックターミナルのコンテナであふれた品物など）は残す
     this.factory.carriedContainers = [...(saved.factory.carriedContainers ?? []).map((entry) => ({ storage: { ...(entry.storage ?? {}) } })), ...this.factory.carriedContainers];
     this.lines.loadFrom(saved.lines);
@@ -1002,6 +1004,27 @@ class Game {
     this.cameraRig.camera.target.set(this.player.position.x, 0, this.player.position.z);
     this.loop.tickCount = saved.tick ?? 0;
     this.hud.renderTask();
+  }
+
+  /**
+   * 2.28.0 より前のセーブ（#740）: 浮かせた斜めブロック・斜面は、坂の下に1段分の台が付いて2段を占めていた。
+   * 坂だけの立方体に直したので、見た目と通れない所が変わらないよう、台のあった所にブロックを置く
+   */
+  restoreRampBases() {
+    for (const building of [...this.factory.buildings.values()]) {
+      const def = this.data.buildings.get(building.typeId);
+      if (def?.kind !== 'foundation' || !def.ramp) continue;
+      const tile = def.tile ?? 1;
+      const y = building.y ?? 0;
+      for (let dx = 0; dx < tile; dx += 1) {
+        for (let dz = 0; dz < tile; dz += 1) {
+          const x = building.x + dx;
+          const z = building.z + dz;
+          // 地面に置いた坂には台が無かった
+          if (y > this.factory.terrainTop(x, z)) this.factory.place('foundation', x, z, 0, { y });
+        }
+      }
+    }
   }
 
   /* ------------------------------------------------------------ */
@@ -2728,6 +2751,7 @@ class Game {
   /** フレーム単位の入力処理 */
   handleFrameInput(deltaSeconds) {
     const input = this.input;
+    this.player.crouchHeld = false; // 歩いて操作している間だけ、下で入れる
     const rig = this.cameraRig;
     this.gamepad?.update(deltaSeconds);
 
@@ -2796,6 +2820,7 @@ class Game {
     if (zoomScale !== 1) rig.zoomScale(zoomScale);
 
     const move = input.moveVector();
+    const walk = straightenMove(move); // 歩くときは、スティックの小さな角度のずれを無視する（#741）
 
     // 旅客列車に乗っている間: 降りる（E/F）・持ち物・ソナー・ズームだけ
     if (this.riding) {
@@ -2892,7 +2917,7 @@ class Game {
         this.buildMode.updateFrame(deltaSeconds, { x: 0, y: 0 });
         const forward = rig.groundForward();
         const right = rig.groundRight();
-        this.moveDirection = { x: forward.x * move.y + right.x * move.x, z: forward.z * move.y + right.z * move.x };
+        this.moveDirection = { x: forward.x * walk.y + right.x * walk.x, z: forward.z * walk.y + right.z * walk.x };
         return;
       }
       this.buildMode.updateFrame(deltaSeconds, move);
@@ -2933,6 +2958,8 @@ class Game {
     if (input.wasPressed('targetRight')) this.targeting.cycle(1);
     if (input.wasPressed('jump')) this.player.queuedJump = true;
     if (input.wasPressed('slide')) this.player.queuedSlide = true;
+    // しゃがみ（#739）は押している間。Ctrl は、しゃがんで前へ歩くとブラウザの Ctrl+W（タブを閉じる）になるので使わない
+    this.player.crouchHeld = input.isHeld('slide', { ignoreControl: true });
 
     // ホイールはカメラ距離（2026-12-03 ユーザー指示。ホットバーは1〜9）。初期距離より近づけないのは cameraRig 側
     const wheel = input.consumeWheel();
@@ -2945,8 +2972,8 @@ class Game {
     const forward = rig.groundForward();
     const right = rig.groundRight();
     this.moveDirection = {
-      x: forward.x * move.y + right.x * move.x,
-      z: forward.z * move.y + right.z * move.x,
+      x: forward.x * walk.y + right.x * walk.x,
+      z: forward.z * walk.y + right.z * walk.x,
     };
     // ダッシュは押すたびに切り替え（2026-11-27 ユーザー指定）。止まると解除する
     // 止まっているときに押したら、動き出すまでオンのまま待つ
@@ -3062,7 +3089,7 @@ class Game {
         this.playerModel.setWeapon(weaponId, weaponId ? buildWeaponModel(this, weaponId) : null);
       }
     }
-    this.playerModel.animate(deltaSeconds, { horizontalSpeed: player.horizontalSpeed, isSliding: player.isSliding, onGround: player.onGround, verticalSpeed: player.velocity.y, facing: player.facingAngle, swimming: Boolean(player.swimming), crawl: Boolean(player.swimming && player.wantsDash), onStep: this.driving || player.swimming ? null : (run) => this.sounds.footstep(run), onLand: (strength) => this.sounds.land(strength) });
+    this.playerModel.animate(deltaSeconds, { horizontalSpeed: player.horizontalSpeed, isSliding: player.isSliding, isCrouching: player.isCrouching, onGround: player.onGround, verticalSpeed: player.velocity.y, facing: player.facingAngle, swimming: Boolean(player.swimming), crawl: Boolean(player.swimming && player.wantsDash), onStep: this.driving || player.swimming ? null : (run) => this.sounds.footstep(run), onLand: (strength) => this.sounds.land(strength) });
     this.sounds.update(deltaSeconds);
     this.detonator.update(deltaSeconds);
     this.rockBombs.update(deltaSeconds);

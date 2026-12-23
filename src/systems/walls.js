@@ -32,6 +32,9 @@ export function wallBox(def, building) {
   return { cx: building.x, cz: building.z + span / 2, sx: thickness, sz: span, y, height, axis: 'v' };
 }
 
+/** 縁の区間の両側のマス */
+const sideCells = (segment) => (segment.axis === 'h' ? [[segment.x, segment.z - 1], [segment.x, segment.z]] : [[segment.x - 1, segment.z], [segment.x, segment.z]]);
+
 const keyOf = (segment) => `${segment.axis}:${segment.x}:${segment.z}`;
 
 /** 隣り合う2マスの間の縁の区間キー（隣でなければ null） */
@@ -133,8 +136,7 @@ export class WallSystem {
     const probe = { x, z, rotation };
     let y = -Infinity;
     for (const segment of wallSegments(def, probe)) {
-      const cells = segment.axis === 'h' ? [[segment.x, segment.z - 1], [segment.x, segment.z]] : [[segment.x - 1, segment.z], [segment.x, segment.z]];
-      for (const [cx, cz] of cells) y = Math.max(y, this.factory.groundTop(cx, cz));
+      for (const [cx, cz] of sideCells(segment)) y = Math.max(y, this.factory.groundTop(cx, cz));
     }
     if (!Number.isFinite(y)) y = 0;
     for (let guard = 0; guard < 64; guard += 1) {
@@ -154,8 +156,8 @@ export class WallSystem {
       if (!factory.grid.isInside(segment.x, segment.z)) return { ok: false, reason: 'ワールドの外です' };
       if (this.segmentBlocks(keyOf(segment), level, level + height, { closedDoors: true })) return { ok: false, reason: 'ほかの壁と重なっています' };
     }
-    const terrain = Math.min(...wallSegments(def, { x, z, rotation }).map((segment) => factory.terrainLevel(segment.x, segment.z)));
-    if (level - terrain > factory.buildConfig.maxLevel) return { ok: false, reason: `地面から高さ${factory.buildConfig.maxLevel}より上には置けません` };
+    const floor = Math.max(...wallSegments(def, { x, z, rotation }).flatMap((segment) => sideCells(segment)).map(([cx, cz]) => factory.groundTop(cx, cz)));
+    if (level - floor > factory.buildConfig.maxLevel) return { ok: false, reason: `地面から高さ${factory.buildConfig.maxLevel}より上には置けません` };
     if (!ignoreCost && !factory.creative && !factory.materials.hasAll(def.cost ?? [])) {
       const text = (def.cost ?? []).map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、');
       return { ok: false, reason: `素材が足りません（${text}）` };
