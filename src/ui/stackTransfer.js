@@ -351,7 +351,7 @@ export class StackTransfer {
     const accepted = removed > 0 ? target.put(stack.item, removed) : 0;
     if (accepted < removed) source.put?.(stack.item, removed - accepted);
     if (accepted > 0) {
-      this.game.audio?.play?.('ui-click');
+      this.game.audio?.play?.('click');
       source.afterTake?.();
     }
     if (accepted < want && !quiet && accepted > 0) this.game.hud.toast(`${accepted}個だけ入りました`, 'info');
