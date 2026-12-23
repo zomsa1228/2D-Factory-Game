@@ -297,7 +297,7 @@ sw.js                 オフライン用のサービスワーカー（tools/make
 vendor/               同梱ライブラリ（Babylon.js）とフォント
 manifest.webmanifest  ホーム画面に追加したときの設定
 icons/                サイトのアイコン
-images/               持ち物画面のキャラクター全身イラスト・タイトル画面の背景・共有用のカード画像（ogp.jpg）
+images/               持ち物画面のキャラクター全身イラスト・タイトル画面の背景（ループ動画と静止画）・共有用のカード画像（ogp.jpg）
 assets/               主人公の3Dモデル（hero.glb と、それをJSにした heroGlbData.js）、家畜のモデル（animals/animalGlbData.js）
 sounds/               効果音（下のクレジット）
 styles/               UI の見た目（game.css、スマホ用 mobile-hud.css、詰めた表示の上書き compact.css）
@@ -467,7 +467,7 @@ BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可�
 
 ### キャラクター・画像
 
-- 主人公のデザイン、持ち物画面の全身画像とタイトル画面の背景イラスト（`images/`）、サイトアイコン（`icons/`）の元のイラストは、このゲームの作者が用意したオリジナルです
+- 主人公のデザイン、持ち物画面の全身画像とタイトル画面の背景イラストとループ動画（`images/`）、サイトアイコン（`icons/`）の元のイラストは、このゲームの作者が用意したオリジナルです
 - 主人公の3Dモデル・アイテムや設備の3Dモデルはこのゲームのために作ったものです（主人公は Blender で制作、ほかは Babylon.js のコードで生成）。家畜と銃は下の「3Dモデル（家畜）」「3Dモデル（銃）」の素材です
 
 ### 3Dモデル（家畜）
