@@ -968,3 +968,71 @@ body.is-touch .inventory-tools { margin-bottom: 4px; }
 .options-apply { justify-content: flex-end; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--plate-edge, #3f454b); }
 .options-apply__btn[disabled] { opacity: 0.45; cursor: default; }
 .ui-scale-setting .sound-settings__row input[type="range"] { width: 100%; accent-color: var(--amber); }
+
+/* ---------- 鉄道の路線図と路線の項目リスト（仕様 #669） ---------- */
+.panel.panel--routes { width: min(1040px, 100%); }
+.route-map { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.route-map--list { grid-template-columns: minmax(0, 1fr); }
+.route-map__side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.route-map:not(.route-map--list) .route-map__side { max-height: calc(66 * var(--vh, 1vh)); overflow-y: auto; overscroll-behavior: contain; }
+.route-map__map { position: relative; height: calc(66 * var(--vh, 1vh)); background: var(--well); border: 1px solid var(--plate-edge); }
+.route-map__canvas { display: block; width: 100%; height: 100%; font-family: var(--font-body); touch-action: none; cursor: pointer; }
+.route-map__north { position: absolute; top: 6px; left: 8px; font: 700 12px/1.4 var(--font-body); color: var(--ink-dim); pointer-events: none; }
+.route-map__north::before { content: ''; display: inline-block; margin-right: 4px; border: 4px solid transparent; border-top: 0; border-bottom: 7px solid currentColor; }
+.route-map__tools { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 4px; }
+.route-map__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.route-map__head .panel__section { margin: 0; }
+.route-map__name { display: flex; align-items: center; gap: 8px; }
+.route-map__name .input { flex: 1; }
+.route-map__side .select { min-width: 0; max-width: 100%; }
+.route-map__lines, .route-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.route-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: var(--plate-raised);
+  border: 1px solid var(--plate-edge);
+  cursor: pointer;
+}
+.route-line.is-here { border-color: var(--line); }
+.route-line__mark { width: 6px; height: 24px; background: var(--line-color); grid-row: span 2; }
+.route-line__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.route-line__note { grid-column: 2; grid-row: 2; font: 12px/1.4 var(--font-body); color: var(--ink-dim); }
+.route-line .icon { grid-column: 3; grid-row: 1 / span 2; }
+.route-item {
+  display: grid;
+  grid-template-columns: 36px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 6px;
+  padding: 4px;
+  background: var(--well);
+  border: 1px solid var(--plate-edge);
+  border-left: 4px solid var(--line-color);
+}
+.route-item.is-dragging { position: relative; z-index: 1; background: var(--plate-raised); border-color: var(--line); }
+.route-item__grip { display: grid; place-items: center; width: 36px; height: 44px; padding: 0; color: var(--ink-dim); background: none; border: 0; cursor: grab; touch-action: none; }
+.route-item.is-dragging .route-item__grip { cursor: grabbing; }
+.route-item__body { display: grid; gap: 4px; min-width: 0; }
+.route-item__name { display: flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.route-item.is-here .route-item__name { color: var(--line); }
+.route-item.is-gone .route-item__name { color: var(--ink-faint); text-decoration: line-through; }
+.route-item__note { font: 12px/1.4 var(--font-body); color: var(--ink-dim); }
+.route-item__note.is-warn { color: var(--warn, #f2876a); }
+.route-item__settings { display: flex; flex-wrap: wrap; gap: 4px; }
+.route-item__settings .select { font-size: 12px; padding: 4px; }
+/* スマホ縦: 路線図を上、一覧を下に積む */
+@media (orientation: portrait) and (max-width: 760px) {
+  .route-map { grid-template-columns: minmax(0, 1fr); }
+  .route-map__map { order: -1; height: calc(38 * var(--vh, 1vh)); }
+  .route-map:not(.route-map--list) .route-map__side { max-height: none; overflow: visible; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .route-map { grid-template-columns: minmax(230px, 290px) minmax(0, 1fr); gap: 8px; }
+}

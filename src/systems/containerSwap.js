@@ -17,13 +17,16 @@ const total = (container) => Object.values(container?.storage ?? {}).reduce((sum
  * @param {{cargo:object|null}} holder トラックまたは貨車
  * @param {{slots:Array, platformMode:string}} stop ターミナルまたはプラットフォーム
  * @param {'train'|'truck'|null} role 渡す側の種類（コンテナターミナルの「載せ替え」で使う）
+ * @param {{mode?: string|null, pickable?: ((slot:object, index:number) => boolean)|null}} options
+ *   mode: 路線の項目で決めた動作（'load' / 'unload'。なければ置き場の設定どおり）、pickable: 「積む」で渡してよいコンテナか
  * @returns {'blocked'|'drop'|'take'|'swap'|'none'}
  */
-export function exchangeContainer(holder, stop, role = null) {
+export function exchangeContainer(holder, stop, role = null, { mode = null, pickable = null } = {}) {
+  const platformMode = mode ?? stop.platformMode;
   if (holder.cargo && total(holder.cargo) === 0) holder.cargo = null; // 空のコンテナは消える
-  if (stop.platformMode === 'relay') return relayContainer(holder, stop, role);
+  if (platformMode === 'relay') return relayContainer(holder, stop, role);
   const slots = stop.slots;
-  if (stop.platformMode === 'unload') {
+  if (platformMode === 'unload') {
     if (!holder.cargo) return 'none';
     const free = slots.findIndex((slot) => !slot);
     if (free < 0) return 'blocked';
@@ -33,7 +36,7 @@ export function exchangeContainer(holder, stop, role = null) {
   }
   let pick = -1;
   slots.forEach((slot, index) => {
-    if (slot && total(slot) > 0 && (pick < 0 || total(slot) > total(slots[pick]))) pick = index;
+    if (slot && total(slot) > 0 && (!pickable || pickable(slot, index)) && (pick < 0 || total(slot) > total(slots[pick]))) pick = index;
   });
   if (pick < 0) return 'none';
   if (holder.cargo) return 'blocked';

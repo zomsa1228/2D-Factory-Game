@@ -481,8 +481,13 @@ export class Benchmark {
         for (let n = 0; n < 3; n++) rail.attachWagon(train, 'container');
         rail.attachWagon(train, 'power');
         rail.addFuel(train, 'coal', 200);
-        train.schedule = [b.id, a.id];
-        train.scheduleIndex = 0;
+        // 両端の駅で折り返す往復
+        const line = game.lines.create('train', b.id);
+        line.name = `ベンチマーク ${line.id.slice(1)}`;
+        game.lines.addSwitchback(line);
+        game.lines.addStop(line, a.id);
+        game.lines.addSwitchback(line);
+        train.lineId = line.id;
         train.auto = true;
       } catch (error) {
         console.warn('[benchmark] 列車', error);
@@ -513,7 +518,7 @@ export class Benchmark {
     if (!a || !b || !vehicles) return;
     const line = game.lines?.create('truck', a.id);
     if (line) {
-      line.stops.push(b.id);
+      game.lines.addStop(line, b.id);
       line.name = 'ベンチマーク';
     }
     const count = 24;

@@ -1592,7 +1592,8 @@ export class WorldRenderer {
       const front = floor(vehicle.x + fx * half, vehicle.z + fz * half);
       const back = floor(vehicle.x - fx * half, vehicle.z - fz * half);
       const center = vehicle.y ?? 0;
-      const targetY = Math.abs(front - back) <= 1.01 ? (front + back) / 2 : center;
+      // 石を乗り越えている探索車は、石の高さだけ車体を持ち上げる
+      const targetY = (Math.abs(front - back) <= 1.01 ? (front + back) / 2 : center) + (vehicle.rockLift ?? 0);
       const targetPitch = Math.abs(front - back) <= 1.01 ? Math.atan2(front - back, half * 2) : 0;
       const rate = Math.min(1, deltaSeconds * 10);
       entry.visualY = entry.visualY === undefined ? targetY : entry.visualY + (targetY - entry.visualY) * rate;
@@ -1607,6 +1608,7 @@ export class WorldRenderer {
         speed,
         steer: vehicle.steer,
         accel,
+        rock: vehicle.rockLift ?? 0,
         bumped: vehicle.bumped > 0,
         cargo: Boolean(vehicle.cargo) || Object.keys(vehicle.storage ?? {}).length > 0,
         cargoFill: vehicle.cargoFillRatio ?? 0,

@@ -19,6 +19,7 @@ import { qrTransferSection } from './qrTransfer.js';
 import { saveStore } from '../core/saveStore.js';
 import { showEndlessWorldDialog } from './endlessWorldDialog.js';
 import { LINE_KINDS } from '../systems/lines.js';
+import { RouteMap } from './routeMap.js';
 import { insertWagon, canRunBothWays } from '../systems/rail.js';
 import { AUDIO_BUSES } from '../core/audio.js';
 import { BGM_CREDITS } from '../systems/bgm.js';
@@ -97,12 +98,12 @@ export class Panels {
     game.events.on('craft:holding', (handcraft) => {
       if (!handcraft.holding && this.pendingRender && handcraft === this.benchCraft) this.refresh();
     });
-    /** ターミナル・駅の画面のタブ（settings / lines）と、路線タブで開いている路線 */
+    /** ターミナル・駅の画面のタブ（settings / lines）。開くたびに、駅は路線図・ターミナルは設定から始める */
     this.stopTab = 'settings';
+    this.routeMap = new RouteMap(this);
     /** オプション画面のタブ（settings / controls / help / mods）と、割り当てを待っている欄 */
     this.optionsTab = 'settings';
     this.bindingCapture = null;
-    this.editLine = { truck: null, train: null };
     /** スタック単位の出し入れ（ドラッグ＆ドロップ・選んで移動・分割） */
     this.transfer = new StackTransfer(this);
   }
@@ -116,6 +117,13 @@ export class Panels {
     if (kind !== 'options') this.stopBindingCapture();
     this.overlay.classList.remove('is-closing');
     if (!this.current || this.current.kind !== kind) this.game.audio?.play('open');
+    if (kind === 'machine' && !(this.current?.kind === kind && this.current.context === context)) {
+      const building = this.game.factory.buildings.get(context);
+      const station = this.game.data.buildings.get(building?.typeId)?.kind === 'station';
+      this.stopTab = station ? 'lines' : 'settings'; // 駅を開くと、まず路線図が出る（仕様 #669）
+      if (station) this.routeMap.select('train', null);
+      else this.routeMap.select('truck', this.game.lines.ofKind('truck').find((line) => this.game.lines.hasStop(line, context))?.id ?? null);
+    }
     this.current = { kind, context };
     if (this.transfer) this.transfer.pick = null;
     this.overlay.hidden = false;
@@ -160,6 +168,8 @@ export class Panels {
       this.pendingRender = true;
       return;
     }
+    // 路線の項目を並び替えている間も同じ
+    if (this.routeMap.dragging) return;
     // 製作ボタンを押している間は作り直さない（押している指・マウスが外れないように）。離したら作り直す
     if (this.benchCraft?.holding) {
       this.pendingRender = true;
@@ -185,6 +195,7 @@ export class Panels {
       creative: () => this.renderCreative(),
       vehicle: () => this.renderVehicle(this.current.context),
       train: () => this.renderTrain(this.current.context),
+      routes: () => [this.header('路線図', '鉄道の全部の路線です。線か一覧の路線を押すと、停車する駅の順番を直せます。'), ...this.routeMap.render(null)],
       map: () => (this.mapView ??= new MapView(this.game)).render(),
     };
     const previousBench = this.benchCraft;
@@ -192,6 +203,7 @@ export class Panels {
     const transfer = this.transfer;
     if (transfer.dragging) transfer.endDrag();
     transfer.begin();
+    const listScroll = this.panel.querySelector('.route-map__side')?.scrollTop ?? 0;
     const children = renderers[kind]().filter(Boolean);
     // 倉庫・設備・乗り物: 下に持ち物の枠を並べ、枠どうしでドラッグして出し入れする
     if (kind === 'train') children.push(...this.trainContainerSection(this.current.context));
@@ -200,6 +212,9 @@ export class Panels {
     if (kind !== 'inventory' && kind !== 'machine' && kind !== 'vehicle' && kind !== 'train' && !hubStorage) transfer.pick = null;
     transfer.finish();
     this.panel.replaceChildren(...children);
+    this.panel.classList.toggle('panel--routes', Boolean(this.panel.querySelector('.route-map__map')));
+    const routeSide = this.panel.querySelector('.route-map__side');
+    if (routeSide) routeSide.scrollTop = listScroll;
     // どの画面にも右上に✕を置く（見出しを自前で作る画面も含めて）
     if (!this.panel.querySelector('.panel__close')) {
       const header = this.panel.querySelector(':scope > .panel__header');
@@ -315,7 +330,7 @@ export class Panels {
   trainContainerSection(trainId) {
     const train = this.game.rail.trains.get(trainId);
     if (!train) return [];
-    const stacks = this.game.data.config.storage?.containerStacks ?? 24;
+    const stacks = this.game.rail.containerStacks;
     const at = (i) => (train.reversed ? train.wagons.length - 1 - i : i);
     const parts = [];
     train.wagons.forEach((_, i) => {
@@ -470,6 +485,7 @@ export class Panels {
     if (def.kind === 'fluid_extractor') return this.renderFluidExtractor(building, def);
     if (def.kind === 'station') return this.renderStopPanel(building, def, 'train');
     if (def.kind === 'truck_terminal') return this.renderStopPanel(building, def, 'truck');
+    if (def.id === 'container_loader') return this.renderStopPanel(building, def, 'truck');
     if (def.kind === 'cargo_platform') return this.renderPlatform(building, def);
     if (def.kind === 'rail') return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: `つながっている線路: ${(def.gauge === 2 ? (() => { const r = this.game.rail; r.s = 2; const n = r.railNeighbors(Math.floor(building.x / 2), Math.floor(building.z / 2)).length; r.s = 1; return n; })() : this.game.rail.railNeighbors(building.x, building.z).length)} 方向` })];
     if (def.kind === 'cloud_io') return this.renderCloudIo(building, def);
@@ -710,7 +726,7 @@ export class Panels {
     const def = data.buildings.get(vehicle.typeId);
     const driving = game.driving === vehicle.id;
     const bed = Boolean(vehicle.storage); // ふつうのトラックは荷台（倉庫と同じ枠数。2026-12-05）
-    const carry = game.vehicles.carriesContainer(vehicle); // コンテナトラックだけ。探索車（移動用）は積み荷なし
+    const carry = game.vehicles.carriesContainer(vehicle); // コンテナトラックだけ。乗用車・探索車は積み荷なし
     const nearby = vehicle.cargo || !carry ? null : game.vehicles.nearbyContainer(vehicle);
     const bedStacks = def.stacks ?? 48;
     const content = [
@@ -739,7 +755,7 @@ export class Panels {
       }, text: '荷台から全部取り出す' })]) : null,
       carry ? el('h3', { class: 'panel__section', text: '積み荷（コンテナ）' }) : null,
       !carry ? null : vehicle.cargo
-        ? this.boxGrid(`vcargo-${vehicle.id}`, vehicle.cargo.storage, data.config.storage?.containerStacks ?? 24, { label: '積んでいるコンテナ' })
+        ? this.boxGrid(`vcargo-${vehicle.id}`, vehicle.cargo.storage, game.rail.containerStacks, { label: '積んでいるコンテナ' })
         : el('p', { class: 'panel__empty', text: nearby ? '後ろ（または横）にコンテナがあります。積み込めます。' : 'コンテナは積んでいません。積むには車両の後ろか横にコンテナを置いてください。' }),
       el('div', { class: 'panel__actions' }, [
         !carry ? null : vehicle.cargo
@@ -855,55 +871,22 @@ export class Panels {
           this.render();
         }, text: vehicle.auto ? '自動運転: 入' : '自動運転: 切' }),
       ]),
-      el('p', { class: `panel__subtitle${vehicle.jammed ? ' is-warn' : ''}`, 'data-live': 'vehicle-status', text: vehicle.auto ? vehicle.status || '発車準備中' : all.length ? 'トラック用の道の上で、路線を選んで自動運転を入れると、路線の順にターミナルを回ります。乗ると自動運転は切れます。' : '下でターミナルを停車地に追加すると、このトラックの路線ができます（ターミナルの「路線」タブでも作れます）。' }),
+      el('p', { class: `panel__subtitle${vehicle.jammed ? ' is-warn' : ''}`, 'data-live': 'vehicle-status', text: vehicle.auto ? vehicle.status || '発車準備中' : all.length ? 'トラック用の道の上で、路線を選んで自動運転を入れると、路線の順にターミナルを回ります。乗ると自動運転は切れます。' : 'まだ路線がありません。「新しい路線」で作り、停車するターミナルを足してください（ターミナルの「路線」タブでも作れます）。' }),
       line ? el('p', { class: 'panel__subtitle', text: `停車順: ${stops.map((id, index) => `${index === vehicle.stopIndex % Math.max(1, stops.length) ? '▶' : ''}${game.lines.stopName(id)}`).join(' → ') || '（なし）'}` }) : null,
-      ...this.vehicleRouteEditor(vehicle, line),
+      ...(line ? [el('button', { class: 'btn', type: 'button', onclick: () => { this.routeEdit = !this.routeEdit; this.render(); }, text: this.routeEdit ? '停車順を直すのを終える' : '停車順を直す' })] : [el('button', { class: 'btn', type: 'button', onclick: () => {
+        vehicle.lineId = game.lines.create('truck').id;
+        vehicle.stopIndex = 0;
+        this.routeEdit = true;
+        this.render();
+      } }, [icon('plus', { size: 15 }), '新しい路線'])]),
+      ...(line && this.routeEdit ? this.truckRouteEditor(line) : []),
     ];
   }
 
-  /**
-   * トラックの画面で路線（停車するターミナルの順番）を直接組む（2026-12-05 ユーザー「鉄道と同じように」）。
-   * 列車の時刻表と同じく、停車地を並べ替え・追加・削除できる。路線はターミナルの「路線」タブと共通。
-   */
-  vehicleRouteEditor(vehicle, line) {
-    const game = this.game;
-    const lines = game.lines;
-    const candidates = [...game.factory.buildings.values()].filter((entry) => {
-      const entryDef = game.data.buildings.get(entry.typeId);
-      return entryDef?.kind === 'truck_terminal' || entryDef?.truckBay;
-    });
-    const touch = () => {
-      for (const runner of lines.runners(line)) runner.path = null;
-      this.render();
-    };
-    const add = el('select', { class: 'select', 'aria-label': '追加するターミナル' }, candidates.map((entry) => el('option', { value: entry.id, text: entry.stationName })));
-    const addButton = el('button', { class: 'btn', type: 'button', disabled: !candidates.length, onclick: () => {
-      if (!add.value) return;
-      let target = line;
-      if (!target) {
-        target = lines.create('truck');
-        vehicle.lineId = target.id;
-        vehicle.stopIndex = 0;
-      }
-      target.stops.push(add.value);
-      for (const runner of lines.runners(target)) runner.path = null;
-      this.render();
-    }, text: line ? '停車地に追加' : '新しい路線を作って追加' });
-    const rows = (line?.stops ?? []).map((id, index) => el('li', { class: `schedule-row line-stop${game.factory.buildings.has(id) ? '' : ' is-gone'}` }, [
-      el('span', { class: 'num', text: `${index + 1}` }),
-      el('span', { class: 'line-stop__name', text: lines.stopName(id) }),
-      el('span', { class: 'line-stop__tools' }, [
-        el('button', { class: 'btn btn--sm', type: 'button', 'aria-label': '上へ', disabled: index === 0, onclick: () => { lines.move(line, index, -1); touch(); } }, [icon('arrow-up', { size: 15 })]),
-        el('button', { class: 'btn btn--sm', type: 'button', 'aria-label': '下へ', disabled: index === line.stops.length - 1, onclick: () => { lines.move(line, index, 1); touch(); } }, [icon('arrow-down', { size: 15 })]),
-        el('button', { class: 'btn btn--sm', type: 'button', onclick: () => { line.stops.splice(index, 1); touch(); }, text: '削除' }),
-      ]),
-    ]));
-    return [
-      rows.length ? el('ol', { class: 'item-summary schedule-list' }, rows) : null,
-      candidates.length
-        ? el('div', { class: 'panel__actions' }, [add, addButton])
-        : el('p', { class: 'panel__empty', text: 'トラックターミナル（またはコンテナターミナル）がまだありません。道の横に置き、道でつないでから停車地に追加します。' }),
-    ];
+  /** トラックの画面で路線（停車するターミナルの順番）を直接組む（2026-12-05 ユーザー「鉄道と同じように」）。リストは路線タブと同じもの */
+  truckRouteEditor(line) {
+    this.routeMap.selected.truck = line.id;
+    return [el('div', { class: 'route-map route-map--list' }, [el('section', { class: 'route-map__side' }, this.routeMap.renderLine(line, null).slice(1))])];
   }
 
   /** トラックと近くの貨物プラットフォームのコンテナ受け渡し（仕様14-3） */
@@ -940,30 +923,6 @@ export class Panels {
       return [];
     }
     const { data } = game;
-    const stations = rail.stations(true).filter((station) => (game.data.buildings.get(station.typeId)?.gauge ?? 1) === (train.gauge ?? 1));
-    const nameOf = (id) => game.factory.buildings.get(id)?.stationName ?? '（撤去された駅）';
-    const add = el('select', { class: 'select', 'aria-label': '追加する駅' }, stations.map((station) => el('option', { value: station.id, text: station.stationName })));
-    // 列車ごとの時刻表（2026-12-03 ユーザー指定「列車1: 駅1 → 駅2 → 駅1 みたいな列車単位の時刻表」）。同じ駅を何度入れてもよい。並べ替えもできる
-    const moveStop = (index, delta) => {
-      const to = index + delta;
-      if (to < 0 || to >= train.schedule.length) return;
-      [train.schedule[index], train.schedule[to]] = [train.schedule[to], train.schedule[index]];
-      train.scheduleIndex = 0;
-      train.route = null;
-      this.render();
-    };
-    const scheduleRows = train.schedule.map((id, index) => el('li', { class: `schedule-row${!train.lineId && index === train.scheduleIndex % Math.max(1, train.schedule.length) ? ' is-current' : ''}` }, [
-      el('span', { class: 'num', text: `${index + 1}` }),
-      el('span', { text: `${!train.lineId && index === train.scheduleIndex % Math.max(1, train.schedule.length) ? '次: ' : ''}${nameOf(id)}` }),
-      el('button', { class: 'btn btn--sm', type: 'button', disabled: index === 0, onclick: () => moveStop(index, -1), text: '上へ' }),
-      el('button', { class: 'btn btn--sm', type: 'button', disabled: index === train.schedule.length - 1, onclick: () => moveStop(index, 1), text: '下へ' }),
-      el('button', { class: 'btn btn--sm', type: 'button', onclick: () => {
-        train.schedule.splice(index, 1);
-        train.scheduleIndex = 0;
-        train.route = null;
-        this.render();
-      }, text: '外す' }),
-    ]));
     const passenger = train.kind === 'passenger';
     const maxCars = data.config.rail.maxCars ?? 6;
     // 編成（2026-12-03）: 機関車のうしろの車両を、貨車（コンテナをそのまま載せる）と客車から選んで並べる。止まっている間だけ変えられる
@@ -1008,14 +967,14 @@ export class Panels {
     ];
     const coachCount = train.wagons.filter((wagon) => wagon.type === 'coach').length;
     const line = game.lines.get(train.lineId);
-    const lineStops = game.lines.liveStops(line);
+    const plan = game.lines.plan(line);
     const linePicker = el('select', { class: 'select', 'aria-label': '走る路線', onchange: () => {
       train.lineId = linePicker.value || null;
       train.scheduleIndex = 0;
       train.route = null;
       if (train.state === 'dwell') train.state = 'run';
       this.render();
-    } }, [el('option', { value: '', text: 'なし（この列車の時刻表で走る）' }), ...game.lines.ofKind('train').map((entry) => el('option', { value: entry.id, text: entry.name, selected: entry.id === train.lineId }))]);
+    } }, [el('option', { value: '', text: '（路線なし）' }), ...game.lines.ofKind('train').map((entry) => el('option', { value: entry.id, text: entry.name, selected: entry.id === train.lineId }))]);
     const wide = train.gauge === 2;
     const common = [
       this.header(train.name, train.status || '待機中'),
@@ -1038,21 +997,24 @@ export class Panels {
           el('button', { class: 'btn btn--primary', type: 'button', disabled: (train.speed ?? 0) > 0.3 || Boolean(game.driving), onclick: () => game.driveTrain(train), text: '運転する（手動）' }),
           coachCount ? el('button', { class: 'btn', type: 'button', disabled: !game.canBoardTrain(train), onclick: () => game.boardTrain(train), text: game.canBoardTrain(train) ? '客車に乗る' : '客車に乗る（近くで停車中のとき）' }) : null,
         ]),
-      el('h3', { class: 'panel__section', text: `${train.name} の時刻表（上から順に停車し、最後まで行ったら1番に戻る）` }),
-      line
-        ? el('p', { class: 'panel__subtitle', text: `いまは路線「${line.name}」に合わせて走っています（停車順: ${lineStops.map((id, index) => `${index === train.scheduleIndex % Math.max(1, lineStops.length) ? '次: ' : ''}${nameOf(id)}`).join(' → ') || 'なし'}）。この列車だけの時刻表で走らせるには、下の「路線」を「なし」にしてください。` })
-        : (scheduleRows.length ? el('ol', { class: 'item-summary schedule-list' }, scheduleRows) : el('p', { class: 'panel__empty', text: 'まだ駅がありません。下で駅を選んで追加してください（例: 駅1 → 駅2 → 駅1）。' })),
-      line ? null : el('div', { class: 'panel__actions' }, [
-        add,
-        el('button', { class: 'btn', type: 'button', disabled: !stations.length, onclick: () => {
-          if (add.value) train.schedule.push(add.value);
-          train.route = null;
-          this.render();
-        }, text: '時刻表に追加' }),
+      el('h3', { class: 'panel__section', text: '路線' }),
+      el('div', { class: 'panel__actions' }, [
+        linePicker,
+        el('button', { class: 'btn', type: 'button', onclick: () => {
+          this.routeMap.select('train', line?.id ?? null);
+          this.open('routes');
+        } }, [icon('map', { size: 15 }), '路線図を開く']),
+        line ? null : el('button', { class: 'btn', type: 'button', onclick: () => {
+          const made = game.lines.create('train');
+          train.lineId = made.id;
+          train.scheduleIndex = 0;
+          this.routeMap.select('train', made.id);
+          this.open('routes');
+        } }, [icon('plus', { size: 15 }), '新しい路線で走らせる']),
       ]),
-      line || !train.schedule.length ? null : el('p', { class: 'panel__subtitle', text: `運行: ${train.schedule.map(nameOf).join(' → ')} → （1番に戻る）` }),
-      el('h3', { class: 'panel__section', text: '路線（何本もの列車で同じ停車順を使うとき）' }),
-      el('div', { class: 'panel__actions' }, [linePicker]),
+      el('p', { class: 'panel__subtitle', text: line
+        ? `停車順: ${plan.map((stop, index) => `${index === train.scheduleIndex % plan.length ? '次: ' : ''}${game.lines.stopName(stop.id)}${stop.switchback ? '（折り返す）' : ''}`).join(' → ') || 'まだ駅がありません'}`
+        : '走る路線を選ぶと、路線の駅を上から順に回ります。路線は何本もの列車で共有できます。' }),
     ];
     if (wide) return [...common, ...this.wideFormationSection(train)];
     return [
@@ -1082,7 +1044,7 @@ export class Panels {
           this.render();
         }, text: train.auto ? '自動運転: 入' : '自動運転: 切' }),
       ]),
-      el('p', { class: 'panel__subtitle', text: '信号・列車どうしの衝突は仕様が未確定のため、まだありません。列車は前に進めないとき折り返します（両端に運転台があればそのまま逆へ走り、なければ機関車が最後尾の推進運転）。撤去は建築モードの撤去（X）で列車をクリック。' }),
+      el('p', { class: 'panel__subtitle', text: '折り返すのは、路線の項目に「スイッチバック」を入れた駅だけです。撤去は建築モードの撤去（X）で列車をクリック。' }),
     ];
   }
 
@@ -1097,7 +1059,7 @@ export class Panels {
     const describe = (wagon) => {
       if (wagon.type === 'power') return `${leadName}（後ろ向き）`;
       if (wagon.type === 'coach') return '客車';
-      if (wagon.type === 'tank') return wagon.fluid ? `タンク車: ${data.itemName(wagon.fluid.item)} ${formatNumber(wagon.fluid.amount, 0)} m³` : 'タンク車: 空';
+      if (wagon.type === 'tank') return wagon.fluid ? `液体輸送車: ${data.itemName(wagon.fluid.item)} ${formatNumber(wagon.fluid.amount, 0)} m³` : '液体輸送車: 空';
       const box = (cargo) => {
         if (!cargo) return 'なし';
         const items = Object.entries(cargo.storage);
@@ -1129,8 +1091,8 @@ export class Panels {
     return [
       el('h3', { class: 'panel__section', text: `編成（${leadName}＋${train.wagons.length}両・最大${data.config.rail.wide?.maxCars ?? 8}両）` }),
       el('ol', { class: 'item-summary schedule-list wagon-list' }, rows),
-      el('p', { class: 'panel__subtitle', text: `車両は建築メニュー（鉄道）のコンテナ車・タンク車・客車を、最後尾の後ろの線路に建ててつなぎます。貨物（コンテナ車・タンク車）と旅客（客車）は混ぜられません。外せるのは最後尾の空の車両だけです${stopped ? '' : '（止まっている間だけ）'}。` }),
-      el('p', { class: 'panel__subtitle', text: canRunBothWays(train) ? '両端に動力車がいるので、終点で折り返して双方向に走れます。' : `動力車が先頭だけなので前にしか進めません（折り返せません）。双方向に走らせるには、最後尾の後ろの線路に${leadName}を建てると後ろ向きでつながります。` }),
+      el('p', { class: 'panel__subtitle', text: `車両は建築メニュー（鉄道）のコンテナ車・液体輸送車・客車を、最後尾の後ろの線路に建ててつなぎます。貨物（コンテナ車・液体輸送車）と旅客（客車）は混ぜられません。外せるのは最後尾の空の車両だけです${stopped ? '' : '（止まっている間だけ）'}。` }),
+      el('p', { class: 'panel__subtitle', text: canRunBothWays(train) ? '両端に動力車がいるので、路線に「スイッチバック」を入れた駅で折り返せます。' : `動力車が先頭だけなので、スイッチバック（折り返し）はできません。折り返す路線を走らせるには、最後尾の後ろの線路に動力車を建てると後ろ向きでつながります。` }),
       el('div', { class: 'panel__actions' }, [
         el('button', { class: `btn${train.auto ? ' is-active' : ''}`, type: 'button', onclick: () => {
           train.auto = !train.auto;
@@ -1139,7 +1101,7 @@ export class Panels {
           this.render();
         }, text: train.auto ? '自動運転: 入' : '自動運転: 切' }),
       ]),
-      el('p', { class: 'panel__subtitle', text: '貨物駅ではコンテナ車の中身とタンク車の液体をベルト・パイプで積み下ろしします（駅の「積む／降ろす」設定）。コンテナターミナルではコンテナごと受け渡します。どの駅も電気が来ていないと受け渡しできません。撤去は建築モードの撤去（X）で列車をクリック（つないだ車両も回収）。' }),
+      el('p', { class: 'panel__subtitle', text: '貨物駅ではコンテナ車の中身と液体輸送車の液体をベルト・パイプで積み下ろしします（駅の「積む／降ろす」設定）。コンテナターミナルではコンテナごと受け渡します。どの駅も電気が来ていないと受け渡しできません。撤去は建築モードの撤去（X）で列車をクリック（つないだ車両も回収）。' }),
     ];
   }
 
@@ -1210,10 +1172,8 @@ export class Panels {
 
   /* ---------------- ターミナル・駅（設定タブ／路線タブ） ---------------- */
   renderStopPanel(building, def, lineKind) {
-    const tabs = el('div', { class: 'tabs', role: 'tablist' }, [
-      ['settings', '設定'],
-      ['lines', '路線'],
-    ].map(([id, label]) => el('button', {
+    const train = lineKind === 'train';
+    const tabs = el('div', { class: 'tabs', role: 'tablist' }, (train ? [['lines', '路線図'], ['settings', '駅の設定']] : [['settings', '設定'], ['lines', '路線']]).map(([id, label]) => el('button', {
       class: `tab${this.stopTab === id ? ' is-active' : ''}`,
       type: 'button',
       role: 'tab',
@@ -1225,9 +1185,9 @@ export class Panels {
       text: label,
     })));
     const body = this.stopTab === 'lines'
-      ? this.renderLinesTab(building, lineKind)
-      : lineKind === 'train' ? this.renderStationSettings(building, def) : this.renderTerminalSettings(building, def);
-    return [this.header(building.stationName ?? def.name, this.stopTab === 'lines' ? `${LINE_KINDS[lineKind].name}の路線: 停車する${LINE_KINDS[lineKind].stopName}の順番を決めます。最後まで行ったら最初に戻ります。` : def.description), tabs, ...body];
+      ? this.routeMap.render(building, lineKind)
+      : train ? this.renderStationSettings(building, def) : this.renderTerminalSettings(building, def);
+    return [this.header(building.stationName ?? def.name, this.stopTab === 'lines' ? train ? 'この駅を通る路線は濃く、ほかの路線は薄く出ています。' : `${LINE_KINDS[lineKind].name}の路線: 停車する${LINE_KINDS[lineKind].stopName}の順番を決めます。最後まで行ったら最初に戻ります。` : def.description), tabs, ...body];
   }
 
   /** 名前を変える欄 */
@@ -1251,7 +1211,7 @@ export class Panels {
     return [
       this.renameRow(building, '駅名'),
       el('p', { class: 'panel__subtitle', text: def?.track ? 'ターミナルの線路（西側の1列）が停車位置です。両端の紫の矢印のところに線路をつなげます。' : stops ? `隣の線路 ${stops} マスが停車位置です。` : '隣に線路がありません。駅の長い辺に沿って線路を敷いてください。' }),
-      el('p', { class: 'panel__subtitle', text: trains.length ? `この駅に止まる列車: ${trains.map((train) => train.name).join('、')}` : 'この駅に止まる列車はまだありません。列車を調べて、時刻表にこの駅を追加します。' }),
+      el('p', { class: 'panel__subtitle', text: trains.length ? `この駅に止まる列車: ${trains.map((train) => train.name).join('、')}` : 'この駅に止まる列車はまだありません。「路線図」でこの駅を通る路線を作り、列車の画面でその路線を選びます。' }),
       ...(def?.containerSlots ? [
         ...this.slotSection(building, { relay: '載せ替え（列車 ⇔ トラック）', load: '積む（ターミナル → 貨車・コンテナトラック）', unload: '降ろす（貨車・コンテナトラック → ターミナル）' }),
         el('p', { class: 'panel__subtitle', text: '中に止まった列車の貨車と、東側（線路と反対側）に止まったコンテナトラックと、コンテナごと受け渡しします。ベルトの口は南北の端（青緑が搬入・橙が搬出）。' }),
@@ -1289,10 +1249,10 @@ export class Panels {
     return [
       this.renameRow(building, '駅名'),
       el('p', { class: 'panel__subtitle', text: '駅の西側の幅2の線路が停車位置です。両端の紫の矢印のところに幅2の線路をつなげます。' }),
-      el('p', { class: 'panel__subtitle', text: trains.length ? `この駅に止まる列車: ${trains.map((train) => train.name).join('、')}` : 'この駅に止まる列車はまだありません。列車を調べて、時刻表にこの駅を追加します。' }),
+      el('p', { class: 'panel__subtitle', text: trains.length ? `この駅に止まる列車: ${trains.map((train) => train.name).join('、')}` : 'この駅に止まる列車はまだありません。「路線図」でこの駅を通る路線を作り、列車の画面でその路線を選びます。' }),
       el('h3', { class: 'panel__section', text: '電気' }),
       el('p', { class: `panel__subtitle${building.powered ? '' : ' is-warn'}`, text: !game.factory.power.networkOf.has(building.id)
-        ? `この駅は電力網につながっていません。どの駅も電気（${def.powerMW ?? 0}MW）が要ります。電気が来ていないと、積み下ろしができません。電気機関車には、駅とつながる電化線路へ電気を送ります。`
+        ? `この駅は電力網につながっていません。どの駅も電気（${def.powerMW ?? 0}MW）が要ります。電気が来ていないと、積み下ろしができません。電気軌道車には、駅とつながる電化線路へ電気を送ります。`
         : building.powered ? `電気が来ています（いま ${formatNumber(game.factory.powerUsageMW(building), 0)} MW）。` : '電力不足です。積み下ろしができません。' }),
       this.powerSummary(building),
       ...(freight ? [
@@ -1305,16 +1265,16 @@ export class Panels {
           this.statBlock('液体（降ろす）', building.fluidOut ? `${data.itemName(building.fluidOut.item)} ${formatNumber(building.fluidOut.amount, 0)} m³` : 'なし'),
         ]),
         el('p', { class: 'panel__subtitle', text: building.stationMode === 'load'
-          ? '積む: 搬入口（青緑）のベルトで届いた品物を、止まったコンテナ車のコンテナに詰めます（コンテナがなければ用意します）。液体の搬入口のパイプで届いた液体はタンク車へ入れます。'
-          : '降ろす: 止まったコンテナ車のコンテナの中身を搬出口（橙）のベルトへ、タンク車の液体を液体の搬出口のパイプへ出します。空になったコンテナは消えます。' }),
+          ? '積む: 搬入口（青緑）のベルトで届いた品物を、止まったコンテナ車のコンテナに詰めます（コンテナがなければ用意します）。液体の搬入口のパイプで届いた液体は液体輸送車へ入れます。'
+          : '降ろす: 止まったコンテナ車のコンテナの中身を搬出口（橙）のベルトへ、液体輸送車の液体を液体の搬出口のパイプへ出します。空になったコンテナは消えます。' }),
       ] : []),
       ...(def.containerSlots ? [
         ...this.slotSection(building, { relay: '載せ替え（列車 ⇔ トラック）', load: '積む（ターミナル → コンテナ車・トラック）', unload: '降ろす（コンテナ車・トラック → ターミナル）' }),
-        el('p', { class: 'panel__subtitle', text: '止まったコンテナ車（1両にコンテナ2個）と、東側に止まったコンテナトラックと、コンテナごと受け渡します。東側にトラック用の道を敷けば、トラックの路線の停車地にもできます。液体は扱えません（タンク車は貨物駅で）。' }),
+        el('p', { class: 'panel__subtitle', text: '止まったコンテナ車（1両にコンテナ2個）と、東側に止まったコンテナトラックと、コンテナごと受け渡します。東側にトラック用の道を敷けば、トラックの路線の停車地にもできます。液体は扱えません（液体輸送車は貨物駅で）。' }),
       ] : []),
       el('h3', { class: 'panel__section', text: '燃料口（止まった列車へ給油）' }),
       el('div', { class: 'machine-flow' }, [
-        this.bufferBlock('石炭など（石炭機関車）', building.fuel, capacityOf(building.fuel?.item ?? steamFuels[0]?.item), building.fuel?.item ?? steamFuels[0]?.item, this.fuelXfer(building, (item) => (steamFuels.some((fuel) => fuel.item === item) ? spaceFor(item) : 0))),
+        this.bufferBlock('石炭など（蒸気機関車）', building.fuel, capacityOf(building.fuel?.item ?? steamFuels[0]?.item), building.fuel?.item ?? steamFuels[0]?.item, this.fuelXfer(building, (item) => (steamFuels.some((fuel) => fuel.item === item) ? spaceFor(item) : 0))),
         this.statBlock('液体燃料（ディーゼル）', building.fuelFluid ? `${data.itemName(building.fuelFluid.item)} ${formatNumber(building.fuelFluid.amount, 0)} / ${def.fluidCapacity ?? 200} m³` : 'なし'),
       ]),
       el('div', { class: 'panel__actions' }, steamFuels.map((fuel) => el('button', {
@@ -1331,7 +1291,7 @@ export class Panels {
         },
         text: `${data.itemName(fuel.item)}を入れる（所持 ${inventory.count(fuel.item)}）`,
       }))),
-      el('p', { class: 'panel__subtitle', text: '黄色い燃料口のベルトに石炭などを流すと石炭機関車へ、パイプに液体燃料を流すとディーゼル機関車へ、止まるたびに自動で給油します。' }),
+      el('p', { class: 'panel__subtitle', text: '黄色い燃料口のベルトに石炭などを流すと蒸気機関車へ、パイプに液体燃料を流すとディーゼル軌道車へ、止まるたびに自動で給油します。' }),
     ];
   }
 
@@ -1339,11 +1299,37 @@ export class Panels {
     const stops = this.game.vehicles.terminalStops(building).length;
     const trucks = [...this.game.vehicles.vehicles.values()].filter((vehicle) => this.game.lines.liveStops(this.game.lines.get(vehicle.lineId)).includes(building.id));
     return [
-      this.renameRow(building, 'ターミナル名'),
-      ...(def.fluidDock ? this.fluidDockSection(building, def) : this.cargoStoreSection(building, def)),
-      ...this.terminalFuelSection(building, def),
+      this.renameRow(building, def.containerSlots ? '施設の名前' : 'ターミナル名'),
+      ...(def.containerSlots ? this.containerLoaderSection(building) : def.fluidDock ? this.fluidDockSection(building, def) : this.cargoStoreSection(building, def)),
+      ...(def.fuelSlots ? this.terminalFuelSection(building, def) : []),
       el('p', { class: 'panel__subtitle', text: stops ? `すぐ横のトラック用の道 ${stops} マスが停車位置です。` : 'すぐ横にトラック用の道がありません。ターミナルの横に道を敷いてください。' }),
       el('p', { class: 'panel__subtitle', text: trucks.length ? `ここに止まるトラック: ${trucks.map((vehicle) => vehicle.name).join('、')}` : 'ここに止まるトラックはまだありません。「路線」タブで路線を作り、トラックの画面でその路線を選びます。' }),
+    ];
+  }
+
+  /** コンテナ積み下ろし場（仕様 #665）: コンテナ ⇔ ベルト。コンテナはトラックのほか、持ち運び中のものを手でも置ける */
+  containerLoaderSection(building) {
+    const { factory, hud } = this.game;
+    const free = building.slots.findIndex((slot) => !slot);
+    const filled = building.slots.findLastIndex((slot) => slot);
+    const carried = factory.carriedContainers;
+    return [
+      ...this.slotSection(building, { load: '積む（ベルト → コンテナ）', unload: '降ろす（コンテナ → ベルト）' }),
+      el('div', { class: 'panel__actions' }, [
+        el('button', { class: 'btn', type: 'button', disabled: free < 0 || !carried.length, onclick: () => {
+          building.slots[free] = { storage: { ...carried.shift().storage } };
+          this.game.events.emit('platform:changed', building);
+          hud.toast('コンテナを置き場に置きました');
+          this.render();
+        }, text: `コンテナを置く（持ち運び中 ${carried.length}）` }),
+        el('button', { class: 'btn', type: 'button', disabled: filled < 0, onclick: () => {
+          carried.push({ storage: { ...building.slots[filled].storage } });
+          building.slots[filled] = null;
+          this.game.events.emit('platform:changed', building);
+          hud.toast('コンテナを中身ごと持ちました（建築メニューのコンテナで置けます）');
+          this.render();
+        }, text: 'コンテナを持つ' }),
+      ]),
     ];
   }
 
@@ -1410,86 +1396,6 @@ export class Panels {
       }))),
       el('p', { class: 'panel__subtitle', text: `横に止まった${target}に、ここから自動で給油します（${target}のタンクと同じ種類の燃料のとき）。使える燃料: ${fuels.map((fuel) => data.itemName(fuel.item)).join('・')}。黄色い矢印の燃料専用口にベルトをつなぐと、燃料置き場へ自動で入ります（燃料以外は入りません。違う種類の燃料は置き場が空になってから）。` }),
     ];
-  }
-
-  /** 路線タブ: 路線を選ぶ・作る・名前を変える・消す。停車地の並べ替え・追加・削除 */
-  renderLinesTab(building, kind) {
-    const game = this.game;
-    const lines = game.lines;
-    const info = LINE_KINDS[kind];
-    const all = lines.ofKind(kind);
-    let line = lines.get(this.editLine[kind]);
-    if (!line || line.kind !== kind) {
-      line = all.find((entry) => entry.stops.includes(building.id)) ?? all[0] ?? null;
-      this.editLine[kind] = line?.id ?? null;
-    }
-    const picker = el('select', { class: 'select', 'aria-label': '編集する路線', onchange: () => {
-      this.editLine[kind] = picker.value || null;
-      this.render();
-    } }, all.map((entry) => el('option', { value: entry.id, text: entry.name, selected: entry.id === line?.id })));
-    const create = el('button', { class: 'btn btn--primary', type: 'button', onclick: () => {
-      const made = lines.create(kind, building.id);
-      this.editLine[kind] = made.id;
-      game.hud.toast(`${made.name}を作りました（${building.stationName}を最初の停車地にしました）`);
-      this.render();
-    }, text: '新しい路線' });
-    const content = [el('div', { class: 'panel__actions' }, [all.length ? picker : null, create])];
-    if (!line) {
-      content.push(el('p', { class: 'panel__empty', text: `まだ路線がありません。「新しい路線」で、この${info.stopName}から始まる路線を作れます。` }));
-      return content;
-    }
-
-    const nameInput = el('input', { class: 'input', type: 'text', value: line.name, maxlength: 20, 'aria-label': '路線名' });
-    content.push(el('div', { class: 'panel__actions' }, [
-      nameInput,
-      el('button', { class: 'btn', type: 'button', onclick: () => {
-        line.name = nameInput.value.trim() || line.name;
-        this.render();
-      }, text: '路線名を変える' }),
-      el('button', { class: 'btn btn--danger', type: 'button', onclick: () => {
-        lines.remove(line.id);
-        this.editLine[kind] = null;
-        game.hud.toast(`${line.name}を消しました（走っていた車両は路線なしになります）`);
-        this.render();
-      }, text: '路線を消す' }),
-    ]));
-
-    const touch = () => {
-      for (const runner of lines.runners(line)) {
-        runner.route = null;
-        runner.path = null;
-      }
-      this.render();
-    };
-    const rows = line.stops.map((id, index) => el('li', { class: `schedule-row line-stop${id === building.id ? ' is-here' : ''}${game.factory.buildings.has(id) ? '' : ' is-gone'}` }, [
-      el('span', { class: 'num', text: `${index + 1}` }),
-      el('span', { class: 'line-stop__name', text: `${lines.stopName(id)}${id === building.id ? '（ここ）' : ''}` }),
-      el('span', { class: 'line-stop__tools' }, [
-        el('button', { class: 'btn btn--sm', type: 'button', 'aria-label': '上へ', disabled: index === 0, onclick: () => { lines.move(line, index, -1); touch(); } }, [icon('arrow-up', { size: 15 })]),
-        el('button', { class: 'btn btn--sm', type: 'button', 'aria-label': '下へ', disabled: index === line.stops.length - 1, onclick: () => { lines.move(line, index, 1); touch(); } }, [icon('arrow-down', { size: 15 })]),
-        el('button', { class: 'btn btn--sm', type: 'button', onclick: () => { line.stops.splice(index, 1); touch(); }, text: '削除' }),
-      ]),
-    ]));
-    content.push(el('h3', { class: 'panel__section', text: `停車する${info.stopName}（上から順に回る）` }));
-    content.push(rows.length ? el('ol', { class: 'item-summary schedule-list' }, rows) : el('p', { class: 'panel__empty', text: `停車地がありません。下から${info.stopName}を追加してください。` }));
-
-    const candidates = [...game.factory.buildings.values()].filter((entry) => {
-      const entryDef = game.data.buildings.get(entry.typeId);
-      // トラックの路線には、貨物ターミナル（コンテナトラックの停車場所つき）も入れられる（2026-12-03）
-      return entryDef?.kind === info.stopKind || (kind === 'truck' && entryDef?.truckBay);
-    });
-    const add = el('select', { class: 'select', 'aria-label': `追加する${info.stopName}` }, candidates.map((entry) => el('option', { value: entry.id, text: entry.stationName, selected: entry.id === building.id })));
-    content.push(el('div', { class: 'panel__actions' }, [
-      el('button', { class: 'btn', type: 'button', onclick: () => { line.stops.push(building.id); touch(); }, text: `この${info.stopName}を追加` }),
-      add,
-      el('button', { class: 'btn', type: 'button', disabled: !candidates.length, onclick: () => {
-        if (add.value) line.stops.push(add.value);
-        touch();
-      }, text: '選んだ所を追加' }),
-    ]));
-    const runners = lines.runners(line);
-    content.push(el('p', { class: 'panel__subtitle', text: runners.length ? `この路線を走っている${kind === 'truck' ? 'トラック' : '列車'}: ${runners.map((runner) => runner.name).join('、')}` : `この路線を走る${kind === 'truck' ? 'トラック' : '列車'}はまだありません。${kind === 'truck' ? 'トラック' : '列車'}をクリックして、この路線を選んでください。` }));
-    return content;
   }
 
   /** 置き場（コンテナ2個）の表示と「積む／降ろす」設定。プラットフォームとターミナルで共用 */
@@ -3775,6 +3681,10 @@ export class Panels {
   /** 毎フレーム: 開いている設備パネルの数値だけ更新（DOMは作り直さない） */
   updateFrame() {
     if (!this.current || this.transfer.dragging) return;
+    if (this.panel.classList.contains('panel--routes')) {
+      this.routeMap.update();
+      return;
+    }
     if (this.current.kind === 'map') {
       this.mapView?.update();
       return;

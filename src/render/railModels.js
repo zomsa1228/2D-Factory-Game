@@ -796,6 +796,18 @@ export const RAIL_MODEL_FACTORIES = {
   passenger_station: buildPassengerStationModel,
   cargo_platform: buildPlatformModel,
   truck_terminal: buildTerminalModel,
+  // コンテナ積み下ろし場（4×4、仕様 #665）: 西の2列は道、東の2列がクレーンつきのコンテナ置き場
+  container_loader: (scene) => {
+    const root = new TransformNode('container_loader_root', scene);
+    const inner = buildPlatformModel(scene);
+    inner.root.parent = root;
+    inner.root.position.x = 1;
+    inner.root.scaling.z = 4 / 3;
+    const kit = new ModelKit(scene, 'container_loader');
+    kit.box(PALETTE.yellow, 0.06, 0.05, 3.96, -0.03, 0, 0); // 道と置き場の境の縁石
+    kit.build(root);
+    return { root, animate: inner.animate };
+  },
   // 道が一体になったトラックターミナル（4×4、2026-12-05）: 西の2列は道（道と同じ描き方）、東の2列が荷物置き場
   road_terminal: (scene) => {
     const root = new TransformNode('road_terminal_root', scene);

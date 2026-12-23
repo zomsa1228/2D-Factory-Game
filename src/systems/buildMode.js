@@ -82,7 +82,8 @@ const OTHER_GROUP = { id: 'other', name: 'その他', kinds: [] };
 /** 設備の小分類 */
 export function buildGroupOf(def) {
   if (def.kind === 'foundation' && def.ramp) return BUILD_GROUPS.find((group) => group.id === 'slope');
-  return BUILD_GROUPS.find((group) => group.kinds.includes(def.kind)) ?? OTHER_GROUP;
+  // buildGroup: 種類とは別の小分類に出す設備（コンテナ積み下ろし場 = 倉庫の「コンテナ」）
+  return BUILD_GROUPS.find((group) => (def.buildGroup ? group.id === def.buildGroup : group.kinds.includes(def.kind))) ?? OTHER_GROUP;
 }
 
 /** 建築メニューのタブ（データの分類 flat/slope/wall は「土台・壁」、塗装は「土台の装飾」にまとめる） */
@@ -1391,7 +1392,7 @@ export class BuildMode {
       }
       if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
       const train = game.rail.spawn(Math.floor(this.cursor.x / 2), Math.floor(this.cursor.z / 2), null, null, { gauge: 2, power: def.power });
-      game.hud.toast(`${train.name}を置きました（後ろの線路にコンテナ車・タンク車か客車を建ててつなぐ）`);
+      game.hud.toast(`${train.name}を置きました（後ろの線路にコンテナ車・液体輸送車か客車を建ててつなぐ）`);
       this.refreshPreview();
       return;
     }
@@ -1405,7 +1406,7 @@ export class BuildMode {
     }
     if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
     const train = game.rail.spawn(this.cursor.x, this.cursor.z, null, def.trainKind ?? 'freight');
-    game.hud.toast(`${train.name}を置きました（クリックして路線か時刻表に駅を登録${train.kind === 'passenger' ? '・燃料を入れる' : ''}）`);
+    game.hud.toast(`${train.name}を置きました（列車の画面で走る路線を選ぶ${train.kind === 'passenger' ? '・燃料を入れる' : ''}）`);
     this.refreshPreview();
   }
 

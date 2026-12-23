@@ -257,6 +257,7 @@ class Game {
     this.combat.farm = this.farm;
     this.factory.farm = this.farm;
     this.lines = new LineSystem(this);
+    this.factory.lines = this.lines; // 貨物駅が、路線の「積み込み」でも荷物を受け取るため
     /** 運転中の車両ID（null なら徒歩） */
     this.driving = null;
     /** 乗っている旅客列車のID（2026-12-03） */

@@ -930,6 +930,10 @@ export class Factory {
       // コンテナターミナルは新しく置くと「載せ替え」（列車⇔トラック、2026-12-05）
       building.platformMode = restore?.platformMode ?? (def.id === 'container_terminal_road' && !restore ? 'relay' : 'unload');
     }
+    if (typeId === 'container_loader') {
+      const count = [...this.buildings.values()].filter((entry) => entry.typeId === typeId).length + 1;
+      building.stationName = restore?.stationName ?? `積み下ろし場 ${count}`;
+    }
     if (def.kind === 'truck_terminal' && def.fluidDock) {
       // 液体トラックターミナル（2026-12-16）: 荷物置き場の代わりにタンク。積む=fluidIn（パイプから）、降ろす=fluidOut（パイプへ）
       building.platformMode = restore?.platformMode === 'load' ? 'load' : 'unload';
@@ -1336,7 +1340,7 @@ export class Factory {
     if (slot !== null && def.ports?.[slot]?.role === 'fuel') return this.fuelPortSpace(building, def, item) > 0;
     // 貨物駅（幅2、2026-12-05）: 「積む」設定のとき、届いた品物を駅に貯めて停車中のコンテナ車へ詰める
     if (def.id === 'freight_station') {
-      if (building.stationMode !== 'load') return false;
+      if (building.stationMode !== 'load' && !this.lines?.wantsLoadAt(building.id)) return false; // 路線の項目が「積み込み」の駅も受け取る
       const stock = building.cargoIn ?? {};
       const stacks = Object.entries(stock).reduce((sum, [id, count]) => sum + Math.ceil(count / this.data.stackSize(id)), 0);
       return stacks < (def.cargoStacks ?? 8) || ((stock[item] ?? 0) % this.data.stackSize(item)) > 0;

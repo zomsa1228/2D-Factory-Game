@@ -323,6 +323,7 @@ export const VEHICLE_MODEL_FACTORIES = {
   // コンテナトラック（2026-12-03）: 黄色の帯。荷台はコンテナ専用（模型は同じ形で、コンテナを載せると見える）
   container_truck: (scene) => buildTruckModel(scene, { accent: PALETTE.yellow }),
   explorer: buildExplorerModel,
+  offroad_explorer: buildExplorerModel,
   // 液体輸送トラック（2026-12-16）: 水色の帯と荷台のタンク
   tanker_truck: (scene) => buildTruckModel(scene, { accent: '#4aa8c8', tankBed: true }),
 };
