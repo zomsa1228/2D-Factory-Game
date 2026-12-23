@@ -1385,6 +1385,19 @@ body:has(.build-palette:not([hidden])) .joystick {
   font-weight: 700;
 }
 
+/* 持ち物にある数。出来上がった物はここへ飛んで入る */
+.craft-bench__bag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 3px 6px;
+  font: 12px/1 var(--font-mono);
+  color: var(--ink-dim);
+  background: var(--well);
+  border: 1px solid var(--plate-edge);
+}
+
 .craft-bench__meta {
   font-size: 11px;
   color: var(--ink-dim);
@@ -3850,10 +3863,30 @@ body.is-xfer-dragging, body.is-xfer-dragging * { cursor: grabbing !important; }
 }
 .xfer-ghost .slot__count { position: absolute; right: 2px; bottom: 0; }
 body.is-touch .xfer-ghost { margin-top: -64px; width: 52px; height: 52px; }
+/* 出し入れ・製作が成功したとき: 品物が枠から枠へ飛び、着いた枠が光る（仕様 #706・#709） */
+.xfer-ghost.xfer-fly, body.is-touch .xfer-ghost.xfer-fly {
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.is-landed { animation: xfer-landed 0.35s ease-out; }
+@keyframes xfer-landed {
+  from { box-shadow: inset 0 0 0 2px var(--good), inset 0 0 14px var(--good); }
+  to { box-shadow: inset 0 0 0 2px transparent, inset 0 0 14px transparent; }
+}
 .xfer-help--touch { display: none; }
 body.is-touch:not(.is-pad) .xfer-help--touch { display: block; }
 body.is-touch .xfer-help--mouse { display: none; }
 .xfer-inv-title { margin-top: 12px; }
+/* 箱の見出し: 名前と使用量、右に「全部取り出す」と「整理」 */
+.xfer-box-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.xfer-inv-head > .xfer-box-title { margin: 0; }
+/* 納品の枠（ここへ品物を入れると納品になる） */
+.req-tile .xfer-slot--req, .req-list .xfer-slot--req { width: 44px; height: 44px; aspect-ratio: auto; }
+.req-tile .xfer-slot--req .item-icon { width: 36px; height: 36px; }
 .xfer-split {
   margin-top: 8px;
   padding: 8px;
@@ -3881,6 +3914,8 @@ body.is-touch .xfer-help--mouse { display: none; }
 .panel[data-kind="machine"],
 .panel[data-kind="vehicle"],
 .panel[data-kind="train"],
+.panel[data-kind="hub"],
+.panel[data-kind="cloud"],
 .panel[data-kind="inventory"] { grid-auto-rows: max-content; }
 
 /* 体力の左の弾の表示（2026-12-05）。体力ゲージは中央のまま、左にはみ出して並べる */

@@ -95,25 +95,18 @@ export class SpaceElevatorSystem {
     return Math.max(0, requirement.amount - (this.delivered[requirement.item] ?? 0));
   }
 
-  /** 持ち物から納品できるだけ納品する */
-  deliver() {
+  /** 納品した数を1種類だけ決める（納品の枠へ入れた・取り出したとき）。全部揃ったらシャトルが出発する */
+  setDelivered(item, amount) {
     const order = this.currentOrder;
-    if (this.state !== ElevatorState.ACTIVE || !order) return [];
-    const moved = [];
-    for (const requirement of order.requirements) {
-      const taken = this.inventory.remove(requirement.item, this.remainingFor(requirement));
-      if (taken > 0) {
-        this.delivered[requirement.item] = (this.delivered[requirement.item] ?? 0) + taken;
-        moved.push({ item: requirement.item, amount: taken });
-      }
-    }
+    if (this.state !== ElevatorState.ACTIVE || !order) return;
+    if (amount > 0) this.delivered[item] = amount;
+    else delete this.delivered[item];
     if (order.requirements.every((req) => this.remainingFor(req) === 0)) {
       this.shipping = true;
       this.shuttleTicks = 0;
       this.events.emit('hub:shuttleLaunched', { title: `軌道エレベーター 第${order.number}便` });
     }
     this.events.emit('hub:changed', null);
-    return moved;
   }
 
   /** シャトルを進める（画面外でも毎Tick） */

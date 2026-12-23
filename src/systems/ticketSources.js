@@ -114,13 +114,11 @@ export class RandomTaskSystem {
     return true;
   }
 
-  /** 持ち物から納品できるだけ納品する。揃ったらチケットを渡して次のタスクを出す。戻り値は入れた数 */
-  deliver() {
+  /** 納品した数を決める（納品の枠へ入れた・取り出したとき）。揃ったらチケットを渡して次のタスクを出す */
+  setDelivered(amount) {
     const task = this.current;
-    if (!task) return 0;
-    const taken = this.inventory.remove(task.item, this.remaining);
-    if (taken <= 0) return 0;
-    this.delivered += taken;
+    if (!task) return;
+    this.delivered = amount;
     if (this.remaining === 0) {
       this.completed += 1;
       const name = this.data.itemName ? this.data.itemName(task.item) : task.item;
@@ -130,7 +128,6 @@ export class RandomTaskSystem {
       this.events.emit('randomTask:completed', task);
     }
     this.events.emit('hub:changed', null);
-    return taken;
   }
 
   tick() {

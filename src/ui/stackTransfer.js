@@ -9,12 +9,16 @@
  *   PC は右クリックで半分を選ぶ、右ボタンのドラッグで半分を運ぶ。Shift＋クリックかダブルクリックで反対側へ全部送る。
  * - 枠は「端点」（endpoint）として登録する。端点は get / space / put / take を持つ。
  *   同じ group（例: 持ち物どうし）は並べ替え・分割、違う group は入るだけ移す。
+ * - 「入れる」「取り出す」ボタン（deposit・withdraw・takeAll）も同じ端点を通す。動いた物は report でまとめて、
+ *   音・品物が飛ぶ演出・入りきらなかったときの通知を出す（仕様 #685・#706）。
  */
 import { el, itemIcon } from './dom.js';
 import { toUi } from './viewScale.js';
 
 const DRAG_START_PX = 6;
 const TOUCH_HOLD_MS = 220;
+const FLY_MS = 420;
+const FLY_MAX = 6; // 一度に飛ばす数（種類）
 
 export class StackTransfer {
   /**
@@ -30,6 +34,8 @@ export class StackTransfer {
     /** ドラッグ中 { key, amount, ghost } */
     this.drag = null;
     this.press = null;
+    /** まだ知らせていない、動いた物（report で音と演出にする） */
+    this.moved = [];
     this.onMove = (event) => this.pointerMove(event);
     this.onUp = (event) => this.pointerUp(event);
     this.onTouchMove = (event) => {
@@ -130,7 +136,7 @@ export class StackTransfer {
     const { key: from, amount } = this.pick;
     this.pick = null;
     this.transfer(from, key, amount);
-    this.panels.render();
+    this.report();
   }
 
   pointerDown(event, key) {
@@ -149,7 +155,7 @@ export class StackTransfer {
       event.preventDefault();
       if (this.pick && this.pick.key !== key) {
         this.transfer(this.pick.key, key, 1);
-        this.finishAfterMove();
+        this.report();
         return;
       }
       if (stack && this.endpoints.get(key).take) {
@@ -258,10 +264,10 @@ export class StackTransfer {
       setTimeout(() => { this.suppressClick = false; }, 0);
       if (target && target.dataset.xfer !== key) {
         this.pick = null;
-        this.transfer(key, target.dataset.xfer, amount);
+        this.transfer(key, target.dataset.xfer, amount, { dragged: true });
       }
       this.press = null;
-      this.panels.render();
+      this.report();
       return;
     }
     if (this.press && event.pointerId === this.press.id) {
@@ -288,10 +294,6 @@ export class StackTransfer {
     if (this.panels.pendingRender) this.panels.refresh();
   }
 
-  finishAfterMove() {
-    this.panels.render();
-  }
-
   /** 反対側（持ち物 ↔ 開いている入れ物）へ全部送る */
   quickMove(key) {
     const source = this.endpoints.get(key);
@@ -301,17 +303,21 @@ export class StackTransfer {
     // 入れ物どうしで複数あるときは、持ち物へ戻すか、受け取れる最初の入れ物へ
     let left = stack.amount;
     const tried = new Set();
+    let delivered = false; // 納品の枠が並んでいるときは、最初に受け取った1つだけに入れる
     for (const [targetKey, endpoint] of targets) {
       if (left <= 0) break;
       if (tried.has(endpoint.group) && endpoint.groupWide) continue;
+      if (endpoint.delivery && delivered) continue;
       if (endpoint.space(stack.item) <= 0) continue;
       tried.add(endpoint.group);
-      left -= this.transfer(key, targetKey, left, { quiet: true });
+      const count = this.transfer(key, targetKey, left, { quiet: true });
+      if (count > 0 && endpoint.delivery) delivered = true;
+      left -= count;
     }
     if (left === stack.amount) this.game.hud.toast(source.group === 'inv' ? '入れられる場所がありません' : '持ち物がいっぱいです', 'warn');
     else if (left > 0) this.game.hud.toast(`${stack.amount - left}個だけ移しました（残り ${left}個は入りません）`, 'warn');
     this.pick = null;
-    this.panels.render();
+    this.report();
   }
 
   canReceive(fromKey, toKey) {
@@ -324,9 +330,9 @@ export class StackTransfer {
   }
 
   /**
-   * from の枠から to の枠へ amount 個動かす。動かした数を返す
+   * from の枠から to の枠へ amount 個動かす。動かした数を返す（音と演出は、続けて report を呼んで出す）
    */
-  transfer(fromKey, toKey, amount, { quiet = false } = {}) {
+  transfer(fromKey, toKey, amount, { quiet = false, dragged = false } = {}) {
     const source = this.endpoints.get(fromKey);
     const target = this.endpoints.get(toKey);
     const stack = source?.get();
@@ -348,16 +354,181 @@ export class StackTransfer {
       if (!quiet) this.game.hud.toast(target.fullReason?.(stack.item) ?? 'これ以上入りません', 'warn');
       return 0;
     }
+    const from = dragged ? null : this.centerOf(fromKey);
+    const to = this.centerOf(toKey);
     const removed = source.take(stack.item, room);
     const accepted = removed > 0 ? target.put(stack.item, removed) : 0;
     if (accepted < removed) source.put?.(stack.item, removed - accepted);
     if (accepted > 0) {
-      this.game.audio?.play?.('click');
+      this.moved.push({ item: stack.item, amount: accepted, from, to, toKey, into: target.group !== 'inv' });
       source.afterTake?.();
     }
     // 1個しか入らない枠（銃・アタッチメント）は、余りが戻るのが当たり前なので知らせない
     if (accepted < want && !quiet && accepted > 0 && !target.single) this.game.hud.toast(`${accepted}個だけ入りました`, 'info');
     return accepted;
+  }
+
+  /* ---------------- 「入れる」「取り出す」ボタン ---------------- */
+  /**
+   * 持ち物から端点へ入れる
+   * @param {Array<{ key: string, item: string, amount?: number }>} list 入れる先と品物。amount を省くと入るだけ
+   * @returns {number} 入れた数
+   */
+  deposit(list) {
+    const { inventory, hud } = this.game;
+    let total = 0;
+    let reason = null;
+    // 1つ入れるたびに画面が作り直されて端点が入れ替わるので、先に集めておく
+    const targets = list.map((entry) => ({ ...entry, endpoint: this.endpoints.get(entry.key) }));
+    for (const { key, item, amount = Infinity, endpoint } of targets) {
+      const want = Math.min(amount, inventory.count(item));
+      if (!endpoint?.put || want <= 0) continue;
+      const room = Math.min(want, endpoint.space(item));
+      if (room <= 0) {
+        reason ??= endpoint.fullReason?.(item) ?? 'これ以上入りません';
+        continue;
+      }
+      const from = this.centerOf(this.inventoryKeyOf(item));
+      const to = this.centerOf(key);
+      const removed = inventory.remove(item, room);
+      const accepted = endpoint.put(item, removed);
+      if (accepted < removed) inventory.add(item, removed - accepted);
+      if (accepted > 0) this.moved.push({ item, amount: accepted, from, to, toKey: key, into: true });
+      total += accepted;
+    }
+    if (!total) hud.toast(reason ?? '入れられる物を持っていません', 'warn');
+    this.report();
+    return total;
+  }
+
+  /**
+   * 端点の中身を持ち物へ取り出す。入りきらない分は残して知らせる
+   * @param {string[]} keys 取り出す端点
+   * @returns {number} 取り出した数
+   */
+  withdraw(keys) {
+    const { inventory, hud } = this.game;
+    // 箱は種類ごとの合計で持つので、同じ箱の同じ品物は1つにまとめてから取り出す
+    const sources = new Map();
+    for (const key of keys) {
+      const endpoint = this.endpoints.get(key);
+      const stack = endpoint?.take ? endpoint.get() : null;
+      if (!stack) continue;
+      const id = `${endpoint.group}|${stack.item}`;
+      if (sources.has(id)) sources.get(id).amount += stack.amount;
+      else sources.set(id, { key, endpoint, item: stack.item, amount: stack.amount });
+    }
+    let total = 0;
+    let left = 0;
+    const after = new Set();
+    for (const { key, endpoint, item, amount } of sources.values()) {
+      const room = Math.min(amount, inventory.spaceFor(item));
+      const from = this.centerOf(key);
+      const taken = room > 0 ? endpoint.take(item, room) : 0;
+      const added = taken > 0 ? inventory.add(item, taken) : 0;
+      if (added < taken) endpoint.put?.(item, taken - added);
+      if (added > 0) {
+        this.moved.push({ item, amount: added, from, to: null, toKey: null, into: false });
+        if (endpoint.afterTake) after.add(endpoint.afterTake);
+      }
+      total += added;
+      left += amount - added;
+    }
+    if (left > 0) hud.toast(total > 0 ? `持ち物がいっぱいで、${total}個だけ取り出しました（残り ${left}個）` : '持ち物がいっぱいです', 'warn');
+    this.report();
+    for (const action of after) action();
+    return total;
+  }
+
+  /** 箱（group）の中身を全部取り出す */
+  takeAll(group) {
+    return this.withdraw([...this.endpoints].filter(([, endpoint]) => endpoint.group === group).map(([key]) => key));
+  }
+
+  /* ---------------- 動いた物の知らせ（音・演出） ---------------- */
+  /** 溜めた「動いた物」を音と演出にして、画面を作り直す */
+  report(extra = []) {
+    const moves = new Map();
+    for (const move of [...this.moved, ...extra]) {
+      const id = `${move.into}|${move.item}`;
+      if (moves.has(id)) moves.get(id).amount += move.amount;
+      else moves.set(id, { ...move });
+    }
+    this.moved = [];
+    if (this.panels.isOpen) this.panels.render();
+    if (!moves.size) return;
+    const list = [...moves.values()];
+    this.game.audio?.play('pickup', { rate: list[0].into ? 0.9 : 1.15 });
+    list.slice(0, FLY_MAX).forEach((move, index) => this.fly(move, index * 50));
+  }
+
+  /**
+   * 品物が飛んでいく演出（落とし物を拾ったときと同じ、弧を描いて小さくなりながら吸い込まれる動き）。
+   * 画面を開いている間は3Dのキャラが隠れるので、枠から枠へ飛ばす。
+   * @param {{ item: string, amount: number, from: object|null, to?: object|null, toKey?: string|null, target?: () => Element|null }} move
+   *   from が無い（ドラッグで運んだ）ときは、着いた枠を光らせるだけ
+   */
+  fly(move, delay = 0) {
+    const target = () => move.target?.() ?? this.landingOf(move);
+    const land = () => {
+      const element = target();
+      if (!element) return;
+      element.classList.remove('is-landed');
+      void element.offsetWidth;
+      element.classList.add('is-landed');
+    };
+    const end = this.centerOfElement(target()) ?? move.to;
+    if (!move.from || !end || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      land();
+      return;
+    }
+    const node = el('div', { class: 'xfer-ghost xfer-fly', 'aria-hidden': 'true' }, [itemIcon(this.game.data, move.item), el('span', { class: 'slot__count', text: move.amount })]);
+    document.body.append(node);
+    const lift = Math.min(70, 24 + Math.hypot(end.x - move.from.x, end.y - move.from.y) * 0.2);
+    const frames = Array.from({ length: 11 }, (_, index) => {
+      const t = index / 10;
+      const ease = t * t * (3 - 2 * t);
+      const x = move.from.x + (end.x - move.from.x) * ease;
+      const y = move.from.y + (end.y - move.from.y) * ease - Math.sin(t * Math.PI) * lift;
+      return { transform: `translate(${toUi(x)}px, ${toUi(y)}px) scale(${1 - t * 0.5 + Math.sin(t * Math.PI) * 0.25})`, opacity: t > 0.9 ? 0.4 : 1 };
+    });
+    node.animate(frames, { duration: FLY_MS, delay, fill: 'both' }).finished.then(land, () => {}).finally(() => node.remove());
+  }
+
+  /** 動いた物が入った枠（箱は詰めて並ぶので、狙った枠と違う所に入ることがある） */
+  landingOf({ item, toKey }) {
+    if (!toKey) return this.elementOf(this.inventoryKeyOf(item));
+    const holds = (endpoint) => endpoint?.get()?.item === item;
+    const target = this.endpoints.get(toKey);
+    if (!target || holds(target)) return this.elementOf(toKey);
+    for (const [key, endpoint] of this.endpoints) if (endpoint.group === target.group && holds(endpoint)) return this.elementOf(key);
+    return this.elementOf(toKey);
+  }
+
+  /** その品物が入っている持ち物の枠（無ければ null） */
+  inventoryKeyOf(item) {
+    const index = this.game.inventory.slots.findIndex((slot) => slot?.itemId === item);
+    return index < 0 ? null : `inv:${index}`;
+  }
+
+  elementOf(key) {
+    return key ? this.panels.panel.querySelector(`[data-xfer="${cssEscape(key)}"]`) : null;
+  }
+
+  centerOf(key) {
+    return this.centerOfElement(this.elementOf(key));
+  }
+
+  /** 要素の真ん中（画面の座標）。スクロールで隠れているときは、パネルの端に寄せる */
+  centerOfElement(element) {
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    const panel = this.panels.panel.getBoundingClientRect();
+    if (!rect.width || !panel.width) return null;
+    return {
+      x: Math.min(panel.right - 12, Math.max(panel.left + 12, rect.left + rect.width / 2)),
+      y: Math.min(panel.bottom - 12, Math.max(panel.top + 12, rect.top + rect.height / 2)),
+    };
   }
 
   /* ---------------- 分割の帯 ---------------- */
