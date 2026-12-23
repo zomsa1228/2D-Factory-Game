@@ -323,6 +323,7 @@ export class WorldRenderer {
       fastBiomeAt: world ? (x, z) => (world.inside(x, z) ? world.computeCell(x, z, scratch).biome : 0) : biomeAt,
       // 斜面（巨大ワールドだけ）。上る向き 0〜3、なければ -1
       slopeAt: world ? (x, z) => (inner(x, z) ? world.slopeAt(x, z) : -1) : null,
+      isDeep: world ? (x, z) => inner(x, z) && world.isDeep(x, z) : null, // 泳げない深い水（水面を暗く塗る）
       fastSlopeAt: world ? (x, z) => (inner(x, z) ? world.slopeDirAt(x, z) : -1) : null,
       patch: (x, z) => patchNoise(x * 0.09, z * 0.09),
     };

@@ -695,9 +695,15 @@ export class ChunkedWorld {
       }
     }
     const nodes = this.nodesOfChunk(cx, cz);
-    for (const node of nodes) {
+    // 鉱床は2×2。チャンクの端にある物は隣のチャンクにはみ出すので、隣の固定の鉱床も見て、このチャンクに入るマスだけ登録する
+    // （区画ごとの鉱床は区画の内側にしか置かないので、はみ出すのは固定の鉱床だけ）
+    for (const node of new Set([...nodes, ...this.fixedNodes])) {
       for (let dx = 0; dx < 2; dx += 1) {
-        for (let dz = 0; dz < 2; dz += 1) statics.set((node.z + dz - z0) * CHUNK + (node.x + dx - x0), { type: CellType.NODE, refId: node.id });
+        for (let dz = 0; dz < 2; dz += 1) {
+          const lx = node.x + dx - x0;
+          const lz = node.z + dz - z0;
+          if (lx >= 0 && lz >= 0 && lx < CHUNK && lz < CHUNK) statics.set(lz * CHUNK + lx, { type: CellType.NODE, refId: node.id });
+        }
       }
     }
     const chunk = { cx, cz, x0, z0, levels, biome, lake, deep, slope, statics, nodes, decorations: [], trees: [], lastUse: 0 };

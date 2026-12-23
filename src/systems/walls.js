@@ -110,6 +110,14 @@ export class WallSystem {
     return null;
   }
 
+  /** 設備のセルの並びの中を壁が通っているか（隣り合う2マスの境目に壁がある） */
+  cutsThrough(cells) {
+    if (!this.edges.size || cells.length < 2) return false;
+    const own = new Set(cells.map((cell) => `${cell.x},${cell.y},${cell.z}`));
+    return cells.some((cell) => [[1, 0], [0, 1]].some(([dx, dz]) => own.has(`${cell.x + dx},${cell.y},${cell.z + dz}`)
+      && this.segmentBlocks(edgeKeyBetween(cell.x, cell.z, cell.x + dx, cell.z + dz), cell.y, cell.y + 1, { closedDoors: true })));
+  }
+
   /** 隣のマスへ水・落とし物・家畜が移れないか（高さ y の床の上） */
   blocksFlow(ax, az, bx, bz, y) {
     const key = edgeKeyBetween(ax, az, bx, bz);

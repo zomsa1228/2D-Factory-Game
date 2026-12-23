@@ -21,6 +21,13 @@ export const SCAN_KINDS = [
   { id: 'target', label: '練習用の標的', hint: '武器の試し打ち用の標的' },
 ];
 
+/** 倒した木の木材を持ち物へ入れ、入りきらない分は木のあった所に落とす（消さない）。取れた数（落とした分も）を返す */
+export function gainWood(game, amount, tree) {
+  const added = game.inventory.add('wood', amount);
+  if (added >= amount) return added;
+  return amount - game.farm.dropItem(tree.x, tree.z, 'wood', amount - added);
+}
+
 const MACHINE_KINDS = new Set(['processor', 'miner', 'generator', 'fluid_extractor', 'refinery']);
 
 export class ObjectScanner {
@@ -162,7 +169,7 @@ export class Detonator {
         if (game.cutTrees.has(tree.id)) continue;
         if (Math.hypot(tree.x + 0.5 - charge.x, tree.z + 0.5 - charge.z) > radius) continue;
         const gained = Math.floor((tree.wood ?? 0) / 2);
-        if (gained > 0) wood += game.inventory.add('wood', gained);
+        if (gained > 0) wood += gainWood(game, gained, tree);
         game.cutTree(tree.id);
         trees += 1;
       }
@@ -240,7 +247,7 @@ export class RockBombs {
       } else if (id.startsWith('tree_') && !game.cutTrees.has(id)) {
         const tree = game.trees.get(id);
         const gained = Math.floor((tree?.wood ?? 0) / 2);
-        if (gained > 0) wood += game.inventory.add('wood', gained);
+        if (gained > 0) wood += gainWood(game, gained, tree);
         game.cutTree(id);
         trees += 1;
       }
@@ -272,7 +279,7 @@ export class RockBombs {
 /**
  * チェーンソー（2026-12-03 ユーザー指示「固形バイオ燃料で動き、周辺の木を一括で切る」）
  *
- * - 押している間エンジンが回り、cutSeconds 秒ごとに自分の周り（半径 radius）の木をまとめて切り倒す。木材は全部入る
+ * - 押している間エンジンが回り、cutSeconds 秒ごとに自分の周り（半径 radius）の木をまとめて切り倒す。持ち物に入る分だけ切り、満杯になったら止まる
  * - 燃料は固形バイオ燃料だけ。持ち物から1個ずつ自動で入れ、切っている間 powerMW × 秒 の MJ を使う
  * - 近くに木がない・燃料がないときは動かさない（燃料は減らない）
  * - 燃料の残り（fuelMJ）はセーブする
@@ -327,6 +334,7 @@ export class Chainsaw {
   start(equip) {
     if (this.running) return { ok: true };
     if (!this.treesInRange(equip).length) return { ok: false, reason: `近く（半径${equip.radius ?? 5}m）に木がありません` };
+    if (this.game.inventory.spaceFor('wood') <= 0) return { ok: false, reason: '持ち物がいっぱいで木材が入りません' };
     if (this.fuelMJ <= 0 && !this.refuel(equip, 0.001)) {
       return { ok: false, reason: `${this.game.data.itemName(equip.fuel ?? 'solid_biofuel')}がありません（木材→バイオマス→固形バイオ燃料。製作機か Hub の作業台で作れます）` };
     }
@@ -368,17 +376,23 @@ export class Chainsaw {
     return result;
   }
 
-  /** 半径内の木をまとめて切り倒す */
+  /**
+   * 半径内の木をまとめて切り倒す。持ち物に入る分だけ切り、入りきらない木は木材を残したまま立たせておく（木材を消さない。2026-12-23）
+   */
   cut(equip) {
     const game = this.game;
     let trees = 0;
     let wood = 0;
-    let lost = 0;
+    let full = false;
     for (const tree of this.treesInRange(equip)) {
       const amount = Math.max(0, tree.wood ?? tree.initialWood ?? 0);
       const added = amount > 0 ? game.inventory.add('wood', amount) : 0;
       wood += added;
-      lost += amount - added;
+      if (added < amount) {
+        tree.wood = amount - added;
+        full = true;
+        break;
+      }
       const y = game.factory.groundLevel(tree.x, tree.z);
       game.renderer.effects.placeBurst(tree.x + 0.5, y, tree.z + 0.5, 1, 1, true);
       game.cutTree(tree.id);
@@ -389,7 +403,8 @@ export class Chainsaw {
       game.audio?.play('treeFall', { at: { x: p.x, z: p.z } });
       game.cameraRig.shake(0.35);
     }
-    return { trees, wood, lost };
+    if (full) this.stop();
+    return { trees, wood, full };
   }
 
   toJSON() {

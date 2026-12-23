@@ -473,6 +473,9 @@ export class BuildMode {
         const isInput = port.io === 'in' || port.io === 'both';
         if (kind === 'item' && (wantOutput ? !isOutput : !isInput)) continue;
         const outside = portOutsideCell(port);
+        // パイプ: 口の前のマスか、設備の口のあるマスを指したときだけ吸着する（1マス隣からも横へ引けるように。2026-12-23）
+        const pointed = (x, z) => Math.floor(raw.x) === x && Math.floor(raw.z) === z;
+        if (kind === 'fluid' && !pointed(outside.x, outside.z) && !pointed(port.x, port.z)) continue;
         // パイプ: もう何か置いてある口の前には吸着しない（そこのパイプの端から引けるように）
         if (kind === 'fluid' && factory.space.get(outside.x, port.y, outside.z)) continue;
         const distance = Math.hypot(outside.x + 0.5 - raw.x, outside.z + 0.5 - raw.z);
@@ -498,12 +501,14 @@ export class BuildMode {
     const factory = this.game.factory;
     const conveyor = factory.conveyor;
     if (conveyor.dirty) conveyor.rebuild();
+    const size = rotatedSize(def.size, this.rotation);
+    const levelY = factory.baseLevelFor(def, Math.round(raw.x - size.width / 2), Math.round(raw.z - size.depth / 2), this.rotation); // 置く所の地面の高さ（高い土地でも吸着する）
     const probe = { x: 0, z: 0, rotation: this.rotation, y: 0 };
     const portCells = worldPorts(def, probe);
     let best = null;
     for (const belt of factory.buildings.values()) {
       const beltDef = this.game.data.buildings.get(belt.typeId);
-      if (beltDef.kind !== 'belt' || (belt.y ?? 0) !== 0) continue;
+      if (beltDef.kind !== 'belt' || (belt.y ?? 0) !== levelY) continue;
       const near = Math.hypot(belt.x + 0.5 - raw.x, belt.z + 0.5 - raw.z);
       if (near > 4) continue;
       const ends = itemEnds(beltDef, belt);
@@ -1208,7 +1213,13 @@ export class BuildMode {
     const y = this.cursor.y ?? 0;
     const result = this.game.factory.place(def.id, this.cursor.x, this.cursor.z, this.rotation, null, { y });
     if (!result.ok) this.game.hud.toast(result.reason, 'warn');
-    else this.game.hud.toast(`${def.name}を設置しました`);
+    else {
+      const blocked = result.building ? this.game.factory.blockedPorts(result.building) : [];
+      if (blocked.length) {
+        const names = [...new Set(blocked.map(({ port, what }) => `${port.kind === 'fluid' ? '液体口' : port.io === 'out' ? '搬出口' : '搬入口'}の前が${what}`))];
+        this.game.hud.toast(`${def.name}を設置しました。${names.join('、')}でふさがっています`, 'warn');
+      } else this.game.hud.toast(`${def.name}を設置しました`);
+    }
     this.refreshPreview();
   }
 

@@ -310,6 +310,10 @@ class Game {
     this.events.on('conveyor:directBlocked', () => {
       this.hud?.toast('設備どうしは直接受け渡しません。出口から入口へベルトでつないでください', 'warn');
     });
+    // 供給元のなくなった残液が、別の液体に入れ替わった
+    this.events.on('fluids:flushed', ({ item, amount }) => {
+      if (amount >= 0.1) this.hud?.toast(`パイプに残っていた${this.data.itemName(item)}（${Math.round(amount * 10) / 10}m³）を流し出しました`);
+    });
     this.events.on('foundation:painted', () => this.renderer.foundations.markDirty());
     // 電線・電柱を選んで建築している間は電源口を強く光らせる（2026-12-16）
     this.events.on('build:changed', () => {
@@ -2174,10 +2178,9 @@ class Game {
     }
     if (!result) return;
     if (result.empty) this.hud.toast(`${this.data.itemName(equip?.fuel ?? 'solid_biofuel')}が切れました`, 'warn');
-    else if (result.trees) {
-      let text = `木を${result.trees}本切り倒しました（木材+${result.wood}）`;
-      if (result.lost > 0) text += `。持ち物がいっぱいで木材${result.lost}個は拾えませんでした`;
-      this.hud.toast(text, result.lost > 0 ? 'warn' : 'good');
+    else if (result.trees || result.full) {
+      const text = result.trees ? `木を${result.trees}本切り倒しました（木材+${result.wood}）` : `木材+${result.wood}`;
+      this.hud.toast(result.full ? `${text}。持ち物がいっぱいなので止めました（残りの木はそのままです）` : text, result.full ? 'warn' : 'good');
     }
     this.hud.renderHotbar();
   }

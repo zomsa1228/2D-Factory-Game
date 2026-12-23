@@ -14,6 +14,7 @@
  */
 import { SpaceElevatorSystem } from './spaceElevator.js';
 import { RandomTaskSystem, ChallengeSystem } from './ticketSources.js';
+import { gainWood } from './equipmentTools.js';
 
 export const HubState = {
   ACTIVE: 'active', // 課題を選んで納品受付中
@@ -656,7 +657,7 @@ export function buildHubComplex(game) {
       if (!id) continue;
       if (id.startsWith('tree_') && !game.cutTrees.has(id)) {
         const wood = game.trees.get(id)?.wood ?? 0;
-        if (wood > 0) game.inventory.add('wood', wood);
+        if (wood > 0) gainWood(game, wood, { x: ox + x, z: oz + z });
         game.cutTree(id);
       } else if (id.startsWith('rock_')) game.removeRock(id, ox + x, oz + z);
     }

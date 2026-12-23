@@ -12,7 +12,7 @@
 import { WallSystem } from './walls.js';
 import { CellType, footprintCells } from '../world/buildGrid.js';
 import { Space3D } from '../world/space3d.js';
-import { buildingCells, groundCells, setGroundLevelFunction, terminalTrack, terminalRoad } from './shapes.js';
+import { buildingCells, worldPorts, portOutsideCell, groundCells, setGroundLevelFunction, terminalTrack, terminalRoad } from './shapes.js';
 export { terminalTrack };
 import { ConveyorSystem } from './conveyor.js';
 import { PowerSystem, vertexKey, connectorPoint, isWireAnchorDef, isPowerDef, wireLength, legacyWireLinks } from './power.js';
@@ -611,6 +611,8 @@ export class Factory {
       }
     }
     if (!this.space.isFree(cells)) return { ok: false, reason: 'ほかの物と重なっています' };
+    // 壁はマスを占有しないので、設備の中を壁が通る置き方はここで止める（読み込みでは今ある物をそのまま戻す）
+    if (!restoring && this.walls.cutsThrough(cells)) return { ok: false, reason: '壁をまたいで置けません' };
 
     const cost = this.placementCost(def, { shape });
     if (!ignoreCost && !this.creative && !(def.kind === 'container' && this.carriedContainers.length) && !this.materials.hasAll(cost)) {
@@ -1035,7 +1037,55 @@ export class Factory {
     this.power.markDirty();
     this.fluids.markDirty();
     this.events.emit('building:placed', building);
+    if (!restore) this.turnBeltEndsToward(def, building);
     return { ok: true, building };
+  }
+
+  /**
+   * 先に敷いたベルトの行き止まりが、置いた設備の搬入口の前で横を向いているとき、最後の1枚を搬入口へ向ける（2026-12-23）。
+   * 向きが合わないままだと、最後の1枚の上で品物が止まっていた
+   */
+  turnBeltEndsToward(def, building) {
+    if (this.conveyor.isTransport(def) || !def.ports?.some((port) => port.kind === 'item' && port.io !== 'out')) return;
+    for (const port of worldPorts(def, building)) {
+      if (port.kind !== 'item' || port.io === 'out') continue;
+      const cell = portOutsideCell(port);
+      const belt = this.buildings.get(this.space.get(cell.x, port.y, cell.z));
+      if (!belt || this.data.buildings.get(belt.typeId)?.kind !== 'belt' || belt.shape) continue;
+      const toward = (port.side + 2) % 4;
+      // まっすぐ向いている物と、搬入口から離れる向きの物はそのまま
+      if (belt.rotation === toward || belt.rotation === port.side) continue;
+      if (this.conveyor.dirty) this.conveyor.rebuild();
+      if (this.conveyor.hasOutputLink(belt)) continue; // 先へ続いているベルト
+      if (!(this.conveyor.inLinks.get(belt.id) ?? [])[0]) continue; // 後ろから来ていないベルトは、曲げるとつながりが切れる
+      this.events.emit('building:removed', { building: belt, returned: {}, replaced: true });
+      belt.rotation = toward;
+      this.events.emit('building:placed', belt);
+      this.conveyor.markDirty();
+    }
+  }
+
+  /**
+   * 搬出入口・液体口の前が、岩・木・水面・崖でふさがっている口（2026-12-23。置いたときに知らせる）
+   * @returns {Array<{ port: object, what: string }>}
+   */
+  blockedPorts(building) {
+    const def = this.data.buildings.get(building.typeId);
+    const list = [];
+    if (!def?.ports || this.conveyor.isTransport(def) || def.kind === 'pipe' || def.kind === 'pump') return list;
+    for (const port of worldPorts(def, building)) {
+      if (port.kind !== 'item' && port.kind !== 'fluid') continue;
+      const cell = portOutsideCell(port);
+      if (port.y < this.groundTop(cell.x, cell.z)) {
+        list.push({ port, what: '崖' });
+        continue;
+      }
+      const info = this.grid.get(cell.x, cell.z);
+      if (info?.type !== CellType.OBSTACLE || port.y - this.terrainLevel(cell.x, cell.z) >= (this.buildConfig.obstacleHeight ?? 2)) continue;
+      const what = info.refId === 'border' ? 'ワールドの端' : info.refId === 'lake' ? (def.placement === 'water_surface' ? null : '水面') : String(info.refId).startsWith('tree_') ? '木' : '岩';
+      if (what) list.push({ port, what });
+    }
+    return list;
   }
 
   /** 解放済みか（クリエイティブでは全設備） */
@@ -1260,11 +1310,25 @@ export class Factory {
       const item = storageNextOutput(building, def);
       if (!item) return;
       building.outputCursorItem = (building.outputCursorItem ?? 0) + 1;
-      if (this.conveyor.pushFromMachine(building, item)) {
+      if (this.conveyor.pushFromMachine(building, item, (route) => this.routeWants(route, item))) {
         storageOf(this, building).remove(item, 1);
         return;
       }
     }
+  }
+
+  /**
+   * 倉庫の出口の先（ベルトだけでつながった設備）が、この品物を使うか。使わない品物や、設備の置き場とベルトの上の分で
+   * もう足りている品物を流すと、ベルトがそれで埋まって止まる（2026-12-23）。分岐機・倉庫などへは何でも送る
+   */
+  routeWants({ belts, target }, item) {
+    const def = target && this.data.buildings.get(target.typeId);
+    if (!def) return true;
+    if (def.generatorMW) return Boolean(this.power.fuelEnergyOf(def, item));
+    if (def.kind !== 'processor' || !target.recipeId) return true;
+    let room = this.inputCapacity(target, item) - (target.inputs?.[item] ?? 0);
+    for (const belt of belts) for (const entry of belt.items) if (entry.item === item) room -= 1;
+    return room > 0;
   }
 
   /** 置き場のコンテナ（中身の箱）。コンテナは32スタック */
@@ -1645,17 +1709,35 @@ export class Factory {
     return this.data.stackSize(item) * (def.inputSlots ?? 1);
   }
 
-  /** インベントリから材料（すべての種類）を入れられるだけ入れる */
-  insertFromInventory(building) {
+  /** インベントリから材料（すべての種類）を入れる。crafts を指定するとその回数分まで、なければ入れられるだけ */
+  insertFromInventory(building, crafts = Infinity) {
+    const recipe = this.data.recipes.get(building.recipeId);
     building.inputs ??= {};
     let total = 0;
     for (const item of this.acceptedInputs(building)) {
       const space = this.inputCapacity(building, item) - (building.inputs[item] ?? 0);
-      const moved = this.inventory.remove(item, Math.min(space, this.inventory.count(item)));
+      const need = (recipe?.inputs.find((entry) => entry.item === item)?.amount ?? 1) * crafts;
+      const moved = this.inventory.remove(item, Math.min(space, need, this.inventory.count(item)));
       if (moved > 0) building.inputs[item] = (building.inputs[item] ?? 0) + moved;
       total += Math.max(0, moved);
     }
     return total;
+  }
+
+  /** 入れた材料（固体）をインベントリへ戻す。戻せた数と、入りきらず残った数を返す */
+  returnInputs(building) {
+    let moved = 0;
+    let left = 0;
+    for (const item of Object.keys(building.inputs ?? {})) {
+      if (isFluidItem(this.data, item)) continue;
+      const amount = Math.floor(building.inputs[item]);
+      const added = amount > 0 ? this.inventory.add(item, amount) : 0;
+      moved += added;
+      left += amount - added;
+      building.inputs[item] -= added;
+      if (building.inputs[item] <= 1e-6) delete building.inputs[item];
+    }
+    return { moved, left };
   }
 
   /** 完成品をインベントリへ取り出せるだけ取り出す */
@@ -1667,9 +1749,23 @@ export class Factory {
     return moved;
   }
 
-  /** レシピ変更。投入済みの材料はインベントリに戻す */
+  /**
+   * レシピ変更。投入済みの材料と、新しいレシピで作らない完成品はインベントリに戻す。
+   * 出口のベルトに残った前の品も、先の設備が受け取らない物は戻す（残ると下流が詰まったままになる。2026-12-23）
+   * @returns {{ ok: boolean, reason?: string, returned?: number }} 持ち物に入りきらないときは変えない（中身を失わないため）
+   */
   setRecipe(building, recipeId) {
-    if (building.recipeId === recipeId) return;
+    if (building.recipeId === recipeId) return { ok: true, returned: 0 };
+    const next = this.data.recipes.get(recipeId);
+    const oldOutput = building.output && !(next?.outputs ?? []).some((entry) => entry.item === building.output.item) ? building.output : null;
+    const back = {};
+    for (const [item, amount] of Object.entries(building.inputs ?? {})) if (!isFluidItem(this.data, item)) back[item] = Math.floor(amount);
+    if (oldOutput) back[oldOutput.item] = (back[oldOutput.item] ?? 0) + oldOutput.amount;
+    if (!this.inventoryCanHold(back)) return { ok: false, reason: '持ち物がいっぱいで、中の品物を戻せません。持ち物を空けてからレシピを変えてください' };
+    if (oldOutput) {
+      this.inventory.add(oldOutput.item, oldOutput.amount);
+      building.output = null;
+    }
     if (building.input) {
       const returned = this.inventory.add(building.input.item, building.input.amount);
       building.input.amount -= returned;
@@ -1688,6 +1784,28 @@ export class Factory {
       const buffer = building[key];
       if (buffer && !(recipe?.outputs ?? []).some((entry) => entry.item === buffer.item && this.fluidOutKey(recipe, entry.item) === key)) building[key] = null;
     }
+    return { ok: true, returned: this.reclaimStrandedOutput(building, recipe) };
+  }
+
+  /** 出口のベルトに残った、今のレシピで作らない品のうち、先の設備が受け取らない物を持ち物へ戻す（入りきらない分は残す） */
+  reclaimStrandedOutput(building, recipe) {
+    const made = new Set((recipe?.outputs ?? []).map((entry) => entry.item));
+    let returned = 0;
+    (this.conveyor.outLinks.get(building.id) ?? []).forEach((link, slot) => {
+      if (!link) return;
+      const { belts, target } = this.conveyor.routeOf(building, slot);
+      const def = target && this.data.buildings.get(target.typeId);
+      if (def?.kind !== 'processor') return;
+      const accepted = this.acceptedInputs(target);
+      for (const belt of belts) {
+        const kept = belt.items.filter((entry) => made.has(entry.item) || accepted.includes(entry.item) || this.inventory.add(entry.item, 1) === 0);
+        if (kept.length === belt.items.length) continue;
+        returned += belt.items.length - kept.length;
+        belt.items = kept;
+        this.conveyor.wake(belt);
+      }
+    });
+    return returned;
   }
 
   /* ------------------------------------------------------------ */

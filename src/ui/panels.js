@@ -515,7 +515,9 @@ export class Panels {
         class: 'select',
         id: `recipe-${building.id}`,
         onchange: (event) => {
-          factory.setRecipe(building, event.target.value);
+          const result = factory.setRecipe(building, event.target.value);
+          if (!result.ok) this.game.hud.toast(result.reason, 'warn');
+          else if (result.returned) this.game.hud.toast(`出口のベルトに残っていた前の品を${result.returned}個、持ち物に戻しました`);
           this.render();
         },
       }, recipes.map((entry) => el('option', { value: entry.id, selected: entry.id === building.recipeId, text: entry.name })));
@@ -552,11 +554,33 @@ export class Panels {
             type: 'button',
             disabled: !inputItems.some((item) => this.game.inventory.count(item) > 0),
             onclick: () => {
+              const moved = factory.insertFromInventory(building, 1);
+              if (moved === 0) this.game.hud.toast('投入できる材料がありません', 'warn');
+              this.render();
+            },
+            text: '1回分を投入',
+          }),
+          el('button', {
+            class: 'btn',
+            type: 'button',
+            disabled: !inputItems.some((item) => this.game.inventory.count(item) > 0),
+            onclick: () => {
               const moved = factory.insertFromInventory(building);
               if (moved === 0) this.game.hud.toast('投入できる材料がありません', 'warn');
               this.render();
             },
-            text: inputItems.length > 1 ? `材料を投入（${inputItems.map((item) => `${data.itemName(item)} ${this.game.inventory.count(item)}`).join('・')}）` : inputItem ? `${data.itemName(inputItem)}を投入（所持 ${this.game.inventory.count(inputItem)}）` : '投入',
+            text: inputItems.length > 1 ? `入るだけ投入（${inputItems.map((item) => `${data.itemName(item)} ${this.game.inventory.count(item)}`).join('・')}）` : inputItem ? `${data.itemName(inputItem)}を入るだけ投入（所持 ${this.game.inventory.count(inputItem)}）` : '入るだけ投入',
+          }),
+          el('button', {
+            class: 'btn',
+            type: 'button',
+            disabled: !inputItems.some((item) => (building.inputs?.[item] ?? 0) >= 1),
+            onclick: () => {
+              const { left } = factory.returnInputs(building);
+              if (left > 0) this.game.hud.toast(`持ち物がいっぱいで、材料${left}個を戻せませんでした`, 'warn');
+              this.render();
+            },
+            text: '材料を持ち物へ戻す',
           }),
           this.takeButton(building),
         ]),
@@ -574,7 +598,7 @@ export class Panels {
     if (!stats) {
       const def = this.game.data.buildings.get(building.typeId);
       const free = def.powerMW && this.game.creative && this.game.data.config.power.creativeFreePower;
-      return el('p', { class: 'power-line is-off', dataset: { live: 'power' }, text: free ? '電線につながっていません（クリエイティブ中は電力なしで動きます）' : '電線につながっていません。外周の角や辺に電線・電柱を触れさせてください。' });
+      return el('p', { class: 'power-line is-off', dataset: { live: 'power' }, text: free ? '電線につながっていません（クリエイティブ中は電力なしで動きます）' : '電線につながっていません。近くに電柱を立て、電柱からこの設備の接続口（矢印）へ電線を引いてください。' });
     }
     return this.powerStatsBlock(stats);
   }
@@ -1260,7 +1284,7 @@ export class Panels {
       ...(def?.railPower ? [
         el('h3', { class: 'panel__section', text: '電化区間への送電' }),
         el('p', { class: `panel__subtitle${building.powered ? '' : ' is-warn'}`, text: !this.game.factory.power.networkOf.has(building.id)
-          ? 'この駅は電力網につながっていません。駅の外周の角や辺に電線・電柱を触れさせると、駅の線路とつながる電化線路（電化区間）に電気が届きます。電化されていない所では、列車は燃料で走ります。'
+          ? 'この駅は電力網につながっていません。近くに電柱を立て、電柱から駅の接続口（矢印）へ電線を引くと、駅の線路とつながる電化線路（電化区間）に電気が届きます。電化されていない所では、列車は燃料で走ります。'
           : building.powered ? `駅の線路とつながる電化区間に電気を送っています（いま ${formatNumber(building.railDemandMW ?? 0, 0)} MW。列車1編成で走行中 ${config.powerMWRunning}MW・停車中 ${config.powerMWIdle}MW）。ふつうの線路には電気は届きません。` : '電力不足で、電化区間に電気を送れていません。列車は燃料があれば燃料で走ります。' }),
         this.powerSummary(building),
       ] : [el('p', { class: 'panel__subtitle', text: 'この駅は線路に電気を送りません。' })]),
@@ -1986,6 +2010,7 @@ export class Panels {
       onclick: () => {
         const moved = this.game.factory.takeOutput(building);
         if (moved === 0) this.game.hud.toast('持ち物がいっぱいです', 'warn');
+        else if (building.output) this.game.hud.toast(`持ち物がいっぱいで、${moved}個だけ取り出しました（残り ${building.output.amount}個）`, 'warn');
         this.render();
       },
       text: building.output ? `${this.game.data.itemName(building.output.item)}を取り出す（${building.output.amount}）` : '取り出すものがありません',
