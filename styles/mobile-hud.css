@@ -538,16 +538,9 @@ body.is-ui-dragging .fps-editor__bar {
   }
 }
 
-/* 2026-11-30 修正: スマホ横画面で建築メニューのタブが高さ0に潰れて見えなかった。
-   タブの列は横スクロール（overflow-x: auto）のため、グリッドの中で最小の高さが0になり、
-   項目が多くて縦にあふれると真っ先に縮んでいた。行の高さを中身どおりに固定し、タブは上に貼り付ける */
+/* 建築メニューの行は中身どおりの高さにする（縦にあふれたとき、タブの行が潰れないように） */
 .build-palette {
   grid-auto-rows: max-content;
-}
-.build-palette .palette-tabs {
-  flex-shrink: 0;
-  min-height: max-content;
-  overflow-y: hidden;
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .build-palette .palette-tabs {
@@ -558,13 +551,6 @@ body.is-ui-dragging .fps-editor__bar {
     padding: 6px 6px 4px;
     background: var(--plate-solid);
     border-bottom: 1px solid var(--plate-edge);
-    scrollbar-width: none;
-    /* 右端を薄くして、横にまだタブがあることを見せる */
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-  }
-  .build-palette .palette-tabs::-webkit-scrollbar {
-    display: none;
   }
 }
 
