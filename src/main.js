@@ -67,6 +67,7 @@ import { LoadGuard } from './systems/loadGuard.js';
 import { LoadGuardDialog } from './ui/loadGuardDialog.js';
 import { Hud } from './ui/hud.js';
 import { Panels } from './ui/panels.js';
+import { Ending } from './ui/ending.js';
 import { MiningDialog } from './ui/miningDialog.js';
 import { TouchControls } from './ui/touchControls.js';
 import { TitleScreen, shouldSkipTitle } from './ui/titleScreen.js';
@@ -426,6 +427,7 @@ class Game {
     this.perfMonitor = new PerfMonitor(this.engine, this.scene, this.loop);
     this.loadGuard = new LoadGuard(this);
     this.loadGuardDialog = new LoadGuardDialog(this, uiRoot);
+    this.ending = new Ending(this); // 最終納品のあとのエンディング（2026-12-23）
     this.gamepad = new GamepadControls(this, uiRoot); // Xbox 系コントローラー（2026-12-02）
     this.fpAim = new FirstPersonAim(this); // 構え＝一人称視点（2026-12-09）
     this.renderer.screenRay = (x, y) => this.fpAim.screenRay(x, y); // 一人称の間の地面・物の選択は目からの線で（2026-12-16）
@@ -3164,6 +3166,7 @@ class Game {
 
     this.hud.updateFrame();
     this.panels.updateFrame();
+    this.ending.update(deltaSeconds);
     this.miningDialog.updateFrame();
 
     this.scene.render();

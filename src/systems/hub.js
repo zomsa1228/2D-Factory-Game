@@ -94,6 +94,7 @@ export class HubSystem {
     this.history = []; // 完了した課題ID
     this.started = []; // 選んだことのあるステップ（古いセーブ用。今は選んでも解放しない）
     this.tutorialSkipped = false;
+    this.ending = null; // エンディング（src/ui/ending.js）: { record: 最終納品の時点の記録, seen: 見たか }
     this.tickets = 0;
     this.ticketsEarned = 0;
     this.tickCount = 0;
@@ -138,6 +139,11 @@ export class HubSystem {
 
   isDone(id) {
     return this.history.includes(id);
+  }
+
+  /** 最終納品を終えたか（phases.json で final の付いたステップ）。農業など残りの納品があってもクリア済み */
+  get cleared() {
+    return this.phases.some((phase) => phase.steps.some((step) => step.final && this.isDone(step.id)));
   }
 
   /** フェーズが選べるか（前のフェーズを全部終えている。農業はチュートリアル後いつでも） */
@@ -185,6 +191,7 @@ export class HubSystem {
     const percent = total ? Math.floor((done / total) * 100) : 0;
     let text;
     if (this.allDone) text = 'すべてのフェーズを完了';
+    else if (this.cleared) text = '最終納品を完了';
     else if (!this.tutorialDone && !this.tutorialSkipped) text = `チュートリアル ${Math.min(this.tutorialIndex + 1, this.tutorial.length)}/${this.tutorial.length}`;
     else {
       const main = this.phases.filter((phase) => !phase.independent);
@@ -466,6 +473,7 @@ export class HubSystem {
       history: this.history,
       started: this.started,
       tutorialSkipped: this.tutorialSkipped,
+      ending: this.ending,
       tickets: this.tickets,
       ticketsEarned: this.ticketsEarned,
       features: [...this.factory.features],
@@ -482,6 +490,7 @@ export class HubSystem {
     this.randomTask.loadFrom(saved.randomTask);
     this.challenge.loadFrom(saved.challenge);
     this.tutorialSkipped = Boolean(saved.tutorialSkipped);
+    this.ending = saved.ending ?? null;
     this.tickets = saved.tickets ?? 0;
     this.ticketsEarned = saved.ticketsEarned ?? this.tickets;
     if (saved.version === 2 || saved.version === 3) {

@@ -878,6 +878,7 @@
         },
         {
           "id": "p6_final",
+          "final": true,
           "stage": "7-4",
           "title": "最終納品",
           "learn": "最終納品",
