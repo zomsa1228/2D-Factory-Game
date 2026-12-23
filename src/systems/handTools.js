@@ -9,8 +9,6 @@
  *
  * 道具かどうかは items.json の equip（type: 'tool'、target: 'tree' | 'ore' | 'farm' | 'grass'）で決まる。
  */
-import { guideText } from '../ui/inputGuide.js';
-
 /** 道具の対象ごとの言葉。verb = ボタンの文字、noun = 対象の名前 */
 export const TOOL_TARGETS = {
   tree: { verb: '伐採', noun: '木' },
@@ -48,22 +46,16 @@ export function selectableGroups(game) {
   return ['facility', 'animal'];
 }
 
-/** その対象を、今手に持っている物で選べるか */
-export function canSelect(game, target) {
-  return selectableGroups(game).includes(targetGroup(target));
-}
+/** 画面の物（pickObject の pickType）の分類。列車・乗り物・パイプは施設と同じ */
+const PICK_GROUPS = { tree: 'tree', node: 'ore', grass: 'grass' };
 
-/** 選べない対象を押したときの案内 */
-export function wrongToolText(game, target) {
-  const group = targetGroup(target);
-  const held = TOOL_TARGETS[heldToolTarget(game)];
-  if (group === 'facility' || group === 'animal') {
-    if (!held) return '餌をホットバーで手に持つと、家畜にあげられます';
-    const name = game.hotbar.nameOf(game.hotbar.selectedEntry);
-    return guideText(`${name}を持っている間は${held.noun}だけ選べます。<kb>0 キー</kb><touch>ホットバー右端の「手」</touch><pad>{hotbarPrev} か {hotbarNext} でホットバーの端の先まで送り、素手にし</pad><kb|touch>で手を空け</kb|touch>てください`);
-  }
-  const tool = [...game.data.items.values()].find((item) => item.equip?.type === 'tool' && item.equip.target === group);
-  return `${TOOL_TARGETS[group].noun}は、${tool?.name ?? '道具'}をホットバーで手に持つと選べます`;
+/**
+ * クリック・カーソルの当たり判定に使う絞り込み。今手に持っている物で選べない物は、当たり判定の段階で外す
+ * （2026-12-23 ユーザー指示。案内も出さず、手前にあっても奥の選べる物に当たる）
+ */
+export function pickFilter(game) {
+  const groups = new Set(selectableGroups(game));
+  return (pickType) => groups.has(PICK_GROUPS[pickType] ?? 'facility');
 }
 
 /** ボタンに出す、その対象でできること（動詞） */

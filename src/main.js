@@ -61,7 +61,7 @@ import { Gear } from './systems/gear.js';
 import { Sonar } from './systems/sonar.js';
 import { Combat, normalizeAngle } from './systems/combat.js';
 import { TargetSelector, pickKey } from './systems/targeting.js';
-import { TOOL_TARGETS, canSelect, heldEquip, heldToolTarget, selectableGroups, targetGroup, wrongToolText } from './systems/handTools.js';
+import { TOOL_TARGETS, heldEquip, heldToolTarget, pickFilter, selectableGroups, targetGroup } from './systems/handTools.js';
 import { EffectsRenderer } from './render/effects.js';
 import { buildItemModel } from './render/itemModels.js';
 import { FirstPersonAim } from './systems/firstPersonAim.js';
@@ -1457,7 +1457,7 @@ class Game {
     const range = this.data.config.player.interactRange;
     const miningRange = this.data.config.manualMining.range;
     const list = [];
-    // 手に持っている物で選べる対象だけを候補にする（handTools.js。2026-12-23）
+    // 手に持っている物で選べる対象だけを調べる。選べない分類は距離も測らない（handTools.js。2026-12-23）
     const groups = new Set(selectableGroups(this));
     const consider = (candidate) => {
       if (candidate.distance <= candidate.range && groups.has(targetGroup(candidate))) list.push(candidate);
@@ -1467,7 +1467,7 @@ class Game {
     // 鉱床の距離は中心から 0.6 引いて測るので、その分だけ広く取る
     const nearby = this.factory.targetIndex.near(position.x, position.z, Math.max(range, miningRange + 0.6));
     for (const { kind, ref: building } of nearby) {
-      if (kind !== 'building') continue;
+      if (kind !== 'building' || !groups.has('facility')) continue;
       const def = this.data.buildings.get(building.typeId);
       const rect = interactionRect(def, building);
       // 占有範囲（エリア一体の設備は端末）の長方形までの距離
@@ -1513,7 +1513,7 @@ class Game {
     }
 
     // 列車: 止まっているときだけ乗れる（客車）・運転できる（機関車）（2026-12-03）
-    for (const train of this.rail.trains.values()) {
+    for (const train of groups.has('facility') ? this.rail.trains.values() : []) {
       if (this.riding || this.driving || (train.speed ?? 0) > 0.3) continue;
       const loco = this.rail.carPose(train, this.rail.cabSlot(train));
       consider({
@@ -1538,7 +1538,7 @@ class Game {
       });
     }
 
-    for (const vehicle of this.vehicles.vehicles.values()) {
+    for (const vehicle of groups.has('facility') ? this.vehicles.vehicles.values() : []) {
       consider({
         key: `v:${vehicle.id}`,
         kind: 'vehicle',
@@ -1562,7 +1562,7 @@ class Game {
 
     // 近くの木（木材は手作業でだけ取れる）
     for (const { kind, ref: tree } of nearby) {
-      if (kind !== 'tree') continue;
+      if (kind !== 'tree' || !groups.has('tree')) continue;
       consider({
         key: `n:${tree.id}`,
         kind: 'node',
@@ -1576,7 +1576,7 @@ class Game {
 
     // 手で掘れる鉱床（採掘機の下・水源・原油源は区画に登録されていない）
     for (const { kind, ref: node } of nearby) {
-      if (kind !== 'node') continue;
+      if (kind !== 'node' || !groups.has('ore')) continue;
       consider({
         key: `n:${node.id}`,
         kind: 'node',
@@ -1587,7 +1587,7 @@ class Game {
         markerPosition: { x: node.x + 1, y: (node.y ?? 0) + 1.4, z: node.z + 1 },
       });
     }
-    this.farmCandidates(position, consider);
+    this.farmCandidates(position, consider, groups);
     for (const candidate of list) candidate.rank = targetRank(candidate);
     return list.sort((a, b) => a.rank - b.rank || a.distance - b.distance);
   }
@@ -1618,11 +1618,11 @@ class Game {
   }
 
   /** 畑（耕す・刈る・肥料。クワを持っている間だけ）と家畜（餌）の操作対象（2026-12-05、2026-12-23） */
-  farmCandidates(position, consider) {
+  farmCandidates(position, consider, groups) {
     const farm = this.farm;
     if (!farm || this.driving || this.riding) return;
     const reach = this.farmReach;
-    if (heldToolTarget(this) === 'farm') {
+    if (groups.has('farm')) {
       const px = Math.floor(position.x);
       const pz = Math.floor(position.z);
       const seen = new Set();
@@ -1636,7 +1636,7 @@ class Game {
         }
       }
     }
-    for (const animal of farm.animals.list.values()) {
+    for (const animal of groups.has('animal') ? farm.animals.list.values() : []) {
       const distance = Math.max(0, Math.hypot(animal.x - position.x, animal.z - position.z) - 0.5);
       if (distance > reach) continue;
       const def = ANIMALS[animal.type];
@@ -1967,7 +1967,6 @@ class Game {
     const target = { kind: 'node', node };
     if (heldToolTarget(this) !== targetGroup(target)) {
       if (this.selectedChainsaw()) this.hud.toast(guideText('{attack} を押している間、チェーンソーで周りの木を切ります'));
-      else this.hud.toast(wrongToolText(this, target), 'warn');
       return;
     }
     this.mining.start(node);
@@ -2114,11 +2113,6 @@ class Game {
       // 2026-12-05 ユーザー: クリック・タップで直接選んだら、そのまま実行（↓もそこへ移す）
       const target = this.targetAtPointer(point);
       if (!target) return;
-      // 今手に持っている物では選べない対象: 何を持てばよいかを知らせる（2026-12-23）
-      if (!canSelect(this, target)) {
-        this.hud.toast(wrongToolText(this, target), 'warn');
-        return;
-      }
       // 1.0.0 E4: 見えている設備を直接タップしたときは、調べるキーより少し遠くまで届く（大きい設備で届かなかった）
       const tapRange = target.kind === 'building' || target.kind === 'hub' ? target.range * 1.6 : target.range;
       if (target.distance > tapRange) {
@@ -2180,7 +2174,7 @@ class Game {
         return;
       }
       if (equip.type === 'tool' || equip.type === 'feed') {
-        this.useItemDown();
+        if (this.interactionTarget) this.useItemDown(); // 選べる物が無ければ何もしない（案内も出さない）
         return;
       }
       if (equip.type === 'food' || equip.type === 'scanner' || equip.type === 'fishing') {
@@ -2965,7 +2959,7 @@ class Game {
 
   /** 画面の point にある操作の対象（設備・鉱床・畑のマス・家畜など。なければ null） */
   targetAtPointer(point) {
-    const picked = this.renderer.pickObject(point.x, point.y);
+    const picked = this.renderer.pickObject(point.x, point.y, pickFilter(this)); // 今の道具で選べない物は当たらない
     const candidates = this.targeting.candidates ?? [];
     const pickedKey = picked ? pickKey(picked) : null;
     let target = pickedKey ? candidates.find((c) => c.key === pickedKey) : null;

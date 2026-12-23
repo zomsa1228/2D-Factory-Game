@@ -2280,9 +2280,9 @@ export class WorldRenderer {
   }
 
   /** スクリーン座標にある鉱床や設備を探す */
-  pickObject(screenX, screenY) {
+  pickObject(screenX, screenY, accepts = null) {
     const ray = this.screenRay?.(screenX, screenY);
-    const pickable = (mesh) => mesh.isPickable && mesh.metadata?.pickType;
+    const pickable = (mesh) => mesh.isPickable && mesh.metadata?.pickType && (!accepts || accepts(mesh.metadata.pickType));
     const hit = ray ? this.scene.pickWithRay(ray, pickable) : this.scene.pick(screenX, screenY, pickable);
     return this.pickedInfo(hit);
   }
