@@ -61,6 +61,8 @@ const ACTIONS = {
   targetNearest: { touch: '十字キーの ↑' },
   targetLeft: { touch: '十字キーの ←', pad: 'DPAD_LEFT' },
   targetRight: { touch: '十字キーの →', pad: 'DPAD_RIGHT' },
+  hotbarPrev: { touch: 'ホットバー', pad: '@hotbarPrev' },
+  hotbarNext: { touch: 'ホットバー', pad: '@hotbarNext' },
   zoomIn: { touch: '2本指で開く', pad: 'DPAD_UP' },
   zoomOut: { touch: '2本指で閉じる', pad: 'DPAD_DOWN' },
   moveUp: { touch: 'スティックの上', pad: 'LS' },

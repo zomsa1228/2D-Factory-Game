@@ -2,7 +2,7 @@
  * farmWorld.js
  * 農場・牧場と信号回路（2026-12-05）。ほかの設備と違い、マス単位の状態を持つ。
  *
- * - 作物: 畑土台（foundation の surface: 'farm'）のマスに植える。植えた後は「育った秒数」だけ持ち、1秒ごとに進める。
+ * - 作物: 畑土台（foundation の surface: 'farm'）をクワで耕してから植える。植えた後は「育った秒数」だけ持ち、1秒ごとに進める。
  *   近く（4マス以内）に水の入った水槽土台か水の流れがないと、育つ速さが半分。
  * - 畑の1マス（2026-12-16）: 畑土台（2×2）から置いた4枚は plot（左下の角）を持ち、2×2 をまとめて植える・刈る・肥料をまく。
  *   スプリンクラー（kind water_trough、def.sprinkler）は2×2で、自分を真ん中にした3×3の畑のうち Mk.1（cross）は上下左右の4マス、
@@ -64,6 +64,8 @@ export class FarmWorld {
     };
     /** "x,z" → { crop, growth } */
     this.crops = new Map();
+    /** 耕した畑のマス "x,z"（2026-12-23。クワで耕すまで植えられない。一度耕せば収穫しても耕したまま） */
+    this.tilled = new Set();
     /** "x,z" → { item, count, y, born } */
     this.piles = new Map();
     /** 水の流れ "x,z" → { dir: [dx, dz], y, from } */
@@ -83,7 +85,10 @@ export class FarmWorld {
       this.version += 1;
       // 畑土台を撤去したらそのマスの作物も消える
       const def = game.data.buildings.get(building.typeId);
-      if (def?.surface === 'farm') this.crops.delete(cellKey(building.x, building.z));
+      if (def?.surface === 'farm') {
+        this.crops.delete(cellKey(building.x, building.z));
+        this.tilled.delete(cellKey(building.x, building.z));
+      }
     });
   }
 
@@ -101,6 +106,7 @@ export class FarmWorld {
 
   reset() {
     this.crops.clear();
+    this.tilled.clear();
     this.piles.clear();
     this.water.clear();
     this.wireStrength.clear();
@@ -152,10 +158,43 @@ export class FarmWorld {
     return cells.length ? cells : [{ x, z }];
   }
 
-  /** 畑のマスに作物を植えられるか */
+  /** (x, z) を含む畑の1マスのキー（調べる対象のキーにも使う）。畑でなければ null */
+  plotKey(x, z) {
+    const floor = this.floorAt(x, z);
+    if (floor?.surface !== 'farm') return null;
+    const plot = floor.building.plot;
+    return `c:${plot?.x ?? x},${plot?.z ?? z}`;
+  }
+
+  /** まだ耕していない畑のマスか（上に設備があれば耕せない） */
+  canTill(x, z) {
+    const floor = this.floorAt(x, z);
+    return Boolean(floor && floor.surface === 'farm' && !this.tilled.has(cellKey(x, z)) && !this.objectAt(x, z, floor.y));
+  }
+
+  /** 耕す。畑の1マス（2×2）をまとめて */
+  till(x, z) {
+    for (const cell of this.plotCells(x, z)) if (this.canTill(cell.x, cell.z)) this.tilled.add(cellKey(cell.x, cell.z));
+    this.version += 1;
+    this.game.renderer.foundations.markDirty();
+  }
+
+  /** 畑が1つでもあるか */
+  hasFields() {
+    return this.fieldCells().length > 0;
+  }
+
+  /** 畑のマス（"x,z"）の一覧 */
+  fieldCells() {
+    return [...this.factory.buildings.values()]
+      .filter((building) => this.data.buildings.get(building.typeId)?.surface === 'farm')
+      .map((building) => cellKey(building.x, building.z));
+  }
+
+  /** 畑のマスに作物を植えられるか（耕してあり、空いている） */
   canPlant(x, z) {
     const floor = this.floorAt(x, z);
-    return Boolean(floor && floor.surface === 'farm' && !this.crops.has(cellKey(x, z)) && !this.objectAt(x, z, floor.y));
+    return Boolean(floor && floor.surface === 'farm' && this.tilled.has(cellKey(x, z)) && !this.crops.has(cellKey(x, z)) && !this.objectAt(x, z, floor.y));
   }
 
   /**
@@ -644,6 +683,7 @@ export class FarmWorld {
   toJSON() {
     return {
       crops: [...this.crops].map(([key, entry]) => [key, entry.crop, Math.round(entry.growth), ...(entry.speed || entry.yield ? [(entry.speed ? 1 : 0) + (entry.yield ? 2 : 0)] : [])]),
+      tilled: [...this.tilled],
       piles: [...this.piles].map(([key, pile]) => [key, pile.item, pile.count, pile.y, pile.born]),
       animals: this.animals.toJSON(),
     };
@@ -651,6 +691,9 @@ export class FarmWorld {
 
   loadFrom(saved) {
     this.reset();
+    // 耕す仕組み（2026-12-23）より前のセーブは、置いてある畑を全部耕したことにする
+    this.tilled = new Set(saved?.tilled ?? this.fieldCells());
+    this.game.renderer.foundations.markDirty();
     if (!saved) {
       // 農場の仕組みより前のセーブ: 近くに家畜の群れを置く
       this.animals.spawnInitialHerds(this.game.player.position);

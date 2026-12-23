@@ -1016,7 +1016,11 @@ export class ChunkedWorld {
     }
     for (const node of this.extraNodes ?? []) if (node.x >= x0 && node.x < x0 + CHUNK && node.z >= z0 && node.z < z0 + CHUNK) nodes.push(node);
     this.chunkNodes.set(key, nodes);
-    for (const node of nodes) if (!this.resourceNodes.has(node.id)) this.resourceNodes.set(node.id, node);
+    for (const node of nodes) {
+      if (this.resourceNodes.has(node.id)) continue;
+      this.resourceNodes.set(node.id, node);
+      this.onNodeAdded?.(node);
+    }
     return nodes;
   }
 

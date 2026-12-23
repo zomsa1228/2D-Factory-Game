@@ -2,8 +2,9 @@
  * hotbar.js
  * ホットバー（仕様8-5）の中身。9スロット。
  *
- * - 2026-12-03 ユーザー指示: ソナーは V キーでいつでも使える常備機能、ピッケル・斧は装備枠の道具（gear.js）になったため、
- *   固定のスロットは無くなった。1〜9番すべてに装備（武器・回復用の食事など）を登録できる。何も無いスロットは素手（調べる・採取）。登録できる範囲は仕様で未確定のため、
+ * - ソナーは V キーでいつでも使える常備機能（2026-12-03）。固定のスロットは無く、1〜9番すべてに装備（武器・回復用の食事など）を登録できる。
+ *   2026-12-23 ユーザー指示でピッケル・斧は装備枠からここ（手）へ移した。手に持っている物で選べる対象が変わる（handTools.js）。
+ *   何も無いスロットと「しまう」は素手。登録できる範囲は仕様で未確定のため、
  *   items.json で equip を持つアイテムだけを対象にする（仮）。
  * - 装備を初めて手に入れたら空きスロットへ自動で入れる。プレイヤーが外したものは自動では戻さない。
  * - スロットはアイテムの「種類」を指す。持っていない間はスロットを暗く表示し、使えない。
@@ -26,7 +27,7 @@ export class Hotbar {
   reset() {
     this.slots = Array.from({ length: HOTBAR_SIZE }, (_, index) => (this.fixed[index] ? { tool: this.fixed[index] } : null));
     this.dismissed = new Set();
-    this.selected = 0;
+    this.selected = -1; // 最初は素手（機械・施設を選べる）
   }
 
   /** 装備として登録できるアイテムか */
@@ -79,6 +80,12 @@ export class Hotbar {
     this.events.emit('hotbar:changed', null);
   }
 
+  /** 隣へ持ち替える（コントローラー）。端の先は素手 */
+  cycle(dir) {
+    this.selected = ((this.selected + 1 + dir + HOTBAR_SIZE + 1) % (HOTBAR_SIZE + 1)) - 1;
+    this.events.emit('hotbar:changed', null);
+  }
+
   /** しまう（1.0.0 仕様 6.5）: 何も手に持っていない状態にする（selected = -1）。もう一度でも素手のまま */
   holster() {
     this.selected = -1;
@@ -94,7 +101,11 @@ export class Hotbar {
     let changed = false;
     for (const [itemId, amount] of this.inventory.counts) {
       if (amount <= 0 || !this.isEquipItem(itemId) || this.dismissed.has(itemId) || this.slotOfItem(itemId) >= 0) continue;
-      const free = this.slots.findIndex((entry, index) => !entry && !this.isFixed(index));
+      const isFree = (entry, index) => !entry && !this.isFixed(index);
+      // 道具は選べる対象が変わるので、今選んでいる空きスロット（素手）は避けて入れる
+      const tool = this.data.items.get(itemId).equip.type === 'tool';
+      let free = tool ? this.slots.findIndex((entry, index) => isFree(entry, index) && index !== this.selected) : -1;
+      if (free < 0) free = this.slots.findIndex(isFree);
       if (free < 0) break;
       this.slots[free] = { item: itemId };
       changed = true;
@@ -134,7 +145,7 @@ export class Hotbar {
       });
     }
     this.dismissed = new Set(saved?.dismissed ?? []);
-    this.selected = Number.isInteger(saved?.selected) ? saved.selected : 0;
+    this.selected = Number.isInteger(saved?.selected) ? saved.selected : -1;
     this.autoAssign();
     this.events.emit('hotbar:changed', null);
   }

@@ -31,6 +31,9 @@ export const WEAPON_SPECS = {
   // 装備枠のピッケル・斧（2026-12-03）。背中だけ（採掘中は GLB の道具を手に持つ）。頭を下へ
   pickaxe: { kind: 'tool', scale: 1.7, grip: [0, 0, -0.1], back: { center: [0, 0, 0], dir: [0.38, -0.92, 0] } },
   axe: { kind: 'tool', scale: 1.7, grip: [0, 0, -0.12], back: { center: [0, 0, 0], dir: [0.38, -0.92, 0] } },
+  // クワ・鎌（2026-12-23）: 選んでいる間ずっと手に持つ（held）。振りは刃物と同じ仕組み
+  hoe: { kind: 'blade', tool: true, held: true, scale: 1.9, grip: [0, 0, -0.16], base: [0, 0, 0.1], tip: [0, -0.06, 0.2], back: { center: [0, 0, 0], dir: [0.38, -0.92, 0] } },
+  sickle: { kind: 'blade', tool: true, held: true, scale: 1.7, grip: [0, 0, -0.12], base: [0.02, 0, 0.06], tip: [0.12, 0, 0.16], back: { center: [0, 0, 0], dir: [0.38, -0.92, 0] } },
   dagger: { kind: 'blade', scale: 1.5, grip: [0, 0.006, -0.1], base: [0, 0.006, -0.03], tip: [0, 0.006, 0.155], back: { center: [0, 0, 0.03], dir: [0.3, -0.95, 0] } },
   sword: { kind: 'blade', scale: 2.1, grip: [0, 0.006, -0.155], base: [0, 0.006, -0.06], tip: [0, 0.006, 0.21], back: { center: [0, 0, 0.03], dir: [0.38, -0.92, 0] } },
   // ボルトアクションライフル（id は古いセーブのため pistol のまま。2026-12-05 ユーザー「単発銃はピストルではなくライフル」）
@@ -107,6 +110,26 @@ export const SLASHES = { // 一人称の手前の剣・短剣・槍も同じ振�
         { t: 0.2, wrist: [-0.18, -0.12, -0.3], dir: [-0.85, 0.05, -0.4], twist: 0.3, lean: 0.02, pole: [-1, -0.6, 0.3] },
       ],
       contact: 0.09, end: 0.36,
+    },
+  ],
+  hoe: [
+    { // 右肩の上から足元の土へ打ち下ろし、手前へ引く
+      keys: [
+        { t: 0.16, wrist: [0.02, 0.16, 0.02], dir: [-0.1, 0.8, 0.5], twist: 0.2, lean: -0.05, pole: [-1, -0.2, 0.3] },
+        { t: 0.27, wrist: [0.08, -0.28, -0.38], dir: [0.05, -0.55, -0.85], twist: -0.1, lean: 0.24, pole: [-0.7, -1, 0.3] },
+        { t: 0.42, wrist: [0.06, -0.32, -0.2], dir: [0.05, -0.75, -0.6], twist: 0.05, lean: 0.2, pole: [-0.7, -1, 0.4] },
+      ],
+      contact: 0.24, end: 0.72,
+    },
+  ],
+  sickle: [
+    { // 低い所を右から左へ刈る
+      keys: [
+        { t: 0.1, wrist: [-0.16, -0.32, -0.2], dir: [-0.9, -0.35, -0.4], twist: 0.35, lean: 0.14, pole: [-1, -0.6, 0.3] },
+        { t: 0.19, wrist: [0.08, -0.36, -0.38], dir: [0.1, -0.45, -1], twist: 0, lean: 0.24, pole: [-0.6, -1, 0.3] },
+        { t: 0.3, wrist: [0.26, -0.34, -0.22], dir: [0.85, -0.35, -0.35], twist: -0.35, lean: 0.16, pole: [-0.4, -1, 0.4] },
+      ],
+      contact: 0.17, end: 0.55,
     },
   ],
   spear: [
@@ -416,7 +439,7 @@ export function createWeaponRig(scene, ctx) {
         if (active) st.handTimer = HAND_LINGER; else st.handTimer = Math.max(0, st.handTimer - dt);
         st.slashAge -= dt; // 下の処理で進める
       }
-      const inHand = spec.kind === 'blade' ? st.handTimer > 0
+      const inHand = spec.held ? true : spec.kind === 'blade' ? st.handTimer > 0
         : spec.kind === 'saw' ? (st.sawHeld || st.sawW > 0.01)
         : spec.kind === 'gun' ? (st.aiming || st.aimHold > 0 || st.aimW > 0.01 || st.reloadAge < st.reloadDur || st.cockAge < COCK.end) : false;
       st.held = inHand;
