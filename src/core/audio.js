@@ -4,7 +4,7 @@
  * 素材: 効果音ラボ（https://soundeffect-lab.info/）と Sonniss #GameAudioGDC 2026（sn- で始まるファイル）。sounds/ に短く切り出して入れている。
  * 出典と利用規約のメモは README の「効果音のクレジット」を参照。
  *
- * - 系統（バス）: master → sfx（採掘・建築・足音など）/ ui（ボタン・パネル）/ ambient（機械・車両のループ）
+ * - 系統（バス）: master → sfx（採掘・建築・足音など）/ ui（ボタン・パネル）/ machine（機械・車両のループ）/ ambient（風・波のループ）
  * - 音量とミュートはブラウザに保存する（localStorage が使えないときは保存せずに動く）
  * - ブラウザの決まりで、最初のクリックかキー入力までは音を鳴らせない。そのときに準備する
  *   （タイトルが出たら起動の音を1回鳴らす。止められた端末では最初の操作の中で鳴らす＝playStartup。2026-12-17）
@@ -126,17 +126,17 @@ const SOUNDS = {
   // チェーンソー（追加分）: 木を切り倒す瞬間、止めたときの回転が落ちる音
   chainsawBite: { files: ['chainsaw-bite'], bus: 'sfx', volume: 0.45, pitch: 0.04, minGap: 0.5 },
   chainsawStop: { files: ['chainsaw-stop'], bus: 'sfx', volume: 0.4, minGap: 0.3 },
-  // ループ（環境音）。loopPad: ファイルの前後に付けた「つなぎ」の秒数（MP3の前後の無音で途切れないように）
-  machine: { files: ['machine-loop'], bus: 'ambient', volume: 0.35, loop: true, loopPad: 0.1 },
-  truck: { files: ['sn-loop-truck'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
-  carIdle: { files: ['car-idle-loop'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
-  carDrive: { files: ['truck-loop'], bus: 'ambient', volume: 0.5, loop: true, loopPad: 0.1 },
-  train: { files: ['train-loop'], bus: 'ambient', volume: 0.5, loop: true, loopPad: 0.1 },
-  production: { files: ['sn-loop-production'], bus: 'ambient', volume: 0.5, loop: true, loopPad: 0.1 },
-  miner: { files: ['loop-miner'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
-  generator: { files: ['sn-loop-generator'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
-  fluid: { files: ['loop-fluid'], bus: 'ambient', volume: 0.4, loop: true, loopPad: 0.1 },
-  belt: { files: ['loop-belt'], bus: 'ambient', volume: 0.35, loop: true, loopPad: 0.1 },
+  // ループ（機械・車両）。loopPad: ファイルの前後に付けた「つなぎ」の秒数（MP3の前後の無音で途切れないように）
+  machine: { files: ['machine-loop'], bus: 'machine', volume: 0.35, loop: true, loopPad: 0.1 },
+  truck: { files: ['sn-loop-truck'], bus: 'machine', volume: 0.45, loop: true, loopPad: 0.1 },
+  carIdle: { files: ['car-idle-loop'], bus: 'machine', volume: 0.45, loop: true, loopPad: 0.1 },
+  carDrive: { files: ['truck-loop'], bus: 'machine', volume: 0.5, loop: true, loopPad: 0.1 },
+  train: { files: ['train-loop'], bus: 'machine', volume: 0.5, loop: true, loopPad: 0.1 },
+  production: { files: ['sn-loop-production'], bus: 'machine', volume: 0.5, loop: true, loopPad: 0.1 },
+  miner: { files: ['loop-miner'], bus: 'machine', volume: 0.45, loop: true, loopPad: 0.1 },
+  generator: { files: ['sn-loop-generator'], bus: 'machine', volume: 0.45, loop: true, loopPad: 0.1 },
+  fluid: { files: ['loop-fluid'], bus: 'machine', volume: 0.4, loop: true, loopPad: 0.1 },
+  belt: { files: ['loop-belt'], bus: 'machine', volume: 0.35, loop: true, loopPad: 0.1 },
   // 2026-12-09 Sonniss #GameAudioGDC 2026 から追加した音（README「効果音のクレジット」）
   hubAlarm: { files: ['sn-hub-alarm'], bus: 'ui', volume: 0.45, minGap: 2 },
   boomLiftoff: { files: ['sn-boom-liftoff'], bus: 'sfx', volume: 0.7 },
@@ -164,15 +164,15 @@ const SOUNDS = {
   attach: { files: ['sn-attach'], bus: 'sfx', volume: 0.5, minGap: 0.3 },
   waterDrop: { files: ['sn-water-drop'], bus: 'sfx', volume: 0.45, pitch: 0.08, minGap: 0.3 },
   waterDeep: { files: ['sn-water-deep'], bus: 'sfx', volume: 0.5, pitch: 0.05, minGap: 1 },
-  fire: { files: ['sn-loop-fire'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1 },
-  electric: { files: ['sn-loop-electric'], bus: 'ambient', volume: 0.3, loop: true, loopPad: 0.1 },
+  fire: { files: ['sn-loop-fire'], bus: 'machine', volume: 0.45, loop: true, loopPad: 0.1 },
+  electric: { files: ['sn-loop-electric'], bus: 'machine', volume: 0.3, loop: true, loopPad: 0.1 },
   // 1.0.0 段階7c: 山岳の風・沖の波（BGMの代わりに鳴る環境音。systems/bgm.js）
   wind: { files: ['sn-loop-wind'], bus: 'ambient', volume: 0.55, loop: true, loopPad: 0.1, fade: 1.2 },
   waves: { files: ['loop-waves'], bus: 'ambient', volume: 0.55, loop: true, loopPad: 0.1, fade: 1.2 },
 };
 
-const DEFAULTS = { master: 0.8, music: 0.5, sfx: 0.9, ui: 0.8, ambient: 0.6, voice: 0.85, muted: false, mutedBuses: {} };
-const BUS_IDS = ['music', 'sfx', 'ui', 'ambient', 'voice'];
+const DEFAULTS = { master: 0.8, music: 0.5, sfx: 0.9, ui: 0.8, machine: 0.6, ambient: 0.6, voice: 0.85, muted: false, mutedBuses: {} };
+const BUS_IDS = ['music', 'sfx', 'ui', 'machine', 'ambient', 'voice'];
 /** 主人公の声（2026-12-03 ユーザー指示で一旦止めている。true に戻すと鳴り、設定に「声」の音量も出る） */
 export const VOICE_ENABLED = false;
 /** 声どうしの最小の間隔（秒）。前の声が終わる前に次の声を重ねない */
@@ -183,7 +183,8 @@ export const AUDIO_BUSES = [
   { id: 'music', label: 'BGM' },
   { id: 'sfx', label: '効果音' },
   { id: 'ui', label: 'UI' },
-  { id: 'ambient', label: '機械・環境音' },
+  { id: 'machine', label: '機械' },
+  { id: 'ambient', label: '環境音' },
   ...(VOICE_ENABLED ? [{ id: 'voice', label: '声' }] : []),
 ];
 
@@ -212,7 +213,13 @@ export class AudioSystem {
 
   readSettings() {
     try {
-      return JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}') ?? {};
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}') ?? {};
+      // 機械と環境音が1つだったころの保存: 音量とミュートを機械にも引き継ぐ
+      if (saved.machine === undefined && saved.ambient !== undefined) {
+        saved.machine = saved.ambient;
+        if (saved.mutedBuses?.ambient) saved.mutedBuses = { ...saved.mutedBuses, machine: true };
+      }
+      return saved;
     } catch {
       return {};
     }
@@ -423,7 +430,7 @@ export class AudioSystem {
   /**
    * 音を1回鳴らす
    * @param {string} name SOUNDS の名前
-   * @param {{ volume?: number, rate?: number, at?: {x:number,z:number} }} options at を渡すとプレイヤーからの距離で小さくなる
+   * @param {{ volume?: number, rate?: number, at?: {x:number,z:number}, bus?: string }} options at を渡すとプレイヤーからの距離で小さくなる。bus を渡すとその系統の音量で鳴らす（音量の確認音）
    */
   play(name, options = {}) {
     const sound = SOUNDS[name];
@@ -455,8 +462,9 @@ export class AudioSystem {
     gain.gain.value = volume * (1 - Math.random() * 0.12);
     source.connect(gain);
     const panner = options.at ? this.makePanner(this.panOf(options.at)) : null;
-    if (panner) gain.connect(panner).connect(this.buses[sound.bus]);
-    else gain.connect(this.buses[sound.bus]);
+    const bus = this.buses[options.bus ?? sound.bus];
+    if (panner) gain.connect(panner).connect(bus);
+    else gain.connect(bus);
     source.start();
   }
 

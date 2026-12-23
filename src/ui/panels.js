@@ -2512,7 +2512,7 @@ export class Panels {
       ]));
     }
     content.push(el('h3', { class: 'panel__section', text: '段階' }));
-    content.push(el('p', { class: 'panel__subtitle', text: `始めると、このエリア（${def.area}×${def.area}）の中に排出口と投入口が出ます。排出口から出る品物をベルトで投入口へ運び、直近${seconds}秒の速さを目標以上にしてください。初回クリアでチケットと称号、2回目からはチケット${challenge.config.repeatTickets ?? 1}枚。` }));
+    content.push(el('p', { class: 'panel__subtitle', text: `始めると、このエリア（${def.area}×${def.area}）の中に排出口と投入口が出ます。排出口から出る品物をベルトで投入口へ運び、直近${seconds}秒の速さを目標以上にしてください。挑戦中はエリアを撤去できません。クリアすると、エリアの中に置いた物は全部片付き、素材と中身が返ります。初回クリアでチケットと称号、2回目からはチケット${challenge.config.repeatTickets ?? 1}枚。` }));
     content.push(el('ul', { class: 'challenge-list' }, challenge.stages.map((stage) => {
       const times = challenge.cleared[stage.id] ?? 0;
       const fits = def.area >= stage.area;
@@ -3211,7 +3211,9 @@ export class Panels {
           value.textContent = event.target.value;
         }, onchange: () => {
           if (bus.id === 'music') return; // BGM は確認音を鳴らさない（流れている曲の音量がそのまま変わる）
-          audio.play(bus.id === 'ui' ? 'click' : bus.id === 'ambient' ? 'container' : bus.id === 'voice' ? 'voiceAttack' : 'place');
+          // 確認音はその項目の音量で鳴らす（機械・環境音はループしか無いので、近い短い音を借りる）
+          if (bus.id === 'machine' || bus.id === 'ambient') audio.play(bus.id === 'machine' ? 'machineStart' : 'waterDrop', { bus: bus.id });
+          else audio.play(bus.id === 'ui' ? 'click' : bus.id === 'voice' ? 'voiceAttack' : 'place');
         } });
         return el('div', { class: `field sound-settings__row sound-settings__row--mute${busMuted ? ' is-muted' : ''}` }, [mute, el('span', { text: bus.label }), slider, value]);
       }),

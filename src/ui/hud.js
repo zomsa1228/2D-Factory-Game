@@ -162,7 +162,10 @@ export class Hud {
     events.on('hub:tickets', ({ count, reason }) => this.toast(`チケットを${count}枚もらいました${reason ? `（${reason}）` : ''}`, 'good'));
     events.on('challenge:started', (active) => this.toast(`チャレンジ「${active.name}」開始。排出口の品物をベルトで投入口へ運んでください（目標 ${active.target}個/分）`, 'good'));
     events.on('challenge:ended', ({ message }) => this.toast(message));
-    events.on('challenge:cleared', ({ name, title }) => this.toast(`チャレンジ「${name}」クリア！${title ? `称号「${title}」を手に入れました` : ''}`, 'good'));
+    events.on('challenge:cleared', ({ name, title, kept }) => {
+      this.toast(`チャレンジ「${name}」クリア！${title ? `称号「${title}」を手に入れました。` : ''}エリアの中を片付けて、素材と中身を返しました`, 'good');
+      if (kept) this.toast(`返しきれない物が入った設備など ${kept} 台は、エリアに残しました`, 'warn');
+    });
     events.on('hub:taskCompleted', (task) => {
       // 納品→解放（2026-12-16）: フェーズのステップも帰還したときに解放される
       const names = [...(task.unlocks ?? []).map((id) => this.game.data.buildings.get(id)?.name), ...(task.features ?? []).map((id) => (id === 'cloud_storage' ? 'インターネット' : null))].filter(Boolean);

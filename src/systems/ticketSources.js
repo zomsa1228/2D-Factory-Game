@@ -12,7 +12,14 @@
  * - 数値は仮値（Claude判断 2026-12-16）。
  */
 import { createSeededRandom, randomInt } from '../core/random.js';
-import { localToWorldCell } from './shapes.js';
+import { buildingCells, localToWorldCell } from './shapes.js';
+import { footprintCells } from '../world/buildGrid.js';
+import { wallBox } from './walls.js';
+
+/** エリアの中身として片付ける高さ（床からの段）。これより上を通るベルトなどは、エリアの物とみなさない */
+const AREA_HEIGHT = 5;
+/** エリアにかかっていても片付けない設備 */
+const KEEP_KINDS = new Set(['hub', 'space_elevator', 'escape_pod', 'challenge_terminal']);
 
 export class RandomTaskSystem {
   constructor(gameData, inventory, factory, events, seed = 1, hub = null) {
@@ -159,7 +166,9 @@ export class RandomTaskSystem {
  * - 投入口に届いた数を直近 seconds 秒で数え、始めてから seconds 秒たった後に「1分あたり target 個」以上ならクリア。
  * - 段階式（phases.json の challenges.stages、置き場所はエリアの中のマス）と、レベルを選ぶ自動生成（乱数はシードと通し番号）がある。
  * - 報酬: 段階の初回クリアでチケット（stage.tickets）と称号（stage.title）。2回目以降は repeatTickets。自動生成はレベルと同じ枚数。
- * - クリア・やめる・端末を撤去すると、排出口と投入口は消える（プレイヤーが敷いたベルトは残る）。数値は仮値（Claude判断）。
+ * - クリア・やめると、排出口と投入口は消える。数値は仮値（Claude判断）。
+ * - 挑戦中は端末（エリア）を撤去できない（factory.remove）。クリアすると、エリアの中に置いた物を全部片付ける（2026-12-23 ユーザー決定）。
+ *   素材と中身は持ち物へ、入りきらなければクラウドへ返す。やめたとき・段階を切り替えたときは残す
  */
 export class ChallengeSystem {
   constructor(gameData, factory, events, seed = 1, hub = null) {
@@ -411,9 +420,49 @@ export class ChallengeSystem {
       }
     } else this.randomCleared += 1;
     const name = active.name;
+    const terminal = this.factory.buildings.get(active.terminalId);
     this.end();
+    const kept = terminal ? this.clearArea(terminal) : 0;
     this.hub?.addTickets(tickets, `三次元チャレンジ ${name}`);
-    this.events.emit('challenge:cleared', { name, tickets, title });
+    this.events.emit('challenge:cleared', { name, tickets, title, kept });
+  }
+
+  /** エリアの中に少しでもかかっている設備 */
+  contentsOf(terminal) {
+    const def = this.data.buildings.get(terminal.typeId);
+    const floor = terminal.y ?? 0;
+    const cells = footprintCells(terminal.x, terminal.z, def.size, terminal.rotation);
+    const inArea = new Set(cells.map((cell) => `${cell.x},${cell.z}`));
+    const minX = Math.min(...cells.map((cell) => cell.x));
+    const minZ = Math.min(...cells.map((cell) => cell.z));
+    // 壁・電柱はマスの縁や角に立つので、エリアの外周の線の上は外の物とみなす
+    const strictlyInside = (x, z) => x > minX && z > minZ && x < minX + def.area && z < minZ + def.area;
+    const inHeight = (y) => y >= floor && y < floor + AREA_HEIGHT;
+    return [...this.factory.buildings.values()].filter((building) => {
+      const kind = this.data.buildings.get(building.typeId);
+      if (!kind || kind.buildable === false || KEEP_KINDS.has(kind.kind) || kind.kind === 'wire') return false; // 電線は、つないだ設備と一緒に外れる
+      const y = building.y ?? 0;
+      if (kind.kind === 'wall') {
+        const box = wallBox(kind, building);
+        return inHeight(y) && strictlyInside(box.cx, box.cz);
+      }
+      if (kind.kind === 'pole') return inHeight(y) && strictlyInside(building.x, building.z);
+      // 土台の y は上面の高さ。エリアの床を支えている土台は残す
+      if (kind.kind === 'foundation') return y > floor && inHeight(y) && inArea.has(`${building.x},${building.z}`);
+      return buildingCells(kind, building).some((cell) => inHeight(cell.y) && inArea.has(`${cell.x},${cell.z}`));
+    });
+  }
+
+  /** エリアの中に置いた物を全部片付ける。戻り値は片付けられず残った数（中身がどこにも入らない倉庫など） */
+  clearArea(terminal) {
+    // 土台は上の物を片付けてから、高い順に
+    const isFoundation = (building) => this.data.buildings.get(building.typeId).kind === 'foundation';
+    const list = this.contentsOf(terminal).sort((a, b) => Number(isFoundation(a)) - Number(isFoundation(b)) || (b.y ?? 0) - (a.y ?? 0));
+    let kept = 0;
+    for (const building of list) {
+      if (this.factory.buildings.has(building.id) && !this.factory.remove(building.id, { replaced: true, toCloud: true })) kept += 1;
+    }
+    return kept;
   }
 
   toJSON() {
