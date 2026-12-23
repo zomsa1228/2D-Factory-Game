@@ -105,6 +105,8 @@ export class BuildMode {
     this.lastPointer = null;
     /** 設置する高さ（輸送設備用） */
     this.level = 0;
+    /** 撤去する高さ: null = 自動（指した物）/ 0〜 = 地形からその段にある物だけ */
+    this.removeLevel = null;
     /** 上下の方式: 'stair'（階段式）| 'vertical'（垂直式） */
     this.liftMode = 'stair';
     /** 線を引く設備の始点 { x, z, y, dir } */
@@ -163,6 +165,7 @@ export class BuildMode {
     if (!this.active) this.game.audio?.play('build');
     this.active = true;
     this.removeMode = false;
+    this.removeLevel = null;
     this.lineStart = null;
     this.focus.copyFrom(this.game.player.position);
     // 一人称視点のままの建築（2026-12-16 ユーザー「一人称視点でフルプレイ可能に」）: 真上の見下ろしにせず、画面の中央に置く
@@ -217,7 +220,9 @@ export class BuildMode {
     const def = this.game.data.buildings.get(typeId);
     this.category = def ? buildCategoryOf(def) : this.category;
     this.removeMode = false;
+    this.removeLevel = null;
     this.lineStart = null;
+    this.applySlice();
     this.recomputeCursor();
     this.game.events.emit('build:changed', null);
   }
@@ -229,7 +234,9 @@ export class BuildMode {
 
   toggleRemoveMode() {
     this.removeMode = !this.removeMode;
+    this.removeLevel = null; // 前に選んだ高さが残って、思わぬ物を消さないように毎回「自動」から
     this.lineStart = null;
+    this.applySlice();
     this.recomputeCursor();
     this.game.events.emit('build:changed', null);
   }
@@ -248,13 +255,28 @@ export class BuildMode {
       return;
     }
     const f = this.focus;
+    if (this.picksRemoveLevel) {
+      renderer.setSlice?.(this.game.factory.terrainTop(Math.floor(f.x), Math.floor(f.z)) + this.removeLevel + 2.6);
+      return;
+    }
     const ground = this.game.factory.groundTop?.(Math.floor(f.x), Math.floor(f.z)) ?? 0;
     renderer.setSlice?.(ground + this.level + 2.6);
   }
 
+  /** 高さを選んで撤去しているか */
+  get picksRemoveLevel() {
+    return this.removeMode && this.removeLevel !== null;
+  }
+
   changeLevel(delta) {
     const max = this.game.data.config.build.maxLevel;
-    this.level = Math.min(max, Math.max(0, this.level + delta));
+    if (this.removeMode) {
+      // 自動 → 0段目 → 1段目 …。0段目より下げると自動に戻る。高い土台の上の物にも届くよう、置ける高さの2倍まで
+      const next = (this.removeLevel ?? -1) + delta;
+      this.removeLevel = next < 0 ? null : Math.min(max * 2, next);
+    } else {
+      this.level = Math.min(max, Math.max(0, this.level + delta));
+    }
     this.applySlice();
     this.recomputeCursor();
     this.game.events.emit('build:changed', null);
@@ -300,6 +322,11 @@ export class BuildMode {
     if (this.game.fpAim?.eyeMode) point = { x: this.game.canvas.clientWidth / 2, y: this.game.canvas.clientHeight / 2 };
     // コントローラーの十字キーで動かしたマス（gamepad.stepBuildCursor）。スティック・マウス・タッチで解除
     if (this.padCell) return this.cursorFromGround({ x: this.padCell.x + 0.5, y: 0, z: this.padCell.z + 0.5 });
+    // 撤去の高さは、土台を除いた地形から数える（2階の床の下の物も選べるように）
+    if (this.picksRemoveLevel) {
+      const levelPoint = this.game.renderer.pickTerrainPoint(point.x, point.y, this.removeLevel, (x, z) => this.game.factory.terrainTop(x, z));
+      return levelPoint ? this.cursorFromGround(levelPoint) : null;
+    }
     // 高さは「地面（地形の段・土台）からの高さ」。地面の高さはセルごとに違う
     const level = this.usesLevel ? this.level : 0;
     const groundPoint = this.game.renderer.pickTerrainPoint(point.x, point.y, level);
@@ -368,7 +395,7 @@ export class BuildMode {
     if (!def || this.removeMode) {
       const x = Math.floor(groundPoint.x);
       const z = Math.floor(groundPoint.z);
-      return { x, z, y: groundOf(x, z), raw: groundPoint };
+      return { x, z, y: this.picksRemoveLevel ? factory.terrainTop(x, z) + this.removeLevel : groundOf(x, z), raw: groundPoint };
     }
     if (def.placement === 'wire') return this.wireCursor(groundPoint);
     if (def.placement === 'edge') {
@@ -1535,9 +1562,51 @@ export class BuildMode {
     this.game.events.emit('build:changed', null);
   }
 
+  /** 選んだ高さ（removeLevel）で、指した所にある物 { pickType, … }。手前の物に隠れていても、その段の物だけを選ぶ */
+  pickAtRemoveLevel() {
+    const { factory, renderer } = this.game;
+    const level = this.removeLevel;
+    const nearLevel = (position) => Math.round(position.y - factory.terrainTop(Math.floor(position.x), Math.floor(position.z))) === level;
+    const isTarget = (picked) => {
+      if (picked.pickType === 'building') {
+        const building = factory.buildings.get(picked.buildingId);
+        return Boolean(building) && factory.isAtLevel(building, level);
+      }
+      return (picked.pickType === 'vehicle' || picked.pickType === 'train') && renderer.movingPositions(picked).some(nearLevel);
+    };
+    const hits = this.pickPoint ? renderer.pickObjects(this.pickPoint.x, this.pickPoint.y).filter(isTarget) : [];
+    // 土台は床なので、同じ段に設備があれば設備を先にする
+    const isFoundation = (picked) => picked.pickType === 'building' && this.game.data.buildings.get(factory.buildings.get(picked.buildingId).typeId).kind === 'foundation';
+    const solid = hits.find((picked) => !isFoundation(picked));
+    if (solid) return solid;
+    const id = this.idAtRemoveLevel() ?? hits[0]?.buildingId;
+    return id ? { pickType: 'building', buildingId: id } : null;
+  }
+
+  /** 画面から直接選べない物（線路・道・土台・細い壁など）を、カーソルのマスから探す */
+  idAtRemoveLevel() {
+    if (!this.cursor?.raw) return null;
+    const factory = this.game.factory;
+    const x = Math.floor(this.cursor.raw.x);
+    const z = Math.floor(this.cursor.raw.z);
+    const atLevel = (id) => {
+      const building = id ? factory.buildings.get(id) : null;
+      return Boolean(building) && factory.isAtLevel(building, this.removeLevel);
+    };
+    const isFloor = (id) => this.game.data.buildings.get(factory.buildings.get(id).typeId).kind === 'foundation';
+    const y = factory.terrainTop(x, z) + this.removeLevel;
+    const cells = [factory.space.get(x, y, z), this.removeLevel === 0 ? factory.space.get(x, factory.terrainLevel(x, z), z) : null, factory.grid.get(x, z)?.refId];
+    const found = cells.find((id) => atLevel(id) && !isFloor(id));
+    if (found) return found;
+    const wallId = factory.walls.wallNear(this.cursor.raw.x, this.cursor.raw.z, { maxDistance: 0.3, level: y });
+    if (atLevel(wallId)) return wallId;
+    return factory.foundationsAt(x, z).find((building) => atLevel(building.id))?.id ?? null;
+  }
+
   removeAtCursor() {
     // 車両は回収する（積み荷のコンテナは持ち運びに回る）
-    const picked = this.pickPoint ? this.game.renderer.pickObject(this.pickPoint.x, this.pickPoint.y) : null;
+    const byLevel = this.picksRemoveLevel;
+    const picked = byLevel ? this.pickAtRemoveLevel() : this.pickPoint ? this.game.renderer.pickObject(this.pickPoint.x, this.pickPoint.y) : null;
     if (picked?.pickType === 'train') {
       const train = this.game.rail.trains.get(picked.trainId);
       if (train) {
@@ -1561,11 +1630,11 @@ export class BuildMode {
         return;
       }
     }
-    let building = this.pickedForRemoval ?? this.buildingAtCursor();
+    let building = byLevel ? this.game.factory.buildings.get(picked?.buildingId) : this.pickedForRemoval ?? this.buildingAtCursor();
     this.pickedForRemoval = null;
-    if (!building && this.cursor?.raw) building = this.game.factory.foundationAtCell(Math.floor(this.cursor.raw.x), Math.floor(this.cursor.raw.z));
+    if (!byLevel && !building && this.cursor?.raw) building = this.game.factory.foundationAtCell(Math.floor(this.cursor.raw.x), Math.floor(this.cursor.raw.z));
     if (!building) {
-      this.game.hud.toast('撤去できる設備がありません');
+      this.game.hud.toast(byLevel ? `地面+${this.removeLevel} の高さには、撤去できる設備がありません` : '撤去できる設備がありません');
       return;
     }
     if (!this.game.factory.canRemove(building)) {
@@ -1580,6 +1649,12 @@ export class BuildMode {
     if (def.kind === 'container') this.game.hud.toast(`${def.name}を中身ごと回収しました（持ち運び中 ${this.game.factory.carriedContainers.length} 個。置くとそのまま倉庫になります）`);
     else this.game.hud.toast(`${def.name}を撤去しました（${this.game.creative ? '中身は返却' : '素材と中身は返却'}）`);
     this.refreshPreview();
+  }
+
+  /** 撤去モードで赤く示す設備 */
+  removalPreview() {
+    if (this.picksRemoveLevel) return this.game.factory.buildings.get(this.pickAtRemoveLevel()?.buildingId) ?? null;
+    return this.buildingAtCursor() ?? (this.cursor.raw ? this.game.factory.foundationAtCell(Math.floor(this.cursor.raw.x), Math.floor(this.cursor.raw.z)) : null);
   }
 
   buildingAtCursor() {
@@ -1624,7 +1699,8 @@ export class BuildMode {
       this.wireInfo = null;
     }
     renderer.setBuildLevel(this.active && this.usesLevel ? this.level : null);
-    if (this.active && this.cursor) renderer.updateGridPatch(this.cursor.x, this.cursor.z, this.usesLevel && this.selectedDef?.kind !== 'foundation' ? this.level : 0);
+    if (this.active && this.cursor && this.picksRemoveLevel) renderer.updateGridPatch(this.cursor.x, this.cursor.z, this.removeLevel, (x, z) => this.game.factory.terrainTop(x, z));
+    else if (this.active && this.cursor) renderer.updateGridPatch(this.cursor.x, this.cursor.z, this.usesLevel && this.selectedDef?.kind !== 'foundation' ? this.level : 0);
     if (!this.active || !this.cursor) {
       renderer.hideGhost();
       renderer.showRemoveHighlight(null);
@@ -1632,7 +1708,7 @@ export class BuildMode {
     }
     if (this.removeMode) {
       renderer.hideGhost();
-      renderer.showRemoveHighlight(this.buildingAtCursor() ?? (this.cursor.raw ? this.game.factory.foundationAtCell(Math.floor(this.cursor.raw.x), Math.floor(this.cursor.raw.z)) : null));
+      renderer.showRemoveHighlight(this.removalPreview());
       return;
     }
     renderer.showRemoveHighlight(null);

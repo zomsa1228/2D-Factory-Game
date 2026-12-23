@@ -653,7 +653,16 @@ export class Hud {
     if (isLine) confirmText = buildMode.lineStart ? '終点を決定' : buildMode.curveMode && buildMode.canCurve ? '設置する' : '始点を決定';
     if (isArea) confirmText = buildMode.lineStart ? '反対の角を決定' : '角を決定';
     if (def?.placement === 'lift' && !buildMode.removeMode) confirmText = buildMode.lineStart ? '上の高さを決定' : '底の高さを決定';
-    const levelTools = buildMode.usesLevel
+    const levelTools = buildMode.removeMode
+      ? [
+        // 撤去する高さ（2026-12-17 ユーザー「上下高さ切り替え」）。自動 = 指した物をそのまま撤去
+        el('div', { class: 'palette-level', title: '撤去する高さ: 自動は指した物を撤去。段を選ぶと、上の物に隠れていてもその段の物だけを撤去（0段目より下げると自動に戻る）' }, [
+          iconButton('chevron-down', '低くする', { key: 'G', pad: 'LT', iconOnly: true, onclick: () => buildMode.changeLevel(-1) }),
+          el('span', { class: 'palette-level__value', text: buildMode.removeLevel === null ? '高さ自動' : `地面+${buildMode.removeLevel}` }),
+          iconButton('chevron-up', '高くする', { key: 'T', pad: 'RT', iconOnly: true, onclick: () => buildMode.changeLevel(1) }),
+        ]),
+      ]
+      : buildMode.usesLevel
       ? [
         el('div', { class: 'palette-level' }, [
           iconButton('chevron-down', '低くする', { key: 'G', pad: 'LT', iconOnly: true, onclick: () => buildMode.changeLevel(-1) }),
@@ -690,8 +699,11 @@ export class Hud {
     ]);
 
     let hintText;
-    if (buildMode.removeMode) hintText = '撤去する設備をクリック（タップ）。素材と中身は持ち物に戻ります。';
-    else if (def?.placement === 'wire') {
+    if (buildMode.removeMode) {
+      hintText = buildMode.removeLevel === null
+        ? '撤去する設備をクリック（タップ）。素材と中身は持ち物に戻ります。高さを選ぶと、上の物に隠れた設備も撤去できます。'
+        : `地面+${buildMode.removeLevel} の高さにある設備だけを撤去します。上の物に隠れていても選べます。いちばん下より低くすると自動に戻ります。`;
+    } else if (def?.placement === 'wire') {
       hintText = buildMode.lineStart
         ? `つなぐ先の電柱か設備の接続口（矢印）をクリック（タップ→決定）。電線は最大${game.data.config.power?.wireMaxLength ?? 100}mで、届く範囲を緑の輪、届かない接続口を赤い矢印で示します。1本つなぐと終わるので、次の電線はもう一度始点から選びます。設備どうしは直接つなげません。`
         : '電柱か設備の接続口（黄色の矢印）をクリック（タップ→決定）。電線は電柱→電柱、電柱→設備だけで、地面には置けません。1本にワイヤー×1。';
@@ -720,7 +732,7 @@ export class Hud {
     const hint = el('p', { class: 'palette-hint kb-only', text: hintText });
     // コントローラー操作中の案内（画面中央の照準に置く。gamepad.js の割り当てと合わせる）
     let padHintText;
-    if (buildMode.removeMode) padHintText = '照準を撤去する設備に合わせて[A]で撤去。[Y]で設置に戻る';
+    if (buildMode.removeMode) padHintText = '照準を撤去する設備に合わせて[A]で撤去。[LT][RT]で撤去する高さ。[Y]で設置に戻る';
     else if (isLine || isArea) padHintText = buildMode.lineStart ? '照準を終点に合わせて[A]で決定。[B]で取り消し' : '[A]を押したまま[LS]で動かすと、なぞって敷く。短く押すと始点を決める';
     else padHintText = '照準に[A]で設置。[LS]視点移動 [RS]回す [LT][RT]ズーム';
     const padHelp = el('div', { class: 'palette-pad pad-only' }, [
@@ -730,7 +742,7 @@ export class Hud {
     // スマホ縦画面のコンパクトUIでは一覧の説明を省くので、選んでいる設備の大きさ・費用だけを1行で出す（CSS で他の画面は隠す）
     const selectedItem = items.find((node) => node.classList?.contains('is-selected'));
     const info = el('p', { class: 'palette-info', text: buildMode.removeMode
-      ? '撤去: 設備をタップすると、すぐ撤去します'
+      ? buildMode.removeLevel === null ? '撤去: 設備をタップすると、すぐ撤去します' : `撤去: 地面+${buildMode.removeLevel} の高さの設備だけ`
       : selectedItem ? `${selectedItem.querySelector('.palette-item__name')?.textContent ?? ''}　${selectedItem.querySelector('.palette-item__meta')?.textContent ?? ''}` : '置く設備を選んでください' });
     this.buildPalette.replaceChildren(tabs, info, el('div', { class: 'palette-items' }, items), tools, hint, padHelp);
     this.syncPaletteGap();
