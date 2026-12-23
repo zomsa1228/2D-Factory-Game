@@ -40,6 +40,7 @@ import { BuildMemo } from './systems/buildMemo.js';
 import { StorySystem } from './systems/story.js';
 import { CodexSystem } from './systems/codex.js';
 import { LandingScene } from './systems/landingScene.js';
+import { FactoryOverview } from './systems/factoryOverview.js';
 import { TutorialGuide } from './ui/tutorialGuide.js';
 import { buildEscapePodModel } from './render/models.js';
 import { PortraitCompact } from './ui/portraitCompact.js';
@@ -318,6 +319,7 @@ class Game {
         end: blurEnd,
         pixels: blurPixels,
         magnification: () => Math.max(rig.ads ?? 1, rig.fpBlend ? rig.fpZoom ?? 1 : 1),
+        shift: () => rig.distanceShift,
       });
     }
     // 1.0.0 段階7b: Logi の通信・ロアの記録（story）と、記録の在りかの見た目
@@ -442,6 +444,7 @@ class Game {
     this.hud = new Hud(this, uiRoot);
     this.hud.refreshMute();
     this.panels = new Panels(this, uiRoot);
+    this.overview = new FactoryOverview(this); // 工場を見渡す（#727）
     this.miningDialog = new MiningDialog(this, uiRoot);
     this.logiComms = new LogiComms(this, uiRoot);
     this.tutorialGuide = new TutorialGuide(this, uiRoot); // チュートリアルの案内（#745）
@@ -3133,6 +3136,15 @@ class Game {
       return;
     }
 
+    // 工場を見渡している間: 見る場所と距離を変えるだけ（主人公・乗り物は止める）
+    if (this.overview.active) {
+      this.moveDirection = { x: 0, z: 0 };
+      this.wantsDash = false;
+      this.driveControls = { throttle: 0, steer: 0, brake: true };
+      this.overview.update(deltaSeconds);
+      return;
+    }
+
     // 採掘中: Esc で中断、Space でも拍を取れる
     if (this.mining.active) {
       if (input.wasPressed('cancel')) this.stopMining();
@@ -3490,6 +3502,8 @@ class Game {
     const landingTarget = this.landing?.cameraTarget();
     if (landingTarget) {
       this.cameraRig.follow(landingTarget);
+    } else if (this.overview.active) {
+      this.cameraRig.follow(this.overview.target);
     } else if (riddenTrain) {
       const pose = this.ridePose(riddenTrain);
       this.cameraRig.follow(new BABYLON.Vector3(pose.x, pose.y ?? 0, pose.z));
@@ -3521,6 +3535,7 @@ class Game {
     this.updateRoofs();
     this.fpAim.update(deltaSeconds); // 構え（一人称）: カメラの目の位置・手前の武器・照準
     this.cameraRig.update(deltaSeconds);
+    this.renderer.shiftFog(this.cameraRig.distanceShift);
 
     this.renderer.update(deltaSeconds, (buildingId) => {
       const building = this.factory.buildings.get(buildingId);
@@ -3575,7 +3590,7 @@ class Game {
     if ((this.mining.active || this.panels.isOpen || this.buildMode.active || this.driving) && this.touch?.attackButton?.classList.contains('is-pressed')) this.touch.releaseUseButton?.();
     // ターゲット（↓）: 調べる・開く対象。マウスは合わせたもの、スマホ・コントローラーは切り替えで選んだもの（2026-12-03）
     this.targeting.update();
-    const busy = this.buildMode.active || this.mining.active || this.driving;
+    const busy = this.buildMode.active || this.mining.active || this.driving || this.overview.active;
     this.interactionTarget = busy ? null : this.targeting.current;
     this.renderer.showTargetMarker(this.landing?.blocksInput ? null : this.interactionTarget?.markerPosition ?? null);
 

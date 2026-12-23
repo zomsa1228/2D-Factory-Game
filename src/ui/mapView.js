@@ -4,7 +4,7 @@
  * - 地形はバイオームの色と段の明るさで塗る。地形の計算（computeCell）は重いので、数行ずつ数フレームに分けて描き、
  *   同じ中心・縮尺の絵は使い回す。
  * - 設備（小さな四角）・Hub・自分の位置と向き・目印を重ねる。
- * - 「工場を見渡す」ボタンから、物の流れと止まった場所を見る画面（overview.js）を開く。
+ * - 「工場を見渡す」ボタンから、カメラを上へ引いて工場を眺める（systems/factoryOverview.js）。
  * - ドラッグで動かす、＋−で縮尺、タップで目印を置く（コンパスに出す／光の柱を立てる）。
  */
 import { el } from './dom.js';
@@ -113,7 +113,7 @@ export class MapView {
     const zoomOut = el('button', { class: 'btn btn--icon', type: 'button', 'aria-label': '広く', onclick: () => this.zoom(1) }, [icon('minus', { size: 18 })]);
     const zoomIn = el('button', { class: 'btn btn--icon', type: 'button', 'aria-label': '狭く', onclick: () => this.zoom(-1) }, [icon('plus', { size: 18 })]);
     const recenter = el('button', { class: 'btn', type: 'button', onclick: () => { this.center = null; this.draw(); } }, [icon('locate', { size: 16 }), '自分の位置']);
-    const overview = el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.game.panels.open('overview') }, [icon('scan-eye', { size: 16 }), el('span', { class: 'btn__label', text: '工場を見渡す' })]);
+    const overview = el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.game.overview.start() }, [icon('scan-eye', { size: 16 }), el('span', { class: 'btn__label', text: '工場を見渡す' })]);
     this.scaleLabel = el('span', { class: 'map-view__scale' });
     this.pendingBox = el('div', { class: 'map-view__pending', hidden: true });
     this.list = el('div', { class: 'map-view__list' });

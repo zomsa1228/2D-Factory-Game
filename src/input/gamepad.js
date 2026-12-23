@@ -221,6 +221,13 @@ export class GamepadControls {
     }
 
     const scope = this.uiScope();
+    if (!scope && game.overview.active) {
+      this.reticle.hidden = true;
+      this.clearFocus();
+      this.handleOverview();
+      this.prev = down;
+      return;
+    }
     // 着陸シーン・Logi の会話（2026-12-10）: パッドでも進める・飛ばせる
     if (!scope && (game.landing?.blocksInput || game.logiComms?.dialog)) {
       this.finishBuildPress();
@@ -294,6 +301,16 @@ export class GamepadControls {
     }
     const close = scope.querySelector('.ui-close-x, [aria-label^="閉じる"]');
     if (close && !close.disabled) close.click();
+  }
+
+  /** 工場の見渡し: スティックで動かす・LT/RT で距離・B で終える */
+  handleOverview() {
+    const { s, left, right, pressed, deltaSeconds } = this.state;
+    this.input.padMove.x = left.x + right.x;
+    this.input.padMove.y = -(left.y + right.y);
+    const pull = (s.buttons[PAD.LT] ?? 0) - (s.buttons[PAD.RT] ?? 0);
+    if (Math.abs(pull) > TRIGGER_DEADZONE) this.game.overview.zoom(Math.exp(pull * deltaSeconds * 1.2));
+    if (pressed(PAD.B)) this.input.pressTouchAction('cancel');
   }
 
   /** 着陸シーン・Logi の会話: A（X・RT）で次へ、B で飛ばす、≡ でオプション */
@@ -698,12 +715,12 @@ export class GamepadControls {
       this.setFocus(list[0], list);
     }
     const isPanel = scope === game.panels.panel;
-    const mapView = isPanel ? game.panels.mapScreen : null;
+    const mapView = isPanel && game.panels.current?.kind === 'map' ? game.panels.mapView : null;
     if (scope.classList.contains('fps-editor__bar')) {
       // UI配置の調整: 右スティックで選んでいるUIを動かす
       if (right.x || right.y) game.touch?.nudgeSelected?.(right.x * deltaSeconds * 0.35, right.y * deltaSeconds * 0.35);
     } else if (mapView) {
-      // マップ: 右スティックで動かす・LT/RT で縮尺・X で真ん中に目印（工場の見渡しでは真ん中を調べる）
+      // マップ: 右スティックで動かす・LT/RT で縮尺・X で真ん中に目印
       if (right.x || right.y) mapView.padPan(right.x, right.y, deltaSeconds);
       if (pressed(PAD.LT)) mapView.zoom(1);
       if (pressed(PAD.RT)) mapView.zoom(-1);
