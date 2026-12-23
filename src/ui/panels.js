@@ -3210,7 +3210,9 @@ export class Panels {
           value.textContent = event.target.value;
         }, onchange: () => {
           if (bus.id === 'music') return; // BGM は確認音を鳴らさない（流れている曲の音量がそのまま変わる）
-          audio.play(bus.id === 'ui' ? 'click' : bus.id === 'ambient' ? 'container' : bus.id === 'voice' ? 'voiceAttack' : 'place');
+          // 確認音はその項目の音量で鳴らす（機械・環境音はループしか無いので、近い短い音を借りる）
+          if (bus.id === 'machine' || bus.id === 'ambient') audio.play(bus.id === 'machine' ? 'machineStart' : 'waterDrop', { bus: bus.id });
+          else audio.play(bus.id === 'ui' ? 'click' : bus.id === 'voice' ? 'voiceAttack' : 'place');
         } });
         return el('div', { class: `field sound-settings__row sound-settings__row--mute${busMuted ? ' is-muted' : ''}` }, [mute, el('span', { text: bus.label }), slider, value]);
       }),
