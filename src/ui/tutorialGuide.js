@@ -322,7 +322,7 @@ export class TutorialGuide {
       { label: '脱出ポッドを壊して、Hub の部品を取り出す', next: () => {
         const pod = game.escapePod;
         if (!pod) return null;
-        return this.interactStep({ at: this.centerOf(pod, 2.4), name: '脱出ポッド', match: (c) => c.kind === 'escapePod', role: '「調べる」は、設備を開く・掘る・壊すときに使う、いちばんよく使う操作です' });
+        return this.interactStep({ at: this.centerOf(pod, 2.4), name: '脱出ポッド', match: (c) => c.kind === 'escapePod', role: 'この操作は、設備を開く・掘る・壊すときに使います。いちばんよく使います' });
       } },
       { label: '建てる場所を探す', next: () => {
         if (!hasParts()) return null;
@@ -537,7 +537,7 @@ export class TutorialGuide {
     const touch = inputMode() === 'touch';
     const current = touch ? game.buttonTarget?.() ?? game.interactionTarget : game.interactionTarget;
     const point = candidate.markerPosition ?? at;
-    if (current && match(current)) return { text: `<touch>「${this.labelOf(game.touch?.interactLabel, '調べる')}」</touch><kb|pad>{interact}</kb|pad> で${name}を調べる`, role, at: point, ui: [game.touch?.interactButton] };
+    if (current && match(current)) return { text: `<touch>「${this.labelOf(game.touch?.interactLabel, '調べる')}」を1本指でタップ: ${name}</touch><kb|pad>{interact} で${name}を調べる</kb|pad>`, role, at: point, ui: [game.touch?.interactButton] };
     if (touch) {
       const next = Boolean(game.interactionTarget);
       return { text: `{target${next ? 'Right' : 'Nearest'}} で${name}を選ぶ`, role: '調べる対象は、「対象」の十字キーで選びます。上がいちばん近い物、左右が隣の物です', at: point, ui: [game.touch.targetPad.querySelector(next ? '.fps-dpad__btn--right' : '.fps-dpad__btn--up')] };
@@ -693,7 +693,7 @@ export class TutorialGuide {
   deliverStep(needs) {
     const { hub, panels, hud } = this.game;
     if (hub.launch) return this.leaveStep() ?? { text: '打ち上げを見守る', role: 'シャトルが戻ると、新しい設備が使えるようになります', at: this.centerOf(this.game.hubBuilding, 3.4) };
-    if (needs.some((entry) => entry.amount > 0)) return this.hubStep('deliver', '納品', () => ({ text: click('持ち物から倉庫へ入れる'), role: '納品した品物は、ロケットの横の倉庫に入ります', ui: ['.panel .deliver-button'] }));
+    if (needs.some((entry) => entry.amount > 0)) return this.hubStep('deliver', '納品', () => ({ text: click(this.labelOf(panels.panel.querySelector('.deliver-button'), '持ち物から倉庫へ入れる')), role: '納品した品物は、ロケットの横の倉庫に入ります', ui: ['.panel .deliver-button'] }));
     if (!hub.canLaunch) return this.leaveStep() ?? { text: `前のシャトルが戻るのを待つ（あと${hub.shuttleSecondsLeft}秒）`, role: '戻ったら、次を打ち上げられます' };
     const role = '打ち上げると納品が完了します。シャトルが戻ると、次に使う設備が解放されます';
     if (!panels.isOpen && hud.launchButton && !hud.launchButton.hidden && inputMode() !== 'pad') return { text: click('打ち上げ'), role, ui: [hud.launchButton] };

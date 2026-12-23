@@ -1043,10 +1043,12 @@ body.is-compact-portrait .tutorial-guide:not(.is-inline) { top: calc(var(--pc-ta
   .tutorial-guide:not(.is-inline), body.is-touch .tutorial-guide:not(.is-inline) {
     top: calc(8px + var(--safe-top));
     left: calc(8px + var(--safe-left));
-    width: calc(50 * var(--vw, 1vw) - 8px);
+    width: calc(45 * var(--vw, 1vw));
   }
   body.is-guiding #ui-root > .sonar-status { bottom: auto !important; top: calc(var(--guide-bottom, 74px) + 4px) !important; }
   body.is-guiding:has(.sonar-status:not([hidden])) .hud-toasts { top: calc(var(--guide-bottom, 74px) + 34px) !important; }
+  /* 建築中は右半分が建築メニューなので、左に寄せる */
+  body.is-guiding:has(.tutorial-guide.is-building) :is(.sonar-status, .hud-toasts) { left: calc(8px + var(--safe-left)) !important; transform: none; justify-items: start; }
   body.is-guiding .hud-task:has(.build-memo) { top: calc(var(--guide-bottom, 74px) + 4px); }
 }
 @media (prefers-reduced-motion: reduce) {
