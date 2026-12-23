@@ -29,6 +29,10 @@ import { DIRS, dirBetween, opposite, turn } from '../world/directions.js';
 import { itemEnds, exitTargetCell, localToWorldCell, portOutsideCell, worldPorts, buildingCells } from './shapes.js';
 import { connectorPoint, isWireAnchorDef, isPowerDef, wireLength } from './power.js';
 import { collectPipeNetwork, findEndConnection, continueFromPipe } from './pipeLinks.js';
+import { guideText } from '../ui/inputGuide.js';
+
+/** 青い候補マスの案内（inputGuide.js の書式） */
+const EXTEND_HINT = '<kb>青いマスをクリックすると</kb><touch>青いマスをタップすると</touch><pad>[DPAD]で青いマスの方へ押すと</pad>、その方向へ伸ばせます';
 
 /** 建築メニューの分類（表示順） */
 export const BUILD_CATEGORIES = [
@@ -164,6 +168,7 @@ export class BuildMode {
     this.active = true;
     this.removeMode = false;
     this.lineStart = null;
+    this.game.touch?.onBuildStart();
     this.focus.copyFrom(this.game.player.position);
     // 一人称視点のままの建築（2026-12-16 ユーザー「一人称視点でフルプレイ可能に」）: 真上の見下ろしにせず、画面の中央に置く
     if (!this.game.fpAim?.viewFirst) this.game.cameraRig.setMode('build');
@@ -826,11 +831,46 @@ export class BuildMode {
   /* なぞって敷く（ベルト・パイプ・線路）                              */
   /* ------------------------------------------------------------ */
   /** 押した所から、なぞった道筋どおりに敷く。動かさずに離したら従来の「始点→終点」のクリック操作になる */
-  /** スマホで1本指のスライドが「見る場所の移動」になるか（なぞって敷く物を選んでいる間は、なぞりに使う） */
-  get touchPans() {
-    if (!this.active) return false;
-    const def = this.selectedDef;
-    return this.removeMode || !def || def.placement !== 'line';
+  /*
+   * スマホ（#744）: 1本指は設置（置く場所を指で動かす）となぞって敷く、2本指はいつも移動とカメラ距離。
+   * 2本目の指を置いたら、1本目の指で動かした置き場所・なぞりを指を置く前に戻す（決めた始点は残す）
+   */
+  beginTouch(point) {
+    this.touchBefore = { cursor: this.cursor, lastPointer: this.lastPointer, pointerStale: this.pointerStale, pickedForRemoval: this.pickedForRemoval };
+    this.touchStart = point;
+    this.touchMoved = false;
+    this.onPointerMove(point);
+  }
+
+  moveTouch(point) {
+    if (!this.touchStart) return;
+    // 指の小さなぶれはタップのまま（なぞりの遊び E14 と同じ 10px）
+    if (!this.touchMoved && Math.hypot(point.x - this.touchStart.x, point.y - this.touchStart.y) <= 10) return;
+    this.touchMoved = true;
+    this.onPointerMove(point);
+  }
+
+  abortTouch() {
+    this.trace = null;
+    this.touchStart = null;
+    if (!this.touchBefore) return;
+    Object.assign(this, this.touchBefore);
+    this.touchBefore = null;
+    this.refreshPreview();
+  }
+
+  /** 2本指のスライドで見る場所を動かす（px。指の下の地面が指に付いてくる） */
+  slideView({ x, y }) {
+    if (!x && !y) return;
+    const rig = this.game.cameraRig;
+    const w = this.game.canvas.clientWidth || 1;
+    const h = this.game.canvas.clientHeight || 1;
+    const perPixel = w < h ? (rig.zoom * 0.8) / w : rig.zoom / h;
+    const forward = rig.groundForward();
+    const right = rig.groundRight();
+    this.focus.x += (-right.x * x + forward.x * y) * perPixel;
+    this.focus.z += (-right.z * x + forward.z * y) * perPixel;
+    this.pointerStale = true; // 決めた置き場所は地面の位置で残す
   }
 
   onPointerDown(point, event) {
@@ -917,7 +957,7 @@ export class BuildMode {
     for (const piece of plan.pieces) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
     this.applyPipeRewires(plan.rewires);
     this.rememberTail(def, trace.cells);
-    this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました${this.lineTail ? '（青いマスをタップ／クリックすると、その方向へ伸ばせます）' : ''}`);
+    this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました${this.lineTail ? `（${guideText(EXTEND_HINT)}）` : ''}`);
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
     return true;
@@ -1112,6 +1152,10 @@ export class BuildMode {
    */
   onPointerUp(point, event) {
     if (!this.active) return false;
+    const moved = event.pointerType === 'touch' && this.touchMoved;
+    this.touchBefore = null;
+    this.touchStart = null;
+    this.touchMoved = false;
     this.lastPointer = point;
     this.pointerStale = false;
     this.cursor = this.cursorFromScreen(point);
@@ -1120,7 +1164,7 @@ export class BuildMode {
       if (this.finishTrace()) return true;
     }
     // 1.0.0 E5: 敷いたベルトの終点の先（青い候補マス）をタップ／クリックしたら、その方向へ伸ばす
-    if (event.button !== 2 && this.cursor && !this.lineStart && this.canExtend(this.selectedDef)) {
+    if (!this.removeMode && event.button !== 2 && this.cursor && !this.lineStart && this.canExtend(this.selectedDef)) {
       if (this.extendFromTail(this.cursor)) return true;
       // 置いてあるベルトの開いた終点をタップ／クリックしたら、そこから伸ばす候補を出す（2026-12-11 ユーザー）
       const end = this.openBeltEndAt(this.cursor);
@@ -1128,7 +1172,7 @@ export class BuildMode {
         this.lineTail = end;
         if (!this.tailGhostPieces()) this.lineTail = null;
         else {
-          this.game.hud.toast('青いマスをタップ／クリックすると、その方向へ伸ばせます');
+          this.game.hud.toast(guideText(EXTEND_HINT));
           this.refreshPreview();
           return true;
         }
@@ -1148,8 +1192,9 @@ export class BuildMode {
       this.removeAtCursor();
       return true;
     }
-    // 撤去は確認を出さない（2026-12-16 ユーザー決定）。スマホもタップしたらすぐ撤去する
+    // 撤去は確認を出さない（2026-12-16 ユーザー決定）。スマホもタップしたらすぐ撤去する（指をずらして離したときは、選ぶだけ）
     if (isTouch && this.removeMode) {
+      if (moved) return true;
       this.removeAtCursor();
       return true;
     }
@@ -1168,7 +1213,7 @@ export class BuildMode {
   /** 設置または撤去を確定（タッチの「設置／撤去」ボタンからも呼ぶ） */
   confirm() {
     if (!this.cursor) {
-      this.game.hud.toast('設置する場所をタップしてください');
+      this.game.hud.toast(guideText('設置する場所を<kb>クリックして</kb><touch>タップして</touch><pad>照準で選んで</pad>ください'));
       return;
     }
     if (this.removeMode) {
@@ -1340,7 +1385,7 @@ export class BuildMode {
     const game = this.game;
     const train = game.rail.trainTailNear(this.cursor.x + 1, this.cursor.z + 1, 5);
     if (!train) {
-      game.hud.toast('先頭車か最後尾の車両の近くの線路をクリックしてつないでください', 'warn');
+      game.hud.toast('先頭車か最後尾の車両の近くの線路に置いてください', 'warn');
       return;
     }
     if (!game.creative && !game.factory.materials.hasAll(def.cost ?? [])) {
@@ -1405,7 +1450,7 @@ export class BuildMode {
     }
     if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
     const train = game.rail.spawn(this.cursor.x, this.cursor.z, null, def.trainKind ?? 'freight');
-    game.hud.toast(`${train.name}を置きました（クリックして路線か時刻表に駅を登録${train.kind === 'passenger' ? '・燃料を入れる' : ''}）`);
+    game.hud.toast(`${train.name}を置きました（列車を調べて、路線か時刻表に駅を登録${train.kind === 'passenger' ? '・燃料を入れる' : ''}）`);
     this.refreshPreview();
   }
 
@@ -1418,7 +1463,7 @@ export class BuildMode {
     }
     if (!factory.creative) for (const entry of def.cost ?? []) this.game.factory.materials.remove(entry.item, entry.amount);
     const vehicle = this.game.vehicles.spawn(def.id, this.cursor.x, this.cursor.z, this.rotation);
-    this.game.hud.toast(`${vehicle.name}を置きました（近づいて F で運転）`);
+    this.game.hud.toast(guideText(`${vehicle.name}を置きました（近づいて {vehicle} で運転）`));
     this.refreshPreview();
   }
 

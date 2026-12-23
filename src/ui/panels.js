@@ -23,7 +23,8 @@ import { insertWagon, canRunBothWays } from '../systems/rail.js';
 import { AUDIO_BUSES } from '../core/audio.js';
 import { BGM_CREDITS } from '../systems/bgm.js';
 import { icon } from './icons.js';
-import { padHint, padText, padGlyph } from './padGlyphs.js';
+import { padHint, padGlyph, PAD_WORDS } from './padGlyphs.js';
+import { guide, guideText, inputMode } from './inputGuide.js';
 import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey } from '../systems/gameSettings.js';
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
 import { GEAR_SLOTS } from '../systems/gear.js';
@@ -38,9 +39,6 @@ function roundBuffer(buffer) {
   return buffer ? { item: buffer.item, amount: Math.round(buffer.amount * 10) / 10 } : null;
 }
 
-/** コントローラーのボタン名（説明の文字用） */
-const PAD_WORDS = { A: 'A', B: 'B', X: 'X', Y: 'Y', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', L3: '左スティック押し込み', R3: '右スティック押し込み', VIEW: 'ビュー', MENU: 'メニュー(≡)' };
-
 /** 操作説明のコントローラー表（割り当ては src/input/gamepad.js。探索のボタンはオプションで変えた割り当てを出す） */
 function padHelpRows(settings) {
   const b = (action) => (settings?.pad[action] ?? []).map((name) => PAD_WORDS[name] ?? name).join('・') || '（なし）';
@@ -49,7 +47,7 @@ function padHelpRows(settings) {
     ['探索', `${b('attack')} 攻撃・使う（ホットバーで選んでいる物で変わる。武器=攻撃、食べ物=食べる、種=蒔く）/ ${b('sonar')} ソナー / ${b('reload')} リロード（銃）/ ${b('dash')} ダッシュ / 銃・弓を持っている間は LT 長押しで構える（一人称・右スティックで狙う）/ ${b('hotbarPrev')}・${b('hotbarNext')} ホットバー / 十字←→ 調べる対象の左右切り替え / 十字↑↓ ズーム（一番近いときにもう一度↑で一人称視点、一人称視点の↓で三人称）/ メニュー(≡) オプション`],
     ['調べる対象', `↓ の付いた設備などを ${b('interact')} で調べる / 十字←→ 左右の隣の対象に切り替え`],
     ['メニュー', `${b('inventory')} 持ち物 / メニュー(≡) オプション（設定・操作設定・Mod。セーブ・マップ・クリエイティブもここから）`],
-    ['運転', `RT アクセル / LT ブレーキ（止まると後退）/ 左スティック ハンドル / A 強ブレーキ / ${b('interact')}・B 降りる / ${b('inventory')} 積み荷（積み荷の無い乗り物は持ち物）/ 右スティック カメラ / 十字↑↓ ズーム`],
+    ['運転', `RT アクセル / LT ブレーキ（止まると後退）/ 左スティック ハンドル / A 強ブレーキ / B 降りる / ${b('inventory')} 積み荷（積み荷の無い乗り物は持ち物）/ 右スティック カメラ / 十字↑↓ ズーム`],
     ...PAD_HELP,
   ];
 }
@@ -224,7 +222,7 @@ export class Panels {
 
   header(title, subtitle) {
     return el('header', { class: 'panel__header' }, [
-      el('div', {}, [el('h2', { class: 'panel__title', text: title }), subtitle ? el('p', { class: 'panel__subtitle', text: subtitle }) : null]),
+      el('div', {}, [el('h2', { class: 'panel__title', text: title }), subtitle ? guide('p', 'panel__subtitle', subtitle) : null]),
       this.closeButton(),
     ]);
   }
@@ -243,9 +241,9 @@ export class Panels {
     const pick = this.pickedInventoryIndex();
     const picked = pick !== null ? stacks[pick] : null;
     const pickedGear = picked ? this.game.gear.slotFor(picked.itemId) : null;
-    const detail = el('p', { class: 'inventory-detail', 'aria-live': 'polite', text: picked
+    const detail = guide('p', 'inventory-detail', picked
       ? `${data.itemName(picked.itemId)} ×${picked.amount}（全部で ${inventory.count(picked.itemId)}）。${pickedGear ? `左の「${data.itemName(picked.itemId)}」の装備枠を押すと装備します。` : ''}動かす先の枠を押してください`
-      : stacks.some(Boolean) ? '枠をドラッグするか、押して選んでから別の枠を押すと移動できます。選んだら下の帯で数を決めて分けられます' : 'まだ何も持っていません。鉄鉱石の鉱床に近づいて採掘しましょう。' });
+      : stacks.some(Boolean) ? '<kb>枠をドラッグするか、押して選んでから別の枠を押すと移動できます。</kb><touch>枠を押して選んでから別の枠を押すか、長押ししてドラッグすると移動できます。</touch><pad>[A]で枠を選び、移動先の枠で[A]を押すと移動できます。</pad>選んだら下の帯で数を決めて分けられます' : 'まだ何も持っていません。鉄鉱石の鉱床に近づいて採掘しましょう。', { 'aria-live': 'polite' });
     const grid = this.inventoryGrid();
     return [
       this.header('持ち物', `${inventory.usedStacks()} / ${inventory.maxStacks} 枠を使用（1枠64個まで）`),
@@ -305,9 +303,7 @@ export class Panels {
         this.sortButton('inventory', '持ち物を整理'),
       ]),
       this.inventoryGrid(),
-      el('p', { class: 'panel__subtitle xfer-help xfer-help--mouse kb-only', text: 'アイコンをドラッグして出し入れ。右クリックで半分を選ぶ、Shift＋クリックかダブルクリックで反対側へ全部送る。押して選ぶと数を決めて分けられます。' }),
-      el('p', { class: 'panel__subtitle xfer-help xfer-help--touch', text: 'アイコンを長押ししてドラッグで出し入れ。押して選ぶと下の帯で数を決め、置きたい枠を押して移動・分割できます。' }),
-      padText('[A]で枠を選び、移動先の枠で[A]を押すと移動。選んだら下の帯で数を決めて分けられます。', 'p', 'panel__subtitle pad-only'),
+      guide('p', 'panel__subtitle xfer-help', '<kb>アイコンをドラッグして出し入れ。右クリックで半分を選ぶ、Shift＋クリックかダブルクリックで反対側へ全部送る。押して選ぶと数を決めて分けられます。</kb><touch>アイコンを長押ししてドラッグで出し入れ。押して選ぶと下の帯で数を決め、置きたい枠を押して移動・分割できます。</touch><pad>[A]で枠を選び、移動先の枠で[A]を押すと移動。選んだら下の帯で数を決めて分けられます。</pad>'),
     ];
   }
 
@@ -442,7 +438,7 @@ export class Panels {
       el('h3', { class: 'save-section__title', text: '武器・道具（ホットバーに登録）' }),
       rows.length
         ? el('ul', { class: 'craft-list' }, rows)
-        : el('p', { class: 'panel__empty', text: '武器と道具は装備製作台、銃のアタッチメントはガンスミス台で作れます。食べ物（目玉焼き・焼き魚など）は調理機で作れます（手に入れると空きスロットへ自動で入ります）。ピッケルと斧はホットバーではなく、上の装備枠に入れておくと、何を持っていても鉱石・木の近くで採取できます。ソナーは V キー（スマホはソナーボタン）でいつでも使えます。' }),
+        : guide('p', 'panel__empty', '武器と道具は装備製作台、銃のアタッチメントはガンスミス台で作れます。食べ物（目玉焼き・焼き魚など）は調理機で作れます（手に入れると空きスロットへ自動で入ります）。ピッケルと斧はホットバーではなく、上の装備枠に入れておくと、何を持っていても鉱石・木の近くで採取できます。ソナーは{sonar}でいつでも使えます。'),
     ];
   }
 
@@ -725,7 +721,7 @@ export class Panels {
       ...(game.vehicles.canAutoDrive(vehicle) ? this.vehicleLineSection(vehicle) : []),
       bed ? el('h3', { class: 'panel__section', text: `荷台（${game.vehicles.storageBoxOf(vehicle).usedStacks()} / ${bedStacks} スタック・合計 ${game.vehicles.cargoCount(vehicle)} 個）` }) : null,
       bed ? this.boxGrid(`vbed-${vehicle.id}`, vehicle.storage, bedStacks, { label: '荷台', fullReason: () => '荷台がいっぱいです' }) : null,
-      bed ? el('p', { class: 'panel__subtitle', 'data-live': 'vehicle-cargo', text: `持ち物とアイコンをドラッグして出し入れできます。トラックターミナルの横に止まると、ターミナルの「積む／降ろす」設定に合わせて自動で出し入れします。${vehicle.lastTransfer ? `（${vehicle.lastTransfer}）` : ''}` }) : null,
+      bed ? guide('p', 'panel__subtitle', `持ち物とのあいだで、アイコンを{drag}して出し入れできます。トラックターミナルの横に止まると、ターミナルの「積む／降ろす」設定に合わせて自動で出し入れします。${vehicle.lastTransfer ? `（${vehicle.lastTransfer}）` : ''}`, { 'data-live': 'vehicle-cargo' }) : null,
       bed ? el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', disabled: !game.vehicles.cargoCount(vehicle), onclick: () => {
         const box = game.vehicles.storageBoxOf(vehicle);
         let full = false;
@@ -762,8 +758,7 @@ export class Panels {
           this.close();
         }, text: '回収する' }),
       ]),
-      el('p', { class: 'panel__subtitle kb-only', text: '運転: アクセル W/↑、ブレーキ S/↓（止まると後退）、ハンドル A D/← →、Space 強いブレーキ、F で降りる。スマホは画面のアクセル・ブレーキ・← →。土台（道路）の上は速く、未舗装は遅く滑りやすい。'.replace('F で降りる', 'E で降りる') }),
-      padText('運転: [RT]アクセル [LT]ブレーキ（止まると後退）[LS]ハンドル [A]強いブレーキ [X]降りる。土台（道路）の上は速く、未舗装は遅く滑りやすい。', 'p', 'panel__subtitle pad-only'),
+      guide('p', 'panel__subtitle', '運転: <kb>アクセル {moveUp+}、ブレーキ {moveDown+}（止まると後退）、ハンドル {moveLeft} {moveRight}、強いブレーキ {handbrake}</kb><touch>右下のアクセル・ブレーキ（止まると後退）、左下の ← → でハンドル</touch><pad>[RT]アクセル [LT]ブレーキ（止まると後退）[LS]ハンドル [A]強いブレーキ</pad>、{exitVehicle} で降りる。土台（道路）の上は速く、未舗装は遅く滑りやすい。'),
     ];
     return content;
   }
@@ -1730,7 +1725,7 @@ export class Panels {
       this.header(def.name, def.description),
       el('p', { class: 'panel__subtitle', text: subtitle }),
       grid,
-      rows.length ? null : el('p', { class: 'panel__empty', text: def.deathCrate ? '空です。' : '空です。下の持ち物からアイコンをドラッグして入れられます。' }),
+      rows.length ? null : guide('p', 'panel__empty', def.deathCrate ? '空です。' : '空です。下の持ち物からアイコンを{drag}して入れられます。'),
       el('div', { class: 'panel__actions' }, [
         rows.length > 1 ? this.sortButton(building.storage, '倉庫を整理') : null,
         el('button', { class: 'btn', type: 'button', disabled: rows.length === 0, onclick: () => {
@@ -2079,7 +2074,7 @@ export class Panels {
     })));
     const subtitles = {
       deliver: '作業を選んで、ロケットの横の倉庫へ納品。揃ったら打ち上げ。',
-      cloud: 'Hub のスタック倉庫（クラウドストレージ）。アイコンをドラッグして出し入れ。Hub を移設しても中身は失われません。',
+      cloud: 'Hub のスタック倉庫（クラウドストレージ）。アイコンを{drag}して出し入れ。Hub を移設しても中身は失われません。',
       workbench: '手作り。製作ボタンを押している間だけ進む（短押しで連続製作）。数字は今の素材で出来上がる個数。作業台は Hub にしかありません。',
       power: 'Hub 内蔵の発電所（バイオマス発電機と同じ。木材で最大30MW）。背面の接続口に電柱から電線をつなぐと、通常の電力ネットワークに送電します。',
       shop: `チケットで品物と交換します。チケットは軌道エレベーターの便とランダムタスクでもらえます（所持 ${this.game.hub.tickets}枚）。`,
@@ -2139,7 +2134,7 @@ export class Panels {
       el('p', { class: 'panel__subtitle', text: `保管 ${cloud.usedStacks()} / ${cloud.stacks} スタック${factory.features.has('cloud_storage') ? '・インターネット解放済み（どこからでも出し入れできます）' : ''}` }),
       grid,
       Object.keys(factory.cloudCounts).length > 1 ? el('div', { class: 'panel__actions' }, [this.sortButton(factory.cloudCounts, '保管を整理')]) : null,
-      Object.keys(factory.cloudCounts).length ? null : el('p', { class: 'panel__empty', text: 'まだ何も保管していません。下の持ち物からアイコンをドラッグして入れられます。' }),
+      Object.keys(factory.cloudCounts).length ? null : guide('p', 'panel__empty', 'まだ何も保管していません。下の持ち物からアイコンを{drag}して入れられます。'),
     ];
   }
 
@@ -2255,7 +2250,7 @@ export class Panels {
         if (event.detail !== 0 || performance.now() - keyToggleAt < 400) return;
         handcraft.toggleHolding();
       },
-    }, [icon('hammer', { size: 22 }), el('span', { class: 'craft-bench__button-text', text: '製作' }), el('span', { class: 'craft-bench__hint' }, ['長押し', el('span', { class: 'craft-bench__key kb-only', text: '・Space' }), padHint(['X', 'RT'], null, 'craft-bench__pad')])]);
+    }, [icon('hammer', { size: 22 }), el('span', { class: 'craft-bench__button-text', text: '製作' }), el('span', { class: 'craft-bench__hint' }, ['長押し', guide('span', 'craft-bench__key kb-only', '・{jump}'), padHint(['X', 'RT'], null, 'craft-bench__pad')])]);
 
     const bench = el('div', { class: 'craft-bench', dataset: { live: 'craft-bench' } }, [info, bar, button]);
     this.updateCraftBench(bench, handcraft);
@@ -2408,8 +2403,8 @@ export class Panels {
         el('span', { class: 'task-head__index', text: indexText }),
         el('h3', { class: 'task-head__title', text: picked.title }),
       ]),
-      picked.description ? el('p', { class: 'panel__subtitle', text: picked.description }) : null,
-      picked.hint ? el('p', { class: 'task-hint', text: `ヒント: ${picked.hint}` }) : null,
+      picked.description ? guide('p', 'panel__subtitle', picked.description) : null,
+      picked.hint ? guide('p', 'task-hint', `ヒント: ${picked.hint}`) : null,
       el('ul', { class: 'req-grid' }, rows),
       unlockNames.length || featureNames.length ? el('p', { class: 'unlock-line', text: `納品して完了すると解放: ${[...unlockNames, ...featureNames].join('、')}` }) : null,
     );
@@ -2663,7 +2658,7 @@ export class Panels {
       debug: () => this.renderOptionsDebug(),
     }[this.optionsTab]?.() ?? [];
     return [
-      this.header('オプション', fromTitle ? '設定・操作設定・操作説明（Esc / コントローラーの B で閉じる）。' : game.touch?.enabled ? '設定・操作設定（UI配置もここ）・Mod。セーブは右上の「セーブ」から。' : '設定・操作設定・Mod（Esc / コントローラーの ≡ で開閉）。セーブは右上の「セーブ」から。'),
+      this.header('オプション', fromTitle ? '設定・操作設定・操作説明<kb>（Esc で閉じる）</kb><pad>（[B]で閉じる）</pad>。' : '設定・操作設定<touch>（UI配置もここ）</touch>・Mod<kb>（Esc で開閉）</kb><pad>（[MENU]で開く、[B]で閉じる）</pad>。セーブは<kb|touch>右上</kb|touch><pad>下</pad>の「セーブ」から。'),
       el('div', { class: 'panel__actions options-quick' }, [
         el('button', { class: 'btn btn--primary', type: 'button', onclick: () => this.close(), text: fromTitle ? 'タイトルに戻る' : 'ゲームに戻る' }),
         fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('save') }, [icon('save'), el('span', { class: 'btn__label', text: 'セーブ・ロード' })]),
@@ -2898,11 +2893,11 @@ export class Panels {
     return [
       el('div', { class: 'save-section' }, [
         el('h3', { class: 'save-section__title', text: 'カメラ' }),
-        slider('cameraSensitivity', game.touch?.enabled ? 'ドラッグの感度' : 'マウスの感度', 0.2, 3, 0.1),
+        slider('cameraSensitivity', inputMode() === 'kb' ? 'マウスの感度' : 'ドラッグの感度', 0.2, 3, 0.1),
         slider('padCameraSensitivity', 'コントローラーの感度', 0.2, 3, 0.1),
         check('invertX', '左右を反転する'),
         check('invertY', '上下を反転する'),
-        check('firstPersonView', `一人称視点で遊ぶ（${game.touch?.enabled ? '「視点」ボタン' : `${settings.keyName('view')} キー・右上の目のボタン`}でも切り替え）`, (on) => game.fpAim?.toggleView(on)),
+        check('firstPersonView', `一人称視点で遊ぶ（${guideText('<kb>{view} キー・右上の目のボタン</kb><touch>{view} ボタン</touch><pad>一番近いときに[DPAD_UP]、戻るときは[DPAD_DOWN]</pad>')}でも切り替え）`, (on) => game.fpAim?.toggleView(on)),
         check('driveCameraFollow', '運転中はカメラを車の後ろに回す'),
         el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', onclick: () => {
           settings.resetCamera();
@@ -2917,7 +2912,7 @@ export class Panels {
         this.renderUiScaleSection(),
         check('showPerf', '負荷表示（FPS など）を出す', (on) => { game.hud.showPerf = on; }),
         // スマホ縦画面のコンパクトUI（2026-12-10。src/ui/portraitCompact.js）
-        check('compactPortrait', 'スマホ縦画面はコンパクトなUIにする（課題はタップでたたむ）'),
+        check('compactPortrait', guideText('スマホ縦画面はコンパクトなUIにする（課題は<touch>タップで</touch>たたむ）')),
         // 整理ボタンの並べ方（2026-12-15 ユーザー: 種類順と名前順を設定で切り替え）
         el('label', { class: 'field sound-settings__row options-row' }, [
           el('span', { text: '整理ボタンの並べ方' }),
@@ -3726,7 +3721,7 @@ export class Panels {
       ['スライディング', k('slide'), 'スライド'],
       ['ジャンプ', k('jump'), 'ジャンプ'],
       ['調べる・採掘・実行', `${k('interact')} / 対象をクリック`, '「調べる」ボタン / 対象をタップ'],
-      ['乗り降り', k('vehicle'), '案内ボタン / 降りるボタン'],
+      ['乗り降り', k('vehicle'), '「調べる」ボタンで乗る / 「降りる」ボタン'],
       ['リロード（銃）', k('reload'), 'リロードボタン'],
       ['構える（銃・弓、一人称）', `右クリック長押し（${k('aim')} で切り替え）。構えている間はマウスで視点・左クリックで画面の中央へ撃つ`, '「構える」ボタンで切り替え。画面をなぞって視点・攻撃ボタンで画面の中央へ撃つ'],
       ['一人称視点 ⇔ 三人称視点', `${k('view')} / 右上の目のボタン。一人称の間はマウスで視点（カーソルが外れたら画面をクリック）・画面の中央が調べる・撃つ向き。銃・弓は構えずに撃つと腰だめ`, '「視点」ボタンで切り替え。画面をなぞって視点・画面の中央の物を調べる・撃つ'],
@@ -3735,7 +3730,9 @@ export class Panels {
       ['カメラ自由回転', '右ドラッグ / 中ドラッグ（銃・弓を持っている間の右ボタンは構える）', '画面をドラッグ'],
       ['建築モード', k('build'), '建築'],
       ['オプション', 'Esc', '右上の歯車ボタン'],
-      ['ベルトを引く', '始点・終点をクリック（Escで取消）', '始点・終点をタップ→決定'],
+      ['ベルトを引く', 'なぞって敷く / 始点・終点をクリック（右クリック・Esc で取消）', '1本指でなぞって敷く / 始点・終点をタップ→決定'],
+      ['建築中の移動', `${k1('moveUp')}${k1('moveLeft')}${k1('moveDown')}${k1('moveRight')} / ホイールでカメラ距離`, '2本指のスライド（開閉でカメラ距離）'],
+      ['建築の終了', `${k('build')} / Esc`, '「終了」ボタン'],
       ['設置する高さ', `${k1('levelUp')} 上げる / ${k1('levelDown')} 下げる`, '高さの上下ボタン'],
       ['上下の方式（階段/垂直）', k('liftMode'), '上下ボタン'],
       ['持ち物', k('inventory'), '持ち物'],
@@ -3747,22 +3744,32 @@ export class Panels {
       ['カメラ距離', `ホイール / ${k1('zoomIn')} / ${k1('zoomOut')}`, '2本指でピンチ'],
       ['負荷表示', k('perf'), 'オプションの設定'],
     ];
+    // 今の入力方法の表だけを出し、ほかの入力方法は押したら出す（#702・#703）
+    const table = (heads, body) => el('div', { class: 'help-table-wrap' }, [
+      el('table', { class: 'help-table' }, [
+        el('thead', {}, [el('tr', {}, heads.map((head) => el('th', { text: head })))]),
+        el('tbody', {}, body.map((row) => el('tr', {}, row.map((cell) => el('td', { text: cell }))))),
+      ]),
+    ]);
+    const sections = {
+      kb: () => [el('h3', { class: 'save-section__title', text: 'キーボード・マウス' }), table(['操作', 'キー'], rows.map(([name, key]) => [name, key]))],
+      touch: () => [el('h3', { class: 'save-section__title', text: 'スマホ（タッチ）' }), table(['操作', '画面の操作'], rows.map(([name, , touch]) => [name, touch]))],
+      pad: () => [
+        el('h3', { class: 'save-section__title', text: 'コントローラー（Xbox 系）' }),
+        el('p', { class: 'save-note', text: 'iOS・Android・Windows・Mac のブラウザで使えます。つないだら一度ボタンを押してください。' }),
+        table(['場面', '操作'], padHelpRows(settings)),
+      ],
+    };
+    const now = inputMode();
+    const others = Object.keys(sections).filter((mode) => mode !== now);
     return [
       this.header('操作方法', 'スライディング中にジャンプすると、勢いを保ったまま少し速く移動できます。'),
-      el('div', { class: 'help-table-wrap' }, [
-        el('table', { class: 'help-table' }, [
-          el('thead', {}, [el('tr', {}, [el('th', { text: '操作' }), el('th', { text: 'PC' }), el('th', { text: 'スマホ' })])]),
-          el('tbody', {}, rows.map((row) => el('tr', {}, row.map((cell) => el('td', { text: cell }))))),
-        ]),
-      ]),
-      el('h3', { class: 'save-section__title', text: 'コントローラー（Xbox 系）' }),
-      el('p', { class: 'save-note', text: 'iOS・Android・Windows・Mac のブラウザで使えます。つないだら一度ボタンを押してください。画面を触るとスマホのボタン表示に戻ります。' }),
-      el('div', { class: 'help-table-wrap' }, [
-        el('table', { class: 'help-table' }, [
-          el('thead', {}, [el('tr', {}, [el('th', { text: '場面' }), el('th', { text: '操作' })])]),
-          el('tbody', {}, padHelpRows(this.game.settings).map((row) => el('tr', {}, row.map((cell) => el('td', { text: cell }))))),
-        ]),
-      ]),
+      ...sections[now](),
+      el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', 'aria-expanded': String(Boolean(this.helpAll)), onclick: () => {
+        this.helpAll = !this.helpAll;
+        this.render();
+      }, text: this.helpAll ? 'ほかの操作方法をたたむ' : 'ほかの操作方法も見る' })]),
+      ...(this.helpAll ? others.flatMap((mode) => sections[mode]()) : []),
       el('h3', { class: 'save-section__title', text: 'このプロトタイプの流れ' }),
       el('ol', { class: 'flow-list' }, [
         el('li', { text: '近くの鉄鉱石の鉱床で採掘（リズムに合わせて押すと速くなる）' }),

@@ -17,7 +17,8 @@ import { PALETTE, POD_HATCH, buildEscapePodModel } from '../render/models.js';
 import { footprintCenter } from '../world/buildGrid.js';
 import { el } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { keyActionText, padActionHint, padHint } from '../ui/padGlyphs.js';
+import { guide } from '../ui/inputGuide.js';
+import { padHint } from '../ui/padGlyphs.js';
 
 const { TransformNode, MeshBuilder, StandardMaterial, Color3, Vector3 } = BABYLON;
 
@@ -419,10 +420,27 @@ body.is-touch .hub-guide { top: calc(170px + var(--safe-top, 0px)); }
 @media (max-width: 600px) {
   .hub-guide { top: calc(150px + var(--safe-top, 0px)); left: 8px; width: calc(100% - 16px); padding: 9px 11px; }
   .hub-guide__lead { display: none; }
+  .hub-guide__step:not(.is-now) { display: none; } /* 2.18.3: 縦画面は今の手順だけ（下の操作ボタンを覆っていた） */
   .hub-guide__title { font-size: 14px; margin-bottom: 4px; }
   .hub-guide__step { font-size: 12px; }
 }
 body.is-compact-portrait .hub-guide { top: calc(var(--pc-task-bottom, 140px) + 6px); }
+/* 2.18.3: 狭い画面の建築中は、置き場所が見えるよう、今の手順だけの小さな札にする（画面の真ん中を覆っていた） */
+/* 横画面の低い画面: 左の操作ボタン・スティックに重ならないよう、左上の課題の札の右に、今の手順だけで出す */
+@media (orientation: landscape) and (max-height: 520px) {
+  .hub-guide, body.is-touch .hub-guide { top: calc(50px + var(--safe-top, 0px)); left: calc(min(200px, 26 * var(--vw, 1vw)) + 18px + var(--safe-left, 0px)); width: min(260px, calc(30 * var(--vw, 1vw))); padding: 6px 34px 6px 10px; }
+  .hub-guide.is-building .hub-guide__sub { display: none; }
+  .hub-guide .hub-guide__eyebrow, .hub-guide .hub-guide__lead, .hub-guide .hub-guide__step:not(.is-now) { display: none; }
+  .hub-guide .hub-guide__title { font-size: 13px; margin: 0 0 3px; }
+  .hub-guide .hub-guide__step { font-size: 11px; }
+}
+@media (max-width: 600px), (max-height: 500px) {
+  .hub-guide.is-building { padding: 6px 36px 6px 10px; }
+  .hub-guide.is-building .hub-guide__eyebrow,
+  .hub-guide.is-building .hub-guide__title,
+  .hub-guide.is-building .hub-guide__lead,
+  .hub-guide.is-building .hub-guide__step:not(.is-now) { display: none; }
+}
 `;
 
 const LEAD_TEXT = 'Hub は納品と技術解放の拠点です。取り出した部品一式で、好きな所に1つだけ建てられます。ポッドがあった広場が平らでおすすめです。';
@@ -496,32 +514,23 @@ export class HubBuildGuide {
   }
 
   stepContent(index) {
-    const touch = document.body.classList.contains('is-touch');
-    const key = (text) => el('span', { class: 'hub-guide__key', text });
-    if (index === 0) {
-      return [
-        el('span', { class: 'hub-guide__text' }, touch
-          ? ['右上の「建築」ボタンで建築メニューを開く']
-          : ['建築メニューを開く（', keyActionText('build', 'hub-guide__key kb-only'), padActionHint('build'), ' か右上の「建築」）']),
-      ];
-    }
+    if (index === 0) return [guide('span', 'hub-guide__text', '<kb>建築メニューを開く（{build} か右上の「建築」）</kb><touch>右上の「建築」ボタンで建築メニューを開く</touch><pad>{build}で建築メニューを開く</pad>')];
     if (index === 1) {
       return [
         el('span', { class: 'hub-guide__text', text: 'タブ「Hub・特殊」を開いて「Hub」を選ぶ' }),
-        el('span', { class: 'hub-guide__sub', text: '光っている所を押してください' }),
+        guide('span', 'hub-guide__sub', '<kb|touch>光っている所を押してください</kb|touch><pad>[LB][RB]で選べます</pad>'),
       ];
     }
     return [
       el('span', { class: 'hub-guide__text', text: '枠が緑の所に置く' }),
-      el('span', { class: 'hub-guide__sub' }, touch
-        ? ['置きたい所をタップして「置く」で決定。5×5 なので広い所に']
-        : ['クリックで決定。', key('R'), 'で向きを回せます。5×5 なので広い所に']),
+      guide('span', 'hub-guide__sub', '<kb>クリックで決定。</kb><touch>置きたい所をタップして「設置する」で決定。</touch><pad>照準を合わせて[A]で決定。</pad>{rotate} で向きを回せます。5×5 なので広い所に'),
     ];
   }
 
   refresh() {
     if (!this.root || this.root.hidden) return;
     const now = this.step();
+    this.root.classList.toggle('is-building', Boolean(this.game.buildMode?.active) && now < 3);
     if (now >= 3) {
       this.highlight(-1);
       if (!this.completedAt) {
@@ -534,9 +543,8 @@ export class HubBuildGuide {
       } else if (performance.now() - this.completedAt > 5000) this.close();
       return;
     }
-    if (now !== this.lastStep || this.touchWas !== document.body.classList.contains('is-touch')) {
+    if (now !== this.lastStep) {
       this.lastStep = now;
-      this.touchWas = document.body.classList.contains('is-touch');
       this.list.replaceChildren(...[0, 1, 2].map((index) => el('li', {
         class: `hub-guide__step${index < now ? ' is-done' : index === now ? ' is-now' : ''}`,
       }, [el('span', { class: 'hub-guide__num', text: index < now ? '✓' : String(index + 1) }), el('span', {}, this.stepContent(index))])));

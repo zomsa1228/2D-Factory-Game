@@ -28,6 +28,7 @@ import { InputManager } from './input/inputManager.js';
 import { GamepadControls } from './input/gamepad.js';
 import { applyUiInsets, GameSettings } from './systems/gameSettings.js';
 import { setBindingResolvers, refreshBindingHints } from './ui/padGlyphs.js';
+import { guideText, refreshGuides, watchInputMode } from './ui/inputGuide.js';
 import { Player } from './entities/player.js';
 import { Inventory } from './systems/inventory.js';
 import { Factory } from './systems/factory.js';
@@ -391,11 +392,13 @@ class Game {
     // オプション画面の設定（キー割り当て・カメラ感度など。2026-12-03）
     this.settings = new GameSettings();
     this.input = new InputManager(canvas, this.settings.keyBindings());
-    setBindingResolvers({ pad: (action) => this.settings.padButton(action), key: (action) => this.settings.keyName(action) });
+    setBindingResolvers({ pad: (action) => this.settings.padButton(action), key: (action) => this.settings.keyName(action), keys: (action) => this.settings.keyNames(action) });
+    watchInputMode(); // 入力方法が変わったら案内の言葉を書き直す（#696・#702〜#704）
     this.settings.onChange((settings) => {
       this.input.setKeyBindings(settings.keyBindings());
       this.frameScheduler?.configure({ vsync: settings.get('vsync'), fpsLimit: settings.get('fpsLimit') });
       refreshBindingHints();
+      refreshGuides();
       applyUiInsets(settings);
       setViewScaleSetting(settings.get('uiScale'));
     });
@@ -1610,9 +1613,7 @@ class Game {
     this.playerModel.root.setEnabled(false);
     document.body.classList.add('is-riding', 'is-driving');
     this.touch.resetDrive();
-    this.hud.toast(this.touch.enabled
-      ? '列車の運転: アクセルで進む、ブレーキで止まる（止まってから押すと向きを変える）。分岐は ← → で選ぶ'
-      : `列車の運転: W/↑ で進む、S/↓ でブレーキ（止まってから押すと向きを変える）、分岐は A D/← → で選ぶ、${this.settings.keyName('vehicle')} で降りる`);
+    this.hud.toast(guideText('列車の運転: <kb>{moveUp+} で進む、{moveDown+} でブレーキ（止まってから押すと向きを変える）、分岐は {moveLeft} {moveRight} で選ぶ、</kb><touch>アクセルで進む、ブレーキで止まる（止まってから押すと向きを変える）、分岐は ← → で選ぶ、</touch><pad>[RT]で進む、[LT]でブレーキ（止まってから押すと向きを変える）、分岐は[LS]で選ぶ、</pad>{exitVehicle} で降りる'));
     this.events.emit('ride:changed', train);
   }
 
@@ -1635,7 +1636,7 @@ class Game {
     this.playerModel.root.setEnabled(false);
     document.body.classList.add('is-riding');
     this.audio?.play('trainDoor');
-    this.hud.toast(this.touch.enabled ? `${train.name}に乗りました。駅に止まったら「降りる」で降ります` : `${train.name}に乗りました。駅に止まったら ${this.settings.keyName('vehicle')} で降ります`);
+    this.hud.toast(guideText(`${train.name}に乗りました。駅に止まったら {exitVehicle} で降ります`));
     this.events.emit('ride:changed', train);
   }
 
@@ -1695,9 +1696,7 @@ class Game {
     this.playerModel.root.setEnabled(false);
     document.body.classList.add('is-driving');
     this.touch.resetDrive();
-    this.hud.toast(this.touch.enabled
-      ? '運転: 右下のアクセル・ブレーキ（止まると後退）、左下の ← → でハンドル'
-      : `運転: アクセル W/↑、ブレーキ S/↓（止まると後退）、ハンドル A D/← →、${this.settings.keyName('vehicle')} で降りる`);
+    this.hud.toast(guideText('運転: <kb>アクセル {moveUp+}、ブレーキ {moveDown+}（止まると後退）、ハンドル {moveLeft} {moveRight}</kb><touch>右下のアクセル・ブレーキ（止まると後退）、左下の ← → でハンドル</touch><pad>アクセル [RT]、ブレーキ [LT]（止まると後退）、ハンドル [LS]</pad>、{exitVehicle} で降りる'));
     this.events.emit('drive:changed', vehicle);
   }
 
@@ -1774,39 +1773,10 @@ class Game {
       const mouseOrbit = !isTouch && (event.button === 1 || event.button === 2);
       // 2026-12-05 ユーザー: 画面タップで使う動作は廃止したので、道具・武器を持っていても1本指ドラッグは常にカメラ
       const touchOrbit = isTouch && (!this.buildMode.active || this.fpAim?.eyeMode); // 一人称視点の建築はなぞりで見回す
-      // 建築モードのスマホ: なぞって敷く物以外は、1本指のスライドで見る場所を動かす（1.0.0 仕様 6.2）
-      if (isTouch && this.buildMode.active && this.buildMode.touchPans && !this.fpAim?.eyeMode) {
-        this.buildPan = { id: event.pointerId, start: point, last: point, moved: false };
-        try { this.canvas.setPointerCapture?.(event.pointerId); } catch { /* 指がもう離れている */ }
-        return;
-      }
       if (!mouseOrbit && !touchOrbit) return;
       if (event.button === 1) event.preventDefault(); // 中ボタンの自動スクロールを止める
       this.cameraDrag = { id: event.pointerId, start: point, last: point, moved: false };
       try { this.canvas.setPointerCapture?.(event.pointerId); } catch { /* カーソル固定中（一人称）は捕まえられない */ }
-    });
-    this.input.onPointer('move', (point, event) => {
-      const pan = this.buildPan;
-      if (!pan || pan.id !== event.pointerId) return;
-      if (this.input.pinching) {
-        pan.moved = true;
-        pan.last = point;
-        return;
-      }
-      if (!pan.moved && Math.hypot(point.x - pan.start.x, point.y - pan.start.y) > DRAG_THRESHOLD_PX) pan.moved = true;
-      if (pan.moved) {
-        const rig = this.cameraRig;
-        const w = this.canvas.clientWidth || 1;
-        const h = this.canvas.clientHeight || 1;
-        const perPixel = w < h ? (rig.zoom * 0.8) / w : rig.zoom / h;
-        const forward = rig.groundForward();
-        const right = rig.groundRight();
-        const dx = (point.x - pan.last.x) * perPixel;
-        const dy = (point.y - pan.last.y) * perPixel;
-        this.buildMode.focus.x += -right.x * dx + forward.x * dy;
-        this.buildMode.focus.z += -right.z * dx + forward.z * dy;
-      }
-      pan.last = point;
     });
     this.input.onPointer('move', (point, event) => {
       const drag = this.cameraDrag;
@@ -1836,11 +1806,6 @@ class Game {
       drag.last = point;
     });
     const end = (point, event) => {
-      const pan = this.buildPan;
-      if (pan && pan.id === event.pointerId) {
-        this.pointerWasCameraDrag = pan.moved || this.input.pinching;
-        this.buildPan = null;
-      }
       const drag = this.cameraDrag;
       if (!drag || drag.id !== event.pointerId) return;
       this.pointerWasCameraDrag = drag.moved || this.input.pinching;
@@ -1852,6 +1817,7 @@ class Game {
   }
 
   bindPointer() {
+    this.canvas.addEventListener('pointercancel', (event) => { if (event.pointerType === 'touch' && this.buildMode.active) this.buildMode.abortTouch(); });
     this.bindCameraDrag();
     this.bindActions();
     this.input.onPointer('move', (point, event) => {
@@ -1865,20 +1831,28 @@ class Game {
       if (!this.buildMode.active) return;
       this.buildMode.pointerIsTouch = event.pointerType === 'touch';
       this.buildMode.padCell = null;
-      // スライドで動かすときは、指を置いただけでは置き場所を動かさない（離したときにタップなら選ぶ）
-      if (event.pointerType === 'touch' && !this.buildMode.touchPans) this.buildMode.onPointerMove(point);
+      if (event.pointerType === 'touch') {
+        // 2本目の指を置いたら移動・カメラ距離の操作（#744）。1本目の指で始めた設置・なぞりは無かったことにする
+        if (this.input.pinching) {
+          this.buildMode.abortTouch();
+          return;
+        }
+        this.buildMode.beginTouch(point);
+      }
       this.buildMode.onPointerDown(point, event);
     });
     this.input.onPointer('move', (point, event) => {
-      // タッチでも、なぞっている間はカーソルを追う
-      if (this.buildMode.active && event.pointerType === 'touch' && this.buildMode.trace) this.buildMode.onPointerMove(point);
+      // タッチは1本指で置く場所を動かす・なぞって敷く（#744）。2本指は移動とカメラ距離
+      if (!this.buildMode.active || event.pointerType !== 'touch' || this.input.pinching) return;
+      if (!this.fpAim?.eyeMode) this.buildMode.moveTouch(point);
+      else if (this.buildMode.trace) this.buildMode.onPointerMove(point); // 一人称は照準が中央に固定（なぞりは視点の動きで進む）
     });
     this.input.onPointer('up', (point, event) => {
       // 構えている（一人称）間のマウス、銃・弓を持っての右クリックは、調べる・開くのクリックにしない
       if (event.pointerType !== 'touch' && (this.fpAim?.firing || (event.button === 2 && this.fpAim?.canUse()))) return;
-      // ピンチした指を離したときは、クリック扱いにしない（建築中なら途中のなぞりも取り消す）
+      // 2本指の操作の指を離したときは、クリック扱いにしない（決めた始点・置き場所はそのまま残す）
       if (this.input.pinching) {
-        if (this.buildMode.active) this.buildMode.cancelLine?.();
+        if (this.buildMode.active) this.buildMode.abortTouch();
         this.pointerWasCameraDrag = false;
         return;
       }
@@ -2087,7 +2061,7 @@ class Game {
       return;
     }
     if (this.interactionTarget) this.interact();
-    else if (this.touch.enabled && this.targeting.candidates.length) this.hud.toast('十字キーで調べる対象を選んでください');
+    else if (this.touch.enabled && this.targeting.candidates.length) this.hud.toast('右下の十字キーで調べる対象を選んでください');
     else this.hud.toast('近くに調べられるものがありません');
   }
 
@@ -2261,7 +2235,7 @@ class Game {
   placeCharge(equip, aim) {
     const result = this.detonator.place(aim, equip);
     if (!result.ok) this.hud.toast(result.reason, 'warn');
-    else if (result.count === 1) this.hud.toast('爆薬を置きました。長押しで起爆します');
+    else if (result.count === 1) this.hud.toast(guideText('爆薬を置きました。{attack} の長押しで起爆します'));
   }
 
   detonateCharges(equip) {
@@ -2351,7 +2325,7 @@ class Game {
         this.dryHintAt = performance.now();
         const ammoName = equip.ammo ? this.data.itemName(equip.ammo) : '弾';
         if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) this.hud.toast(`${ammoName}がありません。組立機か装備作業場で作れます`, 'warn');
-        else this.hud.toast(`弾切れです。リロード: ${this.touch.enabled ? 'リロードボタン' : this.settings.keyName('reload')}（コントローラーは X）`, 'warn');
+        else this.hud.toast(guideText('弾切れです。{reload} でリロードします'), 'warn');
       }
       return;
     }
@@ -2874,19 +2848,21 @@ class Game {
     if (input.wasPressed('zoomOut')) rig.zoomBy(2);
     const zoomScale = input.consumeZoomScale(); // Ctrl+ホイール・ピンチ
     if (zoomScale !== 1) rig.zoomScale(zoomScale);
+    const slide = input.consumeTwoFingerSlide(); // 建築中の移動（スマホ。#744）
 
     const move = input.moveVector();
 
-    // 旅客列車に乗っている間: 降りる（E/F）・持ち物・ソナー・ズームだけ
+    // 旅客列車に乗っている間: 降りる（乗り降りのキー）・持ち物・ソナー・ズームだけ
     if (this.riding) {
       if (input.wasPressed('cancel')) {
         this.panels.open('options');
         return;
       }
-      if (input.wasPressed('vehicle') || input.wasPressed('interact')) {
+      if (input.wasPressed('vehicle')) {
         this.exitTrain();
         return;
       }
+      if (input.wasPressed('interact')) this.hud.toast(guideText('{exitVehicle} で降ります'));
       const ridingTrain = this.rail.trains.get(this.riding);
       if (this.trainDriving && ridingTrain) {
         // 列車の手動運転: アクセル W/↑・ブレーキ S/↓（止まっているときに押すと向きを変える）・分岐の選択 A D/← →
@@ -2916,7 +2892,7 @@ class Game {
 
     // 運転中: 車両専用の操作（キャラクター操作とは別。仕様17-1）
     if (this.driving) {
-      // Esc はオプション（2026-12-03 ユーザー指示）。降りるのは F（調べる）
+      // Esc はオプション（2026-12-03 ユーザー指示）。乗るのも降りるのも同じ「乗り降り」のキー（初期は E。#693）
       if (input.wasPressed('cancel')) {
         this.panels.open('options');
         return;
@@ -2925,6 +2901,7 @@ class Game {
         this.exitVehicle();
         return;
       }
+      if (input.wasPressed('interact')) this.hud.toast(guideText('{exitVehicle} で降ります'));
       if (input.wasPressed('inventory')) this.panels.toggle('inventory');
       if (input.wasPressed('sonar')) this.panels.open('sonar'); // ソナーは運転中も使える
       const wheel = input.consumeWheel();
@@ -2972,9 +2949,12 @@ class Game {
         this.buildMode.updateFrame(deltaSeconds, { x: 0, y: 0 });
         const forward = rig.groundForward();
         const right = rig.groundRight();
-        this.moveDirection = { x: forward.x * move.y + right.x * move.x, z: forward.z * move.y + right.z * move.x };
+        // スマホは2本指を置いた所からずらした向きへ歩く（建築中はスティックを出さない。#744）
+        const walk = input.twoFingerStick() ?? move;
+        this.moveDirection = { x: forward.x * walk.y + right.x * walk.x, z: forward.z * walk.y + right.z * walk.x };
         return;
       }
+      this.buildMode.slideView(slide);
       this.buildMode.updateFrame(deltaSeconds, move);
       this.moveDirection = { x: 0, z: 0 };
       return;
@@ -3000,7 +2980,7 @@ class Game {
     const rideKinds = ['vehicle', 'train', 'trainDrive'];
     if (input.wasPressed('vehicle') && rideKinds.includes(target?.kind)) this.interact();
     else if (input.wasPressed('interact')) {
-      if (rideKinds.includes(target?.kind) && !input.wasPressed('vehicle')) this.hud.toast(`${this.settings.keyName('vehicle')} で乗ります`);
+      if (rideKinds.includes(target?.kind) && !input.wasPressed('vehicle')) this.hud.toast(guideText('{vehicle} で乗ります'));
       // チェーンソーを持って木を調べたら、押している間チェーンソーで周りの木をまとめて切る（斧より優先）
       else if (target?.kind === 'node' && target.node.tree && this.selectedChainsaw()) this.holdChainsawWith('interact');
       else this.interact();

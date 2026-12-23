@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '22c09d29e704';
+const VERSION = 'd0254fb5133a';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -329,6 +329,7 @@ const PRECACHE = [
   "src/ui/endlessWorldDialog.js",
   "src/ui/hud.js",
   "src/ui/icons.js",
+  "src/ui/inputGuide.js",
   "src/ui/itemIcons.js",
   "src/ui/loadGuardDialog.js",
   "src/ui/logiComms.js",

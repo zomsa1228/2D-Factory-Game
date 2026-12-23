@@ -11,6 +11,7 @@
  * - 長押し（holdSeconds 以上）: 置いた爆薬をすべて起爆する
  * - 爆発の範囲（radius）の木を倒し（木材は半分だけ戻る）、標的にダメージを与える。設備は壊さない
  */
+import { guideText } from '../ui/inputGuide.js';
 
 /** スキャナーで探せるものの種類 */
 export const SCAN_KINDS = [
@@ -120,7 +121,7 @@ export class Detonator {
   /** 爆薬を置く。置けなければ理由を返す */
   place(aim, equip) {
     const { player, factory, renderer } = this.game;
-    if (this.charges.length >= (equip.maxCharges ?? 3)) return { ok: false, reason: `爆薬は${equip.maxCharges ?? 3}個までです。長押しで起爆します` };
+    if (this.charges.length >= (equip.maxCharges ?? 3)) return { ok: false, reason: `爆薬は${equip.maxCharges ?? 3}個までです。${guideText('{attack} の長押しで起爆します')}` };
     const position = player.position;
     let dx = aim.x - position.x;
     let dz = aim.z - position.z;

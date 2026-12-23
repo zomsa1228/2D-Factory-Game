@@ -220,9 +220,13 @@ body.is-touch .build-camera {
   bottom: calc(calc(46 * var(--vh, 1vh)) + 12px + var(--safe-bottom));
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  /* 横画面は右に建築メニューがあるので、課題カードの下（左上）に置く */
-  body.is-touch .build-camera { right: auto; bottom: auto; left: calc(16px + var(--safe-left, 0px)); top: calc(96px + var(--safe-top)); }
+  /* 横画面は右に建築メニューがあるので、左下に置く（建築中はスティックを出さない。#744） */
+  body.is-touch .build-camera { right: auto; left: calc(16px + var(--safe-left, 0px)); bottom: calc(16px + var(--safe-bottom)); }
 }
+/* スマホの建築中: 移動は2本指なのでスティックを出さず、カメラの回転は下の1組だけにする（#744） */
+body.is-touch:has(.build-palette:not([hidden])) .touch-controls .fps-stick,
+body.is-touch:has(.build-palette:not([hidden])) .touch-controls .fps-zone,
+body.is-touch:has(.build-palette:not([hidden])) .hud-menu .btn--camera-turn { display: none; }
 body.is-touch .build-camera .btn { width: 44px; height: 44px; }
 /* ---------- ソナーの札: 画面内は下向きの矢印で地面の鉱床を指す（1.0.0） ---------- */
 .world-overlay .sonar-marker.is-onscreen .sonar-marker__arrow {
@@ -396,7 +400,6 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
     linear-gradient(var(--amber, #f2b233), var(--amber, #f2b233)) center / 100% 2px no-repeat;
   filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));
 }
-.map-view__pad { margin-top: 4px; color: var(--ink-dim, #b9c0c6); font-size: 12px; }
 .map-view__tools { display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .map-view__scale { min-width: 72px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink-dim, #b9c0c6); }
 .map-view__pending { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; padding: 6px; background: var(--well, rgba(0, 0, 0, 0.25)); border-radius: var(--radius, 4px); }
