@@ -54,7 +54,12 @@
       "inputSlots": 1,
       "outputSlots": 1,
       "defaultRecipe": "iron_ingot",
-      "cost": [],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 5
+        }
+      ],
       "description": "鉱石を溶かしてインゴットにする。",
       "powerMW": 4,
       "defaultClockSpeed": 1.0,
@@ -90,7 +95,16 @@
       "inputSlots": 1,
       "outputSlots": 1,
       "defaultRecipe": "iron_plate",
-      "cost": [],
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 5
+        },
+        {
+          "item": "iron_rod",
+          "amount": 5
+        }
+      ],
       "description": "インゴットから基本部品を製作する。",
       "powerMW": 4,
       "defaultClockSpeed": 1.0,
