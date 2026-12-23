@@ -4835,11 +4835,19 @@
     },
     {
       "id": "fertilizer",
-      "name": "肥料",
+      "name": "速度の肥料",
       "category": "farm",
       "color": "#6b5a3a",
       "stackSize": 64,
-      "note": "作物に使うと1段階育つ。投入機でもまける"
+      "note": "まいた後の育つ時間が半分になる。1回の作付けに1度。投入機でもまける"
+    },
+    {
+      "id": "fertilizer_yield",
+      "name": "収穫量の肥料",
+      "category": "farm",
+      "color": "#7a4f2c",
+      "stackSize": 64,
+      "note": "育ちきって刈ったときの収穫物が2倍になる。1回の作付けに1度。投入機でもまける"
     },
     {
       "id": "black_powder",

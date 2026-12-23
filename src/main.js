@@ -75,7 +75,7 @@ import { saveStore } from './core/saveStore.js';
 import { readPendingWorld, clearPendingWorld, browserSaveWorld, makeWorldConfig, reloadIntoWorld, seedFromText } from './systems/worldSession.js';
 import { migrateLegacyPipes } from './systems/pipeLinks.js';
 import { migrateFluidFuels } from './systems/fuelMigration.js';
-import { FarmWorld, CROPS, PLANTABLE } from './systems/farmWorld.js';
+import { FarmWorld, CROPS, PLANTABLE, FERTILIZERS } from './systems/farmWorld.js';
 import { ANIMALS } from './systems/animals.js';
 import { wallBox } from './systems/walls.js';
 import { AreaSystem } from './systems/areas.js';
@@ -231,6 +231,7 @@ class Game {
     this.mapPoints = new MapPoints(this.events);
     this.buildMemo = new BuildMemo(data, this.events); // 建築メモ（2026-12-16）
     this.dayClock = new DayClock(data, this.events); // 昼夜（仕様 13.5）
+    this.hub.dayClock = this.dayClock; // ショップの品替え（ゲーム内7日ごと）
     this.handcraft = new Handcraft(data, this.inventory, this.events);
     /** 装備製作台での手作り（装備だけ。作業場の画面を開いている間だけ進む） */
     this.equipCraft = new Handcraft(data, this.inventory, this.events, EQUIPMENT_STATION);
@@ -1474,6 +1475,8 @@ class Game {
     // 植えるのはホットバーで手に持っている種・人参・ジャガイモ（2026-12-05 ユーザー「ホットバーにあるアイテムを使って」）
     const held = this.hotbar.selectedEntry?.item;
     const seed = held && PLANTABLE[held] && (this.inventory.count(held) > 0 || this.creative) ? held : null;
+    // 肥料は手に持っている方。手に無ければ、持ち物にある肥料のうちまだ効くもの（2026-12-23 肥料2種）
+    const fertilizers = (FERTILIZERS[held] ? [held] : Object.keys(FERTILIZERS)).filter((id) => this.inventory.count(id) > 0);
     for (let x = px - 2; x <= px + 2; x += 1) {
       for (let z = pz - 2; z <= pz + 2; z += 1) {
         const distance = Math.max(0, Math.hypot(x + 0.5 - position.x, z + 0.5 - position.z) - 0.5);
@@ -1483,7 +1486,10 @@ class Game {
         if (entry) {
           const name = CROPS[entry.crop].name;
           if (farm.isMature(entry)) consider({ key: `c:${x},${z}`, kind: 'farmAction', action: 'harvest', x, z, distance, range: reach, label: `${name}を収穫`, markerPosition });
-          else if (this.inventory.count('fertilizer') > 0) consider({ key: `c:${x},${z}`, kind: 'farmAction', action: 'fertilize', x, z, distance, range: reach, label: `${name}に肥料をまく`, markerPosition });
+          else {
+            const item = fertilizers.find((id) => farm.fertilizable(x, z, id).length > 0);
+            if (item) consider({ key: `c:${x},${z}`, kind: 'farmAction', action: 'fertilize', x, z, item, distance, range: reach, label: `${name}に${this.data.itemName(item)}をまく`, markerPosition });
+          }
         } else if (seed && farm.canPlant(x, z)) {
           const y = farm.floorAt(x, z)?.y ?? 0;
           consider({ key: `c:${x},${z}`, kind: 'farmAction', action: 'plant', x, z, item: seed, distance, range: reach, label: `${this.data.itemName(seed)}を植える`, markerPosition: { x: x + 0.5, y: y + 1.2, z: z + 0.5 } });
@@ -1532,7 +1538,7 @@ class Game {
       const planted = farm.plant(target.x, target.z, target.item, this.creative ? Infinity : this.inventory.count(target.item));
       if (planted && !this.creative) this.inventory.remove(target.item, planted);
     } else if (target.action === 'fertilize') {
-      if (farm.fertilize(target.x, target.z)) this.inventory.remove('fertilizer', 1);
+      if (farm.fertilize(target.x, target.z, target.item)) this.inventory.remove(target.item, 1);
     } else if (target.action === 'feed') {
       if (farm.animals.feed(target.animal, target.item)) this.inventory.remove(target.item, 1);
       else this.hud.toast('今は食べません');
