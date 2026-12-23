@@ -243,9 +243,9 @@ export function buildSmelterModel(scene) {
   glowBox(scene, glowMaterial(scene, PALETTE.glowTeal), 0.24, 0.12, 0.02, 0.72, 0.52, -0.715, root);
 
   // 煙（小さな多面体を上昇させる、ローポリの煙）。1.0.0 段階6: 精錬炉ごとのメッシュをやめ、
-  // 全部の精錬炉の煙を1つの thin instance（puffField）にまとめて描く（スマホは1台3個、PCは5個）
+  // 全部の精錬炉の煙を1つの thin instance（puffField）にまとめて描く（1台3個）
   const field = puffField(scene);
-  const puffCount = field.mobile ? 3 : 5;
+  const puffCount = 3;
   const puffs = [];
   for (let i = 0; i < puffCount; i += 1) puffs.push({ age: i / puffCount });
 
@@ -921,7 +921,6 @@ export function puffField(scene) {
   const field = {
     mesh,
     count: 0,
-    mobile: Boolean(window.matchMedia?.('(pointer: coarse)').matches),
     begin() { field.count = 0; },
     /** world: 設備の root の行列、(x, y, z): root から見た位置 */
     push(world, x, y, z, scale, rotY) {

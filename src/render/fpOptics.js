@@ -81,7 +81,7 @@ function reticleMat(scene, name, url, crop) {
 
 /**
  * 一人称のサイトを作る
- * @param {object} o { scene, gunNode, equip（gunsmith.apply 済み）, sightBox（付けたサイトの箱、銃の座標）, points, handgun, mobile }
+ * @param {object} o { scene, gunNode, equip（gunsmith.apply 済み）, sightBox（付けたサイトの箱、銃の座標）, points, handgun, scopeTextureSize（スコープに映す絵の画素数） }
  * @returns {{ type, eye: Vector3, eyeDistance: number, nodes: TransformNode, update(fp, view, camera), dispose() } | null}
  */
 export function buildOptic(o) {
@@ -178,7 +178,7 @@ export function buildOptic(o) {
     cup.rotation.x = Math.PI / 2;
     cup.position.set(cx, cy, rearZ - 0.002);
     // 拡大の絵
-    const size = o.mobile ? 256 : 512;
+    const size = o.scopeTextureSize;
     // 5つ目の引数 false: 画面の横長の比率ではなく、絵（正方形）の比率で描く（横長のままだと丸いレンズの中で伸び縮みする）
     const rtt = new RenderTargetTexture('fp_scope_rtt', size, scene, false, false);
     const cam = new FreeCamera('fp_scope_cam', Vector3.Zero(), scene);

@@ -154,19 +154,16 @@ export class WorldRenderer {
     sun.specular = Color3.FromHexString('#fff0d4');
 
     // 影: 輪郭がくっきりしつつ、ギザギザしないPCF（仮: 品質は中）
-    // 影の画像の大きさ: スマホは 1024（2026-12-03 FPS改善。config.rendering.shadowMapSize / shadowMapSizeMobile）
-    const isMobileDevice = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-    const shadowMapSize = (isMobileDevice ? this.data.config.rendering?.shadowMapSizeMobile : this.data.config.rendering?.shadowMapSize) ?? 2048;
-    this.shadowGenerator = new ShadowGenerator(shadowMapSize, sun);
+    const rendering = this.data.config.rendering;
+    this.shadowGenerator = new ShadowGenerator(rendering.shadowMapSize, sun);
     this.shadowGenerator.usePercentageCloserFiltering = true;
     this.shadowGenerator.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
     this.shadowGenerator.bias = 0.0012;
     this.shadowGenerator.normalBias = 0.015;
     this.shadowGenerator.setDarkness(0.35);
     // 影はカメラの見ている所の周り（一定の大きさ）だけに付ける。太陽の位置は updateStreaming で追従させる
-    const isMobile = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
     sun.autoUpdateExtends = false;
-    sun.shadowFrustumSize = (isMobile ? this.data.config.rendering?.shadowSizeMobile : this.data.config.rendering?.shadowSize) ?? 110;
+    sun.shadowFrustumSize = rendering.shadowSize;
     sun.shadowMinZ = 1;
     sun.shadowMaxZ = 320;
     this.sun = sun;
@@ -204,9 +201,7 @@ export class WorldRenderer {
     const border = worldLayout.borderWidth;
     const hubDef = this.data.buildings.get('hub');
     const hubCenter = footprintCenter(worldLayout.hub.x, worldLayout.hub.z, hubDef.size, 0);
-    const rendering = this.data.config.rendering ?? {};
-    const mobile = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-    const pick = (key, fallback) => (mobile ? rendering[`${key}Mobile`] : undefined) ?? rendering[key] ?? fallback;
+    const { rendering } = this.data.config;
 
     this.worldConfig = worldConfig;
     this.worldLayout = worldLayout;
@@ -217,15 +212,15 @@ export class WorldRenderer {
     this.hubCenter = hubCenter;
     this.terrainSource = this.createTerrainSource(worldConfig, worldLayout, hubCenter);
     this.terrainStreamer = new TerrainStreamer(scene, this.terrainSource, {
-      nearDistance: pick('terrainNearDistance', 170),
-      farDistance: pick('terrainFarDistance', 620),
-      farStep: pick('terrainFarStep', 4),
+      nearDistance: rendering.terrainNearDistance,
+      farDistance: rendering.terrainFarDistance,
+      farStep: rendering.terrainFarStep,
       shadowGenerator: this.shadowGenerator,
-      shadowDistance: pick('terrainShadowDistance', 70),
+      shadowDistance: rendering.terrainShadowDistance,
     });
-    this.decorationDistance = pick('decorationDistance', 130);
-    this.groundCoverDistance = pick('groundCoverDistance', 80);
-    this.setupFog(this.terrainStreamer.farDistance, rendering);
+    this.decorationDistance = rendering.decorationDistance;
+    this.groundCoverDistance = rendering.groundCoverDistance;
+    this.setupFog(rendering);
 
     // 建築用の不可視の地面（ポインター位置からセルを求めるための当たり判定）
     // 無限ワールド（大きさ Infinity）は、見ている所に付いて動く広い板にする（updateStreaming で動かす）
@@ -373,14 +368,14 @@ export class WorldRenderer {
     if (toon?.setFloat) toon.setFloat('uExposure', 1.04 * (0.5 + 0.5 * light));
   }
 
-  /** 遠景を霧で溶かす（遠さが分かり、地形の切れ目も見えない） */
-  setupFog(farDistance, rendering) {
+  /** 遠景を霧で溶かす（遠さが分かり、短くした描画距離の端も見えない） */
+  setupFog(rendering) {
     const scene = this.scene;
     scene.fogMode = BABYLON.Scene.FOGMODE_LINEAR;
     const clear = scene.clearColor;
     scene.fogColor = new Color3(clear.r, clear.g, clear.b);
-    scene.fogStart = rendering.fogStart ?? farDistance * 0.35;
-    scene.fogEnd = rendering.fogEnd ?? farDistance * 0.92;
+    scene.fogStart = rendering.fogStart;
+    scene.fogEnd = rendering.fogEnd;
   }
 
   /**
@@ -480,8 +475,7 @@ export class WorldRenderer {
    * 影の範囲（shadowSize の半分）より外だけにして、影の見た目は変えない。設備には使わない（ユーザー指示）。
    */
   setupImpostors(rendering) {
-    const isMobile = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-    const near = (isMobile ? rendering.impostorNearDistanceMobile : rendering.impostorNearDistance) ?? (isMobile ? 45 : 60);
+    const near = rendering.impostorNearDistance;
     this.impostorNear2 = near * near;
     this.impostors = null;
     this.nodeImpostorProto = new Map();
@@ -503,8 +497,7 @@ export class WorldRenderer {
       }
       temporary.push(model.root);
     }
-    const frameSize = (isMobile ? rendering.impostorFrameSizeMobile : rendering.impostorFrameSize) ?? 64;
-    this.impostors = new ImpostorSystem(this.scene, sources, { frameSize });
+    this.impostors = new ImpostorSystem(this.scene, sources, { frameSize: rendering.impostorFrameSize });
     this.decorationProtoIndex = new Map();
     for (const mesh of [...prototypes.tree, ...prototypes.rock]) this.decorationProtoIndex.set(mesh, this.impostors.protoIndex(mesh.name));
     this.impostors.onReady = () => {
@@ -2092,10 +2085,7 @@ export class WorldRenderer {
     // 1.0.0 段階6: ベルトの品物と設備の動きは、見ている所の近くだけ（遠くは描かない・止める。シミュレーションは変わらない）
     const camera = this.scene.activeCamera;
     const center = camera?.target ?? camera?.getTarget?.() ?? null;
-    const rendering = this.data.config.rendering ?? {};
-    const mobile = this.isMobileView ??= Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-    const itemRadius = (mobile ? rendering.beltItemRadiusMobile : rendering.beltItemRadius) ?? (mobile ? 70 : Infinity); // PC は減らさない（ユーザー「あくまでスマホ時」）
-    const animRadius = (mobile ? rendering.animateRadiusMobile : rendering.animateRadius) ?? (mobile ? 60 : Infinity);
+    const { beltItemRadius: itemRadius, animateRadius: animRadius } = this.data.config.rendering;
     if (conveyor) {
       this.transportModels.update(deltaSeconds, conveyor.spacing);
       const r2 = itemRadius * itemRadius;

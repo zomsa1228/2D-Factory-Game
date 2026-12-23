@@ -958,7 +958,7 @@ export class FirstPersonAim {
       }
       builtInScopeBox = { min, max, center: min.add(max).scale(0.5) };
     }
-    const optic = buildOptic({ scene, gunNode, equip, sightBox, points: { ...points, butt: P(spec.butt, [0, 0, -0.3]) }, handgun, gunTop, scale: s, irons: glb?.irons ?? null, profile: glb?.profile ?? null, builtInScopeBox, mobile: Boolean(game.touch?.enabled) });
+    const optic = buildOptic({ scene, gunNode, equip, sightBox, points: { ...points, butt: P(spec.butt, [0, 0, -0.3]) }, handgun, gunTop, scale: s, irons: glb?.irons ?? null, profile: glb?.profile ?? null, builtInScopeBox, scopeTextureSize: game.data.config.rendering.scopeTextureSize });
     if (optic && sightNode) sightNode.setEnabled(false);
     // 照準線の低い銃（ボルトアクション・AK など）は、先台を握る左手が照星を隠さないよう、手の上端を照準線より下へ
     if (optic && !handgun && optic.type === 'iron') {
