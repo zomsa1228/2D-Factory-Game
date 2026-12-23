@@ -883,22 +883,25 @@ export class ChunkedWorld {
       const band = this.computeBands({ [resource]: spec.band })[resource];
       const random = createSeededRandom(this.seed + 4300 + order);
       const count = spec.count ?? 2;
-      const baseAngle = random() * Math.PI * 2;
-      for (let index = 0; index < count; index += 1) {
-        for (let tries = 0; tries < 200; tries += 1) {
-          const angle = baseAngle + ((index + (random() - 0.5) * 0.9) / count) * Math.PI * 2;
-          const distance = band.min + random() * (band.max - band.min);
+      const biomeIndex = spec.biome ? this.biomes.findIndex((biome) => biome.id === spec.biome) : -1;
+      const reach = this.endless ? band.max * 4 : Math.hypot(this.sizeX, this.sizeZ) / 2;
+      let placed = 0;
+      // 近い所から順に、外へ広げながら探す（決まった土地が遠くにしか無いワールドのため）
+      for (let far = band.max; placed < count; far *= 1.35) {
+        for (let tries = 0; tries < 1500 && placed < count; tries += 1) {
+          const angle = random() * Math.PI * 2;
+          const distance = band.min + random() * (Math.min(far, reach) - band.min);
           const cx = Math.floor((this.hubCenter.x + Math.cos(angle) * distance) / CHUNK);
           const cz = Math.floor((this.hubCenter.z + Math.sin(angle) * distance) / CHUNK);
           const x = cx * CHUNK + 4 + Math.floor(random() * (CHUNK - 10));
           const z = cz * CHUNK + 4 + Math.floor(random() * (CHUNK - 10));
-          const purity = index === 0 ? 'normal' : pickPurity(random());
-          if (!this.chunkInWorld(cx, cz) || !this.nodeSpotOk(x, z)) continue;
+          if (!this.chunkInWorld(cx, cz) || (biomeIndex >= 0 && this.computeCell(x, z).biome !== biomeIndex) || !this.nodeSpotOk(x, z)) continue;
           if (list.some((node) => Math.hypot(node.x - x, node.z - z) < 24)) continue;
           if (this.nodesOfChunk(cx, cz).some((node) => Math.hypot(node.x - x, node.z - z) < 8)) continue;
-          list.push({ id: `node_${x}_${z}`, resource, purity, x, z, y: this.computeCell(x, z).level, extra: true });
-          break;
+          list.push({ id: `node_${x}_${z}`, resource, purity: placed === 0 ? 'normal' : pickPurity(random()), x, z, y: this.computeCell(x, z).level, extra: true });
+          placed += 1;
         }
+        if (far >= reach) break;
       }
     });
     // 場所を決めるために作った分は、足した鉱床を入れて作り直す

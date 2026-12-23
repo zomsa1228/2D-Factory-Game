@@ -73,17 +73,17 @@ const check = (name, ok, detail = '') => {
       if (!extra) delete config.extraNodes;
       const made2 = new ChunkedWorld(config, world.biomes, world.hubSize);
       made2.ensureNodesAround(made2.hubCenter.x, made2.hubCenter.z, 720);
-      return { all: [...made2.resourceNodes.values()], extra: made2.extraNodes };
+      return { all: [...made2.resourceNodes.values()], extra: made2.extraNodes, mountain: made2.extraNodes.every((node) => made2.biomes[made2.computeCell(node.x, node.z).biome].id === 'mountains') };
     };
     const rows = [];
     for (const [seed, generator] of [[4242, 4], [7, 4], [99, 3], [12345, 2]]) {
       const before = list(false, seed, generator).all.map((node) => `${node.id}:${node.resource}:${node.purity}`).sort().join();
       const after = list(true, seed, generator);
-      rows.push({ seed, generator, same: before === after.all.filter((node) => !node.extra).map((node) => `${node.id}:${node.resource}:${node.purity}`).sort().join(), count: after.extra.length });
+      rows.push({ seed, generator, same: before === after.all.filter((node) => !node.extra).map((node) => `${node.id}:${node.resource}:${node.purity}`).sort().join(), count: after.extra.length, mountain: after.mountain });
     }
     return rows;
   });
-  check('硫化ニッケル鉱が2か所以上あり、ほかの鉱床は前と同じ', nodes.every((row) => row.same && row.count >= 2), JSON.stringify(nodes));
+  check('硫化ニッケル鉱が山岳に2か所以上あり、ほかの鉱床は前と同じ', nodes.every((row) => row.same && row.mountain && row.count >= 2), JSON.stringify(nodes));
 
   // 4. 前のセーブ: 合成機・石油コークス・鉱床の上に建っていた設備
   const save = await page.evaluate(() => {
