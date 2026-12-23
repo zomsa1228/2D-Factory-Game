@@ -30,6 +30,8 @@ const LOOP_OF_KIND = {
 const LOOP_OF_ID = {
   smelter: 'fire',
   foundry: 'fire',
+  roaster: 'fire',
+  blast_furnace: 'fire',
   cooker: 'fire',
   biomass_burner: 'fire',
   coal_generator: 'fire',

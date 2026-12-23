@@ -74,7 +74,7 @@ import { Benchmark, BENCHMARK_SEED, BENCHMARK_GENERATOR } from './systems/benchm
 import { saveStore } from './core/saveStore.js';
 import { readPendingWorld, clearPendingWorld, browserSaveWorld, makeWorldConfig, reloadIntoWorld, seedFromText } from './systems/worldSession.js';
 import { migrateLegacyPipes } from './systems/pipeLinks.js';
-import { migrateFluidFuels } from './systems/fuelMigration.js';
+import { migrateFluidFuels, migrateGasRecipes } from './systems/fuelMigration.js';
 import { FarmWorld, CROPS, PLANTABLE, FERTILIZERS } from './systems/farmWorld.js';
 import { ANIMALS } from './systems/animals.js';
 import { wallBox } from './systems/walls.js';
@@ -932,6 +932,7 @@ class Game {
     if (this.driving) this.exitVehicle();
     if (this.riding) this.exitTrain(true);
     this.factory.removeAll();
+    migrateGasRecipes(saved);
     // 切った木を先に消しておく（木の跡に建てた設備が、まだ立っている木と重なって読み込めなくなるのを防ぐ）
     this.restoreTrees(saved.world?.cutTrees ?? [], saved.world?.treeWood ?? {});
     this.restoreRemovedRocks(saved.world?.removedRocks);
@@ -968,7 +969,12 @@ class Game {
         legacyWires.push(building);
         continue;
       }
-      const placed = this.factory.place(building.typeId, building.x, building.z, building.rotation, building);
+      let placed = this.factory.place(building.typeId, building.x, building.z, building.rotation, building);
+      // 2.43.0 で足した鉱床の上に建っていた設備は、鉱床の方をなくして置く
+      if (!placed.ok && this.layout.world?.yieldExtraNodes && this.data.buildings.has(building.typeId)
+        && this.layout.world.yieldExtraNodes(buildingCells(this.data.buildings.get(building.typeId), building))) {
+        placed = this.factory.place(building.typeId, building.x, building.z, building.rotation, building);
+      }
       // 2026-12-05 設備の大きさを変えた。新しい大きさで重なって置けなかった設備は素材を返す
       if (!placed.ok && this.data.buildings.has(building.typeId)) refunds.push(building);
     }

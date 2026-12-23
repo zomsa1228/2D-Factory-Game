@@ -913,6 +913,7 @@ export class Factory {
     }
     if (restore?.fluidIn) building.fluidIn = restore.fluidIn;
     if (restore?.fluidOut) building.fluidOut = restore.fluidOut;
+    if (restore?.ventGas) building.ventGas = true; // 前のセーブの石油コークス作り（fuelMigration.js の migrateGasRecipes）
     if (restore?.fluidOut2) building.fluidOut2 = restore.fluidOut2; // 2つ目の液体の出口（分解機、2026-12-16）
     if (def.kind === 'processor') {
       // 加工設備の材料置き場: 材料ごとの量 { item: amount }（固体・液体とも。2026-11-27 から複数の材料に対応）
@@ -1544,6 +1545,7 @@ export class Factory {
     let outputHasRoom = true;
     for (const output of recipe.outputs) {
       const fluid = isFluidItem(this.data, output.item);
+      if (fluid && this.ventsGas(building, output.item)) continue;
       const buffer = fluid ? building[this.fluidOutKey(recipe, output.item)] : building.output;
       const capacity = fluid ? def.fluidCapacity ?? 50 : this.data.stackSize(output.item) * (def.outputSlots ?? 1);
       if (buffer && buffer.item !== output.item) outputMatches = false;
@@ -1593,6 +1595,7 @@ export class Factory {
     }
     for (const output of recipe.outputs) {
       if (isFluidItem(this.data, output.item)) {
+        if (this.ventsGas(building, output.item)) continue;
         const key = this.fluidOutKey(recipe, output.item);
         building[key] = { item: output.item, amount: (building[key]?.amount ?? 0) + output.amount };
       } else building.output = { item: output.item, amount: (building.output?.amount ?? 0) + output.amount };
@@ -1608,11 +1611,23 @@ export class Factory {
     return fluids.findIndex((entry) => entry.item === item) === 1 ? 'fluidOut2' : 'fluidOut';
   }
 
+  /**
+   * 前のセーブで石油コークスを作っていた精製機は、一酸化炭素の出口をパイプで受けるまで外へ逃がす（出口が詰まって工場が止まらないように）。
+   * パイプをつないだ後と、レシピを選び直した後は、ふつうの設備と同じ。
+   */
+  ventsGas(building, item) {
+    if (!building.ventGas || !this.data.items.get(item)?.gas) return false;
+    const piped = (this.fluids.attachments?.get(building.id) ?? []).some((entry) => entry.port.io === 'out');
+    if (piped) building.ventGas = undefined;
+    return !piped;
+  }
+
   /** もう1回完成させられるか（材料・完成品の置き場） */
   canCraftAgain(building, def, recipe, inputs) {
     if (!recipe.inputs.every((entry) => (inputs[entry.item] ?? 0) >= entry.amount - 1e-6)) return false;
     for (const output of recipe.outputs) {
       const fluid = isFluidItem(this.data, output.item);
+      if (fluid && this.ventsGas(building, output.item)) continue;
       const buffer = fluid ? building[this.fluidOutKey(recipe, output.item)] : building.output;
       const capacity = fluid ? def.fluidCapacity ?? 50 : this.data.stackSize(output.item) * (def.outputSlots ?? 1);
       if (buffer && buffer.item !== output.item) return false;
@@ -1681,6 +1696,7 @@ export class Factory {
     }
     if (building.inputs) building.inputs = {};
     building.recipeId = recipeId;
+    building.ventGas = undefined;
     building.progress = 0;
     // 新しいレシピで出さない液体が出口に残っていたら捨てる（残ったままだと詰まって止まる。2026-12-16）
     const recipe = this.data.recipes.get(recipeId);
@@ -1717,6 +1733,7 @@ export class Factory {
         fluidIn: building.fluidIn,
         fluidOut: building.fluidOut,
         fluidOut2: building.fluidOut2 ?? undefined,
+        ventGas: building.ventGas ?? undefined,
         fluidStore: building.fluidStore,
         storage: building.storage,
         filter: building.filter,

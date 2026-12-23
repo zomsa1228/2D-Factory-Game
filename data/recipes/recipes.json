@@ -271,6 +271,10 @@
         {
           "item": "petroleum_coke",
           "amount": 12
+        },
+        {
+          "item": "carbon_monoxide",
+          "amount": 4
         }
       ]
     },
@@ -6052,7 +6056,7 @@
     {
       "id": "ammonia",
       "name": "アンモニア",
-      "building": "synthesizer",
+      "building": "blender",
       "seconds": 2,
       "inputs": [
         {
@@ -6314,6 +6318,463 @@
         {
           "item": "fertilizer_yield",
           "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "ammonia_synthesizer",
+      "name": "アンモニア",
+      "building": "synthesizer",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "nitrogen",
+          "amount": 2
+        },
+        {
+          "item": "hydrogen",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammonia",
+          "amount": 4
+        }
+      ],
+      "legacy": true
+    },
+    {
+      "id": "split_ammonia",
+      "name": "アンモニアを分ける（ニッケル触媒）",
+      "building": "electrolyzer",
+      "seconds": 10,
+      "inputs": [
+        {
+          "item": "ammonia",
+          "amount": 20
+        },
+        {
+          "item": "nickel_ingot",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "hydrogen",
+          "amount": 30
+        },
+        {
+          "item": "nitrogen",
+          "amount": 10
+        }
+      ]
+    },
+    {
+      "id": "split_ammonia_pure",
+      "name": "アンモニアを分ける（高純度ニッケル触媒）",
+      "building": "electrolyzer",
+      "seconds": 10,
+      "inputs": [
+        {
+          "item": "ammonia",
+          "amount": 30
+        },
+        {
+          "item": "pure_nickel",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "hydrogen",
+          "amount": 45
+        },
+        {
+          "item": "nitrogen",
+          "amount": 15
+        }
+      ]
+    },
+    {
+      "id": "ozone",
+      "name": "オゾン",
+      "building": "electrolyzer",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "oxygen",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ozone",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "nickel_oxide",
+      "name": "酸化ニッケル",
+      "building": "roaster",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "nickel_ore",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "nickel_oxide",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "nickel_ingot",
+      "name": "ニッケルインゴット（石油コークス）",
+      "building": "blast_furnace",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "nickel_oxide",
+          "amount": 2
+        },
+        {
+          "item": "petroleum_coke",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "nickel_ingot",
+          "amount": 2
+        },
+        {
+          "item": "carbon_dioxide",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "nickel_ingot_coal",
+      "name": "ニッケルインゴット（石炭）",
+      "building": "blast_furnace",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "nickel_oxide",
+          "amount": 2
+        },
+        {
+          "item": "coal",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "nickel_ingot",
+          "amount": 2
+        },
+        {
+          "item": "carbon_dioxide",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "pure_nickel",
+      "name": "高純度ニッケル",
+      "building": "blender",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "nickel_ingot",
+          "amount": 2
+        },
+        {
+          "item": "carbon_monoxide",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "pure_nickel",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "urea_fertilizer",
+      "name": "速度の尿素肥料",
+      "building": "blender",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "ammonia",
+          "amount": 2
+        },
+        {
+          "item": "carbon_dioxide",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fertilizer",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "id": "urea_fertilizer_yield",
+      "name": "収穫量の尿素肥料",
+      "building": "blender",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "ammonia",
+          "amount": 2
+        },
+        {
+          "item": "carbon_dioxide",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fertilizer_yield",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "id": "semiconductor_ozone",
+      "name": "半導体（オゾン洗浄）",
+      "building": "blender",
+      "seconds": 12,
+      "inputs": [
+        {
+          "item": "ozone",
+          "amount": 2
+        },
+        {
+          "item": "crystal_oscillator",
+          "amount": 1
+        },
+        {
+          "item": "plastic",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "semiconductor",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "id": "fuel_cell",
+      "name": "燃料電池",
+      "building": "blender",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "hydrogen",
+          "amount": 10
+        },
+        {
+          "item": "nickel_ingot",
+          "amount": 1
+        },
+        {
+          "item": "plastic",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fuel_cell",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "nimh_battery",
+      "name": "ニッケル水素電池",
+      "building": "blender",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "nickel_ingot",
+          "amount": 2
+        },
+        {
+          "item": "hydrogen",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "nimh_battery",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "nimh_battery_pure",
+      "name": "ニッケル水素電池（高純度ニッケル）",
+      "building": "blender",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "pure_nickel",
+          "amount": 2
+        },
+        {
+          "item": "hydrogen",
+          "amount": 6
+        }
+      ],
+      "outputs": [
+        {
+          "item": "nimh_battery",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "pack_carbon_monoxide",
+      "name": "一酸化炭素をボンベに詰める",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "carbon_monoxide",
+          "amount": 4
+        },
+        {
+          "item": "empty_cylinder",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "carbon_monoxide_cylinder",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "unpack_carbon_monoxide",
+      "name": "一酸化炭素をボンベから出す",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "carbon_monoxide_cylinder",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "carbon_monoxide",
+          "amount": 4
+        },
+        {
+          "item": "empty_cylinder",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "pack_carbon_dioxide",
+      "name": "二酸化炭素をボンベに詰める",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "carbon_dioxide",
+          "amount": 4
+        },
+        {
+          "item": "empty_cylinder",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "carbon_dioxide_cylinder",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "unpack_carbon_dioxide",
+      "name": "二酸化炭素をボンベから出す",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "carbon_dioxide_cylinder",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "carbon_dioxide",
+          "amount": 4
+        },
+        {
+          "item": "empty_cylinder",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "pack_ozone",
+      "name": "オゾンをボンベに詰める",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "ozone",
+          "amount": 4
+        },
+        {
+          "item": "empty_cylinder",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ozone_cylinder",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "unpack_ozone",
+      "name": "オゾンをボンベから出す",
+      "building": "filler",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "ozone_cylinder",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ozone",
+          "amount": 4
+        },
+        {
+          "item": "empty_cylinder",
+          "amount": 1
         }
       ]
     }

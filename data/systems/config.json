@@ -97,6 +97,10 @@
       "quartz": [240, 560],
       "sulfur": [380, 820]
     },
+    "extraNodes": {
+      "_comment": "2.43.0: 後から足した資源。ほかの鉱床の位置を変えないよう最後に置くので、前のセーブのワールドにも出る。band=スポーンからの距離、count=数。どちらも仮値",
+      "nickel_ore": { "band": [300, 660], "count": 6 }
+    },
     "biomeOnlyNodes": {
       "_comment": "2.23.0 生成4（仕様 #409）: このバイオームの中にだけ出す資源。距離帯の保証もこの中に置く（距離帯の中に間欠泉の土地がほとんど無いワールドには1か所足す）",
       "sulfur": "geyser"
@@ -305,6 +309,14 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ]
     },
@@ -381,6 +393,14 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ]
     },
@@ -439,6 +459,14 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ],
       "_note": "コンテナトラック（2026-12-03、仮値）。トラックと同じ走り。貨物ターミナルの横に止まると自動でコンテナを受け渡す",
@@ -499,6 +527,14 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ],
       "_note": "液体輸送トラック（2026-12-16、仮値）。トラックと同じ走り。タンク（buildings の fluidCapacity）に液体・気体を1種類だけ積む。液体トラックターミナルに止まると fluidPerSecond m³/秒で積み下ろし",
@@ -596,6 +632,14 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ]
     },

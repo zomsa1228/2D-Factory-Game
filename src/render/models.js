@@ -822,6 +822,7 @@ const ORE_COLORS = {
   limestone: ['#cdb27e', '#e8d6a8', '#8a7b60'],
   sulfur: ['#c9b232', '#f0dc5a'],
   bauxite: ['#a4533a', '#cf7c5a'],
+  nickel_ore: ['#8c7f45', '#cdbd72', '#4d5247'],
 };
 
 export function buildOreNodeModel(scene, purity, random, resource = 'iron_ore') {
