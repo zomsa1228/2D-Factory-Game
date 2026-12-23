@@ -191,6 +191,8 @@ export class ChunkedWorld {
     this.resourceBands = this.generator >= 3 ? this.computeBands(worldConfig.resourceBands ?? {}) : {};
     this.fixedNodes = [];
     this.placeFixedNodes();
+    /** 後から足した資源の鉱床（2.43.0 の硫化ニッケル鉱） */
+    this.extraNodes = this.planExtraNodes();
   }
 
   /* ---------------- 地形（セルごとの純粋な関数） ---------------- */
@@ -869,6 +871,66 @@ export class ChunkedWorld {
     }
   }
 
+  /**
+   * 後から足した資源の鉱床（config の extraNodes）。乱数を分けて最後に決めるので、ほかの鉱床の位置と番号は変わらず、
+   * 前のセーブのワールドにも同じように出る。チャンクの端は避ける（隣のチャンクの鉱床と重ならないように）。
+   */
+  planExtraNodes() {
+    const list = [];
+    Object.entries(this.config.extraNodes ?? {}).forEach(([resource, spec], order) => {
+      if (!Array.isArray(spec?.band)) return;
+      const band = this.computeBands({ [resource]: spec.band })[resource];
+      const random = createSeededRandom(this.seed + 4300 + order);
+      const count = spec.count ?? 2;
+      const biomeIndex = spec.biome ? this.biomes.findIndex((biome) => biome.id === spec.biome) : -1;
+      const reach = this.endless ? band.max * 4 : Math.hypot(this.sizeX, this.sizeZ) / 2;
+      let placed = 0;
+      // 近い所から順に、外へ広げながら探す（決まった土地が遠くにしか無いワールドのため）
+      for (let far = band.max; placed < count; far *= 1.35) {
+        for (let tries = 0; tries < 1500 && placed < count; tries += 1) {
+          const angle = random() * Math.PI * 2;
+          const distance = band.min + random() * (Math.min(far, reach) - band.min);
+          const cx = Math.floor((this.hubCenter.x + Math.cos(angle) * distance) / CHUNK);
+          const cz = Math.floor((this.hubCenter.z + Math.sin(angle) * distance) / CHUNK);
+          const x = cx * CHUNK + 4 + Math.floor(random() * (CHUNK - 10));
+          const z = cz * CHUNK + 4 + Math.floor(random() * (CHUNK - 10));
+          if (!this.chunkInWorld(cx, cz) || (biomeIndex >= 0 && this.computeCell(x, z).biome !== biomeIndex) || !this.nodeSpotOk(x, z)) continue;
+          if (list.some((node) => Math.hypot(node.x - x, node.z - z) < 24)) continue;
+          if (this.nodesOfChunk(cx, cz).some((node) => Math.hypot(node.x - x, node.z - z) < 8)) continue;
+          list.push({ id: `node_${x}_${z}`, resource, purity: placed === 0 ? 'normal' : pickPurity(random()), x, z, y: this.computeCell(x, z).level, extra: true });
+          placed += 1;
+        }
+        if (far >= reach) break;
+      }
+    });
+    // 場所を決めるために作った分は、足した鉱床を入れて作り直す
+    if (list.length) {
+      this.chunkNodes.clear();
+      this.resourceNodes.clear();
+    }
+    return list;
+  }
+
+  /**
+   * 前のセーブの設備が、後から足した鉱床の上にあるとき、その鉱床をなくして場所をゆずる。
+   * @returns {boolean} なくした鉱床があれば true（設備を置き直せる）
+   */
+  yieldExtraNodes(cells) {
+    const hit = this.extraNodes.filter((node) => cells.some((cell) => cell.x >= node.x && cell.x < node.x + 2 && cell.z >= node.z && cell.z < node.z + 2));
+    for (const node of hit) {
+      this.extraNodes.splice(this.extraNodes.indexOf(node), 1);
+      this.resourceNodes.delete(node.id);
+      const key = this.chunkKey(Math.floor(node.x / CHUNK), Math.floor(node.z / CHUNK));
+      const chunk = this.chunks.get(key);
+      for (const nodes of new Set([this.chunkNodes.get(key), chunk?.nodes])) {
+        const index = nodes?.indexOf(node) ?? -1;
+        if (index >= 0) nodes.splice(index, 1);
+      }
+      if (chunk) for (let dx = 0; dx < 2; dx += 1) for (let dz = 0; dz < 2; dz += 1) chunk.statics.delete((node.z + dz - chunk.z0) * CHUNK + (node.x + dx - chunk.x0));
+    }
+    return hit.length > 0;
+  }
+
   /** このバイオームに出る鉱床の表。生成3までは、その頃の表（resourcesBefore4）があればそちら */
   resourcesOf(biome) {
     return this.generator < 4 && biome.resourcesBefore4 ? biome.resourcesBefore4 : biome.resources;
@@ -946,6 +1008,7 @@ export class ChunkedWorld {
         nodes.push({ id: `node_${x}_${z}`, resource, purity: pickPurity(hash2(seed + 4, ox, oz)), x, z, y: out.level });
       }
     }
+    for (const node of this.extraNodes ?? []) if (node.x >= x0 && node.x < x0 + CHUNK && node.z >= z0 && node.z < z0 + CHUNK) nodes.push(node);
     this.chunkNodes.set(key, nodes);
     for (const node of nodes) if (!this.resourceNodes.has(node.id)) this.resourceNodes.set(node.id, node);
     return nodes;

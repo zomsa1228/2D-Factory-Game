@@ -97,6 +97,10 @@
       "quartz": [240, 560],
       "sulfur": [380, 820]
     },
+    "extraNodes": {
+      "_comment": "2.43.0: 後から足した資源。ほかの鉱床の位置を変えないよう最後に置くので、前のセーブのワールドにも出る。biome=出る土地（硫化ニッケル鉱は山岳。2026-12-23 ユーザー決定）。band=スポーンからの距離（中に足りなければ外へ広げて探す）、count=数。距離と数は仮値",
+      "nickel_ore": { "biome": "mountains", "band": [300, 660], "count": 6 }
+    },
     "biomeOnlyNodes": {
       "_comment": "2.23.0 生成4（仕様 #409）: このバイオームの中にだけ出す資源。距離帯の保証もこの中に置く（足りなければ外へ探す）。間欠泉の土地は砂漠（荒地）の中にもできる",
       "sulfur": "geyser"
@@ -230,6 +234,7 @@
     "_comment": "摘める草（仕様 #679）。1つ摘むと item が1個入る。フェーズ「農業」の説明「種は草を刈ると手に入ります」に合わせて種。人参とジャガイモは種が無いので、草からまれにそのまま採れる。どれが採れるかは草ごとに決まっていて、weight がその割合（仮）。生える割合は biomes.json の grass",
     "items": [
       { "item": "seeds", "weight": 12 },
+      { "item": "cotton_seeds", "weight": 4 },
       { "item": "carrot", "weight": 1 },
       { "item": "potato", "weight": 1 }
     ]
@@ -304,6 +309,14 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ]
     },
@@ -380,6 +393,14 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ]
     },
@@ -438,6 +459,14 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ],
       "_note": "コンテナトラック（2026-12-03、仮値）。トラックと同じ走り。貨物ターミナルの横に止まると自動でコンテナを受け渡す",
@@ -498,6 +527,14 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ],
       "_note": "液体輸送トラック（2026-12-16、仮値）。トラックと同じ走り。タンク（buildings の fluidCapacity）に液体・気体を1種類だけ積む。液体トラックターミナルに止まると fluidPerSecond m³/秒で積み下ろし",
@@ -595,6 +632,14 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ]
     },

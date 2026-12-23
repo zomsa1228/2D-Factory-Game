@@ -251,6 +251,7 @@ const BUILDERS = {
     for (const [x, , z, h, tilt] of crystals) k.cylinder(c, h, 0.045, 0, x, 0.02, z, { tessellation: 5, rz: tilt * 0.6, rx: tilt * 0.4 });
   },
   bauxite: (k, c) => orePile(k, c, '#8e4430', 61, { rough: 0.3 }),
+  nickel_ore: (k, c) => orePile(k, c, '#5d6b52', 66, { rough: 0.36 }),
   wood: (k, c) => {
     for (const [x, y] of [[-0.05, 0.045], [0.05, 0.045], [0, 0.125]]) {
       k.pipe(c, 0.26, 0.09, x, y, 0, 'z', { tessellation: 7 });
@@ -261,6 +262,17 @@ const BUILDERS = {
   copper_ingot: (k, c) => ingot(k, c),
   steel_ingot: (k, c) => ingot(k, c),
   aluminum_ingot: (k, c) => ingot(k, c),
+  nickel_ingot: (k, c) => ingot(k, c),
+  pure_nickel: (k, c) => {
+    ingot(k, c);
+    k.box('#5fb39a', 0.155, 0.02, 0.04, 0, 0.03, 0); // 純度を上げた印の帯
+  },
+  nickel_oxide: (k, c) => {
+    // 焼いてできた粉の山
+    k.cylinder(c, 0.1, 0.26, 0.03, 0, 0, 0, { tessellation: 9 });
+    k.rock(shade(c, 1.2), 0.035, 0.07, 0.02, 0.05, 91, { subdivisions: 0, rough: 0.3 });
+    k.rock(shade(c, 0.8), 0.03, -0.07, 0.02, -0.05, 92, { subdivisions: 0, rough: 0.3 });
+  },
   iron_plate: (k, c) => {
     k.slab(shade(c, 0.85), 0.24, 0.025, 0.24, 0.035, 0, 0, 0, { ry: 0.12 });
     k.slab(c, 0.24, 0.025, 0.24, 0.035, 0, 0.025, 0);
@@ -356,6 +368,22 @@ const BUILDERS = {
     k.cylinder('#d24a3c', 0.03, 0.03, 0.03, 0, 0.12, -0.06, { tessellation: 8 });
     k.cylinder('#202226', 0.03, 0.03, 0.03, 0, 0.12, 0.06, { tessellation: 8 });
   },
+  nimh_battery: (k, c) => {
+    // 円筒の電池を3本束ねたもの
+    for (const x of [-0.065, 0, 0.065]) {
+      k.cylinder(c, 0.15, 0.06, 0.06, x, 0, 0, { tessellation: 10 });
+      k.cylinder('#c9c5b2', 0.03, 0.062, 0.062, x, 0.1, 0, { tessellation: 10 });
+      k.cylinder(GUNMETAL, 0.015, 0.024, 0.024, x, 0.15, 0, { tessellation: 8 });
+    }
+    k.box(DARK, 0.2, 0.03, 0.07, 0, 0.045, 0);
+  },
+  fuel_cell: (k, c) => {
+    // 板を重ねた形（両端の押さえ板と、間の薄い板）
+    k.slab(GUNMETAL, 0.2, 0.025, 0.2, 0.02, 0, 0, 0);
+    for (let i = 0; i < 5; i += 1) k.box(i % 2 ? '#f4c7e8' : c, 0.17, 0.018, 0.17, 0, 0.025 + i * 0.02, 0);
+    k.slab(GUNMETAL, 0.2, 0.025, 0.2, 0.02, 0, 0.125, 0);
+    for (const x of [-0.05, 0.05]) k.cylinder('#c9c5b2', 0.03, 0.03, 0.03, x, 0.15, 0, { tessellation: 8 });
+  },
   heat_sink: (k, c) => {
     k.box(shade(c, 0.85), 0.21, 0.025, 0.24, 0, 0, 0);
     for (let i = 0; i < 6; i += 1) k.box(c, 0.014, 0.08, 0.24, -0.09 + i * 0.036, 0.025, 0);
@@ -423,11 +451,18 @@ const BUILDERS = {
   oxygen: (k, c) => gasCloud(k, c),
   hydrogen: (k, c) => gasCloud(k, c),
   ammonia: (k, c) => gasCloud(k, c),
+  carbon_monoxide: (k, c) => gasCloud(k, c),
+  carbon_dioxide: (k, c) => gasCloud(k, c),
+  ozone: (k, c) => gasCloud(k, c),
+  nitric_acid: (k, c) => droplet(k, c),
   empty_cylinder: (k) => cylinderBottle(k, null),
   nitrogen_cylinder: (k, c) => cylinderBottle(k, c),
   oxygen_cylinder: (k, c) => cylinderBottle(k, c),
   hydrogen_cylinder: (k, c) => cylinderBottle(k, c),
   ammonia_cylinder: (k, c) => cylinderBottle(k, c),
+  carbon_monoxide_cylinder: (k, c) => cylinderBottle(k, c),
+  carbon_dioxide_cylinder: (k, c) => cylinderBottle(k, c),
+  ozone_cylinder: (k, c) => cylinderBottle(k, c),
   crude_oil: (k, c) => droplet(k, '#2b2622'),
   heavy_oil_residue: (k, c) => droplet(k, c),
   // 2026-12-16: 箱のままだった液体（燃料・ターボ燃料・ロケット燃料・アルミナ溶液・間欠泉）
@@ -677,6 +712,24 @@ const BUILDERS = {
       k.blob(c, 0.022, x, y, 0.12, { subdivisions: 0, sz: 2.2 });
     }
     k.pipe('#a0743a', 0.015, 0.075, 0, 0.035, -0.02, 'z', { tessellation: 8 });
+  },
+  cotton_seeds: (k, c) => {
+    // 種に白い綿毛が少し残る
+    const spots = [[0, 0], [0.045, 0.02], [-0.04, 0.03], [0.02, -0.045], [-0.035, -0.03]];
+    spots.forEach(([x, z], i) => {
+      k.blob(shade(c, 0.8 + (i % 3) * 0.12), 0.022, x, 0.018, z, { subdivisions: 0, sy: 0.75, sz: 1.3 });
+      k.blob('#f4f1e8', 0.011, x, 0.034, z + 0.012, { subdivisions: 0 });
+    });
+  },
+  cotton: (k, c) => {
+    // はじけた綿の実。下に茶色いがく
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i * Math.PI) / 2 + 0.4;
+      k.blob(shade(c, 0.95 + (i % 2) * 0.06), 0.05, Math.cos(a) * 0.045, 0.075, Math.sin(a) * 0.045, { subdivisions: 1 });
+      k.box('#7a5a3a', 0.035, 0.012, 0.08, Math.cos(a + 0.8) * 0.045, 0.025, Math.sin(a + 0.8) * 0.045, { ry: -a - 0.8 + Math.PI / 2 });
+    }
+    k.blob(shade(c, 1.04), 0.045, 0, 0.11, 0, { subdivisions: 1 });
+    k.pipe('#7a5a3a', 0.08, 0.016, 0, 0.012, -0.08, 'z', { tessellation: 6 });
   },
   carrot: (k, c) => {
     k.cylinder(c, 0.2, 0.06, 0.012, 0, 0.035, -0.02, { tessellation: 8, rx: Math.PI / 2 });

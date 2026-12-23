@@ -3016,7 +3016,7 @@
           "amount": 40
         }
       ],
-      "description": "原油から燃料・プラスチック・ゴム・廃重油・石油コークスを、ボーキサイトと水からアルミナ溶液を作る。後ろの左が液体、右がベルトの入口。出口は正面の左がベルト（品物）、右が液体。"
+      "description": "原油から燃料・プラスチック・ゴム・廃重油・石油コークスを、ボーキサイトと水からアルミナ溶液を作る。後ろの左が液体、右がベルトの入口。出口は正面の左がベルト（品物）、右が液体。石油コークスを作ると一酸化炭素が一緒に出るので、右の出口をパイプで受ける。"
     },
     {
       "id": "filler",
@@ -3130,7 +3130,7 @@
           "amount": 20
         }
       ],
-      "description": "まわりの空気を吸い込んで圧縮し、空気（気体）として毎分60m³出す。どこにでも置ける（資源の源は要らない）。正面の左が気体の出口。分解機で窒素と酸素に分ける。"
+      "description": "まわりの空気を吸い込んで圧縮し、空気（気体）として毎分60m³出す。どこにでも置ける（資源の源は要らない）。正面の左が気体の出口。分解機で窒素と酸素、または窒素と二酸化炭素に分ける。"
     },
     {
       "id": "electrolyzer",
@@ -3156,6 +3156,13 @@
           "kind": "fluid",
           "io": "in",
           "x": 0,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 1,
           "z": 2,
           "side": "back"
         },
@@ -3189,11 +3196,112 @@
           "amount": 5
         }
       ],
-      "description": "空気を窒素と酸素に、水を水素と酸素に分ける（レシピで選ぶ）。後ろの左が入口。正面の左が1つ目の出口（窒素・水素）、右が2つ目の出口（酸素）。どちらかの出口が詰まると止まるので、両方をパイプで受ける。"
+      "description": "空気を窒素と酸素（または窒素と二酸化炭素）に、水を水素と酸素に分ける。酸素をオゾンに、アンモニアを水素と窒素にもできる（レシピで選ぶ）。後ろの左が液体・気体の入口、右がベルトの入口で、触媒の要るレシピ（アンモニア＝ニッケル）の触媒を入れる。水は電気だけで分かれるので触媒は要らない。正面の左が1つ目の出口（窒素・水素・オゾン）、右が2つ目の出口（酸素・二酸化炭素・窒素）。どちらかの出口が詰まると止まるので、両方をパイプで受ける。"
+    },
+    {
+      "id": "roaster",
+      "name": "焙焼炉",
+      "kind": "processor",
+      "category": "production",
+      "model": "roaster",
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2.2
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "defaultRecipe": "nickel_oxide",
+      "powerMW": 12,
+      "defaultClockSpeed": 1.0,
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 1,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "steel_beam",
+          "amount": 10
+        },
+        {
+          "item": "reinforced_iron_plate",
+          "amount": 10
+        }
+      ],
+      "description": "鉱石を空気の中で焼く炉。硫化ニッケル鉱を酸化ニッケルにする。入口は後ろの左、出口は正面の左。"
+    },
+    {
+      "id": "blast_furnace",
+      "name": "高炉",
+      "kind": "processor",
+      "category": "production",
+      "model": "blast_furnace",
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 3
+      },
+      "placement": "ground",
+      "inputSlots": 1,
+      "outputSlots": 1,
+      "defaultRecipe": "nickel_ingot",
+      "powerMW": 20,
+      "defaultClockSpeed": 1.0,
+      "ports": [
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 0,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "in",
+          "x": 1,
+          "z": 2,
+          "side": "back"
+        },
+        {
+          "kind": "item",
+          "io": "out",
+          "x": 0,
+          "z": 0,
+          "side": "front"
+        }
+      ],
+      "cost": [
+        {
+          "item": "steel_beam",
+          "amount": 20
+        },
+        {
+          "item": "steel_pipe",
+          "amount": 10
+        },
+        {
+          "item": "motor",
+          "amount": 2
+        }
+      ],
+      "description": "酸化ニッケルを石油コークス（または石炭）と熱してニッケルインゴットにする。後ろの2つがベルトの入口（どちらに何を入れてもよい）、正面の左が出口。"
     },
     {
       "id": "synthesizer",
-      "name": "合成機",
+      "name": "合成機（旧型）",
       "kind": "processor",
       "category": "production",
       "model": "synthesizer",
@@ -3206,7 +3314,7 @@
       "inputSlots": 1,
       "outputSlots": 1,
       "fluidCapacity": 50,
-      "defaultRecipe": "ammonia",
+      "defaultRecipe": "ammonia_synthesizer",
       "powerMW": 40,
       "defaultClockSpeed": 1.0,
       "gas": true,
@@ -3247,7 +3355,8 @@
           "amount": 4
         }
       ],
-      "description": "2種類の気体を高い圧力で合わせる。窒素＋水素でアンモニア。後ろの2つが入口（どちらに何をつないでもよい）、正面の左が出口。"
+      "description": "2.43.0 より前の設備。新しくは建てられない（アンモニアは混合機で作る）。前のセーブに置いてある物は、そのまま窒素と水素からアンモニアを作り続ける。",
+      "legacy": true
     },
     {
       "id": "blender",
@@ -3324,7 +3433,7 @@
           "amount": 4
         }
       ],
-      "description": "液体2種類とベルトの品物2種類を混ぜる。後ろの左2つが液体、右2つがベルトの入口。正面の左が液体、右がベルトの出口。",
+      "description": "液体2種類とベルトの品物2種類を混ぜる。後ろの左2つが液体、右2つがベルトの入口。正面の左が液体、右がベルトの出口。窒素と水素からアンモニア、アンモニアと二酸化炭素から尿素肥料、水素とニッケルから電池なども作る。",
       "fluidCapacity": 50,
       "modelSize": {
         "width": 4,

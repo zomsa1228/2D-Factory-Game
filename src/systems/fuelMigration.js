@@ -17,6 +17,22 @@ export const FUEL_TO_PACKAGED = {
 const FLUID_KEYS = new Set(['inputs', 'fluidIn', 'fluidOut', 'fluidOut2', 'fluidStore', 'fluid', 'networks', 'tank', 'fuelFluid', 'fluidFuel']);
 
 /** セーブ（JSONのオブジェクト）をその場で書き換える。書き換えたら true */
+/** 気体まわりの作り方の版（セーブの gasVersion）。2 = 2.43.0 */
+export const GAS_VERSION = 2;
+
+/**
+ * 2.43.0 より前のセーブの設備を、今の作り方でも動き続ける形にする。
+ * - 合成機: アンモニアのレシピは混合機へ移ったので、置いてある合成機だけが使う古いレシピに付け替える。
+ * - 石油コークスを作っている精製機: 一酸化炭素が一緒に出るようになった。出口をパイプで受けるまでは外へ逃がす。
+ */
+export function migrateGasRecipes(saved) {
+  if ((saved?.gasVersion ?? 1) >= GAS_VERSION) return;
+  for (const building of saved?.factory?.buildings ?? []) {
+    if (building.typeId === 'synthesizer' && building.recipeId === 'ammonia') building.recipeId = 'ammonia_synthesizer';
+    if (building.typeId === 'refinery' && building.recipeId === 'refine_coke') building.ventGas = true;
+  }
+}
+
 /** 液体燃料 → パック燃料。'constructor' など Object の元からある名前に当たらないよう、自分のキーだけ見る（2.10.0 で修正） */
 function packagedOf(id) {
   return typeof id === 'string' && Object.hasOwn(FUEL_TO_PACKAGED, id) ? FUEL_TO_PACKAGED[id] : undefined;
