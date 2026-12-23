@@ -286,7 +286,7 @@ export class FluidSystem {
         if (building.fuelFluid && building.fuelFluid.item !== fluid) return 0;
         return Math.max(0, cap - (building.fuelFluid?.amount ?? 0));
       }
-      if (def.id !== 'freight_station' || building.stationMode !== 'load') return 0;
+      if (def.id !== 'freight_station' || (building.stationMode !== 'load' && !this.factory.lines?.wantsLoadAt(building.id))) return 0;
       if (building.fluidIn && building.fluidIn.item !== fluid) return 0;
       return Math.max(0, cap - (building.fluidIn?.amount ?? 0));
     }

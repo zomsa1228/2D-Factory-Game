@@ -2003,7 +2003,7 @@ body.is-driving .drive-pad {
 }
 
 /* 時刻表・編成の行: 番号・名前のあとにボタンを横に並べる（ボタンの数は行ごとに違う） */
-.schedule-list .schedule-row:not(.line-stop) {
+.schedule-list .schedule-row {
   grid-template-columns: auto 1fr repeat(3, auto);
 }
 
@@ -2707,25 +2707,6 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
   .palette-group { font-size: 10px; margin-top: 2px; }
 }
 
-/* 路線タブ: 停車地の並べ替え・削除 */
-.line-stop {
-  display: grid;
-  grid-template-columns: 2em 1fr auto;
-  align-items: center;
-  gap: 8px;
-}
-.line-stop__tools {
-  display: inline-flex;
-  gap: 4px;
-}
-.line-stop.is-here .line-stop__name {
-  color: var(--accent, #63e3d1);
-  font-weight: 700;
-}
-.line-stop.is-gone .line-stop__name {
-  opacity: 0.5;
-  text-decoration: line-through;
-}
 .panel__subtitle.is-warn {
   color: #f0a24a;
 }

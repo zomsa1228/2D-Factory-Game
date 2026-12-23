@@ -1,0 +1,11 @@
+partdown 2
+part "Truck glass" {
+  material "Glass" (density: 0.0025 g/mm3)
+  color "#3b4d5c"
+  made by cut then grind
+  sketch front_view on yz { pane = polygon([[-136, 113], [-126.4, 154], [-123, 154], [-132.5, 113]]) }
+  windshield = extrude(front_view, 124, both: true)
+  sketch side_view on yz { pane = polygon([[-126, 112], [-117, 152], [-76, 152], [-76, 112]], corner: 3) }
+  sides = extrude(side_view, 142, both: true)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -761,7 +761,7 @@ export class Hud {
         ? `${buildMode.lineStart ? '反対の角をクリック' : '塗る範囲の角をクリック'}（タップ→決定）。土台の上だけ塗れます。R で模様の向き（矢印の向き）を回します。`
         : `${buildMode.lineStart ? '反対の角をクリック' : '敷く範囲の角をクリック'}（タップ→決定）。長方形に土台を敷きます（1辺最大${game.data.config.build.maxAreaSide ?? 32}マス）。敷き終えた範囲にもう一度置くと1段積み重ね、高さを上げると宙に浮かせて置けます。`;
     } else if (def?.placement === 'rail_vehicle') {
-      hintText = '線路の上をクリック（タップ→設置）して列車を置きます。置いたら列車をクリックして、時刻表に駅を登録します。';
+      hintText = '線路の上をクリック（タップ→設置）して列車を置きます。置いたら列車の画面で、走る路線を選びます。';
     } else if ((def?.kind === 'rail' || def?.kind === 'truck_route') && !buildMode.removeMode) {
       hintText = `${isTouch ? '指でなぞると、その道筋に敷きます' : 'ドラッグでなぞると、その道筋に敷きます'}。または${buildMode.lineStart ? '終点をクリック' : '始点をクリック'}してL字に敷きます。隣の${def.kind === 'rail' ? '線路' : '道'}と自動でつながります（向きなし・分岐も可）。`;
     } else if (def?.placement === 'vehicle') {
@@ -858,7 +858,7 @@ export class Hud {
     if (this.driveSpeed.textContent !== kmh) this.driveSpeed.textContent = kmh;
     const cargo = vehicle.storage ? `荷台 ${game.vehicles.cargoCount(vehicle)}個` : vehicle.cargo ? `コンテナ ${game.vehicles.cargoCount(vehicle)}個` : '積み荷なし';
     const fuel = vehicle.fuel ? `燃料 ${game.data.itemName(vehicle.fuel.item)}${vehicle.fuel.amount}` : (vehicle.fuelEnergy ?? 0) > 0 ? '燃料 残りわずか' : '燃料切れ';
-    const carry = game.vehicles.canCarry(vehicle); // 探索車は積み荷なし
+    const carry = game.vehicles.canCarry(vehicle); // 乗用車・探索車は積み荷なし
     // 液体輸送トラック（2026-12-16）: タンクの中身と体力も出す
     const tank = game.vehicles.tankCapacity(vehicle) ? `・${vehicle.tank ? `${game.data.itemName(vehicle.tank.item)} ${Math.round(vehicle.tank.amount)}m³` : 'タンク空'}` : '';
     const hp = vehicle.hp != null ? `・体力 ${Math.ceil(vehicle.hp)}` : '';

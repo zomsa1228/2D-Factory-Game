@@ -1,0 +1,12 @@
+partdown 2
+part "Truck rim" {
+  material "1018 steel"
+  color "#c3c8cb"
+  made by stamp
+  // the outside is +X
+  sketch section on xy { half = polygon([[-5.5, 0], [-5.5, 13.6], [5.5, 13.6], [5.5, 12], [2, 10], [1.5, 6], [5, 5], [6, 3.5], [6, 0]]) }
+  rim = revolve(section, axis: x)
+  sketch holes_view on yz { holes = repeat(circle(r: 1.5), at: ring(center: [0, 0], d: 16, count: 8)) }
+  holes = cut(holes_view, depth: 5, from: -4)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

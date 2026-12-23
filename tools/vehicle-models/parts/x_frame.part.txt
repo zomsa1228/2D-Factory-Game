@@ -1,0 +1,34 @@
+partdown 2
+part "Explorer chassis and guards" {
+  material "1018 steel"
+  color "#4a5057"
+  made by saw then bend then weld
+  sketch rails_plan on xy(58) { rails = rect(10, 236, center: [26, -2]) + rect(10, 236, center: [-26, -2]) + repeat(rect(60, 8), at: [[0, -112], [0, -40], [0, 40], [0, 108]]) }
+  rails = extrude(rails_plan, 13)
+  sketch front_plan on xy(60) { bumper = polygon([[-66, -118], [-60, -130], [60, -130], [66, -118]]) }
+  bumper = extrude(front_plan, 15)
+  hoop = tube(along: [[-34, -127, 66], [-34, -127, 98], [34, -127, 98], [34, -127, 66]], d: 5, bend: 8)
+  sketch winch_view on yz { drum = circle(r: 6, center: [-129, 72]) }
+  winch = extrude(winch_view, 34, both: true)
+  sketch rear_plan on xy(60) { bumper = rect(118, 10, center: [0, 121]) }
+  rear = extrude(rear_plan, 14)
+  sketch flare_view on yz { flares = stroke([[-128, 74], [-114, 94], [-62, 94], [-43, 72]], width: 4) + stroke([[43, 72], [62, 94], [114, 94], [126, 76]], width: 4) }
+  flares_r = extrude(flare_view, 28, from: 56)
+  flares_l = extrude(flare_view, 28, from: -84)
+  slider_r = tube(along: [[26, -34, 64], [66, -34, 64], [66, 34, 64], [26, 34, 64]], d: 7, bend: 6)
+  slider_l = tube(along: [[-26, -34, 64], [-66, -34, 64], [-66, 34, 64], [-26, 34, 64]], d: 7, bend: 6)
+  sketch rack_plan on xy(152) { rack = rect(104, 116, center: [0, 36], corner: 4) - rect(96, 108, center: [0, 36], corner: 2) + repeat(rect(100, 4), at: [[0, 0], [0, 18], [0, 36], [0, 54], [0, 72]]) }
+  rack = extrude(rack_plan, 4)
+  sketch feet_plan on xy(146) { feet = repeat(rect(5, 5), at: [[48, -18], [-48, -18], [48, 90], [-48, 90]]) }
+  feet = extrude(feet_plan, 8)
+  sketch bar_plan on xy(154) { bar = rect(92, 7, center: [0, -20]) }
+  bar = extrude(bar_plan, 9)
+  snorkel = tube(along: [[60, -60, 96], [60, -42, 108], [60, -23, 146], [60, -23, 160]], d: 6, bend: 4)
+  sketch cap_plan on xy(156) { cap = rect(9, 11, center: [60, -24], corner: 2) }
+  cap = extrude(cap_plan, 9)
+  sketch grille_view on xz(121) { grille = rect(64, 16, center: [0, 87], corner: 2) }
+  grille = extrude(grille_view, 2)
+  sketch carrier_view on xz(-117) { carrier = rect(10, 30, center: [0, 96]) }
+  carrier = extrude(carrier_view, 8, down: true)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

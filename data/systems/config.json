@@ -334,7 +334,7 @@
     },
     "_fuelNote": "トラックの燃料（2026-11-27 ユーザー指定: 燃料が無いと走らない）。消費は 75MW（アクセルの踏み込みに比例。自動運転は走行中ずっと）。燃料のエネルギーは発電機と同じ値。トラックターミナルの横に止まると、ターミナルの燃料置き場から自動で給油する",
     "explorer": {
-      "_note": "移動用の探索車（2026-12-03 ユーザー要望、仮値）。積み荷なし・自動運転なし。トラックより速く、未舗装でも速くて滑りにくい。燃料はトラックと同じ表",
+      "_note": "乗用車（2026-12-23 に探索車から改名、仕様 #664。2026-12-03 ユーザー要望、仮値）。積み荷なし・自動運転なし。トラックより速く、未舗装でも速くて滑りにくい。燃料はトラックと同じ表",
       "length": 1.7,
       "width": 1.05,
       "_accelComment": "2026-12-04 ユーザー「探索車加速性能高すぎる」→ 11→5 にしたが、続けて「もっとトルク高くていい」→ 発進は力強く高速の伸びは穏やかに: accel 10・torqueFalloff 0.65（未舗装で 0→時速36km 1.4秒、54km 3.0秒、65km 5.6秒。元の11は65kmまで3.2秒）。後退の加速 3.5。仮値",
@@ -403,6 +403,71 @@
           "energyMJ": 2400
         }
       ]
+    },
+    "offroad_explorer": {
+      "_note": "探索車（仕様 #664、仮値）: サスペンションの効いたオフロード車。climbRocks = 石を乗り越える（rockSpeed: 石の上での最高速度の割合、rockLift: 石の上で車体が持ち上がる高さ）",
+      "length": 1.9,
+      "width": 1.15,
+      "accel": 10,
+      "torqueFalloff": 0.65,
+      "brake": 20,
+      "reverseAccel": 3.5,
+      "maxSpeedRoad": 20,
+      "maxSpeedOffroad": 20,
+      "maxReverse": 7,
+      "drag": 0.2,
+      "rolling": 1.0,
+      "steerRate": 2.8,
+      "steerFullSpeed": 4,
+      "gripRoad": 8,
+      "gripOffroad": 8,
+      "bounce": 0.3,
+      "modelScale": 0.72,
+      "fuelMW": 75,
+      "fuelSlots": 1,
+      "cargo": false,
+      "autoDrive": false,
+      "fuels": [
+        {
+          "item": "wood",
+          "energyMJ": 100
+        },
+        {
+          "item": "biomass",
+          "energyMJ": 180
+        },
+        {
+          "item": "solid_biofuel",
+          "energyMJ": 450
+        },
+        {
+          "item": "coal",
+          "energyMJ": 300
+        },
+        {
+          "item": "petroleum_coke",
+          "energyMJ": 180
+        },
+        {
+          "item": "packaged_fuel",
+          "energyMJ": 750
+        },
+        {
+          "item": "packaged_turbofuel",
+          "energyMJ": 2000
+        },
+        {
+          "item": "packaged_rocket_fuel",
+          "energyMJ": 3600
+        },
+        {
+          "item": "hydrogen_cylinder",
+          "energyMJ": 1200
+        }
+      ],
+      "climbRocks": true,
+      "rockSpeed": 0.45,
+      "rockLift": 0.42
     },
     "container_truck": {
       "length": 2.6,
@@ -683,7 +748,7 @@
         ]
       },
       "diesel": {
-        "_note": "ディーゼル機関車: 液体燃料（m³）。パック燃料1つ＝1 m³",
+        "_note": "ディーゼル軌道車: 液体燃料（m³）。パック燃料1つ＝1 m³",
         "maxSpeed": 15,
         "accel": 2.6,
         "brake": 4,
@@ -711,7 +776,7 @@
         }
       },
       "electric": {
-        "_note": "電気機関車: 電化線路の上で電気が届いているときだけ走る。いちばん速く力が強い",
+        "_note": "電気軌道車: 電化線路の上で電気が届いているときだけ走る。いちばん速く力が強い",
         "maxSpeed": 22,
         "accel": 3.6,
         "brake": 5,

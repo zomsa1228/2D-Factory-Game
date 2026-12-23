@@ -1,0 +1,9 @@
+partdown 2
+part "Wheel tyre" {
+  material "1018 steel"
+  color "#aab2b8"
+  made by turn
+  sketch section on xy { half = polygon([[-8, 32], [-8, 39], [-5, 39], [-4, 36], [6, 35.6], [6, 32]]) }
+  tyre = revolve(section, axis: x)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

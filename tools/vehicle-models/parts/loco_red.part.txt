@@ -1,0 +1,14 @@
+partdown 2
+part "Buffer beam and pilot" {
+  material "1018 steel"
+  color "#c8472f"
+  made by laser then weld
+  sketch beam_plan on xy(52) { beams = rect(180, 8, center: [0, -191]) + rect(180, 8, center: [0, 192]) }
+  beams = extrude(beam_plan, 30)
+  sketch low on xy(8) { wedge = polygon([[-70, -188], [-52, -200], [0, -212], [52, -200], [70, -188]]) }
+  sketch high on xy(54) { wedge = polygon([[-66, -188], [-40, -192], [0, -196], [40, -192], [66, -188]]) }
+  pilot = loft([low, high])
+  sketch bars_view on xz(220) { gaps = repeat(rect(5, 34), at: [[-54, 28], [-42, 28], [-30, 28], [-18, 28], [-6, 28], [6, 28], [18, 28], [30, 28], [42, 28], [54, 28]]) }
+  gaps = cut(bars_view, depth: 29)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
