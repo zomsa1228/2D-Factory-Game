@@ -5,6 +5,7 @@
  */
 import { wireLength } from '../systems/power.js';
 import { seedFromText } from '../systems/worldSession.js';
+import { renderEnding } from './ending.js';
 import { el, itemIcon, formatNumber } from './dom.js';
 import { MapView } from './mapView.js';
 import { ATTACHMENT_SLOTS } from '../systems/gunsmith.js';
@@ -154,7 +155,7 @@ export class Panels {
 
   /** 内容が変わったときに作り直す（入力中のテキストは保持したいので save は除外） */
   refresh() {
-    if (!this.current || this.current.kind === 'save' || this.current.kind === 'help' || this.current.kind === 'mods' || this.current.kind === 'options') return;
+    if (!this.current || this.current.kind === 'save' || this.current.kind === 'help' || this.current.kind === 'mods' || this.current.kind === 'options' || this.current.kind === 'ending') return;
     // アイテムをドラッグしている間は作り直さない（離したら作り直す）
     if (this.transfer?.dragging) {
       this.pendingRender = true;
@@ -183,6 +184,7 @@ export class Panels {
       cloud: () => [this.header('クラウドストレージ', 'インターネット解放済み。どこからでもHubの保管を出し入れできます。'), ...this.renderCloud()],
       help: () => this.renderHelp(),
       creative: () => this.renderCreative(),
+      ending: () => renderEnding(this),
       vehicle: () => this.renderVehicle(this.current.context),
       train: () => this.renderTrain(this.current.context),
       power: () => this.renderPowerRestart(),
@@ -2523,6 +2525,7 @@ export class Panels {
     const actions = el('div', { class: 'panel__actions' });
     if (done) {
       actions.append(el('p', { class: 'panel__subtitle', text: 'この作業は完了しています。' }));
+      if (picked.final) actions.append(el('button', { class: 'btn', type: 'button', onclick: () => this.open('ending'), text: 'エンディングを見る' }));
     } else if (flying) {
       actions.append(el('p', { class: 'shuttle-line', dataset: { live: 'shuttle' }, text: hub.launch ? '打ち上げ中…' : `シャトル往復中… 帰還まで${hub.shuttleSecondsLeft}秒（この間に次の作業を選べます）` }));
     } else if (!isSelected && missing.length) {

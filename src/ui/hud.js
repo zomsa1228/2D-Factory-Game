@@ -466,7 +466,7 @@ export class Hud {
     if (!task || hub.isDone(task.id) || hub.shuttle?.taskId === task.id) {
       this.taskCard.append(
         el('div', { class: 'hud-task__eyebrow', text: hub.inTutorial ? 'フェーズ0（チュートリアル）' : 'Hub 課題' }),
-        el('div', { class: 'hud-task__title', text: '次の作業を選んでください' }),
+        el('div', { class: 'hud-task__title', text: hub.cleared && !hub.openPhases.some((phase) => !phase.independent) ? '最終納品を完了' : '次の作業を選んでください' }),
       );
       this.taskStatus = el('p', { class: 'hud-task__note' });
       this.taskCard.append(this.taskStatus);
