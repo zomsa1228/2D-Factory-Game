@@ -5649,7 +5649,7 @@
     },
     {
       "id": "fertilizer_seeds",
-      "name": "肥料（種）",
+      "name": "速度の肥料（種）",
       "building": "composter",
       "seconds": 6,
       "inputs": [
@@ -5667,7 +5667,7 @@
     },
     {
       "id": "fertilizer_carrot",
-      "name": "肥料（人参）",
+      "name": "速度の肥料（人参）",
       "building": "composter",
       "seconds": 6,
       "inputs": [
@@ -5685,7 +5685,7 @@
     },
     {
       "id": "fertilizer_potato",
-      "name": "肥料（ジャガイモ）",
+      "name": "速度の肥料（ジャガイモ）",
       "building": "composter",
       "seconds": 6,
       "inputs": [
@@ -5703,7 +5703,7 @@
     },
     {
       "id": "fertilizer_wheat",
-      "name": "肥料（小麦）",
+      "name": "速度の肥料（小麦）",
       "building": "composter",
       "seconds": 6,
       "inputs": [
@@ -5715,6 +5715,78 @@
       "outputs": [
         {
           "item": "fertilizer",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "yield_fertilizer_seeds",
+      "name": "収穫量の肥料（種）",
+      "building": "composter",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "seeds",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fertilizer_yield",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "yield_fertilizer_carrot",
+      "name": "収穫量の肥料（人参）",
+      "building": "composter",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "carrot",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fertilizer_yield",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "yield_fertilizer_potato",
+      "name": "収穫量の肥料（ジャガイモ）",
+      "building": "composter",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "potato",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fertilizer_yield",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "yield_fertilizer_wheat",
+      "name": "収穫量の肥料（小麦）",
+      "building": "composter",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "wheat",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fertilizer_yield",
           "amount": 1
         }
       ]
@@ -6551,7 +6623,7 @@
     },
     {
       "id": "ammonia_fertilizer",
-      "name": "化学肥料（アンモニア）",
+      "name": "速度の化学肥料（アンモニア）",
       "building": "blender",
       "seconds": 3,
       "inputs": [
@@ -6567,6 +6639,28 @@
       "outputs": [
         {
           "item": "fertilizer",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "ammonia_fertilizer_yield",
+      "name": "収穫量の化学肥料（アンモニア）",
+      "building": "blender",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "ammonia",
+          "amount": 2
+        },
+        {
+          "item": "limestone",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "fertilizer_yield",
           "amount": 2
         }
       ]
