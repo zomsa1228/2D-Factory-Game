@@ -27,6 +27,7 @@ import { buildWeaponModel, partLibrary, weaponModelKey } from '../render/weaponM
 import { reloadPose, cyclePose } from './fpGunAnim.js';
 import { buildOptic } from '../render/fpOptics.js';
 import { FpArm, HAND_SHAPES, clipFingers } from '../render/fpArms.js';
+import { inputMode } from '../ui/inputGuide.js';
 import { FP_TOOL_KINDS, buildToolView, updateToolView, playToolAnim } from './fpToolView.js';
 
 const { Vector3, Quaternion, TransformNode, MeshBuilder, StandardMaterial, Color3 } = BABYLON;
@@ -362,7 +363,7 @@ export class FirstPersonAim {
       // Esc などで外れたら、切り替えで構えていたときは構えを解く
       if (document.pointerLockElement !== canvas && this.toggled && !this.game.touch?.enabled) this.toggled = false;
       // 一人称視点のままカーソルが外れたら、戻し方を一度だけ知らせる
-      if (document.pointerLockElement !== canvas && this.viewOn && !this.game.touch?.enabled && !this.lockHinted) {
+      if (document.pointerLockElement !== canvas && this.viewOn && inputMode() === 'kb' && !this.lockHinted) {
         this.lockHinted = true;
         this.game.hud?.toast('画面をクリックすると、マウスで視点を動かす操作に戻ります');
       }

@@ -2281,6 +2281,11 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
   margin-top: 3px;
 }
 
+/* スマホでは押しやすい高さにする */
+.is-touch .guard-dialog .btn {
+  min-height: 44px;
+}
+
 /* ---------------- 無限ワールドを作る前の確認（2026-12-03） ---------------- */
 .endless-dialog__eyebrow {
   display: flex;
@@ -2861,9 +2866,6 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
 
 /* タッチ操作ではキーの表示を出さない。スマホ横画面の右上メニューはアイコンだけにする（名前は aria-label） */
 body.is-touch .btn__key { display: none; }
-/* スマホではキーボードのキー名を出さない（採掘の「中断する（Esc）」・製作の「・Space」。2026-12-05 Android確認） */
-body.is-touch .mining__stop .kb-only,
-body.is-touch .craft-bench__key { display: none; }
 
 @media (orientation: landscape) and (max-height: 520px) {
   .hud-menu .btn__label { display: none; }
@@ -3373,6 +3375,8 @@ body.is-pad .touch-controls { display: none !important; }
 body.is-pad .pad-only { display: inline-flex !important; }
 body.is-pad p.pad-only, body.is-pad div.pad-only { display: block !important; }
 body.is-pad .kb-only { display: none !important; }
+/* スマホでもキーボードのキー（ホットバー・建築メニューの番号など）を出さない（#702） */
+body.is-touch .kb-only { display: none !important; }
 .pad-hint { align-items: center; gap: 4px; vertical-align: middle; }
 .pad-hint__label { font-size: 12px; color: var(--ink-dim); }
 .pad-glyph {
@@ -3805,13 +3809,7 @@ button.gear-slot {
 .gear-slot--tool.is-drop .gear-slot__box { border-color: var(--line); box-shadow: inset 0 0 0 2px var(--line); }
 .gear-slot--tool:active .gear-slot__box { transform: scale(0.94); }
 .gear-slot--tool:focus-visible { outline: 2px solid var(--line); outline-offset: 2px; }
-.gear-slot--pickaxe { left: calc(50% - 120px); top: 66%; }
-.gear-slot--axe { right: calc(50% - 120px); top: 12%; }
-@media (orientation: landscape) and (max-height: 520px) {
-  .gear-slot--pickaxe { left: 6px; }
-  .gear-slot--axe { right: 6px; }
-}
-/* 右列は 斧（上）・手・足 の3つ。手と足の文字が重ならないよう間を空ける */
+/* 右列の手と足の文字が重ならないよう間を空ける */
 .gear-slot--hand { top: 40%; }
 .gear-slot--foot { top: 69%; }
 @media (orientation: landscape) and (max-height: 520px) {
@@ -3871,9 +3869,6 @@ body.is-touch .xfer-ghost { margin-top: -64px; width: 52px; height: 52px; }
   from { box-shadow: inset 0 0 0 2px var(--good), inset 0 0 14px var(--good); }
   to { box-shadow: inset 0 0 0 2px transparent, inset 0 0 14px transparent; }
 }
-.xfer-help--touch { display: none; }
-body.is-touch:not(.is-pad) .xfer-help--touch { display: block; }
-body.is-touch .xfer-help--mouse { display: none; }
 .xfer-inv-title { margin-top: 12px; }
 /* 箱の見出し: 名前と使用量、右に「全部取り出す」と「整理」 */
 .xfer-box-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
@@ -3940,19 +3935,19 @@ body.is-touch .xfer-help--mouse { display: none; }
 }
 
 /* 装備枠のバッグ・パラシュート（1.0.0 で増えた枠）に位置が無く、左上で頭の枠と重なっていた（2026-12-10 修正）。
-   左列: 頭・体・バッグ・ピッケル、右列: 斧・手・パラシュート・足 の4段に並べ直す */
-.gear-slot--head, .gear-slot--axe { top: 2%; }
+   左列: 頭・体・バッグ、右列: 手・パラシュート・足（ピッケルと斧は 2026-12-23 に手＝ホットバーへ移した） */
+.gear-slot--head { top: 2%; }
 .gear-slot--body, .gear-slot--hand { top: 26%; }
 .gear-slot--back { left: calc(50% - 120px); top: 50%; }
 .gear-slot--parachute { right: calc(50% - 120px); top: 50%; }
-.gear-slot--pickaxe, .gear-slot--foot { top: 74%; }
+.gear-slot--foot { top: 74%; }
 @media (orientation: landscape) and (max-height: 520px) {
   .gear-slot--back { left: 6px; }
   .gear-slot--parachute { right: 6px; }
-  .gear-slot--head, .gear-slot--axe { top: 1%; }
+  .gear-slot--head { top: 1%; }
   .gear-slot--body, .gear-slot--hand { top: 25%; }
   .gear-slot--back, .gear-slot--parachute { top: 49%; }
-  .gear-slot--pickaxe, .gear-slot--foot { top: 73%; }
+  .gear-slot--foot { top: 73%; }
 }
 
 /* ページの拡大を打ち消す（2026-12-16、src/ui/viewScale.js）: 外から拡大されて開かれたら body ごと縮め、3D画面だけ元に戻す */

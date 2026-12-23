@@ -17,7 +17,8 @@
  */
 import { el } from './dom.js';
 import { icon } from './icons.js';
-import { padHint } from './padGlyphs.js';
+import { padHint, setBindingResolvers } from './padGlyphs.js';
+import { refreshGuides, watchInputMode } from './inputGuide.js';
 import { seedFromText } from '../systems/worldSession.js';
 import { showEndlessWorldDialog } from './endlessWorldDialog.js';
 import { Panels } from './panels.js';
@@ -307,8 +308,15 @@ export class TitleScreen {
       class: 'title-size', type: 'button', 'data-size': id, 'aria-pressed': String(id === selected),
       onclick: () => { selected = id; update(); },
     }, [el('span', { class: 'title-size__name', text: entry.name }), el('span', { class: 'title-size__detail', text: entry.endless ? 'どこまでも続く' : `${entry.side}×${entry.side}` })]));
+    // チュートリアルあり／なしは、ここでだけ選ぶ（#745。Hub の画面では飛ばせない）
+    let tutorial = true;
+    const tutorialButtons = [[true, 'あり', '操作を一つずつ案内'], [false, 'なし', '案内なしで開始']].map(([value, name, detail]) => el('button', {
+      class: 'title-size', type: 'button', 'data-tutorial': String(value), 'aria-pressed': String(value === tutorial),
+      onclick: () => { tutorial = value; update(); },
+    }, [el('span', { class: 'title-size__name', text: name }), el('span', { class: 'title-size__detail', text: detail })]));
     const update = () => {
       armed = false;
+      for (const button of tutorialButtons) button.setAttribute('aria-pressed', String(button.dataset.tutorial === String(tutorial)));
       for (const button of sizeButtons) button.setAttribute('aria-pressed', String(button.dataset.size === selected));
       const entry = world.sizes?.[selected];
       const notes = [];
@@ -321,7 +329,7 @@ export class TitleScreen {
     };
     startButton.addEventListener('click', () => {
       const entry = world.sizes?.[selected];
-      const settings = () => ({ size: selected, seed: seedFromText(seedInput.value) });
+      const settings = () => ({ size: selected, seed: seedFromText(seedInput.value), tutorial });
       if (entry?.endless) {
         // 無限ワールドは危険を並べた確認画面で同意してから作る（ゲームが無いのでJSON書き出しは出ない）
         showEndlessWorldDialog(null, document.body, () => this.start({ kind: 'new', settings: settings() }));
@@ -346,6 +354,10 @@ export class TitleScreen {
       el('label', { class: 'title-newgame__group', for: 'title-seed' }, [
         el('span', { class: 'title-newgame__label', text: 'シード値（同じシードなら同じ地形）' }),
         seedInput,
+      ]),
+      el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': 'チュートリアル' }, [
+        el('span', { class: 'title-newgame__label', text: 'チュートリアル' }),
+        el('div', { class: 'title-newgame__sizes title-newgame__sizes--two' }, tutorialButtons),
       ]),
       warning,
       el('div', { class: 'title-newgame__actions' }, [this.backButton(), startButton]),
@@ -463,8 +475,13 @@ export class TitleScreen {
         cancelCapture() { title.pad.capture = null; },
       },
     };
+    // オプションの説明文のキー名（ゲームを始めると main.js が自分の設定で登録し直す）
+    const { settings } = this.host;
+    setBindingResolvers({ pad: (action) => settings.padButton(action), key: (action) => settings.keyName(action), keys: (action) => settings.keyNames(action) });
+    watchInputMode();
     // タイトルで変えた「UIの大きさ」「UIの全体範囲」もその場で効かせる（2026-12-16 ユーザー「タイトルよ問題になってるの?」）
-    this.host.settings.onChange((settings) => {
+    settings.onChange(() => {
+      refreshGuides();
       applyUiInsets(settings);
       setViewScaleSetting(settings.get('uiScale'));
     });

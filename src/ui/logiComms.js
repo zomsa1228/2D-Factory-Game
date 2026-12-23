@@ -8,7 +8,7 @@
  * スマホは縦横とも画面の下に小さく出す（2026-12-15 ユーザー「スマホのセリフUIは下に小さく」。styles/v100.css）。
  */
 import { el } from './dom.js';
-import { padText } from './padGlyphs.js';
+import { guide } from './inputGuide.js';
 import { icon } from './icons.js';
 
 const CHARS_PER_SECOND = 38;
@@ -21,7 +21,7 @@ export class LogiComms {
     this.dialog = null; // { resolve }
     this.who = el('span', { class: 'logi-comms__who' });
     this.text = el('p', { class: 'logi-comms__text' });
-    this.hint = el('span', { class: 'logi-comms__hint', text: 'タップで次へ' });
+    this.hint = el('span', { class: 'logi-comms__hint', });
     this.skip = el('button', {
       class: 'logi-comms__skip',
       type: 'button',
@@ -125,7 +125,7 @@ export class LogiComms {
     this.who.textContent = line.name ?? 'Logi';
     this.text.textContent = '';
     // コントローラーは A で次へ・B でスキップ（2026-12-10。gamepad.js の handleStory）
-    this.hint.replaceChildren(...(line.dialog ? [el('span', { class: 'kb-only', text: this.game.touch?.enabled ? 'タップで次へ' : 'クリック・Enter で次へ' }), padText('[A]次へ　[B]スキップ', 'span', 'pad-only')] : []));
+    this.hint.replaceChildren(...(line.dialog ? [guide('span', '', '<kb>クリック・Enter で次へ</kb><touch>タップで次へ</touch><pad>[A]次へ　[B]スキップ</pad>')] : []));
     this.skip.hidden = !line.dialog;
     // 出るたびに軽く弾む
     this.card.classList.remove('is-in');

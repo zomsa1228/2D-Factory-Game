@@ -8,7 +8,7 @@
  */
 import { el } from './dom.js';
 import { icon } from './icons.js';
-import { padText } from './padGlyphs.js';
+import { guide } from './inputGuide.js';
 
 const SCALES = [64, 128, 256, 512, 1024]; // 画面の幅に映るマス数
 const RES = 192; // 地形の絵の1辺の点の数
@@ -117,9 +117,7 @@ export class MapView {
     this.renderList();
     this.renderPending();
     return [
-      el('div', { class: 'panel__header' }, [el('h2', { class: 'panel__title', text: 'マップ' }), el('p', { class: 'panel__subtitle', text: 'ドラッグで動かし、タップした場所に目印を置けます。目印はコンパスに出すか、フィールドに光の柱を立てるかを選べます。' }),
-        // コントローラー（2026-12-10）: 右スティックで動かす・LT/RT で縮尺・X で真ん中（十字の所）に目印
-        padText('[RS]動かす　[LT][RT]縮尺　[X]真ん中に目印', 'p', 'map-view__pad')]),
+      el('div', { class: 'panel__header' }, [el('h2', { class: 'panel__title', text: 'マップ' }), guide('p', 'panel__subtitle', '<kb>ドラッグで動かし、クリックした場所に目印を置けます。</kb><touch>なぞって動かし、タップした場所に目印を置けます。</touch><pad>[RS]で動かす　[LT][RT]で縮尺　[X]で真ん中に目印。</pad>目印はコンパスに出すか、フィールドに光の柱を立てるかを選べます。')]),
       el('div', { class: 'map-view' }, [
         el('div', { class: 'map-view__frame' }, [this.canvas, el('span', { class: 'map-view__north', text: '北' }), el('span', { class: 'map-view__cross pad-only', 'aria-hidden': 'true' })]),
         el('div', { class: 'map-view__tools' }, [zoomOut, this.scaleLabel, zoomIn, recenter]),

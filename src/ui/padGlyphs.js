@@ -51,6 +51,12 @@ const NAMES = {
   DPAD: '十字キー', DPAD_UP: '十字キー上', DPAD_DOWN: '十字キー下', DPAD_LEFT: '十字キー左', DPAD_RIGHT: '十字キー右', DPAD_LR: '十字キー左右', DPAD_UD: '十字キー上下',
 };
 
+/** ボタンの名前（説明の文字・通知用） */
+export const PAD_WORDS = {
+  A: 'A', B: 'B', X: 'X', Y: 'Y', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', L3: '左スティック押し込み', R3: '右スティック押し込み', VIEW: 'ビュー', MENU: 'メニュー(≡)',
+  LS: '左スティック', RS: '右スティック', DPAD: '十字キー', DPAD_UP: '十字キー↑', DPAD_DOWN: '十字キー↓', DPAD_LEFT: '十字キー←', DPAD_RIGHT: '十字キー→', DPAD_LR: '十字キー←→', DPAD_UD: '十字キー↑↓',
+};
+
 /** 1つのボタンの絵（常に表示。切り替えは呼ぶ側の pad-only で） */
 export function padGlyph(name) {
   const kind = FACE.has(name) ? `face pad-glyph--${name.toLowerCase()}` : SHOULDER.has(name) ? 'shoulder' : 'svg';
@@ -91,11 +97,18 @@ export function padText(text, tag = 'span', className = '') {
 /* ------------------------------------------------------------ */
 let resolvePad = (action) => action;
 let resolveKey = (action) => action;
+let resolveKeys = (action) => [action];
 
 /** 操作名 → ボタン名・キー名 を返す関数を登録する（main.js が GameSettings から渡す） */
-export function setBindingResolvers({ pad, key }) {
+export function setBindingResolvers({ pad, key, keys }) {
   if (pad) resolvePad = pad;
   if (key) resolveKey = key;
+  if (keys) resolveKeys = keys;
+}
+
+/** その操作に今割り当てているキーの名前（全部。無ければ空） */
+export function keyNamesFor(action) {
+  return resolveKeys(action);
 }
 
 /** その操作に今割り当てているボタン名（無ければ null） */
@@ -124,7 +137,7 @@ export function keyActionText(action, className = '', format = (text) => text) {
   return node;
 }
 
-/** 画面に出ている割り当て表示をすべて今の割り当てに直す */
+/** 画面に出ている割り当て表示をすべて今の割り当てに直す（文の中の案内は inputGuide.js の refreshGuides） */
 export function refreshBindingHints(root = document) {
   for (const hint of root.querySelectorAll('[data-pad-action]')) fillPadAction(hint);
   for (const node of root.querySelectorAll('[data-key-action]')) node.textContent = (node.formatKey ?? ((text) => text))(resolveKey(node.dataset.keyAction));

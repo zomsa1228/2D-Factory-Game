@@ -13,6 +13,7 @@
 import { el } from './dom.js';
 import { icon } from './icons.js';
 import { padText } from './padGlyphs.js';
+import { guide, inputMode, setGuide } from './inputGuide.js';
 import { UI_GROUPS, UI_TARGETS, UI_TARGET_BY_ID, buildUiLayoutCss, previewRect, uiKey, visibleRect } from './uiLayout.js';
 import { toUi, toUiRect, uiHeight, uiWidth } from './viewScale.js';
 
@@ -243,8 +244,13 @@ export class TouchControls {
     this.applyLayout();
     window.addEventListener('resize', () => this.applyLayout());
 
-    if (window.matchMedia?.('(pointer: coarse)').matches) this.enable();
-    window.addEventListener('touchstart', () => this.enable(), { once: true, passive: true });
+    // 指が主な入力の端末は、いつもスマホの表示。それ以外（タッチもできるPC）は、最後に使った入力方法に合わせる（#701・#703）
+    this.coarse = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    if (this.coarse) this.enable();
+    window.addEventListener('touchstart', () => this.enable(), { passive: true });
+    const leave = () => { if (!this.coarse && !this.editing) this.disable(); };
+    window.addEventListener('pointerdown', (event) => { if (event.pointerType === 'mouse') leave(); }, { capture: true });
+    window.addEventListener('keydown', (event) => { if (event.isTrusted && this.input.keyToAction.has(event.code) && !this.input.isTypingInForm(event)) leave(); }, { capture: true });
   }
 
   register(id, element, label) {
@@ -313,11 +319,31 @@ export class TouchControls {
   }
 
   enable() {
-    if (this.enabled) return;
-    this.enabled = true;
-    this.container.hidden = false;
-    document.body.classList.add('is-touch');
-    this.game.hud?.renderBuildPalette();
+    this.previewOnly = false; // 配置の調整中に指で触ったら、閉じた後もスマホの表示のまま
+    this.setEnabled(true);
+  }
+
+  /** スマホの表示をやめて、キーボード・マウスの表示に戻す */
+  disable() {
+    this.setEnabled(false);
+  }
+
+  setEnabled(on) {
+    if (this.enabled === on) return;
+    this.enabled = on;
+    this.container.hidden = !on;
+    document.body.classList.toggle('is-touch', on);
+    if (!on) {
+      this.resetDrive();
+      this.releaseUseButton?.();
+    }
+    // 押したボタンを作り直すと、その押下（click）が届かなくなるので、少し待ってから描き直す
+    clearTimeout(this.modeTimer);
+    this.modeTimer = setTimeout(() => {
+      this.game.hud?.renderBuildPalette();
+      this.game.hud?.renderHotbar();
+      this.game.hud?.renderTask();
+    }, 300);
   }
 
   /* ------------------------------------------------------------ */
@@ -350,7 +376,7 @@ export class TouchControls {
     };
 
     const begin = (event, floating) => {
-      if (this.editing || activePointer !== null) return;
+      if (this.editing || activePointer !== null || this.game.buildMode?.active) return;
       event.preventDefault();
       activePointer = event.pointerId;
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -368,7 +394,7 @@ export class TouchControls {
       update(event);
     };
     const move = (event) => {
-      if (event.pointerId === activePointer) update(event);
+      if (event.pointerId === activePointer && !this.game.buildMode?.active) update(event);
     };
     const release = (event) => {
       if (event.pointerId !== activePointer) return;
@@ -390,6 +416,17 @@ export class TouchControls {
     this.joystick.style.removeProperty('--float-x');
     this.joystick.style.removeProperty('--float-y');
     this.input.setJoystick(0, 0);
+  }
+
+  /** 建築を始めたとき: スティックは出さないので止める。1本指・2本指の使い分けは最初の1回だけ知らせる（#744） */
+  onBuildStart() {
+    this.resetStick();
+    if (inputMode() !== 'touch') return;
+    try {
+      if (localStorage.getItem('logistories-build-touch-hint')) return;
+      localStorage.setItem('logistories-build-touch-hint', '1');
+    } catch { return; /* 保存できない環境では出さない（毎回出てしまうため） */ }
+    this.game.hud?.toast('建築中は、1本指で置く場所を選ぶ・なぞって敷く、2本指のスライドで移動、2本指の開閉でカメラ距離');
   }
 
   /** ダッシュの切り替え状態をボタンに出す */
@@ -491,7 +528,7 @@ export class TouchControls {
     this.groupTabs = el('div', { class: 'fps-editor__groups', role: 'tablist' }, UI_GROUPS.map(([id, label]) => el('button', {
       class: 'fps-editor__group', type: 'button', role: 'tab', 'data-group': id, text: label, onclick: () => this.setGroup(id),
     })));
-    this.hintText = el('span', { class: 'fps-editor__hint' });
+    this.hintText = guide('span', 'fps-editor__hint', '');
     this.alphaRow = el('label', { class: 'fps-editor__row' }, [el('span', { class: 'fps-editor__name', text: '透明度（ボタン全体）' }), this.alphaSlider, this.alphaValue]);
 
     // 方眼の背景（UIより奥）、開いていないUIの枠（ghost）、操作バー（一番手前）は別の層に置く
@@ -527,7 +564,11 @@ export class TouchControls {
 
   /** @param {{ returnTo?: string }} [options] returnTo='options' なら閉じたあとオプション（操作設定タブ）に戻る */
   openLayoutEditor(options = {}) {
-    this.enable();
+    // PC で開いたときは、調整している間だけスマホのボタンを出す（閉じたら元の入力方法の表示に戻す。#701）
+    if (!this.enabled) {
+      this.setEnabled(true);
+      this.previewOnly = true;
+    }
     this.returnTo = options.returnTo ?? null;
     this.game.panels?.close?.();
     this.backup = JSON.stringify(this.layout);
@@ -559,6 +600,10 @@ export class TouchControls {
       this.game.hud?.toast?.('UIの配置を保存しました');
     } else this.layout = JSON.parse(this.backup);
     this.applyLayout();
+    if (this.previewOnly) {
+      this.previewOnly = false;
+      this.disable();
+    }
     if (this.returnTo === 'options') {
       this.returnTo = null;
       if (this.game.panels) {
@@ -585,9 +630,9 @@ export class TouchControls {
       tab.setAttribute('aria-selected', on ? 'true' : 'false');
     }
     this.alphaRow.hidden = group !== 'buttons';
-    this.hintText.textContent = group === 'buttons'
-      ? 'ドラッグで移動・選んで大きさを変更（縦と横で別々に保存）'
-      : '枠をドラッグで移動。点線の枠は今は出ていないUI（出たときにその位置に出ます）';
+    setGuide(this.hintText, group === 'buttons'
+      ? '<kb|touch>ドラッグで移動・選んで大きさを変更</kb|touch><pad>選んで動かす・大きさを変更</pad>（縦と横で別々に保存）'
+      : '<kb|touch>枠をドラッグで移動。</kb|touch>点線の枠は今は出ていないUI（出たときにその位置に出ます）');
     this.itemSelect.replaceChildren(...this.groupItems().map(([id, label]) => el('option', { value: id, text: label })));
     this.buildGhosts();
     const items = this.groupItems();

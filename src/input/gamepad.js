@@ -15,7 +15,7 @@ import { toUi } from '../ui/viewScale.js';
  *   建築   画面中央の照準に置く。左スティック 視点移動 / 右スティック 回転 / A 設置（押したまま動かすとなぞって敷く）
  *          B 取消・終了 / X 回す / Y 撤去モード / LB・RB 設備（端で隣の分類へ）/ 十字 置く場所を1マスずつ動かす（ベルトの終点では青いマスへ伸ばす）
  *          LT・RT 高さ / 右スティック ←→ 回す・↑↓ ズーム / 左押し込み 上下の方式（2026-12-11 ユーザー指定）
- *   運転   RT アクセル / LT ブレーキ（止まると後退）/ 左スティック ハンドル / A 強ブレーキ / X・B 降りる
+ *   運転   RT アクセル / LT ブレーキ（止まると後退）/ 左スティック ハンドル / A 強ブレーキ / B 降りる
  *   採掘   A・X・RT 叩く / B やめる
  *   作業台 X・RT 長押しで押している間だけ製作・短押しで連続製作の切り替え（A でも切り替え）
  *   画面   十字・左スティック 選ぶ / A 決定 / B 閉じる / LB・RB タブ / 右スティック スクロール
@@ -118,7 +118,7 @@ export class GamepadControls {
     window.addEventListener('gamepadconnected', (event) => {
       if (this.activeIndex === null) this.activeIndex = event.gamepad.index;
       this.setUsingPad(true); // つないだら、すぐ画面の表示をコントローラーのボタンにする
-      game.hud?.toast('コントローラーを接続しました（操作は右上の「操作」で確認できます）', 'good');
+      game.hud?.toast('コントローラーを接続しました（操作は ≡ のオプション→操作説明で確認できます）', 'good');
     });
     window.addEventListener('gamepaddisconnected', (event) => {
       if (this.activeIndex !== event.gamepad.index) return;
@@ -242,7 +242,7 @@ export class GamepadControls {
     } else {
       this.clearFocus();
       if (game.mining.active) this.handleMining();
-      else if (game.driving) this.handleDriving();
+      else if (game.driving || game.riding) this.handleDriving(); // 列車の運転・乗車も同じボタン（#693）
       else if (game.buildMode.active) this.handleBuild();
       else this.handlePlay();
       if (!game.buildMode.active) this.reticle.hidden = true;
@@ -441,7 +441,9 @@ export class GamepadControls {
     const brake = trigger(s.buttons[PAD.LT]);
     this.drive = { throttle: brake > 0 ? -brake : gas, steer: left.x };
     if (down[PAD.A]) this.input.padHeld.add('jump');
-    if (this.actionPressed('interact') || pressed(PAD.B)) this.input.pressTouchAction('vehicle');
+    // 降りるのは B だけ（#693）。乗るときの「調べる」（初期は A）は強ブレーキと同じボタンなので、ブレーキで降りてしまっていた
+    if (pressed(PAD.B)) this.input.pressTouchAction('vehicle');
+    if (this.actionPressed('sonar')) this.input.pressTouchAction('sonar');
     // 持ち物のボタン: 積み荷のある乗り物なら「積み荷」（下に持ち物も並ぶ）、無ければ持ち物（2026-12-10）
     const cargo = this.game.hud.driveCargoButton;
     if (this.actionPressed('inventory')) {
