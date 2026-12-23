@@ -20,6 +20,7 @@ import { StorageBox, isStorageDef, storageOf, storageCanAccept, storageNextOutpu
 import { FluidSystem, isFluidItem } from './fluids.js';
 import { pipeFrom } from './pipeLinks.js';
 import { slopeAlong as shapeAlong, slopeHeight, foundationSlopeCode } from '../world/slopeShape.js';
+import { TargetIndex } from './targetIndex.js';
 
 /** 輸送設備（地面に置いても上を歩ける） */
 /** 2×2単位の設備（土台など）が覆うマス */
@@ -62,6 +63,8 @@ export class Factory {
 
     /** 鉱床ID → 鉱床データ */
     this.resourceNodes = new Map();
+    /** 調べる対象の区画と、鉱床 → 採掘機の対応表 */
+    this.targetIndex = new TargetIndex(gameData);
     /** 3次元の占有（設備・ベルト・パイプ） */
     this.space = new Space3D();
     this.buildConfig = gameData.config.build;
@@ -122,8 +125,10 @@ export class Factory {
     this.unlocked = new Set([...gameData.buildings.values()].filter((def) => def.unlockedAtStart).map((def) => def.id));
   }
 
+  /** @param {Map<string, object>} nodes 鉱床ID → 鉱床（巨大ワールドでは、必要になった所から増える Map） */
   setResourceNodes(nodes) {
-    this.resourceNodes = new Map(nodes.map((node) => [node.id, node]));
+    this.resourceNodes = nodes;
+    this.targetIndex.resetNodes(nodes.values());
   }
 
   /* ------------------------------------------------------------ */
@@ -1029,6 +1034,7 @@ export class Factory {
       for (const cell of track.cells) this.railAt.set(`${cell.x},${cell.z}`, id);
     }
     this.buildings.set(id, building);
+    this.targetIndex.addBuilding(building);
     if (def.kind === 'foundation') this.addFoundationToColumns(def, building);
     if (def.kind === 'wall') this.walls.add(def, building);
     this.conveyor.markDirty();
@@ -1104,7 +1110,7 @@ export class Factory {
     // コンテナ本体は持ち運ぶので建設コストは返さない
     if (def.kind === 'container') {
       this.releaseCells(def, building);
-      this.buildings.delete(buildingId);
+      this.dropBuilding(building);
       this.events.emit('building:removed', { building, returned, carried: true });
       return true;
     }
@@ -1116,17 +1122,23 @@ export class Factory {
     }
 
     this.releaseCells(def, building);
-    this.buildings.delete(buildingId);
+    this.dropBuilding(building);
     this.conveyor.markDirty();
     this.events.emit('building:removed', { building, returned, replaced });
     return true;
+  }
+
+  /** 設備一覧と、調べる対象の区画から外す（占有の解除・お知らせは呼ぶ側） */
+  dropBuilding(building) {
+    this.buildings.delete(building.id);
+    this.targetIndex.removeBuilding(building, building.nodeId ? this.resourceNodes.get(building.nodeId) : null);
   }
 
   /** コンテナを車両・貨車に積むため、中身ごと設備一覧から外す（返却も持ち運びもしない） */
   detachContainer(building) {
     const def = this.data.buildings.get(building.typeId);
     this.releaseCells(def, building);
-    this.buildings.delete(building.id);
+    this.dropBuilding(building);
     this.events.emit('building:removed', { building, returned: [], loaded: true });
   }
 
@@ -1136,7 +1148,7 @@ export class Factory {
     for (const building of [...this.buildings.values()]) {
       const def = this.data.buildings.get(building.typeId);
       this.releaseCells(def, building);
-      this.buildings.delete(building.id);
+      this.dropBuilding(building);
       this.events.emit('building:removed', { building, returned: [] });
     }
   }
@@ -1176,10 +1188,7 @@ export class Factory {
 
   /** 採掘機が既に置かれた鉱床か */
   minerOnNode(nodeId) {
-    for (const building of this.buildings.values()) {
-      if (building.nodeId === nodeId) return building;
-    }
-    return null;
+    return this.buildings.get(this.targetIndex.minerByNode.get(nodeId)) ?? null;
   }
 
   /* ------------------------------------------------------------ */

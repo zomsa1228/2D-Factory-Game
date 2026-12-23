@@ -2175,6 +2175,11 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
   margin-top: 3px;
 }
 
+/* スマホでは押しやすい高さにする */
+.is-touch .guard-dialog .btn {
+  min-height: 44px;
+}
+
 /* ---------------- 無限ワールドを作る前の確認（2026-12-03） ---------------- */
 .endless-dialog__eyebrow {
   display: flex;

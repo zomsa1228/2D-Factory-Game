@@ -53,6 +53,15 @@ export class PerfMonitor {
     }
   }
 
+  /** 集めた値を捨てる（画面が裏に回っていた間の間隔を、重さとして数えないため） */
+  reset() {
+    this.frameTimes.length = 0;
+    this.frameIntervals.length = 0;
+    this.tickTimes.length = 0;
+    this.droppedHistory.length = 0;
+    this.engine.performanceMonitor.reset(); // engine.getFps() の平均
+  }
+
   /** GPUメモリの推定（MB）: テクスチャ（ミップ込み）＋頂点データ＋インスタンス行列 */
   estimateGpuMemoryMB() {
     let bytes = 0;

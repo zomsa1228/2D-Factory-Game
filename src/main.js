@@ -80,9 +80,6 @@ import { ANIMALS } from './systems/animals.js';
 import { wallBox } from './systems/walls.js';
 import { AreaSystem } from './systems/areas.js';
 import { BgmSystem } from './systems/bgm.js';
-const FARM_SILENT_KINDS = new Set(['wall', 'signal_wire', 'foundation', 'water_trough']);
-// 調べる対象から外す物（1.0.0 仕様 7.4: ターゲットしても無駄な物）。電線・線路・道・塗装
-const TARGET_EXCLUDED_KINDS = new Set(['wire', 'rail', 'truck_route', 'paint']);
 // 調べる対象の優先順位（1.0.0 仕様 7.3）: 施設 > 駅 > 乗り物 > 資源 > 電線などのオブジェクト。小さいほど先
 const STATION_KINDS = new Set(['station', 'truck_terminal', 'cargo_platform']);
 const OBJECT_KINDS = new Set(['pole', 'pipe', 'pump', 'fence', 'transformer', 'repeater', 'gate', 'collector', 'dispenser']);
@@ -210,22 +207,36 @@ class Game {
       const world = this.layout.world;
       world.cutTrees = this.cutTrees;
       world.removedRocks = this.removedRocks;
-      world.onChunkLoaded = (chunk) => {
-        for (const tree of chunk.trees) this.trees.set(tree.id, tree);
-        for (const grass of chunk.grasses) this.grasses.set(grass.id, grass);
-      };
-      world.onChunkUnloaded = (chunk) => {
-        for (const tree of chunk.trees) if (this.trees.get(tree.id) === tree) this.trees.delete(tree.id);
-        for (const grass of chunk.grasses) if (this.grasses.get(grass.id) === grass) this.grasses.delete(grass.id);
-      };
-      for (const chunk of world.chunks.values()) world.onChunkLoaded(chunk);
     }
 
     this.inventory = new Inventory(data.config.inventory.playerStackSlots, (itemId) => data.stackSize(itemId));
     this.factory = new Factory(data, this.grid, this.inventory, this.events);
     this.factory.terrain = this.layout.terrain;
-    if (this.layout.chunked) this.factory.resourceNodes = this.layout.resourceNodes; // 必要になった所から登録される Map
-    else this.factory.setResourceNodes(this.layout.resourceNodes);
+    // 調べる対象の区画（targetIndex.js）にも、鉱床・木ができたとき・無くなったときに登録・解除する
+    const targetIndex = this.factory.targetIndex;
+    if (this.layout.chunked) {
+      const world = this.layout.world;
+      this.factory.setResourceNodes(this.layout.resourceNodes); // 必要になった所から登録される Map
+      world.onNodeAdded = (node) => targetIndex.addNode(node);
+      world.onChunkLoaded = (chunk) => {
+        for (const tree of chunk.trees) {
+          this.trees.set(tree.id, tree);
+          targetIndex.addTree(tree);
+        }
+        for (const grass of chunk.grasses) this.grasses.set(grass.id, grass);
+      };
+      world.onChunkUnloaded = (chunk) => {
+        for (const tree of chunk.trees) {
+          if (this.trees.get(tree.id) === tree) this.trees.delete(tree.id);
+          targetIndex.removeTree(tree);
+        }
+        for (const grass of chunk.grasses) if (this.grasses.get(grass.id) === grass) this.grasses.delete(grass.id);
+      };
+      for (const chunk of world.chunks.values()) world.onChunkLoaded(chunk);
+    } else {
+      this.factory.setResourceNodes(new Map(this.layout.resourceNodes.map((node) => [node.id, node])));
+      targetIndex.resetTrees(this.trees.values(), this.cutTrees);
+    }
     this.mining = new ManualMining(data, this.inventory, this.events);
     this.hub = new HubSystem(data, this.inventory, this.factory, this.events, this.worldConfig.seed);
     this.mapPoints = new MapPoints(this.events);
@@ -600,6 +611,7 @@ class Game {
     this.cutTrees.add(treeId); // 巨大ワールドでは、まだ読み込んでいないチャンクの木も ID だけで覚える
     if (!tree) return;
     if (this.grid.get(tree.x, tree.z)?.refId === treeId) this.grid.clear(tree.x, tree.z);
+    this.factory.targetIndex.removeTree(tree);
     this.renderer.removeTree(treeId);
     if (this.mining.active && this.mining.node?.id === treeId) this.stopMining();
   }
@@ -651,11 +663,13 @@ class Game {
       this.cutTrees.clear();
       world.treeWood = new Map(Object.entries(woodLeft).map(([id, wood]) => [id, Number(wood)]));
       for (const tree of this.trees.values()) tree.wood = world.treeWood.get(tree.id) ?? tree.initialWood;
+      this.factory.targetIndex.resetTrees(this.trees.values(), this.cutTrees);
       for (const id of cutList) this.cutTree(id);
       this.renderer?.refreshDecorations(true);
       return;
     }
     for (const tree of this.trees.values()) tree.wood = tree.initialWood;
+    this.factory.targetIndex.resetTrees(this.trees.values(), this.cutTrees);
     for (const id of cutList) this.cutTree(id);
     for (const [id, wood] of Object.entries(woodLeft)) {
       const tree = this.trees.get(id);
@@ -1294,17 +1308,18 @@ class Game {
   findInteractionCandidates() {
     const position = this.player.position;
     const range = this.data.config.player.interactRange;
+    const miningRange = this.data.config.manualMining.range;
     const list = [];
     const consider = (candidate) => {
       if (candidate.distance <= candidate.range) list.push(candidate);
     };
 
-    for (const building of this.factory.buildings.values()) {
+    // 動かない物（建物・木・鉱床）は、周りの区画に登録されている分だけ見る（targetIndex.js）。
+    // 鉱床の距離は中心から 0.6 引いて測るので、その分だけ広く取る
+    const nearby = this.factory.targetIndex.near(position.x, position.z, Math.max(range, miningRange + 0.6));
+    for (const { kind, ref: building } of nearby) {
+      if (kind !== 'building') continue;
       const def = this.data.buildings.get(building.typeId);
-      // ベルト・分岐機などは近づくだけでは案内しない（クリック・タップで開く）
-      if (def.kind === 'belt' || def.kind === 'splitter' || def.kind === 'merger') continue;
-      // 壁・柵・銅線・土台は調べる対象にしない（2026-12-05）
-      if ((FARM_SILENT_KINDS.has(def.kind) && !(def.kind === 'wall' && def.gate)) || TARGET_EXCLUDED_KINDS.has(def.kind) || (def.kind === 'fence' && !def.gate)) continue;
       const size = rotatedSize(def.size, building.rotation);
       // 占有範囲の長方形までの距離
       const dx = Math.max(building.x - position.x, 0, position.x - (building.x + size.width));
@@ -1386,38 +1401,39 @@ class Game {
       });
     }
 
-    // 近くの木（木材は手作業でだけ取れる）。周りのセルだけ調べる
+    // 近くの草（摘める草はマスごとに1つなので、周りのマスだけ見る）
     const px = Math.floor(position.x);
     const pz = Math.floor(position.z);
     for (let x = px - 3; x <= px + 3; x += 1) {
       for (let z = pz - 3; z <= pz + 3; z += 1) {
         const grass = this.grasses.get(`grass_${x}_${z}`);
         if (grass && this.canPickGrass(grass)) consider(this.grassTarget(grass));
-        const refId = this.grid.get(x, z)?.refId;
-        const tree = refId ? this.trees.get(refId) : null;
-        if (!tree) continue;
-        consider({
-          key: `n:${tree.id}`,
-          kind: 'node',
-          node: tree,
-          distance: Math.hypot(tree.x + 0.5 - position.x, tree.z + 0.5 - position.z) - 0.5,
-          range: this.data.config.manualMining.range,
-          label: `木材を採取（残り${tree.wood}）`,
-          markerPosition: { x: tree.x + 0.5, y: (tree.y ?? 0) + 2.6, z: tree.z + 0.5 },
-        });
       }
     }
 
-    for (const node of this.factory.resourceNodes.values()) {
-      const distance = Math.hypot(node.x + 1 - position.x, node.z + 1 - position.z);
-      if (this.factory.minerOnNode(node.id)) continue; // 採掘機の下は手掘りしない
-      if (this.data.items.get(node.resource)?.category === 'fluid') continue; // 水源・原油源は手で掘れない
+    // 近くの木（木材は手作業でだけ取れる）
+    for (const { kind, ref: tree } of nearby) {
+      if (kind !== 'tree') continue;
+      consider({
+        key: `n:${tree.id}`,
+        kind: 'node',
+        node: tree,
+        distance: Math.hypot(tree.x + 0.5 - position.x, tree.z + 0.5 - position.z) - 0.5,
+        range: miningRange,
+        label: `木材を採取（残り${tree.wood}）`,
+        markerPosition: { x: tree.x + 0.5, y: (tree.y ?? 0) + 2.6, z: tree.z + 0.5 },
+      });
+    }
+
+    // 手で掘れる鉱床（採掘機の下・水源・原油源は区画に登録されていない）
+    for (const { kind, ref: node } of nearby) {
+      if (kind !== 'node') continue;
       consider({
         key: `n:${node.id}`,
         kind: 'node',
         node,
-        distance: distance - 0.6,
-        range: this.data.config.manualMining.range,
+        distance: Math.hypot(node.x + 1 - position.x, node.z + 1 - position.z) - 0.6,
+        range: miningRange,
         label: `${this.data.itemName(node.resource)}（${PURITY_NAMES[node.purity]}）を採掘`,
         markerPosition: { x: node.x + 1, y: (node.y ?? 0) + 1.4, z: node.z + 1 },
       });
@@ -3232,8 +3248,9 @@ class Game {
 
     this.scene.render();
     this.input.endFrame();
-    this.perfMonitor.recordFrame(performance.now() - frameStart, deltaMs);
-    this.loadGuard.update();
+    const workMs = performance.now() - frameStart;
+    this.perfMonitor.recordFrame(workMs, deltaMs);
+    this.loadGuard.update(workMs);
   }
 
   /**

@@ -123,7 +123,7 @@ export class DeathCrates {
     if (!factory.buildings.has(building.id)) return;
     const def = this.game.data.buildings.get(building.typeId);
     factory.releaseCells(def, building);
-    factory.buildings.delete(building.id);
+    factory.dropBuilding(building);
     factory.conveyor.markDirty();
     this.game.events.emit('building:removed', { building, returned: [], replaced: true });
   }
