@@ -7,7 +7,7 @@
  * - 畑の1マス（2026-12-16）: 畑土台（2×2）から置いた4枚は plot（左下の角）を持ち、2×2 をまとめて植える・刈る・肥料をまく。
  *   スプリンクラー（kind water_trough、def.sprinkler）は2×2で、自分を真ん中にした3×3の畑のうち Mk.1（cross）は上下左右の4マス、
  *   Mk.2（ring）は周りの8マスに水をまく。ハーフ（1×1）の畑は古いセーブの物だけで、1マスずつ扱う。
- * - 落とし物の山: 1マス1種類、最大1スタック。10分で消える。上限 PC 2,000 マス / スマホ 500 マス（古い順に消す）。
+ * - 落とし物の山: 1マス1種類、最大1スタック。10分で消える。上限 500 マス（古い順に消す。2026-12-23 からPCもスマホと同じ）。
  * - 水の流れ: 水パック入りの投入機に信号が入っている間、正面へ平らな土台の上をまっすぐ最大8マス。
  *   壁・柵・設備で止まる。流れの上の山は1秒に1マス流れ、育ちきった作物は刈られて山になる。
  * - 信号回路: 0.1秒ごとに計算（1回路ティック）。変圧器（電力網に電気がある間 15）→ 銅線（1マスで -1）→ 中継器（15 に戻す・遅れ）。
@@ -47,7 +47,7 @@ export class FarmWorld {
       waterRange: 4,
       waterLength: 8,
       pileLifeSeconds: 600,
-      pileCap: matchMediaCoarse() ? 500 : 2000,
+      pileCap: 500,
       circuitTickSeconds: 0.1,
       ...(game.data.config.farm ?? {}),
     };
@@ -651,13 +651,5 @@ export class FarmWorld {
     this.animals.loadFrom(saved.animals ?? []);
     this.version += 1;
     this.pileVersion += 1;
-  }
-}
-
-function matchMediaCoarse() {
-  try {
-    return globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
-  } catch {
-    return false;
   }
 }

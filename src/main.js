@@ -24,6 +24,7 @@ import { generateWorld } from './world/worldGenerator.js';
 import { generateChunkedWorld } from './world/chunkWorld.js';
 import { WorldRenderer } from './render/worldRenderer.js';
 import { CameraRig } from './render/cameraRig.js';
+import { DistanceBlur } from './render/distanceBlur.js';
 import { InputManager } from './input/inputManager.js';
 import { GamepadControls } from './input/gamepad.js';
 import { applyUiInsets, GameSettings } from './systems/gameSettings.js';
@@ -289,7 +290,17 @@ class Game {
     this.renderer.buildTerrain(this.worldConfig, this.layout);
     this.farmRenderer = new FarmRenderer(this.scene, this);
     this.playerModel = this.renderer.createPlayer();
-    this.cameraRig = new CameraRig(this.scene, this.engine, data.config.camera);
+    this.cameraRig = new CameraRig(this.scene, this.engine, { ...data.config.camera, maxZ: data.config.rendering.viewDistance });
+    if (DistanceBlur.isSupported(this.engine)) {
+      const { blurStart, blurEnd, blurPixels } = data.config.rendering;
+      const rig = this.cameraRig;
+      this.distanceBlur = new DistanceBlur(this.scene, rig.camera, {
+        start: blurStart,
+        end: blurEnd,
+        pixels: blurPixels,
+        magnification: () => Math.max(rig.ads ?? 1, rig.fpBlend ? rig.fpZoom ?? 1 : 1),
+      });
+    }
     // 1.0.0 段階7b: Logi の通信・ロアの記録（story）と、記録の在りかの見た目
     this.story = new StorySystem(this);
     // 1.0.0 段階7c: エリア判定（家・町・牧場）と BGM
@@ -476,17 +487,17 @@ class Game {
   }
 
   setupEngine() {
-    // 第2引数がオプションの antialias を上書きするため true にする（false だと MSAA が切れて輪郭がギザギザになる）
-    const engine = new BABYLON.Engine(this.canvas, true, {
-      antialias: true,
+    // 輪郭のギザギザ取り（MSAA）: WebGL2 では DistanceBlur の描き込み先が持つので、画面側には付けない（二重に掛けると重いだけ）。
+    // 第2引数がオプションの antialias を上書きするので、両方に同じ値を入れる
+    const antialias = typeof WebGL2RenderingContext === 'undefined';
+    const engine = new BABYLON.Engine(this.canvas, antialias, {
+      antialias,
       stencil: false,
       preserveDrawingBuffer: false,
       adaptToDeviceRatio: false,
     });
-    // くっきりした3Dローポリ表示: 端末の画素密度で描画（MSAA有効）。負荷のため上限を設ける（仮値: PC 2倍・スマホ 1.5倍）
-    const rendering = this.data.config.rendering;
-    const isMobile = window.matchMedia?.('(pointer: coarse)').matches;
-    const maxRatio = isMobile ? rendering.maxPixelRatioMobile : rendering.maxPixelRatio;
+    // くっきりした3Dローポリ表示: 端末の画素密度で描画。負荷のため上限を設ける（全端末共通）
+    const maxRatio = this.data.config.rendering.maxPixelRatio;
     // 画面サイズ・向き・画素密度が変わったら描画サイズを合わせ直す（2026-12-04 不具合修正: 画面回転や比率変更でゲーム全体が歪む）。
     // iOS などは回転直後の resize イベントの時点でまだ古い大きさを返すことがあるため、
     // 次のフレームと少し後にもう一度合わせ、キャンバス自体の大きさの変化（ResizeObserver）も見る。
@@ -1100,8 +1111,8 @@ class Game {
       this.player.position.z = pose.z;
     }
     this.player.tick(this.tickSeconds, this.moveDirection, this.wantsDash);
-    // 生産の間引きの中心（仕様10.6）。スマホだけ（ユーザー「あくまでスマホ時」）。PCは全部を毎回計算する
-    this.factory.lodCenter = this.touch?.enabled || document.body.classList.contains('is-touch') ? this.player.position : null;
+    // 遠くの生産を間引いてまとめて計算する中心（仕様10.6）。2026-12-23 ユーザー指示で、スマホだけでなく全端末で使う
+    this.factory.lodCenter = this.player.position;
     this.factory.tick();
     this.farm.tick();
     this.mining.tick();
@@ -3112,10 +3123,8 @@ class Game {
       this.introPending = false;
       this.landing = new LandingScene(this).start();
     }
-    // 1.0.0 段階6（仕様10.7）: スマホでは、遠くの工場の計算を間引いていることを最初に知らせる
-    if (this.touch?.enabled || window.matchMedia?.('(pointer: coarse)').matches) {
-      setTimeout(() => this.hud?.toast('スマホでは、遠くの工場の計算を間引いてまとめて行います（生産量は変わりません）'), 2500);
-    }
+    // 1.0.0 段階6（仕様10.7）: 遠くの工場の計算を間引いていることを最初に知らせる
+    setTimeout(() => this.hud?.toast('遠くの工場の計算は、間引いてまとめて行います（生産量は変わりません）'), 2500);
     // 2026-12-08: タブを切り替える・アプリを閉じるときにも保存する（自動保存の間に閉じても進みが消えないように）。
     // 前の保存から20秒以上たっているときだけ
     document.addEventListener('visibilitychange', () => {
