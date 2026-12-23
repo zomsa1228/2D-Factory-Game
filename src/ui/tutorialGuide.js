@@ -497,17 +497,47 @@ export class TutorialGuide {
     return { text: `${MOVE}で${name}まで進む`, role: far ? '{dash} で走れます。印の矢印が向きと距離です' : '', at, ui: [this.game.touch?.joystick] };
   }
 
+  /** ホットバーの品物を手に持つ */
+  holdStep(itemId, role) {
+    const slot = this.game.hotbar.slotOfItem(itemId);
+    const name = this.name(itemId);
+    if (slot < 0) return { text: `{inventory} で持ち物を開いて、${name}をホットバーに登録する`, role: 'ホットバーに入れた物を、選んで使います' };
+    return { text: `<kb>数字キーの ${slot + 1} で</kb><touch>光っている枠を1本指でタップして</touch><pad>{hotbarNext} で</pad>${name}を持つ`, role, ui: [`.hud-hotbar .hotbar-slot:nth-of-type(${slot + 1})`] };
+  }
+
+  /**
+   * 触る物に合わせて持ち替える。group = 'ore' | 'tree' | 'facility'。
+   * 手に持つ道具（items.json の equip.type が 'tool'、target が対象）があるときだけ案内する。装備枠の道具なら持ち替えは要らない
+   */
+  handStep(group) {
+    const { hotbar, data, inventory } = this.game;
+    const entry = hotbar.selectedEntry;
+    const held = entry && hotbar.isAvailable(entry) ? hotbar.equipOf(entry) : null;
+    if (group === 'facility') {
+      if (held?.type !== 'tool') return null;
+      return { text: '<kb>数字キーの 0 で</kb><touch>光っている「手」を1本指でタップして</touch><pad>{hotbarPrev} か {hotbarNext} で</pad>手を空ける', role: '道具を持っている間は、設備を調べられません', ui: ['.hotbar-slot--holster'] };
+    }
+    const tool = [...data.items.values()].find((item) => item.equip?.type === 'tool' && item.equip.target === group);
+    if (!tool || held?.target === group || !inventory.count(tool.id)) return null;
+    return this.holdStep(tool.id, `${group === 'tree' ? '木を切る' : '鉱石を掘る'}ときは、${tool.name}を手に持ちます`);
+  }
+
+  /** 画面に出ているボタンの文字（かっこの補足は除く）。見つからなければ fallback */
+  labelOf(node, fallback) {
+    return node?.textContent.split('（')[0].trim() || fallback;
+  }
+
   /** 近くまで行って「調べる」。スマホは十字キーで対象を選んでから */
-  interactStep({ at, name, match, role = '' }) {
-    const leave = this.leaveStep();
+  interactStep({ at, name, match, group = 'facility', role = '' }) {
+    const leave = this.leaveStep() ?? this.handStep(group);
     if (leave) return leave;
     const { game } = this;
     const candidate = game.targeting.candidates.find(match);
     if (!candidate) return this.walkStep(at, name);
     const touch = inputMode() === 'touch';
-    const current = touch ? game.buttonTarget() : game.interactionTarget;
+    const current = touch ? game.buttonTarget?.() ?? game.interactionTarget : game.interactionTarget;
     const point = candidate.markerPosition ?? at;
-    if (current && match(current)) return { text: `{interact} で${name}を調べる`, role, at: point, ui: [game.touch?.interactButton] };
+    if (current && match(current)) return { text: `<touch>「${this.labelOf(game.touch?.interactLabel, '調べる')}」</touch><kb|pad>{interact}</kb|pad> で${name}を調べる`, role, at: point, ui: [game.touch?.interactButton] };
     if (touch) {
       const next = Boolean(game.interactionTarget);
       return { text: `{target${next ? 'Right' : 'Nearest'}} で${name}を選ぶ`, role: '調べる対象は、「対象」の十字キーで選びます。上がいちばん近い物、左右が隣の物です', at: point, ui: [game.touch.targetPad.querySelector(next ? '.fps-dpad__btn--right' : '.fps-dpad__btn--up')] };
@@ -591,7 +621,7 @@ export class TutorialGuide {
     const node = this.nearestNode(item);
     if (!node) return { text: `${MOVE}で周りを歩いて、${this.name(item)}を探す`, role: '{sonar} のソナーで、ある向きが分かります' };
     const offset = node.tree ? 0.5 : 1;
-    const step = this.interactStep({ at: { x: node.x + offset, y: (node.y ?? 0) + (node.tree ? 2.6 : 1.4), z: node.z + offset }, name: node.tree ? '木' : this.name(item), match: (c) => c.kind === 'node' && c.node.resource === item && this.usableNode(c.node), role: node.tree ? '木からは木材が採れます' : '鉱石は掘ってもなくなりません' });
+    const step = this.interactStep({ at: { x: node.x + offset, y: (node.y ?? 0) + (node.tree ? 2.6 : 1.4), z: node.z + offset }, name: node.tree ? '木' : this.name(item), group: node.tree ? 'tree' : 'ore', match: (c) => c.kind === 'node' && c.node.resource === item && this.usableNode(c.node), role: node.tree ? '木からは木材が採れます' : '鉱石は掘ってもなくなりません' });
     return { ...step, text: `${step.text}${count}` };
   }
 
@@ -928,7 +958,7 @@ export class TutorialGuide {
     if (lacking > 0) {
       const upstream = this.produceStep(input.item, lacking, via);
       if (upstream) return upstream;
-      return this.machineStep(building, () => ({ text: click('材料を投入'), role: `${this.name(input.item)}を入れると、${this.name(item)}を作り始めます`, ui: ['.panel .insert-button'] }));
+      return this.machineStep(building, () => ({ text: click(this.labelOf(game.panels.panel.querySelector('.insert-button'), '材料を投入')), role: `${this.name(input.item)}を入れると、${this.name(item)}を作り始めます`, ui: ['.panel .insert-button'] }));
     }
     const mistake = this.noPower(building);
     const source = this.find('biomass_burner');
@@ -1184,9 +1214,7 @@ export class TutorialGuide {
     if (leave) return leave;
     const count = `（あと${left}匹）`;
     if (hotbar.equipOf(hotbar.selectedEntry)?.type !== 'fishing') {
-      const slot = hotbar.slotOfItem('fishing_rod');
-      if (slot < 0) return { text: '{inventory} で持ち物を開いて、釣り竿をホットバーに登録する', role: 'ホットバーに入れた物を、選んで使います' };
-      return { text: `<kb>数字キーの ${slot + 1} で</kb><touch>光っている枠を1本指でタップして</touch><pad>{hotbarNext} で</pad>釣り竿を持つ`, role: '画面の下の枠がホットバーです。持つ物をここで替えます', ui: [`.hud-hotbar .hotbar-slot:nth-of-type(${slot + 1})`] };
+      return this.holdStep('fishing_rod', '画面の下の枠がホットバーです。持つ物をここで替えます');
     }
     const use = '<kb>クリック</kb><touch>光っているボタンをタップ</touch><pad>{attack}</pad>';
     const ui = [game.touch?.attackButton];
