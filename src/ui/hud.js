@@ -404,7 +404,7 @@ export class Hud {
         !pod && hasParts ? el('button', { class: 'btn hud-task__guide', type: 'button', text: '手順を見る', onpointerdown: (event) => event.stopPropagation(), onclick: (event) => {
           event.stopPropagation();
           this.game.hubGuide?.open();
-        } }) : '',
+        } }) : null,
       );
       return;
     }
