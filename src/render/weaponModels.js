@@ -23,12 +23,9 @@ export const PER_ROUND = new Set(['tube_pump', 'tube_semi', 'cylinder', 'gate', 
 export function gunLibrary(game) {
   if (!game.gunModels) {
     game.gunModels = new GunGlbLibrary(game.scene);
-    // 銃の画質（テクスチャ 256 / 512 / 1024px）は端末で選ぶ: スマホ・タブレット（触れる画面で画面が小さい）は 256、
-    // 画面の細かいPC（短い辺が1440px以上）は 1024、ほかは 512。1024 の素材が入っていない間は 512 で出る（gunGlb.js の textureUrl）
-    const short = Math.min(screen.width, screen.height);
-    const touch = (navigator.maxTouchPoints ?? 0) > 0;
-    const fine = !touch && short * (window.devicePixelRatio || 1) >= 1440;
-    game.gunModels.setTextureSize(touch && short < 820 ? 256 : fine ? 1024 : 512);
+    // 銃の画質は端末で選ぶ: スマホ（触れる画面で短い辺が 820px 未満）は 256px、PC とタブレットは 1024px（2026-12-23）
+    const phone = (navigator.maxTouchPoints ?? 0) > 0 && Math.min(screen.width, screen.height) < 820;
+    game.gunModels.setTextureSize(phone ? 256 : 1024);
   }
   return game.gunModels;
 }
