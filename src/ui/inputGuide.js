@@ -32,9 +32,9 @@ export function inputMode() {
  * key は、キーボードの操作名が違うときだけ書く
  */
 const ACTIONS = {
-  interact: { touch: '「調べる」', pad: '@interact' },
-  // 乗る = 調べると同じボタン（パッド・スマホ）、降りる = 専用。キーボードはどちらも「乗り降り」のキー（#693）
-  vehicle: { touch: '「調べる」', pad: '@interact' },
+  interact: { touch: '右下の大きいボタン', pad: '@interact' },
+  // 乗る = 調べると同じボタン（スマホは「使う」ボタン）、降りる = 専用。キーボードはどちらも「乗り降り」のキー（#693）
+  vehicle: { touch: '右下の大きいボタン', pad: '@interact' },
   exitVehicle: { key: 'vehicle', touch: '「降りる」', pad: 'B' },
   handbrake: { key: 'jump', touch: '「ブレーキ」', pad: 'A' },
   jump: { touch: '「ジャンプ」', pad: '@jump' },

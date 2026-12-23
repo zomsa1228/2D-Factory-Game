@@ -545,9 +545,9 @@ body.is-touch .touch-controls .fps-dpad {
   grid-template-columns: var(--arm) var(--arm) var(--arm);
   grid-template-rows: var(--arm) var(--arm) var(--arm);
   grid-template-areas: ". up ." "left hub right" ". down .";
-  /* 既定の位置は右下のボタン群の右上＝「調べる」ボタンの上（2026-12-05 ユーザー「既存ボタンの右上」） */
+  /* 既定の位置は右下のボタン群の右上（2026-12-05 ユーザー「既存ボタンの右上」） */
   right: calc(14px + var(--safe-right));
-  bottom: calc(284px + var(--safe-bottom));
+  bottom: calc(216px + var(--safe-bottom));
   pointer-events: auto;
 }
 .fps-dpad__btn {
@@ -576,11 +576,11 @@ body.is-touch .touch-controls .fps-dpad {
   border-bottom: 1px solid rgba(227, 230, 232, 0.2);
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  /* 横画面は高さが足りないので、十字キーを右端の一番上に置き、調べる・ソナーを一つ左の列へずらす */
+  /* 横画面は高さが足りないので、十字キーを右端の一番上に置き、ソナーを一つ左の列へずらす */
   body.is-touch .touch-controls .fps-dpad { --arm: 26px; right: calc(8px + var(--safe-right)); bottom: calc(208px + var(--safe-bottom)); }
 }
 @media (orientation: portrait) and (max-width: 600px) {
-  body.is-touch .touch-controls .fps-dpad { --arm: 30px; right: calc(8px + var(--safe-right)); bottom: calc(330px + var(--safe-bottom)); }
+  body.is-touch .touch-controls .fps-dpad { --arm: 30px; right: calc(8px + var(--safe-right)); bottom: calc(264px + var(--safe-bottom)); }
 }
 
 /* ---------- リロードボタン（2026-12-03）。弾倉のある銃を持っている間だけ。十字キーの上 ---------- */
@@ -596,38 +596,20 @@ body.is-touch .touch-controls .fps-btn--reload { --d: 48px; }
 }
 
 /* ---------- ソナーボタン（2026-12-03 ユーザー指示: アイテムではなくいつでも使える）。切替ボタンの上 ---------- */
-.touch-controls .fps-btn--sonar { right: calc(124px + var(--safe-right)); bottom: calc(236px + var(--safe-bottom)); }
+.touch-controls .fps-btn--sonar { right: calc(132px + var(--safe-right)); bottom: calc(236px + var(--safe-bottom)); }
 body.is-touch .touch-controls .fps-btn--sonar { --d: 48px; }
 @media (orientation: landscape) and (max-height: 520px) {
-  .touch-controls .fps-btn--sonar { right: calc(166px + var(--safe-right)); bottom: calc(200px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--sonar { right: calc(106px + var(--safe-right)); bottom: calc(208px + var(--safe-bottom)); }
   body.is-touch .touch-controls .fps-btn--sonar { --d: 44px; }
 }
 @media (orientation: portrait) and (max-width: 600px) {
-  .touch-controls .fps-btn--sonar { right: calc(100px + var(--safe-right)); bottom: calc(286px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--sonar { right: calc(118px + var(--safe-right)); bottom: calc(286px + var(--safe-bottom)); }
   body.is-touch .touch-controls .fps-btn--sonar { --d: 44px; }
 }
 
-/* ---------- 調べるボタン（2026-12-05 ユーザー: 調べると「攻撃・使う」を分離）。大きい攻撃・使うボタンの上 ---------- */
-body.is-touch .touch-controls .fps-btn--interact {
-  color: var(--ink);
-  border: 2px solid var(--teal);
-  background: radial-gradient(circle, rgba(99, 227, 209, 0.22) 0 55%, rgba(21, 27, 32, 0.78) 100%);
-}
-body.is-touch .touch-controls .fps-btn--interact.is-pressed { color: var(--bg, #151b20); background: var(--teal); }
-/* 今は使えないボタン（何も持たない攻撃・使う、対象なしの調べる）は薄く。押せば理由を出す */
+/* 今は使えない「使う」ボタンは薄く。押せば理由を出す */
 body.is-touch .touch-controls .fps-btn.is-idle { opacity: 0.45; }
 body.is-touch .touch-controls .fps-btn--use.is-idle::after { opacity: 0.4; }
-
-.touch-controls .fps-btn--interact { right: calc(40px + var(--safe-right)); bottom: calc(214px + var(--safe-bottom)); }
-body.is-touch .touch-controls .fps-btn--interact { --d: 58px; }
-@media (orientation: landscape) and (max-height: 520px) {
-  .touch-controls .fps-btn--interact { right: calc(100px + var(--safe-right)); bottom: calc(190px + var(--safe-bottom)); }
-  body.is-touch .touch-controls .fps-btn--interact { --d: 54px; }
-}
-@media (orientation: portrait) and (max-width: 600px) {
-  .touch-controls .fps-btn--interact { right: calc(24px + var(--safe-right)); bottom: calc(264px + var(--safe-bottom)); }
-  body.is-touch .touch-controls .fps-btn--interact { --d: 54px; }
-}
 
 /* 1.0.0 E2/E13/E14: 十字キーの当たり判定を見た目より広げる・できなかったときは小さく揺らす */
 .fps-dpad__btn { position: relative; }
