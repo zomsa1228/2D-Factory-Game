@@ -339,6 +339,8 @@ export function createWeaponRig(scene, ctx) {
 
   const api = {
     get id() { return st.id; },
+    /** 武器を手に持っているか（背負っている間は false） */
+    get inHand() { return Boolean(st.id && st.held); },
     /** 武器を持つ（id = アイテムID、mesh = buildItemModel の結果）。null で手放す */
     set(id, mesh) {
       if (st.mesh && st.mesh !== mesh) st.mesh.dispose();
@@ -417,6 +419,7 @@ export function createWeaponRig(scene, ctx) {
       const inHand = spec.kind === 'blade' ? st.handTimer > 0
         : spec.kind === 'saw' ? (st.sawHeld || st.sawW > 0.01)
         : spec.kind === 'gun' ? (st.aiming || st.aimHold > 0 || st.aimW > 0.01 || st.reloadAge < st.reloadDur || st.cockAge < COCK.end) : false;
+      st.held = inHand;
       if (!inHand) {
         st.aimW = 0; st.sawW = 0;
         samples.length = 0; trail.setEnabled(false);
