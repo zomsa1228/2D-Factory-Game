@@ -625,9 +625,21 @@ class Game {
     return !this.pickedGrass.has(grass.id) && !this.grid.get(grass.x, grass.z) && !this.factory.hasGroundFoundation(grass.x, grass.z);
   }
 
+  /** その草から採れる種。草の場所で決まるので、刈る前の表示と採れる物が必ず同じになる */
+  grassItem(grass) {
+    const { items } = this.data.config.grass;
+    const total = items.reduce((sum, entry) => sum + entry.weight, 0);
+    let roll = ((Math.imul(grass.x, 73856093) ^ Math.imul(grass.z, 19349663)) >>> 8) % total;
+    for (const entry of items) {
+      if (roll < entry.weight) return entry.item;
+      roll -= entry.weight;
+    }
+    return items[0].item;
+  }
+
   /** 草を1つ取る（鎌で1つずつ・チェーンソーでまとめて。採掘モードは要らない）。持ち物に入らなければ取らずに false */
   pickGrass(grass) {
-    const item = this.data.config.grass.item;
+    const item = this.grassItem(grass);
     if (!this.canPickGrass(grass) || this.inventory.add(item, 1) < 1) return false;
     this.pickedGrass.add(grass.id);
     this.renderer.removeGrass(grass);
@@ -1481,7 +1493,7 @@ class Game {
       grass,
       distance: Math.hypot(grass.x + 0.5 - position.x, grass.z + 0.5 - position.z) - 0.5,
       range: this.data.config.manualMining.range,
-      label: `草を刈る（${this.data.itemName(this.data.config.grass.item)}）`,
+      label: `草を刈る（${this.data.itemName(this.grassItem(grass))}）`,
       markerPosition: { x: grass.x + 0.5, y: (grass.y ?? 0) + 1.3, z: grass.z + 0.5 },
     };
   }
@@ -1594,9 +1606,19 @@ class Game {
     return best;
   }
 
-  /** 食べ物のうち植えられる物（人参）で、近くに耕した空きの畑がある */
+  /**
+   * 手に持った食べ物（人参・ジャガイモ）を、食べずに植えるとき true。食べる操作とぶつからないように、
+   * クリックは押したマスが耕した空きの畑のとき、ボタンは足元か目の前がその畑のときだけにする
+   */
   canPlantFood(item, point = null) {
-    return Boolean(PLANTABLE[item]) && this.data.items.get(item)?.equip?.type === 'food' && Boolean(this.seedSpot(point));
+    if (!PLANTABLE[item] || this.data.items.get(item)?.equip?.type !== 'food') return false;
+    const spot = this.seedSpot(point);
+    if (!spot) return false;
+    const aim = point ? this.floorPointFrom(point) : null;
+    if (aim) return spot.x === Math.floor(aim.x) && spot.z === Math.floor(aim.z);
+    const { position, facingAngle } = this.player;
+    const ahead = { x: position.x - Math.sin(facingAngle), z: position.z - Math.cos(facingAngle) };
+    return Math.hypot(spot.x + 0.5 - ahead.x, spot.z + 0.5 - ahead.z) <= 1.1;
   }
 
   /** 種を蒔く。畑の1マス（2×2）にまとめて植え、種は植えた数だけ使う（2026-12-16） */
@@ -2215,7 +2237,7 @@ class Game {
       this.sowSeed(entry.item);
       return;
     }
-    // 食べ物: 家畜を選んでいて、その家畜の餌ならあげる。人参のように植えられる物は、近くに耕した空きの畑があれば植える。それ以外は食べる
+    // 食べ物: 家畜を選んでいて、その家畜の餌ならあげる。人参・ジャガイモは、足元か目の前に耕した空きの畑があれば植える。それ以外は食べる
     if (equip.type === 'food') {
       const target = this.interactionTarget;
       if (target?.kind === 'farmAction' && target.action === 'feed' && target.item === entry.item && (target.distance ?? 0) <= (target.range ?? Infinity)) {
@@ -2333,7 +2355,7 @@ class Game {
     else if (result.trees || result.grass) {
       const parts = [];
       if (result.trees) parts.push(`木を${result.trees}本切り倒しました（木材+${result.wood}）`);
-      if (result.grass) parts.push(`草を${result.grass}つ刈りました（${this.data.itemName(this.data.config.grass.item)}+${result.grass}）`);
+      if (result.grass) parts.push(`草を${result.grass}つ刈りました（${Object.entries(result.grassItems).map(([item, count]) => `${this.data.itemName(item)}+${count}`).join('・')}）`);
       let text = parts.join('。');
       if (result.lost > 0) text += `。持ち物がいっぱいで木材${result.lost}個は拾えませんでした`;
       this.hud.toast(text, result.lost > 0 ? 'warn' : 'good');

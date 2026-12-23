@@ -317,10 +317,10 @@ export class Chainsaw {
   /** 半径内の摘める草。持ち物に入らないときは対象にしない（燃料だけ減り続けないように） */
   grassInRange(equip) {
     const game = this.game;
-    if (game.inventory.spaceFor(game.data.config.grass.item) <= 0) return [];
     const position = game.player.position;
     const radius = equip.radius ?? 5;
-    return [...game.grasses.values()].filter((grass) => Math.hypot(grass.x + 0.5 - position.x, grass.z + 0.5 - position.z) <= radius && game.canPickGrass(grass));
+    return [...game.grasses.values()].filter((grass) => Math.hypot(grass.x + 0.5 - position.x, grass.z + 0.5 - position.z) <= radius
+      && game.canPickGrass(grass) && game.inventory.spaceFor(game.grassItem(grass)) > 0);
   }
 
   hasTargets(equip) {
@@ -404,8 +404,14 @@ export class Chainsaw {
       game.cameraRig.shake(0.35);
     }
     let grass = 0;
-    for (const entry of this.grassInRange(equip)) if (game.pickGrass(entry)) grass += 1;
-    return { trees, wood, lost, grass };
+    const grassItems = {};
+    for (const entry of this.grassInRange(equip)) {
+      if (!game.pickGrass(entry)) continue;
+      const item = game.grassItem(entry);
+      grass += 1;
+      grassItems[item] = (grassItems[item] ?? 0) + 1;
+    }
+    return { trees, wood, lost, grass, grassItems };
   }
 
   toJSON() {
