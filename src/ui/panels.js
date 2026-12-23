@@ -28,6 +28,7 @@ import { guide, guideText, inputMode } from './inputGuide.js';
 import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey } from '../systems/gameSettings.js';
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
 import { GEAR_SLOTS } from '../systems/gear.js';
+import { TOOL_TARGETS } from '../systems/handTools.js';
 import { readInstalledMods, writeInstalledMods, parseModText, SAMPLE_MOD } from '../core/modLoader.js';
 import { autoViewScale, confirmViewScale, textZoom, viewMetrics, viewScale } from './viewScale.js';
 
@@ -44,8 +45,9 @@ function padHelpRows(settings) {
   const b = (action) => (settings?.pad[action] ?? []).map((name) => PAD_WORDS[name] ?? name).join('・') || '（なし）';
   return [
     ['探索', `左スティック 移動 / 右スティック カメラ / ${b('jump')} ジャンプ / ${b('slide')} スライド / ${b('interact')} 調べる・採掘・乗る / ${b('build')} 建築`],
-    ['探索', `${b('attack')} 攻撃・使う（ホットバーで選んでいる物で変わる。武器=攻撃、食べ物=食べる、種=蒔く）/ ${b('sonar')} ソナー / ${b('reload')} リロード（銃）/ ${b('dash')} ダッシュ / 銃・弓を持っている間は LT 長押しで構える（一人称・右スティックで狙う）/ ${b('hotbarPrev')}・${b('hotbarNext')} ホットバー / 十字←→ 調べる対象の左右切り替え / 十字↑↓ ズーム（一番近いときにもう一度↑で一人称視点、一人称視点の↓で三人称）/ メニュー(≡) オプション`],
+    ['探索', `${b('attack')} 攻撃・使う（ホットバーで選んでいる物で変わる。武器=攻撃、食べ物=食べる、種=蒔く、道具・素手=選んだ対象に使う）/ ${b('sonar')} ソナー / ${b('reload')} リロード（銃）/ ${b('dash')} ダッシュ / 銃・弓を持っている間は LT 長押しで構える（一人称・右スティックで狙う）/ ${b('hotbarPrev')}・${b('hotbarNext')} ホットバー / 十字←→ 調べる対象の左右切り替え / 十字↑↓ ズーム（一番近いときにもう一度↑で一人称視点、一人称視点の↓で三人称）/ メニュー(≡) オプション`],
     ['調べる対象', `↓ の付いた設備などを ${b('interact')} で調べる / 十字←→ 左右の隣の対象に切り替え`],
+    ['手に持つ道具', 'ピッケル=鉱石 / 斧=木 / クワ=畑（耕す・収穫・肥料）/ 鎌=草 / 素手（ホットバーの端の先）=設備・乗り物'],
     ['メニュー', `${b('inventory')} 持ち物 / メニュー(≡) オプション（設定・操作設定・Mod。セーブ・マップ・クリエイティブもここから）`],
     ['運転', `RT アクセル / LT ブレーキ（止まると後退）/ 左スティック ハンドル / A 強ブレーキ / B 降りる / ${b('inventory')} 積み荷（積み荷の無い乗り物は持ち物）/ 右スティック カメラ / 十字↑↓ ズーム`],
     ...PAD_HELP,
@@ -341,9 +343,8 @@ export class Panels {
 
   /**
    * 装備ウィンドウ: キャラの全身の周りに 頭・胴・手・足 の枠（まだ入れられる物はない）と、
-   * ピッケル・斧の道具枠（2026-12-03 ユーザー指示: インベントリーから装備して使う）。
-   * 道具枠: 持ち物の枠でピッケル・斧を選んでから押すと装備、装備中に押すと外して持ち物へ戻す
-   * （武器・チェーンソー・食事はホットバーで持つ）
+   * 装備枠（バッグ・パラシュート）: 持ち物の枠で選んでから押すと装備、装備中に押すと外して持ち物へ戻す。
+   * 「手」の枠には、ホットバーで今手に持っている物を出す（2026-12-23。ピッケル・斧はここへ移った）
    */
   renderGearWindow() {
     const slot = (part, label, iconName) => el('div', { class: `gear-slot gear-slot--${part}`, title: `${label}（まだ装備できる物はありません）` }, [
@@ -384,12 +385,21 @@ export class Panels {
         el('span', { class: 'gear-slot__label', text: def.label }),
       ]);
     };
+    const handSlot = () => {
+      const { hotbar } = this.game;
+      const entry = hotbar.selectedEntry;
+      const held = hotbar.isAvailable(entry) ? entry.item : null;
+      return el('div', { class: `gear-slot gear-slot--hand${held ? ' gear-slot--tool is-filled' : ''}`, title: held ? `手に持っている物: ${data.itemName(held)}（ホットバーで持ち替えます）` : '素手（ホットバーで持ち替えます）' }, [
+        el('span', { class: 'gear-slot__box' }, [held ? itemIcon(data, held) : icon('hand', { size: 18 })]),
+        el('span', { class: 'gear-slot__label', text: '手' }),
+      ]);
+    };
     // 2026-12-03 ユーザー指示: 持ち物画面のキャラは3Dではなくキャラの全身画像にする（参考画像を切り抜いたもの）
     const section = el('section', { class: 'gear-window', 'aria-label': '装備' }, [
       el('img', { class: 'gear-window__figure', src: 'images/character-fullbody-v2.webp', alt: 'キャラクターの全身', draggable: 'false' }),
       slot('head', '頭', 'hard-hat'),
       slot('body', '胴', 'shirt'),
-      slot('hand', '手', 'hand'),
+      handSlot(),
       slot('foot', '足', 'footprints'),
       ...GEAR_SLOTS.map(toolSlot),
     ]);
@@ -421,8 +431,12 @@ export class Panels {
           return el('option', { value: index, text: label, selected: current === index });
         }),
       ]);
-      const stats = equip.type === 'seed'
-        ? '畑土台に使って蒔く'
+      const stats = equip.type === 'tool'
+        ? `手に持つと${TOOL_TARGETS[equip.target].noun}だけを選べる`
+        : equip.type === 'feed'
+        ? '家畜の餌'
+        : equip.type === 'seed'
+        ? '耕した畑に蒔く'
         : equip.type === 'food'
         ? `回復 ${equip.heal}`
         : equip.type === 'chainsaw'
@@ -438,7 +452,7 @@ export class Panels {
       el('h3', { class: 'save-section__title', text: '武器・道具（ホットバーに登録）' }),
       rows.length
         ? el('ul', { class: 'craft-list' }, rows)
-        : guide('p', 'panel__empty', '武器と道具は装備製作台、銃のアタッチメントはガンスミス台で作れます。食べ物（目玉焼き・焼き魚など）は調理機で作れます（手に入れると空きスロットへ自動で入ります）。ピッケルと斧はホットバーではなく、上の装備枠に入れておくと、何を持っていても鉱石・木の近くで採取できます。ソナーは{sonar}でいつでも使えます。'),
+        : guide('p', 'panel__empty', '武器と道具は装備製作台、銃のアタッチメントはガンスミス台で作れます。食べ物（目玉焼き・焼き魚など）は調理機で作れます（手に入れると空きスロットへ自動で入ります）。ピッケルは鉱石、斧は木、クワは畑、鎌は草を、ホットバーで手に持っている間だけ選べます。手を空けると設備を選べます。ソナーは{sonar}でいつでも使えます。'),
     ];
   }
 
@@ -1701,7 +1715,7 @@ export class Panels {
     const { data, inventory, factory } = this.game;
     const box = storageOf(factory, building);
     const used = box.usedStacks();
-    // 落とし物ボックス: 取り出したらピッケル・斧を装備し直し、空になったら箱を消して閉じる
+    // 落とし物ボックス: 取り出したらバッグ・パラシュートを装備し直し、空になったら箱を消して閉じる
     const afterTake = () => {
       if (def.deathCrate && this.game.deathCrates.afterTake(building)) {
         this.game.hud.toast('落とし物をすべて回収しました', 'good');
@@ -3740,9 +3754,8 @@ export class Panels {
       ['持ち物', k('inventory'), '持ち物'],
       ['ホットバー', '1〜9', 'スロットをタップ'],
       ['ソナー', k('sonar'), 'ソナーボタン'],
-      ['採取（ピッケル・斧）', `鉱石・木の近くで ${k('interact')} / 対象をクリック（何を持っていても。チェーンソーを持っていると木はチェーンソーで切る）`, '鉱石・木の近くで「採掘」「伐採」ボタン / 対象をタップ'],
-      ['草を摘む（道具は要らない）', `背の高い草の近くで ${k('interact')} / 対象をクリック`, '背の高い草の近くで「摘む」ボタン / 対象をタップ'],
-      ['攻撃・使う（ホットバーで選んでいる物で変わる）', '左クリック（武器はカーソルで狙う。単発の銃（狙撃銃・ショットガン・拳銃など）は押したまま狙い、離すと発射・フルオートは押し続ける・バーストは1回で3発。食べ物=食べる・種=畑に蒔く。家畜・畑を押せばそちらに使う）', '大きい「攻撃・使う」ボタン（文字が持っている物で変わる。単発の銃は押したまま指をずらして向きを決め、離すと発射）'],
+      ['手に持つ道具と選べる対象', `ピッケル=鉱石 / 斧=木 / クワ=畑（耕す・収穫・肥料）/ 鎌=草 / 素手（0）=設備・乗り物。選んで ${k('interact')} / 左クリック`, 'ピッケル=鉱石 / 斧=木 / クワ=畑（耕す・収穫・肥料）/ 鎌=草 / 素手（ホットバー右端の「手」）=設備・乗り物'],
+      ['攻撃・使う（ホットバーで選んでいる物で変わる）', '左クリック（武器はカーソルで狙う。単発の銃（狙撃銃・ショットガン・拳銃など）は押したまま狙い、離すと発射・フルオートは押し続ける・バーストは1回で3発。食べ物=食べる・種=耕した畑に蒔く。家畜を押せば餌にする）', '大きい「攻撃・使う」ボタン（文字が持っている物で変わる。単発の銃は押したまま指をずらして向きを決め、離すと発射）'],
       ['カメラ距離', `ホイール / ${k1('zoomIn')} / ${k1('zoomOut')}`, '2本指でピンチ'],
       ['負荷表示', k('perf'), 'オプションの設定'],
     ];

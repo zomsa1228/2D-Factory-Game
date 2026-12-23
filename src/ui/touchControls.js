@@ -19,7 +19,7 @@ import { toUi, toUiRect, uiHeight, uiWidth } from './viewScale.js';
 
 const LAYOUT_KEY = 'factory-proto-touch-layout';
 /** 調べる・攻撃・使うボタンの文字 → アイコン */
-const USE_ICONS = { 調べる: 'scan-search', 採掘: 'pickaxe', 伐採: 'axe', 切る: 'axe', 攻撃: 'swords', 射撃: 'crosshair', 連射: 'target', 食べる: 'utensils', 使う: 'hand', 蒔く: 'hand', あげる: 'hand', 収穫: 'hand', 起爆: 'bomb', スキャン: 'scan-search' };
+const USE_ICONS = { 調べる: 'scan-search', 採掘: 'pickaxe', 伐採: 'axe', 切る: 'axe', 攻撃: 'swords', 射撃: 'crosshair', 連射: 'target', 食べる: 'utensils', 使う: 'hand', 蒔く: 'hand', あげる: 'hand', 収穫: 'hand', 刈る: 'scissors', 耕す: 'shovel', 肥料: 'sprout', 開く: 'panel-top-open', 開ける: 'door-open', 閉める: 'door-open', 乗る: 'car', 運転: 'car', 壊す: 'hammer', 眠る: 'moon', 切替: 'arrow-left-right', 起爆: 'bomb', スキャン: 'scan-search' };
 
 export class TouchControls {
   constructor(game, root) {

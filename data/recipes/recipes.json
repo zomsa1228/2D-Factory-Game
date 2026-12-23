@@ -5772,6 +5772,52 @@
       "handcraftHammers": 10
     },
     {
+      "id": "craft_hoe",
+      "name": "クワ",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "wood",
+          "amount": 4
+        },
+        {
+          "item": "iron_plate",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "hoe",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 8
+    },
+    {
+      "id": "craft_sickle",
+      "name": "鎌",
+      "building": "equipment_workshop",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "wood",
+          "amount": 2
+        },
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "sickle",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 8
+    },
+    {
       "id": "craft_fishing_rod",
       "name": "釣り竿",
       "building": "equipment_workshop",

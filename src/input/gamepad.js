@@ -364,8 +364,8 @@ export class GamepadControls {
     // LT がダッシュでも、銃・弓を持っている間は構えに使う
     if (this.actionPressed('dash') && !(aimWithLT && this.boundButtons('dash').includes(PAD.LT))) input.pressTouchAction('dash');
     if (this.actionPressed('inventory')) input.pressTouchAction('inventory');
-    if (this.actionPressed('hotbarPrev')) game.hud.selectSlot(game.hotbar.selected - 1);
-    if (this.actionPressed('hotbarNext')) game.hud.selectSlot(game.hotbar.selected + 1);
+    if (this.actionPressed('hotbarPrev')) game.hotbar.cycle(-1);
+    if (this.actionPressed('hotbarNext')) game.hotbar.cycle(1);
     // 十字キー左右 = 調べる対象の左右切り替え（2026-12-05 ユーザー: カメラの90°回転の代わり。カメラは右スティックだけ）
     if (this.repeatPressed(PAD.LEFT)) input.pressTouchAction('targetLeft');
     if (this.repeatPressed(PAD.RIGHT)) input.pressTouchAction('targetRight');

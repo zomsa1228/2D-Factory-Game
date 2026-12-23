@@ -16,7 +16,7 @@ const { Vector3, TransformNode, Matrix, Quaternion } = BABYLON;
 /** 一人称で手に持って見せる持ち物の種類（equip.type → 動きの種類） */
 export const FP_TOOL_KINDS = {
   melee: 'swing', thrust: 'thrust', chainsaw: 'saw', food: 'food', scanner: 'device', detonator: 'device',
-  rock_bomb: 'throwable', fishing: 'rod', seed: 'food',
+  rock_bomb: 'throwable', fishing: 'rod', seed: 'food', feed: 'food', tool: 'swing',
 };
 
 /** 動きの長さ（秒） */
@@ -49,7 +49,7 @@ function modelFor(game, itemId) {
     scale = spec.scale ?? 1;
     grip = spec.grip ?? grip;
     if (itemId === 'spear') hold = 'spear';
-    else if (spec.kind === 'blade') hold = 'blade';
+    else if (spec.kind === 'blade') hold = spec.tool ? 'tool' : 'blade';
     else if (spec.kind === 'saw') hold = 'saw';
     else if (spec.kind === 'tool') hold = 'tool';
   } else if (itemId === 'fishing_rod') {

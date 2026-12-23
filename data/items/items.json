@@ -401,8 +401,11 @@
       "category": "equipment",
       "color": "#9aa4ad",
       "stackSize": 1,
-      "gearSlot": "pickaxe",
-      "note": "持ち物画面の装備枠（ピッケル）に入れておくと、何を持っていても鉱石の近くで採掘できる。使っていない間は背中に背負う"
+      "equip": {
+        "type": "tool",
+        "target": "ore"
+      },
+      "note": "ホットバーで手に持つと、鉱石だけを選んで手で採掘できる"
     },
     {
       "id": "axe",
@@ -410,8 +413,35 @@
       "category": "equipment",
       "color": "#b0472f",
       "stackSize": 1,
-      "gearSlot": "axe",
-      "note": "持ち物画面の装備枠（斧）に入れておくと、何を持っていても木の近くで伐採できる"
+      "equip": {
+        "type": "tool",
+        "target": "tree"
+      },
+      "note": "ホットバーで手に持つと、木だけを選んで手で伐採できる"
+    },
+    {
+      "id": "hoe",
+      "name": "クワ",
+      "category": "equipment",
+      "color": "#8c7a5a",
+      "stackSize": 1,
+      "equip": {
+        "type": "tool",
+        "target": "farm"
+      },
+      "note": "ホットバーで手に持つと、畑だけを選べる。畑土台を耕す・育った作物を収穫する・肥料をまく"
+    },
+    {
+      "id": "sickle",
+      "name": "鎌",
+      "category": "equipment",
+      "color": "#b8c4cc",
+      "stackSize": 1,
+      "equip": {
+        "type": "tool",
+        "target": "grass"
+      },
+      "note": "ホットバーで手に持つと、草だけを選んで1つずつ刈れる"
     },
     {
       "id": "packaged_fuel",
@@ -4685,7 +4715,7 @@
       "category": "farm",
       "color": "#a4b24a",
       "stackSize": 64,
-      "note": "畑土台に植えると小麦が育つ。鶏の餌にもなる。ホットバーで持って畑土台に使うと蒔く",
+      "note": "畑土台に植えると小麦が育つ。鶏の餌にもなる。クワで耕した畑土台で、ホットバーに持って使うと蒔く",
       "equip": {
         "type": "seed"
       }
@@ -4696,7 +4726,10 @@
       "category": "farm",
       "color": "#e2c25a",
       "stackSize": 64,
-      "note": "牛と羊の餌。調理機でパンにする"
+      "note": "牛と羊の餌。調理機でパンにする",
+      "equip": {
+        "type": "feed"
+      }
     },
     {
       "id": "carrot",

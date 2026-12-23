@@ -3708,13 +3708,7 @@ button.gear-slot {
 .gear-slot--tool.is-drop .gear-slot__box { border-color: var(--line); box-shadow: inset 0 0 0 2px var(--line); }
 .gear-slot--tool:active .gear-slot__box { transform: scale(0.94); }
 .gear-slot--tool:focus-visible { outline: 2px solid var(--line); outline-offset: 2px; }
-.gear-slot--pickaxe { left: calc(50% - 120px); top: 66%; }
-.gear-slot--axe { right: calc(50% - 120px); top: 12%; }
-@media (orientation: landscape) and (max-height: 520px) {
-  .gear-slot--pickaxe { left: 6px; }
-  .gear-slot--axe { right: 6px; }
-}
-/* 右列は 斧（上）・手・足 の3つ。手と足の文字が重ならないよう間を空ける */
+/* 右列の手と足の文字が重ならないよう間を空ける */
 .gear-slot--hand { top: 40%; }
 .gear-slot--foot { top: 69%; }
 @media (orientation: landscape) and (max-height: 520px) {
@@ -3818,19 +3812,19 @@ body.is-touch .xfer-ghost { margin-top: -64px; width: 52px; height: 52px; }
 }
 
 /* 装備枠のバッグ・パラシュート（1.0.0 で増えた枠）に位置が無く、左上で頭の枠と重なっていた（2026-12-10 修正）。
-   左列: 頭・体・バッグ・ピッケル、右列: 斧・手・パラシュート・足 の4段に並べ直す */
-.gear-slot--head, .gear-slot--axe { top: 2%; }
+   左列: 頭・体・バッグ、右列: 手・パラシュート・足（ピッケルと斧は 2026-12-23 に手＝ホットバーへ移した） */
+.gear-slot--head { top: 2%; }
 .gear-slot--body, .gear-slot--hand { top: 26%; }
 .gear-slot--back { left: calc(50% - 120px); top: 50%; }
 .gear-slot--parachute { right: calc(50% - 120px); top: 50%; }
-.gear-slot--pickaxe, .gear-slot--foot { top: 74%; }
+.gear-slot--foot { top: 74%; }
 @media (orientation: landscape) and (max-height: 520px) {
   .gear-slot--back { left: 6px; }
   .gear-slot--parachute { right: 6px; }
-  .gear-slot--head, .gear-slot--axe { top: 1%; }
+  .gear-slot--head { top: 1%; }
   .gear-slot--body, .gear-slot--hand { top: 25%; }
   .gear-slot--back, .gear-slot--parachute { top: 49%; }
-  .gear-slot--pickaxe, .gear-slot--foot { top: 73%; }
+  .gear-slot--foot { top: 73%; }
 }
 
 /* ページの拡大を打ち消す（2026-12-16、src/ui/viewScale.js）: 外から拡大されて開かれたら body ごと縮め、3D画面だけ元に戻す */

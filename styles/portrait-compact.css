@@ -210,8 +210,8 @@ body.is-compact-portrait .gear-window { height: 236px; }
 body.is-compact-portrait .gear-slot__box { width: 40px; height: 40px; }
 body.is-compact-portrait .gear-slot__label { font-size: 11px; }
 body.is-compact-portrait .gear-slot--head, body.is-compact-portrait .gear-slot--body,
-body.is-compact-portrait .gear-slot--back, body.is-compact-portrait .gear-slot--pickaxe { left: 8px; }
-body.is-compact-portrait .gear-slot--axe, body.is-compact-portrait .gear-slot--hand,
+body.is-compact-portrait .gear-slot--back { left: 8px; }
+body.is-compact-portrait .gear-slot--hand,
 body.is-compact-portrait .gear-slot--parachute, body.is-compact-portrait .gear-slot--foot { right: 8px; }
 
 /* ---------- 幅の狭い縦画面（iPhone SE など 360px 未満）: メニューとホットバーを画面幅に合わせて縮める ---------- */

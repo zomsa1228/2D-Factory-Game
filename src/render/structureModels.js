@@ -223,9 +223,21 @@ export class FoundationRenderer {
     farmKit.box('#5a3d26', 0.92, 0.03, 0.92, 0, FOUNDATION_TOP - 0.03, 0);
     for (const t of [-0.3, 0, 0.3]) farmKit.box('#6b4a2e', 0.9, 0.02, 0.1, 0, FOUNDATION_TOP, t);
     this.farm = farmKit.build(null);
+    // まだ耕していない畑（2026-12-23）: 畝がなく、乾いた明るい土に短い草と小石
+    const rawKit = new ModelKit(scene, 'foundation_farm_raw');
+    rawKit.box(PALETTE.concreteDark, 1, FOUNDATION_TOP - 0.03, 1, 0, 0, 0);
+    rawKit.box('#8a7350', 0.92, 0.03, 0.92, 0, FOUNDATION_TOP - 0.03, 0);
+    for (const [x, z] of [[-0.3, -0.25], [0.26, -0.32], [0.05, 0.08], [-0.24, 0.3], [0.33, 0.24]]) {
+      rawKit.box('#7d9a4e', 0.03, 0.09, 0.03, x, FOUNDATION_TOP, z, { rz: 0.25 });
+      rawKit.box('#6c8a42', 0.03, 0.07, 0.03, x + 0.05, FOUNDATION_TOP, z + 0.02, { rz: -0.3 });
+    }
+    for (const [x, z] of [[0.18, -0.08], [-0.12, -0.38], [-0.38, 0.06]]) rawKit.box('#a39a86', 0.07, 0.03, 0.06, x, FOUNDATION_TOP, z, { ry: 0.6 });
+    this.farmRaw = rawKit.build(null);
+    /** 畑のマスを耕したか（worldRenderer から設定） */
+    this.isTilled = () => true;
     this.cornerOuter = cornerMesh('foundation_corner_outer', slopeCode('outer', 0));
     this.cornerInner = cornerMesh('foundation_corner_inner', slopeCode('inner', 0));
-    for (const mesh of [this.base, this.farm, this.pillar, this.ramp, this.cornerOuter, this.cornerInner]) {
+    for (const mesh of [this.base, this.farm, this.farmRaw, this.pillar, this.ramp, this.cornerOuter, this.cornerInner]) {
       mesh.isPickable = false;
       mesh.receiveShadows = true;
       mesh.thinInstanceSetBuffer('matrix', new Float32Array(16), 16, false);
@@ -275,6 +287,7 @@ export class FoundationRenderer {
     this.dirty = false;
     const bases = [];
     const farms = [];
+    const rawFarms = [];
     const ramps = [];
     const outers = [];
     const inners = [];
@@ -293,7 +306,7 @@ export class FoundationRenderer {
       if (def.ramp === 'outer') outers.push(matrix(rotation));
       else if (def.ramp === 'inner') inners.push(matrix(rotation));
       else if (def.ramp) ramps.push(matrix(rotation));
-      else if (def.surface === 'farm') farms.push(matrix(Quaternion.Identity()));
+      else if (def.surface === 'farm') (this.isTilled(building.x, building.z) ? farms : rawFarms).push(matrix(Quaternion.Identity()));
       else bases.push(matrix(Quaternion.Identity()));
       let floor = Infinity;
       for (let dx = 0; dx < t; dx += 1) for (let dz = 0; dz < t; dz += 1) floor = Math.min(floor, this.terrainLevelAt(building.x + dx, building.z + dz));
@@ -323,6 +336,7 @@ export class FoundationRenderer {
     }
     fill(this.base, bases);
     fill(this.farm, farms);
+    fill(this.farmRaw, rawFarms);
     fill(this.ramp, ramps);
     fill(this.cornerOuter, outers);
     fill(this.cornerInner, inners);
