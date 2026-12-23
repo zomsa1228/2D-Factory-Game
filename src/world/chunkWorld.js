@@ -24,6 +24,7 @@
  */
 import { createSeededRandom } from '../core/random.js';
 import { createFbm, createRidged, createValueNoise, hash2, stretch } from '../core/noise.js';
+import { grassAt } from './pickGrass.js';
 import { CellType } from './buildGrid.js';
 import { slopeHeight } from './slopeShape.js';
 
@@ -187,6 +188,9 @@ export class ChunkedWorld {
     /** 進行に要る遠くの資源の距離帯（生成3。仕様2.3「スポーンから一定の距離帯に最低1つ、内側には出ない」） */
     this.resourceBands = this.generator >= 3 ? this.computeBands(worldConfig.resourceBands ?? {}) : {};
     this.fixedNodes = [];
+    /** 足した間欠泉の土地 { x, z, radius }。なければ null（鉱床を置く前に決める。地形が変わるため） */
+    this.geyserSpot = null;
+    this.geyserSpot = this.planGeyserSpot();
     this.placeFixedNodes();
   }
 
@@ -419,7 +423,10 @@ export class ChunkedWorld {
     const mountains = mountainMask * (0.2 + 0.8 * Math.pow(ridge, 1.4)) * (p.mountainHeight ?? 30);
     // 間欠泉の土地（暖かい所の、まとまった範囲）
     const geyserT = n.geyser(cx / (p.geyserScale ?? 520), cz / (p.geyserScale ?? 520));
-    const isGeyser = geyserT > (p.geyserThreshold ?? 0.69) && temperature > 0.42 && mountains < 2 && plateauT < 0.5 && nearStart < 0.2;
+    // 生成4: 近くに間欠泉の土地が無いワールドに足した分（planGeyserSpot）。ふちは細かいノイズでぎざぎざにする
+    const spot = this.geyserSpot;
+    const inSpot = spot !== null && Math.hypot(cx - spot.x, cz - spot.z) < spot.radius + (n.detail(cx / 11, cz / 11) - 0.5) * 24;
+    const isGeyser = (inSpot || (geyserT > (p.geyserThreshold ?? 0.69) && temperature > 0.42)) && mountains < 2 && plateauT < 0.5 && nearStart < 0.2;
 
     const raised = Math.max(plateau, mountains);
     const height = (rolling * (isGeyser ? 0.4 : 1) + raised) * startFade * bank * coast;
@@ -700,8 +707,9 @@ export class ChunkedWorld {
         for (let dz = 0; dz < 2; dz += 1) statics.set((node.z + dz - z0) * CHUNK + (node.x + dx - x0), { type: CellType.NODE, refId: node.id });
       }
     }
-    const chunk = { cx, cz, x0, z0, levels, biome, lake, deep, slope, statics, nodes, decorations: [], trees: [], lastUse: 0 };
+    const chunk = { cx, cz, x0, z0, levels, biome, lake, deep, slope, statics, nodes, decorations: [], trees: [], grasses: [], lastUse: 0 };
     this.generateDecorations(chunk);
+    this.generateGrasses(chunk);
     return chunk;
   }
 
@@ -754,6 +762,20 @@ export class ChunkedWorld {
         }
         chunk.statics.set(index, { type: CellType.OBSTACLE, refId: id });
         chunk.decorations.push(decoration);
+      }
+    }
+  }
+
+  /** 摘める草（採掘モードなしで1つ取れる。障害物ではないので、上を歩けて建物も建つ） */
+  generateGrasses(chunk) {
+    for (let lz = 0; lz < CHUNK; lz += 1) {
+      for (let lx = 0; lx < CHUNK; lx += 1) {
+        const x = chunk.x0 + lx;
+        const z = chunk.z0 + lz;
+        const index = lz * CHUNK + lx;
+        if (!this.inside(x, z) || chunk.statics.has(index) || chunk.slope[index] >= 0) continue;
+        const grass = grassAt(this.seed, x, z, this.biomes[chunk.biome[index]], chunk.levels[index]);
+        if (grass) chunk.grasses.push(grass);
       }
     }
   }
@@ -830,6 +852,11 @@ export class ChunkedWorld {
     }
     // 距離帯の保証: それぞれ2か所（方向をずらす）
     for (const [resource, band] of Object.entries(this.resourceBands)) {
+      const only = this.onlyBiomeOf(resource);
+      if (only >= 0) {
+        this.placeInBiome(resource, only, band, place, random);
+        continue;
+      }
       let placed = 0;
       const baseAngle = random() * Math.PI * 2;
       for (let tries = 0; tries < 600 && placed < 2; tries += 1) {
@@ -841,6 +868,93 @@ export class ChunkedWorld {
         if (place(resource, placed === 0 ? 'normal' : pickPurity(random()), x, z)) placed += 1;
       }
     }
+  }
+
+  /** このバイオームに出る鉱床の表。生成3までは、その頃の表（resourcesBefore4）があればそちら */
+  resourcesOf(biome) {
+    return this.generator < 4 && biome.resourcesBefore4 ? biome.resourcesBefore4 : biome.resources;
+  }
+
+  /** 決まったバイオームにだけ置く資源（生成4から。硫黄＝間欠泉）なら、そのバイオームの番号。なければ -1 */
+  onlyBiomeOf(resource) {
+    const id = this.generator >= 4 ? this.config.biomeOnlyNodes?.[resource] : null;
+    return id ? this.biomes.findIndex((biome) => biome.id === id) : -1;
+  }
+
+  /**
+   * 硫黄は間欠泉の土地にしか出ず、進行に要る。硫黄の距離帯の中に間欠泉の土地がほとんど無いワールドには、1か所足す。
+   * 海・山・台地・川を避けて、なるべくまとまった陸地を選ぶ。
+   */
+  planGeyserSpot() {
+    const band = this.resourceBands.sulfur;
+    if (!band || this.geyserIndex < 0 || this.onlyBiomeOf('sulfur') !== this.geyserIndex) return null;
+    const step = 24;
+    let found = 0;
+    for (let radius = band.min; radius <= band.max; radius += step) {
+      const count = Math.floor((Math.PI * 2 * radius) / step);
+      for (let i = 0; i < count; i += 1) {
+        const angle = (i / count) * Math.PI * 2;
+        const x = Math.floor(this.hubCenter.x + Math.cos(angle) * radius);
+        const z = Math.floor(this.hubCenter.z + Math.sin(angle) * radius);
+        if (!this.inside(x, z)) continue;
+        const cell = this.computeCell(x, z);
+        if (cell.biome === this.geyserIndex && !cell.lake) found += 1;
+        if (found >= 8) return null;
+      }
+    }
+    const size = Math.min(60, (band.max - band.min) / 3);
+    const avoid = new Set([this.seaIndex, this.seaOpenIndex, this.seasideIndex, this.mountainsIndex, this.plateauIndex]);
+    const random = createSeededRandom(this.seed + 1515);
+    let best = null;
+    for (let tries = 0; tries < 300; tries += 1) {
+      const angle = random() * Math.PI * 2;
+      const distance = band.min + size + random() * Math.max(0, band.max - band.min - size * 2);
+      const x = Math.floor(this.hubCenter.x + Math.cos(angle) * distance);
+      const z = Math.floor(this.hubCenter.z + Math.sin(angle) * distance);
+      let land = 0;
+      for (let i = 0; i < 9; i += 1) {
+        const r = i === 0 ? 0 : size * 0.7;
+        const px = Math.floor(x + Math.cos((i * Math.PI) / 4) * r);
+        const pz = Math.floor(z + Math.sin((i * Math.PI) / 4) * r);
+        if (!this.inside(px, pz)) continue;
+        const cell = this.computeCell(px, pz);
+        if (!cell.lake && !avoid.has(cell.biome)) land += 1;
+      }
+      if (!best || land > best.land) best = { x, z, radius: size, land };
+      if (land === 9) break;
+    }
+    return best && best.land > 0 ? best : null;
+  }
+
+  /**
+   * 決まったバイオームの中に2か所置く。距離帯の内側の端から外へ順に探すので、いちばん近い所になる。
+   * 距離帯の中で2か所に足りなければ、そのまま外へ探し続ける。
+   */
+  placeInBiome(resource, biomeIndex, band, place, random) {
+    const step = 16;
+    const reach = this.endless ? band.max * 3 : Math.hypot(this.sizeX, this.sizeZ) / 2;
+    let placed = 0;
+    let first = null;
+    const ring = (radius) => {
+      const count = Math.max(8, Math.floor((Math.PI * 2 * radius) / step));
+      const offset = random();
+      for (let i = 0; i < count && placed < 2; i += 1) {
+        const angle = ((i + offset) / count) * Math.PI * 2;
+        const x = Math.floor(this.hubCenter.x + Math.cos(angle) * radius);
+        const z = Math.floor(this.hubCenter.z + Math.sin(angle) * radius);
+        if (!this.inside(x, z)) continue;
+        const cell = this.computeCell(x, z);
+        if (cell.biome !== biomeIndex || cell.lake) continue;
+        if (first && Math.hypot(first.x - x, first.z - z) < 24) continue;
+        if (place(resource, placed === 0 ? 'normal' : pickPurity(random()), x, z)) {
+          placed += 1;
+          first ??= { x, z };
+        }
+      }
+    };
+    for (let radius = band.min; radius <= reach && placed < 2; radius += step) ring(radius);
+    // 外に無ければ、距離帯の内側にある所へ（遠い方から）
+    for (let radius = band.min - step; radius > this.clearRadius + 14 && placed < 1; radius -= step) ring(radius);
   }
 
   /** チャンクの鉱床（作って Factory 用の Map に登録する。地形のチャンクを作らずに求められる） */
@@ -870,7 +984,7 @@ export class ChunkedWorld {
         if (this.fixedNodes.some((node) => Math.hypot(node.x - x, node.z - z) < 8)) continue;
         if (!this.nodeSpotOk(x, z)) continue;
         this.computeCell(x, z, out);
-        const resource = pickWeighted(hash2(seed + 3, ox, oz), this.biomes[out.biome].resources);
+        const resource = pickWeighted(hash2(seed + 3, ox, oz), this.resourcesOf(this.biomes[out.biome]));
         if (!resource) continue;
         // 距離帯の内側には出さない（遠いから鉄道が要る、が成り立つように）
         const band = this.resourceBands[resource];
@@ -967,6 +1081,7 @@ export function generateChunkedWorld(worldConfig, grid, hubSize, biomes) {
     resourceNodes: world.resourceNodes,
     decorations: [],
     trees: [],
+    grasses: [],
     borderWidth: world.borderWidth,
     terrain: world,
     world,

@@ -25,6 +25,7 @@
       },
       "trees": 0.025,
       "rocks": 0.07,
+      "grass": 0.004,
       "resources": {
         "iron_ore": 4,
         "copper_ore": 3,
@@ -59,7 +60,15 @@
       },
       "trees": 0.004,
       "rocks": 0.035,
+      "grass": 0.0015,
       "resources": {
+        "bauxite": 3,
+        "crude_oil": 3,
+        "limestone": 2,
+        "copper_ore": 1,
+        "quartz": 1
+      },
+      "resourcesBefore4": {
         "sulfur": 4,
         "bauxite": 3,
         "crude_oil": 3,
@@ -90,6 +99,7 @@
       },
       "trees": 0.035,
       "rocks": 0.008,
+      "grass": 0.012,
       "resources": {
         "water": 5,
         "coal": 2,
@@ -117,6 +127,7 @@
       },
       "trees": 0.11,
       "rocks": 0.012,
+      "grass": 0.012,
       "resources": {
         "coal": 3,
         "iron_ore": 2,
@@ -180,6 +191,7 @@
       },
       "trees": 0.004,
       "rocks": 0.01,
+      "grass": 0.003,
       "resources": {
         "crude_oil": 4,
         "quartz": 3,
@@ -205,6 +217,7 @@
       },
       "trees": 0.015,
       "rocks": 0.02,
+      "grass": 0.01,
       "resources": {
         "iron_ore": 3,
         "copper_ore": 3,
@@ -263,6 +276,7 @@
       },
       "trees": 0.012,
       "rocks": 0.03,
+      "grass": 0.012,
       "resources": {
         "iron_ore": 3,
         "copper_ore": 2,
@@ -292,6 +306,7 @@
       },
       "trees": 0.05,
       "rocks": 0.012,
+      "grass": 0.014,
       "resources": {
         "coal": 3,
         "iron_ore": 2,
@@ -315,6 +330,7 @@
       },
       "trees": 0.018,
       "rocks": 0.012,
+      "grass": 0.014,
       "resources": {
         "iron_ore": 4,
         "copper_ore": 3,
@@ -325,5 +341,6 @@
     }
   ],
   "_comment07": "0.7.0（2026-12-05）: 海(sea)・海辺(seaside)は special（気温・湿度では選ばず、新しい生成で海岸線から決める）。原油は海辺と荒地、石英は海辺・山岳・荒地に出る。",
+  "_comment222": "2.22.0（仕様 #409・#26 硫黄は間欠泉専用）: 荒地の resources から硫黄を外した。resourcesBefore4 は生成3までのセーブ用（鉱床の抽選が変わると、置いてある採掘機の下の鉱床が変わるため、古いワールドは元の表のまま）。grass はマスごとに摘める草が生える割合（仮値）。",
   "_comment100": "1.0.0（2026-12-08 仕様2.6）: 海を浅瀬(sea_shallow)と沖(sea_open、深くて泳げずダメージ)に分割。台地・間欠泉（特別、生成3で高さ・ノイズから決める）、丘陵・疎林（草原の受け皿を分ける）を追加。minGenerator 3 のバイオームは生成3（1.0.0の新しいワールド）だけに出る（古いセーブの地形・鉱床を変えないため）。生成2までは旧 sea の代わりに sea_shallow を使う。"
 }

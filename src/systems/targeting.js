@@ -138,6 +138,7 @@ export function pickKey(picked) {
   if (picked.pickType === 'building') return `b:${picked.buildingId}`;
   if (picked.pickType === 'node') return `n:${picked.nodeId}`;
   if (picked.pickType === 'tree') return `n:${picked.treeId}`;
+  if (picked.pickType === 'grass') return `g:${picked.grassId}`;
   if (picked.pickType === 'vehicle') return `v:${picked.vehicleId}`;
   if (picked.pickType === 'animal') return `a:${picked.animalId}`;
   return null;

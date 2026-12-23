@@ -803,7 +803,7 @@ export class Factory {
     return count;
   }
 
-  /** 建設コスト。ベルト・パイプは占有セル数ぶん（階段・リフトは長さに比例。仮）。電線は1本ごと（ワイヤー×1） */
+  /** 建設コスト。ベルト・パイプは占有セル数ぶん（階段・リフトは長さに比例。仮）。電線は1本ごと（ケーブル×1） */
   /**
    * コンベアリフト（2026-12-03 ユーザー「コンベアリフトを実装、Mk1などはベルトと同じ速度」）。
    * ベルトの垂直式（shape.lift）の部分は、同じ段階のコンベアリフト（def.lift、beltId で対応）として置く。
@@ -1110,7 +1110,7 @@ export class Factory {
     }
     // クリエイティブでは建設コストを払っていないので返さない
     if (!this.creative) for (const entry of this.placementCost(def, building)) giveBack(entry.item, entry.amount);
-    // 電柱・設備を撤去したら、つながっていた電線も外す（ワイヤーは返却）
+    // 電柱・設備を撤去したら、つながっていた電線も外す（素材は返却）
     if (def.kind === 'pole' || isPowerDef(def)) {
       for (const wire of [...this.buildings.values()]) if (wire.ends?.includes(buildingId)) this.remove(wire.id);
     }

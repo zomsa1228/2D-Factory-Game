@@ -36,7 +36,7 @@ Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）
 ## 遊び方
 
 1. **採取する**: Hub の近くの鉄鉱石の鉱床や木に近づいて採取します。輪が円に重なる瞬間に押すと多く取れます（リズムに合わせて押し続けると連続ボーナス）。ピッケルと斧は装備枠に入っていれば、何を持っていても鉱石・木の近くで使えます
-2. **電気を通して設備を動かす**: Hub の発電所に木材などの燃料を入れ、「Hub の接続口 → 電柱 → 設備の接続口」と電線（1本にワイヤー1個）でつなぎます。製錬炉で鉄鉱石を鉄インゴットに、製作機で鉄板やロッドにします。Hub の作業台で手作りもできます
+2. **電気を通して設備を動かす**: Hub の発電所に木材などの燃料を入れ、「Hub の接続口 → 電柱 → 設備の接続口」と電線（1本にケーブル1個）でつなぎます。製錬炉で鉄鉱石を鉄インゴットに、製作機で鉄板やロッドにします。Hub の作業台で手作りもできます
 3. **納品して解放する**: Hub の「納品」で持ち物から倉庫へ入れて打ち上げ、シャトルが戻ると新しい設備が解放されます（Hub にベルトで流し込む自動納品はありません）
    - フェーズ0（チュートリアル7段階）: 手動加工 → 製作機 → 発電 → 自動化（採掘機・ベルト）→ 装備 → 料理 → 仕上げの納品。設備どうしは必ずベルトでつなぎます（隣に置いても直接は受け渡されません）。スキップすると、各段階で建てるはずだった設備の材料がもらえます
    - フェーズ1〜6: 各フェーズの作業を好きな順に選び、納品してシャトルが戻ると設備が解放されます（納品→解放）。前の作業で解放された設備を使う作業は、その作業を終えるまで鍵がかかっています
@@ -505,6 +505,7 @@ BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可�
 | 木（針葉樹2種・広葉樹2種） | [nature-tree-conifer-kit](https://3d.freegameui.net/models/nature-tree-conifer-kit)（CSP・CFI）、[nature-tree-broadleaf-kit](https://3d.freegameui.net/models/nature-tree-broadleaf-kit)（TBI・TBE） |
 | 岩（3種） | [nature-giant-boulder-kit](https://3d.freegameui.net/models/nature-giant-boulder-kit)（Erratic・Split・TorRidge） |
 | 草（2種） | [nature-terrain-grass-detail-kit](https://3d.freegameui.net/models/nature-terrain-grass-detail-kit)（Weed・SeedGrass） |
+| 摘める草 | [nature-grass-reed-kit](https://3d.freegameui.net/models/nature-grass-reed-kit)（Tussock） |
 | 花（3種） | [nature-flower-kit](https://3d.freegameui.net/models/nature-flower-kit)（Daisy・Tulip・Coneflower） |
 | 剣・短剣・斧・槍 | [fantasy-sword-one-handed-kit](https://3d.freegameui.net/models/fantasy-sword-one-handed-kit)、[fantasy-dagger-kit](https://3d.freegameui.net/models/fantasy-dagger-kit)、[fantasy-axe-kit](https://3d.freegameui.net/models/fantasy-axe-kit)、[fantasy-spear-polearm-kit](https://3d.freegameui.net/models/fantasy-spear-polearm-kit) |
 | 弓・矢 | [fantasy-bow-kit](https://3d.freegameui.net/models/fantasy-bow-kit)、[fantasy-arrow-quiver-kit](https://3d.freegameui.net/models/fantasy-arrow-quiver-kit) |

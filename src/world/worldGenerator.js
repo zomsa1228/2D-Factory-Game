@@ -16,6 +16,7 @@
 import { createSeededRandom, randomInt } from '../core/random.js';
 import { createNoise, stretch } from '../core/noise.js';
 import { CellType, footprintCells } from './buildGrid.js';
+import { grassAt } from './pickGrass.js';
 
 const PURITY_TABLE = [
   { purity: 'low', weight: 3 },
@@ -188,7 +189,7 @@ export function generateWorld(worldConfig, grid, hubSize, biomes) {
   for (let attempts = 0; attempts < nodeTarget * 40 && resourceNodes.length < nodeTarget; attempts += 1) {
     const x = randomInt(random, borderWidth + 1, sizeX - borderWidth - 3);
     const z = randomInt(random, borderWidth + 1, sizeZ - borderWidth - 3);
-    const resource = pickWeighted(random, terrain.biomeAt(x, z).resources);
+    const resource = pickWeighted(random, terrain.biomeAt(x, z).resourcesBefore4 ?? terrain.biomeAt(x, z).resources);
     if (!resource) continue;
     tryPlaceNode(x, z, resource, pickPurity(random));
   }
@@ -235,5 +236,15 @@ export function generateWorld(worldConfig, grid, hubSize, biomes) {
     starterTrees += 1;
   }
 
-  return { hub, spawn, resourceNodes, decorations, trees, borderWidth, terrain };
+  // 摘める草（障害物ではない。乱数の順番を変えないよう、セル座標だけで決める）
+  const grasses = [];
+  for (let z = borderWidth; z < sizeZ - borderWidth; z += 1) {
+    for (let x = borderWidth; x < sizeX - borderWidth; x += 1) {
+      if (isNearStart(x, z, 6) || grid.get(x, z) || nearNode(x, z)) continue;
+      const grass = grassAt(seed, x, z, terrain.biomeAt(x, z), terrain.level(x, z));
+      if (grass) grasses.push(grass);
+    }
+  }
+
+  return { hub, spawn, resourceNodes, decorations, trees, grasses, borderWidth, terrain };
 }
