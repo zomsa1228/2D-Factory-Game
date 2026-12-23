@@ -1,5 +1,7 @@
 {
-  "_comment": "チケットのショップ（2026-12-09 1.0.0 仕様 5.7・5.8）。チケットは軌道エレベーターの便とランダムタスクで手に入る（シンクは2026-12-16に廃止）。品揃え・値段は仕様で未定のため仮値（Claude判断）。",
+  "_comment": "チケットのショップ（2026-12-09 1.0.0 仕様 5.7・5.8）。チケットは軌道エレベーターの便とランダムタスクで手に入る（シンクは2026-12-16に廃止）。品揃えはゲーム内7日（rotateDays）ごとに変わる（2026-12-23 ユーザー決定）。並ぶ品物の候補・1回に並ぶ数（perPeriod）・値段は仕様で未定のため仮値。",
+  "rotateDays": 7,
+  "perPeriod": 8,
   "items": [
     { "id": "shop_parachute", "price": 6, "items": [{ "item": "parachute", "amount": 1 }] },
     { "id": "shop_backpack", "price": 10, "items": [{ "item": "backpack", "amount": 1 }] },
@@ -12,6 +14,18 @@
     { "id": "shop_steel", "price": 4, "items": [{ "item": "steel_beam", "amount": 20 }, { "item": "steel_pipe", "amount": 20 }] },
     { "id": "shop_motor", "price": 8, "items": [{ "item": "motor", "amount": 5 }] },
     { "id": "shop_fuel", "price": 4, "items": [{ "item": "packaged_fuel", "amount": 20 }] },
-    { "id": "shop_computer", "price": 12, "items": [{ "item": "computer", "amount": 1 }] }
+    { "id": "shop_computer", "price": 12, "items": [{ "item": "computer", "amount": 1 }] },
+    { "id": "shop_fertilizer_speed", "price": 3, "items": [{ "item": "fertilizer", "amount": 20 }] },
+    { "id": "shop_fertilizer_yield", "price": 3, "items": [{ "item": "fertilizer_yield", "amount": 20 }] },
+    { "id": "shop_bread", "price": 2, "items": [{ "item": "bread", "amount": 10 }] },
+    { "id": "shop_cooked_meat", "price": 2, "items": [{ "item": "cooked_meat", "amount": 10 }] },
+    { "id": "shop_cloth", "price": 3, "items": [{ "item": "cloth", "amount": 10 }] },
+    { "id": "shop_rock_bomb", "price": 3, "items": [{ "item": "rock_bomb", "amount": 5 }] },
+    { "id": "shop_chainsaw", "price": 6, "items": [{ "item": "chainsaw", "amount": 1 }] },
+    { "id": "shop_plastic", "price": 4, "items": [{ "item": "plastic", "amount": 20 }] },
+    { "id": "shop_rubber", "price": 4, "items": [{ "item": "rubber", "amount": 20 }] },
+    { "id": "shop_circuit_board", "price": 5, "items": [{ "item": "circuit_board", "amount": 10 }] },
+    { "id": "shop_battery", "price": 6, "items": [{ "item": "battery", "amount": 5 }] },
+    { "id": "shop_crystal", "price": 8, "items": [{ "item": "crystal_oscillator", "amount": 3 }] }
   ]
 }

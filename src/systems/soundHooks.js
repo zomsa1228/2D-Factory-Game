@@ -30,6 +30,8 @@ const LOOP_OF_KIND = {
 const LOOP_OF_ID = {
   smelter: 'fire',
   foundry: 'fire',
+  roaster: 'fire',
+  blast_furnace: 'fire',
   cooker: 'fire',
   biomass_burner: 'fire',
   coal_generator: 'fire',
@@ -408,9 +410,7 @@ export class SoundHooks {
       panSum[name] = 0;
     }
     let factoryCount = 0;
-    let shortage = false;
     for (const building of game.factory.buildings.values()) {
-      if (building.powerState === 'shortage') shortage = true;
       const dx = building.x - lx;
       const dz = building.z - lz;
       if (Math.abs(dx) > FACTORY_RANGE || Math.abs(dz) > FACTORY_RANGE) continue;
@@ -442,7 +442,8 @@ export class SoundHooks {
     // 遠くの工場のざわめき: 動いている設備が多いほど少しずつ大きく（最大でも控えめ）
     this.machineLevel = Math.min(0.8, Math.sqrt(factoryCount) * 0.12);
     audio.setLoop('machine', this.machineLevel);
-    // 電力不足になった瞬間に警告と電源が落ちる音、戻ったら電源が入る音
+    // 電力不足になった瞬間に警告と電源が落ちる音、戻ったら電源が入る音（画面の通知と表示は hud.updatePowerAlert）
+    const shortage = game.factory.power.stoppedNetworks > 0;
     if (shortage && !this.shortage) {
       audio.play('alarm');
       audio.play('powerDown');

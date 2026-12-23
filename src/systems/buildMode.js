@@ -29,6 +29,10 @@ import { DIRS, dirBetween, opposite, turn } from '../world/directions.js';
 import { itemEnds, exitTargetCell, localToWorldCell, portOutsideCell, worldPorts, buildingCells } from './shapes.js';
 import { connectorPoint, isWireAnchorDef, isPowerDef, wireLength } from './power.js';
 import { collectPipeNetwork, findEndConnection, continueFromPipe } from './pipeLinks.js';
+import { guideText } from '../ui/inputGuide.js';
+
+/** 青い候補マスの案内（inputGuide.js の書式） */
+const EXTEND_HINT = '<kb>青いマスをクリックすると</kb><touch>青いマスをタップすると</touch><pad>[DPAD]で青いマスの方へ押すと</pad>、その方向へ伸ばせます';
 
 /** 建築メニューの分類（表示順） */
 export const BUILD_CATEGORIES = [
@@ -47,42 +51,64 @@ export const BUILD_CATEGORIES = [
 ];
 
 /**
- * 建築メニューの各分類の中の小分類（設備の kind ごと）。並び順はこの順。
- * ここに無い kind（Mod の設備など）は「その他」として最後にまとめる。
+ * 建築メニューの各分類の中の小分類（2.38.0 で細分化、#742）。並び順はこの順。
+ * kinds は設備の kind、ids は同じ kind の中で分けたい設備（ids を先に見る）。
+ * どこにも入らない設備（Mod など）は「その他」として最後にまとめる。
  */
 export const BUILD_GROUPS = [
   { id: 'mine', name: '採掘', kinds: ['miner'] },
   { id: 'extract', name: '抽出', kinds: ['fluid_extractor'] },
-  { id: 'process', name: '加工', kinds: ['processor'] },
-  { id: 'belt', name: 'ベルト', kinds: ['belt'] },
-  { id: 'split', name: '分岐・合流', kinds: ['splitter', 'merger'] },
+  { id: 'smelt', name: '製錬・鋳造', ids: ['smelter', 'foundry'] },
+  { id: 'craft', name: '製作・組立', ids: ['constructor', 'assembler', 'manufacturer'] },
+  { id: 'chemical', name: '精製・化学・充填', ids: ['refinery', 'filler', 'electrolyzer', 'synthesizer', 'blender'] },
+  { id: 'cooking', name: '調理・農業加工', ids: ['cooker', 'composter', 'spinner'] },
+  { id: 'process', name: '加工', kinds: ['processor'] }, // 上の4つに入れていない加工設備
+  { id: 'belt', name: 'ベルトコンベア', kinds: ['belt'] },
+  { id: 'lift', name: 'コンベアリフト', kinds: [] }, // belt のうち lift のもの（buildGroupOf）
+  { id: 'split', name: '分岐・分配', kinds: ['splitter'] },
+  { id: 'merge', name: '合流', kinds: ['merger'] },
   { id: 'generate', name: '発電', kinds: ['generator'] },
   { id: 'battery', name: '蓄電', kinds: ['battery'] },
   { id: 'grid', name: '送電', kinds: ['pole', 'wire'] },
   { id: 'storage', name: '倉庫', kinds: ['storage'] },
   { id: 'container', name: 'コンテナ', kinds: ['container'] },
-  { id: 'pipe', name: 'パイプ・ポンプ', kinds: ['pipe', 'pump'] },
+  { id: 'pipe', name: 'パイプ', ids: ['pipe_mk1', 'pipe_mk2'] },
+  { id: 'pump', name: 'ポンプ・分岐', kinds: ['pump', 'pipe'] },
   { id: 'tank', name: 'タンク', kinds: ['fluid_tank'] },
-  { id: 'vehicle', name: 'トラック', kinds: ['vehicle', 'truck_route', 'truck_terminal', 'gate'] },
-  { id: 'rail', name: '鉄道', kinds: ['rail', 'rail_signal', 'station', 'cargo_platform', 'train'] },
+  // 乗り物自体と、その乗り物のための施設は分ける（#742）
+  { id: 'vehicle', name: '車両', kinds: ['vehicle'] },
+  { id: 'road', name: '道路・ターミナル', kinds: ['truck_route', 'truck_terminal', 'gate'] },
+  { id: 'rail', name: '線路', kinds: ['rail'] },
+  { id: 'station', name: '駅・信号', kinds: ['station', 'cargo_platform', 'rail_signal'] },
+  { id: 'loco', name: '機関車', kinds: ['train'] },
+  { id: 'wagon', name: '貨車・客車', kinds: [] }, // train のうち機関車につなぐもの（buildGroupOf）
   { id: 'foundation', name: '土台', kinds: ['foundation'] },
   { id: 'slope', name: '斜面', kinds: [] },
   { id: 'wall', name: '壁', kinds: ['wall'] },
-  { id: 'fence', name: '柵', kinds: ['fence'] },
+  { id: 'field', name: '畑', kinds: [] }, // foundation のうち畑土台（buildGroupOf）
   { id: 'trough', name: '水やり', kinds: ['water_trough'] },
+  { id: 'fence', name: '柵', kinds: ['fence'] },
   { id: 'signal', name: '信号', kinds: ['transformer', 'signal_wire', 'repeater'] },
   { id: 'farmio', name: '投入・回収', kinds: ['dispenser', 'collector'] },
   { id: 'paint', name: '塗装', kinds: ['paint'] },
-  { id: 'hub', name: 'Hub・軌道エレベーター', kinds: ['hub', 'space_elevator'] },
-  { id: 'cloud', name: 'クラウド', kinds: ['cloud_io'] },
+  { id: 'hub', name: 'Hub・拠点', kinds: ['hub', 'base_terminal', 'space_elevator', 'hub_facility'] },
+  { id: 'bench', name: '作業台', kinds: ['craft_table', 'workshop', 'gunsmith'] },
+  { id: 'cloud', name: 'クラウド', kinds: ['cloud_io', 'cloud_terminal'] },
   { id: 'practice', name: '練習・チャレンジ', kinds: ['target', 'challenge_terminal'] },
+  { id: 'living', name: '住まい', kinds: ['bed'] },
 ];
 const OTHER_GROUP = { id: 'other', name: 'その他', kinds: [] };
+const groupById = (id) => BUILD_GROUPS.find((group) => group.id === id);
 
 /** 設備の小分類 */
 export function buildGroupOf(def) {
-  if (def.kind === 'foundation' && def.ramp) return BUILD_GROUPS.find((group) => group.id === 'slope');
-  return BUILD_GROUPS.find((group) => group.kinds.includes(def.kind)) ?? OTHER_GROUP;
+  // buildGroup: 種類とは別の小分類に出す設備（コンテナ積み下ろし場 = 倉庫の「コンテナ」）
+  if (def.buildGroup) return groupById(def.buildGroup) ?? OTHER_GROUP;
+  if (def.kind === 'foundation' && def.ramp) return groupById('slope');
+  if (def.kind === 'foundation' && def.surface === 'farm') return groupById('field');
+  if (def.kind === 'belt' && def.lift) return groupById('lift');
+  if (def.kind === 'train' && def.placement === 'rail_wagon') return groupById('wagon');
+  return BUILD_GROUPS.find((group) => group.ids?.includes(def.id)) ?? BUILD_GROUPS.find((group) => group.kinds?.includes(def.kind)) ?? OTHER_GROUP;
 }
 
 /** 建築メニューのタブ（データの分類 flat/slope/wall は「土台・壁」、塗装は「土台の装飾」にまとめる） */
@@ -91,6 +117,9 @@ export function buildCategoryOf(def) {
   if (category === 'flat' || category === 'slope' || category === 'wall') return def.kind === 'paint' ? 'decor' : 'structure';
   return category;
 }
+
+/** 接続口の矢印を押したとみなす、画面の上の近さ（px） */
+const WIRE_ANCHOR_PX = 24;
 
 export class BuildMode {
   constructor(game) {
@@ -105,6 +134,8 @@ export class BuildMode {
     this.lastPointer = null;
     /** 設置する高さ（輸送設備用） */
     this.level = 0;
+    /** 撤去する高さ: null = 自動（指した物）/ 0〜 = 地形からその段にある物だけ */
+    this.removeLevel = null;
     /** 上下の方式: 'stair'（階段式）| 'vertical'（垂直式） */
     this.liftMode = 'stair';
     /** 線を引く設備の始点 { x, z, y, dir } */
@@ -137,16 +168,28 @@ export class BuildMode {
   }
 
   typesInCategory(category = this.category) {
-    // 小分類の順に並べる（同じ小分類の中はデータの順）。数字キーの番号もこの順
+    // 小分類の順 → 小分類の中の種類の順（駅の後に信号など）→ 解放される順 → データの順（#742）。数字キーの番号もこの順
     const rank = (def) => {
-      const index = BUILD_GROUPS.indexOf(buildGroupOf(def));
-      return index < 0 ? BUILD_GROUPS.length : index;
+      const group = buildGroupOf(def);
+      const index = BUILD_GROUPS.indexOf(group);
+      return (index < 0 ? BUILD_GROUPS.length : index) * 100 + Math.max(0, group.kinds?.indexOf(def.kind) ?? 0);
     };
     return this.buildableTypes()
       .filter((def) => buildCategoryOf(def) === category)
       .map((def, order) => ({ def, order }))
-      .sort((a, b) => rank(a.def) - rank(b.def) || a.order - b.order)
+      .sort((a, b) => rank(a.def) - rank(b.def) || this.unlockOrder(a.def) - this.unlockOrder(b.def) || a.order - b.order)
       .map((entry) => entry.def);
+  }
+
+  /** 解放される順番（最初から使える物は -1、課題で解放されない物は最後） */
+  unlockOrder(def) {
+    if (!this.unlockOrders) {
+      const ids = this.game.hub.tasks.flatMap((task) => task.unlocks ?? []);
+      this.unlockOrders = new Map(ids.map((id, index) => [id, index]).reverse());
+    }
+    if (def.unlockedAtStart) return -1;
+    // コンベアリフトや鉄道信号のように、ほかの設備と一緒に解放される物はその設備の順番
+    return this.unlockOrders.get(def.id) ?? this.unlockOrders.get(def.unlockedWith ?? def.beltId) ?? this.unlockOrders.size;
   }
 
   get selectedDef() {
@@ -163,7 +206,9 @@ export class BuildMode {
     if (!this.active) this.game.audio?.play('build');
     this.active = true;
     this.removeMode = false;
+    this.removeLevel = null;
     this.lineStart = null;
+    this.game.touch?.onBuildStart();
     this.focus.copyFrom(this.game.player.position);
     // 一人称視点のままの建築（2026-12-16 ユーザー「一人称視点でフルプレイ可能に」）: 真上の見下ろしにせず、画面の中央に置く
     if (!this.game.fpAim?.viewFirst) this.game.cameraRig.setMode('build');
@@ -208,16 +253,20 @@ export class BuildMode {
   setCategory(category) {
     this.category = category;
     const first = this.typesInCategory().find((def) => this.game.factory.isUnlocked(def.id));
-    if (first) this.select(first.id);
+    if (first) this.select(first.id, { auto: true });
     else this.game.events.emit('build:changed', null);
   }
 
-  select(typeId) {
+  /** auto: タブを開いて先頭が選ばれただけのとき。「新」の印はプレイヤーが自分で選ぶか、置くまで残す（#711） */
+  select(typeId, { auto = false } = {}) {
     this.selectedTypeId = typeId;
+    if (!auto) this.game.factory.newUnlocks.delete(typeId);
     const def = this.game.data.buildings.get(typeId);
     this.category = def ? buildCategoryOf(def) : this.category;
     this.removeMode = false;
+    this.removeLevel = null;
     this.lineStart = null;
+    this.applySlice();
     this.recomputeCursor();
     this.game.events.emit('build:changed', null);
   }
@@ -229,7 +278,9 @@ export class BuildMode {
 
   toggleRemoveMode() {
     this.removeMode = !this.removeMode;
+    this.removeLevel = null; // 前に選んだ高さが残って、思わぬ物を消さないように毎回「自動」から
     this.lineStart = null;
+    this.applySlice();
     this.recomputeCursor();
     this.game.events.emit('build:changed', null);
   }
@@ -248,13 +299,28 @@ export class BuildMode {
       return;
     }
     const f = this.focus;
+    if (this.picksRemoveLevel) {
+      renderer.setSlice?.(this.game.factory.terrainTop(Math.floor(f.x), Math.floor(f.z)) + this.removeLevel + 2.6);
+      return;
+    }
     const ground = this.game.factory.groundTop?.(Math.floor(f.x), Math.floor(f.z)) ?? 0;
     renderer.setSlice?.(ground + this.level + 2.6);
   }
 
+  /** 高さを選んで撤去しているか */
+  get picksRemoveLevel() {
+    return this.removeMode && this.removeLevel !== null;
+  }
+
   changeLevel(delta) {
     const max = this.game.data.config.build.maxLevel;
-    this.level = Math.min(max, Math.max(0, this.level + delta));
+    if (this.removeMode) {
+      // 自動 → 0段目 → 1段目 …。0段目より下げると自動に戻る。高い土台の上の物にも届くよう、置ける高さの2倍まで
+      const next = (this.removeLevel ?? -1) + delta;
+      this.removeLevel = next < 0 ? null : Math.min(max * 2, next);
+    } else {
+      this.level = Math.min(max, Math.max(0, this.level + delta));
+    }
     this.applySlice();
     this.recomputeCursor();
     this.game.events.emit('build:changed', null);
@@ -300,17 +366,38 @@ export class BuildMode {
     if (this.game.fpAim?.eyeMode) point = { x: this.game.canvas.clientWidth / 2, y: this.game.canvas.clientHeight / 2 };
     // コントローラーの十字キーで動かしたマス（gamepad.stepBuildCursor）。スティック・マウス・タッチで解除
     if (this.padCell) return this.cursorFromGround({ x: this.padCell.x + 0.5, y: 0, z: this.padCell.z + 0.5 });
+    // 撤去の高さは、土台を除いた地形から数える（2階の床の下の物も選べるように）
+    if (this.picksRemoveLevel) {
+      const levelPoint = this.game.renderer.pickTerrainPoint(point.x, point.y, this.removeLevel, (x, z) => this.game.factory.terrainTop(x, z));
+      return levelPoint ? this.cursorFromGround(levelPoint) : null;
+    }
     // 高さは「地面（地形の段・土台）からの高さ」。地面の高さはセルごとに違う
     const level = this.usesLevel ? this.level : 0;
-    const groundPoint = this.game.renderer.pickTerrainPoint(point.x, point.y, level);
+    const groundPoint = this.pickAreaPlane(point) ?? this.game.renderer.pickTerrainPoint(point.x, point.y, level);
     // 電線は、指した電柱・設備（の接続口）を優先する（背の高い設備は地面より先に当たる）
     if (this.selectedDef?.placement === 'wire' && !this.removeMode) {
+      const marked = this.wireAnchorOnScreen(point);
+      if (marked) return this.wireCursor(connectorPoint(this.game.data.buildings.get(marked.typeId), marked), marked);
       const picked = this.pickBuilding(point);
       const def = picked ? this.game.data.buildings.get(picked.typeId) : null;
       if (isWireAnchorDef(def)) return this.wireCursor(groundPoint ?? connectorPoint(def, picked), picked);
     }
     if (!groundPoint) return null;
     return this.cursorFromGround(groundPoint);
+  }
+
+  /**
+   * ブロック類の反対の角は、始点と同じ高さの水平面で選ぶ（#740）。
+   * 地面をたどると、谷の上では谷底のマスを指してしまい、向こう岸まで渡せない
+   */
+  pickAreaPlane(point) {
+    const def = this.selectedDef;
+    if (this.removeMode || !this.lineStart || def?.kind !== 'foundation') return null;
+    const hit = this.game.renderer.pickPlanePoint(point.x, point.y, this.areaBaseY(def));
+    const limit = this.game.data.config.build.maxAreaSide ?? 32;
+    // 一人称視点でほぼ水平を向いているときなど、平面と遠くで交わるときは地面で選ぶ
+    if (!hit || Math.hypot(hit.x - this.lineStart.x, hit.z - this.lineStart.z) > limit * 3) return null;
+    return hit;
   }
 
   /**
@@ -332,6 +419,23 @@ export class BuildMode {
     const id = factory.space.get(Math.floor(groundPoint.x), 0, Math.floor(groundPoint.z));
     const building = id ? factory.buildings.get(id) : null;
     return building && isPowerDef(this.game.data.buildings.get(building.typeId)) ? building : null;
+  }
+
+  /**
+   * 画面に出ている接続口の矢印のうち、指した所にいちばん近い物の設備（2.46.0）。
+   * 矢印は電柱の上などの高い所にあるので、地面の位置で探すと、画面の端では矢印を押しても選べない
+   */
+  wireAnchorOnScreen(point) {
+    const { data, factory, renderer } = this.game;
+    let best = null;
+    for (const building of factory.buildings.values()) {
+      const def = data.buildings.get(building.typeId);
+      if (!isWireAnchorDef(def)) continue;
+      const screen = renderer.effects.project(connectorPoint(def, building));
+      const distance = Math.hypot(screen.x - point.x, screen.y - point.y);
+      if (screen.depth > 0 && screen.depth < 1 && distance <= WIRE_ANCHOR_PX && (!best || distance < best.distance)) best = { building, distance };
+    }
+    return best?.building ?? null;
   }
 
   wireCursor(groundPoint, anchor = undefined) {
@@ -368,7 +472,7 @@ export class BuildMode {
     if (!def || this.removeMode) {
       const x = Math.floor(groundPoint.x);
       const z = Math.floor(groundPoint.z);
-      return { x, z, y: groundOf(x, z), raw: groundPoint };
+      return { x, z, y: this.picksRemoveLevel ? factory.terrainTop(x, z) + this.removeLevel : groundOf(x, z), raw: groundPoint };
     }
     if (def.placement === 'wire') return this.wireCursor(groundPoint);
     if (def.placement === 'edge') {
@@ -473,6 +577,9 @@ export class BuildMode {
         const isInput = port.io === 'in' || port.io === 'both';
         if (kind === 'item' && (wantOutput ? !isOutput : !isInput)) continue;
         const outside = portOutsideCell(port);
+        // パイプ: 口の前のマスか、設備の口のあるマスを指したときだけ吸着する（1マス隣からも横へ引けるように。2026-12-23）
+        const pointed = (x, z) => Math.floor(raw.x) === x && Math.floor(raw.z) === z;
+        if (kind === 'fluid' && !pointed(outside.x, outside.z) && !pointed(port.x, port.z)) continue;
         // パイプ: もう何か置いてある口の前には吸着しない（そこのパイプの端から引けるように）
         if (kind === 'fluid' && factory.space.get(outside.x, port.y, outside.z)) continue;
         const distance = Math.hypot(outside.x + 0.5 - raw.x, outside.z + 0.5 - raw.z);
@@ -498,12 +605,14 @@ export class BuildMode {
     const factory = this.game.factory;
     const conveyor = factory.conveyor;
     if (conveyor.dirty) conveyor.rebuild();
+    const size = rotatedSize(def.size, this.rotation);
+    const levelY = factory.baseLevelFor(def, Math.round(raw.x - size.width / 2), Math.round(raw.z - size.depth / 2), this.rotation); // 置く所の地面の高さ（高い土地でも吸着する）
     const probe = { x: 0, z: 0, rotation: this.rotation, y: 0 };
     const portCells = worldPorts(def, probe);
     let best = null;
     for (const belt of factory.buildings.values()) {
       const beltDef = this.game.data.buildings.get(belt.typeId);
-      if (beltDef.kind !== 'belt' || (belt.y ?? 0) !== 0) continue;
+      if (beltDef.kind !== 'belt' || (belt.y ?? 0) !== levelY) continue;
       const near = Math.hypot(belt.x + 0.5 - raw.x, belt.z + 0.5 - raw.z);
       if (near > 4) continue;
       const ends = itemEnds(beltDef, belt);
@@ -826,11 +935,46 @@ export class BuildMode {
   /* なぞって敷く（ベルト・パイプ・線路）                              */
   /* ------------------------------------------------------------ */
   /** 押した所から、なぞった道筋どおりに敷く。動かさずに離したら従来の「始点→終点」のクリック操作になる */
-  /** スマホで1本指のスライドが「見る場所の移動」になるか（なぞって敷く物を選んでいる間は、なぞりに使う） */
-  get touchPans() {
-    if (!this.active) return false;
-    const def = this.selectedDef;
-    return this.removeMode || !def || def.placement !== 'line';
+  /*
+   * スマホ（#744）: 1本指は設置（置く場所を指で動かす）となぞって敷く、2本指はいつも移動とカメラ距離。
+   * 2本目の指を置いたら、1本目の指で動かした置き場所・なぞりを指を置く前に戻す（決めた始点は残す）
+   */
+  beginTouch(point) {
+    this.touchBefore = { cursor: this.cursor, lastPointer: this.lastPointer, pointerStale: this.pointerStale, pickedForRemoval: this.pickedForRemoval };
+    this.touchStart = point;
+    this.touchMoved = false;
+    this.onPointerMove(point);
+  }
+
+  moveTouch(point) {
+    if (!this.touchStart) return;
+    // 指の小さなぶれはタップのまま（なぞりの遊び E14 と同じ 10px）
+    if (!this.touchMoved && Math.hypot(point.x - this.touchStart.x, point.y - this.touchStart.y) <= 10) return;
+    this.touchMoved = true;
+    this.onPointerMove(point);
+  }
+
+  abortTouch() {
+    this.trace = null;
+    this.touchStart = null;
+    if (!this.touchBefore) return;
+    Object.assign(this, this.touchBefore);
+    this.touchBefore = null;
+    this.refreshPreview();
+  }
+
+  /** 2本指のスライドで見る場所を動かす（px。指の下の地面が指に付いてくる） */
+  slideView({ x, y }) {
+    if (!x && !y) return;
+    const rig = this.game.cameraRig;
+    const w = this.game.canvas.clientWidth || 1;
+    const h = this.game.canvas.clientHeight || 1;
+    const perPixel = w < h ? (rig.zoom * 0.8) / w : rig.zoom / h;
+    const forward = rig.groundForward();
+    const right = rig.groundRight();
+    this.focus.x += (-right.x * x + forward.x * y) * perPixel;
+    this.focus.z += (-right.z * x + forward.z * y) * perPixel;
+    this.pointerStale = true; // 決めた置き場所は地面の位置で残す
   }
 
   onPointerDown(point, event) {
@@ -917,7 +1061,7 @@ export class BuildMode {
     for (const piece of plan.pieces) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
     this.applyPipeRewires(plan.rewires);
     this.rememberTail(def, trace.cells);
-    this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました${this.lineTail ? '（青いマスをタップ／クリックすると、その方向へ伸ばせます）' : ''}`);
+    this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました${this.lineTail ? `（${guideText(EXTEND_HINT)}）` : ''}`, 'good');
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
     return true;
@@ -1112,6 +1256,10 @@ export class BuildMode {
    */
   onPointerUp(point, event) {
     if (!this.active) return false;
+    const moved = event.pointerType === 'touch' && this.touchMoved;
+    this.touchBefore = null;
+    this.touchStart = null;
+    this.touchMoved = false;
     this.lastPointer = point;
     this.pointerStale = false;
     this.cursor = this.cursorFromScreen(point);
@@ -1120,7 +1268,7 @@ export class BuildMode {
       if (this.finishTrace()) return true;
     }
     // 1.0.0 E5: 敷いたベルトの終点の先（青い候補マス）をタップ／クリックしたら、その方向へ伸ばす
-    if (event.button !== 2 && this.cursor && !this.lineStart && this.canExtend(this.selectedDef)) {
+    if (!this.removeMode && event.button !== 2 && this.cursor && !this.lineStart && this.canExtend(this.selectedDef)) {
       if (this.extendFromTail(this.cursor)) return true;
       // 置いてあるベルトの開いた終点をタップ／クリックしたら、そこから伸ばす候補を出す（2026-12-11 ユーザー）
       const end = this.openBeltEndAt(this.cursor);
@@ -1128,7 +1276,7 @@ export class BuildMode {
         this.lineTail = end;
         if (!this.tailGhostPieces()) this.lineTail = null;
         else {
-          this.game.hud.toast('青いマスをタップ／クリックすると、その方向へ伸ばせます');
+          this.game.hud.toast(guideText(EXTEND_HINT));
           this.refreshPreview();
           return true;
         }
@@ -1148,8 +1296,9 @@ export class BuildMode {
       this.removeAtCursor();
       return true;
     }
-    // 撤去は確認を出さない（2026-12-16 ユーザー決定）。スマホもタップしたらすぐ撤去する
+    // 撤去は確認を出さない（2026-12-16 ユーザー決定）。スマホもタップしたらすぐ撤去する（指をずらして離したときは、選ぶだけ）
     if (isTouch && this.removeMode) {
+      if (moved) return true;
       this.removeAtCursor();
       return true;
     }
@@ -1168,7 +1317,7 @@ export class BuildMode {
   /** 設置または撤去を確定（タッチの「設置／撤去」ボタンからも呼ぶ） */
   confirm() {
     if (!this.cursor) {
-      this.game.hud.toast('設置する場所をタップしてください');
+      this.game.hud.toast(guideText('設置する場所を<kb>クリックして</kb><touch>タップして</touch><pad>照準で選んで</pad>ください'), 'warn');
       return;
     }
     if (this.removeMode) {
@@ -1208,12 +1357,18 @@ export class BuildMode {
     const y = this.cursor.y ?? 0;
     const result = this.game.factory.place(def.id, this.cursor.x, this.cursor.z, this.rotation, null, { y });
     if (!result.ok) this.game.hud.toast(result.reason, 'warn');
-    else this.game.hud.toast(`${def.name}を設置しました`);
+    else {
+      const blocked = result.building ? this.game.factory.blockedPorts(result.building) : [];
+      if (blocked.length) {
+        const names = [...new Set(blocked.map(({ port, what }) => `${port.kind === 'fluid' ? '液体口' : port.io === 'out' ? '搬出口' : '搬入口'}の前が${what}`))];
+        this.game.hud.toast(`${def.name}を設置しました。${names.join('、')}でふさがっています`, 'warn');
+      } else this.game.hud.toast(`${def.name}を設置しました`, 'good');
+    }
     this.refreshPreview();
   }
 
   /**
-   * 斜面土台の上る向き {x, z}（各成分 -1・0・1）。坂の形の高さの差から求める（角の斜面は斜めに上る）。
+   * 斜めブロック・斜面の上る向き {x, z}（各成分 -1・0・1）。坂の形の高さの差から求める（角の斜面は斜めに上る）。
    * この向きに1マス進むごとに1段上げると、隣の坂の高い端と次の坂の低い端がそろう
    */
   rampRise(def) {
@@ -1239,43 +1394,54 @@ export class BuildMode {
     return cells;
   }
 
+  /** 区画（tile×tile）の中で一番高い値 */
+  tileTop(def, x, z, fn) {
+    const tile = def.tile ?? 1;
+    let top = -Infinity;
+    for (let dx = 0; dx < tile; dx += 1) for (let dz = 0; dz < tile; dz += 1) top = Math.max(top, fn(x + dx, z + dz));
+    return top;
+  }
+
+  /**
+   * 敷く高さ: 始点の床（地形・ブロック類の上面）＋選んだ高さ。
+   * 地面に置くブロック・土台は、立方体1つ分が地面の上に乗る（上面 = 地面 + 1）。
+   * ブロック類の上を始点にすると、そのブロックと横に並ぶ高さになる（areaPlan が、埋まっていれば上に積む）
+   */
+  areaBaseY(def) {
+    const factory = this.game.factory;
+    const start = this.lineStart ?? this.cursor;
+    const block = def.kind === 'foundation' && !def.ramp && def.surface !== 'farm';
+    const onFoundation = factory.foundationsAt(start.x, start.z).length > 0;
+    return this.tileTop(def, start.x, start.z, (x, z) => factory.groundTop(x, z)) + this.level + (block && !onFoundation ? 1 : 0);
+  }
+
   /** 範囲の各セルについて、置ける（塗れる）か */
   areaPlan(def) {
     const factory = this.game.factory;
     const tile = def.tile ?? 1;
-    const topOf = (x, z, fn) => {
-      let top = -Infinity;
-      for (let dx = 0; dx < tile; dx += 1) for (let dz = 0; dz < tile; dz += 1) top = Math.max(top, fn(x + dx, z + dz));
-      return top;
-    };
-    // 土台の高さ（2026-12-03 ユーザー指定）: 始点の地面（土台があればその上面）＋高さ。
-    // 範囲の中で地形がそれより高い所は、自動で地面の上に乗せる（地面に埋めない）
     const start = this.lineStart ?? this.cursor;
-    // 2026-12-16 仕様「土台は三次元ブロック単位（2×1×2 が普通）」: 地面に置く土台は地面に埋めず、高さ1のブロックとして
-    // 地面の上に乗せる（上面 = 地面 + 1）。土台の上を狙えばその上に、土台の横の地面を狙えば隣のブロックと同じ高さに並ぶ
-    const block = def.kind === 'foundation' && !def.ramp && def.surface !== 'farm';
-    const onFoundation = factory.foundationsAt(start.x, start.z).length > 0;
-    const planeY = topOf(start.x, start.z, (x, z) => factory.groundTop(x, z)) + this.level + (block && !onFoundation ? 1 : 0);
     const cellsInArea = this.areaCells();
-    const filled = (x, z, y) => factory.foundationsAt(x, z).some((other) => Math.abs((other.y ?? 0) - y) < 1);
-    // 範囲がすべて同じ高さの土台で埋まっていれば、その上に1段積む（ブロックを積む感覚。2026-12-03 ユーザー指定）。
+    let layer = this.areaBaseY(def);
+    // 範囲がすべて同じ段のブロック類で埋まっていれば、その上に1段積む（ブロックを積む感覚。2026-12-03 ユーザー指定）。
     // 空いた所があれば、始点の高さで横に広げる
-    let layer = planeY;
+    const filled = (x, z, y) => {
+      const cellY = factory.foundationCellY(def, y);
+      return factory.foundationsAt(x, z).some((other) => factory.foundationCellY(this.game.data.buildings.get(other.typeId), other.y ?? 0) === cellY);
+    };
     if (def.kind === 'foundation' && !def.ramp) {
       while (cellsInArea.every((cell) => filled(cell.x, cell.z, layer))) layer += 1;
     }
-    // 斜面土台を並べたときは、上る向きに1枚ごとに1段ずつ上げて、つながった1本の坂にする（2026-12-03 ユーザー指定）。
-    // 上る向きと直角の方向は同じ高さ（幅の広い坂）。坂全体が地形に埋まらないよう、まとめて持ち上げる
+    // 斜めブロック・斜面を並べたときは、上る向きに1枚ごとに1段ずつ上げて、つながった1本の坂にする（2026-12-03 ユーザー指定）。
+    // 上る向きと直角の方向は同じ高さ（幅の広い坂）
     const rampStep = def.kind === 'foundation' && def.ramp ? this.rampRise(def) : null;
     const rise = (cell) => (rampStep ? Math.round(((cell.x - start.x) * rampStep.x + (cell.z - start.z) * rampStep.z) / tile) : 0);
-    if (rampStep) {
-      let lift = 0;
-      for (const cell of cellsInArea) lift = Math.max(lift, topOf(cell.x, cell.z, (x, z) => factory.terrainTop(x, z)) - (layer + rise(cell)));
-      layer += lift;
-    }
+    // 畑土台は地面に敷く床なので、範囲の中の高い所では地面の高さに合わせる。
+    // ブロック類は立方体の段をそろえたままにして、地面と重なるマスは置けないと示す（#740）
+    const followsGround = def.surface === 'farm';
     return cellsInArea.map((cell) => {
-      const terrain = topOf(cell.x, cell.z, (x, z) => factory.terrainTop(x, z));
-      const y = def.kind === 'foundation' ? Math.max(layer + rise(cell), terrain) : factory.groundLevel(cell.x, cell.z);
+      const planned = layer + rise(cell);
+      const y = def.kind !== 'foundation' ? factory.groundLevel(cell.x, cell.z)
+        : followsGround ? Math.max(planned, this.tileTop(def, cell.x, cell.z, (x, z) => factory.terrainTop(x, z))) : planned;
       // 塗装は区画（tile×tile）のどこかに平らな土台があれば塗れる
       const paintable = (x, z) => {
         const foundation = factory.foundationAtCell(x, z);
@@ -1283,13 +1449,21 @@ export class BuildMode {
       };
       let anyPaintable = false;
       if (def.placement === 'paint') for (let dx = 0; dx < tile; dx += 1) for (let dz = 0; dz < tile; dz += 1) anyPaintable ||= paintable(cell.x + dx, cell.z + dz);
-      const ok = def.placement === 'paint'
-        ? anyPaintable
-        : factory.checkPlacement(def.id, cell.x, cell.z, this.rotation, { ignoreCost: true, y }).ok;
+      const check = def.placement === 'paint'
+        ? { ok: anyPaintable, reason: 'ブロックか土台の上だけ塗れます' }
+        : factory.checkPlacement(def.id, cell.x, cell.z, this.rotation, { ignoreCost: true, y });
       const cells = [];
       for (let dx = 0; dx < tile; dx += 1) for (let dz = 0; dz < tile; dz += 1) cells.push({ x: cell.x + dx, y, z: cell.z + dz });
-      return { x: cell.x, z: cell.z, y, rotation: this.rotation, shape: null, ok, cells };
+      return { x: cell.x, z: cell.z, y, rotation: this.rotation, shape: null, ok: check.ok, reason: check.reason, cells, buried: !check.ok && Boolean(check.buried) };
     });
+  }
+
+  /** 範囲の中の置けないマスの理由（地面との重なりを先に、あとは多い順）。全部置けるなら null */
+  areaProblem(pieces) {
+    const counts = new Map();
+    for (const piece of pieces) if (!piece.ok && piece.reason) counts.set(piece.reason, (counts.get(piece.reason) ?? 0) + 1);
+    const reasons = [...counts].sort((a, b) => b[1] - a[1]).map(([reason]) => reason);
+    return reasons.find((reason) => reason.startsWith('地面と重なって')) ?? reasons[0] ?? null;
   }
 
   confirmArea(def) {
@@ -1300,7 +1474,8 @@ export class BuildMode {
       return;
     }
     const factory = this.game.factory;
-    const plan = this.areaPlan(def).filter((piece) => piece.ok);
+    const pieces = this.areaPlan(def);
+    const plan = pieces.filter((piece) => piece.ok);
     let done = 0;
     if (def.placement === 'paint') {
       const tile = def.tile ?? 1;
@@ -1311,19 +1486,29 @@ export class BuildMode {
           }
         }
       }
-      this.game.hud.toast(done ? `${def.name}: ${done}マス塗りました` : '土台の上だけ塗れます', done ? 'info' : 'warn');
+      this.game.hud.toast(done ? `${def.name}: ${done}マス塗りました` : 'ブロックか土台の上だけ塗れます', done ? 'good' : 'warn');
     } else {
+      let short = false;
       for (const piece of plan) {
-        // 斜面土台は向き（上る方向）を持つ。ふつうの土台は向きなし
+        // 斜めブロック・斜面は向き（上る方向）を持つ。ブロック・土台は向きなし
         const result = factory.place(def.id, piece.x, piece.z, def.ramp ? piece.rotation : 0, null, { y: piece.y });
-        if (!result.ok) {
-          if (result.reason?.startsWith('素材')) break;
-          continue;
+        if (result.ok) done += 1;
+        else if (result.reason?.startsWith('素材')) {
+          short = true;
+          break;
         }
-        done += 1;
       }
-      const skipped = this.areaCells().length - done;
-      this.game.hud.toast(`${def.name}を${done}マス敷きました${skipped ? `（${skipped}マスは置けないか素材不足）` : ''}`, done ? 'info' : 'warn');
+      const problem = this.areaProblem(pieces);
+      const notes = [];
+      if (problem) notes.push(`${pieces.length - plan.length}個は置けません: ${problem}`);
+      if (short) notes.push(`${plan.length - done}個は素材不足`);
+      if (!done) {
+        this.game.hud.toast(problem ?? '素材が足りません', 'warn');
+        // 始点を残して、高さや範囲を直せるようにする（取消・Esc でやめる）
+        this.refreshPreview();
+        return;
+      }
+      this.game.hud.toast(`${def.name}を${done}個置きました${notes.length ? `（${notes.join('、')}）` : ''}`, notes.length ? 'warn' : 'good');
     }
     this.lineStart = null;
     this.refreshPreview();
@@ -1340,7 +1525,7 @@ export class BuildMode {
     const game = this.game;
     const train = game.rail.trainTailNear(this.cursor.x + 1, this.cursor.z + 1, 5);
     if (!train) {
-      game.hud.toast('先頭車か最後尾の車両の近くの線路をクリックしてつないでください', 'warn');
+      game.hud.toast('先頭車か最後尾の車両の近くの線路に置いてください', 'warn');
       return;
     }
     if (!game.creative && !game.factory.materials.hasAll(def.cost ?? [])) {
@@ -1353,7 +1538,7 @@ export class BuildMode {
       return;
     }
     if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
-    game.hud.toast(`${def.name}をつなぎました（${train.name}・${train.wagons.length}両）`);
+    game.hud.toast(`${def.name}をつなぎました（${train.name}・${train.wagons.length}両）`, 'good');
     this.refreshPreview();
   }
 
@@ -1373,7 +1558,7 @@ export class BuildMode {
           return;
         }
         if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
-        game.hud.toast(`${def.name}を最後尾に後ろ向きでつなぎました（${tailTrain.name}は双方向に走れます）`);
+        game.hud.toast(`${def.name}を最後尾に後ろ向きでつなぎました（${tailTrain.name}は双方向に走れます）`, 'good');
         this.refreshPreview();
         return;
       }
@@ -1391,7 +1576,7 @@ export class BuildMode {
       }
       if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
       const train = game.rail.spawn(Math.floor(this.cursor.x / 2), Math.floor(this.cursor.z / 2), null, null, { gauge: 2, power: def.power });
-      game.hud.toast(`${train.name}を置きました（後ろの線路にコンテナ車・タンク車か客車を建ててつなぐ）`);
+      game.hud.toast(`${train.name}を置きました（後ろの線路にコンテナ車・液体輸送車か客車を建ててつなぐ）`, 'good');
       this.refreshPreview();
       return;
     }
@@ -1405,7 +1590,7 @@ export class BuildMode {
     }
     if (!game.creative) for (const entry of def.cost ?? []) game.factory.materials.remove(entry.item, entry.amount);
     const train = game.rail.spawn(this.cursor.x, this.cursor.z, null, def.trainKind ?? 'freight');
-    game.hud.toast(`${train.name}を置きました（クリックして路線か時刻表に駅を登録${train.kind === 'passenger' ? '・燃料を入れる' : ''}）`);
+    game.hud.toast(`${train.name}を置きました（列車の画面で走る路線を選ぶ${train.kind === 'passenger' ? '・燃料を入れる' : ''}）`, 'good');
     this.refreshPreview();
   }
 
@@ -1418,7 +1603,7 @@ export class BuildMode {
     }
     if (!factory.creative) for (const entry of def.cost ?? []) this.game.factory.materials.remove(entry.item, entry.amount);
     const vehicle = this.game.vehicles.spawn(def.id, this.cursor.x, this.cursor.z, this.rotation);
-    this.game.hud.toast(`${vehicle.name}を置きました（近づいて F で運転）`);
+    this.game.hud.toast(guideText(`${vehicle.name}を置きました（近づいて {vehicle} で運転）`), 'good');
     this.refreshPreview();
   }
 
@@ -1444,7 +1629,7 @@ export class BuildMode {
       this.game.hud.toast(result.reason, 'warn');
       return;
     }
-    this.game.hud.toast(`${def.name}をつなぎました`);
+    this.game.hud.toast(`${def.name}をつなぎました`, 'good');
     this.lineStart = null;
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
@@ -1466,7 +1651,7 @@ export class BuildMode {
     const h = (this.cursor.y ?? 0) - start.y;
     const piece = { x: start.x, z: start.z, y: start.y, rotation: this.rotation, shape: { lift: h || 1 } };
     const plan = this.checkPieces(def, [piece]);
-    if (!h) return { ...plan, ok: false, reason: '上の高さを底と違う高さにしてください（高さ ▲▼ で選ぶ）' };
+    if (!h) return { ...plan, ok: false, reason: '上の高さを底と違う高さにしてください（高さのボタンで選ぶ）' };
     return plan;
   }
 
@@ -1494,7 +1679,7 @@ export class BuildMode {
       this.game.hud.toast(result.reason, 'warn');
       return;
     }
-    this.game.hud.toast(`${def.name}（${piece.shape.lift > 0 ? '上り' : '下り'}${Math.abs(piece.shape.lift)}段）を設置しました`);
+    this.game.hud.toast(`${def.name}（${piece.shape.lift > 0 ? '上り' : '下り'}${Math.abs(piece.shape.lift)}段）を設置しました`, 'good');
     this.lineStart = null;
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
@@ -1509,7 +1694,7 @@ export class BuildMode {
         return;
       }
       for (const piece of plan.pieces) this.game.factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
-      this.game.hud.toast(`${def.name}（カーブ）を設置しました`);
+      this.game.hud.toast(`${def.name}（カーブ）を設置しました`, 'good');
       this.refreshPreview();
       this.game.events.emit('build:changed', null);
       return;
@@ -1528,16 +1713,58 @@ export class BuildMode {
     const factory = this.game.factory;
     for (const piece of plan.pieces) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
     this.applyPipeRewires(plan.rewires);
-    this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました`);
+    this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました`, 'good');
     if (plan.pieces.length >= 2) this.rememberTail(def, plan.pieces.map((piece) => ({ x: piece.x, z: piece.z, y: piece.y })));
     this.lineStart = null;
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
   }
 
+  /** 選んだ高さ（removeLevel）で、指した所にある物 { pickType, … }。手前の物に隠れていても、その段の物だけを選ぶ */
+  pickAtRemoveLevel() {
+    const { factory, renderer } = this.game;
+    const level = this.removeLevel;
+    const nearLevel = (position) => Math.round(position.y - factory.terrainTop(Math.floor(position.x), Math.floor(position.z))) === level;
+    const isTarget = (picked) => {
+      if (picked.pickType === 'building') {
+        const building = factory.buildings.get(picked.buildingId);
+        return Boolean(building) && factory.isAtLevel(building, level);
+      }
+      return (picked.pickType === 'vehicle' || picked.pickType === 'train') && renderer.movingPositions(picked).some(nearLevel);
+    };
+    const hits = this.pickPoint ? renderer.pickObjects(this.pickPoint.x, this.pickPoint.y).filter(isTarget) : [];
+    // 土台は床なので、同じ段に設備があれば設備を先にする
+    const isFoundation = (picked) => picked.pickType === 'building' && this.game.data.buildings.get(factory.buildings.get(picked.buildingId).typeId).kind === 'foundation';
+    const solid = hits.find((picked) => !isFoundation(picked));
+    if (solid) return solid;
+    const id = this.idAtRemoveLevel() ?? hits[0]?.buildingId;
+    return id ? { pickType: 'building', buildingId: id } : null;
+  }
+
+  /** 画面から直接選べない物（線路・道・土台・細い壁など）を、カーソルのマスから探す */
+  idAtRemoveLevel() {
+    if (!this.cursor?.raw) return null;
+    const factory = this.game.factory;
+    const x = Math.floor(this.cursor.raw.x);
+    const z = Math.floor(this.cursor.raw.z);
+    const atLevel = (id) => {
+      const building = id ? factory.buildings.get(id) : null;
+      return Boolean(building) && factory.isAtLevel(building, this.removeLevel);
+    };
+    const isFloor = (id) => this.game.data.buildings.get(factory.buildings.get(id).typeId).kind === 'foundation';
+    const y = factory.terrainTop(x, z) + this.removeLevel;
+    const cells = [factory.space.get(x, y, z), this.removeLevel === 0 ? factory.space.get(x, factory.terrainLevel(x, z), z) : null, factory.grid.get(x, z)?.refId];
+    const found = cells.find((id) => atLevel(id) && !isFloor(id));
+    if (found) return found;
+    const wallId = factory.walls.wallNear(this.cursor.raw.x, this.cursor.raw.z, { maxDistance: 0.3, level: y });
+    if (atLevel(wallId)) return wallId;
+    return factory.foundationsAt(x, z).find((building) => atLevel(building.id))?.id ?? null;
+  }
+
   removeAtCursor() {
     // 車両は回収する（積み荷のコンテナは持ち運びに回る）
-    const picked = this.pickPoint ? this.game.renderer.pickObject(this.pickPoint.x, this.pickPoint.y) : null;
+    const byLevel = this.picksRemoveLevel;
+    const picked = byLevel ? this.pickAtRemoveLevel() : this.pickPoint ? this.game.renderer.pickObject(this.pickPoint.x, this.pickPoint.y) : null;
     if (picked?.pickType === 'train') {
       const train = this.game.rail.trains.get(picked.trainId);
       if (train) {
@@ -1547,7 +1774,7 @@ export class BuildMode {
         if (this.game.riding === train.id) this.game.exitTrain?.(true);
         this.game.rail.remove(train.id);
         if (!this.game.creative) for (const def of defs) for (const entry of def?.cost ?? []) this.game.inventory.add(entry.item, entry.amount);
-        this.game.hud.toast(`${train.name}を回収しました（積んでいたコンテナは持ち運びに回しました）`);
+        this.game.hud.toast(`${train.name}を回収しました（積んでいたコンテナは持ち運びに回しました）`, 'good');
         return;
       }
     }
@@ -1557,15 +1784,15 @@ export class BuildMode {
         const def = this.game.data.buildings.get(vehicle.typeId);
         this.game.vehicles.collect(vehicle.id);
         if (!this.game.creative) for (const entry of def.cost ?? []) this.game.inventory.add(entry.item, entry.amount);
-        this.game.hud.toast(`${vehicle.name}を回収しました`);
+        this.game.hud.toast(`${vehicle.name}を回収しました`, 'good');
         return;
       }
     }
-    let building = this.pickedForRemoval ?? this.buildingAtCursor();
+    let building = byLevel ? this.game.factory.buildings.get(picked?.buildingId) : this.pickedForRemoval ?? this.buildingAtCursor();
     this.pickedForRemoval = null;
-    if (!building && this.cursor?.raw) building = this.game.factory.foundationAtCell(Math.floor(this.cursor.raw.x), Math.floor(this.cursor.raw.z));
+    if (!byLevel && !building && this.cursor?.raw) building = this.game.factory.foundationAtCell(Math.floor(this.cursor.raw.x), Math.floor(this.cursor.raw.z));
     if (!building) {
-      this.game.hud.toast('撤去できる設備がありません');
+      this.game.hud.toast(byLevel ? `地面+${this.removeLevel} の高さには、撤去できる設備がありません` : '撤去できる設備がありません', 'warn');
       return;
     }
     if (!this.game.factory.canRemove(building)) {
@@ -1577,9 +1804,15 @@ export class BuildMode {
       this.game.hud.toast(this.game.factory.lastRemoveError ?? '撤去できませんでした', 'warn');
       return;
     }
-    if (def.kind === 'container') this.game.hud.toast(`${def.name}を中身ごと回収しました（持ち運び中 ${this.game.factory.carriedContainers.length} 個。置くとそのまま倉庫になります）`);
-    else this.game.hud.toast(`${def.name}を撤去しました（${this.game.creative ? '中身は返却' : '素材と中身は返却'}）`);
+    if (def.kind === 'container') this.game.hud.toast(`${def.name}を中身ごと回収しました（持ち運び中 ${this.game.factory.carriedContainers.length} 個。置くとそのまま倉庫になります）`, 'good');
+    else this.game.hud.toast(`${def.name}を撤去しました（${this.game.creative ? '中身は返却' : '素材と中身は返却'}）`, 'good');
     this.refreshPreview();
+  }
+
+  /** 撤去モードで赤く示す設備 */
+  removalPreview() {
+    if (this.picksRemoveLevel) return this.game.factory.buildings.get(this.pickAtRemoveLevel()?.buildingId) ?? null;
+    return this.buildingAtCursor() ?? (this.cursor.raw ? this.game.factory.foundationAtCell(Math.floor(this.cursor.raw.x), Math.floor(this.cursor.raw.z)) : null);
   }
 
   buildingAtCursor() {
@@ -1624,7 +1857,8 @@ export class BuildMode {
       this.wireInfo = null;
     }
     renderer.setBuildLevel(this.active && this.usesLevel ? this.level : null);
-    if (this.active && this.cursor) renderer.updateGridPatch(this.cursor.x, this.cursor.z, this.usesLevel && this.selectedDef?.kind !== 'foundation' ? this.level : 0);
+    if (this.active && this.cursor && this.picksRemoveLevel) renderer.updateGridPatch(this.cursor.x, this.cursor.z, this.removeLevel, (x, z) => this.game.factory.terrainTop(x, z));
+    else if (this.active && this.cursor) renderer.updateGridPatch(this.cursor.x, this.cursor.z, this.usesLevel && this.selectedDef?.kind !== 'foundation' ? this.level : 0);
     if (!this.active || !this.cursor) {
       renderer.hideGhost();
       renderer.showRemoveHighlight(null);
@@ -1632,7 +1866,7 @@ export class BuildMode {
     }
     if (this.removeMode) {
       renderer.hideGhost();
-      renderer.showRemoveHighlight(this.buildingAtCursor() ?? (this.cursor.raw ? this.game.factory.foundationAtCell(Math.floor(this.cursor.raw.x), Math.floor(this.cursor.raw.z)) : null));
+      renderer.showRemoveHighlight(this.removalPreview());
       return;
     }
     renderer.showRemoveHighlight(null);
@@ -1679,8 +1913,9 @@ export class BuildMode {
     }
     if (def.placement === 'area' || def.placement === 'paint') {
       const pieces = this.areaPlan(def);
-      this.lastCheck = { ok: pieces.some((piece) => piece.ok) };
-      renderer.showLineGhost(pieces, true, Boolean(this.lineStart), { arrows: (def.placement === 'paint' || def.ramp) && pieces.length <= 64, flat: true, corner: def.ramp === 'outer' || def.ramp === 'inner' });
+      this.lastCheck = { ok: pieces.some((piece) => piece.ok), reason: this.areaProblem(pieces) };
+      const cube = def.kind === 'foundation' && def.surface !== 'farm' ? (def.ramp ? 'ramp' : 'block') : null;
+      renderer.showLineGhost(pieces, true, Boolean(this.lineStart), { arrows: (def.placement === 'paint' || Boolean(def.ramp)) && pieces.length <= 64, flat: true, cube, corner: def.ramp === 'outer' || def.ramp === 'inner' });
       return;
     }
     if (def.placement === 'lift') {

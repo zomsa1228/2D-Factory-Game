@@ -1,0 +1,24 @@
+partdown 2
+part "Brass bands and fittings" {
+  material "360 brass"
+  color "#d6a548"
+  made by turn then bend
+  sketch band_view on xz(120) { band = circle(r: 51.2, center: [0, 146]) }
+  band_a = extrude(band_view, 5, down: true)
+  sketch band_b_view on xz(52) { band = circle(r: 51.2, center: [0, 146]) }
+  band_b = extrude(band_b_view, 5, down: true)
+  sketch band_c_view on xz(0) { band = circle(r: 51.2, center: [0, 146]) }
+  band_c = extrude(band_c_view, 5, down: true)
+  sketch hub_view on xz(186) { hub = circle(r: 7, center: [0, 146]) + rect(30, 4, center: [0, 146]) }
+  hub = extrude(hub_view, 6)
+  sketch hinge_view on xz(186) { hinges = rect(44, 4, center: [26, 160]) + rect(44, 4, center: [26, 132]) }
+  hinges = extrude(hinge_view, 2.4)
+  sketch rim_plan on xy(249) { rim = circle(r: 19, center: [0, -154]) - circle(r: 11, center: [0, -154]) }
+  rim = extrude(rim_plan, 4)
+  sketch dome_plan on xy(196) { belt = circle(r: 22.6, center: [0, -76]) }
+  belt = extrude(dome_plan, 4)
+  sketch stripe_view on yz { stripes = rect(104, 3, center: [18, 144]) + rect(104, 3, center: [18, 94]) + rect(108, 4, center: [130, 158]) }
+  stripes_r = extrude(stripe_view, 2, from: 86.6)
+  stripes_l = extrude(stripe_view, 2, from: -88.6)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

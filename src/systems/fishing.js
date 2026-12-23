@@ -34,12 +34,11 @@ export class Fishing {
         const distance = Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z);
         if (distance > range || distance < 1.2) continue;
         if (!terrain.isLake(x, z)) continue;
-        const biome = terrain.biomeAt(x, z);
-        if (biome?.id === 'wetland') {
+        if (terrain.biomeAt(x, z)?.id === 'wetland') {
           wetlandOnly = true;
           continue;
         }
-        if (biome && !FISHABLE_BIOMES.has(biome.id) && !this.isRiverish(x, z)) continue;
+        if (!this.fishable(x, z)) continue;
         // 向いている方向に近いほど、また遠すぎないほど良い
         const facing = ((x + 0.5 - p.x) * forward.x + (z + 0.5 - p.z) * forward.z) / distance;
         const score = facing * 2 - Math.abs(distance - range * 0.6) * 0.3;
@@ -48,6 +47,13 @@ export class Fishing {
     }
     if (best) return { cell: best };
     return { cell: null, reason: wetlandOnly ? '湿地の池には魚がいません（海・海辺・川で釣れます）' : '近くに釣りができる水がありません（海・海辺・川）' };
+  }
+
+  /** 釣れる水か（海・海辺・川。湿地の池と丸い池は釣れない） */
+  fishable(x, z) {
+    const biome = this.game.factory.terrain.biomeAt(x, z);
+    if (biome?.id === 'wetland') return false;
+    return !biome || FISHABLE_BIOMES.has(biome.id) || this.isRiverish(x, z);
   }
 
   /** 海・海辺以外の水: 細長く続いていれば川とみなす（池は丸い） */
@@ -69,13 +75,13 @@ export class Fishing {
         const added = game.inventory.add('fish', 1);
         game.audio?.play('pickup');
         game.hud.toast(added ? '魚が釣れました' : '持ち物がいっぱいで魚を逃がしました', added ? 'good' : 'warn');
-      } else if (state.phase === 'bite') game.hud.toast('逃げられました');
-      else game.hud.toast('まだ掛かっていません。浮きが沈んだら引きます');
+      } else if (state.phase === 'bite') game.hud.toast('逃げられました', 'warn');
+      else game.hud.toast('まだ掛かっていません。浮きが沈んだら引きます', 'warn');
       return;
     }
     const { cell, reason } = this.findWater(equip.range ?? 6);
     if (!cell) {
-      game.hud.toast(reason);
+      game.hud.toast(reason, 'warn');
       return;
     }
     const y = game.factory.surfaceHeight?.(cell.x, cell.z) ?? 0;

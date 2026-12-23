@@ -1,0 +1,32 @@
+partdown 2
+part "Locomotive boiler and cab" {
+  material "1018 steel"
+  color "#565e66"
+  made by form then weld
+  sketch barrel_view on xz(130) { barrel = circle(r: 50, center: [0, 146]) }
+  barrel = extrude(barrel_view, 210, down: true)
+  sketch smokebox_view on xz(182) { smokebox = circle(r: 54, center: [0, 146]) }
+  smokebox = extrude(smokebox_view, 56, down: true)
+  sketch door_view on xz(181) { door = circle(r: 40, center: [0, 146]) }
+  door = extrude(door_view, 6)
+  door_edge = fillet(edges(door.end, door.sides), 4)
+  sketch saddle_view on xz(176) { saddle = polygon([[-42, 80], [42, 80], [32, 112], [-32, 112]]) }
+  saddle = extrude(saddle_view, 44, down: true)
+  sketch chimney_half on xz(154) { half = polygon([[0, 190], [17, 190], [17, 199], [12, 206], [14, 244], [18, 250], [18, 256], [11, 256], [11, 236], [0, 236]]) }
+  chimney = revolve(chimney_half, axis: y)
+  sketch dome_half on xz(76) { half = path([0, 185], line([22, 185]), line([20, 206]), arc([0, 224], radius: 20, way: ccw)) }
+  dome = revolve(dome_half, axis: y)
+  sketch sand_plan on xy(185) { sandbox = rect(34, 34, center: [0, -22], corner: 9) }
+  sandbox = extrude(sand_plan, 30)
+  sketch cab_view on xz(-72) { body = rect(176, 154, center: [0, 159]) }
+  cab = extrude(cab_view, 116, down: true)
+  sketch window_side on yz { windows = rect(36, 42, center: [104, 190], corner: 5) + rect(30, 42, center: [150, 190], corner: 5) }
+  windows_r = cut(window_side, depth: 5, from: 83)
+  windows_l = cut(window_side, depth: 5, from: -88)
+  sketch window_front on xz(-72) { windows = circle(r: 13, center: [-67, 204]) + circle(r: 13, center: [67, 204]) }
+  windows_f = cut(window_front, depth: 4)
+  sketch tanks_view on yz { tank = rect(112, 66, center: [18, 119], corner: 4) }
+  tank_r = extrude(tanks_view, 34, from: 53)
+  tank_l = extrude(tanks_view, 34, from: -87)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

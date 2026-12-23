@@ -1,0 +1,28 @@
+partdown 2
+part "Locomotive frame" {
+  material "1018 steel"
+  color "#454b51"
+  made by plasma then weld
+  sketch rails_plan on xy(40) { rails = rect(8, 376, center: [48, 0]) + rect(8, 376, center: [-48, 0]) }
+  rails = extrude(rails_plan, 36)
+  sketch cross_plan on xy(44) { bars = repeat(rect(100, 12), at: [[0, -176], [0, -100], [0, -20], [0, 60], [0, 140], [0, 182]]) }
+  cross = extrude(cross_plan, 28)
+  sketch board_plan on xy(74) { boards = rect(184, 374, center: [0, 3]) }
+  boards = extrude(board_plan, 8)
+  sketch roof_view on xz(-62) { roof = polygon([[-96, 232], [-70, 244], [-34, 251], [34, 251], [70, 244], [96, 232], [96, 238], [70, 250], [34, 257], [-34, 257], [-70, 250], [-96, 238]]) }
+  roof = extrude(roof_view, 134, down: true)
+  sketch gable_view on xz(-73) { gable = polygon([[-86, 230], [86, 230], [70, 246], [34, 252], [-34, 252], [-70, 246]]) }
+  gable = extrude(gable_view, 114, down: true)
+  sketch bunker_plan on xy(82) { bunker = rect(150, 12, center: [0, 190]) }
+  bunker = extrude(bunker_plan, 70)
+  sketch truck_plan on xy(26) { bogie = rect(100, 20, center: [0, -134]) + rect(100, 20, center: [0, 160]) }
+  bogie = extrude(truck_plan, 16)
+  sketch post_plan on xy(30) { posts = rect(14, 14, center: [0, -134]) + rect(14, 14, center: [0, 160]) }
+  posts = extrude(post_plan, 44)
+  sketch couplers on xy(38) { hooks = rect(24, 30, center: [0, -200]) + rect(24, 30, center: [0, 200]) }
+  hooks = extrude(couplers, 16)
+  sketch cylinders_view on yz { cylinders = polygon([[-172, 28], [-118, 28], [-118, 76], [-172, 76]], corner: 3) }
+  cylinder_r = extrude(cylinders_view, 34, from: 56)
+  cylinder_l = extrude(cylinders_view, 34, from: -90)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

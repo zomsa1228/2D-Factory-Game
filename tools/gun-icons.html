@@ -24,7 +24,6 @@ const fill = new BABYLON.DirectionalLight('fill', new BABYLON.Vector3(0, -1, 0),
 const camera = new BABYLON.ArcRotateCamera('cam', 0.18, 1.32, 1, BABYLON.Vector3.Zero(), scene);
 camera.fov = 0.42; camera.minZ = 0.01; scene.activeCamera = camera;
 const lib = new GunGlbLibrary(scene);
-lib.setTextureSize(512);
 await lib.load();
 const parts = new ArsenalPartLibrary(scene);
 function outlined(source) {

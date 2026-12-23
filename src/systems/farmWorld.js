@@ -2,12 +2,12 @@
  * farmWorld.js
  * 農場・牧場と信号回路（2026-12-05）。ほかの設備と違い、マス単位の状態を持つ。
  *
- * - 作物: 畑土台（foundation の surface: 'farm'）のマスに植える。植えた後は「育った秒数」だけ持ち、1秒ごとに進める。
+ * - 作物: 畑土台（foundation の surface: 'farm'）をクワで耕してから植える。植えた後は「育った秒数」だけ持ち、1秒ごとに進める。
  *   近く（4マス以内）に水の入った水槽土台か水の流れがないと、育つ速さが半分。
  * - 畑の1マス（2026-12-16）: 畑土台（2×2）から置いた4枚は plot（左下の角）を持ち、2×2 をまとめて植える・刈る・肥料をまく。
  *   スプリンクラー（kind water_trough、def.sprinkler）は2×2で、自分を真ん中にした3×3の畑のうち Mk.1（cross）は上下左右の4マス、
  *   Mk.2（ring）は周りの8マスに水をまく。ハーフ（1×1）の畑は古いセーブの物だけで、1マスずつ扱う。
- * - 落とし物の山: 1マス1種類、最大1スタック。10分で消える。上限 PC 2,000 マス / スマホ 500 マス（古い順に消す）。
+ * - 落とし物の山: 1マス1種類、最大1スタック。10分で消える。上限 500 マス（古い順に消す。2026-12-23 からPCもスマホと同じ）。
  * - 水の流れ: 水パック入りの投入機に信号が入っている間、正面へ平らな土台の上をまっすぐ最大8マス。
  *   壁・柵・設備で止まる。流れの上の山は1秒に1マス流れ、育ちきった作物は刈られて山になる。
  * - 信号回路: 0.1秒ごとに計算（1回路ティック）。変圧器（電力網に電気がある間 15）→ 銅線（1マスで -1）→ 中継器（15 に戻す・遅れ）。
@@ -25,10 +25,30 @@ const parseKey = (key) => key.split(',').map(Number);
 /** 作物の定義（植える物 → 作物）。時間はすべて仮値 */
 export const CROPS = {
   wheat: { seed: 'seeds', name: '小麦', drops: [['wheat', 1, 1], ['seeds', 0, 3]] },
+  cotton: { seed: 'cotton_seeds', name: '綿', drops: [['cotton', 1, 1], ['cotton_seeds', 0, 3]] },
   carrot: { seed: 'carrot', name: '人参', drops: [['carrot', 2, 5]] },
   potato: { seed: 'potato', name: 'ジャガイモ', drops: [['potato', 2, 5]] },
 };
-export const PLANTABLE = { seeds: 'wheat', carrot: 'carrot', potato: 'potato' };
+/**
+ * 肥料は2種類（2026-12-23 ユーザー決定）: 速度＝育つ時間-50%、収穫量＝収穫量+100%。
+ * どちらも1回の作付けに1度だけ効く。作物は effect の名前の印（entry.speed / entry.yield）を持つ。
+ * 両方を同じ作物にまけること・同じ種類は重ねられないことは仕様に無いので仮の扱い。
+ */
+export const FERTILIZERS = { fertilizer: 'speed', fertilizer_yield: 'yield' };
+const FERTILIZER_TIME_FACTOR = 0.5;
+const FERTILIZER_YIELD_FACTOR = 2;
+
+export const PLANTABLE = { seeds: 'wheat', cotton_seeds: 'cotton', carrot: 'carrot', potato: 'potato' };
+
+/** 変圧器の信号の出し方（building.mode）。画面と対象の名前で使う */
+export const TRANSFORMER_MODES = {
+  on: { name: '常に出す', note: () => '電気がある間、ずっと信号を出します' },
+  off: { name: '止める', note: () => '信号を出しません' },
+  pulse: { name: '時計（点滅）', note: (building) => `${Math.max(1, building.pulseSeconds ?? 60)}秒ごとに、短く1回だけ出します` },
+};
+/** 中継器の遅れ（building.delay）。1 = 回路の1回分 = 0.1秒 */
+export const REPEATER_DELAYS = [1, 2, 3, 4];
+export const repeaterDelayText = (delay = 1) => `${(delay / 10).toFixed(1)}秒`;
 
 export class FarmWorld {
   constructor(game) {
@@ -38,12 +58,14 @@ export class FarmWorld {
       waterRange: 4,
       waterLength: 8,
       pileLifeSeconds: 600,
-      pileCap: matchMediaCoarse() ? 500 : 2000,
+      pileCap: 500,
       circuitTickSeconds: 0.1,
       ...(game.data.config.farm ?? {}),
     };
     /** "x,z" → { crop, growth } */
     this.crops = new Map();
+    /** 耕した畑のマス "x,z"（2026-12-23。クワで耕すまで植えられない。一度耕せば収穫しても耕したまま） */
+    this.tilled = new Set();
     /** "x,z" → { item, count, y, born } */
     this.piles = new Map();
     /** 水の流れ "x,z" → { dir: [dx, dz], y, from } */
@@ -63,7 +85,10 @@ export class FarmWorld {
       this.version += 1;
       // 畑土台を撤去したらそのマスの作物も消える
       const def = game.data.buildings.get(building.typeId);
-      if (def?.surface === 'farm') this.crops.delete(cellKey(building.x, building.z));
+      if (def?.surface === 'farm') {
+        this.crops.delete(cellKey(building.x, building.z));
+        this.tilled.delete(cellKey(building.x, building.z));
+      }
     });
   }
 
@@ -81,6 +106,7 @@ export class FarmWorld {
 
   reset() {
     this.crops.clear();
+    this.tilled.clear();
     this.piles.clear();
     this.water.clear();
     this.wireStrength.clear();
@@ -132,10 +158,43 @@ export class FarmWorld {
     return cells.length ? cells : [{ x, z }];
   }
 
-  /** 畑のマスに作物を植えられるか */
+  /** (x, z) を含む畑の1マスのキー（調べる対象のキーにも使う）。畑でなければ null */
+  plotKey(x, z) {
+    const floor = this.floorAt(x, z);
+    if (floor?.surface !== 'farm') return null;
+    const plot = floor.building.plot;
+    return `c:${plot?.x ?? x},${plot?.z ?? z}`;
+  }
+
+  /** まだ耕していない畑のマスか（上に設備があれば耕せない） */
+  canTill(x, z) {
+    const floor = this.floorAt(x, z);
+    return Boolean(floor && floor.surface === 'farm' && !this.tilled.has(cellKey(x, z)) && !this.objectAt(x, z, floor.y));
+  }
+
+  /** 耕す。畑の1マス（2×2）をまとめて */
+  till(x, z) {
+    for (const cell of this.plotCells(x, z)) if (this.canTill(cell.x, cell.z)) this.tilled.add(cellKey(cell.x, cell.z));
+    this.version += 1;
+    this.game.renderer.foundations.markDirty();
+  }
+
+  /** 畑が1つでもあるか */
+  hasFields() {
+    return this.fieldCells().length > 0;
+  }
+
+  /** 畑のマス（"x,z"）の一覧 */
+  fieldCells() {
+    return [...this.factory.buildings.values()]
+      .filter((building) => this.data.buildings.get(building.typeId)?.surface === 'farm')
+      .map((building) => cellKey(building.x, building.z));
+  }
+
+  /** 畑のマスに作物を植えられるか（耕してあり、空いている） */
   canPlant(x, z) {
     const floor = this.floorAt(x, z);
-    return Boolean(floor && floor.surface === 'farm' && !this.crops.has(cellKey(x, z)) && !this.objectAt(x, z, floor.y));
+    return Boolean(floor && floor.surface === 'farm' && this.tilled.has(cellKey(x, z)) && !this.crops.has(cellKey(x, z)) && !this.objectAt(x, z, floor.y));
   }
 
   /**
@@ -163,17 +222,20 @@ export class FarmWorld {
     return entry.growth >= this.config.growSeconds;
   }
 
-  /** 肥料をまく（畑の1マス＝2×2 の育ち途中の作物すべてに、肥料1つで） */
-  fertilize(x, z) {
-    const entry = this.crops.get(cellKey(x, z));
-    if (!entry || this.isMature(entry)) return false;
-    for (const cell of this.plotCells(x, z)) {
-      const other = this.crops.get(cellKey(cell.x, cell.z));
-      if (other && other !== entry && !this.isMature(other)) other.growth = Math.min(this.config.growSeconds, other.growth + this.config.growSeconds / 3);
-    }
-    entry.growth = Math.min(this.config.growSeconds, entry.growth + this.config.growSeconds / 3);
-    this.version += 1;
-    return true;
+  /** この肥料がまだ効く作物（畑の1マス＝2×2 の、育ち途中でその肥料をまいていないもの） */
+  fertilizable(x, z, item) {
+    const effect = FERTILIZERS[item];
+    if (!effect || !this.crops.has(cellKey(x, z))) return [];
+    return this.plotCells(x, z)
+      .map((cell) => this.crops.get(cellKey(cell.x, cell.z)))
+      .filter((entry) => entry && !this.isMature(entry) && !entry[effect]);
+  }
+
+  /** 肥料をまく（畑の1マス＝2×2 の育ち途中の作物すべてに、肥料1つで）。効く作物が無ければ false */
+  fertilize(x, z, item) {
+    const entries = this.fertilizable(x, z, item);
+    for (const entry of entries) entry[FERTILIZERS[item]] = true;
+    return entries.length > 0;
   }
 
   /** 刈る（手で）: 育ちきっていれば、畑の1マス（2×2）の育ちきった作物をまとめて刈る。途中ならそのセルだけ抜いて植えた物1つ */
@@ -201,7 +263,7 @@ export class FarmWorld {
     if (!this.isMature(entry)) return { [def.seed]: 1 };
     const out = {};
     for (const [item, min, max] of def.drops) {
-      const count = min + Math.floor(Math.random() * (max - min + 1));
+      const count = (min + Math.floor(Math.random() * (max - min + 1))) * (entry.yield ? FERTILIZER_YIELD_FACTOR : 1);
       if (count > 0) out[item] = (out[item] ?? 0) + count;
     }
     return out;
@@ -519,8 +581,8 @@ export class FarmWorld {
       this.game.events.emit('farm:water', { building });
       return;
     }
-    if (item === 'fertilizer') {
-      if (this.fertilize(front.x, front.z)) use();
+    if (FERTILIZERS[item]) {
+      if (this.fertilize(front.x, front.z, item)) use();
       return;
     }
     if (PLANTABLE[item] && this.plant(front.x, front.z, item, 1)) {
@@ -609,7 +671,7 @@ export class FarmWorld {
         entry.wetCheck = this.tickCounter;
       }
       const before = this.stageOf(entry);
-      entry.growth = Math.min(this.config.growSeconds, entry.growth + seconds * (entry.wet ? 1 : 0.5));
+      entry.growth = Math.min(this.config.growSeconds, entry.growth + (seconds * (entry.wet ? 1 : 0.5)) / (entry.speed ? FERTILIZER_TIME_FACTOR : 1));
       if (this.stageOf(entry) !== before || this.isMature(entry)) changed = true;
     }
     if (changed) this.version += 1;
@@ -620,7 +682,8 @@ export class FarmWorld {
   /* ------------------------------------------------------------ */
   toJSON() {
     return {
-      crops: [...this.crops].map(([key, entry]) => [key, entry.crop, Math.round(entry.growth)]),
+      crops: [...this.crops].map(([key, entry]) => [key, entry.crop, Math.round(entry.growth), ...(entry.speed || entry.yield ? [(entry.speed ? 1 : 0) + (entry.yield ? 2 : 0)] : [])]),
+      tilled: [...this.tilled],
       piles: [...this.piles].map(([key, pile]) => [key, pile.item, pile.count, pile.y, pile.born]),
       animals: this.animals.toJSON(),
     };
@@ -628,23 +691,19 @@ export class FarmWorld {
 
   loadFrom(saved) {
     this.reset();
+    // 耕す仕組み（2026-12-23）より前のセーブは、置いてある畑を全部耕したことにする
+    this.tilled = new Set(saved?.tilled ?? this.fieldCells());
+    this.game.renderer.foundations.markDirty();
     if (!saved) {
       // 農場の仕組みより前のセーブ: 近くに家畜の群れを置く
       this.animals.spawnInitialHerds(this.game.player.position);
       return;
     }
-    for (const [key, crop, growth] of saved.crops ?? []) if (CROPS[crop]) this.crops.set(key, { crop, growth });
+    // 4つ目は肥料の印（1 = 速度、2 = 収穫量、3 = 両方）。無ければ肥料なし
+    for (const [key, crop, growth, fed = 0] of saved.crops ?? []) if (CROPS[crop]) this.crops.set(key, { crop, growth, speed: Boolean(fed & 1), yield: Boolean(fed & 2) });
     for (const [key, item, count, y, born] of saved.piles ?? []) if (this.data.items.has(item)) this.piles.set(key, { item, count, y, born: born ?? 0 });
     this.animals.loadFrom(saved.animals ?? []);
     this.version += 1;
     this.pileVersion += 1;
-  }
-}
-
-function matchMediaCoarse() {
-  try {
-    return globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
-  } catch {
-    return false;
   }
 }

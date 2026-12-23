@@ -11,7 +11,9 @@
  * - 高低差: 液体を押し上げられる高さ（揚程）は、抽出機・ポンプ・タンクが与える。揚程より高い搬入口には届かない。
  *   プレイヤーには圧力を直接管理させず、「届かない」ことだけを表示する（16-1）。
  * - ポンプはパイプの間に置き、後ろ（入口）から前（出口）へ送る。出口側の揚程を上げる。電力が必要。
- * - 違う種類の液体は混ざらない（後から来た液体は入れない）。
+ * - 違う種類の液体は混ざらない（後から来た液体は入れない）。ただし、もう供給元のない残り（つなぎ替えたあとの残液）は、
+ *   別の液体が来たときに流し出して入れ替える（2026-12-23）。
+ * - 設備から出た液体（副産物の水など）は、抽出機・ポンプより先にパイプへ入れる。入口側のラインに戻しても止まらない（2026-12-23）。
  *
  * 単位: m³。数値はすべて config.fluids（仮値。仕様16-3で未確定）。
  */
@@ -107,14 +109,23 @@ export class FluidSystem {
       network.rate = Math.min(network.rate, cell.rate);
       cell.network = network;
       // 前のネットワークの中身を、セルの割合で引き継ぐ
-      const before = previousCells.get(key)?.network;
-      if (before && before.amount > 0 && before.cells.length) {
-        network.amount += before.amount / before.cells.length;
-        network.fluid = network.fluid ?? before.fluid;
+      // （同じ場所でも、置き直した別のパイプには引き継がない）
+      const previous = previousCells.get(key);
+      const before = previous?.buildingId === cell.buildingId ? previous.network : null;
+      if (before && before.fluid && before.amount > 0 && before.cells.length) {
+        network.carried ??= new Map();
+        network.carried.set(before.fluid, (network.carried.get(before.fluid) ?? 0) + before.amount / before.cells.length);
       }
     }
     for (const network of this.networks.values()) {
       network.capacity = network.cells.length * this.config.cellVolume;
+      // 違う液体のパイプをつないだときは、多い方の液体だけを残す（混ぜて量を足さない）
+      for (const [fluid, amount] of network.carried ?? []) {
+        if (amount <= network.amount) continue;
+        network.fluid = fluid;
+        network.amount = amount;
+      }
+      delete network.carried;
       network.amount = Math.min(network.amount, network.capacity);
       if (network.amount <= 1e-6) network.fluid = null;
     }
@@ -161,9 +172,16 @@ export class FluidSystem {
       for (const { building } of network.sources) head = Math.max(head, (building.y ?? 0) + config.sourceHead);
       for (const { building } of network.tanks) if ((building.fluidStore?.amount ?? 0) > 0) head = Math.max(head, (building.y ?? 0) + config.tankHead);
       for (const { building } of network.pumpsOut) if (building.powered || this.freePower(building)) head = Math.max(head, (building.y ?? 0) + config.pumpHead);
-      network.head = Number.isFinite(head) ? head : 0;
+      // 供給元がなくなったパイプの残りは、いちばん高いパイプの高さまで流れ落ちる
+      network.head = Number.isFinite(head) ? head : Math.max(...network.cells.map((cell) => cell.y));
       network.in = 0;
       network.out = 0;
+    }
+
+    // 設備から出た液体（精製の副産物など）を、抽出機・ポンプより先に入れる
+    for (const network of this.networks.values()) {
+      network.pushed = 0;
+      for (const entry of network.sources) if (entry.def.kind === 'processor') this.pushSource(network, entry, dt);
     }
 
     // ポンプ: 入口側のネットワークから出口側へ送る
@@ -175,7 +193,7 @@ export class FluidSystem {
       building.wantsPower = Boolean(from && to && from.amount > 0.01);
       building.running = false;
       if (!from || !to || !(building.powered || this.freePower(building))) continue;
-      if (to.fluid && from.fluid && to.fluid !== from.fluid) continue;
+      if (to.fluid && from.fluid && to.fluid !== from.fluid && !this.flushStranded(to, from.fluid)) continue;
       const move = Math.min((def.fluidPerMinute / 60) * dt * Math.min(1, from.amount / (from.capacity * 0.25)), from.amount, to.capacity - to.amount, to.rate * dt);
       if (move <= 1e-6) continue;
       to.fluid = from.fluid;
@@ -190,22 +208,9 @@ export class FluidSystem {
 
     for (const network of this.networks.values()) {
       const budget = network.rate * dt;
-      let pushed = 0;
-      // 1) 出す側（抽出機・設備の排出口）
-      for (const { building, port } of network.sources) {
-        // 出口が2つある設備（分解機、2026-12-16）: slot 2 の出口は2つ目の置き場 fluidOut2 から出す
-        const key = port?.slot === 2 ? 'fluidOut2' : 'fluidOut';
-        const out = building[key];
-        if (!out || out.amount <= 0) continue;
-        if (network.fluid && network.fluid !== out.item) continue;
-        const move = Math.min(out.amount, network.capacity - network.amount, budget - pushed);
-        if (move <= 0) continue;
-        network.fluid = out.item;
-        network.amount += move;
-        out.amount -= move;
-        if (out.amount <= 1e-6) building[key] = null;
-        pushed += move;
-      }
+      // 1) 出す側（抽出機・ターミナルなど。設備の排出口は上で済ませた）
+      for (const entry of network.sources) if (entry.def.kind !== 'processor') this.pushSource(network, entry, dt);
+      const pushed = network.pushed;
       // 2) 受け取る側（設備の搬入口）。揚程より高い所には届かない。流れる量は充填率（簡易な圧力）で決まる
       let pulled = 0;
       const fill = network.capacity > 0 ? network.amount / network.capacity : 0;
@@ -229,7 +234,7 @@ export class FluidSystem {
       const target = network.capacity * config.fullFlowFill;
       for (const { building, def } of network.tanks) {
         const store = building.fluidStore ?? { item: null, amount: 0 };
-        if (store.item && network.fluid && store.item !== network.fluid) continue;
+        if (store.item && network.fluid && store.item !== network.fluid && !(store.amount > 0 && this.flushStranded(network, store.item))) continue;
         if (network.amount > target && network.fluid) {
           const move = Math.min(network.amount - target, def.fluidCapacity - store.amount, budget);
           if (move > 0) {
@@ -265,6 +270,51 @@ export class FluidSystem {
     }
   }
 
+  /** 出す側の1つ（抽出機・設備の排出口）からネットワークへ入れる */
+  pushSource(network, { building, port }, dt) {
+    // 出口が2つある設備（分解機、2026-12-16）: slot 2 の出口は2つ目の置き場 fluidOut2 から出す
+    const key = port?.slot === 2 ? 'fluidOut2' : 'fluidOut';
+    const out = building[key];
+    if (!out || out.amount <= 0) return;
+    if (network.fluid && network.fluid !== out.item && !this.flushStranded(network, out.item)) return;
+    const move = Math.min(out.amount, network.capacity - network.amount, network.rate * dt - network.pushed);
+    if (move <= 0) return;
+    network.fluid = out.item;
+    network.amount += move;
+    out.amount -= move;
+    if (out.amount <= 1e-6) building[key] = null;
+    network.pushed += move;
+  }
+
+  /** このネットワークに fluid を送れる設備・タンク・ポンプの上流がつながっているか */
+  hasSupply(network, fluid, seen = new Set()) {
+    if (seen.has(network)) return false;
+    seen.add(network);
+    for (const { building, def } of network.sources) {
+      if (building.fluidOut?.item === fluid || building.fluidOut2?.item === fluid) return true;
+      if (def.kind === 'fluid_extractor' && this.factory.extractorSource(building, def)?.resource === fluid) return true;
+      if (this.data.recipes.get(building.recipeId)?.outputs.some((entry) => entry.item === fluid)) return true;
+    }
+    if (network.tanks.some(({ building }) => building.fluidStore?.item === fluid && building.fluidStore.amount > 0)) return true;
+    return network.pumpsOut.some(({ building }) => {
+      const from = (this.attachments.get(building.id) ?? []).find((entry) => entry.port.io === 'in')?.network;
+      return Boolean(from) && (from.fluid === fluid || this.hasSupply(from, fluid, seen));
+    });
+  }
+
+  /**
+   * パイプに残った、もう供給元のない液体を流し出す（2026-12-23）。つなぎ替えたあとの残りが抜けず、別の液体が入らなかった。
+   * 供給元が残っている液体は流さない（混ざらない決まりのまま）。
+   * @returns {boolean} 空にして next を入れられるようになったら true
+   */
+  flushStranded(network, next) {
+    if (this.hasSupply(network, network.fluid)) return false;
+    this.factory.events?.emit('fluids:flushed', { item: network.fluid, amount: network.amount, next });
+    network.amount = 0;
+    network.fluid = null;
+    return true;
+  }
+
   freePower(building) {
     const def = this.data.buildings.get(building.typeId);
     return Boolean(def.powerMW) && !this.factory.power.networkOf.has(building.id) && this.factory.creative && this.data.config.power.creativeFreePower;
@@ -286,7 +336,7 @@ export class FluidSystem {
         if (building.fuelFluid && building.fuelFluid.item !== fluid) return 0;
         return Math.max(0, cap - (building.fuelFluid?.amount ?? 0));
       }
-      if (def.id !== 'freight_station' || building.stationMode !== 'load') return 0;
+      if (def.id !== 'freight_station' || (building.stationMode !== 'load' && !this.factory.lines?.wantsLoadAt(building.id))) return 0;
       if (building.fluidIn && building.fluidIn.item !== fluid) return 0;
       return Math.max(0, cap - (building.fluidIn?.amount ?? 0));
     }

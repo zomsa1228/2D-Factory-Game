@@ -1,0 +1,11 @@
+partdown 2
+part "Explorer rim" {
+  material "6061-T6"
+  color "#d5dadd"
+  made by cast
+  sketch section on xy { half = polygon([[-11, 0], [-11, 19.6], [11, 19.6], [11, 17], [6, 16], [6, 7], [11, 6], [11, 0]]) }
+  rim = revolve(section, axis: x)
+  sketch gaps_view on yz(12) { gaps = spin(circle(r: 2.8, center: [12, 0]), count: 6) }
+  gaps = cut(gaps_view, depth: 10)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,16 @@
+partdown 2
+part "Flat stake bed" {
+  material "Oak" (density: 0.0007 g/mm3)
+  color "#9a7a50"
+  made by saw then router
+  sketch deck_plan on xy(47) { deck = rect(142, 190, center: [0, 43]) }
+  deck = extrude(deck_plan, 7)
+  sketch groove_plan on deck.top { grooves = repeat(rect(0.9, 188), at: [[-60, 43], [-40, 43], [-20, 43], [0, 43], [20, 43], [40, 43], [60, 43]]) }
+  grooves = cut(groove_plan, depth: 1)
+  sketch slats_view on yz { slats = rect(182, 9, center: [43, 63]) + rect(182, 9, center: [43, 76]) + rect(182, 9, center: [43, 89]) }
+  slats_r = extrude(slats_view, 3, from: 66)
+  slats_l = extrude(slats_view, 3, from: -69)
+  sketch tail_view on xz(-136) { slats = rect(128, 9, center: [0, 63]) + rect(128, 9, center: [0, 76]) + rect(128, 9, center: [0, 89]) }
+  tail = extrude(tail_view, 3)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

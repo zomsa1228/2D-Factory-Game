@@ -36,7 +36,7 @@ import { GAS_MODEL_FACTORIES } from './gasModels.js';
 import { PipeRenderer } from './pipeModels.js';
 import { PRODUCTION_MODEL_FACTORIES } from './productionModels.js';
 import { separateCoplanarFaces } from './coplanarFix.js';
-import { shapeKind, worldPorts, groundCells, buildingCells, portOutsideCell, itemEnds } from '../systems/shapes.js';
+import { shapeKind, worldPorts, groundCells, coveredCells, buildingCells, portOutsideCell, itemEnds } from '../systems/shapes.js';
 import { DIRS } from '../world/directions.js';
 import { StatusLamps, StopMarkings } from './statusLamps.js';
 import { VehicleDockArrows, dockArrowsAround, trackTerminalArrows } from './vehicleDockArrows.js';
@@ -80,6 +80,7 @@ function rotateToLocal(x, z, rotation) {
 /** 実物の形のプレビューを作らず、箱で示す種類（乗り物・列車は別の仕組みで描くため） */
 const GHOST_BOX_KINDS = new Set(['vehicle', 'train', 'locomotive', 'wagon']);
 const GHOST_VALID_TINT = new BABYLON.Color3(0.35, 0.85, 0.55);
+const HOLOGRAM_TINT = new BABYLON.Color3(0.35, 0.85, 1);
 const GHOST_INVALID_TINT = new BABYLON.Color3(0.9, 0.3, 0.27);
 
 export class WorldRenderer {
@@ -121,6 +122,8 @@ export class WorldRenderer {
     this.treeInstances = new Map();
     /** 切り倒した木か（main から設定） */
     this.isTreeCut = () => false;
+    /** 摘んだ草か（main から設定） */
+    this.isGrassPicked = () => false;
     /** 草花を生やさないセルか（設備・木・岩・鉱床がある。main から設定） */
     this.isCoverBlocked = () => false;
     this.noPowerMarker = buildNoPowerMarker(scene);
@@ -154,19 +157,16 @@ export class WorldRenderer {
     sun.specular = Color3.FromHexString('#fff0d4');
 
     // 影: 輪郭がくっきりしつつ、ギザギザしないPCF（仮: 品質は中）
-    // 影の画像の大きさ: スマホは 1024（2026-12-03 FPS改善。config.rendering.shadowMapSize / shadowMapSizeMobile）
-    const isMobileDevice = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-    const shadowMapSize = (isMobileDevice ? this.data.config.rendering?.shadowMapSizeMobile : this.data.config.rendering?.shadowMapSize) ?? 2048;
-    this.shadowGenerator = new ShadowGenerator(shadowMapSize, sun);
+    const rendering = this.data.config.rendering;
+    this.shadowGenerator = new ShadowGenerator(rendering.shadowMapSize, sun);
     this.shadowGenerator.usePercentageCloserFiltering = true;
     this.shadowGenerator.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
     this.shadowGenerator.bias = 0.0012;
     this.shadowGenerator.normalBias = 0.015;
     this.shadowGenerator.setDarkness(0.35);
     // 影はカメラの見ている所の周り（一定の大きさ）だけに付ける。太陽の位置は updateStreaming で追従させる
-    const isMobile = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
     sun.autoUpdateExtends = false;
-    sun.shadowFrustumSize = (isMobile ? this.data.config.rendering?.shadowSizeMobile : this.data.config.rendering?.shadowSize) ?? 110;
+    sun.shadowFrustumSize = rendering.shadowSize;
     sun.shadowMinZ = 1;
     sun.shadowMaxZ = 320;
     this.sun = sun;
@@ -204,9 +204,7 @@ export class WorldRenderer {
     const border = worldLayout.borderWidth;
     const hubDef = this.data.buildings.get('hub');
     const hubCenter = footprintCenter(worldLayout.hub.x, worldLayout.hub.z, hubDef.size, 0);
-    const rendering = this.data.config.rendering ?? {};
-    const mobile = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-    const pick = (key, fallback) => (mobile ? rendering[`${key}Mobile`] : undefined) ?? rendering[key] ?? fallback;
+    const { rendering } = this.data.config;
 
     this.worldConfig = worldConfig;
     this.worldLayout = worldLayout;
@@ -217,15 +215,15 @@ export class WorldRenderer {
     this.hubCenter = hubCenter;
     this.terrainSource = this.createTerrainSource(worldConfig, worldLayout, hubCenter);
     this.terrainStreamer = new TerrainStreamer(scene, this.terrainSource, {
-      nearDistance: pick('terrainNearDistance', 170),
-      farDistance: pick('terrainFarDistance', 620),
-      farStep: pick('terrainFarStep', 4),
+      nearDistance: rendering.terrainNearDistance,
+      farDistance: rendering.terrainFarDistance,
+      farStep: rendering.terrainFarStep,
       shadowGenerator: this.shadowGenerator,
-      shadowDistance: pick('terrainShadowDistance', 70),
+      shadowDistance: rendering.terrainShadowDistance,
     });
-    this.decorationDistance = pick('decorationDistance', 130);
-    this.groundCoverDistance = pick('groundCoverDistance', 80);
-    this.setupFog(this.terrainStreamer.farDistance, rendering);
+    this.decorationDistance = rendering.decorationDistance;
+    this.groundCoverDistance = rendering.groundCoverDistance;
+    this.setupFog(rendering);
 
     // 建築用の不可視の地面（ポインター位置からセルを求めるための当たり判定）
     // 無限ワールド（大きさ Infinity）は、見ている所に付いて動く広い板にする（updateStreaming で動かす）
@@ -250,11 +248,12 @@ export class WorldRenderer {
       const buckets = new Map();
       const add = (kind, item, x, z) => {
         const key = TerrainStreamer.key(Math.floor(x / CHUNK_CELLS), Math.floor(z / CHUNK_CELLS));
-        if (!buckets.has(key)) buckets.set(key, { decorations: [], nodes: [] });
+        if (!buckets.has(key)) buckets.set(key, { decorations: [], nodes: [], grasses: [] });
         buckets.get(key)[kind].push(item);
       };
       for (const decoration of worldLayout.decorations) add('decorations', decoration, decoration.x, decoration.z);
       for (const node of worldLayout.resourceNodes) add('nodes', node, node.x, node.z);
+      for (const grass of worldLayout.grasses) add('grasses', grass, grass.x, grass.z);
       this.legacyBuckets = buckets;
       this.hillForest = this.createHillForest(worldConfig);
     } else {
@@ -272,7 +271,7 @@ export class WorldRenderer {
     this.groundCoverMeshes = [...this.decorationPrototypes.grass, ...this.decorationPrototypes.flower];
     // 画面に入る木・岩・草花だけを描く（フラスタムカリング。2026-12-03）。半径は1本の大きさの目安
     this.culledDecorations = new Map();
-    const cullRadius = [[this.decorationPrototypes.tree, 1.6], [this.decorationPrototypes.rock, 0.7], [this.decorationPrototypes.grass, 0.35], [this.decorationPrototypes.flower, 0.35]];
+    const cullRadius = [[this.decorationPrototypes.tree, 1.6], [this.decorationPrototypes.rock, 0.7], [this.decorationPrototypes.grass, 0.35], [this.decorationPrototypes.flower, 0.35], [this.decorationPrototypes.pickGrass, 0.6]];
     for (const [meshes, radius] of cullRadius) for (const mesh of meshes) this.culledDecorations.set(mesh, new CulledThinInstances(mesh, radius));
     this.cullFrame = 0;
     this.lastCullMatrix = null;
@@ -323,6 +322,7 @@ export class WorldRenderer {
       fastBiomeAt: world ? (x, z) => (world.inside(x, z) ? world.computeCell(x, z, scratch).biome : 0) : biomeAt,
       // 斜面（巨大ワールドだけ）。上る向き 0〜3、なければ -1
       slopeAt: world ? (x, z) => (inner(x, z) ? world.slopeAt(x, z) : -1) : null,
+      isDeep: world ? (x, z) => inner(x, z) && world.isDeep(x, z) : null, // 泳げない深い水（水面を暗く塗る）
       fastSlopeAt: world ? (x, z) => (inner(x, z) ? world.slopeDirAt(x, z) : -1) : null,
       patch: (x, z) => patchNoise(x * 0.09, z * 0.09),
     };
@@ -373,14 +373,14 @@ export class WorldRenderer {
     if (toon?.setFloat) toon.setFloat('uExposure', 1.04 * (0.5 + 0.5 * light));
   }
 
-  /** 遠景を霧で溶かす（遠さが分かり、地形の切れ目も見えない） */
-  setupFog(farDistance, rendering) {
+  /** 遠景を霧で溶かす（遠さが分かり、短くした描画距離の端も見えない） */
+  setupFog(rendering) {
     const scene = this.scene;
     scene.fogMode = BABYLON.Scene.FOGMODE_LINEAR;
     const clear = scene.clearColor;
     scene.fogColor = new Color3(clear.r, clear.g, clear.b);
-    scene.fogStart = rendering.fogStart ?? farDistance * 0.35;
-    scene.fogEnd = rendering.fogEnd ?? farDistance * 0.92;
+    scene.fogStart = rendering.fogStart;
+    scene.fogEnd = rendering.fogEnd;
   }
 
   /**
@@ -480,8 +480,7 @@ export class WorldRenderer {
    * 影の範囲（shadowSize の半分）より外だけにして、影の見た目は変えない。設備には使わない（ユーザー指示）。
    */
   setupImpostors(rendering) {
-    const isMobile = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-    const near = (isMobile ? rendering.impostorNearDistanceMobile : rendering.impostorNearDistance) ?? (isMobile ? 45 : 60);
+    const near = rendering.impostorNearDistance;
     this.impostorNear2 = near * near;
     this.impostors = null;
     this.nodeImpostorProto = new Map();
@@ -491,7 +490,7 @@ export class WorldRenderer {
     for (const mesh of [...prototypes.tree, ...prototypes.rock]) sources.push({ key: mesh.name, mesh });
     // 鉱床は資源ごとに1つの見本（純度「普通」・決まった乱数）を撮る。遠くでは見本の形で描く
     const temporary = [];
-    for (const resource of ['iron_ore', 'copper_ore', 'coal', 'limestone', 'sulfur', 'bauxite', 'water', 'crude_oil', 'geyser', 'quartz']) {
+    for (const resource of ['iron_ore', 'copper_ore', 'coal', 'limestone', 'sulfur', 'bauxite', 'water', 'crude_oil', 'geyser', 'quartz', 'nickel_ore']) {
       const random = createSeededRandom(4242);
       const model = resource === 'water' || resource === 'crude_oil' || resource === 'geyser'
         ? buildFluidSourceModel(this.scene, resource, 'normal', random)
@@ -503,8 +502,7 @@ export class WorldRenderer {
       }
       temporary.push(model.root);
     }
-    const frameSize = (isMobile ? rendering.impostorFrameSizeMobile : rendering.impostorFrameSize) ?? 64;
-    this.impostors = new ImpostorSystem(this.scene, sources, { frameSize });
+    this.impostors = new ImpostorSystem(this.scene, sources, { frameSize: rendering.impostorFrameSize });
     this.decorationProtoIndex = new Map();
     for (const mesh of [...prototypes.tree, ...prototypes.rock]) this.decorationProtoIndex.set(mesh, this.impostors.protoIndex(mesh.name));
     this.impostors.onReady = () => {
@@ -607,9 +605,9 @@ export class WorldRenderer {
   chunkContent(cx, cz) {
     if (this.chunkedWorld) {
       const chunk = this.chunkedWorld.chunk(cx, cz);
-      return { decorations: chunk?.decorations ?? [], nodes: chunk?.nodes ?? [] };
+      return { decorations: chunk?.decorations ?? [], nodes: chunk?.nodes ?? [], grasses: chunk?.grasses ?? [] };
     }
-    return this.legacyBuckets.get(TerrainStreamer.key(cx, cz)) ?? { decorations: [], nodes: [] };
+    return this.legacyBuckets.get(TerrainStreamer.key(cx, cz)) ?? { decorations: [], nodes: [], grasses: [] };
   }
 
   /**
@@ -727,7 +725,44 @@ export class WorldRenderer {
       this.culledDecorations.get(group.mesh).setAll(list.values, list.count);
       group.mesh.isVisible = list.count > 0;
     }
+    this.refreshPickGrass(chunks);
     this.lastCullMatrix = null;
+  }
+
+  /** 摘める草。設備のあるセルの分は、飾りの草と同じく隠すだけにする（撤去すると戻る） */
+  refreshPickGrass(chunks) {
+    const mesh = this.decorationPrototypes.pickGrass[0];
+    const values = [];
+    const ids = [];
+    const blocked = [];
+    for (const c of chunks) {
+      for (const grass of this.chunkContent(c.cx, c.cz).grasses) {
+        if (this.isGrassPicked(grass.id)) continue;
+        const index = ids.length;
+        writeYawMatrix(values, index * 16, grass.x + 0.5, grass.y ?? 0, grass.z + 0.5, grass.scale, grass.angle);
+        ids.push(grass.id);
+        const cellKey = BuildGrid.key(grass.x, grass.z);
+        if (!this.groundCoverByCell.has(cellKey)) this.groundCoverByCell.set(cellKey, []);
+        this.groundCoverByCell.get(cellKey).push({ mesh, index, grassId: grass.id });
+        if (this.isCoverBlocked(grass.x, grass.z)) blocked.push(index);
+      }
+    }
+    mesh.isPickable = ids.length > 0;
+    mesh.thinInstanceEnablePicking = true;
+    mesh.metadata = { ...(mesh.metadata ?? {}), pickType: 'grass', treeIds: ids };
+    const culled = this.culledDecorations.get(mesh);
+    culled.setAll(values, ids.length, ids);
+    for (const index of blocked) culled.setHidden(index, true);
+    mesh.isVisible = ids.length > 0;
+  }
+
+  /** 摘んだ草を消す */
+  removeGrass(grass) {
+    const list = this.groundCoverByCell.get(BuildGrid.key(grass.x, grass.z));
+    const at = list?.findIndex((entry) => entry.grassId === grass.id) ?? -1;
+    if (at < 0) return;
+    const [entry] = list.splice(at, 1);
+    this.culledDecorations.get(entry.mesh)?.setHidden(entry.index, true);
   }
 
   /** ワールド外周の丘の上にも木を生やす（見た目だけ・小さいワールドのみ） */
@@ -795,16 +830,17 @@ export class WorldRenderer {
    * @param {number} centerX 中心セル
    * @param {number} centerZ
    * @param {number} offset 地面からの高さ（輸送設備の高さ指定）
+   * @param {((x: number, z: number) => number)|null} groundAt 地面の高さの代わりに使う高さ（撤去の高さ切り替えは土台を除いた地形から数える）
    */
-  updateGridPatch(centerX, centerZ, offset = 0) {
-    const key = `${centerX},${centerZ},${offset}`;
+  updateGridPatch(centerX, centerZ, offset = 0, groundAt = null) {
+    const key = `${centerX},${centerZ},${offset},${groundAt ? 'custom' : 'ground'}`;
     if (this.gridKey === key && this.gridLines) return;
     this.gridKey = key;
     this.gridLines?.dispose();
     const radius = 12;
     const border = this.gridBorder;
     const lines = [];
-    const level = (x, z) => this.groundLevelAt(x, z) + offset + 0.03;
+    const level = (x, z) => (groundAt ? groundAt(x, z) : this.groundLevelAt(x, z)) + offset + 0.03;
     for (let x = Math.max(border, centerX - radius); x < Math.min(this.gridSize.x - border, centerX + radius); x += 1) {
       for (let z = Math.max(border, centerZ - radius); z < Math.min(this.gridSize.z - border, centerZ + radius); z += 1) {
         if (this.terrainMap?.isLake(x, z)) continue;
@@ -995,7 +1031,7 @@ export class WorldRenderer {
     const batchList = batchStatic ? (model.batchParts ??= []) : null;
     this.addPortMarkers(model.root, def, building, batchList);
     if (isPowerDef(def)) this.addPowerConnector(model.root, def, building, batchList);
-    const cells = groundCells(def, building);
+    const cells = coveredCells(def, building);
     this.buildingModels.set(building.id, { model, def, cells });
     this.setGroundCoverHidden(cells, true);
     freezeStatic(model.root);
@@ -1037,6 +1073,65 @@ export class WorldRenderer {
     this.ghostModel = model;
     this.ghostModelDef = def.id;
     return model;
+  }
+
+  /**
+   * チュートリアルのホログラム（#745）: 置く場所と向きを、設備の実物の形の水色の影と、足元の矢印で示す。
+   * spec: { typeId, x, z, y, rotation } か { belt: [{ x, z, y, dir }] }。null で消す
+   */
+  showHologram(spec) {
+    const key = spec ? JSON.stringify(spec) : '';
+    if (key === this.hologramKey) return;
+    this.hologramKey = key;
+    this.hologram?.dispose(false, false);
+    this.hologram = null;
+    if (!spec) return;
+    const root = new TransformNode('tutorial_hologram', this.scene);
+    this.hologram = root;
+    this.hologramArrowMat ??= Object.assign(new StandardMaterial('hologram_arrow_mat', this.scene), {
+      emissiveColor: HOLOGRAM_TINT, diffuseColor: Color3.Black(), disableLighting: true, backFaceCulling: false, alpha: 0.95,
+    });
+    const arrow = (x, y, z, dir, scale = 1) => {
+      const mesh = buildFlatArrow(this.scene); // 回転0で南（-Z）向き
+      mesh.material = this.hologramArrowMat;
+      mesh.position.set(x, y, z);
+      mesh.rotation.y = (dir * Math.PI) / 2;
+      mesh.scaling.setAll(scale);
+      mesh.parent = root;
+    };
+    if (spec.belt) {
+      for (const cell of spec.belt) arrow(cell.x + 0.5, cell.y + 0.08, cell.z + 0.5, cell.dir, 1.15);
+      return;
+    }
+    const def = this.data.buildings.get(spec.typeId);
+    const factory = this.modelFactoryFor(def);
+    const model = factory ? factory(this.scene) : buildGenericModel(this.scene, def);
+    this.fitModelToSize(model, def);
+    for (const mesh of model.root.getChildMeshes()) {
+      mesh.isPickable = false;
+      mesh.visibility = 0.42;
+      mesh.renderOverlay = true;
+      mesh.overlayColor = HOLOGRAM_TINT;
+      mesh.overlayAlpha = 0.55;
+    }
+    const pole = def.kind === 'pole';
+    const center = pole ? { x: spec.x, z: spec.z } : footprintCenter(spec.x, spec.z, def.size, spec.rotation);
+    model.root.position.set(center.x, spec.y, center.z);
+    model.root.rotation.y = (spec.rotation * Math.PI) / 2;
+    model.root.parent = root;
+    if (pole) return;
+    // 足元の枠と、正面を示す矢印
+    const size = rotatedSize(def.size, spec.rotation);
+    const w = size.width / 2;
+    const d = size.depth / 2;
+    const y = spec.y + 0.06;
+    const corners = [[-w, -d], [w, -d], [w, d], [-w, d], [-w, -d]].map(([dx, dz]) => new Vector3(center.x + dx, y, center.z + dz));
+    const frame = MeshBuilder.CreateTube('hologram_frame', { path: corners, radius: 0.05, tessellation: 4 }, this.scene);
+    frame.material = this.hologramArrowMat;
+    frame.isPickable = false;
+    frame.parent = root;
+    const front = DIRS[spec.rotation];
+    arrow(center.x + front.x * (w + 0.6), y, center.z + front.z * (d + 0.6), spec.rotation, 1.6);
   }
 
   disposeGhostModel() {
@@ -1554,7 +1649,7 @@ export class WorldRenderer {
         const flip = index === 0 ? train.reversed : train.wagons[index - 1].type === 'power' && !train.reversed;
         car.root.rotation.y = pose.heading + Math.PI + (flip ? Math.PI : 0);
         car.root.rotation.x = (pose.pitch ?? 0) * (flip ? -1 : 1); // 斜面では前後に傾く
-        car.animate?.(deltaSeconds, { cargo: index > 0 ? train.wagons[index - 1].cargo : null, wagon: index > 0 ? train.wagons[index - 1] : null, powered: (index === 0 || train.wagons[index - 1].type === 'power') && train.powerSource === 'electric' });
+        car.animate?.(deltaSeconds, { speed: (train.speed ?? 0) * (flip ? -1 : 1), cargo: index > 0 ? train.wagons[index - 1].cargo : null, wagon: index > 0 ? train.wagons[index - 1] : null, powered: (index === 0 || train.wagons[index - 1].type === 'power') && train.powerSource === 'electric' });
       });
     }
   }
@@ -1592,7 +1687,8 @@ export class WorldRenderer {
       const front = floor(vehicle.x + fx * half, vehicle.z + fz * half);
       const back = floor(vehicle.x - fx * half, vehicle.z - fz * half);
       const center = vehicle.y ?? 0;
-      const targetY = Math.abs(front - back) <= 1.01 ? (front + back) / 2 : center;
+      // 石を乗り越えている探索車は、石の高さだけ車体を持ち上げる
+      const targetY = (Math.abs(front - back) <= 1.01 ? (front + back) / 2 : center) + (vehicle.rockLift ?? 0);
       const targetPitch = Math.abs(front - back) <= 1.01 ? Math.atan2(front - back, half * 2) : 0;
       const rate = Math.min(1, deltaSeconds * 10);
       entry.visualY = entry.visualY === undefined ? targetY : entry.visualY + (targetY - entry.visualY) * rate;
@@ -1607,6 +1703,7 @@ export class WorldRenderer {
         speed,
         steer: vehicle.steer,
         accel,
+        rock: vehicle.rockLift ?? 0,
         bumped: vehicle.bumped > 0,
         cargo: Boolean(vehicle.cargo) || Object.keys(vehicle.storage ?? {}).length > 0,
         cargoFill: vehicle.cargoFillRatio ?? 0,
@@ -1750,7 +1847,7 @@ export class WorldRenderer {
   }
 
   /** 線を引く設備のプレビュー（セルごとの半透明の箱と進行方向の矢印） */
-  showLineGhost(pieces, isValid, started, { arrows = true, flat = false, corner = false } = {}) {
+  showLineGhost(pieces, isValid, started, { arrows = true, flat = false, corner = false, cube = null } = {}) {
     this.hideGhostPorts();
     if (this.ghost) {
       this.ghost.isVisible = false;
@@ -1808,6 +1905,16 @@ export class WorldRenderer {
         box.position.set(cell.x + 0.5, cell.y + 0.17 + lift, cell.z + 0.5);
         box.scaling.y = flat ? 0.3 : 1;
         if (flat) box.position.y = cell.y + 0.05;
+        if (cube) {
+          // ブロック類は、判定に使う立方体のマスをそのまま見せる（ブロック・土台は上面の下、斜めブロック・斜面は低い端の上）
+          box.scaling.y = 0.96 / 0.34;
+          box.position.y = cell.y + (cube === 'ramp' ? 0.5 : -0.5);
+          // 地面に埋まるマスは見えないので、地面の上に赤い板で示す
+          if (piece.buried) {
+            box.scaling.y = 0.3;
+            box.position.y = this.terrainTopAt(cell.x, cell.z) + 0.1;
+          }
+        }
         box.isVisible = true;
       }
       if (!arrows) continue;
@@ -1817,7 +1924,7 @@ export class WorldRenderer {
       const d = corner ? slopeArrow(slopeCode('outer', piece.rotation)) : DIRS[piece.rotation];
       const topY = piece.shape?.lift ? piece.y + piece.shape.lift : piece.y;
       const span = Math.sqrt(piece.cells?.length || 1);
-      arrow.position.set(piece.x + span / 2, topY + 0.4, piece.z + span / 2);
+      arrow.position.set(piece.x + span / 2, topY + (cube === 'ramp' ? 1.1 : 0.4), piece.z + span / 2);
       // 角の坂は斜めを指すので長めにする
       arrow.scaling.set(span, 1, corner ? span * 1.25 : span);
       // 矢印の先端（ローカル -Z）を進行方向へ向ける
@@ -1925,7 +2032,11 @@ export class WorldRenderer {
     // 占有セルを囲む箱（電柱・電線はその位置に細い箱）
     let cells = buildingCells(def, building);
     if (def.kind === 'pole') cells = [{ x: building.x - 0.5, y: building.y ?? 0, z: building.z - 0.5 }];
-    if (def.kind === 'foundation') cells = [{ x: building.x, y: (building.y ?? 0) - 0.85, z: building.z }];
+    if (def.kind === 'foundation') {
+      const t = def.tile ?? 1;
+      const y = (building.y ?? 0) - (def.ramp ? 0 : 1);
+      cells = [{ x: building.x, y, z: building.z }, { x: building.x + t - 1, y, z: building.z + t - 1 }];
+    }
     if (def.kind === 'wire') {
       // 両端の接続位置を囲む細い箱（たるみの分だけ下に広げる）
       const xs = building.path.map((p) => p.x);
@@ -2092,10 +2203,7 @@ export class WorldRenderer {
     // 1.0.0 段階6: ベルトの品物と設備の動きは、見ている所の近くだけ（遠くは描かない・止める。シミュレーションは変わらない）
     const camera = this.scene.activeCamera;
     const center = camera?.target ?? camera?.getTarget?.() ?? null;
-    const rendering = this.data.config.rendering ?? {};
-    const mobile = this.isMobileView ??= Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-    const itemRadius = (mobile ? rendering.beltItemRadiusMobile : rendering.beltItemRadius) ?? (mobile ? 70 : Infinity); // PC は減らさない（ユーザー「あくまでスマホ時」）
-    const animRadius = (mobile ? rendering.animateRadiusMobile : rendering.animateRadius) ?? (mobile ? 60 : Infinity);
+    const { beltItemRadius: itemRadius, animateRadius: animRadius } = this.data.config.rendering;
     if (conveyor) {
       this.transportModels.update(deltaSeconds, conveyor.spacing);
       const r2 = itemRadius * itemRadius;
@@ -2148,13 +2256,13 @@ export class WorldRenderer {
    * スクリーン座標から、地面（地形の段・土台）から offset だけ上の点を求める。
    * 地面の高さはセルごとに違うので、平面との交点 → そのセルの高さ で数回たどる。
    */
-  pickTerrainPoint(screenX, screenY, offset = 0) {
+  pickTerrainPoint(screenX, screenY, offset = 0, groundAt = null) {
     let height = offset;
     let point = null;
     for (let i = 0; i < 3; i += 1) {
       point = this.pickPlanePoint(screenX, screenY, height);
       if (!point) return null;
-      const next = this.groundLevelAt(Math.floor(point.x), Math.floor(point.z)) + offset;
+      const next = (groundAt ?? this.groundLevelAt)(Math.floor(point.x), Math.floor(point.z)) + offset;
       if (next === height) break;
       height = next;
     }
@@ -2172,14 +2280,34 @@ export class WorldRenderer {
   }
 
   /** スクリーン座標にある鉱床や設備を探す */
-  pickObject(screenX, screenY) {
+  pickObject(screenX, screenY, accepts = null) {
     const ray = this.screenRay?.(screenX, screenY);
-    const pickable = (mesh) => mesh.isPickable && mesh.metadata?.pickType;
+    const pickable = (mesh) => mesh.isPickable && mesh.metadata?.pickType && (!accepts || accepts(mesh.metadata.pickType));
     const hit = ray ? this.scene.pickWithRay(ray, pickable) : this.scene.pick(screenX, screenY, pickable);
+    return this.pickedInfo(hit);
+  }
+
+  /** スクリーン座標の線上にある物を、手前から順に全部返す（手前の物に隠れた物も含む。撤去の高さ切り替え用） */
+  pickObjects(screenX, screenY) {
+    const ray = this.screenRay?.(screenX, screenY) ?? this.scene.createPickingRay(screenX, screenY, Matrix.Identity(), this.scene.activeCamera);
+    const hits = this.scene.multiPickWithRay(ray, (mesh) => mesh.isPickable && mesh.metadata?.pickType) ?? [];
+    return hits.sort((a, b) => a.distance - b.distance).map((hit) => this.pickedInfo(hit)).filter(Boolean);
+  }
+
+  /** 選んだ列車・車両の今の位置（列車は車両ごと） */
+  movingPositions(picked) {
+    if (picked.pickType === 'train') return (this.trainModels.get(picked.trainId)?.cars ?? []).map((car) => car.root.position);
+    const vehicle = this.vehicleModels.get(picked.vehicleId);
+    return vehicle ? [vehicle.model.root.position] : [];
+  }
+
+  /** 当たった場所の情報 { pickType, buildingId など } */
+  pickedInfo(hit) {
     if (!hit?.hit) return null;
     const metadata = hit.pickedMesh.metadata;
     if (metadata.treeIds) {
       const treeId = metadata.treeIds[hit.thinInstanceIndex];
+      if (metadata.pickType === 'grass') return treeId ? { pickType: 'grass', grassId: treeId } : null;
       return treeId ? { pickType: 'tree', treeId } : null;
     }
     // thin instance でまとめて描いたもの（パイプ）は、何番目かから設備IDを引く

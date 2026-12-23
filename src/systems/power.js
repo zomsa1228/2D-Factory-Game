@@ -4,13 +4,14 @@
  *
  * - 電柱と電線で電力を送る（2026-12-02 ユーザー指定のつなぎ方）:
  *     電線は「電柱 → 電柱」か「電柱 → 設備の接続口」を結ぶ1本の線。地面には置けず、両端は必ず電柱か接続口。
- *     設備どうしを直接つなぐことはできない（必ず電柱を通す）。電線1本にワイヤー1個を使う（buildings.json の cost）。
+ *     設備どうしを直接つなぐことはできない（必ず電柱を通す）。電線1本にケーブル1個を使う（buildings.json の cost）。
  *     設備の接続口は背面の壁に付いている（connectorPoint）。電線を引くモードでは矢印で示す。
  * - ネットワーク … 電線でつながった電柱・設備の集まり。設備が2本以上の電線でつながれば、その設備を通して1つになる。
  * - 送電距離の制限はない（15-2）。1本の電線の長さだけ config.power.wireMaxLengthで制限する。
  * - ネットワークごとに発電量・消費量・蓄電量を管理する（15-3）。
  *   電力不足になったら、そのネットワークの設備はすべて止まる。優先順位はない。別のネットワークには影響しない。
- *   判定は毎Tick行う（電力が足りれば自動で再開する。ヒューズの手動復旧は仕様にないため設けない）。
+ *   判定は毎Tick行う。動いていた電力網が電力不足で落ちたら、発電が足りても自動では再開せず、画面の「再開する」で動かす（#672、restart）。
+ *   まだ一度も電力が届いていない電力網（つないだばかりで燃料が無いなど）は「落ちた」とは数えず、発電が始まればそのまま動く。
  * - 蓄電池は余剰を貯め、不足時に放電する。空になって不足したらネットワーク全体が止まる（15-4）。
  * - 発電機の燃料は自動供給（ベルトの搬入口）。手で入れることもできる（15-5）。
  *   発電機は負荷に応じて燃料を燃やす（消費電力が少なければ燃料も少なく済む）。
@@ -20,6 +21,10 @@
  */
 import { footprintCells, footprintCenter, rotatedSize } from '../world/buildGrid.js';
 import { DIRS, turn } from '../world/directions.js';
+
+/** 電力グラフ（#722）に残す長さ: 2秒ごとの平均を300点＝10分（仮の値）。ゲームが止まっている間は進まない。セーブには入れない */
+export const HISTORY_STEP_SECONDS = 2;
+export const HISTORY_SAMPLES = 300;
 
 export function vertexKey(x, z) {
   return `${x},${z}`;
@@ -209,6 +214,13 @@ export class PowerSystem {
     this.networks = new Map();
     /** 設備ID → ネットワークID */
     this.networkOf = new Map();
+    /** 電力不足で止まっている電力網の数。音（soundHooks）・画面の表示（hud）・通信（story）はこれを見る */
+    this.stoppedNetworks = 0;
+    /** そのうち「再開する」を押すまで動かない数 */
+    this.trippedCount = 0;
+    /** グラフの点を取った回数（画面が描き直すかの目印）と、次の点までの Tick */
+    this.sampleCount = 0;
+    this.sampleTicks = 0;
   }
 
   markDirty() {
@@ -239,6 +251,7 @@ export class PowerSystem {
     }
 
     const previous = this.networks;
+    const previousOf = new Map(this.networkOf);
     this.networks = new Map();
     this.networkOf.clear();
     for (const building of buildings.values()) {
@@ -250,7 +263,65 @@ export class PowerSystem {
       this.networkOf.set(building.id, root);
     }
     this.nodeRoot = (id) => (buildings.has(id) ? uf.find(id) : null);
+    this.inheritHistory(previous, previousOf);
     this.dirty = false;
+  }
+
+  /**
+   * 電力網の番号とグラフの履歴を、組み替える前の電力網から引き継ぐ。
+   * 分かれたときは設備をいちばん多く引き継いだ方、まとまったときは設備がいちばん多かった方の履歴を残す。残りは新しい番号で始める
+   */
+  inheritHistory(previous, previousOf) {
+    const shares = [];
+    for (const network of this.networks.values()) {
+      const counts = new Map();
+      for (const building of network.buildings) {
+        const old = previous.get(previousOf.get(building.id));
+        if (old) counts.set(old, (counts.get(old) ?? 0) + 1);
+      }
+      for (const [old, count] of counts) shares.push({ network, old, count });
+    }
+    shares.sort((a, b) => b.count - a.count || a.old.number - b.old.number);
+    const taken = new Set();
+    for (const { network, old } of shares) {
+      if (network.number || taken.has(old)) continue;
+      taken.add(old);
+      network.number = old.number;
+      network.history = old.history;
+      network.sum = old.sum;
+    }
+    const used = new Set([...this.networks.values()].map((network) => network.number));
+    let next = 1;
+    for (const network of this.networks.values()) {
+      if (network.number) continue;
+      while (used.has(next)) next += 1;
+      used.add(next);
+      network.number = next;
+      network.history = [];
+      network.sum = null;
+    }
+  }
+
+  /** グラフ用に毎Tickの値を足し、HISTORY_STEP_SECONDS ごとに平均を1点残す */
+  recordHistory() {
+    this.sampleTicks += 1;
+    const full = this.sampleTicks >= HISTORY_STEP_SECONDS * this.tps;
+    for (const network of this.networks.values()) {
+      const { stats } = network;
+      const sum = (network.sum ??= { ticks: 0, production: 0, demand: 0, capacity: 0, stopped: 0 });
+      sum.ticks += 1;
+      sum.production += stats.production;
+      sum.demand += stats.demand;
+      sum.capacity += stats.capacity;
+      if (!stats.powered) sum.stopped += 1;
+      if (!full) continue;
+      network.history.push({ production: sum.production / sum.ticks, demand: sum.demand / sum.ticks, capacity: sum.capacity / sum.ticks, powered: sum.stopped * 2 < sum.ticks });
+      if (network.history.length > HISTORY_SAMPLES) network.history.shift();
+      network.sum = null;
+    }
+    if (!full) return;
+    this.sampleTicks = 0;
+    this.sampleCount += 1;
   }
 
   /* ---------------- 1Tick ---------------- */
@@ -270,6 +341,7 @@ export class PowerSystem {
         building.powered = this.factory.creative && this.data.config.power.creativeFreePower;
         building.powerState = building.powered ? 'creative' : 'none';
       }
+      if (building.tripped && !this.networkOf.has(building.id)) building.tripped = false;
       // 線路へ送電する駅は、クリエイティブでも電力網につながないと電気を送らない（列車は電気が無いと走らない）
       if (def.railPower && !this.networkOf.has(building.id)) {
         building.powered = false;
@@ -277,6 +349,8 @@ export class PowerSystem {
       }
     }
 
+    let stoppedNetworks = 0;
+    let trippedCount = 0;
     for (const network of this.networks.values()) {
       let demand = 0;
       let capacity = 0;
@@ -323,6 +397,13 @@ export class PowerSystem {
         batteryFlow = -(demand - capacity);
       } else {
         powered = false; // 電力不足: ネットワーク全体が止まる
+        // 動いていた電力網が落ちた: 「再開する」を押すまで止めたままにする（設備ごとに印を付け、網の組み替えやセーブの後も残す）
+        if (consumers.some((building) => building.energized)) for (const building of network.buildings) building.tripped = true;
+      }
+      const tripped = consumers.length > 0 && network.buildings.some((building) => building.tripped);
+      for (const building of network.buildings) building.tripped = tripped;
+      if (tripped) powered = false;
+      if (!powered) {
         generatorLoad = 0;
         batteryFlow = 0;
       }
@@ -349,6 +430,9 @@ export class PowerSystem {
       for (const building of consumers) {
         building.powered = powered;
         building.powerState = powered ? 'on' : 'shortage';
+        // 実際に電力が届いているか（発電機も蓄電池も空なら、使う設備が無くて powered でも届いていない）
+        if (!powered) building.energized = false;
+        else if (capacity + batteryAvailable > 0) building.energized = true;
       }
       network.stats = {
         capacity,
@@ -358,11 +442,18 @@ export class PowerSystem {
         stored,
         storeCapacity,
         powered,
+        tripped,
+        available: capacity + batteryAvailable,
         consumers: consumers.length,
         generators: generators.length,
         batteries: batteries.length,
       };
+      if (!powered) stoppedNetworks += 1;
+      if (tripped) trippedCount += 1;
     }
+    this.stoppedNetworks = stoppedNetworks;
+    this.trippedCount = trippedCount;
+    this.recordHistory();
   }
 
   /** 発電機の最大出力（間欠泉発電所は下の間欠泉の純度で変わる） */
@@ -428,6 +519,36 @@ export class PowerSystem {
     }
   }
 
+  /* ---------------- 再開（#672） ---------------- */
+  /** 電力網の一覧（電力の画面） */
+  list() {
+    if (this.dirty) this.rebuild();
+    return [...this.networks.values()];
+  }
+
+  /** 落ちたままの電力網の一覧 */
+  trippedNetworks() {
+    if (this.dirty) this.rebuild();
+    return [...this.networks.values()].filter((network) => network.buildings.some((building) => building.tripped));
+  }
+
+  /** 設備・電柱・電線が属する電力網 */
+  networkAt(building) {
+    if (this.dirty) this.rebuild();
+    const root = this.nodeRoot?.(building.ends?.[0] ?? building.id);
+    return root ? this.networks.get(root) ?? null : null;
+  }
+
+  /** 落ちた電力網を再開する。今の発電と蓄電で足りなければ再開せず false */
+  restart(network) {
+    if (!network || network.stats.demand > network.stats.available) return false;
+    for (const building of network.buildings) {
+      building.tripped = false;
+      building.energized = true; // 再開した直後にまた足りなくなっても「落ちた」として扱う
+    }
+    return true;
+  }
+
   /* ---------------- UI用 ---------------- */
   /** 電柱・電線が属するネットワークの統計（設備がつながっていなければ null） */
   statsAtVertex(building) {
@@ -451,7 +572,7 @@ export class PowerSystem {
 }
 
 function emptyStats() {
-  return { capacity: 0, demand: 0, production: 0, batteryFlow: 0, stored: 0, storeCapacity: 0, powered: true, consumers: 0, generators: 0, batteries: 0 };
+  return { capacity: 0, demand: 0, production: 0, batteryFlow: 0, stored: 0, storeCapacity: 0, powered: true, tripped: false, available: 0, consumers: 0, generators: 0, batteries: 0 };
 }
 
 export { DIRS };

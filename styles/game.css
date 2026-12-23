@@ -23,6 +23,8 @@
   --amber-dim: #a8701f;
   --amber-ink: #160c03;
   --teal: #63e3d1;
+  --chart-make: #2fa89a;   /* グラフ: 発電 */
+  --chart-use: #9a86e8;    /* グラフ: 消費 */
   --good: #8fd4a0;
   --warn: #f2876a;
   --hazard: #e2a23b;
@@ -388,6 +390,106 @@ body {
   z-index: 40; /* 2026-12-16: セーブ画面などのパネルを開いていても通知が見えるように（パネルの下に隠れていた） */
 }
 
+/* 電力不足で止まっている間の表示（#707）。右上のメニューの下・中央に出し、通知はその下へずらす */
+.power-alert {
+  position: absolute;
+  top: calc(88px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 20px;
+  background: repeating-linear-gradient(135deg, var(--hazard) 0 5px, #160c03 5px 10px) left / 10px 100% no-repeat, var(--plate);
+  border: 1px solid var(--warn);
+  color: var(--warn);
+  font-family: var(--font-body);
+  font-weight: 700;
+  line-height: 1.4;
+  max-width: max-content;
+  white-space: nowrap;
+  pointer-events: none !important;
+  animation: power-alert-in 0.22s var(--ease-out, ease-out);
+}
+.power-alert[hidden] { display: none; }
+/* 再開ボタン（#672）。落ちた電力網があるときだけ出す */
+.power-alert__restart { pointer-events: auto !important; min-height: 32px; margin: 0 -8px 0 4px; }
+.power-alert__pad { color: var(--ink); font-weight: 400; }
+body.is-pad .power-alert__restart { display: none !important; }
+.power-alert:not(.can-restart) :is(.power-alert__restart, .power-alert__pad) { display: none !important; }
+.is-touch .power-alert__restart { min-height: 44px; }
+.is-power-out:has(.power-alert.can-restart) .hud-toasts { margin-top: 70px; }
+.is-power-out.is-touch:has(.power-alert.can-restart) .hud-toasts { margin-top: 82px; }
+/* タブレットの縦画面: 課題の札と横に並ばないので、札の下に出す */
+@media (orientation: portrait) and (min-width: 601px) and (max-width: 900px) {
+  .power-alert { top: calc(146px + var(--safe-top)); }
+  .is-power-out .hud-toasts { top: calc(122px + var(--safe-top)); }
+}
+/* 画面（パネル）を開いている間は、中身に重なるので隠す（設備の画面にも状態と再開ボタンがある） */
+body:has(.panel-overlay:not([hidden])) .power-alert { visibility: hidden; }
+/* 幅の狭いスマホの横画面: 課題とソナーのボタンの間に収める */
+@media (orientation: landscape) and (max-width: 600px) {
+  .power-alert.can-restart { margin-left: -14px; }
+  .power-alert.can-restart > .icon { display: none; }
+}
+.power-stopped { display: grid; gap: 8px; justify-items: start; }
+.power-restart { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.power-restart li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.is-touch :is(.power-stopped, .power-restart) .btn { min-height: 44px; }
+.is-power-out .hud-toasts { margin-top: 58px; }
+/* 電力の画面（#722）: グラフと電力網の一覧。系列の色は DESIGN.md の chart-make・chart-use */
+.power-block { display: grid; gap: 8px; }
+.power-chart { display: grid; gap: 6px; margin-bottom: 12px; }
+.power-chart__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.power-chart__head .save-section__title { margin: 0; }
+.power-chart__time { font-size: 12px; color: var(--ink-dim); }
+.power-chart__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-dim); }
+.power-chart__item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.power-chart__item .num { min-width: 5.6em; color: var(--ink); font-family: var(--font-mono); font-size: 13px; }
+.power-chart__key { width: 14px; height: 0; border-top: 2px solid var(--chart-use); }
+.power-chart__key.is-production { height: 10px; border: 0; background: var(--chart-make); }
+.power-chart__key.is-capacity { border-top: 2px dashed var(--ink-faint); }
+.power-chart__key.is-stopped { height: 10px; border: 0; background: rgba(242, 135, 106, 0.32); }
+.power-chart__body { display: grid; grid-template-columns: 38px 1fr; gap: 6px; padding-top: 6px; }
+.power-chart__axis { position: relative; font-size: 12px; color: var(--ink-faint); }
+.power-chart__axis span { position: absolute; right: 0; transform: translateY(-50%); font-family: var(--font-mono); }
+.power-chart__plot { position: relative; height: 150px; touch-action: pan-y; cursor: crosshair; }
+.power-chart__svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.power-chart__svg * { vector-effect: non-scaling-stroke; }
+.power-chart__grid { stroke: var(--plate-edge); stroke-width: 1; }
+.power-chart__production { fill: var(--chart-make); fill-opacity: 0.45; stroke: none; }
+.power-chart__demand { fill: none; stroke: var(--chart-use); stroke-width: 2; stroke-linejoin: round; }
+.power-chart__capacity { fill: none; stroke: var(--ink-faint); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.power-chart__stopped { fill: rgba(242, 135, 106, 0.2); }
+.power-chart__cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink); pointer-events: none; }
+.power-chart__times { display: flex; justify-content: space-between; margin-left: 44px; font-size: 12px; color: var(--ink-faint); }
+.power-chart__stored { margin: 0; }
+.power-list li { align-items: stretch; }
+.power-list li > .btn { flex: none; }
+.power-row {
+  flex: 1; min-width: 0; min-height: 44px; display: grid; grid-template-columns: auto auto 1fr; gap: 2px 10px; align-items: center;
+  padding: 6px 10px; text-align: left; font: inherit; color: var(--ink); cursor: pointer;
+  background: var(--well, #11161a); border: 1px solid var(--plate-edge); border-left: 3px solid var(--plate-edge);
+}
+.power-row.is-selected { border-left-color: var(--line); }
+.power-row__name { font-weight: 700; }
+.power-row__state { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--good); white-space: nowrap; }
+.power-row__state.is-off { color: var(--warn); }
+.power-row__place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink-dim); text-align: right; }
+.power-row__numbers { grid-column: 1 / -1; font-size: 12px; color: var(--ink-dim); }
+/* スマホの右上のメニューは幅が無いので、電力と一時停止はオプションから開く */
+body.is-touch .hud-menu :is(.btn--power, .btn--pause) { display: none; }
+/* 一時停止（#734）: 止まった工場が見えるよう、後ろは少しだけ暗くする */
+.guard-backdrop.pause-backdrop { background: rgba(6, 8, 10, 0.35); }
+.guard-dialog.pause-dialog { position: relative; width: min(400px, 100%); border-color: var(--plate-edge); border-top-color: var(--line); }
+.pause-dialog .guard-dialog__title { margin-right: 40px; }
+.pause-dialog__text { margin: 6px 0 12px; font-size: 14px; color: var(--ink-dim); }
+.pause-dialog .btn { min-height: 44px; }
+.pause-dialog .save-status:empty { display: none; }
+@keyframes power-alert-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+@media (prefers-reduced-motion: reduce) { .power-alert { animation: none; } }
+
 .toast {
   background: var(--plate);
   border: 1px solid var(--plate-edge);
@@ -418,7 +520,7 @@ body {
   left: 50%;
   bottom: calc(10px + var(--safe-bottom));
   transform: translateX(-50%);
-  width: min(640px, calc(calc(100 * var(--vw, 1vw)) - 24px));
+  width: min(900px, calc(calc(100 * var(--vw, 1vw)) - 24px));
   background: var(--plate);
   border: 1px solid var(--plate-edge);
   border-top: 3px solid var(--amber);
@@ -429,9 +531,10 @@ body {
 }
 
 .palette-items {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px 10px;
 }
 
 .palette-item {
@@ -462,10 +565,6 @@ body {
 .palette-item.is-locked .palette-item__key,
 .palette-item.is-locked .palette-item__meta {
   color: var(--ink-faint);
-}
-
-.palette-item.is-short .palette-item__meta {
-  color: var(--warn);
 }
 
 .palette-item__key {
@@ -710,7 +809,6 @@ body {
 .machine-flow__arrow {
   align-self: center;
   color: var(--amber);
-  font-size: 20px;
 }
 
 .buffer {
@@ -1287,6 +1385,19 @@ body:has(.build-palette:not([hidden])) .joystick {
   font-weight: 700;
 }
 
+/* 持ち物にある数。出来上がった物はここへ飛んで入る */
+.craft-bench__bag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 3px 6px;
+  font: 12px/1 var(--font-mono);
+  color: var(--ink-dim);
+  background: var(--well);
+  border: 1px solid var(--plate-edge);
+}
+
 .craft-bench__meta {
   font-size: 11px;
   color: var(--ink-dim);
@@ -1487,7 +1598,6 @@ body:has(.build-palette:not([hidden])) .joystick {
 
 .hud-task__eyebrow {
   color: var(--line);
-  text-transform: uppercase;
 }
 
 .hud-compass {
@@ -1634,7 +1744,8 @@ body.is-orbiting #game-canvas { cursor: grabbing; }
 .palette-tabs .tab { min-height: 32px; }
 .palette-level { display: inline-flex; align-items: center; gap: 4px; }
 .palette-level__value { font-family: var(--font-mono); color: var(--line); min-width: 4.2em; text-align: center; }
-.palette-items { max-height: calc(30 * var(--vh, 1vh)); overflow-y: auto; }
+/* 設備が全部見える高さまで伸ばす。背の低い画面で入りきらないときだけスクロール */
+.palette-items { max-height: calc(46 * var(--vh, 1vh)); overflow-y: auto; }
 
 /* ---------------- 倉庫パネル ---------------- */
 .slot-grid--storage {
@@ -1906,7 +2017,7 @@ body.is-driving .drive-pad {
 }
 
 /* 時刻表・編成の行: 番号・名前のあとにボタンを横に並べる（ボタンの数は行ごとに違う） */
-.schedule-list .schedule-row:not(.line-stop) {
+.schedule-list .schedule-row {
   grid-template-columns: auto 1fr repeat(3, auto);
 }
 
@@ -2175,6 +2286,11 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
   margin-top: 3px;
 }
 
+/* スマホでは押しやすい高さにする */
+.is-touch .guard-dialog .btn {
+  min-height: 44px;
+}
+
 /* ---------------- 無限ワールドを作る前の確認（2026-12-03） ---------------- */
 .endless-dialog__eyebrow {
   display: flex;
@@ -2402,10 +2518,24 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
     font-size: 11px;
   }
 
-  .hud-toasts {
+  .hud-toasts,
+  .power-alert {
     top: calc(40px + var(--safe-top));
     font-size: 11px;
   }
+  .power-alert { padding: 2px 8px 2px 16px; }
+  /* 建築中は右側の建築メニューに重ならないよう、メニューのすぐ左に寄せる */
+  body:has(.build-palette:not([hidden])) .power-alert { left: auto; right: calc(100% - var(--build-palette-left, 100%) + 6px); transform: none; animation: none; }
+  /* 建築中は幅が足りないので出さない（建築を終えると出る） */
+  body:has(.build-palette:not([hidden])) .power-alert__restart { display: none; }
+  /* 幅の狭い横画面は課題とメニューの間に入らないので、課題の札の下に出す */
+  @media (max-width: 700px) {
+    body:has(.build-palette:not([hidden])) .power-alert { left: calc(10px + var(--safe-left, 0px)); right: auto; top: calc(94px + var(--safe-top)); margin-left: 0; }
+    .is-power-out:has(.build-palette:not([hidden])) .hud-toasts,
+    .is-power-out.is-touch:has(.build-palette:not([hidden])):has(.power-alert.can-restart) .hud-toasts { margin-top: 80px; }
+  }
+  .is-power-out.is-touch:has(.power-alert.can-restart) .hud-toasts { margin-top: 56px; }
+  .is-power-out .hud-toasts { margin-top: 26px; }
 
   .hud-perf {
     display: none;
@@ -2455,21 +2585,6 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
     align-content: start;
     padding: 6px;
     gap: 4px;
-  }
-
-  .palette-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-
-  .palette-items {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 4px;
-  }
-
-  .palette-item {
-    padding: 4px 6px 4px 22px;
-    font-size: 11px;
   }
 
   .palette-hint {
@@ -2547,6 +2662,7 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
 
 /* 採掘中はキャラの動きが見えるよう、ダイアログを画面の中央からずらす（横長: 右、縦長: 下） */
 .mining-layer {
+  z-index: 6; /* ソナーのピン・方位・時計（world-overlay など）を、採掘の画面に重ねない */
   place-items: center end;
   padding: 16px max(16px, var(--safe-right, 0px)) 16px 16px;
   background: radial-gradient(circle at 50% 50%, rgba(10, 12, 14, 0) 0, rgba(10, 12, 14, 0) 22%, rgba(10, 12, 14, 0.6) 80%);
@@ -2567,60 +2683,67 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
     display: none;
   }
 }
+/* 横画面の低い画面: 「中断する」がはみ出して押せなくなるので、数字を1段にまとめて低くする（2.46.0） */
+@media (orientation: landscape) and (max-height: 520px) {
+  .mining { gap: 5px; padding: 8px 12px; }
+  .mining__rhythm { width: 116px; height: 116px; }
+  .mining__stats { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .mining__stats dd { font-size: 13px; }
+  .mining__note { display: none; }
+}
 @media (orientation: portrait) {
   .mining { width: min(360px, calc(calc(100 * var(--vw, 1vw)) - 24px)); }
   .mining__stats dd { font-size: 13px; }
 }
 
-/* 建築メニュー: 分類の中の小分類の区切り線と見出し */
+/* 建築メニュー: 小分類は見出しと設備をひとまとまりにし、入る分だけ横に並べる（2.38.0、#742・#743） */
 .palette-group {
-  grid-column: 1 / -1;
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  min-width: 0;
+  max-width: 100%;
+}
+.palette-group__label {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.3;
   color: var(--ink-dim);
 }
-.palette-group.is-first {
-  margin-top: 0;
-}
-.palette-group::before {
+.palette-group__label::before {
   content: '';
+  flex: none;
   width: 10px;
   height: 2px;
   background: var(--amber, #f2b233);
 }
-.palette-group::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, var(--plate-edge, #4a5058), transparent);
+.palette-group__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
 }
-@media (orientation: landscape) and (max-height: 520px) {
-  .palette-group { font-size: 10px; margin-top: 2px; }
-}
-
-/* 路線タブ: 停車地の並べ替え・削除 */
-.line-stop {
-  display: grid;
-  grid-template-columns: 2em 1fr auto;
-  align-items: center;
-  gap: 8px;
-}
-.line-stop__tools {
-  display: inline-flex;
-  gap: 4px;
-}
-.line-stop.is-here .line-stop__name {
-  color: var(--accent, #63e3d1);
+/* 新しく解放された設備の印（#711）。タブと設備の名前の後ろに付ける */
+.new-mark {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  background: var(--line);
+  color: var(--plate-solid);
+  font-size: 11px;
   font-weight: 700;
+  line-height: 1.4;
 }
-.line-stop.is-gone .line-stop__name {
-  opacity: 0.5;
-  text-decoration: line-through;
+.palette-item > .new-mark {
+  position: absolute;
+  right: 0;
+  top: 0;
+  margin: 0;
 }
+/* アイコンだけのボタンに添える短い名前。スマホ・タブレットだけに出す（#743） */
+.btn__short { display: none; }
+
 .panel__subtitle.is-warn {
   color: #f0a24a;
 }
@@ -2763,9 +2886,6 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
 
 /* タッチ操作ではキーの表示を出さない。スマホ横画面の右上メニューはアイコンだけにする（名前は aria-label） */
 body.is-touch .btn__key { display: none; }
-/* スマホではキーボードのキー名を出さない（採掘の「中断する（Esc）」・製作の「・Space」。2026-12-05 Android確認） */
-body.is-touch .mining__stop .kb-only,
-body.is-touch .craft-bench__key { display: none; }
 
 @media (orientation: landscape) and (max-height: 520px) {
   .hud-menu .btn__label { display: none; }
@@ -3021,11 +3141,14 @@ body.is-touch.is-driving .hud-bottom {
   }
 
   /* 通知は課題の下、中央寄せ */
-  .hud-toasts {
+  .hud-toasts,
+  .power-alert {
     top: calc(136px + var(--safe-top));
     width: calc(calc(100 * var(--vw, 1vw)) - 16px);
     font-size: 12px;
   }
+  .is-power-out .hud-toasts { margin-top: 34px; }
+  .is-power-out.is-touch:has(.power-alert.can-restart) .hud-toasts { margin-top: 58px; }
 
   /* 右下のボタンは小さめの 2×2 にまとめ、画面の中央を空ける */
   .touch-actions {
@@ -3272,6 +3395,8 @@ body.is-pad .touch-controls { display: none !important; }
 body.is-pad .pad-only { display: inline-flex !important; }
 body.is-pad p.pad-only, body.is-pad div.pad-only { display: block !important; }
 body.is-pad .kb-only { display: none !important; }
+/* スマホでもキーボードのキー（ホットバー・建築メニューの番号など）を出さない（#702） */
+body.is-touch .kb-only { display: none !important; }
 .pad-hint { align-items: center; gap: 4px; vertical-align: middle; }
 .pad-hint__label { font-size: 12px; color: var(--ink-dim); }
 .pad-glyph {
@@ -3627,6 +3752,10 @@ body:has(.hud-hotbar-label:not([hidden])) .hud-prompt {
 .hud-prompt[hidden] {
   display: none;
 }
+/* 2.18.3: PC はホットバーの上の案内（銃の弾数・使い方など）が出ている間、ターゲット名をその上へ（重なっていた） */
+body:not(.is-touch):has(.hud-hotbar-label:not([hidden])) .hud-prompt {
+  bottom: calc(112px + var(--safe-bottom));
+}
 .hud-prompt__key {
   display: inline-block;
   min-width: 16px;
@@ -3700,13 +3829,7 @@ button.gear-slot {
 .gear-slot--tool.is-drop .gear-slot__box { border-color: var(--line); box-shadow: inset 0 0 0 2px var(--line); }
 .gear-slot--tool:active .gear-slot__box { transform: scale(0.94); }
 .gear-slot--tool:focus-visible { outline: 2px solid var(--line); outline-offset: 2px; }
-.gear-slot--pickaxe { left: calc(50% - 120px); top: 66%; }
-.gear-slot--axe { right: calc(50% - 120px); top: 12%; }
-@media (orientation: landscape) and (max-height: 520px) {
-  .gear-slot--pickaxe { left: 6px; }
-  .gear-slot--axe { right: 6px; }
-}
-/* 右列は 斧（上）・手・足 の3つ。手と足の文字が重ならないよう間を空ける */
+/* 右列の手と足の文字が重ならないよう間を空ける */
 .gear-slot--hand { top: 40%; }
 .gear-slot--foot { top: 69%; }
 @media (orientation: landscape) and (max-height: 520px) {
@@ -3752,10 +3875,27 @@ body.is-xfer-dragging, body.is-xfer-dragging * { cursor: grabbing !important; }
 }
 .xfer-ghost .slot__count { position: absolute; right: 2px; bottom: 0; }
 body.is-touch .xfer-ghost { margin-top: -64px; width: 52px; height: 52px; }
-.xfer-help--touch { display: none; }
-body.is-touch:not(.is-pad) .xfer-help--touch { display: block; }
-body.is-touch .xfer-help--mouse { display: none; }
+/* 出し入れ・製作が成功したとき: 品物が枠から枠へ飛び、着いた枠が光る（仕様 #706・#709） */
+.xfer-ghost.xfer-fly, body.is-touch .xfer-ghost.xfer-fly {
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.is-landed { animation: xfer-landed 0.35s ease-out; }
+@keyframes xfer-landed {
+  from { box-shadow: inset 0 0 0 2px var(--good), inset 0 0 14px var(--good); }
+  to { box-shadow: inset 0 0 0 2px transparent, inset 0 0 14px transparent; }
+}
 .xfer-inv-title { margin-top: 12px; }
+/* 箱の見出し: 名前と使用量、右に「全部取り出す」と「整理」 */
+.xfer-box-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.xfer-inv-head > .xfer-box-title { margin: 0; }
+/* 納品の枠（ここへ品物を入れると納品になる） */
+.req-tile .xfer-slot--req, .req-list .xfer-slot--req { width: 44px; height: 44px; aspect-ratio: auto; }
+.req-tile .xfer-slot--req .item-icon { width: 36px; height: 36px; }
 .xfer-split {
   margin-top: 8px;
   padding: 8px;
@@ -3783,6 +3923,8 @@ body.is-touch .xfer-help--mouse { display: none; }
 .panel[data-kind="machine"],
 .panel[data-kind="vehicle"],
 .panel[data-kind="train"],
+.panel[data-kind="hub"],
+.panel[data-kind="cloud"],
 .panel[data-kind="inventory"] { grid-auto-rows: max-content; }
 
 /* 体力の左の弾の表示（2026-12-05）。体力ゲージは中央のまま、左にはみ出して並べる */
@@ -3813,19 +3955,19 @@ body.is-touch .xfer-help--mouse { display: none; }
 }
 
 /* 装備枠のバッグ・パラシュート（1.0.0 で増えた枠）に位置が無く、左上で頭の枠と重なっていた（2026-12-10 修正）。
-   左列: 頭・体・バッグ・ピッケル、右列: 斧・手・パラシュート・足 の4段に並べ直す */
-.gear-slot--head, .gear-slot--axe { top: 2%; }
+   左列: 頭・体・バッグ、右列: 手・パラシュート・足（ピッケルと斧は 2026-12-23 に手＝ホットバーへ移した） */
+.gear-slot--head { top: 2%; }
 .gear-slot--body, .gear-slot--hand { top: 26%; }
 .gear-slot--back { left: calc(50% - 120px); top: 50%; }
 .gear-slot--parachute { right: calc(50% - 120px); top: 50%; }
-.gear-slot--pickaxe, .gear-slot--foot { top: 74%; }
+.gear-slot--foot { top: 74%; }
 @media (orientation: landscape) and (max-height: 520px) {
   .gear-slot--back { left: 6px; }
   .gear-slot--parachute { right: 6px; }
-  .gear-slot--head, .gear-slot--axe { top: 1%; }
+  .gear-slot--head { top: 1%; }
   .gear-slot--body, .gear-slot--hand { top: 25%; }
   .gear-slot--back, .gear-slot--parachute { top: 49%; }
-  .gear-slot--pickaxe, .gear-slot--foot { top: 73%; }
+  .gear-slot--foot { top: 73%; }
 }
 
 /* ページの拡大を打ち消す（2026-12-16、src/ui/viewScale.js）: 外から拡大されて開かれたら body ごと縮め、3D画面だけ元に戻す */
@@ -3935,4 +4077,12 @@ html.is-view-scaled #game-canvas {
   .pickup-card.is-bump .pickup-card__amount {
     animation: none;
   }
+}
+
+/* 2.18.3: スマホ横画面では「はじまり」（Hub を建てる）の札が高く、左上のマップ・視点ボタンに重なっていた → 済んだ手順を隠して1行に */
+@media (orientation: landscape) and (max-height: 520px) {
+  .hud-task--start .hud-task__list li.is-done { display: none; }
+  .hud-task--start .hud-task__list li { min-height: 0; }
+  .hud-task--start .hud-task__name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hud-task--start .hud-task__guide { margin-top: 2px; padding: 1px 8px; min-height: 0; }
 }

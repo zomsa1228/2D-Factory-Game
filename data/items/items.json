@@ -103,6 +103,14 @@
       "note": "アルミの原料（精製機で水と合わせてアルミナ溶液に）"
     },
     {
+      "id": "nickel_ore",
+      "name": "硫化ニッケル鉱",
+      "category": "raw",
+      "color": "#a89a5c",
+      "stackSize": 64,
+      "note": "山岳の土地で採れるニッケルの原料。焙焼炉で焼いて酸化ニッケルにする"
+    },
+    {
       "id": "wood",
       "name": "木材",
       "category": "raw",
@@ -115,7 +123,7 @@
       "category": "fuel",
       "color": "#7a9a3e",
       "stackSize": 64,
-      "note": "木材を製作機（または作業台）で砕いた燃料。燃料としての効率は木材より高い（180MJ。木材100MJ）"
+      "note": "木材を製作機（またはクラフトテーブル）で砕いた燃料。燃料としての効率は木材より高い（180MJ。木材100MJ）"
     },
     {
       "id": "solid_biofuel",
@@ -152,6 +160,30 @@
       "category": "ingot",
       "color": "#d4dbe2",
       "stackSize": 64
+    },
+    {
+      "id": "nickel_oxide",
+      "name": "酸化ニッケル",
+      "category": "ingot",
+      "color": "#5f8f6a",
+      "stackSize": 64,
+      "note": "硫化ニッケル鉱を焙焼炉で焼いたもの。高炉で石油コークスか石炭と合わせるとニッケルインゴットになる"
+    },
+    {
+      "id": "nickel_ingot",
+      "name": "ニッケルインゴット",
+      "category": "ingot",
+      "color": "#c9c5b2",
+      "stackSize": 64,
+      "note": "分解機でアンモニアを分ける触媒。燃料電池・ニッケル水素電池の材料にもなる"
+    },
+    {
+      "id": "pure_nickel",
+      "name": "高純度ニッケル",
+      "category": "ingot",
+      "color": "#ece8d6",
+      "stackSize": 64,
+      "note": "ニッケルインゴットを混合機で一酸化炭素と合わせて純度を上げたもの。触媒や電池に使うと、ふつうのニッケルより効率がよい"
     },
     {
       "id": "iron_plate",
@@ -245,6 +277,22 @@
       "stackSize": 64
     },
     {
+      "id": "nimh_battery",
+      "name": "ニッケル水素電池",
+      "category": "industrial_part",
+      "color": "#4f8f8a",
+      "stackSize": 64,
+      "note": "混合機でニッケルと水素から作る。車両の燃料になる"
+    },
+    {
+      "id": "fuel_cell",
+      "name": "燃料電池",
+      "category": "industrial_part",
+      "color": "#d9dfe6",
+      "stackSize": 64,
+      "note": "混合機で水素・ニッケル・プラスチックから作る。車両の燃料になる"
+    },
+    {
       "id": "heat_sink",
       "name": "ヒートシンク",
       "category": "industrial_part",
@@ -305,7 +353,8 @@
       "name": "石油コークス",
       "category": "petroleum",
       "color": "#3d3a36",
-      "stackSize": 64
+      "stackSize": 64,
+      "note": "精製機で廃重油から作る。燃料になり、高炉で酸化ニッケルをニッケルインゴットにするのにも使う"
     },
     {
       "id": "empty_canister",
@@ -401,8 +450,11 @@
       "category": "equipment",
       "color": "#9aa4ad",
       "stackSize": 1,
-      "gearSlot": "pickaxe",
-      "note": "持ち物画面の装備枠（ピッケル）に入れておくと、何を持っていても鉱石の近くで採掘できる。使っていない間は背中に背負う"
+      "equip": {
+        "type": "tool",
+        "target": "ore"
+      },
+      "note": "ホットバーで手に持つと、鉱石だけを選んで手で採掘できる"
     },
     {
       "id": "axe",
@@ -410,8 +462,35 @@
       "category": "equipment",
       "color": "#b0472f",
       "stackSize": 1,
-      "gearSlot": "axe",
-      "note": "持ち物画面の装備枠（斧）に入れておくと、何を持っていても木の近くで伐採できる"
+      "equip": {
+        "type": "tool",
+        "target": "tree"
+      },
+      "note": "ホットバーで手に持つと、木だけを選んで手で伐採できる"
+    },
+    {
+      "id": "hoe",
+      "name": "クワ",
+      "category": "equipment",
+      "color": "#8c7a5a",
+      "stackSize": 1,
+      "equip": {
+        "type": "tool",
+        "target": "farm"
+      },
+      "note": "ホットバーで手に持つと、畑だけを選べる。畑土台を耕す・育った作物を収穫する・肥料をまく"
+    },
+    {
+      "id": "sickle",
+      "name": "鎌",
+      "category": "equipment",
+      "color": "#b8c4cc",
+      "stackSize": 1,
+      "equip": {
+        "type": "tool",
+        "target": "grass"
+      },
+      "note": "ホットバーで手に持つと、草だけを選んで1つずつ刈れる"
     },
     {
       "id": "packaged_fuel",
@@ -444,7 +523,7 @@
       "gas": true,
       "color": "#c9e4ee",
       "stackSize": 0,
-      "note": "気体（2026-12-16）。大気圧縮機でどこでも集められる。分解機で窒素と酸素に分ける"
+      "note": "気体（2026-12-16）。大気圧縮機でどこでも集められる。分解機で窒素と酸素、または窒素と二酸化炭素に分ける"
     },
     {
       "id": "nitrogen",
@@ -453,7 +532,7 @@
       "gas": true,
       "color": "#8fa8e8",
       "stackSize": 0,
-      "note": "気体（2026-12-16）。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。合成機でアンモニアの材料"
+      "note": "気体（2026-12-16）。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。混合機で水素と合わせるとアンモニアになる"
     },
     {
       "id": "oxygen",
@@ -462,7 +541,7 @@
       "gas": true,
       "color": "#e8f0ff",
       "stackSize": 0,
-      "note": "気体（2026-12-16）。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。混合機の「酸素製鋼」で鋼鉄を石炭少なめで作れる"
+      "note": "気体（2026-12-16）。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。混合機の「酸素製鋼」で鋼鉄を石炭少なめで作れる。分解機でオゾンになる"
     },
     {
       "id": "hydrogen",
@@ -471,7 +550,7 @@
       "gas": true,
       "color": "#f4c7e8",
       "stackSize": 0,
-      "note": "気体（2026-12-16）。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。アンモニアの材料。燃料発電機で燃やせる（水素燃料）"
+      "note": "気体（2026-12-16）。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。アンモニア・燃料電池・ニッケル水素電池の材料。燃料発電機で燃やせる（水素燃料）"
     },
     {
       "id": "ammonia",
@@ -480,7 +559,42 @@
       "gas": true,
       "color": "#b8e0a0",
       "stackSize": 0,
-      "note": "気体（2026-12-16）。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。混合機で石灰石と合わせて肥料になる"
+      "note": "気体（2026-12-16）。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。混合機で石灰石と合わせると肥料、酸素と合わせると硝酸になる。混合機で二酸化炭素と合わせると尿素肥料、分解機でニッケルを触媒にすると水素と窒素に戻る"
+    },
+    {
+      "id": "carbon_monoxide",
+      "name": "一酸化炭素",
+      "category": "fluid",
+      "gas": true,
+      "color": "#b9a79a",
+      "stackSize": 0,
+      "note": "気体。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。精製機で廃重油から石油コークスを作ると一緒に出る。混合機でニッケルの純度を上げるのに使う"
+    },
+    {
+      "id": "carbon_dioxide",
+      "name": "二酸化炭素",
+      "category": "fluid",
+      "gas": true,
+      "color": "#a9b4b8",
+      "stackSize": 0,
+      "note": "気体。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。大気圧縮機で集めた空気を分解機で分けて採る。混合機でアンモニアと合わせると尿素肥料になる"
+    },
+    {
+      "id": "ozone",
+      "name": "オゾン",
+      "category": "fluid",
+      "gas": true,
+      "color": "#9fd0ff",
+      "stackSize": 0,
+      "note": "気体。液体と同じパイプで運ぶ（1本のパイプに違う気体・液体は混ぜられない）。充填機で空きボンベに詰めると品物になる。分解機で酸素から作る。混合機で半導体を多く作るのに使う"
+    },
+    {
+      "id": "nitric_acid",
+      "name": "硝酸",
+      "category": "fluid",
+      "color": "#e6d36a",
+      "stackSize": 0,
+      "note": "液体。混合機でアンモニアと酸素から作り、パイプで運ぶ。混合機で綿と合わせると無煙火薬になる"
     },
     {
       "id": "empty_cylinder",
@@ -527,6 +641,33 @@
       "note": "充填機でアンモニアを詰めたボンベ"
     },
     {
+      "id": "carbon_monoxide_cylinder",
+      "name": "一酸化炭素ボンベ",
+      "category": "packaged",
+      "gas": true,
+      "color": "#b9a79a",
+      "stackSize": 50,
+      "note": "充填機で一酸化炭素を詰めたボンベ"
+    },
+    {
+      "id": "carbon_dioxide_cylinder",
+      "name": "二酸化炭素ボンベ",
+      "category": "packaged",
+      "gas": true,
+      "color": "#a9b4b8",
+      "stackSize": 50,
+      "note": "充填機で二酸化炭素を詰めたボンベ"
+    },
+    {
+      "id": "ozone_cylinder",
+      "name": "オゾンボンベ",
+      "category": "packaged",
+      "gas": true,
+      "color": "#9fd0ff",
+      "stackSize": 50,
+      "note": "充填機でオゾンを詰めたボンベ"
+    },
+    {
       "id": "dagger",
       "name": "短剣",
       "category": "equipment",
@@ -553,6 +694,83 @@
         "arcDegrees": 130,
         "cooldownSeconds": 0.6
       }
+    },
+    {
+      "id": "iron_pipe",
+      "name": "鉄管",
+      "category": "basic_part",
+      "color": "#8f979f",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_rod",
+      "name": "鋼鉄のロッド",
+      "category": "basic_part",
+      "color": "#737d88",
+      "stackSize": 64
+    },
+    {
+      "id": "iron_barrel",
+      "name": "鉄バレル",
+      "category": "basic_part",
+      "color": "#7d858d",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_barrel",
+      "name": "鋼バレル",
+      "category": "basic_part",
+      "color": "#4c545d",
+      "stackSize": 64
+    },
+    {
+      "id": "iron_bolt",
+      "name": "鉄ボルト",
+      "category": "basic_part",
+      "color": "#a0a8b0",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_bolt",
+      "name": "鋼ボルト",
+      "category": "basic_part",
+      "color": "#66707b",
+      "stackSize": 64
+    },
+    {
+      "id": "wood_frame",
+      "name": "木材フレーム",
+      "category": "basic_part",
+      "color": "#8b6a3e",
+      "stackSize": 64
+    },
+    {
+      "id": "iron_frame",
+      "name": "鉄フレーム",
+      "category": "basic_part",
+      "color": "#8d959d",
+      "stackSize": 64
+    },
+    {
+      "id": "steel_frame",
+      "name": "鋼鉄フレーム",
+      "category": "basic_part",
+      "color": "#565e68",
+      "stackSize": 64
+    },
+    {
+      "id": "aluminum_frame",
+      "name": "アルミフレーム",
+      "category": "basic_part",
+      "color": "#aab6bf",
+      "stackSize": 64
+    },
+    {
+      "id": "polymer_frame",
+      "name": "ポリマーフレーム",
+      "category": "basic_part",
+      "color": "#3a3f45",
+      "stackSize": 64
     },
     {
       "id": "gun_volcanic",
@@ -589,6 +807,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "blackPowder": true,
         "leverAction": true,
         "handgun": true,
@@ -633,6 +853,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "ドイツ",
         "handgun": true,
         "reloadSeconds": 2.2
       },
@@ -673,6 +895,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "ドイツ",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -713,6 +937,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "handgun": true,
         "reloadSeconds": 1.9
       },
@@ -753,6 +979,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "日本",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -793,6 +1021,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "reloadSeconds": 1.5
       },
@@ -833,6 +1063,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "handgun": true,
         "reloadSeconds": 2.0
       },
@@ -873,6 +1105,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -913,6 +1147,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -953,6 +1189,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "ドイツ",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -993,6 +1231,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -1033,6 +1273,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "blackPowder": true,
         "handgun": true,
         "openSeconds": 0.4,
@@ -1076,6 +1318,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "blackPowder": true,
         "handgun": true,
         "openSeconds": 0.4,
@@ -1119,6 +1363,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "blackPowder": true,
         "handgun": true,
         "openSeconds": 0.4,
@@ -1162,6 +1408,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "handgun": true,
         "openSeconds": 0.6,
         "perRoundSeconds": 0.4,
@@ -1204,6 +1452,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "handgun": true,
         "openSeconds": 0.6,
         "perRoundSeconds": 0.4,
@@ -1246,6 +1496,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "openSeconds": 0.6,
         "perRoundSeconds": 0.4,
@@ -1288,6 +1540,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "アメリカ",
         "handgun": true,
         "openSeconds": 0.6,
         "perRoundSeconds": 0.4,
@@ -1330,6 +1584,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -1370,6 +1626,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -1410,6 +1668,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "pistol",
+        "country": "その他",
         "handgun": true,
         "reloadSeconds": 1.6
       },
@@ -1450,6 +1710,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "アメリカ",
         "reloadSeconds": 2.0
       },
       "note": "SMG（1928年）。フルオート・マガジン交換。ダメージ28・レート700・マガジン50"
@@ -1489,6 +1751,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "ドイツ",
         "reloadSeconds": 2.0
       },
       "note": "SMG（1940年）。フルオート・マガジン交換。ダメージ25・レート550・マガジン32"
@@ -1528,6 +1792,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "ソ連・ロシア",
         "reloadSeconds": 2.0
       },
       "note": "SMG（1941年）。フルオート・マガジン交換。ダメージ22・レート900・マガジン71"
@@ -1567,6 +1833,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "SMG（1954年）。フルオート・マガジン交換。ダメージ25・レート600・マガジン32"
@@ -1606,6 +1874,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "ドイツ",
         "reloadSeconds": 2.0
       },
       "note": "SMG（1966年）。フルオート・マガジン交換。ダメージ26・レート800・マガジン30"
@@ -1645,6 +1915,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "SMG（1990年）。フルオート・マガジン交換。ダメージ22・レート900・マガジン50"
@@ -1684,6 +1956,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "ドイツ",
         "reloadSeconds": 2.0
       },
       "note": "SMG（2001年）。フルオート・マガジン交換。ダメージ22・レート950・マガジン40"
@@ -1723,6 +1997,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "アメリカ",
         "reloadSeconds": 2.0
       },
       "note": "SMG（2009年）。フルオート・マガジン交換。ダメージ28・レート1200・マガジン33"
@@ -1762,6 +2038,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "SMG（2009年）。フルオート・マガジン交換。ダメージ25・レート1150・マガジン30"
@@ -1801,6 +2079,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "smg",
+        "country": "アメリカ",
         "reloadSeconds": 1.5
       },
       "note": "SMG（2013年）。フルオート・マガジン交換。ダメージ26・レート830・マガジン30"
@@ -1840,6 +2120,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "アメリカ",
         "reloadSeconds": 2.0
       },
       "note": "カービン（1942年）。単発・マガジン交換。ダメージ28・レート350・マガジン15"
@@ -1879,6 +2161,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "アメリカ",
         "reloadSeconds": 2.0
       },
       "note": "カービン（1994年）。フルオート・マガジン交換。ダメージ25・レート900・マガジン30"
@@ -1918,6 +2202,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "ソ連・ロシア",
         "reloadSeconds": 2.3
       },
       "note": "アサルトライフル（1959年）。フルオート・マガジン交換（AK式）。ダメージ35・レート600・マガジン30"
@@ -1957,6 +2243,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "ソ連・ロシア",
         "quiet": true,
         "noticeRange": 25,
         "reloadSeconds": 2.2
@@ -1998,6 +2286,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "reloadSeconds": 2.2
       },
       "note": "アサルトライフル（1990年）。フルオート・マガジン交換（AK式）。ダメージ24・レート700・マガジン30"
@@ -2037,6 +2327,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "ソ連・ロシア",
         "reloadSeconds": 2.2
       },
       "note": "アサルトライフル（1991年）。フルオート・マガジン交換（AK式）。ダメージ20・レート650・マガジン30"
@@ -2076,6 +2368,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "アメリカ",
         "builtInScope": 4,
         "reloadSeconds": 2.6
       },
@@ -2116,6 +2410,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "ドイツ",
         "reloadSeconds": 2.0
       },
       "note": "アサルトライフル（2005年）。フルオート・マガジン交換。ダメージ26・レート830・マガジン30"
@@ -2155,6 +2451,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "アサルトライフル（2009年）。フルオート・マガジン交換。ダメージ24・レート625・マガジン30"
@@ -2194,6 +2492,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "ブルパップ（1977年）。フルオート・マガジン交換。ダメージ24・レート680・マガジン30"
@@ -2233,6 +2533,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "ブルパップ（1978年）。フルオート・マガジン交換。ダメージ24・レート1000・マガジン25"
@@ -2272,6 +2574,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "builtInScope": 4,
         "reloadSeconds": 2.0
       },
@@ -2312,6 +2616,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "reloadSeconds": 2.2
       },
       "note": "ブルパップ（1995年）。フルオート・マガジン交換（AK式）。ダメージ24・レート650・マガジン30"
@@ -2351,6 +2657,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "ブルパップ（2009年）。フルオート・マガジン交換。ダメージ24・レート900・マガジン30"
@@ -2390,6 +2698,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "reloadSeconds": 2.0
       },
       "note": "重AR（1953年）。フルオート・マガジン交換。ダメージ35・レート650・マガジン20"
@@ -2429,6 +2739,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "ドイツ",
         "reloadSeconds": 2.0
       },
       "note": "重AR（1959年）。フルオート・マガジン交換。ダメージ35・レート600・マガジン20"
@@ -2468,6 +2780,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "その他",
         "burst": 3,
         "burstGapSeconds": 0.35,
         "reloadSeconds": 2.5
@@ -2509,6 +2823,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "rifle",
+        "country": "アメリカ",
         "reloadSeconds": 2.4
       },
       "note": "スナイパー（1936年）。単発・クリップ。ダメージ40・レート300・マガジン8"
@@ -2548,6 +2864,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "ソ連・ロシア",
         "builtInScope": 4,
         "reloadSeconds": 2.6
       },
@@ -2588,6 +2906,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "アメリカ",
         "boltAction": true,
         "builtInScope": 6,
         "reloadSeconds": 3.0
@@ -2629,6 +2949,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "アメリカ",
         "builtInScope": 6,
         "reloadSeconds": 3.2
       },
@@ -2669,6 +2991,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "その他",
         "boltAction": true,
         "builtInScope": 8,
         "reloadSeconds": 3.0
@@ -2710,6 +3034,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "アメリカ",
         "boltAction": true,
         "builtInScope": 8,
         "reloadSeconds": 3.0
@@ -2751,6 +3077,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "ソ連・ロシア",
         "boltAction": true,
         "builtInScope": 3,
         "reloadSeconds": 2.6
@@ -2792,6 +3120,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "ドイツ",
         "boltAction": true,
         "reloadSeconds": 2.6
       },
@@ -2832,6 +3162,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "sniper",
+        "country": "日本",
         "boltAction": true,
         "reloadSeconds": 2.6
       },
@@ -2872,6 +3204,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "shotgun",
+        "country": "その他",
         "pellets": 8,
         "pelletSpread": 8,
         "falloffRange": 7,
@@ -2914,6 +3248,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "shotgun",
+        "country": "アメリカ",
         "pellets": 8,
         "pelletSpread": 10,
         "falloffRange": 7,
@@ -2956,6 +3292,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "shotgun",
+        "country": "その他",
         "pellets": 8,
         "pelletSpread": 10,
         "falloffRange": 7,
@@ -3000,6 +3338,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "shotgun",
+        "country": "アメリカ",
         "pellets": 8,
         "pelletSpread": 10,
         "falloffRange": 7,
@@ -3045,6 +3385,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "shotgun",
+        "country": "ソ連・ロシア",
         "pellets": 8,
         "pelletSpread": 10,
         "falloffRange": 7,
@@ -3087,6 +3429,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "shotgun",
+        "country": "その他",
         "pellets": 8,
         "pelletSpread": 10,
         "falloffRange": 7,
@@ -3131,6 +3475,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "lmg",
+        "country": "ドイツ",
         "reloadSeconds": 4.5
       },
       "note": "LMG（1942年）。フルオート・ベルト。ダメージ30・レート1200・マガジン50"
@@ -3170,6 +3516,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "lmg",
+        "country": "ソ連・ロシア",
         "reloadSeconds": 4.5
       },
       "note": "LMG（1969年）。フルオート・ベルト。ダメージ35・レート650・マガジン100"
@@ -3209,6 +3557,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "lmg",
+        "country": "ソ連・ロシア",
         "reloadSeconds": 2.2
       },
       "note": "LMG（1974年）。フルオート・マガジン交換（AK式）。ダメージ20・レート600・マガジン45"
@@ -3248,6 +3598,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "lmg",
+        "country": "その他",
         "reloadSeconds": 4.5
       },
       "note": "LMG（1984年）。フルオート・ベルト。ダメージ22・レート800・マガジン100"
@@ -3287,6 +3639,8 @@
           "mod": 1
         },
         "attachmentLimit": 3,
+        "family": "lmg",
+        "country": "アメリカ",
         "reloadSeconds": 4.5
       },
       "note": "LMG（1994年）。フルオート・ベルト。ダメージ35・レート550・マガジン100"
@@ -3326,6 +3680,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "rifle",
+        "country": "アメリカ",
         "blackPowder": true,
         "leverAction": true,
         "openSeconds": 0.3,
@@ -3369,6 +3725,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "rifle",
+        "country": "アメリカ",
         "blackPowder": true,
         "leverAction": true,
         "openSeconds": 0.3,
@@ -3412,6 +3770,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "rifle",
+        "country": "アメリカ",
         "blackPowder": true,
         "leverAction": true,
         "openSeconds": 0.3,
@@ -3455,6 +3815,8 @@
           "mod": 1
         },
         "attachmentLimit": 2,
+        "family": "rifle",
+        "country": "アメリカ",
         "blackPowder": true,
         "openSeconds": 0.4,
         "perRoundSeconds": 0.9,
@@ -3531,7 +3893,7 @@
       "category": "ammo",
       "color": "#c9c2a8",
       "stackSize": 100,
-      "note": "黒色火薬の次の火薬。黒色火薬弾以外の弾の材料"
+      "note": "黒色火薬の次の火薬。混合機で硝酸と綿から作る（手作りはできない）。黒色火薬弾以外の弾の材料"
     },
     {
       "id": "sight_iron_aperture",
@@ -4685,7 +5047,7 @@
       "category": "farm",
       "color": "#a4b24a",
       "stackSize": 64,
-      "note": "畑土台に植えると小麦が育つ。鶏の餌にもなる。ホットバーで持って畑土台に使うと蒔く",
+      "note": "畑土台に植えると小麦が育つ。鶏の餌にもなる。クワで耕した畑土台で、ホットバーに持って使うと蒔く",
       "equip": {
         "type": "seed"
       }
@@ -4696,7 +5058,29 @@
       "category": "farm",
       "color": "#e2c25a",
       "stackSize": 64,
-      "note": "牛と羊の餌。調理機でパンにする"
+      "note": "牛と羊の餌。調理機でパンにする",
+      "equip": {
+        "type": "feed"
+      }
+    },
+    {
+      "id": "cotton_seeds",
+      "name": "綿の種",
+      "category": "farm",
+      "color": "#8a7a5c",
+      "stackSize": 64,
+      "note": "草を刈るとときどき手に入る。畑土台に植えると綿が育つ。ホットバーで持って畑土台に使うと蒔く",
+      "equip": {
+        "type": "seed"
+      }
+    },
+    {
+      "id": "cotton",
+      "name": "綿",
+      "category": "farm",
+      "color": "#f4f1e8",
+      "stackSize": 64,
+      "note": "畑で綿の種から育てる。混合機で硝酸と合わせると無煙火薬になる"
     },
     {
       "id": "carrot",
@@ -4704,7 +5088,7 @@
       "category": "farm",
       "color": "#ef8a2e",
       "stackSize": 64,
-      "note": "畑土台にそのまま植えられる。豚の餌",
+      "note": "草を刈るとまれに手に入る。そのまま食べられる。種は無く、人参をそのまま畑土台に植えて増やす。豚の餌",
       "equip": {
         "type": "food",
         "heal": 10,
@@ -4717,9 +5101,11 @@
       "category": "farm",
       "color": "#c9a061",
       "stackSize": 64,
-      "note": "畑土台にそのまま植えられる。豚の餌。調理機で焼きジャガイモにする",
+      "note": "草を刈るとまれに手に入る。そのまま食べられ、調理機でベイクドポテトにするともっと回復する。種は無く、ジャガイモをそのまま畑土台に植えて増やす。豚の餌",
       "equip": {
-        "type": "seed"
+        "type": "food",
+        "heal": 5,
+        "cooldownSeconds": 0.8
       }
     },
     {
@@ -4756,7 +5142,7 @@
     },
     {
       "id": "baked_potato",
-      "name": "焼きジャガイモ",
+      "name": "ベイクドポテト",
       "category": "consumable",
       "color": "#b8803d",
       "stackSize": 64,
@@ -4808,11 +5194,19 @@
     },
     {
       "id": "fertilizer",
-      "name": "肥料",
+      "name": "速度の肥料",
       "category": "farm",
       "color": "#6b5a3a",
       "stackSize": 64,
-      "note": "作物に使うと1段階育つ。投入機でもまける"
+      "note": "まいた後の育つ時間が半分になる。1回の作付けに1度。投入機でもまける"
+    },
+    {
+      "id": "fertilizer_yield",
+      "name": "収穫量の肥料",
+      "category": "farm",
+      "color": "#7a4f2c",
+      "stackSize": 64,
+      "note": "育ちきって刈ったときの収穫物が2倍になる。1回の作付けに1度。投入機でもまける"
     },
     {
       "id": "black_powder",

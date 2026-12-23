@@ -13,12 +13,13 @@
 import { el } from './dom.js';
 import { icon } from './icons.js';
 import { padText } from './padGlyphs.js';
+import { guide, inputMode, setGuide } from './inputGuide.js';
 import { UI_GROUPS, UI_TARGETS, UI_TARGET_BY_ID, buildUiLayoutCss, previewRect, uiKey, visibleRect } from './uiLayout.js';
 import { toUi, toUiRect, uiHeight, uiWidth } from './viewScale.js';
 
 const LAYOUT_KEY = 'factory-proto-touch-layout';
 /** 調べる・攻撃・使うボタンの文字 → アイコン */
-const USE_ICONS = { 調べる: 'scan-search', 採掘: 'pickaxe', 伐採: 'axe', 切る: 'axe', 攻撃: 'swords', 射撃: 'crosshair', 連射: 'target', 食べる: 'utensils', 使う: 'hand', 蒔く: 'hand', あげる: 'hand', 収穫: 'hand', 起爆: 'bomb', スキャン: 'scan-search' };
+const USE_ICONS = { 調べる: 'scan-search', 採掘: 'pickaxe', 伐採: 'axe', 切る: 'axe', 攻撃: 'swords', 射撃: 'crosshair', 連射: 'target', 食べる: 'utensils', 使う: 'hand', 蒔く: 'hand', あげる: 'hand', 収穫: 'hand', 刈る: 'scissors', 耕す: 'shovel', 肥料: 'sprout', 開く: 'panel-top-open', 開ける: 'door-open', 閉める: 'door-open', 乗る: 'car', 運転: 'car', 壊す: 'hammer', 眠る: 'moon', 切替: 'arrow-left-right', 起爆: 'bomb', スキャン: 'scan-search' };
 
 export class TouchControls {
   constructor(game, root) {
@@ -142,6 +143,13 @@ export class TouchControls {
 
     this.jumpButton = press(fpsButton('jump', 'arrow-up', 'ジャンプ', 'fps-btn--jump'), 'jump');
     this.slideButton = press(fpsButton('slide', 'arrow-down-to-line', 'スライド', 'fps-btn--slide'), 'slide');
+    // 止まっているときは、押している間しゃがむ（#739）
+    this.slideButton.addEventListener('pointerdown', (event) => {
+      if (this.editing) return;
+      this.input.setTouchHeld('slide', true);
+      this.slideButton.setPointerCapture?.(event.pointerId);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) this.slideButton.addEventListener(type, () => this.input.setTouchHeld('slide', false));
     this.dashButton = press(fpsButton('dash', 'chevrons-up', 'ダッシュ', 'fps-btn--dash touch-btn--toggle'), 'dash');
 
     // 調べる対象（↓）の切り替え: 十字キー（2026-12-05 ユーザー: 切替ボタン・スワイプを置き換え）。
@@ -162,7 +170,7 @@ export class TouchControls {
       arm('up', 'locate', 'targetNearest', '一番近い対象（クイック）'),
       arm('left', 'chevron-left', 'targetLeft', '左の対象'),
       arm('right', 'chevron-right', 'targetRight', '右の対象'),
-      arm('down', 'x', 'targetClear', '選ぶのをやめる（キャンセル）'),
+      arm('down', 'locate-off', 'targetClear', '選ぶのをやめる（キャンセル）'),
       el('span', { class: 'fps-dpad__hub', text: '対象' }),
     ]);
     this.register('target', this.targetPad, '調べる対象の十字キー');
@@ -199,6 +207,7 @@ export class TouchControls {
     // マップ（1.0.0 仕様 6.6: スマホは調べる対象の十字キーの上）
     this.mapButton = press(fpsButton('map', 'map', 'マップ', 'fps-btn--map'), 'map');
     this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.attackButton, this.interactButton, this.targetButton, this.reloadButton, this.aimButton, this.viewButton, this.sonarButton, this.mapButton]);
+    this.blockGhostClicks();
 
     /* ---------- 運転用の操作（押している間だけ効く）。値は main.js の運転処理が drive から読む ---------- */
     this.drive = { accel: false, brake: false, left: false, right: false };
@@ -236,8 +245,13 @@ export class TouchControls {
     this.applyLayout();
     window.addEventListener('resize', () => this.applyLayout());
 
-    if (window.matchMedia?.('(pointer: coarse)').matches) this.enable();
-    window.addEventListener('touchstart', () => this.enable(), { once: true, passive: true });
+    // 指が主な入力の端末は、いつもスマホの表示。それ以外（タッチもできるPC）は、最後に使った入力方法に合わせる（#701・#703）
+    this.coarse = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    if (this.coarse) this.enable();
+    window.addEventListener('touchstart', () => this.enable(), { passive: true });
+    const leave = () => { if (!this.coarse && !this.editing) this.disable(); };
+    window.addEventListener('pointerdown', (event) => { if (event.pointerType === 'mouse') leave(); }, { capture: true });
+    window.addEventListener('keydown', (event) => { if (event.isTrusted && this.input.keyToAction.has(event.code) && !this.input.isTypingInForm(event)) leave(); }, { capture: true });
   }
 
   register(id, element, label) {
@@ -256,6 +270,25 @@ export class TouchControls {
     button.classList.add('is-pressed');
     clearTimeout(button._flashTimer);
     button._flashTimer = setTimeout(() => button.classList.remove('is-pressed'), 120);
+  }
+
+  /**
+   * 指で押した瞬間に画面（採掘・Hub など）が開くと、指を離したときの click が、開いたばかりの画面のボタンに当たる。
+   * 「伐採」を押すと同時に✕も押されてすぐ閉じる、という不具合になるので、押し始めた所と違う物に届いた click は捨てる（2.46.0）。
+   */
+  blockGhostClicks() {
+    let pressed = null;
+    document.addEventListener('pointerdown', (event) => {
+      const inWorld = event.target === this.game.canvas || Boolean(event.target.closest?.('.touch-actions, .fps-dpad'));
+      pressed = event.pointerType === 'touch' && inWorld ? event.target : null;
+    }, true);
+    document.addEventListener('click', (event) => {
+      const from = pressed;
+      pressed = null;
+      if (!from || event.detail === 0 || event.target === from || event.target.contains(from) || from.closest?.('button')?.contains(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
   }
 
   /** リロードボタンを出す・隠す（弾倉のある銃を選んでいる間だけ） */
@@ -306,11 +339,31 @@ export class TouchControls {
   }
 
   enable() {
-    if (this.enabled) return;
-    this.enabled = true;
-    this.container.hidden = false;
-    document.body.classList.add('is-touch');
-    this.game.hud?.renderBuildPalette();
+    this.previewOnly = false; // 配置の調整中に指で触ったら、閉じた後もスマホの表示のまま
+    this.setEnabled(true);
+  }
+
+  /** スマホの表示をやめて、キーボード・マウスの表示に戻す */
+  disable() {
+    this.setEnabled(false);
+  }
+
+  setEnabled(on) {
+    if (this.enabled === on) return;
+    this.enabled = on;
+    this.container.hidden = !on;
+    document.body.classList.toggle('is-touch', on);
+    if (!on) {
+      this.resetDrive();
+      this.releaseUseButton?.();
+    }
+    // 押したボタンを作り直すと、その押下（click）が届かなくなるので、少し待ってから描き直す
+    clearTimeout(this.modeTimer);
+    this.modeTimer = setTimeout(() => {
+      this.game.hud?.renderBuildPalette();
+      this.game.hud?.renderHotbar();
+      this.game.hud?.renderTask();
+    }, 300);
   }
 
   /* ------------------------------------------------------------ */
@@ -343,7 +396,7 @@ export class TouchControls {
     };
 
     const begin = (event, floating) => {
-      if (this.editing || activePointer !== null) return;
+      if (this.editing || activePointer !== null || this.game.buildMode?.active) return;
       event.preventDefault();
       activePointer = event.pointerId;
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -361,7 +414,7 @@ export class TouchControls {
       update(event);
     };
     const move = (event) => {
-      if (event.pointerId === activePointer) update(event);
+      if (event.pointerId === activePointer && !this.game.buildMode?.active) update(event);
     };
     const release = (event) => {
       if (event.pointerId !== activePointer) return;
@@ -383,6 +436,17 @@ export class TouchControls {
     this.joystick.style.removeProperty('--float-x');
     this.joystick.style.removeProperty('--float-y');
     this.input.setJoystick(0, 0);
+  }
+
+  /** 建築を始めたとき: スティックは出さないので止める。1本指・2本指の使い分けは最初の1回だけ知らせる（#744） */
+  onBuildStart() {
+    this.resetStick();
+    if (inputMode() !== 'touch') return;
+    try {
+      if (localStorage.getItem('logistories-build-touch-hint')) return;
+      localStorage.setItem('logistories-build-touch-hint', '1');
+    } catch { return; /* 保存できない環境では出さない（毎回出てしまうため） */ }
+    this.game.hud?.toast('建築中は、1本指で置く場所を選ぶ・なぞって敷く、2本指のスライドで移動、2本指の開閉でカメラ距離');
   }
 
   /** ダッシュの切り替え状態をボタンに出す */
@@ -484,7 +548,7 @@ export class TouchControls {
     this.groupTabs = el('div', { class: 'fps-editor__groups', role: 'tablist' }, UI_GROUPS.map(([id, label]) => el('button', {
       class: 'fps-editor__group', type: 'button', role: 'tab', 'data-group': id, text: label, onclick: () => this.setGroup(id),
     })));
-    this.hintText = el('span', { class: 'fps-editor__hint' });
+    this.hintText = guide('span', 'fps-editor__hint', '');
     this.alphaRow = el('label', { class: 'fps-editor__row' }, [el('span', { class: 'fps-editor__name', text: '透明度（ボタン全体）' }), this.alphaSlider, this.alphaValue]);
 
     // 方眼の背景（UIより奥）、開いていないUIの枠（ghost）、操作バー（一番手前）は別の層に置く
@@ -492,7 +556,6 @@ export class TouchControls {
     this.ghostLayer = el('div', { class: 'ui-ghosts', hidden: true });
     this.editorBar = el('div', { class: 'fps-editor__bar', hidden: true, role: 'dialog', 'aria-label': 'UI配置の調整' }, [
       el('div', { class: 'fps-editor__head' }, [
-        el('span', { class: 'fps-editor__eyebrow', text: 'HUD LAYOUT' }),
         el('span', { class: 'fps-editor__title', text: 'UI配置の調整' }),
         this.hintText,
         el('button', { class: 'ui-close-x fps-editor__close', type: 'button', 'aria-label': '閉じる（保存しない）', title: '閉じる（保存しない）', onclick: () => this.closeEditor(false) }, [icon('x')]),
@@ -521,7 +584,11 @@ export class TouchControls {
 
   /** @param {{ returnTo?: string }} [options] returnTo='options' なら閉じたあとオプション（操作設定タブ）に戻る */
   openLayoutEditor(options = {}) {
-    this.enable();
+    // PC で開いたときは、調整している間だけスマホのボタンを出す（閉じたら元の入力方法の表示に戻す。#701）
+    if (!this.enabled) {
+      this.setEnabled(true);
+      this.previewOnly = true;
+    }
     this.returnTo = options.returnTo ?? null;
     this.game.panels?.close?.();
     this.backup = JSON.stringify(this.layout);
@@ -553,6 +620,10 @@ export class TouchControls {
       this.game.hud?.toast?.('UIの配置を保存しました');
     } else this.layout = JSON.parse(this.backup);
     this.applyLayout();
+    if (this.previewOnly) {
+      this.previewOnly = false;
+      this.disable();
+    }
     if (this.returnTo === 'options') {
       this.returnTo = null;
       if (this.game.panels) {
@@ -579,9 +650,9 @@ export class TouchControls {
       tab.setAttribute('aria-selected', on ? 'true' : 'false');
     }
     this.alphaRow.hidden = group !== 'buttons';
-    this.hintText.textContent = group === 'buttons'
-      ? 'ドラッグで移動・選んで大きさを変更（縦と横で別々に保存）'
-      : '枠をドラッグで移動。点線の枠は今は出ていないUI（出たときにその位置に出ます）';
+    setGuide(this.hintText, group === 'buttons'
+      ? '<kb|touch>ドラッグで移動・選んで大きさを変更</kb|touch><pad>選んで動かす・大きさを変更</pad>（縦と横で別々に保存）'
+      : '<kb|touch>枠をドラッグで移動。</kb|touch>点線の枠は今は出ていないUI（出たときにその位置に出ます）');
     this.itemSelect.replaceChildren(...this.groupItems().map(([id, label]) => el('option', { value: id, text: label })));
     this.buildGhosts();
     const items = this.groupItems();

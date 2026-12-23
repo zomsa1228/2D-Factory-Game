@@ -102,7 +102,7 @@ function patternMaterial(scene, pattern) {
 }
 
 /**
- * 坂の形の立体（底 y=0、上面は角ごとに FOUNDATION_TOP + 0〜1）。角斜面土台に使う。
+ * 坂の形の立体（底 y=0、上面は角ごとに FOUNDATION_TOP + 0〜1）。斜めブロック（外角・内角）に使う。
  * 面ごとに頂点を分けるのでフラットシェーディングになる。上面はコンクリート、側面と底は暗め
  */
 let frontSign = 0;
@@ -184,14 +184,14 @@ export class FoundationRenderer {
     kit.box(PALETTE.concreteDark, 0.96, 0.012, 0.96, 0, FOUNDATION_TOP - 0.012, 0);
     kit.box(PALETTE.frameLight, 0.06, 0.014, 0.06, -0.47, FOUNDATION_TOP - 0.012, -0.47);
     this.base = kit.build(null);
-    // 持ち上げた土台の下の柱（高さ1の箱を、地形までの高さに伸ばして使う）
+    // ブロック・土台の立方体（地面と同じ高さに敷いた古い土台には付けない）
     const pillarKit = new ModelKit(scene, 'foundation_pillar');
     pillarKit.box(PALETTE.concreteDark, 1, 1, 1, 0, -1, 0);
     pillarKit.box(PALETTE.frame, 1.004, 0.04, 1.004, 0, -0.06, 0);
     pillarKit.box(PALETTE.frameLight, 0.08, 1, 0.08, -0.47, -1, -0.47);
     pillarKit.box(PALETTE.frameLight, 0.08, 1, 0.08, 0.47, -1, 0.47);
     this.pillar = pillarKit.build(null);
-    // 斜面土台（1×1の部品を区画の大きさに広げて使う。-Z へ1段上る）。縁取りと滑り止めの帯で坂だと分かるように
+    // 斜めブロック・斜面（1×1の部品を区画の大きさに広げて使う。-Z へ1段上る）。縁取りと滑り止めの帯で坂だと分かるように
     const rampKit = new ModelKit(scene, 'foundation_ramp');
     wedgeify(rampKit.box(PALETTE.concrete, 1, 1 + FOUNDATION_TOP, 1, 0, 0, 0), FOUNDATION_TOP);
     const angle = Math.atan2(1, 1);
@@ -223,9 +223,21 @@ export class FoundationRenderer {
     farmKit.box('#5a3d26', 0.92, 0.03, 0.92, 0, FOUNDATION_TOP - 0.03, 0);
     for (const t of [-0.3, 0, 0.3]) farmKit.box('#6b4a2e', 0.9, 0.02, 0.1, 0, FOUNDATION_TOP, t);
     this.farm = farmKit.build(null);
+    // まだ耕していない畑（2026-12-23）: 畝がなく、乾いた明るい土に短い草と小石
+    const rawKit = new ModelKit(scene, 'foundation_farm_raw');
+    rawKit.box(PALETTE.concreteDark, 1, FOUNDATION_TOP - 0.03, 1, 0, 0, 0);
+    rawKit.box('#8a7350', 0.92, 0.03, 0.92, 0, FOUNDATION_TOP - 0.03, 0);
+    for (const [x, z] of [[-0.3, -0.25], [0.26, -0.32], [0.05, 0.08], [-0.24, 0.3], [0.33, 0.24]]) {
+      rawKit.box('#7d9a4e', 0.03, 0.09, 0.03, x, FOUNDATION_TOP, z, { rz: 0.25 });
+      rawKit.box('#6c8a42', 0.03, 0.07, 0.03, x + 0.05, FOUNDATION_TOP, z + 0.02, { rz: -0.3 });
+    }
+    for (const [x, z] of [[0.18, -0.08], [-0.12, -0.38], [-0.38, 0.06]]) rawKit.box('#a39a86', 0.07, 0.03, 0.06, x, FOUNDATION_TOP, z, { ry: 0.6 });
+    this.farmRaw = rawKit.build(null);
+    /** 畑のマスを耕したか（worldRenderer から設定） */
+    this.isTilled = () => true;
     this.cornerOuter = cornerMesh('foundation_corner_outer', slopeCode('outer', 0));
     this.cornerInner = cornerMesh('foundation_corner_inner', slopeCode('inner', 0));
-    for (const mesh of [this.base, this.farm, this.pillar, this.ramp, this.cornerOuter, this.cornerInner]) {
+    for (const mesh of [this.base, this.farm, this.farmRaw, this.pillar, this.ramp, this.cornerOuter, this.cornerInner]) {
       mesh.isPickable = false;
       mesh.receiveShadows = true;
       mesh.thinInstanceSetBuffer('matrix', new Float32Array(16), 16, false);
@@ -275,6 +287,7 @@ export class FoundationRenderer {
     this.dirty = false;
     const bases = [];
     const farms = [];
+    const rawFarms = [];
     const ramps = [];
     const outers = [];
     const inners = [];
@@ -293,12 +306,12 @@ export class FoundationRenderer {
       if (def.ramp === 'outer') outers.push(matrix(rotation));
       else if (def.ramp === 'inner') inners.push(matrix(rotation));
       else if (def.ramp) ramps.push(matrix(rotation));
-      else if (def.surface === 'farm') farms.push(matrix(Quaternion.Identity()));
+      else if (def.surface === 'farm') (this.isTilled(building.x, building.z) ? farms : rawFarms).push(matrix(Quaternion.Identity()));
       else bases.push(matrix(Quaternion.Identity()));
       let floor = Infinity;
       for (let dx = 0; dx < t; dx += 1) for (let dz = 0; dz < t; dz += 1) floor = Math.min(floor, this.terrainLevelAt(building.x + dx, building.z + dz));
-      // 2026-12-03: 土台は厚さ1ブロックの箱（宙に浮かせて置ける）。地面まで柱は伸ばさない
-      const lift = Math.min(1, y - floor);
+      // ブロック・土台は高さ1の立方体（上面が y）。斜めブロック・斜面は坂の部分だけで、下には何も付けない（#740）
+      const lift = def.ramp ? 0 : Math.min(1, y - floor);
       if (lift > 0) pillars.push(Matrix.Compose(new Vector3(t, lift, t), Quaternion.Identity(), new Vector3(cx, y, cz)));
       if (building.paint?.pattern && !def.ramp) {
         // 模様の「上」（テクスチャのv方向 = +Z）を、塗ったときの向き（設備の正面と同じ規格）へ回す
@@ -323,6 +336,7 @@ export class FoundationRenderer {
     }
     fill(this.base, bases);
     fill(this.farm, farms);
+    fill(this.farmRaw, rawFarms);
     fill(this.ramp, ramps);
     fill(this.cornerOuter, outers);
     fill(this.cornerInner, inners);

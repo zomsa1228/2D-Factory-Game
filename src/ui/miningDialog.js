@@ -7,7 +7,9 @@
  * 画面全体のクリック／タップを採掘判定に使う。ただし「中断」ボタンは判定から除外する。
  */
 import { el, formatNumber } from './dom.js';
-import { padHint, padText } from './padGlyphs.js';
+import { icon } from './icons.js';
+import { padHint } from './padGlyphs.js';
+import { guide } from './inputGuide.js';
 
 const PURITY_NAMES = { low: '低純度', normal: '通常純度', high: '高純度' };
 
@@ -50,7 +52,7 @@ export class MiningDialog {
     ]);
 
     this.dialog = el('section', { class: 'mining', role: 'dialog', 'aria-label': '採掘' }, [
-      el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じる', title: '中断して閉じる（Esc）', dataset: { noBeat: '' }, onclick: () => game.stopMining() }, ['✕']),
+      el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じる', title: '中断して閉じる（Esc）', dataset: { noBeat: '' }, onclick: () => game.stopMining() }, [icon('x', { size: 18 })]),
       this.title,
       this.hp,
       el('div', { class: 'mining__rhythm' }, [this.target, this.ring, this.judge]),
@@ -71,8 +73,7 @@ export class MiningDialog {
     this.layer.hidden = false;
     this.title.textContent = `${this.game.data.itemName(node.resource)}（${PURITY_NAMES[node.purity]}）`;
     this.note.replaceChildren(
-      el('span', { class: 'kb-only', text: '画面のどこでもクリック／タップで1個。輪が内側の円に重なる瞬間に押すとボーナス' }),
-      padText('[A]（[X]・[RT]でも）で1個。輪が内側の円に重なる瞬間に押すとボーナス。[B]でやめる', 'span', 'pad-only'),
+      guide('span', '', '<kb>画面のどこでもクリック（{jump} でも）で1個。</kb><touch>画面のどこでもタップで1個。</touch><pad>[A]（[X]・[RT]でも）で1個。</pad>輪が内側の円に重なる瞬間に押すとボーナス<pad>。[B]でやめる</pad>'),
     );
     this.judge.textContent = '';
     this.hp.hidden = !node.tree;
@@ -133,7 +134,7 @@ export class MiningDialog {
     const scale = 1 + (1 - mining.beatPhase) * 1.6;
     this.ring.style.transform = `translate(-50%, -50%) scale(${scale})`;
 
-    this.rate.textContent = `${formatNumber(mining.itemsPerMinute, 0)} 個/分`;
+    this.rate.textContent = `毎分${formatNumber(mining.itemsPerMinute, 0)}個`;
     this.combo.textContent = `${mining.combo}`;
     this.mined.textContent = mining.bonusCount ? `${mining.minedCount}（ボーナス${mining.bonusCount}）` : `${mining.minedCount}`;
     this.efficiency.textContent = `${Math.round(mining.efficiency * 100)}%`;

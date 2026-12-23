@@ -1,0 +1,20 @@
+partdown 2
+part "Handrails and lamp case" {
+  material "304 stainless"
+  color "#b4bcc1"
+  made by bend
+  rail_r = tube(along: [[50, -168, 176], [56, -168, 176], [56, 70, 176]], d: 3.4, bend: 3)
+  rail_l = tube(along: [[-50, -168, 176], [-56, -168, 176], [-56, 70, 176]], d: 3.4, bend: 3)
+  sketch lamp_view on xz(172) { lamp = circle(r: 11, center: [0, 208]) }
+  lamp = extrude(lamp_view, 16)
+  sketch lamp_foot on xy(190) { foot = rect(12, 10, center: [0, -178]) }
+  foot = extrude(lamp_foot, 12)
+  sketch rods_view on xz(-10) { rods = circle(r: 3, center: [84, 42]) + circle(r: 3, center: [-84, 42]) }
+  piston = extrude(rods_view, 130)
+  sketch buffers_view on xz(194) { buffers = circle(r: 10, center: [60, 67]) + circle(r: 10, center: [-60, 67]) }
+  buffers = extrude(buffers_view, 9)
+  sketch pipe_view on xz(118) { covers = circle(r: 17, center: [73, 52]) + circle(r: 17, center: [-73, 52]) }
+  covers = extrude(pipe_view, 58)
+  whistle = tube(along: [[22, 60, 180], [22, 60, 214]], d: 5)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

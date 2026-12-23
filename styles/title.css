@@ -1,6 +1,6 @@
 /*
   title.css — タイトル画面（src/ui/titleScreen.js、2026-12-05）
-  背景はユーザー提供の主人公イラスト。上に線・角の印・目盛りを重ねた無骨な操作盤風。
+  背景はユーザー提供の主人公のループ動画（流せないときは同じ絵の静止画）。上に線・角の印・目盛りを重ねた無骨な操作盤風。
   大きなタイトルの右下にメニュー（ニューゲーム／ロード／オプション）。
 */
 .title-screen {
@@ -34,14 +34,28 @@
 .title-screen__bg {
   position: absolute;
   inset: 0;
+  animation: title-drift 22s ease-out both;
+}
+
+/* 静止画と、その上に重ねる動画（同じ絵・同じ切り取り方） */
+.title-screen__bg-media {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: 30% 50%;
   user-select: none;
   -webkit-user-drag: none;
-  animation: title-drift 22s ease-out both;
+  pointer-events: none;
 }
+
+.title-screen__bg-video {
+  opacity: 0;
+  transition: opacity 500ms ease-out;
+}
+
+.title-screen__bg-video.is-playing { opacity: 1; }
 
 @keyframes title-drift { from { transform: scale(1.06); } to { transform: scale(1); } }
 
@@ -243,13 +257,6 @@
   letter-spacing: 0.06em;
 }
 
-.title-menu__sub {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  color: var(--ink-faint);
-}
-
 .title-menu__item:not(:disabled):hover,
 .title-menu__item:focus-visible,
 .title-menu__item.pad-focus,
@@ -313,6 +320,8 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
 }
+
+.title-newgame__sizes--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .title-size {
   display: grid;
@@ -501,7 +510,7 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
 
 /* ---------- 縦長の画面（スマホ縦） ---------- */
 @media (orientation: portrait) {
-  .title-screen__bg { object-position: 24% 50%; }
+  .title-screen__bg-media { object-position: 24% 50%; }
   .title-screen__shade {
     background:
       linear-gradient(180deg, rgba(8, 16, 28, 0.5), transparent 32%),
@@ -545,6 +554,7 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   .title-screen.is-newgame .title-brand__name { font-size: clamp(32px, calc(6 * var(--vw, 1vw)), 56px); }
   .title-screen.is-newgame .title-side { width: min(420px, 100%); }
   .title-newgame__sizes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .title-newgame__sizes--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .title-size { padding: 5px 2px; }
   .title-size__detail { display: none; }
   .title-newgame__head { display: none; }
@@ -574,7 +584,6 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   }
   .title-menu__index { font-size: 10px; }
   .title-menu__label { font-size: 14px; letter-spacing: 0.04em; }
-  .title-menu__sub { font-size: 9px; letter-spacing: 0.12em; }
   .title-menu__item:not(:disabled):hover,
   .title-menu__item:focus-visible,
   .title-menu__item.pad-focus,

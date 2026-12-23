@@ -1,0 +1,40 @@
+partdown 2
+part "Truck chassis" {
+  material "1018 steel"
+  color "#4a5057"
+  made by laser then bend then weld
+  sketch rails_plan on xy(28) { rails = rect(9, 262, center: [24, 6]) + rect(9, 262, center: [-24, 6]) }
+  rails = extrude(rails_plan, 14)
+  sketch cross_plan on xy(30) { bars = repeat(rect(54, 7), at: [[0, -120], [0, -50], [0, 20], [0, 83], [0, 132]]) }
+  cross = extrude(cross_plan, 10)
+  sketch sub_plan on xy(40) { pads = repeat(rect(120, 6), at: [[0, -46], [0, -10], [0, 26], [0, 83], [0, 134]]) }
+  sub = extrude(sub_plan, 7)
+  sketch bumper_plan on xy(20) { bumper = polygon([[-74, -132], [-74, -141], [-68, -147], [68, -147], [74, -141], [74, -132]]) }
+  bumper = extrude(bumper_plan, 21)
+  sketch lamp_plan on xz(147) { lamps = rect(24, 11, center: [-51, 31], corner: 2) + rect(24, 11, center: [51, 31], corner: 2) }
+  lamps = cut(lamp_plan, depth: 2)
+  sketch mount_plan on xy(30) { mounts = rect(60, 20, center: [0, -128]) }
+  mounts = extrude(mount_plan, 12)
+  sketch floor_plan on xy(38) { floor = rect(90, 74, center: [0, -100]) }
+  floor = extrude(floor_plan, 12)
+  sketch axles_view on yz { axles = repeat(circle(r: 5), at: [[-100, 21], [60, 21], [106, 21]]) }
+  axles = extrude(axles_view, 96, both: true)
+  sketch hang_view on yz { hangers = repeat(polygon([[-10, 30], [10, 30], [5, 17], [-5, 17]]), at: [[-100, 0], [60, 0], [106, 0]]) }
+  hangers = extrude(hang_view, 50, both: true)
+  sketch step_plan on xy(20) { steps = rect(18, 16, center: [63, -66]) + rect(18, 16, center: [-63, -66]) }
+  steps = extrude(step_plan, 22)
+  sketch guard_view on yz { guards = rect(66, 4, center: [2, 22]) + rect(66, 4, center: [2, 34]) + rect(4, 26, center: [-20, 31]) + rect(4, 26, center: [26, 31]) }
+  guard_r = extrude(guard_view, 3, from: 66)
+  guard_l = extrude(guard_view, 3, from: -69)
+  sketch guard_arm on xy(38) { arms = rect(138, 4, center: [0, -20]) + rect(138, 4, center: [0, 26]) }
+  guard_arms = extrude(guard_arm, 6)
+  sketch rear_plan on xy(18) { rear = rect(136, 6, center: [0, 138]) }
+  rear = extrude(rear_plan, 9)
+  sketch drop_plan on xy(18) { drops = rect(6, 6, center: [24, 135]) + rect(6, 6, center: [-24, 135]) }
+  drops = extrude(drop_plan, 14)
+  sketch lamp_board_plan on xy(34) { board = rect(136, 5, center: [0, 137.5]) }
+  lamp_board = extrude(lamp_board_plan, 10)
+  sketch flap_view on xz(-129) { flaps = rect(26, 26, center: [56, 22]) + rect(26, 26, center: [-56, 22]) }
+  flaps = extrude(flap_view, 1.5)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

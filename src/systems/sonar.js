@@ -54,6 +54,7 @@ export class Sonar {
     const types = new Set();
     // 巨大ワールドは全部の鉱床をまだ作っていないので、バイオームに出る資源の種類を挙げる
     if (this.factory.terrain?.ensureNodesAround) for (const biome of this.factory.terrain.biomes) for (const id of Object.keys(biome.resources ?? {})) types.add(id);
+    if (this.factory.terrain?.extraNodes) for (const node of this.factory.terrain.extraNodes) types.add(node.resource); // 後から足した資源（2.43.0）
     for (const node of this.factory.resourceNodes.values()) if (!node.tree) types.add(node.resource);
     return [...types];
   }

@@ -14,6 +14,8 @@
  * - 一人称（構え・一人称視点、2026-12-10）: どの端末でも画面の中央（照準）の先の物を選ぶ。
  * - 切り替えたときは小さなカチッという音（ui-click）。
  */
+import { pickFilter } from './handTools.js';
+
 export class TargetSelector {
   constructor(game) {
     this.game = game;
@@ -73,7 +75,7 @@ export class TargetSelector {
     if (!moved && now - this.hoverAt < 150) return this.hoverKey;
     this.lastHoverPoint = { x: point.x, y: point.y };
     this.hoverAt = now;
-    const picked = game.renderer.pickObject(point.x, point.y);
+    const picked = game.renderer.pickObject(point.x, point.y, pickFilter(game));
     this.hoverKey = picked ? pickKey(picked) : null;
     return this.hoverKey;
   }
@@ -82,7 +84,7 @@ export class TargetSelector {
   selectNearest() {
     const first = this.candidates[0];
     if (!first) {
-      this.game.hud?.toast('近くに調べられるものがありません');
+      this.game.hud?.toast('近くに調べられるものがありません', 'warn');
       return;
     }
     this.lockKey = first.key;
@@ -104,7 +106,7 @@ export class TargetSelector {
   cycle(dir = 0) {
     const list = this.candidates;
     if (!list.length) {
-      this.game.hud?.toast('近くに調べられるものがありません');
+      this.game.hud?.toast('近くに調べられるものがありません', 'warn');
       return false;
     }
     const project = (c) => this.game.renderer.effects.project(c.markerPosition).x;
@@ -138,6 +140,7 @@ export function pickKey(picked) {
   if (picked.pickType === 'building') return `b:${picked.buildingId}`;
   if (picked.pickType === 'node') return `n:${picked.nodeId}`;
   if (picked.pickType === 'tree') return `n:${picked.treeId}`;
+  if (picked.pickType === 'grass') return `g:${picked.grassId}`;
   if (picked.pickType === 'vehicle') return `v:${picked.vehicleId}`;
   if (picked.pickType === 'animal') return `a:${picked.animalId}`;
   return null;

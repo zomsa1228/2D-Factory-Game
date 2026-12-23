@@ -1,0 +1,15 @@
+partdown 2
+part "Bed posts and headboard" {
+  material "1018 steel"
+  color "#5c646b"
+  made by saw then weld
+  sketch edge_plan on xy(45) { rim = rect(147, 194, center: [0, 43]) - rect(141, 188, center: [0, 43]) }
+  rim = extrude(edge_plan, 10)
+  sketch post_plan on xy(50) { posts = repeat(rect(4, 6), at: [[71, -46], [71, -2], [71, 43], [71, 88], [71, 132], [-71, -46], [-71, -2], [-71, 43], [-71, 88], [-71, 132]]) + repeat(rect(6, 4), at: [[-40, 138], [0, 138], [40, 138]]) }
+  posts = extrude(post_plan, 46)
+  sketch board_view on xz(51) { board = rect(136, 56, center: [0, 80]) - rect(56, 34, center: [-32, 86], corner: 2) - rect(56, 34, center: [32, 86], corner: 2) }
+  board = extrude(board_view, 4, down: true)
+  sketch bars_view on xz(50) { bars = repeat(rect(2.5, 40), at: [[-46, 86], [-32, 86], [-18, 86], [18, 86], [32, 86], [46, 86]]) }
+  bars = extrude(bars_view, 2, down: true)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

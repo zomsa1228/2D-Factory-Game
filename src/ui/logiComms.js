@@ -2,13 +2,13 @@
  * logiComms.js
  * 1.0.0 段階7b: AI「Logi」の通信の字幕（仕様1.7）。
  * - ふだん: 画面下に短く出して、時間がたつと次へ（プレイは止めない）。タップすると早送り→次へ。
- * - 会話（着陸後の自己紹介）: playDialog() でタップごとに進む。右上の✕（スキップ）で全部飛ばせる。
+ * - 会話（着陸後の自己紹介）: playDialog() でタップごとに進む。右上の「スキップ」で全部飛ばせる。
  * 文字は1文字ずつ出す（タップで全部出す）。
  * セリフ送り（2026-12-15 ユーザー決定）: 1回目は全文を表示、2回目で次へ。タップ・クリック・Enter（会話中は Space も）・パッドの A。
  * スマホは縦横とも画面の下に小さく出す（2026-12-15 ユーザー「スマホのセリフUIは下に小さく」。styles/v100.css）。
  */
 import { el } from './dom.js';
-import { padText } from './padGlyphs.js';
+import { guide } from './inputGuide.js';
 import { icon } from './icons.js';
 
 const CHARS_PER_SECOND = 38;
@@ -21,9 +21,9 @@ export class LogiComms {
     this.dialog = null; // { resolve }
     this.who = el('span', { class: 'logi-comms__who' });
     this.text = el('p', { class: 'logi-comms__text' });
-    this.hint = el('span', { class: 'logi-comms__hint', text: 'タップで次へ' });
+    this.hint = el('span', { class: 'logi-comms__hint', });
     this.skip = el('button', {
-      class: 'ui-close-x logi-comms__skip',
+      class: 'logi-comms__skip',
       type: 'button',
       'aria-label': 'スキップ',
       title: 'スキップ',
@@ -31,7 +31,7 @@ export class LogiComms {
         event.stopPropagation();
         this.skipAll();
       },
-    }, [icon('x')]);
+    }, [icon('skip-forward', { size: 13 }), el('span', { text: 'スキップ' })]);
     this.card = el('div', { class: 'logi-comms__card' }, [
       el('span', { class: 'logi-comms__signal', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i')]),
       this.who,
@@ -47,7 +47,7 @@ export class LogiComms {
     root.append(this.node);
     // PC のセリフ送り（2026-12-16）: Enter（会話中は Space も）。1回目は全文を出し、2回目で次へ（タップ・パッドの A と同じ）
     window.addEventListener('keydown', (event) => {
-      if (!this.current || this.node.hidden || event.repeat) return;
+      if (!this.current || this.node.hidden || event.repeat || this.game.pause?.paused) return;
       if (event.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
       const isEnter = event.code === 'Enter' || event.code === 'NumpadEnter';
       if (!isEnter && !(event.code === 'Space' && this.current.line.dialog)) return;
@@ -125,7 +125,7 @@ export class LogiComms {
     this.who.textContent = line.name ?? 'Logi';
     this.text.textContent = '';
     // コントローラーは A で次へ・B でスキップ（2026-12-10。gamepad.js の handleStory）
-    this.hint.replaceChildren(...(line.dialog ? [el('span', { class: 'kb-only', text: this.game.touch?.enabled ? 'タップで次へ' : 'クリック・Enter で次へ' }), padText('[A]次へ　[B]スキップ', 'span', 'pad-only')] : []));
+    this.hint.replaceChildren(...(line.dialog ? [guide('span', '', '<kb>クリック・Enter で次へ</kb><touch>タップで次へ</touch><pad>[A]次へ　[B]スキップ</pad>')] : []));
     this.skip.hidden = !line.dialog;
     // 出るたびに軽く弾む
     this.card.classList.remove('is-in');

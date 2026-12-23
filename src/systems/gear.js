@@ -1,16 +1,11 @@
 /**
  * gear.js
- * 装備枠に入れておく道具（2026-12-03 ユーザー指示「ピッケルと斧はインベントリーから装備して使う」）。
+ * 装備枠に入れて身に着ける物（バッグ・パラシュート）。
  *
- * - ピッケル・斧はホットバーで持ち替える道具ではなく、持ち物画面の装備枠に入れておけば効く。
- *   ピッケルがあれば鉱石、斧があれば木を、何を持っていても近くで採取できる（例外はチェーンソー。main.js）。
  * - 装備枠は持ち物（Inventory）とは別に数える。外すと持ち物へ戻り、持ち物から枠へ入れ直せる。
- * - 新規ワールドと、この仕組みより前のセーブは両方を装備した状態で始まる（config.gear.startEquipped）。
- * - 使っていない間は背中に背負う（main.js の描画。ホットバーで武器を選んでいればそちらが優先）。
+ * - ピッケル・斧は 2026-12-23 のユーザー指示で装備枠から手（ホットバー）へ移した（handTools.js）。
  */
 export const GEAR_SLOTS = [
-  { id: 'pickaxe', label: 'ピッケル', icon: 'pickaxe', use: '鉱石の採掘' },
-  { id: 'axe', label: '斧', icon: 'axe', use: '木の伐採' },
   // 1.0.0 仕様 4-5（2026-12-08）
   { id: 'back', label: 'バッグ', icon: 'backpack', use: '持ち物が9枠増える' },
   { id: 'parachute', label: 'パラシュート', icon: 'umbrella', use: '空中でジャンプして開く' },
@@ -42,11 +37,9 @@ export class Gear {
     }
   }
 
-  /** 初期状態（両方を装備） */
+  /** 初期状態（何も着けていない） */
   reset() {
-    const start = this.data.config.gear?.startEquipped ?? { pickaxe: 'pickaxe', axe: 'axe' };
-    this.slots = {};
-    for (const slot of GEAR_SLOTS) this.slots[slot.id] = start[slot.id] && this.data.items.has(start[slot.id]) ? start[slot.id] : null;
+    this.slots = Object.fromEntries(GEAR_SLOTS.map((slot) => [slot.id, null]));
   }
 
   /** その枠に入れられるアイテムか */
@@ -60,7 +53,7 @@ export class Gear {
     return GEAR_SLOTS.some((slot) => slot.id === slotId) ? slotId : null;
   }
 
-  /** 装備しているか（slotId = 'pickaxe' | 'axe'） */
+  /** 装備しているか（slotId = 'back' | 'parachute'） */
   has(slotId) {
     return Boolean(this.slots[slotId]);
   }
@@ -105,16 +98,10 @@ export class Gear {
     return { ...this.slots };
   }
 
-  /** saved が無い（この仕組みより前のセーブ）なら両方を装備した状態にする */
+  /** 古いセーブに残っているピッケル・斧の枠は main.moveToolsToHand が持ち物へ移す */
   loadFrom(saved) {
     this.reset();
-    if (saved && typeof saved === 'object') {
-      for (const slot of GEAR_SLOTS) {
-        // バッグ・パラシュートは仕組みより前のセーブに無いので、未記入なら外した状態
-        if (!(slot.id in saved) && (slot.id === 'back' || slot.id === 'parachute')) { this.slots[slot.id] = null; continue; }
-        this.slots[slot.id] = this.fits(slot.id, saved[slot.id]) ? saved[slot.id] : null;
-      }
-    }
+    for (const slot of GEAR_SLOTS) if (this.fits(slot.id, saved?.[slot.id])) this.slots[slot.id] = saved[slot.id];
     this.syncBag();
     this.events.emit('gear:changed', null);
   }

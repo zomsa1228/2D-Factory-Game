@@ -18,6 +18,7 @@
  * 結果は グラフ＋テキスト（保存・コピー）。ベンチマーク中はセーブしない（今のセーブを上書きしない）。
  */
 import { el } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
 
 export const BENCHMARK_SEED = 20261207;
 export const BENCHMARK_GENERATOR = 3;
@@ -481,8 +482,13 @@ export class Benchmark {
         for (let n = 0; n < 3; n++) rail.attachWagon(train, 'container');
         rail.attachWagon(train, 'power');
         rail.addFuel(train, 'coal', 200);
-        train.schedule = [b.id, a.id];
-        train.scheduleIndex = 0;
+        // 両端の駅で折り返す往復
+        const line = game.lines.create('train', b.id);
+        line.name = `ベンチマーク ${line.id.slice(1)}`;
+        game.lines.addSwitchback(line);
+        game.lines.addStop(line, a.id);
+        game.lines.addSwitchback(line);
+        train.lineId = line.id;
         train.auto = true;
       } catch (error) {
         console.warn('[benchmark] 列車', error);
@@ -513,7 +519,7 @@ export class Benchmark {
     if (!a || !b || !vehicles) return;
     const line = game.lines?.create('truck', a.id);
     if (line) {
-      line.stops.push(b.id);
+      game.lines.addStop(line, b.id);
       line.name = 'ベンチマーク';
     }
     const count = 24;
@@ -539,7 +545,7 @@ export class Benchmark {
     this.statusText = el('div', { class: 'bench-hud__status', text: '準備しています…' });
     this.tableBody = el('tbody');
     this.overlay = el('div', { class: 'bench-hud', role: 'status' }, [
-      el('button', { class: 'ui-close-x', type: 'button', title: 'ベンチマークを中止', 'aria-label': 'ベンチマークを中止', text: '✕', onclick: () => this.abort() }),
+      el('button', { class: 'ui-close-x', type: 'button', title: '中止して閉じる', 'aria-label': '中止して閉じる', onclick: () => this.abort() }, [icon('x', { size: 18 })]),
       el('div', { class: 'bench-hud__title', text: 'ベンチマーク' }),
       this.statusText,
       el('table', { class: 'bench-table bench-table--mini' }, [
@@ -634,7 +640,7 @@ export class Benchmark {
     };
     this.resultRoot = el('div', { class: 'bench-result', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'ベンチマークの結果' }, [
       el('div', { class: 'bench-result__panel' }, [
-        el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じてタイトルへ', title: '閉じてタイトルへ', text: '✕', onclick: close }),
+        el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じてタイトルへ', title: '閉じてタイトルへ', onclick: close }, [icon('x', { size: 18 })]),
         el('h2', { class: 'bench-result__title', text: 'ベンチマークの結果' }),
         stopped,
         common,

@@ -1,0 +1,19 @@
+partdown 2
+part "Truck trim" {
+  material "PA12"
+  color "#5a6068"
+  made by injection_mold
+  sketch grille_plan on xz(137) { bars = repeat(rect(92, 3.4), at: [[0, 71], [0, 77], [0, 83], [0, 89]]) + rect(4, 24, center: [0, 80]) }
+  grille = extrude(grille_plan, 2.6)
+  sketch visor_view on yz { visor = polygon([[-121, 159], [-138, 153], [-138, 156], [-121, 163.5]]) }
+  visor = extrude(visor_view, 128, both: true)
+  sketch arm_view on yz { arms = rect(4, 3, center: [-128, 142]) + rect(4, 3, center: [-128, 118]) }
+  arms = extrude(arm_view, 166, both: true)
+  sketch gap_view on yz { gap = rect(6, 40, center: [-128, 130]) }
+  gap = cut(gap_view, depth: 142, both: true)
+  sketch mirror_plan on xy(110) { mirrors = rect(12, 5, center: [82, -128], corner: 2) + rect(12, 5, center: [-82, -128], corner: 2) }
+  mirrors = extrude(mirror_plan, 34)
+  sketch handle_view on yz { handle = rect(9, 3, center: [-80, 98]) }
+  handles = extrude(handle_view, 146, both: true)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

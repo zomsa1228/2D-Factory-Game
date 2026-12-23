@@ -1,0 +1,14 @@
+partdown 2
+part "Driving wheel" {
+  material "1018 steel"
+  color "#c8472f"
+  made by cast then turn
+  // outside is +X, crank pin toward -Z
+  sketch disc_view on yz(-6) { disc = circle(r: 35) }
+  disc = extrude(disc_view, 11)
+  sketch spokes_view on yz(6) { gaps = spin(polygon([[11, 1.5], [27, 4], [27, -4], [11, -1.5]], corner: 1), count: 10) }
+  gaps = cut(spokes_view, depth: 8)
+  sketch hub_view on yz(4) { hub = circle(r: 9) + slot(from: [0, 0], to: [0, -16], width: 13) }
+  hub = extrude(hub_view, 5)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

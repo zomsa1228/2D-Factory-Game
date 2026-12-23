@@ -61,7 +61,8 @@ export class VehicleSystem {
       typeId,
       model: def.vehicle ?? 'truck',
       modelScale: this.data.config.vehicles[def.vehicle ?? 'truck']?.modelScale ?? 1,
-      name: restore?.name ?? `${def.name} ${id.slice(1)}`,
+      // 2026-12-23: 「探索車」を「乗用車」に改名した（仕様 #664。探索車は新しいオフロード車の名前）
+      name: (typeId === 'explorer' ? restore?.name?.replace(/^探索車/, def.name) : restore?.name) ?? `${def.name} ${id.slice(1)}`,
       x: center.x,
       z: center.z,
       y: this.factory.groundLevel(Math.floor(center.x), Math.floor(center.z)),
@@ -313,7 +314,7 @@ export class VehicleSystem {
     vehicle.tank = null;
   }
 
-  /** 積荷の種類: 'gas'（気体＝大爆発）・'flammable'（燃える液体＝小爆発）・'liquid'（こぼれるだけ）・null（空） */
+  /** 積み荷の種類: 'gas'（気体＝大爆発）・'flammable'（燃える液体＝小爆発）・'liquid'（こぼれるだけ）・null（空） */
   cargoHazard(vehicle) {
     const item = vehicle.tank?.amount > 1e-6 ? vehicle.tank.item : null;
     if (!item) return null;
@@ -334,7 +335,7 @@ export class VehicleSystem {
     else if (this.game.driving === vehicle.id) this.game.hud?.toast(`${vehicle.name}が傷んだ（体力 ${Math.ceil(vehicle.hp)} / ${spec.maxHp}）`, 'warn');
   }
 
-  /** 大破: 積荷に応じて爆発し、車は消える（2026-12-16 ユーザー: 気体は全部大爆発・近くにいると死亡） */
+  /** 大破: 積み荷に応じて爆発し、車は消える（2026-12-16 ユーザー: 気体は全部大爆発・近くにいると死亡） */
   wreck(vehicle) {
     const spec = this.specOf(vehicle);
     const hazard = this.cargoHazard(vehicle);
@@ -353,11 +354,11 @@ export class VehicleSystem {
     const distance = player ? Math.hypot(player.position.x - at.x, player.position.z - at.z) : Infinity;
     const cargoName = vehicle.tank ? this.data.itemName(vehicle.tank.item) : '';
     game.hud?.toast(hazard === 'gas'
-      ? `${vehicle.name}が大破し、積荷の${cargoName}が大爆発した`
+      ? `${vehicle.name}が大破し、積み荷の${cargoName}が大爆発した`
       : hazard === 'flammable'
-        ? `${vehicle.name}が大破し、積荷の${cargoName}に火がついて爆発した`
+        ? `${vehicle.name}が大破し、積み荷の${cargoName}に火がついて爆発した`
         : hazard === 'liquid'
-          ? `${vehicle.name}が大破し、積荷の${cargoName}がこぼれた`
+          ? `${vehicle.name}が大破し、積み荷の${cargoName}がこぼれた`
           : `${vehicle.name}が大破した`, 'warn');
     this.game.events.emit('vehicle:wrecked', { vehicle, hazard });
     // 車は消える（荷台の品物はなくなる。燃料・タンクも失う）
@@ -798,7 +799,8 @@ export class VehicleSystem {
     let throttle = wanted;
     if (!fueled && !(wanted < 0 && vF > 0.05)) throttle = 0; // 前進中の S/↓ はブレーキなので燃料なしでも効く
     if (fueled && throttle !== 0 && !(throttle < 0 && vF > 0.05)) this.burnFuel(vehicle, (spec.fuelMW ?? 0) * Math.abs(throttle) * dt);
-    const maxSpeed = road ? spec.maxSpeedRoad : spec.maxSpeedOffroad;
+    vehicle.rockLift = spec.climbRocks ? this.rockLiftOf(vehicle, spec) : 0;
+    const maxSpeed = (road ? spec.maxSpeedRoad : spec.maxSpeedOffroad) * (vehicle.rockLift ? spec.rockSpeed ?? 0.5 : 1);
     if (input.brake) {
       vF -= Math.sign(vF) * Math.min(Math.abs(vF), spec.brake * dt);
     } else if (throttle > 0) {
@@ -926,10 +928,10 @@ export class VehicleSystem {
     for (const [a, b] of [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw], [hl, 0], [-hl, 0], [0, hw], [0, -hw]]) {
       const px = x + fx * a + rx * b;
       const pz = z + fz * a + rz * b;
-      if (this.blocked(Math.floor(px), Math.floor(pz))) count += 1;
+      if (this.blocked(Math.floor(px), Math.floor(pz), spec.climbRocks)) count += 1;
       else if (Math.abs(this.factory.surfaceHeight(px, pz) - baseY) > MAX_STEP + 0.01) count += 1;
     }
-    if (this.blocked(Math.floor(x), Math.floor(z))) count += 2;
+    if (this.blocked(Math.floor(x), Math.floor(z), spec.climbRocks)) count += 2;
     // 2段以上の崖は越えられない（中心の高さが今の高さから1段を超えて変わる場所）
     if (Math.abs(baseY - (vehicle.y ?? baseY)) > MAX_STEP + 0.01) count += 2;
     return count;
@@ -963,9 +965,24 @@ export class VehicleSystem {
     return false;
   }
 
-  blocked(cx, cz) {
+  /** 地面に最初からある石のマスか */
+  isRock(cx, cz) {
+    const cell = this.factory.grid.get(cx, cz);
+    return cell?.type === CellType.OBSTACLE && String(cell.refId).startsWith('rock');
+  }
+
+  /** 石を乗り越える車（探索車）が、いま石に乗って持ち上がっている高さ。前後の車軸と車体の真ん中で見る */
+  rockLiftOf(vehicle, spec) {
+    const fwd = this.forward(vehicle);
+    const on = [-0.35, 0, 0.35].filter((t) => this.isRock(Math.floor(vehicle.x + fwd.x * spec.length * t), Math.floor(vehicle.z + fwd.z * spec.length * t))).length;
+    return on ? (spec.rockLift ?? 0.4) * (on > 1 ? 1 : 0.6) : 0;
+  }
+
+  /** ぶつかるマスか。climbRocks なら石は乗り越えられるので数えない */
+  blocked(cx, cz, climbRocks = false) {
     const grid = this.factory.grid;
     if (!grid.isInside(cx, cz)) return true;
+    if (climbRocks && this.isRock(cx, cz)) return false;
     const cell = grid.get(cx, cz);
     // 設備・木・岩・鉱床（岩の塊）にはぶつかる。ベルトなど地面の輸送設備と計測ゲートは通れる
     return Boolean(cell) && (cell.type === CellType.BUILDING || cell.type === CellType.OBSTACLE || cell.type === CellType.NODE);
@@ -988,7 +1005,7 @@ export class VehicleSystem {
     return best?.building ?? null;
   }
 
-  /** 積み荷（コンテナ）を積める車か。移動用の探索車は積めない（2026-12-03） */
+  /** 積み荷（コンテナ）を積める車か。乗用車・探索車は積めない */
   canCarry(vehicle) {
     return this.specOf(vehicle).cargo !== false;
   }
@@ -998,7 +1015,7 @@ export class VehicleSystem {
     return this.canCarry(vehicle) && !vehicle.storage;
   }
 
-  /** 路線の自動運転ができる車か（探索車はできない） */
+  /** 路線の自動運転ができる車か（乗用車・探索車はできない） */
   canAutoDrive(vehicle) {
     return this.specOf(vehicle).autoDrive !== false;
   }

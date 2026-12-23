@@ -120,10 +120,6 @@ body {
   line-height: 1;
   color: var(--line);
 }
-.craft-tile.is-short .item-icon { opacity: 0.45; }
-.craft-tile.is-short .craft-tile__name,
-.craft-tile.is-short .craft-tile__count { color: var(--ink-faint); }
-.craft-tile.is-short .craft-tile__count { color: var(--warn); }
 .craft-tile:focus-visible { outline: 2px solid var(--line); outline-offset: -2px; }
 
 /* 製作欄（タブの上）も低く */
@@ -151,11 +147,9 @@ body {
 
 
 /* ---------- 建築メニュー: 項目を小さくして一度に多く並べる ---------- */
-.palette-items {
-  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-  gap: 3px;
-}
 .palette-item {
+  width: 138px;
+  align-content: start;
   border-width: 1px;
   padding: 3px 6px 3px 20px;
   gap: 0;
@@ -190,7 +184,6 @@ body {
   .slot-grid--inventory { max-width: 420px; }
   .hud-menu .btn { width: 32px; height: 32px; }
   .hud-menu .icon { width: 17px; height: 17px; }
-  .palette-items { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
 }
 
 /* ---------- スマホ縦（幅が狭い） ---------- */
@@ -214,11 +207,6 @@ body {
   .hud-menu .btn { width: 34px; height: 34px; }
   .hud-menu .icon { width: 18px; height: 18px; }
   .hud-task { top: calc(46px + var(--safe-top)); }
-  /* 建築: タブは1行で横に流す */
-  .palette-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .palette-tabs .tab { flex: none; }
-  .palette-items { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
-  .palette-tools .btn { min-height: 34px; }
 }
 
 /* 動作テスト用セーブ（2026-12-04） */

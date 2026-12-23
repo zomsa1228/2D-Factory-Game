@@ -1,5 +1,5 @@
 {
-  "_comment": "1.0.0 段階7b（仕様1.7・13.3）: AI「Logi」の通信。intro は着陸後の会話（タップで進む）。lines は出来事（on）で1回だけ流す短い通信（プレイを止めない）。speaker: logi=Logi、player=主人公の独り言・返事。on.type: item（初めて持った品物）/ unlock（設備の解放）/ placed（初めて置いた設備）/ task（課題の納品）/ damage（reason）/ death / night（初めての夜）/ biome（初めて入ったバイオーム）/ distance（Hubから初めてこの距離を越えた）/ shortage（初めての電力不足）/ minerFull / launch（初めての打ち上げ）。ロアの記録は入れない（2026-12-09 ユーザー）。文章はClaudeの下書き（2026-12-09、ユーザー確認待ち）",
+  "_comment": "1.0.0 段階7b（仕様1.7・13.3）: AI「Logi」の通信。intro は着陸後の会話（タップで進む）。lines は出来事（on）で1回だけ流す短い通信（プレイを止めない）。speaker: logi=Logi、player=主人公の独り言・返事。on.type: item（初めて持った品物）/ unlock（設備の解放）/ placed（初めて置いた設備）/ task（課題の納品）/ damage（reason）/ death / night（初めての夜）/ biome（初めて入ったバイオーム）/ distance（Hubから初めてこの距離を越えた）/ shortage（初めての電力不足）/ launch（初めての打ち上げ）。ロアの記録は入れない（2026-12-09 ユーザー）。文章はClaudeの下書き（2026-12-09、ユーザー確認待ち）",
   "speakers": {
     "logi": {
       "name": "Logi",
@@ -456,19 +456,7 @@
       "seq": [
         {
           "speaker": "logi",
-          "text": "電力不足です。工場が止まりました。発電を増やすか、使う設備を減らしてください。私の電源は別系統なので安心してください。私が。"
-        }
-      ]
-    },
-    {
-      "id": "miner_full",
-      "on": {
-        "type": "minerFull"
-      },
-      "seq": [
-        {
-          "speaker": "logi",
-          "text": "採掘機が満杯で止まりました。掘りすぎです。運ぶ手段を作りましょう。物流は大事です。私の名前の一文字目です。"
+          "text": "電力不足です。工場が止まりました。発電を増やすか、使う設備を減らしてから、再開してください。私の電源は別系統なので安心してください。私が。"
         }
       ]
     },

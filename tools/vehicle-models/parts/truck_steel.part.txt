@@ -1,0 +1,15 @@
+partdown 2
+part "Truck fuel tanks and stack" {
+  material "304 stainless"
+  color "#aab2b8"
+  made by bend then weld
+  sketch tank_view on xz(48) { tanks = rect(26, 24, center: [51, 29], corner: 7) + rect(26, 24, center: [-51, 29], corner: 7) }
+  tanks = extrude(tank_view, 34, down: true)
+  sketch stack_plan on xy(26) { stack = circle(r: 3.6, center: [70, -54.5]) }
+  stack = extrude(stack_plan, 156)
+  sketch guard_plan on xy(84) { guard = circle(r: 4.8, center: [70, -54.5]) }
+  guard = extrude(guard_plan, 60)
+  sketch intake_plan on xy(60) { intake = rect(8, 9, center: [-70, -54.5], corner: 2) }
+  intake = extrude(intake_plan, 112)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

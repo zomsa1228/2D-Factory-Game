@@ -1,0 +1,11 @@
+partdown 2
+assembly "Factory vehicles" {
+  use truck = assembly("truck.asm")
+  use loco = assembly("loco.asm")
+  use explorer = assembly("explorer.asm")
+  frame truck_place = place(origin: [-240, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame explorer_place = place(origin: [240, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint a = fixed(world, loco.world, same_way: true)
+  joint b = fixed(truck_place, truck.world, same_way: true)
+  joint c = fixed(explorer_place, explorer.world, same_way: true)
+}

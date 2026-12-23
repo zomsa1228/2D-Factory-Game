@@ -11,7 +11,7 @@
  *   { "kind": "item"|"pipe", "io": "in"|"out"|"both", "x": 0, "z": 1, "y": 0, "side": "front"|"back"|"left"|"right" }
  *   x は西→東、z は南（正面側）→北のセル番号。
  */
-import { footprintCenter, footprintCells } from '../world/buildGrid.js';
+import { footprintCenter, footprintCells, rotatedSize } from '../world/buildGrid.js';
 import { DIRS, SIDE_OFFSET, opposite, rotateVector, step, turn } from '../world/directions.js';
 
 /** セルの地面の高さ（地形の段・土台の上面）。factory から設定する */
@@ -127,7 +127,7 @@ export function buildingCells(def, building) {
       return [0, 1, 2].map((index) => ({ ...step({ x: building.x, z: building.z }, building.rotation, index), y: level }));
     }
     if (kind === 'slope') {
-      // 坂ベルト（2026-12-16）: 地形の斜面・斜面土台の上で、1マスで1段上がる（下がる）。占有は低い側の高さ
+      // 坂ベルト（2026-12-16）: 地形の斜面・斜めブロック・斜面の上で、1マスで1段上がる（下がる）。占有は低い側の高さ
       return [{ x: building.x, y: y + Math.min(0, building.shape.slope), z: building.z }];
     }
     if (kind === 'lift') {
@@ -138,6 +138,11 @@ export function buildingCells(def, building) {
       return cells;
     }
     return [{ x: building.x, y, z: building.z }];
+  }
+  if (def.area) {
+    // エリア一体のチャレンジ端末（2026-12-22 仕様）: ふさぐのは端末の1マスだけ。床の上にはベルトなどを置ける（重なりは factory.challengeAreas で見る）
+    const terminal = localToWorldCell(def, building, 0, 0);
+    return Array.from({ length: Math.ceil(def.size.height ?? 1) }, (_, level) => ({ x: terminal.x, y: y + level, z: terminal.z }));
   }
   const height = def.size.height ?? 1;
   const cells = [];
@@ -150,6 +155,17 @@ export function buildingCells(def, building) {
 /** 地面に触れるセル（2次元グリッドの占有・草花の非表示用）。地面の高さは地形の段・土台で変わる */
 export function groundCells(def, building) {
   return buildingCells(def, building).filter((cell) => cell.y === groundLevelFn(cell.x, cell.z));
+}
+
+/** 床で覆う地面のセル（草花の非表示用）。エリア一体の設備はエリア全体 */
+export function coveredCells(def, building) {
+  return def.area ? footprintCells(building.x, building.z, def.size, building.rotation) : groundCells(def, building);
+}
+
+/** 近づいて操作する所の長方形（ワールドの南西角と大きさ）。エリア一体の設備は端末のマス、ほかは占有範囲 */
+export function interactionRect(def, building) {
+  if (def.area) return { ...localToWorldCell(def, building, 0, 0), width: 1, depth: 1 };
+  return { x: building.x, z: building.z, ...rotatedSize(def.size, building.rotation) };
 }
 
 /** 設備のポートをワールド座標で返す */

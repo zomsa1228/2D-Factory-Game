@@ -97,45 +97,51 @@
       "quartz": [240, 560],
       "sulfur": [380, 820]
     },
+    "extraNodes": {
+      "_comment": "2.43.0: 後から足した資源。ほかの鉱床の位置を変えないよう最後に置くので、前のセーブのワールドにも出る。biome=出る土地（硫化ニッケル鉱は山岳。2026-12-23 ユーザー決定）。band=スポーンからの距離（中に足りなければ外へ広げて探す）、count=数。距離と数は仮値",
+      "nickel_ore": { "biome": "mountains", "band": [300, 660], "count": 6 }
+    },
+    "biomeOnlyNodes": {
+      "_comment": "2.23.0 生成4（仕様 #409）: このバイオームの中にだけ出す資源。距離帯の保証もこの中に置く（足りなければ外へ探す）。間欠泉の土地は砂漠（荒地）の中にもできる",
+      "sulfur": "geyser"
+    },
     "guaranteedNodes": [
       "water",
       "crude_oil"
     ]
   },
   "rendering": {
-    "_comment": "仮値（仕様27: 解像度は未確定）。端末の画素密度で描画し、上限をこの倍率に抑える。ドット絵風の低解像度処理は廃止（3Dローポリ方針）。",
-    "maxPixelRatio": 2,
-    "maxPixelRatioMobile": 1.5,
+    "_comment": "仮値。描画の軽量化は全部の端末で同じ値を使う（2026-12-23 ユーザー指示: スマホに入れていた軽量化を全デバイスに適用）。端末ごとの値は作らない。maxPixelRatio=端末の画素密度に掛ける上限",
+    "maxPixelRatio": 1.5,
     "maxBeltItemsDrawn": 6000,
-    "_streamComment": "巨大マップの描画範囲（ブロック、カメラの見ている所から）。Mobile はスマホ用。near=1セル単位の正確な地形、far=4セル単位の遠景、decoration=木・岩・鉱床、groundCover=草花、shadowSize=影の範囲。fog は far の割合から自動",
-    "terrainNearDistance": 150,
-    "terrainNearDistanceMobile": 100,
-    "terrainFarDistance": 620,
-    "terrainFarDistanceMobile": 420,
-    "terrainFarStep": 4,
-    "terrainFarStepMobile": 8,
-    "terrainShadowDistance": 70,
-    "terrainShadowDistanceMobile": 40,
-    "decorationDistance": 130,
-    "decorationDistanceMobile": 90,
-    "groundCoverDistance": 80,
-    "groundCoverDistanceMobile": 50,
-    "_impostorComment": "2026-12-04 遠くの資源（木・岩・鉱床・液体の湧き出し口）を八面体インポスター（64方向から撮った写真の板）で描く。常に有効（オプションで切り替えない：ユーザー指示）。見ている点からこの距離（ブロック）より先が板になり、そのうち地形の陰に隠れる物は描かない。描画範囲（decorationDistance）は変えない。影の範囲より外にする。FrameSize は写真1枚の画素数（仮値。スマホはGPUメモリを抑えるため小さく：64で約43MB、48で約24MB）",
-    "impostorNearDistance": 60,
-    "impostorNearDistanceMobile": 45,
-    "impostorFrameSize": 64,
-    "impostorFrameSizeMobile": 48,
-    "shadowSize": 110,
-    "shadowSizeMobile": 80,
-    "_shadowMapComment": "2026-12-03 FPS改善: 影の画像の大きさ（画素）。スマホは軽くするため小さく",
-    "shadowMapSize": 2048,
-    "shadowMapSizeMobile": 1024
+    "_streamComment": "巨大マップの描画範囲（ブロック、カメラの見ている所から）。near=1セル単位の正確な地形、far=farStep セル単位の遠景、decoration=木・岩・鉱床、groundCover=草花、shadowSize=影の範囲",
+    "terrainNearDistance": 100,
+    "terrainFarDistance": 260,
+    "terrainFarStep": 8,
+    "terrainShadowDistance": 40,
+    "decorationDistance": 90,
+    "groundCoverDistance": 50,
+    "_distanceComment": "2026-12-23 ユーザー指示「描画距離を短くし、遠方をぼかし、遠方に霧も入れる」。カメラからの距離（ブロック）。fogEnd より先は霧の色だけになるので、terrainFarDistance より短く、viewDistance（ここより先は描かない）より手前にする。blurPixels=いちばん遠い所のぼけの半径（画面の px）",
+    "fogStart": 90,
+    "fogEnd": 235,
+    "viewDistance": 250,
+    "blurStart": 85,
+    "blurEnd": 200,
+    "blurPixels": 3,
+    "_impostorComment": "2026-12-04 遠くの資源（木・岩・鉱床・液体の湧き出し口）を八面体インポスター（64方向から撮った写真の板）で描く。常に有効（オプションで切り替えない：ユーザー指示）。見ている点からこの距離（ブロック）より先が板になり、そのうち地形の陰に隠れる物は描かない。影の範囲より外にする。FrameSize は写真1枚の画素数（48で約24MB）",
+    "impostorNearDistance": 45,
+    "impostorFrameSize": 48,
+    "shadowSize": 80,
+    "shadowMapSize": 1024,
+    "_nearOnlyComment": "見ている所からこの距離（ブロック）より遠いベルトの品物は描かず、設備の動きは止める（生産の計算は続く）",
+    "beltItemRadius": 70,
+    "animateRadius": 60,
+    "scopeTextureSize": 256
   },
   "camera": {
     "_projectionComment": "2026-11-30 巨大マップ対応（ユーザー要望: 立体が分かるように・カメラの向きを少し変える）: 透視投影にし、見下ろし角を 38→34°、下限 25→18° に。zoomMax 32→44 で遠くまで見渡せる",
     "projection": "perspective",
     "fovDegrees": 40,
-    "maxZ": 900,
     "pitchDegrees": 34,
     "rotateSeconds": 0.45,
     "pitchMin": 18,
@@ -145,8 +151,14 @@
     "dragPitchPerPixel": 0.15,
     "_zoomComment": "2026-11-27 ユーザー指定で全体的に引いた（既定 11→17、建築 14→21、最大 22→32）",
     "zoomDefault": 17,
-    "_zoomMinComment": "2026-12-03 ユーザー指示: 既定の距離より近づけない（キャラを寄りで見せず雰囲気で見せる）→ zoomMin = zoomDefault",
-    "zoomMin": 17,
+    "_zoomMinComment": "2026-12-23 ユーザー「キャラもっと近くで見ても悪くないのでカメラ近づけれるようにしよう」→ 17 から 3 へ（2026-12-03 の「既定の距離より近づけない」はこれで取り消し）。乗り物に乗っている間と着陸の間は zoomDefault まで",
+    "zoomMin": 3,
+    "_closeComment": "仮値: 主人公に寄ったとき（zoomDefault → zoomMin）の見え方。closeFocusHeight=見る点を足元から上げる高さ、closePitchDrop=見下ろし角を浅くする量（度）、closePitchMin=その下限、closeClearDistance=背中側がふさがっているときに確保したい距離、closeRadiusMin=カメラと見る点の最短距離",
+    "closeFocusHeight": 1.0,
+    "closePitchDrop": 16,
+    "closePitchMin": 5,
+    "closeClearDistance": 2.6,
+    "closeRadiusMin": 1.4,
     "zoomMax": 44,
     "_buildZoomComment": "1.0.0: 建築モードはかなり近づける（キャラは隠して球のマーカー）。buildZoomMin まで寄れる",
     "buildZoom": 12,
@@ -176,6 +188,13 @@
     "parachuteFallSpeed": 2.4,
     "fallDamagePerBlock": 5,
     "stepHeight": 0.35,
+    "_crouchComment": "仮値。しゃがみ（#739）: 高さ1マスの隙間に入れる背の高さと、歩く速さ",
+    "crouchHeight": 0.9,
+    "crouchSpeed": 1.5,
+    "_assistComment": "仮値。遊びやすさのごまかし（#741）: ledgeAssist = 空中で足が段の上面のこの高さまで近ければ乗せる、ledgeLiftSpeed = 持ち上げる速さ、sideAssistSpeed = 1マスの木・岩・壁に当たったとき真横へずらす速さ",
+    "ledgeAssist": 0.5,
+    "ledgeLiftSpeed": 6,
+    "sideAssistSpeed": 3.5,
     "_fallComment": "（2026-12-03ユーザー指示）。ダメージ = ceil(落下ブロック数 - safeFallHeight) × fallDamagePerBlock。HP20基準の1ポイントを体力100に換算して5。1ブロック=1マス"
   },
   "manualMining": {
@@ -218,21 +237,39 @@
     "itemSpacing": 0.5
   },
   "build": {
-    "_comment": "仮値。輸送設備を置ける高さの上限、木・岩の上を通せる高さ",
+    "_comment": "仮値。maxLevel = 選べる高さと、床（地形・ブロック類の上面）から設備を置ける高さの上限。obstacleHeight = 木・岩の上を通せる高さ。blockTop = ブロック・土台・斜面を置ける一番上（地形の一番高い所は40）",
+    "blockTop": 64,
     "maxLevel": 12,
     "obstacleHeight": 2,
     "border": 2,
     "maxAreaSide": 32
   },
-  "startInventory": {
-    "_comment": "仮値。新規ワールドの初期持ち物（木材は Hub の発電所（バイオマス発電機と同じ）の燃料、ワイヤーはチュートリアル0-2で電線を引く分）",
+  "grass": {
+    "_comment": "刈れる草（仕様 #679。2026-12-23 から鎌を手に持ったときだけ選べる）。1つ刈ると item が1個入る。フェーズ「農業」の説明「種は草を刈ると手に入ります」に合わせて種。人参とジャガイモは種が無いので、草からまれにそのまま採れる。どれが採れるかは草ごとに決まっていて、weight がその割合（仮）。生える割合は biomes.json の grass",
     "items": [
+      { "item": "seeds", "weight": 12 },
+      { "item": "cotton_seeds", "weight": 4 },
+      { "item": "carrot", "weight": 1 },
+      { "item": "potato", "weight": 1 }
+    ]
+  },
+  "startInventory": {
+    "_comment": "仮値。新規ワールドの初期持ち物（ピッケルと斧は最初から持っている。2026-12-23 に装備枠から持ち物へ移した。木材は Hub の発電所（バイオマス発電機と同じ）の燃料、ケーブルはチュートリアル0-2で電線を引く分（2026-12-22 決定で電線の素材がワイヤーからケーブルになった））",
+    "items": [
+      {
+        "item": "pickaxe",
+        "amount": 1
+      },
+      {
+        "item": "axe",
+        "amount": 1
+      },
       {
         "item": "wood",
         "amount": 60
       },
       {
-        "item": "wire",
+        "item": "cable",
         "amount": 10
       }
     ]
@@ -294,6 +331,14 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ]
     },
@@ -311,7 +356,7 @@
     },
     "_fuelNote": "トラックの燃料（2026-11-27 ユーザー指定: 燃料が無いと走らない）。消費は 75MW（アクセルの踏み込みに比例。自動運転は走行中ずっと）。燃料のエネルギーは発電機と同じ値。トラックターミナルの横に止まると、ターミナルの燃料置き場から自動で給油する",
     "explorer": {
-      "_note": "移動用の探索車（2026-12-03 ユーザー要望、仮値）。積み荷なし・自動運転なし。トラックより速く、未舗装でも速くて滑りにくい。燃料はトラックと同じ表",
+      "_note": "乗用車（2026-12-23 に探索車から改名、仕様 #664。2026-12-03 ユーザー要望、仮値）。積み荷なし・自動運転なし。トラックより速く、未舗装でも速くて滑りにくい。燃料はトラックと同じ表",
       "length": 1.7,
       "width": 1.05,
       "_accelComment": "2026-12-04 ユーザー「探索車加速性能高すぎる」→ 11→5 にしたが、続けて「もっとトルク高くていい」→ 発進は力強く高速の伸びは穏やかに: accel 10・torqueFalloff 0.65（未舗装で 0→時速36km 1.4秒、54km 3.0秒、65km 5.6秒。元の11は65kmまで3.2秒）。後退の加速 3.5。仮値",
@@ -370,8 +415,81 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ]
+    },
+    "offroad_explorer": {
+      "_note": "探索車（仕様 #664、仮値）: サスペンションの効いたオフロード車。climbRocks = 石を乗り越える（rockSpeed: 石の上での最高速度の割合、rockLift: 石の上で車体が持ち上がる高さ）",
+      "length": 1.9,
+      "width": 1.15,
+      "accel": 10,
+      "torqueFalloff": 0.65,
+      "brake": 20,
+      "reverseAccel": 3.5,
+      "maxSpeedRoad": 20,
+      "maxSpeedOffroad": 20,
+      "maxReverse": 7,
+      "drag": 0.2,
+      "rolling": 1.0,
+      "steerRate": 2.8,
+      "steerFullSpeed": 4,
+      "gripRoad": 8,
+      "gripOffroad": 8,
+      "bounce": 0.3,
+      "modelScale": 0.72,
+      "fuelMW": 75,
+      "fuelSlots": 1,
+      "cargo": false,
+      "autoDrive": false,
+      "fuels": [
+        {
+          "item": "wood",
+          "energyMJ": 100
+        },
+        {
+          "item": "biomass",
+          "energyMJ": 180
+        },
+        {
+          "item": "solid_biofuel",
+          "energyMJ": 450
+        },
+        {
+          "item": "coal",
+          "energyMJ": 300
+        },
+        {
+          "item": "petroleum_coke",
+          "energyMJ": 180
+        },
+        {
+          "item": "packaged_fuel",
+          "energyMJ": 750
+        },
+        {
+          "item": "packaged_turbofuel",
+          "energyMJ": 2000
+        },
+        {
+          "item": "packaged_rocket_fuel",
+          "energyMJ": 3600
+        },
+        {
+          "item": "hydrogen_cylinder",
+          "energyMJ": 1200
+        }
+      ],
+      "climbRocks": true,
+      "rockSpeed": 0.45,
+      "rockLift": 0.42
     },
     "container_truck": {
       "length": 2.6,
@@ -428,6 +546,14 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ],
       "_note": "コンテナトラック（2026-12-03、仮値）。トラックと同じ走り。貨物ターミナルの横に止まると自動でコンテナを受け渡す",
@@ -488,6 +614,14 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ],
       "_note": "液体輸送トラック（2026-12-16、仮値）。トラックと同じ走り。タンク（buildings の fluidCapacity）に液体・気体を1種類だけ積む。液体トラックターミナルに止まると fluidPerSecond m³/秒で積み下ろし",
@@ -585,6 +719,14 @@
         {
           "item": "hydrogen_cylinder",
           "energyMJ": 1200
+        },
+        {
+          "item": "fuel_cell",
+          "energyMJ": 4000
+        },
+        {
+          "item": "nimh_battery",
+          "energyMJ": 2400
         }
       ]
     },
@@ -628,7 +770,7 @@
         ]
       },
       "diesel": {
-        "_note": "ディーゼル機関車: 液体燃料（m³）。パック燃料1つ＝1 m³",
+        "_note": "ディーゼル軌道車: 液体燃料（m³）。パック燃料1つ＝1 m³",
         "maxSpeed": 15,
         "accel": 2.6,
         "brake": 4,
@@ -656,7 +798,7 @@
         }
       },
       "electric": {
-        "_note": "電気機関車: 電化線路の上で電気が届いているときだけ走る。いちばん速く力が強い",
+        "_note": "電気軌道車: 電化線路の上で電気が届いているときだけ走る。いちばん速く力が強い",
         "maxSpeed": 22,
         "accel": 3.6,
         "brake": 5,
@@ -696,15 +838,8 @@
     "facingHoldSeconds": 0.5
   },
   "hotbar": {
-    "_comment": "仕様8-5。2026-12-03 ユーザー指示でソナーは V キーの常備機能、ピッケル・斧は装備枠の道具になったため、固定スロットは無い。装備は手に入れると空きスロットへ自動で入る。",
+    "_comment": "仕様8-5。2026-12-03 ユーザー指示でソナーは V キーの常備機能、2026-12-23 ユーザー指示でピッケル・斧も装備枠からここへ移した。固定スロットは無い。装備は手に入れると空きスロットへ自動で入る。",
     "fixed": []
-  },
-  "gear": {
-    "_comment": "2026-12-03 ユーザー指示。持ち物画面の装備枠に入れておく道具。新規ワールドと、この仕組みより前のセーブは両方を装備した状態で始まる",
-    "startEquipped": {
-      "pickaxe": "pickaxe",
-      "axe": "axe"
-    }
   },
   "loadGuard": {
     "_comment": "仕様24-3・24-4。しきい値と継続秒数はすべて仮値。どれかが sustainSeconds 続くと緊急一時停止する。再開後 graceSeconds は再判定しない。",

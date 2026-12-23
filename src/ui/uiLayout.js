@@ -25,7 +25,7 @@ export const UI_TARGETS = [
   { id: 'pedals', group: 'buttons', label: 'ペダル（運転中）', selector: '.drive-pad--pedals', fallback: { land: [0.771, 0.728, 0.218, 0.244], port: [0.534, 0.862, 0.442, 0.124] } },
 
   // 画面の表示（HUD）
-  { id: 'task', group: 'hud', label: '作業（課題）', selector: '.hud-task', fallback: { land: [0.012, 0.028, 0.254, 0.172], port: [0.019, 0.055, 0.629, 0.086], compact: [0.019, 0.083, 0.53, 0.083] } },
+  { id: 'task', group: 'hud', label: '課題', selector: '.hud-task', fallback: { land: [0.012, 0.028, 0.254, 0.172], port: [0.019, 0.055, 0.629, 0.086], compact: [0.019, 0.083, 0.53, 0.083] } },
   { id: 'menu', group: 'hud', label: '右上のメニュー', selector: '.hud-topright', fallback: { land: [0.629, 0.017, 0.362, 0.089], port: [0.019, 0.007, 0.961, 0.041], compact: [0.08, 0.005, 0.9, 0.041] } },
   { id: 'compass', group: 'hud', label: 'コンパス', selector: '.compass-bar', fallback: { land: [0.3, 0.614, 0.4, 0.117], port: [0.14, 0.148, 0.72, 0.048], compact: [0.019, 0.05, 0.79, 0.029] } },
   { id: 'clock', group: 'hud', label: '時計', selector: '.hud-clock', fallback: { land: [0.612, 0.535, 0.088, 0.067], port: [0.14, 0.198, 0.299, 0.027], compact: [0.82, 0.052, 0.16, 0.022] } },
@@ -39,6 +39,7 @@ export const UI_TARGETS = [
   { id: 'buildCamera', group: 'hud', label: '建築中のカメラボタン', selector: '.build-camera', fallback: { land: [0.019, 0.267, 0.109, 0.122], port: [0.743, 0.473, 0.228, 0.052] } },
   { id: 'driveBar', group: 'hud', label: '運転中の表示', selector: '.drive-bar', fallback: { land: [0.342, 0.836, 0.316, 0.147], port: [0.019, 0.79, 0.961, 0.058] } },
   { id: 'shuttle', group: 'hud', label: 'シャトルの表示', selector: '.shuttle-banner', fallback: { land: [0.411, 0, 0.177, 0.15], port: [0.314, 0, 0.372, 0.064] } },
+  { id: 'powerAlert', group: 'hud', label: '電力不足の表示', selector: '.power-alert', fallback: { land: [0.36, 0.103, 0.28, 0.123], port: [0.18, 0.162, 0.64, 0.07], compact: [0.18, 0.25, 0.64, 0.07] } },
   { id: 'launch', group: 'hud', label: '打ち上げボタン', selector: '.launch-button', fallback: { land: [0.475, 0.45, 0.153, 0.1], port: [0.447, 0.764, 0.32, 0.043] } },
 
   // パネル・ダイアログ・通知
@@ -46,8 +47,10 @@ export const UI_TARGETS = [
   { id: 'palette', group: 'dialogs', label: '建築メニュー', selector: '.build-palette', fallback: { land: [0.557, 0.145, 0.433, 0.839], port: [0.004, 0.515, 0.995, 0.478], compact: [0.01, 0.635, 0.98, 0.36] } },
   { id: 'mining', group: 'dialogs', label: '採掘', selector: '.mining', fallback: { land: [0.604, 0, 0.378, 1], port: [0.032, 0.643, 0.937, 0.343] } },
   { id: 'logi', group: 'dialogs', label: '通信（Logi のセリフ）', selector: '.logi-comms__card', fallback: { land: [0.247, 0.7, 0.506, 0.11], port: [0.019, 0.83, 0.961, 0.055], compact: [0.019, 0.83, 0.961, 0.055] } },
+  { id: 'tutorial', group: 'dialogs', label: 'チュートリアルの案内', selector: '.tutorial-guide:not(.is-inline)', fallback: { land: [0.012, 0.3, 0.254, 0.2], port: [0.019, 0.17, 0.961, 0.1], compact: [0.019, 0.17, 0.961, 0.08] } },
   { id: 'toasts', group: 'dialogs', label: '通知', selector: '.hud-toasts', fallback: { land: [0.257, 0.111, 0.487, 0.083], port: [0.019, 0.162, 0.961, 0.037], compact: [0.019, 0.25, 0.961, 0.03] } },
-  { id: 'guard', group: 'dialogs', label: '負荷の警告', selector: '.guard-dialog', fallback: { land: [0.112, 0.164, 0.776, 0.671], port: [0, 0.292, 1, 0.415] } },
+  { id: 'pause', group: 'dialogs', label: '一時停止の画面', selector: '.pause-dialog', fallback: { land: [0.25, 0.3, 0.5, 0.4], port: [0.04, 0.4, 0.92, 0.2] } },
+  { id: 'guard', group: 'dialogs', label: '負荷の警告', selector: '.guard-dialog:not(.pause-dialog)', fallback: { land: [0.112, 0.164, 0.776, 0.671], port: [0, 0.292, 1, 0.415] } },
 ];
 
 export const UI_TARGET_BY_ID = new Map(UI_TARGETS.map((target) => [target.id, target]));

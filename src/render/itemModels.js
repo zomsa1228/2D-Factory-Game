@@ -198,6 +198,43 @@ function ingot(k, color) {
   k.box(shade(color, 0.8), 0.05, 0.004, 0.12, 0, 0.075, 0);
 }
 
+/* ---------- 同じ形を使い回す部品 ---------- */
+/** 管（鋼管・鉄管） */
+function tube(k, c) {
+  k.pipe(c, 0.28, 0.105, 0, 0.0525, 0, 'z', { tessellation: 8 });
+  k.pipe('#17191c', 0.282, 0.07, 0, 0.0525, 0, 'z', { tessellation: 8 });
+  k.pipe(shade(c, 1.25), 0.025, 0.113, 0, 0.0525, -0.1, 'z', { tessellation: 8 });
+  k.pipe(shade(c, 1.25), 0.025, 0.113, 0, 0.0525, 0.1, 'z', { tessellation: 8 });
+}
+
+/** 銃のバレル: 薬室側が太い筒と銃口 */
+function gunBarrel(k, c) {
+  k.pipe(c, 0.28, 0.042, 0, 0.04, 0, 'z', { tessellation: 10 });
+  k.pipe(shade(c, 0.85), 0.09, 0.075, 0, 0.04, -0.095, 'z', { tessellation: 10 });
+  k.pipe(shade(c, 1.3), 0.012, 0.08, 0, 0.04, -0.05, 'z', { tessellation: 10 });
+  k.pipe(shade(c, 1.3), 0.03, 0.054, 0, 0.04, 0.125, 'z', { tessellation: 10 });
+  k.pipe('#17191c', 0.004, 0.026, 0, 0.04, 0.141, 'z', { tessellation: 8 });
+}
+
+/** 銃のボルト: 丸い本体と、横に出たハンドル */
+function gunBolt(k, c) {
+  k.pipe(c, 0.2, 0.062, -0.02, 0.034, 0, 'z', { tessellation: 10 });
+  k.pipe(shade(c, 1.25), 0.04, 0.046, -0.02, 0.034, 0.115, 'z', { tessellation: 10 });
+  k.pipe(shade(c, 0.7), 0.025, 0.072, -0.02, 0.036, -0.1, 'z', { tessellation: 10 });
+  k.pipe(shade(c, 1.1), 0.09, 0.02, 0.045, 0.036, -0.06, 'x', { tessellation: 8 });
+  k.box(shade(c, 0.7), 0.036, 0.036, 0.036, 0.1, 0.018, -0.06, { ry: Math.PI / 4 });
+}
+
+/** 銃のフレーム: 横に寝かせた機関部（前後に長い胴・握り・用心金）。素材は色と留め具の色で分ける */
+function gunFrame(k, c, pin) {
+  k.box(c, 0.07, 0.045, 0.27, -0.04, 0, 0);
+  k.box(shade(c, 0.8), 0.03, 0.047, 0.15, -0.055, 0, 0.02);
+  k.box(shade(c, 0.9), 0.11, 0.04, 0.055, 0.045, 0, -0.095, { ry: 0.3 });
+  k.box(shade(c, 0.7), 0.05, 0.02, 0.012, 0.02, 0.012, 0.03);
+  k.box(shade(c, 0.7), 0.012, 0.02, 0.09, 0.045, 0.012, -0.012);
+  for (const z of [-0.105, 0.105]) k.cylinder(pin, 0.008, 0.02, 0.02, -0.03, 0.045, z, { tessellation: 8 });
+}
+
 /* ---------- アイテムごとのモデル ---------- */
 const BUILDERS = {
   iron_ore: (k, c) => orePile(k, c, '#4f5358', 11),
@@ -214,6 +251,7 @@ const BUILDERS = {
     for (const [x, , z, h, tilt] of crystals) k.cylinder(c, h, 0.045, 0, x, 0.02, z, { tessellation: 5, rz: tilt * 0.6, rx: tilt * 0.4 });
   },
   bauxite: (k, c) => orePile(k, c, '#8e4430', 61, { rough: 0.3 }),
+  nickel_ore: (k, c) => orePile(k, c, '#5d6b52', 66, { rough: 0.36 }),
   wood: (k, c) => {
     for (const [x, y] of [[-0.05, 0.045], [0.05, 0.045], [0, 0.125]]) {
       k.pipe(c, 0.26, 0.09, x, y, 0, 'z', { tessellation: 7 });
@@ -224,6 +262,17 @@ const BUILDERS = {
   copper_ingot: (k, c) => ingot(k, c),
   steel_ingot: (k, c) => ingot(k, c),
   aluminum_ingot: (k, c) => ingot(k, c),
+  nickel_ingot: (k, c) => ingot(k, c),
+  pure_nickel: (k, c) => {
+    ingot(k, c);
+    k.box('#5fb39a', 0.155, 0.02, 0.04, 0, 0.03, 0); // 純度を上げた印の帯
+  },
+  nickel_oxide: (k, c) => {
+    // 焼いてできた粉の山
+    k.cylinder(c, 0.1, 0.26, 0.03, 0, 0, 0, { tessellation: 9 });
+    k.rock(shade(c, 1.2), 0.035, 0.07, 0.02, 0.05, 91, { subdivisions: 0, rough: 0.3 });
+    k.rock(shade(c, 0.8), 0.03, -0.07, 0.02, -0.05, 92, { subdivisions: 0, rough: 0.3 });
+  },
   iron_plate: (k, c) => {
     k.slab(shade(c, 0.85), 0.24, 0.025, 0.24, 0.035, 0, 0, 0, { ry: 0.12 });
     k.slab(c, 0.24, 0.025, 0.24, 0.035, 0, 0.025, 0);
@@ -268,12 +317,24 @@ const BUILDERS = {
       k.box(DARK, 0.04, 0.004, 0.008, x, 0.101, z, { ry });
     }
   },
-  steel_pipe: (k, c) => {
-    k.pipe(c, 0.28, 0.105, 0, 0.0525, 0, 'z', { tessellation: 8 });
-    k.pipe('#17191c', 0.282, 0.07, 0, 0.0525, 0, 'z', { tessellation: 8 });
-    k.pipe(shade(c, 1.25), 0.025, 0.113, 0, 0.0525, -0.1, 'z', { tessellation: 8 });
-    k.pipe(shade(c, 1.25), 0.025, 0.113, 0, 0.0525, 0.1, 'z', { tessellation: 8 });
+  steel_pipe: (k, c) => tube(k, c),
+  /* 銃の部品（gen-guns.py の PARTS）。鉄と鋼は形を同じにして色で分ける */
+  iron_pipe: (k, c) => tube(k, c),
+  steel_rod: (k, c) => {
+    for (const [x, y] of [[-0.024, 0.018], [0.024, 0.018], [0, 0.056]]) {
+      k.pipe(c, 0.28, 0.038, x, y, 0, 'z', { tessellation: 6 });
+      for (const z of [-0.132, 0.132]) k.pipe(shade(c, 1.35), 0.02, 0.041, x, y, z, 'z', { tessellation: 6 });
+    }
   },
+  iron_barrel: (k, c) => gunBarrel(k, c),
+  steel_barrel: (k, c) => gunBarrel(k, c),
+  iron_bolt: (k, c) => gunBolt(k, c),
+  steel_bolt: (k, c) => gunBolt(k, c),
+  wood_frame: (k, c) => gunFrame(k, c, BRASS),
+  iron_frame: (k, c) => gunFrame(k, c, GUNMETAL),
+  steel_frame: (k, c) => gunFrame(k, c, STEEL),
+  aluminum_frame: (k, c) => gunFrame(k, c, DARK),
+  polymer_frame: (k, c) => gunFrame(k, c, ORANGE),
   steel_beam: (k, c) => {
     k.box(c, 0.13, 0.02, 0.28, 0, 0, 0);
     k.box(shade(c, 0.85), 0.026, 0.08, 0.28, 0, 0.02, 0);
@@ -306,6 +367,22 @@ const BUILDERS = {
     k.box('#e2a23b', 0.147, 0.02, 0.06, 0, 0.04, 0);
     k.cylinder('#d24a3c', 0.03, 0.03, 0.03, 0, 0.12, -0.06, { tessellation: 8 });
     k.cylinder('#202226', 0.03, 0.03, 0.03, 0, 0.12, 0.06, { tessellation: 8 });
+  },
+  nimh_battery: (k, c) => {
+    // 円筒の電池を3本束ねたもの
+    for (const x of [-0.065, 0, 0.065]) {
+      k.cylinder(c, 0.15, 0.06, 0.06, x, 0, 0, { tessellation: 10 });
+      k.cylinder('#c9c5b2', 0.03, 0.062, 0.062, x, 0.1, 0, { tessellation: 10 });
+      k.cylinder(GUNMETAL, 0.015, 0.024, 0.024, x, 0.15, 0, { tessellation: 8 });
+    }
+    k.box(DARK, 0.2, 0.03, 0.07, 0, 0.045, 0);
+  },
+  fuel_cell: (k, c) => {
+    // 板を重ねた形（両端の押さえ板と、間の薄い板）
+    k.slab(GUNMETAL, 0.2, 0.025, 0.2, 0.02, 0, 0, 0);
+    for (let i = 0; i < 5; i += 1) k.box(i % 2 ? '#f4c7e8' : c, 0.17, 0.018, 0.17, 0, 0.025 + i * 0.02, 0);
+    k.slab(GUNMETAL, 0.2, 0.025, 0.2, 0.02, 0, 0.125, 0);
+    for (const x of [-0.05, 0.05]) k.cylinder('#c9c5b2', 0.03, 0.03, 0.03, x, 0.15, 0, { tessellation: 8 });
   },
   heat_sink: (k, c) => {
     k.box(shade(c, 0.85), 0.21, 0.025, 0.24, 0, 0, 0);
@@ -374,11 +451,18 @@ const BUILDERS = {
   oxygen: (k, c) => gasCloud(k, c),
   hydrogen: (k, c) => gasCloud(k, c),
   ammonia: (k, c) => gasCloud(k, c),
+  carbon_monoxide: (k, c) => gasCloud(k, c),
+  carbon_dioxide: (k, c) => gasCloud(k, c),
+  ozone: (k, c) => gasCloud(k, c),
+  nitric_acid: (k, c) => droplet(k, c),
   empty_cylinder: (k) => cylinderBottle(k, null),
   nitrogen_cylinder: (k, c) => cylinderBottle(k, c),
   oxygen_cylinder: (k, c) => cylinderBottle(k, c),
   hydrogen_cylinder: (k, c) => cylinderBottle(k, c),
   ammonia_cylinder: (k, c) => cylinderBottle(k, c),
+  carbon_monoxide_cylinder: (k, c) => cylinderBottle(k, c),
+  carbon_dioxide_cylinder: (k, c) => cylinderBottle(k, c),
+  ozone_cylinder: (k, c) => cylinderBottle(k, c),
   crude_oil: (k, c) => droplet(k, '#2b2622'),
   heavy_oil_residue: (k, c) => droplet(k, c),
   // 2026-12-16: 箱のままだった液体（燃料・ターボ燃料・ロケット燃料・アルミナ溶液・間欠泉）
@@ -555,10 +639,41 @@ const BUILDERS = {
     k.slab(GUNMETAL, 0.06, 0.05, 0.05, 0.01, 0, -0.007, 0.125); // 2026-12-17: 頭の板と上面が 1mm でちらついた → 少し高く
     k.box(ORANGE, 0.062, 0.01, 0.02, 0, 0.034, 0.125);
   },
-  // ピッケル（装備枠の道具。2026-12-03）: 採掘ツールと同じ形
+  // ピッケル（手に持つ道具）: 採掘ツールと同じ形
   pickaxe: (k) => BUILDERS.tool_hand_tool(k),
+  // クワ（畑を耕す。2026-12-23）: 斧と同じ木の柄。+Z が頭で、幅の広い刃が柄と直角に下（-Y）へ出る
+  hoe: (k) => {
+    k.box('#6b4a2e', 0.026, 0.028, 0.4, 0, 0, -0.02);
+    for (const z of [-0.2, -0.18, -0.16, -0.14]) k.box('#3a2416', 0.032, 0.032, 0.008, 0, -0.002, z);
+    k.box(DARK, 0.028, 0.032, 0.012, 0, -0.002, -0.222);
+    k.slab(GUNMETAL, 0.044, 0.044, 0.044, 0.008, 0, -0.008, 0.18);
+    k.box(ORANGE, 0.046, 0.01, 0.016, 0, 0.036, 0.18);
+    // 刃: 根元の首から下へ広がる板。先だけ明るい鋼
+    k.box(GUNMETAL, 0.03, 0.04, 0.016, 0, -0.045, 0.192);
+    k.box(STEEL, 0.13, 0.05, 0.014, 0, -0.09, 0.192);
+    k.box(shade(STEEL, 1.1), 0.142, 0.03, 0.012, 0, -0.118, 0.192);
+    k.box('#eef2f5', 0.142, 0.008, 0.007, 0, -0.125, 0.192);
+  },
+  // 鎌（草を刈る。2026-12-23）: 短い木の柄に、+X 側へ弧を描く細い刃
+  sickle: (k) => {
+    k.box('#6b4a2e', 0.03, 0.032, 0.2, 0, 0, -0.1);
+    for (const z of [-0.17, -0.15, -0.13, -0.11]) k.box('#3a2416', 0.036, 0.036, 0.008, 0, -0.002, z);
+    k.box(DARK, 0.032, 0.036, 0.012, 0, -0.002, -0.2);
+    k.slab(GUNMETAL, 0.04, 0.036, 0.034, 0.006, 0, -0.002, 0.012);
+    k.box(ORANGE, 0.042, 0.01, 0.014, 0, 0.032, 0.012);
+    const R = 0.12;
+    const steps = 12;
+    for (let i = 0; i < steps; i += 1) {
+      const t = i / (steps - 1);
+      const angle = Math.PI * (1 - t * 1.05); // 柄の先から前へ回り込んで右へ
+      const x = R + R * Math.cos(angle);
+      const z = 0.03 + R * Math.sin(angle) * 1.1;
+      const width = 0.036 * (1 - t * 0.75) + 0.004;
+      k.box(shade(STEEL, 0.95 + t * 0.2), 0.046, 0.012, width, x, 0.008, z, { ry: -angle + Math.PI / 2 });
+    }
+  },
   axe: (k) => {
-    // 斧（装備枠の道具。2026-12-03）: 平らに置いた形。+Z が頭。刃は +X 側へ張り出し、反対側は短い峰
+    // 斧（手に持つ道具）: 平らに置いた形。+Z が頭。刃は +X 側へ張り出し、反対側は短い峰
     k.box('#6b4a2e', 0.028, 0.03, 0.34, 0, 0, -0.03);
     for (const z of [-0.18, -0.16, -0.14, -0.12]) k.box('#3a2416', 0.034, 0.034, 0.008, 0, -0.002, z);
     k.box(DARK, 0.03, 0.034, 0.012, 0, -0.002, -0.2);
@@ -629,6 +744,24 @@ const BUILDERS = {
     }
     k.pipe('#a0743a', 0.015, 0.075, 0, 0.035, -0.02, 'z', { tessellation: 8 });
   },
+  cotton_seeds: (k, c) => {
+    // 種に白い綿毛が少し残る
+    const spots = [[0, 0], [0.045, 0.02], [-0.04, 0.03], [0.02, -0.045], [-0.035, -0.03]];
+    spots.forEach(([x, z], i) => {
+      k.blob(shade(c, 0.8 + (i % 3) * 0.12), 0.022, x, 0.018, z, { subdivisions: 0, sy: 0.75, sz: 1.3 });
+      k.blob('#f4f1e8', 0.011, x, 0.034, z + 0.012, { subdivisions: 0 });
+    });
+  },
+  cotton: (k, c) => {
+    // はじけた綿の実。下に茶色いがく
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i * Math.PI) / 2 + 0.4;
+      k.blob(shade(c, 0.95 + (i % 2) * 0.06), 0.05, Math.cos(a) * 0.045, 0.075, Math.sin(a) * 0.045, { subdivisions: 1 });
+      k.box('#7a5a3a', 0.035, 0.012, 0.08, Math.cos(a + 0.8) * 0.045, 0.025, Math.sin(a + 0.8) * 0.045, { ry: -a - 0.8 + Math.PI / 2 });
+    }
+    k.blob(shade(c, 1.04), 0.045, 0, 0.11, 0, { subdivisions: 1 });
+    k.pipe('#7a5a3a', 0.08, 0.016, 0, 0.012, -0.08, 'z', { tessellation: 6 });
+  },
   carrot: (k, c) => {
     k.cylinder(c, 0.2, 0.06, 0.012, 0, 0.035, -0.02, { tessellation: 8, rx: Math.PI / 2 });
     for (const r of [-0.4, 0, 0.4]) k.box('#3f8a3a', 0.012, 0.006, 0.08, Math.sin(r) * 0.03, 0.035, -0.14, { ry: r });
@@ -679,6 +812,13 @@ const BUILDERS = {
     k.slab(c, 0.14, 0.12, 0.1, 0.03, 0, 0, 0);
     k.slab(shade(c, 0.85), 0.1, 0.03, 0.07, 0.02, 0, 0.12, 0);
     k.box('#3f8a3a', 0.142, 0.03, 0.06, 0, 0.05, 0);
+  },
+  // 収穫量の肥料: 速度の肥料と同じ袋で、帯が黄色の2本
+  fertilizer_yield: (k, c) => {
+    k.slab(c, 0.14, 0.12, 0.1, 0.03, 0, 0, 0);
+    k.slab(shade(c, 0.85), 0.1, 0.03, 0.07, 0.02, 0, 0.12, 0);
+    k.box('#e7c65a', 0.142, 0.02, 0.06, 0, 0.03, 0);
+    k.box('#e7c65a', 0.142, 0.02, 0.06, 0, 0.07, 0);
   },
   black_powder: (k, c) => {
     k.cylinder('#7a5a3a', 0.11, 0.1, 0.09, 0, 0, 0, { tessellation: 10 });
@@ -987,6 +1127,8 @@ export const ICON_VIEWS = {
   tool_hand_tool: TOP_DIAGONAL,
   pickaxe: TOP_DIAGONAL,
   axe: TOP_DIAGONAL,
+  hoe: { alpha: -Math.PI / 2 - Math.PI / 4, beta: 1.0 },
+  sickle: TOP_DIAGONAL,
   pistol: SIDE,
   rifle: SIDE,
   shotgun: SIDE,
@@ -994,6 +1136,7 @@ export const ICON_VIEWS = {
   object_scanner: SIDE,
   chainsaw: SIDE,
   iron_rod: { alpha: -Math.PI / 2 - 0.9, beta: 0.8 },
+  steel_rod: { alpha: -Math.PI / 2 - 0.9, beta: 0.8 },
   bow: TOP_DIAGONAL,
   fish: SIDE,
   cooked_fish: { alpha: -Math.PI / 2 - 0.6, beta: 0.75 },

@@ -4,13 +4,13 @@
  * - 武器のモデルはアイテムと同じもの（itemModels.js）を大きくして、右手の位置に毎フレーム置く（骨の子にはしない。
  *   GLB は左右反転の下にあるため、世界の座標で向きを決める）。
  * - 腕は 2 本の骨の IK（肩→ひじ→手首）で、キーポーズ（体の座標）へ寄せる。重み 0 ではモーキャプの腕のまま。
- * - 剣・短剣: 振りかぶり → 打ち込み → 振り抜き → 戻し。続けて振ると袈裟斬り（右上→左下）と逆袈裟（左下→右上）を交互に。
+ * - 剣・短剣: 振りかぶり → 打ち込み → 振り抜き → 体の右側の構えへ戻す。続けて振ると SLASHES の順に型が変わる（仕様 #748）。
  *   当たる瞬間（contact）は打ち込みの途中。ゲーム側はこの時刻に当たり判定と音を出す。
  * - 銃: 構え（ボルトアクションライフルは両手で前へ、ライフルは肩付け）へ素早く上げ、撃つと反動で跳ねる。撃ったあと少し構えたまま待って下ろす。
  *   ライフルは構えていなくても両手で低く持つ。
  * - 使っていない間は背中に背負う（2026-12-03 ユーザー指示）。重い側（切っ先・銃口・つるはしの頭）を下へ向ける。
  *   剣は振っている間と振り終えて少しの間、銃は構えている間だけ手に持つ。つるはし（採掘ツール）は常に背中で、採掘中だけ GLB の道具を手に持つ。
- * - ボルトアクションライフル（単発）は撃つたびに左手でボルトを引いて戻す（コッキング）。ライフルは弾倉を外して入れ替え、ボルトを引くリロード（2026-12-03）。
+ * - ボルトアクションは左手で先台を支えたまま、右手でボルトを引いて押す。レバーアクションは右手でレバーを下へ開いて戻す（仕様 #747・#748）。ライフルは弾倉を外して入れ替え、ボルトを引くリロード（2026-12-03）。
  *   音はこの動きの瞬間に ctx.cue(name) で知らせる（boltAction / magOut / magIn / boltRelease）。
  * - チェーンソー: 押している間だけ両手で腰の前に構え、回っている間はバーを下げて左右にゆっくり振り、細かく震わせる（2026-12-03）。
  * - 刃の軌跡は細く薄い帯を一瞬だけ（攻撃エフェクトは控えめに、というユーザー指示）。
@@ -31,10 +31,13 @@ export const WEAPON_SPECS = {
   // 装備枠のピッケル・斧（2026-12-03）。背中だけ（採掘中は GLB の道具を手に持つ）。頭を下へ
   pickaxe: { kind: 'tool', scale: 1.7, grip: [0, 0, -0.1], back: { center: [0, 0, 0], dir: [0.38, -0.92, 0] } },
   axe: { kind: 'tool', scale: 1.7, grip: [0, 0, -0.12], back: { center: [0, 0, 0], dir: [0.38, -0.92, 0] } },
+  // クワ・鎌（2026-12-23）: 選んでいる間ずっと手に持つ（held）。振りは刃物と同じ仕組み
+  hoe: { kind: 'blade', tool: true, held: true, scale: 1.9, grip: [0, 0, -0.16], base: [0, 0, 0.1], tip: [0, -0.06, 0.2], back: { center: [0, 0, 0], dir: [0.38, -0.92, 0] } },
+  sickle: { kind: 'blade', tool: true, held: true, scale: 1.7, grip: [0, 0, -0.12], base: [0.02, 0, 0.06], tip: [0.12, 0, 0.16], back: { center: [0, 0, 0], dir: [0.38, -0.92, 0] } },
   dagger: { kind: 'blade', scale: 1.5, grip: [0, 0.006, -0.1], base: [0, 0.006, -0.03], tip: [0, 0.006, 0.155], back: { center: [0, 0, 0.03], dir: [0.3, -0.95, 0] } },
   sword: { kind: 'blade', scale: 2.1, grip: [0, 0.006, -0.155], base: [0, 0.006, -0.06], tip: [0, 0.006, 0.21], back: { center: [0, 0, 0.03], dir: [0.38, -0.92, 0] } },
   // ボルトアクションライフル（id は古いセーブのため pistol のまま。2026-12-05 ユーザー「単発銃はピストルではなくライフル」）
-  // bolt = ボルトハンドルの位置（閉じた所）。撃つたび・リロードで左手が引いて戻す
+  // bolt = ボルトハンドルの位置（閉じた所）。撃つたび・リロードで右手が引いて押す
   pistol: { kind: 'gun', scale: 1.15, grip: [0, 0.02, -0.08], fore: [0, 0.075, 0.14], butt: [0, 0.07, -0.28], muzzle: [0, 0.125, 0.43], bolt: [0.04, 0.14, -0.04], clipGuide: [0, 0.165, -0.0], recoil: 0.9, back: { center: [0, 0.12, 0.06], dir: [-0.4, -0.92, 0] } },
   // チェーンソー: 右手で後ろハンドル、左手で上ハンドル。背負うときは重いエンジンを下（バーを上）へ
   chainsaw: { kind: 'saw', scale: 1.6, grip: [0, 0.125, -0.15], fore: [0.02, 0.17, 0.02], muzzle: [0, 0.054, 0.3], back: { center: [0, 0.08, 0.05], dir: [-0.35, 0.93, 0] } },
@@ -50,26 +53,48 @@ export const WEAPON_SPECS = {
  * twist > 0 = 右肩を後ろへ引く（振りかぶり）、< 0 = 左へ振り抜く。pole はひじの向き。
  */
 export const SLASHES = { // 一人称の手前の剣・短剣・槍も同じ振りを使う（systems/fpToolView.js、2026-12-16）
+  // 剣（仕様 #748）: 横振り（右肩の横から左へ）→ 横振り（左から右へ）→ 縦振り → 突き。続けて振るとこの順に出る
   sword: [
-    { // 袈裟斬り: 右肩の上から左下へ
+    {
+      fp: 'toLeft',
       keys: [
-        { t: 0.13, wrist: [-0.06, 0.2, 0.06], dir: [-0.25, 0.55, 0.8], twist: 0.45, lean: -0.04, pole: [-1, -0.1, 0.4] },
-        { t: 0.21, wrist: [0.12, -0.2, -0.38], dir: [0.45, -0.42, -0.8], twist: -0.3, lean: 0.12, pole: [-0.6, -1, 0.3] },
-        { t: 0.32, wrist: [0.3, -0.33, -0.12], dir: [0.65, -0.7, 0.3], twist: -0.5, lean: 0.1, pole: [-0.4, -1, 0.5] },
+        { t: 0.15, wrist: [-0.22, 0.0, -0.1], dir: [-0.8, 0.25, 0.35], twist: 0.5, lean: -0.02, pole: [-1, -0.5, 0.3] },
+        { t: 0.24, wrist: [0.08, -0.1, -0.42], dir: [-0.1, 0, -1], twist: -0.05, lean: 0.1, pole: [-0.6, -1, 0.3] },
+        { t: 0.36, wrist: [0.32, -0.16, -0.2], dir: [0.9, -0.05, -0.1], twist: -0.5, lean: 0.06, pole: [-0.4, -1, 0.4] },
       ],
-      contact: 0.17, end: 0.62,
+      contact: 0.21, end: 0.7,
     },
-    { // 逆袈裟: 左下から右上へ
+    {
+      fp: 'toRight',
       keys: [
-        { t: 0.1, wrist: [0.25, -0.3, -0.15], dir: [0.6, -0.65, -0.2], twist: -0.45, lean: 0.08, pole: [-0.4, -1, 0.5] },
-        { t: 0.19, wrist: [-0.05, -0.02, -0.42], dir: [-0.45, 0.25, -0.85], twist: 0.15, lean: 0.06, pole: [-0.7, -1, 0.2] },
-        { t: 0.3, wrist: [-0.2, 0.12, -0.26], dir: [-0.75, 0.55, -0.1], twist: 0.4, lean: 0, pole: [-1, -0.4, 0.3] },
+        { t: 0.13, wrist: [0.28, -0.12, -0.2], dir: [0.9, 0.1, 0.1], twist: -0.5, lean: 0.04, pole: [-0.4, -1, 0.4] },
+        { t: 0.22, wrist: [0.0, -0.08, -0.43], dir: [0.1, 0, -1], twist: 0, lean: 0.1, pole: [-0.6, -1, 0.3] },
+        { t: 0.34, wrist: [-0.22, -0.08, -0.24], dir: [-0.9, 0.05, -0.05], twist: 0.45, lean: 0.02, pole: [-1, -0.6, 0.3] },
       ],
-      contact: 0.15, end: 0.6,
+      contact: 0.19, end: 0.68,
+    },
+    { // 頭の上へ振りかぶり、正面へ振り下ろす
+      fp: 'down',
+      keys: [
+        { t: 0.17, wrist: [0.06, 0.34, -0.04], dir: [0.05, 0.7, 0.7], twist: 0.2, lean: -0.08, pole: [-1, 0.2, -0.2] },
+        { t: 0.26, wrist: [0.07, -0.04, -0.45], dir: [0, 0.15, -1], twist: -0.05, lean: 0.12, pole: [-0.7, -1, 0.2] },
+        { t: 0.37, wrist: [0.07, -0.32, -0.34], dir: [0, -0.7, -0.7], twist: -0.15, lean: 0.2, pole: [-0.7, -1, 0.3] },
+      ],
+      contact: 0.23, end: 0.74,
+    },
+    { // 柄を右腰の横へ引き、剣先を正面へ向けてまっすぐ突く
+      fp: 'thrust',
+      keys: [
+        { t: 0.16, wrist: [-0.02, -0.36, 0.06], dir: [0.05, 0.12, -1], twist: 0.45, lean: -0.02, pole: [-1, -0.3, 0.6] },
+        { t: 0.24, wrist: [0.02, -0.1, -0.5], dir: [0, 0.02, -1], twist: -0.3, lean: 0.14, pole: [-0.8, -1, 0.2] },
+        { t: 0.38, wrist: [0.02, -0.12, -0.43], dir: [0, 0.02, -1], twist: -0.2, lean: 0.1, pole: [-0.8, -1, 0.2] },
+      ],
+      contact: 0.21, end: 0.7,
     },
   ],
   dagger: [
     { // 右から左へ水平に
+      fp: 'toLeft',
       keys: [
         { t: 0.07, wrist: [-0.12, -0.12, -0.22], dir: [-0.85, 0.05, -0.5], twist: 0.35, lean: 0, pole: [-1, -0.6, 0.3] },
         { t: 0.13, wrist: [0.1, -0.14, -0.4], dir: [0.15, -0.05, -1], twist: 0, lean: 0.08, pole: [-0.6, -1, 0.3] },
@@ -78,12 +103,33 @@ export const SLASHES = { // 一人称の手前の剣・短剣・槍も同じ振�
       contact: 0.1, end: 0.38,
     },
     { // 左から右へ切り返す
+      fp: 'toRight',
       keys: [
         { t: 0.06, wrist: [0.22, -0.18, -0.25], dir: [0.8, -0.1, -0.4], twist: -0.35, lean: 0.04, pole: [-0.4, -1, 0.4] },
         { t: 0.12, wrist: [0, -0.12, -0.43], dir: [-0.1, 0, -1], twist: 0.05, lean: 0.08, pole: [-0.6, -1, 0.3] },
         { t: 0.2, wrist: [-0.18, -0.12, -0.3], dir: [-0.85, 0.05, -0.4], twist: 0.3, lean: 0.02, pole: [-1, -0.6, 0.3] },
       ],
       contact: 0.09, end: 0.36,
+    },
+  ],
+  hoe: [
+    { // 右肩の上から足元の土へ打ち下ろし、手前へ引く
+      keys: [
+        { t: 0.16, wrist: [0.02, 0.16, 0.02], dir: [-0.1, 0.8, 0.5], twist: 0.2, lean: -0.05, pole: [-1, -0.2, 0.3] },
+        { t: 0.27, wrist: [0.08, -0.28, -0.38], dir: [0.05, -0.55, -0.85], twist: -0.1, lean: 0.24, pole: [-0.7, -1, 0.3] },
+        { t: 0.42, wrist: [0.06, -0.32, -0.2], dir: [0.05, -0.75, -0.6], twist: 0.05, lean: 0.2, pole: [-0.7, -1, 0.4] },
+      ],
+      contact: 0.24, end: 0.72,
+    },
+  ],
+  sickle: [
+    { // 低い所を右から左へ刈る
+      keys: [
+        { t: 0.1, wrist: [-0.16, -0.32, -0.2], dir: [-0.9, -0.35, -0.4], twist: 0.35, lean: 0.14, pole: [-1, -0.6, 0.3] },
+        { t: 0.19, wrist: [0.08, -0.36, -0.38], dir: [0.1, -0.45, -1], twist: 0, lean: 0.24, pole: [-0.6, -1, 0.3] },
+        { t: 0.3, wrist: [0.26, -0.34, -0.22], dir: [0.85, -0.35, -0.35], twist: -0.35, lean: 0.16, pole: [-0.4, -1, 0.4] },
+      ],
+      contact: 0.17, end: 0.55,
     },
   ],
   spear: [
@@ -123,6 +169,8 @@ const AIM_LOWER = 0.28;
 const AIM_HOLD = 1.1; // 撃ったあと構えたままでいる秒数
 /** 単発銃のコッキング（撃ってからの秒数）。sound で音を鳴らすと 0.16 秒後に引く・0.46 秒後に戻す音 */
 const COCK = { sound: 0.38, end: 1.0 };
+/** 剣・短剣の構え（右手首は右肩から、左手首は左肩から。体の座標）: 右肩の横に置き、剣先は正面やや上、刃は前。左手は体の左側 */
+const BLADE_STANCE = { wrist: [-0.05, -0.2, -0.22], dir: [0.08, 0.66, -0.75], pole: [-0.8, -1, 0.3], left: [0.14, -0.33, -0.12], leftPole: [0.7, -0.6, 0.6] };
 /** ライフルのリロード（1.8 秒の動き。実際の秒数に合わせて伸び縮み） */
 // 音の瞬間は素材の頭の無音を見込んで早める（弾倉を外す音の山 0.24 秒・はめる音 0.32 秒・ボルト 0.2 秒）
 const RELOAD = { base: 1.8, cues: [[0.18, 'magOut'], [0.92, 'magIn'], [1.3, 'boltRelease']] };
@@ -314,6 +362,8 @@ export function createWeaponRig(scene, ctx) {
 
   const api = {
     get id() { return st.id; },
+    /** 武器を手に持っているか（背負っている間は false） */
+    get inHand() { return Boolean(st.id && st.held); },
     /** 武器を持つ（id = アイテムID、mesh = buildItemModel の結果）。null で手放す */
     set(id, mesh) {
       if (st.mesh && st.mesh !== mesh) st.mesh.dispose();
@@ -389,9 +439,10 @@ export function createWeaponRig(scene, ctx) {
         if (active) st.handTimer = HAND_LINGER; else st.handTimer = Math.max(0, st.handTimer - dt);
         st.slashAge -= dt; // 下の処理で進める
       }
-      const inHand = spec.kind === 'blade' ? st.handTimer > 0
+      const inHand = spec.held ? true : spec.kind === 'blade' ? st.handTimer > 0
         : spec.kind === 'saw' ? (st.sawHeld || st.sawW > 0.01)
         : spec.kind === 'gun' ? (st.aiming || st.aimHold > 0 || st.aimW > 0.01 || st.reloadAge < st.reloadDur || st.cockAge < COCK.end) : false;
+      st.held = inHand;
       if (!inHand) {
         st.aimW = 0; st.sawW = 0;
         samples.length = 0; trail.setEnabled(false);
@@ -405,8 +456,14 @@ export function createWeaponRig(scene, ctx) {
         const carryUp = toWorldN(new Vector3(1, 0, 0));
         let dir = carryDir; let up = carryUp;
         const slash = st.slash;
-        if (slash && st.slashAge < slash.end) {
-          const p = slashPose(slash, st.slashAge);
+        const swinging = Boolean(slash && st.slashAge < slash.end);
+        const p = swinging ? slashPose(slash, st.slashAge) : null;
+        // 剣・短剣は振りの前後を右肩の横の構えにつなぐ（槍は真っすぐ突くだけなので使わない）
+        const guard = st.id !== 'spear';
+        const guardW = !guard ? 0 : swinging ? smooth(clamp(st.slashAge / 0.08, 0, 1)) : smooth(clamp(st.handTimer / 0.2, 0, 1));
+        const guardDir = guard ? toWorldN(v3(BLADE_STANCE.dir)) : carryDir;
+        if (guard) { dir = Vector3.Lerp(carryDir, guardDir, guardW).normalize(); }
+        if (p) {
           // 胴のひねり・前のめり（spine 0.3・chest 0.3・upper_chest 0.4）
           const tw = p.twist * p.w * TWIST_SIGN;
           ctx.addRot('spine', Vector3.Up(), tw * 0.3);
@@ -418,11 +475,25 @@ export function createWeaponRig(scene, ctx) {
           const wristL = rotByTwist(p.wrist, p.twist);
           const target = sh.add(Vector3.TransformNormal(wristL, rm));
           const pole = Vector3.TransformNormal(rotByTwist(p.pole, p.twist), rm).normalize();
-          solveArm('R', target, pole, p.w);
+          const from = guard ? sh.add(Vector3.TransformNormal(v3(BLADE_STANCE.wrist), rm)) : null;
+          const foldedPole = guard ? Vector3.Lerp(toWorldN(v3(BLADE_STANCE.pole)), pole, p.w).normalize() : pole;
+          solveArm('R', guard ? Vector3.Lerp(from, target, p.w) : target, foldedPole, guard ? guardW : p.w);
           const sd = Vector3.TransformNormal(rotByTwist(p.dir, p.twist), rm).normalize();
           const sf = Vector3.TransformNormal(rotByTwist(p.flat, p.twist), rm).normalize();
-          dir = Vector3.Lerp(carryDir, sd, p.w).normalize();
+          dir = Vector3.Lerp(dir, sd, p.w).normalize();
+          // 平らな面は裏表どちらでも同じなので、構えに近い側を選んで途中で裏返らないようにする
+          if (guard && Vector3.Dot(sf, carryUp) < 0) sf.scaleInPlace(-1);
           up = Vector3.Lerp(carryUp, sf, p.w).normalize();
+        } else if (guard) {
+          const sh = nodes['upper_arm.R'].getAbsolutePosition();
+          ctx.updateChain(nodes['hand.R']);
+          solveArm('R', sh.add(Vector3.TransformNormal(v3(BLADE_STANCE.wrist), rm)), toWorldN(v3(BLADE_STANCE.pole)), guardW);
+        }
+        if (guard) {
+          // 左手は体の左側でバランスを取る
+          ctx.updateChain(nodes['hand.L']);
+          const shL = nodes['upper_arm.L'].getAbsolutePosition().clone();
+          solveArm('L', shL.add(Vector3.TransformNormal(v3(BLADE_STANCE.left), rm)), toWorldN(v3(BLADE_STANCE.leftPole)), guardW * 0.8);
         }
         placeWeapon(dir, up);
         // 刃の軌跡: 振りかぶりの終わりから振り抜きまで
@@ -500,6 +571,7 @@ export function createWeaponRig(scene, ctx) {
       const ru = reloading ? (st.reloadAge / st.reloadDur) * RELOAD.base : -1;
       const shotgun = Boolean(spec.perRound ?? st.id === 'shotgun'); // 1発ずつ込める銃（ショットガン・リボルバー）
       const boltRifle = Boolean(spec.boltAction ?? st.id === 'pistol'); // 撃つたびにボルトを操作する
+      let rightT = null; // 右手がグリップを離れるときの行き先（ボルト・レバー）
       const style = st.reloadClips?.style ?? spec.style ?? 'mag';
       if (reloading && spec.clipReload) {
         // ボルトアクション: ボルトを開ける → 5発のクリップを上から押し込む（クリップの数だけ） → ボルトを閉じる
@@ -544,11 +616,16 @@ export function createWeaponRig(scene, ctx) {
       let leftT = foreT();
       const prevCock = st.cockAge;
       st.cockAge += dt;
+      const gripWrist = nodes['hand.R'].getAbsolutePosition().clone();
+      const gripT = () => gripWrist;
       const boltAt = (z) => () => weaponPoint([spec.bolt[0], spec.bolt[1], spec.bolt[2] + z]).add(toWorldN(new Vector3(0.05, 0.02, 0)).scale(0.04));
       if (boltRifle && !reloading && spec.bolt) {
-        // 撃ったあと: 左手でボルトを引いて戻す（コッキング）
+        // 撃ったあと: 左手は先台のまま、右手でボルトを引いて押し、グリップへ戻す（コッキング）
         cues([[COCK.sound, 'boltAction']], prevCock, st.cockAge);
-        if (st.cockAge < COCK.end) leftT = keyed([[0.2, foreT], [0.36, boltAt(0)], [0.46, boltAt(0)], [0.56, boltAt(-0.1)], [0.72, boltAt(-0.1)], [0.82, boltAt(0)], [COCK.end, foreT]], st.cockAge);
+        if (st.cockAge < COCK.end) rightT = keyed([[0.2, gripT], [0.36, boltAt(0)], [0.46, boltAt(0)], [0.56, boltAt(-0.1)], [0.72, boltAt(-0.1)], [0.82, boltAt(0)], [COCK.end, gripT]], st.cockAge);
+      } else if (spec.leverAction && !reloading && st.cockAge < 0.5) {
+        // レバーアクション: 右手でレバーを下へ開いて戻す
+        rightT = gripT().subtract(up.scale(0.09 * Math.sin(Math.PI * clamp((st.cockAge - 0.08) / 0.38, 0, 1))));
       } else if (spec.clipReload && reloading) {
         const clips = st.reloadClips;
         const pouch = () => { ctx.updateChain(nodes.hips); return nodes.hips.getAbsolutePosition().add(Vector3.TransformNormal(new Vector3(0.16, 0.02, -0.12), rm)); };
@@ -576,11 +653,18 @@ export function createWeaponRig(scene, ctx) {
         const mp = spec.mag ?? [0, 0, 0.035];
         const bp = spec.bolt ?? [0, 0.17, 0];
         const mag = (y) => () => weaponPoint([mp[0], mp[1] + y, mp[2]]);
-        const pouch = () => { ctx.updateChain(nodes.hips); return nodes.hips.getAbsolutePosition().add(Vector3.TransformNormal(new Vector3(0.16, 0.02, -0.12), rm)); };
         const bolt = (z) => () => weaponPoint([bp[0], bp[1], bp[2] + z]).add(toWorldN(new Vector3(0.05, 0, 0)).scale(0.05));
-        leftT = keyed([[0, foreT], [0.25, mag(-0.06)], [0.4, mag(-0.06)], [0.68, pouch], [0.85, pouch], [1.08, mag(-0.13)], [1.24, mag(-0.06)],
-          [1.38, bolt(0)], [1.5, bolt(-0.09)], [1.6, bolt(-0.09)], [RELOAD.base, foreT]], ru);
+        // ボルトアクションは左手を先台から離さず、マガジンもボルトも右手で扱う。ほかは左手
+        const side = boltRifle ? -1 : 1;
+        const home = boltRifle ? gripT : foreT;
+        const pouch = () => { ctx.updateChain(nodes.hips); return nodes.hips.getAbsolutePosition().add(Vector3.TransformNormal(new Vector3(0.16 * side, 0.02, -0.12), rm)); };
+        const at = keyed([[0, home], [0.25, mag(-0.06)], [0.4, mag(-0.06)], [0.68, pouch], [0.85, pouch], [1.08, mag(-0.13)], [1.24, mag(-0.06)],
+          [1.38, bolt(0)], [1.5, bolt(-0.09)], [1.6, bolt(-0.09)], [RELOAD.base, home]], ru);
+        if (boltRifle) rightT = at;
+        else leftT = at;
       }
+      // 右手がボルト・レバーへ動く間も、銃は左手と肩で支えたまま動かない（placeWeapon のあとに右腕だけ動かす）
+      if (rightT) solveArm('R', rightT, pole, armW);
       const lpole = Vector3.TransformNormal(Vector3.Lerp(nrm(ready.leftPole), nrm(aim.leftPole), aw).normalize(), rm);
       solveArm('L', leftT, lpole, armW);
     },

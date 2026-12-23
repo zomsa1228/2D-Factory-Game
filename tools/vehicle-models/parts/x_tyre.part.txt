@@ -1,0 +1,12 @@
+partdown 2
+part "Mud tyre" {
+  material "Rubber" (density: 0.00115 g/mm3)
+  color "#3a3d40"
+  made by mold
+  sketch section on xy { half = polygon([[-12, 19], [-14, 27], [-12, 33], [12, 33], [14, 27], [12, 19]]) }
+  tyre = revolve(section, axis: x)
+  sketch lugs_view on yz { lugs = spin(rect(6, 7.4, center: [33.6, 0]), count: 16) }
+  lugs_r = extrude(lugs_view, 12, from: 1)
+  lugs_l = extrude(lugs_view, 12, from: -13)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -4,11 +4,13 @@
  * - 地形はバイオームの色と段の明るさで塗る。地形の計算（computeCell）は重いので、数行ずつ数フレームに分けて描き、
  *   同じ中心・縮尺の絵は使い回す。
  * - 設備（小さな四角）・Hub・自分の位置と向き・目印を重ねる。
+ * - 「工場を見渡す」ボタンから、物の流れと止まった場所を見る画面（overview.js）を開く。
  * - ドラッグで動かす、＋−で縮尺、タップで目印を置く（コンパスに出す／光の柱を立てる）。
  */
 import { el } from './dom.js';
 import { icon } from './icons.js';
-import { padText } from './padGlyphs.js';
+import { guide } from './inputGuide.js';
+import { footprintCenter, rotatedSize } from '../world/buildGrid.js';
 
 const SCALES = [64, 128, 256, 512, 1024]; // 画面の幅に映るマス数
 const RES = 192; // 地形の絵の1辺の点の数
@@ -111,18 +113,17 @@ export class MapView {
     const zoomOut = el('button', { class: 'btn btn--icon', type: 'button', 'aria-label': '広く', onclick: () => this.zoom(1) }, [icon('minus', { size: 18 })]);
     const zoomIn = el('button', { class: 'btn btn--icon', type: 'button', 'aria-label': '狭く', onclick: () => this.zoom(-1) }, [icon('plus', { size: 18 })]);
     const recenter = el('button', { class: 'btn', type: 'button', onclick: () => { this.center = null; this.draw(); } }, [icon('locate', { size: 16 }), '自分の位置']);
+    const overview = el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.game.panels.open('overview') }, [icon('scan-eye', { size: 16 }), el('span', { class: 'btn__label', text: '工場を見渡す' })]);
     this.scaleLabel = el('span', { class: 'map-view__scale' });
     this.pendingBox = el('div', { class: 'map-view__pending', hidden: true });
     this.list = el('div', { class: 'map-view__list' });
     this.renderList();
     this.renderPending();
     return [
-      el('div', { class: 'panel__header' }, [el('h2', { class: 'panel__title', text: 'マップ' }), el('p', { class: 'panel__subtitle', text: 'ドラッグで動かし、タップした場所に目印を置けます。目印はコンパスに出すか、フィールドに光の柱を立てるかを選べます。' }),
-        // コントローラー（2026-12-10）: 右スティックで動かす・LT/RT で縮尺・X で真ん中（十字の所）に目印
-        padText('[RS]動かす　[LT][RT]縮尺　[X]真ん中に目印', 'p', 'map-view__pad')]),
+      el('div', { class: 'panel__header' }, [el('h2', { class: 'panel__title', text: 'マップ' }), guide('p', 'panel__subtitle', '<kb>ドラッグで動かし、クリックした場所に目印を置けます。</kb><touch>なぞって動かし、タップした場所に目印を置けます。</touch><pad>[RS]で動かす　[LT][RT]で縮尺　[X]で真ん中に目印。</pad>目印はコンパスに出すか、フィールドに光の柱を立てるかを選べます。')]),
       el('div', { class: 'map-view' }, [
         el('div', { class: 'map-view__frame' }, [this.canvas, el('span', { class: 'map-view__north', text: '北' }), el('span', { class: 'map-view__cross pad-only', 'aria-hidden': 'true' })]),
-        el('div', { class: 'map-view__tools' }, [zoomOut, this.scaleLabel, zoomIn, recenter]),
+        el('div', { class: 'map-view__tools' }, [zoomOut, this.scaleLabel, zoomIn, recenter, overview]),
         this.pendingBox,
         this.list,
       ]),
@@ -142,10 +143,14 @@ export class MapView {
     this.draw();
   }
 
-  /** コントローラー: 真ん中（十字の所）に目印を置く候補を出す */
+  /** コントローラー: 真ん中（十字の所）をタップしたのと同じ */
   markCenter() {
-    const c = this.viewCenter();
-    this.pending = { x: Math.round(c.x), z: Math.round(c.z) };
+    this.tapAt(this.viewCenter());
+  }
+
+  /** 地図の1か所を押した: 目印を置く候補を出す */
+  tapAt(world) {
+    this.pending = { x: Math.round(world.x), z: Math.round(world.z) };
     this.game.audio?.play('click');
     this.renderPending();
     this.draw();
@@ -177,13 +182,7 @@ export class MapView {
       this.draw();
     });
     canvas.addEventListener('pointerup', (event) => {
-      if (drag && !drag.moved) {
-        const world = this.toWorld(event.clientX, event.clientY);
-        this.pending = { x: Math.round(world.x), z: Math.round(world.z) };
-        this.game.audio?.play('click');
-        this.renderPending();
-        this.draw();
-      }
+      if (drag && !drag.moved) this.tapAt(this.toWorld(event.clientX, event.clientY));
       drag = null;
     });
     canvas.addEventListener('pointercancel', () => { drag = null; });
@@ -245,15 +244,35 @@ export class MapView {
   draw() {
     const canvas = this.canvas;
     if (!canvas) return;
+    const view = this.beginDraw();
+    this.drawTerrain(view);
+    this.drawBuildings(view);
+    this.drawHub(view);
+    this.drawPoints(view);
+    this.drawPending(view);
+    this.drawPlayer(view);
+    this.updateScaleLabel();
+  }
+
+  /** 描く準備。view = { ctx, W（絵の1辺の長さ）, span（映るマス数）, c（中心）, toPx（ワールド → 絵の上の点） } */
+  beginDraw() {
     this.ensureTerrain();
-    const game = this.game;
-    const ctx = canvas.getContext('2d');
-    const W = canvas.width;
+    const ctx = this.canvas.getContext('2d');
+    const W = this.prepareCanvas(ctx);
     const span = this.span;
     const c = this.viewCenter();
     const toPx = (x, z) => [((x - c.x) / span + 0.5) * W, (0.5 - (z - c.z) / span) * W];
     ctx.fillStyle = '#14181c';
     ctx.fillRect(0, 0, W, W);
+    return { ctx, W, span, c, toPx };
+  }
+
+  /** 絵の1辺の長さ（描くときの単位）を返す */
+  prepareCanvas() {
+    return this.canvas.width;
+  }
+
+  drawTerrain({ ctx, W, span, toPx }) {
     // 地形の絵（描いた時の中心からのずれを合わせて置く）
     const o = this.terrainOrigin;
     if (o) {
@@ -262,7 +281,11 @@ export class MapView {
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(this.terrainCanvas, x0, y0, size, size);
     }
-    // 設備
+  }
+
+  /** 設備（小さな四角） */
+  drawBuildings({ ctx, W, span, c, toPx }) {
+    const game = this.game;
     const cell = W / span;
     const half = span / 2 + 8;
     for (const building of game.factory.buildings.values()) {
@@ -270,17 +293,18 @@ export class MapView {
       const def = game.data.buildings.get(building.typeId);
       if (!def || def.kind === 'wire' || def.kind === 'foundation' || def.kind === 'wall') continue;
       const transport = def.kind === 'belt' || def.kind === 'pipe' || def.kind === 'rail' || def.kind === 'truck_route';
-      const [px, py] = toPx(building.x, building.z + 1);
-      const w = transport ? 1 : (building.rotation % 2 ? def.size.depth : def.size.width);
-      const d = transport ? 1 : (building.rotation % 2 ? def.size.width : def.size.depth);
+      const { width: w, depth: d } = transport ? { width: 1, depth: 1 } : rotatedSize(def.size, building.rotation);
+      const [px, py] = toPx(building.x, building.z + d); // 左上の角（画面の上が +Z）
       ctx.fillStyle = def.kind === 'hub' ? '#f2b233' : transport ? 'rgba(40, 44, 50, 0.85)' : '#ddd7c9';
       ctx.fillRect(px, py, Math.max(1.5, w * cell), Math.max(1.5, d * cell));
     }
-    // Hub
-    const hub = game.hubBuilding;
+  }
+
+  drawHub({ ctx, toPx }) {
+    const hub = this.game.hubBuilding;
     if (hub) {
-      const def = game.data.buildings.get('hub');
-      const [hx, hy] = toPx(hub.x + def.size.width / 2, hub.z + def.size.depth / 2);
+      const center = footprintCenter(hub.x, hub.z, this.game.data.buildings.get('hub').size, hub.rotation ?? 0);
+      const [hx, hy] = toPx(center.x, center.z);
       ctx.fillStyle = '#f2b233';
       ctx.strokeStyle = '#1b1405';
       ctx.lineWidth = 2;
@@ -296,8 +320,11 @@ export class MapView {
       ctx.fill();
       ctx.stroke();
     }
-    // 目印
-    for (const point of game.mapPoints.points) {
+  }
+
+  /** 目印 */
+  drawPoints({ ctx, toPx }) {
+    for (const point of this.game.mapPoints.points) {
       const [px, py] = toPx(point.x + 0.5, point.z + 0.5);
       ctx.fillStyle = point.color;
       ctx.strokeStyle = '#0c1014';
@@ -309,6 +336,10 @@ export class MapView {
       ctx.fill();
       ctx.stroke();
     }
+  }
+
+  /** 目印を置く候補の十字 */
+  drawPending({ ctx, toPx }) {
     if (this.pending) {
       const [px, py] = toPx(this.pending.x + 0.5, this.pending.z + 0.5);
       ctx.strokeStyle = '#ffffff';
@@ -321,7 +352,11 @@ export class MapView {
       ctx.lineTo(px, py + 14);
       ctx.stroke();
     }
-    // 自分（向きの三角）
+  }
+
+  /** 自分（向きの三角） */
+  drawPlayer({ ctx, toPx }) {
+    const game = this.game;
     const p = game.player.position;
     const [mx, my] = toPx(p.x, p.z);
     const heading = game.cameraRig.yaw;
@@ -340,8 +375,11 @@ export class MapView {
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+  }
+
+  updateScaleLabel() {
     if (this.scaleLabel) {
-      const text = `${span}マス`;
+      const text = `${Math.round(this.span)}マス`;
       if (this.scaleLabel.textContent !== text) this.scaleLabel.textContent = text;
     }
   }

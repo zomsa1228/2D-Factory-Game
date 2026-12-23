@@ -239,19 +239,6 @@ body.is-driving .touch-controls .fps-zone {
   body.is-touch .touch-controls .fps-btn--slide { --d: 52px; }
   body.is-touch .touch-controls .fps-btn--jump { --d: 58px; }
   body.is-touch .touch-controls .fps-btn--dash { --d: 48px; }
-
-  /* 建築中: 下のシートの上にスティックを出す（配置の変更より優先） */
-  body:has(.build-palette:not([hidden])) .touch-controls .fps-stick {
-    left: calc(20px + var(--safe-left)) !important;
-    top: auto !important;
-    bottom: calc(calc(46 * var(--vh, 1vh)) + 18px + var(--safe-bottom)) !important;
-    translate: var(--float-x, 0px) var(--float-y, 0px);
-    --d: 100px;
-  }
-  body:has(.build-palette:not([hidden])) .touch-controls .fps-zone {
-    bottom: calc(46 * var(--vh, 1vh));
-    height: calc(24 * var(--vh, 1vh));
-  }
 }
 
 /* ================================================================
@@ -324,11 +311,6 @@ body.is-editing-hud .touch-controls .fps-ctl.is-selected {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 10px;
-}
-.fps-editor__eyebrow {
-  font: 11px/1 var(--font-mono);
-  letter-spacing: 0.14em;
-  color: var(--line);
 }
 .fps-editor__title {
   font-weight: 700;
@@ -538,16 +520,9 @@ body.is-ui-dragging .fps-editor__bar {
   }
 }
 
-/* 2026-11-30 修正: スマホ横画面で建築メニューのタブが高さ0に潰れて見えなかった。
-   タブの列は横スクロール（overflow-x: auto）のため、グリッドの中で最小の高さが0になり、
-   項目が多くて縦にあふれると真っ先に縮んでいた。行の高さを中身どおりに固定し、タブは上に貼り付ける */
+/* 建築メニューの行は中身どおりの高さにする（縦にあふれたとき、タブの行が潰れないように） */
 .build-palette {
   grid-auto-rows: max-content;
-}
-.build-palette .palette-tabs {
-  flex-shrink: 0;
-  min-height: max-content;
-  overflow-y: hidden;
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .build-palette .palette-tabs {
@@ -558,20 +533,7 @@ body.is-ui-dragging .fps-editor__bar {
     padding: 6px 6px 4px;
     background: var(--plate-solid);
     border-bottom: 1px solid var(--plate-edge);
-    scrollbar-width: none;
-    /* 右端を薄くして、横にまだタブがあることを見せる */
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
   }
-  .build-palette .palette-tabs::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-/* 建築中: 左の移動ゾーン（浮動スティック）を止める。スティック本体だけで視点を動かし、
-   それ以外の画面はどこでもタップ・なぞりで設置先を決められるようにする（2026-12-02 ユーザー指定） */
-body:has(.build-palette:not([hidden])) .touch-controls .fps-zone {
-  pointer-events: none;
 }
 
 /* ---------- 調べる対象（↓）の十字キー（2026-12-05 ユーザー: 切替ボタンを置き換え）。探索中は常に出す ---------- */
@@ -710,7 +672,6 @@ body.is-touch .touch-controls .fps-btn--interact { --d: 58px; }
     padding: 0;
     margin-bottom: -4px; /* 中身は✕（バーの右上に重ねて置く）だけなので段のすき間を詰める */
   }
-  .fps-editor__eyebrow,
   .fps-editor__title {
     display: none;
   }

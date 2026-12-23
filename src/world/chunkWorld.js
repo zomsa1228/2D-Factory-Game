@@ -24,6 +24,7 @@
  */
 import { createSeededRandom } from '../core/random.js';
 import { createFbm, createRidged, createValueNoise, hash2, stretch } from '../core/noise.js';
+import { grassAt } from './worldGenerator.js';
 import { CellType } from './buildGrid.js';
 import { slopeHeight } from './slopeShape.js';
 
@@ -152,6 +153,7 @@ export class ChunkedWorld {
       bigRiver: createFbm(s + 1010, 3),
       plateau: createFbm(s + 1111, 3),
       geyser: createFbm(s + 1212, 2),
+      desertGeyser: createFbm(s + 1515, 2),
       warp: createFbm(s + 1313, 2),
       rolling: createFbm(s + 1414, 3),
     };
@@ -162,6 +164,7 @@ export class ChunkedWorld {
     this.seaOpenIndex = biomes.findIndex((biome) => biome.id === 'sea_open');
     this.plateauIndex = biomes.findIndex((biome) => biome.id === 'plateau');
     this.geyserIndex = biomes.findIndex((biome) => biome.id === 'geyser');
+    this.desertIndex = biomes.findIndex((biome) => biome.id === 'desert');
     this.seasideIndex = biomes.findIndex((biome) => biome.id === 'seaside');
     this.plainsIndex = Math.max(0, biomes.findIndex((biome) => biome.id === 'plains'));
     this.mountainsIndex = biomes.findIndex((biome) => biome.id === 'mountains');
@@ -188,6 +191,8 @@ export class ChunkedWorld {
     this.resourceBands = this.generator >= 3 ? this.computeBands(worldConfig.resourceBands ?? {}) : {};
     this.fixedNodes = [];
     this.placeFixedNodes();
+    /** 後から足した資源の鉱床（2.43.0 の硫化ニッケル鉱） */
+    this.extraNodes = this.planExtraNodes();
   }
 
   /* ---------------- 地形（セルごとの純粋な関数） ---------------- */
@@ -419,7 +424,10 @@ export class ChunkedWorld {
     const mountains = mountainMask * (0.2 + 0.8 * Math.pow(ridge, 1.4)) * (p.mountainHeight ?? 30);
     // 間欠泉の土地（暖かい所の、まとまった範囲）
     const geyserT = n.geyser(cx / (p.geyserScale ?? 520), cz / (p.geyserScale ?? 520));
-    const isGeyser = geyserT > (p.geyserThreshold ?? 0.69) && temperature > 0.42 && mountains < 2 && plateauT < 0.5 && nearStart < 0.2;
+    // 生成4: 砂漠（荒地）の中にも、小さめの間欠泉の土地を点々と作る（仕様 #409・#26）
+    const inDesert = this.generator >= 4 && climate === this.desertIndex
+      && n.desertGeyser(cx / (p.desertGeyserScale ?? 150), cz / (p.desertGeyserScale ?? 150)) > (p.desertGeyserThreshold ?? 0.64);
+    const isGeyser = (inDesert || (geyserT > (p.geyserThreshold ?? 0.69) && temperature > 0.42)) && mountains < 2 && plateauT < 0.5 && nearStart < 0.2;
 
     const raised = Math.max(plateau, mountains);
     const height = (rolling * (isGeyser ? 0.4 : 1) + raised) * startFade * bank * coast;
@@ -455,7 +463,7 @@ export class ChunkedWorld {
 
   /**
    * 斜面のきまり（純粋）。L はセルの段、n は上下左右（RAIL_DIRS の順）の隣の段。坂でなければ -1。
-   * 返り値は slopeShape.js のコード（2026-12-02 から内角も含む。斜面土台・角斜面土台と同じ形）
+   * 返り値は slopeShape.js のコード（2026-12-02 から内角も含む。斜めブロック・斜面と同じ形）
    * - ちょうど1段高い隣が1つ → その向きへ上るまっすぐな坂
    * - ちょうど1段高い隣が直角に2つ（斜めの等高線のへこんだ角）→ 内角の坂
    * - 向かい合う2つ・3つ以上が高い所（谷・くぼみ）と、2段以上の崖の下は段のまま
@@ -517,7 +525,7 @@ export class ChunkedWorld {
   }
 
   /**
-   * 坂の形を決める手順（2026-12-02。斜面土台・角斜面土台と同じ形で、地形の坂がつながるように）
+   * 坂の形を決める手順（2026-12-02。斜めブロック・斜面と同じ形で、地形の坂がつながるように）
    * 1. base: 周りの段だけで決まる候補（まっすぐな坂・内角）
    * 2. valid: 高い側の辺で、上の隣の面が平らに接していない候補は崖に戻す（坂の上に坂が横向きに続くとすき間ができる）
    * 3. final: valid が坂でなければ、隣の valid の辺とぴったり合う所を外角の坂にする
@@ -695,13 +703,20 @@ export class ChunkedWorld {
       }
     }
     const nodes = this.nodesOfChunk(cx, cz);
-    for (const node of nodes) {
+    // 鉱床は2×2。チャンクの端にある物は隣のチャンクにはみ出すので、隣の固定の鉱床も見て、このチャンクに入るマスだけ登録する
+    // （区画ごとの鉱床は区画の内側にしか置かないので、はみ出すのは固定の鉱床だけ）
+    for (const node of new Set([...nodes, ...this.fixedNodes])) {
       for (let dx = 0; dx < 2; dx += 1) {
-        for (let dz = 0; dz < 2; dz += 1) statics.set((node.z + dz - z0) * CHUNK + (node.x + dx - x0), { type: CellType.NODE, refId: node.id });
+        for (let dz = 0; dz < 2; dz += 1) {
+          const lx = node.x + dx - x0;
+          const lz = node.z + dz - z0;
+          if (lx >= 0 && lz >= 0 && lx < CHUNK && lz < CHUNK) statics.set(lz * CHUNK + lx, { type: CellType.NODE, refId: node.id });
+        }
       }
     }
-    const chunk = { cx, cz, x0, z0, levels, biome, lake, deep, slope, statics, nodes, decorations: [], trees: [], lastUse: 0 };
+    const chunk = { cx, cz, x0, z0, levels, biome, lake, deep, slope, statics, nodes, decorations: [], trees: [], grasses: [], lastUse: 0 };
     this.generateDecorations(chunk);
+    this.generateGrasses(chunk);
     return chunk;
   }
 
@@ -754,6 +769,20 @@ export class ChunkedWorld {
         }
         chunk.statics.set(index, { type: CellType.OBSTACLE, refId: id });
         chunk.decorations.push(decoration);
+      }
+    }
+  }
+
+  /** 摘める草（採掘モードなしで1つ取れる。障害物ではないので、上を歩けて建物も建つ） */
+  generateGrasses(chunk) {
+    for (let lz = 0; lz < CHUNK; lz += 1) {
+      for (let lx = 0; lx < CHUNK; lx += 1) {
+        const x = chunk.x0 + lx;
+        const z = chunk.z0 + lz;
+        const index = lz * CHUNK + lx;
+        if (!this.inside(x, z) || chunk.statics.has(index) || chunk.slope[index] >= 0) continue;
+        const grass = grassAt(this.seed, x, z, this.biomes[chunk.biome[index]], chunk.levels[index]);
+        if (grass) chunk.grasses.push(grass);
       }
     }
   }
@@ -830,6 +859,11 @@ export class ChunkedWorld {
     }
     // 距離帯の保証: それぞれ2か所（方向をずらす）
     for (const [resource, band] of Object.entries(this.resourceBands)) {
+      const only = this.onlyBiomeOf(resource);
+      if (only >= 0) {
+        this.placeInBiome(resource, only, band, place, random);
+        continue;
+      }
       let placed = 0;
       const baseAngle = random() * Math.PI * 2;
       for (let tries = 0; tries < 600 && placed < 2; tries += 1) {
@@ -841,6 +875,108 @@ export class ChunkedWorld {
         if (place(resource, placed === 0 ? 'normal' : pickPurity(random()), x, z)) placed += 1;
       }
     }
+  }
+
+  /**
+   * 後から足した資源の鉱床（config の extraNodes）。乱数を分けて最後に決めるので、ほかの鉱床の位置と番号は変わらず、
+   * 前のセーブのワールドにも同じように出る。チャンクの端は避ける（隣のチャンクの鉱床と重ならないように）。
+   */
+  planExtraNodes() {
+    const list = [];
+    Object.entries(this.config.extraNodes ?? {}).forEach(([resource, spec], order) => {
+      if (!Array.isArray(spec?.band)) return;
+      const band = this.computeBands({ [resource]: spec.band })[resource];
+      const random = createSeededRandom(this.seed + 4300 + order);
+      const count = spec.count ?? 2;
+      const biomeIndex = spec.biome ? this.biomes.findIndex((biome) => biome.id === spec.biome) : -1;
+      const reach = this.endless ? band.max * 4 : Math.hypot(this.sizeX, this.sizeZ) / 2;
+      let placed = 0;
+      // 近い所から順に、外へ広げながら探す（決まった土地が遠くにしか無いワールドのため）
+      for (let far = band.max; placed < count; far *= 1.35) {
+        for (let tries = 0; tries < 1500 && placed < count; tries += 1) {
+          const angle = random() * Math.PI * 2;
+          const distance = band.min + random() * (Math.min(far, reach) - band.min);
+          const cx = Math.floor((this.hubCenter.x + Math.cos(angle) * distance) / CHUNK);
+          const cz = Math.floor((this.hubCenter.z + Math.sin(angle) * distance) / CHUNK);
+          const x = cx * CHUNK + 4 + Math.floor(random() * (CHUNK - 10));
+          const z = cz * CHUNK + 4 + Math.floor(random() * (CHUNK - 10));
+          if (!this.chunkInWorld(cx, cz) || (biomeIndex >= 0 && this.computeCell(x, z).biome !== biomeIndex) || !this.nodeSpotOk(x, z)) continue;
+          if (list.some((node) => Math.hypot(node.x - x, node.z - z) < 24)) continue;
+          if (this.nodesOfChunk(cx, cz).some((node) => Math.hypot(node.x - x, node.z - z) < 8)) continue;
+          list.push({ id: `node_${x}_${z}`, resource, purity: placed === 0 ? 'normal' : pickPurity(random()), x, z, y: this.computeCell(x, z).level, extra: true });
+          placed += 1;
+        }
+        if (far >= reach) break;
+      }
+    });
+    // 場所を決めるために作った分は、足した鉱床を入れて作り直す
+    if (list.length) {
+      this.chunkNodes.clear();
+      this.resourceNodes.clear();
+    }
+    return list;
+  }
+
+  /**
+   * 前のセーブの設備が、後から足した鉱床の上にあるとき、その鉱床をなくして場所をゆずる。
+   * @returns {boolean} なくした鉱床があれば true（設備を置き直せる）
+   */
+  yieldExtraNodes(cells) {
+    const hit = this.extraNodes.filter((node) => cells.some((cell) => cell.x >= node.x && cell.x < node.x + 2 && cell.z >= node.z && cell.z < node.z + 2));
+    for (const node of hit) {
+      this.extraNodes.splice(this.extraNodes.indexOf(node), 1);
+      this.resourceNodes.delete(node.id);
+      const key = this.chunkKey(Math.floor(node.x / CHUNK), Math.floor(node.z / CHUNK));
+      const chunk = this.chunks.get(key);
+      for (const nodes of new Set([this.chunkNodes.get(key), chunk?.nodes])) {
+        const index = nodes?.indexOf(node) ?? -1;
+        if (index >= 0) nodes.splice(index, 1);
+      }
+      if (chunk) for (let dx = 0; dx < 2; dx += 1) for (let dz = 0; dz < 2; dz += 1) chunk.statics.delete((node.z + dz - chunk.z0) * CHUNK + (node.x + dx - chunk.x0));
+    }
+    return hit.length > 0;
+  }
+
+  /** このバイオームに出る鉱床の表。生成3までは、その頃の表（resourcesBefore4）があればそちら */
+  resourcesOf(biome) {
+    return this.generator < 4 && biome.resourcesBefore4 ? biome.resourcesBefore4 : biome.resources;
+  }
+
+  /** 決まったバイオームにだけ置く資源（生成4から。硫黄＝間欠泉）なら、そのバイオームの番号。なければ -1 */
+  onlyBiomeOf(resource) {
+    const id = this.generator >= 4 ? this.config.biomeOnlyNodes?.[resource] : null;
+    return id ? this.biomes.findIndex((biome) => biome.id === id) : -1;
+  }
+
+  /**
+   * 決まったバイオームの中に2か所置く。距離帯の内側の端から外へ順に探すので、いちばん近い所になる。
+   * 距離帯の中で2か所に足りなければ、そのまま外へ探し続ける。
+   */
+  placeInBiome(resource, biomeIndex, band, place, random) {
+    const step = 16;
+    const reach = this.endless ? band.max * 3 : Math.hypot(this.sizeX, this.sizeZ) / 2;
+    let placed = 0;
+    let first = null;
+    const ring = (radius) => {
+      const count = Math.max(8, Math.floor((Math.PI * 2 * radius) / step));
+      const offset = random();
+      for (let i = 0; i < count && placed < 2; i += 1) {
+        const angle = ((i + offset) / count) * Math.PI * 2;
+        const x = Math.floor(this.hubCenter.x + Math.cos(angle) * radius);
+        const z = Math.floor(this.hubCenter.z + Math.sin(angle) * radius);
+        if (!this.inside(x, z)) continue;
+        const cell = this.computeCell(x, z);
+        if (cell.biome !== biomeIndex || cell.lake) continue;
+        if (first && Math.hypot(first.x - x, first.z - z) < 24) continue;
+        if (place(resource, placed === 0 ? 'normal' : pickPurity(random()), x, z)) {
+          placed += 1;
+          first ??= { x, z };
+        }
+      }
+    };
+    for (let radius = band.min; radius <= reach && placed < 2; radius += step) ring(radius);
+    // 外に無ければ、距離帯の内側にある所へ（遠い方から）
+    for (let radius = band.min - step; radius > this.clearRadius + 14 && placed < 1; radius -= step) ring(radius);
   }
 
   /** チャンクの鉱床（作って Factory 用の Map に登録する。地形のチャンクを作らずに求められる） */
@@ -870,7 +1006,7 @@ export class ChunkedWorld {
         if (this.fixedNodes.some((node) => Math.hypot(node.x - x, node.z - z) < 8)) continue;
         if (!this.nodeSpotOk(x, z)) continue;
         this.computeCell(x, z, out);
-        const resource = pickWeighted(hash2(seed + 3, ox, oz), this.biomes[out.biome].resources);
+        const resource = pickWeighted(hash2(seed + 3, ox, oz), this.resourcesOf(this.biomes[out.biome]));
         if (!resource) continue;
         // 距離帯の内側には出さない（遠いから鉄道が要る、が成り立つように）
         const band = this.resourceBands[resource];
@@ -878,8 +1014,13 @@ export class ChunkedWorld {
         nodes.push({ id: `node_${x}_${z}`, resource, purity: pickPurity(hash2(seed + 4, ox, oz)), x, z, y: out.level });
       }
     }
+    for (const node of this.extraNodes ?? []) if (node.x >= x0 && node.x < x0 + CHUNK && node.z >= z0 && node.z < z0 + CHUNK) nodes.push(node);
     this.chunkNodes.set(key, nodes);
-    for (const node of nodes) if (!this.resourceNodes.has(node.id)) this.resourceNodes.set(node.id, node);
+    for (const node of nodes) {
+      if (this.resourceNodes.has(node.id)) continue;
+      this.resourceNodes.set(node.id, node);
+      this.onNodeAdded?.(node);
+    }
     return nodes;
   }
 
@@ -967,6 +1108,7 @@ export function generateChunkedWorld(worldConfig, grid, hubSize, biomes) {
     resourceNodes: world.resourceNodes,
     decorations: [],
     trees: [],
+    grasses: [],
     borderWidth: world.borderWidth,
     terrain: world,
     world,

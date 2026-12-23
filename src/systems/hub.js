@@ -14,6 +14,8 @@
  */
 import { SpaceElevatorSystem } from './spaceElevator.js';
 import { RandomTaskSystem, ChallengeSystem } from './ticketSources.js';
+import { gainWood } from './equipmentTools.js';
+import { createSeededRandom } from '../core/random.js';
 
 export const HubState = {
   ACTIVE: 'active', // 課題を選んで納品受付中
@@ -55,7 +57,9 @@ export class HubSystem {
     this.randomTask = new RandomTaskSystem(gameData, inventory, factory, events, seed, this);
     this.challenge = new ChallengeSystem(gameData, factory, events, seed, this);
     factory.challenge = this.challenge;
-    this.shop = gameData.shop?.items ?? [];
+    this.shopConfig = { rotateDays: 7, perPeriod: 8, items: [], ...(gameData.shop ?? {}) };
+    /** ゲーム内の日付（main.js が渡す）。品替えに使う */
+    this.dayClock = null;
     this.reset();
   }
 
@@ -94,6 +98,8 @@ export class HubSystem {
     this.history = []; // 完了した課題ID
     this.started = []; // 選んだことのあるステップ（古いセーブ用。今は選んでも解放しない）
     this.tutorialSkipped = false;
+    this.ending = null; // エンディング（src/ui/ending.js）: { record: 最終納品の時点の記録, seen: 見たか }
+    this.guide = { hidden: false, seen: {} }; // チュートリアルの案内（tutorialGuide.js）: 閉じたか・一度見せた説明
     this.tickets = 0;
     this.ticketsEarned = 0;
     this.tickCount = 0;
@@ -138,6 +144,11 @@ export class HubSystem {
 
   isDone(id) {
     return this.history.includes(id);
+  }
+
+  /** 最終納品を終えたか（phases.json で final の付いたステップ）。農業など残りの納品があってもクリア済み */
+  get cleared() {
+    return this.phases.some((phase) => phase.steps.some((step) => step.final && this.isDone(step.id)));
   }
 
   /** フェーズが選べるか（前のフェーズを全部終えている。農業はチュートリアル後いつでも） */
@@ -185,6 +196,7 @@ export class HubSystem {
     const percent = total ? Math.floor((done / total) * 100) : 0;
     let text;
     if (this.allDone) text = 'すべてのフェーズを完了';
+    else if (this.cleared) text = '最終納品を完了';
     else if (!this.tutorialDone && !this.tutorialSkipped) text = `チュートリアル ${Math.min(this.tutorialIndex + 1, this.tutorial.length)}/${this.tutorial.length}`;
     else {
       const main = this.phases.filter((phase) => !phase.independent);
@@ -192,6 +204,26 @@ export class HubSystem {
       text = phase ? `フェーズ${phase.number}「${phase.name}」 ${phase.steps.filter((step) => this.isDone(step.id)).length}/${phase.steps.length}` : '';
     }
     return { text, done, total, percent };
+  }
+
+  /**
+   * 解放の進み具合（2026-12-23 ユーザー決定 #728 #658。課題の進み具合とは混ぜない）。
+   * 分母は課題（チュートリアル＋全フェーズ）で解放される設備・機能。最初から使える設備は数えない。
+   * @returns {{ done:number, total:number, percent:number, groups: Array<{ name:string, open:boolean, entries: Array<{ id:string, feature:boolean, done:boolean, stage:string }> }> }}
+   */
+  unlockProgress() {
+    const seen = new Set();
+    const entriesOf = (tasks) => tasks.flatMap((task) => [
+      ...(task.unlocks ?? []).filter((id) => this.data.buildings.has(id) && !this.data.buildings.get(id).legacy).map((id) => ({ id, feature: false, done: this.factory.unlocked.has(id), stage: task.stage })),
+      ...(task.features ?? []).map((id) => ({ id, feature: true, done: this.factory.features.has(id), stage: task.stage })),
+    ]).filter((entry) => !seen.has(entry.id) && seen.add(entry.id));
+    const groups = [
+      { name: 'チュートリアル', open: true, entries: entriesOf(this.tutorial) },
+      ...this.phases.map((phase) => ({ name: phase.independent ? phase.name : `フェーズ${phase.number}「${phase.name}」`, open: this.phaseOpen(phase), entries: entriesOf(phase.steps) })),
+    ].filter((group) => group.entries.length);
+    const all = groups.flatMap((group) => group.entries);
+    const done = all.filter((entry) => entry.done).length;
+    return { done, total: all.length, percent: all.length ? Math.floor((done / all.length) * 100) : 0, groups };
   }
 
   get state() {
@@ -286,9 +318,19 @@ export class HubSystem {
         moved.push({ item: requirement.item, amount: taken });
       }
     }
+    if (moved.length) this.events.emit('hub:delivered', moved);
     if (moved.length && this.isTaskComplete()) this.events.emit('hub:ready', task);
     this.events.emit('hub:changed', null);
     return moved;
+  }
+
+  /** 倉庫の中身を1種類だけ決める（Hub の画面で、納品の枠へ品物を入れた・取り出したとき） */
+  setDelivered(item, amount) {
+    const wasComplete = this.isTaskComplete();
+    if (amount > 0) this.delivered[item] = amount;
+    else delete this.delivered[item];
+    if (!wasComplete && this.isTaskComplete()) this.events.emit('hub:ready', this.currentTask);
+    this.events.emit('hub:changed', null);
   }
 
   /** 打ち上げボタン（倉庫が揃っていて、シャトルが発射台にいるとき） */
@@ -349,6 +391,7 @@ export class HubSystem {
     const task = this.taskById(taskId);
     this.shuttle = null;
     if (!task) return;
+    this.factory.unlockAsNew(task.unlocks ?? []);
     this.applyUnlocks(task);
     if (!this.history.includes(task.id)) this.history.push(task.id);
     this.events.emit('hub:taskCompleted', task);
@@ -356,7 +399,7 @@ export class HubSystem {
   }
 
   /**
-   * チュートリアルをスキップ（仕様19-7）: フェーズ0の全段階を完了扱いにし、関連設備・機能を一括解放する。
+   * チュートリアルなし（仕様 #745: 新規作成のときに選ぶ。Hub の画面からは飛ばせない）: フェーズ0の全段階を完了扱いにし、関連設備・機能を一括解放する。
    * 進行が詰まらないよう、まだ終えていない段階で建てる設備（deliveries.json の builds）の建設コストと同じアイテムを渡す。
    * 持ち物に入りきらない分は Hub の保管（クラウド）へ。戻り値は渡した内容 { granted, toCloud, lost }（スキップできなければ false）。
    */
@@ -406,6 +449,7 @@ export class HubSystem {
       }
       if (rest > 0) lost[item] = rest;
     }
+    if (Object.keys(toCloud).length || Object.keys(lost).length) this.events.emit('hub:overflow', { toCloud, lost });
     return { granted, toCloud, lost };
   }
 
@@ -418,10 +462,44 @@ export class HubSystem {
     this.events.emit('hub:changed', null);
   }
 
+  /** 品替えの回（最初の7日 = 0）。セーブには日付だけあればよい */
+  get shopPeriod() {
+    return Math.floor((this.dayClock?.day ?? 0) / this.shopConfig.rotateDays);
+  }
+
+  /** 次の品替えまでのゲーム内の日数（1〜7） */
+  get shopDaysLeft() {
+    return this.shopConfig.rotateDays - ((this.dayClock?.day ?? 0) % this.shopConfig.rotateDays);
+  }
+
+  /**
+   * 今並んでいる品物（2026-12-23 ユーザー決定: ゲーム内7日ごとに変わる）。
+   * 候補をシードと周で並べ替えて perPeriod 個ずつ配るので、1周すればどの品物も必ず1度は並ぶ。
+   */
+  get shop() {
+    const { items, perPeriod } = this.shopConfig;
+    const rounds = Math.ceil(items.length / perPeriod);
+    if (rounds <= 1) return items;
+    const period = this.shopPeriod;
+    if (this.shopStock?.period === period) return this.shopStock.items;
+    const cycle = Math.floor(period / rounds);
+    const random = createSeededRandom(((this.seed ^ 0x51c0b3) + Math.imul(cycle, 2246822519)) >>> 0);
+    const order = [...items];
+    for (let i = order.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const start = (period % rounds) * perPeriod;
+    const picked = new Set(order.slice(start, start + perPeriod));
+    // 並びは shop.json の順（似た品物が近くに来る）
+    this.shopStock = { period, items: items.filter((entry) => picked.has(entry)) };
+    return this.shopStock.items;
+  }
+
   /** ショップで買う。品物は持ち物へ（入りきらなければ Hub の保管へ） */
   buy(entryId) {
     const entry = this.shop.find((item) => item.id === entryId);
-    if (!entry) return { ok: false, reason: '品物がありません' };
+    if (!entry) return { ok: false, reason: '品替えで、この品物はもう並んでいません' };
     if (this.tickets < entry.price) return { ok: false, reason: 'チケットが足りません' };
     this.tickets -= entry.price;
     const counts = {};
@@ -466,6 +544,8 @@ export class HubSystem {
       history: this.history,
       started: this.started,
       tutorialSkipped: this.tutorialSkipped,
+      ending: this.ending,
+      guide: this.guide,
       tickets: this.tickets,
       ticketsEarned: this.ticketsEarned,
       features: [...this.factory.features],
@@ -482,6 +562,8 @@ export class HubSystem {
     this.randomTask.loadFrom(saved.randomTask);
     this.challenge.loadFrom(saved.challenge);
     this.tutorialSkipped = Boolean(saved.tutorialSkipped);
+    this.ending = saved.ending ?? null;
+    this.guide = { hidden: Boolean(saved.guide?.hidden), seen: { ...saved.guide?.seen } };
     this.tickets = saved.tickets ?? 0;
     this.ticketsEarned = saved.ticketsEarned ?? this.tickets;
     if (saved.version === 2 || saved.version === 3) {
@@ -656,7 +738,7 @@ export function buildHubComplex(game) {
       if (!id) continue;
       if (id.startsWith('tree_') && !game.cutTrees.has(id)) {
         const wood = game.trees.get(id)?.wood ?? 0;
-        if (wood > 0) game.inventory.add('wood', wood);
+        if (wood > 0) gainWood(game, wood, { x: ox + x, z: oz + z });
         game.cutTree(id);
       } else if (id.startsWith('rock_')) game.removeRock(id, ox + x, oz + z);
     }

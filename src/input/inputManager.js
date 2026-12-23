@@ -5,7 +5,7 @@
  *
  * PCの基本操作（仕様8）:
  *   WASD 移動 / Shift ダッシュ / C スライディング / Space ジャンプ
- *   F 調べる・採掘 / B 建築モード / Q・E カメラ回転 / Tab インベントリ
+ *   割り当ては gameSettings.js（DEFAULT_KEYS）。オプションで変えられるので、案内の文は inputGuide.js を通して書く
  *   マウスホイール カメラ距離（ホットバーは1〜9）
  * スマートフォン: 仮想ジョイスティックと画面ボタン（touchControls.js）からこのクラスに入力を送る。
  * コントローラー（Xbox 系）: gamepad.js が毎フレーム padHeld / padMove と押されたアクションを書き込む。
@@ -15,6 +15,26 @@ import { DEFAULT_KEYS, FIXED_KEYS } from '../systems/gameSettings.js';
 
 /** 初期の割り当て。オプション画面で変えたものは setKeyBindings で差し替える（gameSettings.js） */
 const KEY_BINDINGS = { ...DEFAULT_KEYS, ...FIXED_KEYS };
+
+/** スティックの向きがこの角度（度、仮値）より小さくずれていたら、まっすぐ進みたい入力とみなす */
+const STRAIGHT_DEGREES = 10;
+
+/**
+ * 上下左右からの小さな角度のずれを無視する（#741）。コントローラーとスマホのスティックで同じに効く。
+ * 残りの角度は 45° までなめらかに割り当て直すので、斜めにも今までどおり進める（キーボードの8方向は変わらない）
+ */
+export function straightenMove({ x, y }) {
+  const length = Math.hypot(x, y);
+  if (length < 1e-6) return { x, y };
+  const angle = Math.atan2(y, x);
+  const quarter = Math.PI / 2;
+  const axis = Math.round(angle / quarter) * quarter;
+  const off = angle - axis;
+  const dead = (STRAIGHT_DEGREES * Math.PI) / 180;
+  const half = quarter / 2;
+  const kept = Math.abs(off) <= dead ? 0 : (Math.sign(off) * (Math.abs(off) - dead) * half) / (half - dead);
+  return { x: Math.cos(axis + kept) * length, y: Math.sin(axis + kept) * length };
+}
 
 export class InputManager {
   constructor(canvas, bindings = KEY_BINDINGS) {
@@ -35,6 +55,10 @@ export class InputManager {
     this.pinching = false;
     this.touchPoints = new Map();
     this.pinchDistance = 0;
+    /** 2本指の真ん中（px）。start はピンチを始めた所、slide は前に読んでから動いた量（建築中の移動。#744） */
+    this.pinchCenter = null;
+    this.pinchStart = null;
+    this.slideDelta = { x: 0, y: 0 };
     this.digitPressed = null;
 
     /** キャンバス上のポインター操作のリスナー */
@@ -101,12 +125,19 @@ export class InputManager {
       const [a, b] = [...this.touchPoints.values()];
       return Math.hypot(a.x - b.x, a.y - b.y);
     };
+    const touchCenter = () => {
+      const [a, b] = [...this.touchPoints.values()];
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    };
     canvas.addEventListener('pointerdown', (event) => {
       if (event.pointerType === 'touch') {
         this.touchPoints.set(event.pointerId, position(event));
         if (this.touchPoints.size === 2) {
           this.pinching = true;
           this.pinchDistance = touchDistance();
+          this.pinchCenter = touchCenter();
+          this.pinchStart = this.pinchCenter;
+          this.slideDelta = { x: 0, y: 0 };
         }
       }
     }, { capture: true });
@@ -117,11 +148,19 @@ export class InputManager {
         const distance = touchDistance();
         if (this.pinchDistance > 0 && distance > 0) this.zoomScale *= this.pinchDistance / distance;
         this.pinchDistance = distance;
+        const center = touchCenter();
+        if (this.pinchCenter) {
+          this.slideDelta.x += center.x - this.pinchCenter.x;
+          this.slideDelta.y += center.y - this.pinchCenter.y;
+        }
+        this.pinchCenter = center;
       }
     }, { capture: true });
     const releaseTouch = (event) => {
       if (!this.touchPoints.delete(event.pointerId)) return;
       this.pinchDistance = 0;
+      this.pinchCenter = null;
+      this.pinchStart = null;
       // すべての指を離したら、ピンチの操作が終わる（タップとして扱わない）
       if (this.touchPoints.size === 0) setTimeout(() => { this.pinching = false; }, 0);
     };
@@ -177,6 +216,23 @@ export class InputManager {
     return scale;
   }
 
+  /** 2本指のスライドで動いた量（px）。読んだら 0 に戻る */
+  consumeTwoFingerSlide() {
+    const delta = this.slideDelta;
+    this.slideDelta = { x: 0, y: 0 };
+    return delta;
+  }
+
+  /** 2本指を置いた所からのずれをスティックとして読む（x=右、y=上、長さは最大1）。2本指でなければ null */
+  twoFingerStick(radius = 60, deadZone = 0.15) {
+    if (!this.pinchCenter || !this.pinchStart) return null;
+    const x = (this.pinchCenter.x - this.pinchStart.x) / radius;
+    const y = -(this.pinchCenter.y - this.pinchStart.y) / radius;
+    const length = Math.hypot(x, y);
+    if (length < deadZone) return { x: 0, y: 0 };
+    return length > 1 ? { x: x / length, y: y / length } : { x, y };
+  }
+
   onPointer(type, handler) {
     this.pointerHandlers[type].push(handler);
   }
@@ -197,9 +253,9 @@ export class InputManager {
   }
 
   /* ---------- ゲーム側からの参照 ---------- */
-  isHeld(action) {
+  isHeld(action, { ignoreControl = false } = {}) {
     if (this.heldTouchActions.has(action) || this.padHeld.has(action)) return true;
-    return (this.keyBindings[action] ?? []).some((key) => this.heldKeys.has(key));
+    return (this.keyBindings[action] ?? []).some((key) => this.heldKeys.has(key) && !(ignoreControl && key.startsWith('Control')));
   }
 
   /** このフレームで押されたか（1フレームに1回だけ true） */

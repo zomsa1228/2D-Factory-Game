@@ -115,7 +115,6 @@ export class StorySystem {
       if (this.game.player.health <= 0) this.fire('death');
       else this.fire('damage', { reason });
     });
-    events.on('miner:full', () => this.fire('minerFull'));
   }
 
   /** すでにある物を「見たこと」にする（読み込み直後・新しいワールド） */
@@ -128,7 +127,7 @@ export class StorySystem {
     const biome = this.currentBiome();
     if (biome && this.introDone) this.biomes.add(biome);
     this.wasNight = game.dayClock?.isNight ?? false;
-    this.wasShortage = Boolean(game.sounds?.shortage);
+    this.wasShortage = game.factory.power.stoppedNetworks > 0;
     this.primed = true;
   }
 
@@ -198,7 +197,7 @@ export class StorySystem {
     const night = game.dayClock?.isNight ?? false;
     if (night && this.wasNight === false) this.fire('night');
     this.wasNight = night;
-    const shortage = Boolean(game.sounds?.shortage);
+    const shortage = game.factory.power.stoppedNetworks > 0;
     if (shortage && this.wasShortage === false) this.fire('shortage');
     this.wasShortage = shortage;
   }

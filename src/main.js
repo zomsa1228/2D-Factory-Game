@@ -18,16 +18,18 @@ import { SoundHooks } from './systems/soundHooks.js';
 import { ObjectScanner, Detonator, Chainsaw, RockBombs } from './systems/equipmentTools.js';
 import { PerfMonitor } from './core/perfMonitor.js';
 import { BuildGrid, CellType, footprintCenter, rotatedSize } from './world/buildGrid.js';
-import { buildingCells, localToWorldCell } from './systems/shapes.js';
+import { buildingCells, interactionRect, localToWorldCell } from './systems/shapes.js';
 import { dockArrowsAround, trackTerminalArrows, roadTerminalArrows } from './render/vehicleDockArrows.js';
 import { generateWorld } from './world/worldGenerator.js';
 import { generateChunkedWorld } from './world/chunkWorld.js';
 import { WorldRenderer } from './render/worldRenderer.js';
 import { CameraRig } from './render/cameraRig.js';
-import { InputManager } from './input/inputManager.js';
+import { InputManager, straightenMove } from './input/inputManager.js';
+import { DistanceBlur } from './render/distanceBlur.js';
 import { GamepadControls } from './input/gamepad.js';
 import { applyUiInsets, GameSettings } from './systems/gameSettings.js';
 import { setBindingResolvers, refreshBindingHints } from './ui/padGlyphs.js';
+import { guideText, refreshGuides, watchInputMode } from './ui/inputGuide.js';
 import { Player } from './entities/player.js';
 import { Inventory } from './systems/inventory.js';
 import { Factory } from './systems/factory.js';
@@ -36,12 +38,14 @@ import { HubSystem, buildHubComplex } from './systems/hub.js';
 import { MapPoints } from './systems/mapPoints.js';
 import { BuildMemo } from './systems/buildMemo.js';
 import { StorySystem } from './systems/story.js';
-import { HubBuildGuide, LandingScene } from './systems/landingScene.js';
+import { CodexSystem } from './systems/codex.js';
+import { LandingScene } from './systems/landingScene.js';
+import { TutorialGuide } from './ui/tutorialGuide.js';
 import { buildEscapePodModel } from './render/models.js';
 import { PortraitCompact } from './ui/portraitCompact.js';
 import { LogiComms } from './ui/logiComms.js';
 import { DayClock } from './systems/dayClock.js';
-import { DIRS } from './world/directions.js';
+import { DIRS, rotateVector } from './world/directions.js';
 import { Handcraft, EQUIPMENT_STATION, GUN_STATION } from './systems/handcraft.js';
 import { Gunsmith } from './systems/gunsmith.js';
 import { Fishing } from './systems/fishing.js';
@@ -57,16 +61,18 @@ import { Gear } from './systems/gear.js';
 import { Sonar } from './systems/sonar.js';
 import { Combat, normalizeAngle } from './systems/combat.js';
 import { TargetSelector, pickKey } from './systems/targeting.js';
+import { TOOL_TARGETS, heldEquip, heldToolTarget, pickFilter, selectableGroups, targetGroup } from './systems/handTools.js';
 import { EffectsRenderer } from './render/effects.js';
 import { buildItemModel } from './render/itemModels.js';
 import { FirstPersonAim } from './systems/firstPersonAim.js';
-import { WEAPON_SPECS } from './render/hero/heroWeapons.js';
 import { buildWeaponModel, isHeldWeapon, PER_ROUND, weaponModelKey } from './render/weaponModels.js';
 import { WorldOverlay } from './ui/worldOverlay.js';
 import { LoadGuard } from './systems/loadGuard.js';
 import { LoadGuardDialog } from './ui/loadGuardDialog.js';
+import { PauseMenu } from './ui/pauseMenu.js';
 import { Hud } from './ui/hud.js';
 import { Panels } from './ui/panels.js';
+import { Ending } from './ui/ending.js';
 import { MiningDialog } from './ui/miningDialog.js';
 import { TouchControls } from './ui/touchControls.js';
 import { TitleScreen, shouldSkipTitle } from './ui/titleScreen.js';
@@ -74,15 +80,12 @@ import { Benchmark, BENCHMARK_SEED, BENCHMARK_GENERATOR } from './systems/benchm
 import { saveStore } from './core/saveStore.js';
 import { readPendingWorld, clearPendingWorld, browserSaveWorld, makeWorldConfig, reloadIntoWorld, seedFromText } from './systems/worldSession.js';
 import { migrateLegacyPipes } from './systems/pipeLinks.js';
-import { migrateFluidFuels } from './systems/fuelMigration.js';
-import { FarmWorld, CROPS, PLANTABLE } from './systems/farmWorld.js';
+import { migrateFluidFuels, migrateGasRecipes } from './systems/fuelMigration.js';
+import { FarmWorld, CROPS, PLANTABLE, FERTILIZERS, TRANSFORMER_MODES, repeaterDelayText } from './systems/farmWorld.js';
 import { ANIMALS } from './systems/animals.js';
-import { wallBox } from './systems/walls.js';
+import { edgeKeyBetween, wallBox } from './systems/walls.js';
 import { AreaSystem } from './systems/areas.js';
 import { BgmSystem } from './systems/bgm.js';
-const FARM_SILENT_KINDS = new Set(['wall', 'signal_wire', 'foundation', 'water_trough']);
-// 調べる対象から外す物（1.0.0 仕様 7.4: ターゲットしても無駄な物）。電線・線路・道・塗装
-const TARGET_EXCLUDED_KINDS = new Set(['wire', 'rail', 'truck_route', 'paint']);
 // 調べる対象の優先順位（1.0.0 仕様 7.3）: 施設 > 駅 > 乗り物 > 資源 > 電線などのオブジェクト。小さいほど先
 const STATION_KINDS = new Set(['station', 'truck_terminal', 'cargo_platform']);
 const OBJECT_KINDS = new Set(['pole', 'pipe', 'pump', 'fence', 'transformer', 'repeater', 'gate', 'collector', 'dispenser']);
@@ -104,11 +107,12 @@ function targetRank(candidate) {
       return 4;
     case 'farmAction':
       return candidate.building ? 5 : 4;
+    case 'grass':
+      return 6; // どこにでも生えているので、ほかに何も無いときだけ自動で選ぶ
     default:
       return 4;
   }
 }
-const TRANSFORMER_MODE_NAMES = { on: '常に出す', off: '止める', pulse: '時計（点滅）' };
 import { FarmRenderer } from './render/farmRenderer.js';
 import { migrateSaveVersion } from './systems/migrations07.js';
 import { DeathCrates } from './systems/deathCrate.js';
@@ -117,6 +121,8 @@ import { initViewScale, onViewScaleReset, setViewScaleSetting } from './ui/viewS
 // ページが外から拡大されて開かれたら、UIを元の大きさに縮め戻す（2026-12-16）。ほかの resize より先に当てる
 initViewScale();
 
+/** Hub の納品の倉庫（ロケットの横のコンテナ）の口。Hub の中心からのずれ（回転0。models.js の hub_crate の位置） */
+const HUB_DEPOT = { x: -1.3, y: 0.9, z: -2.05 };
 const PURITY_NAMES = { low: '低純度', normal: '通常純度', high: '高純度' };
 
 /** 1辺のブロック数からサイズ名を引く（古いセーブ用） */
@@ -199,27 +205,51 @@ class Game {
     this.trees = new Map(this.layout.trees.map((tree) => [tree.id, tree]));
     /** 取り尽くした木ID */
     this.cutTrees = new Set();
+    /** 草ID → 摘める草（読み込んだチャンクの分だけ）と、摘んだ草ID（2026-12-22 決定、仕様 #679） */
+    this.grasses = new Map(this.layout.grasses.map((grass) => [grass.id, grass]));
+    this.pickedGrass = new Set();
     /** どけた岩ID（ベンチマークのコースを作るときだけ。2026-12-10） */
     this.removedRocks = new Set();
     if (this.layout.chunked) {
       const world = this.layout.world;
       world.cutTrees = this.cutTrees;
       world.removedRocks = this.removedRocks;
-      world.onChunkLoaded = (chunk) => { for (const tree of chunk.trees) this.trees.set(tree.id, tree); };
-      world.onChunkUnloaded = (chunk) => { for (const tree of chunk.trees) if (this.trees.get(tree.id) === tree) this.trees.delete(tree.id); };
-      for (const chunk of world.chunks.values()) world.onChunkLoaded(chunk);
     }
 
     this.inventory = new Inventory(data.config.inventory.playerStackSlots, (itemId) => data.stackSize(itemId));
     this.factory = new Factory(data, this.grid, this.inventory, this.events);
     this.factory.terrain = this.layout.terrain;
-    if (this.layout.chunked) this.factory.resourceNodes = this.layout.resourceNodes; // 必要になった所から登録される Map
-    else this.factory.setResourceNodes(this.layout.resourceNodes);
+    // 調べる対象の区画（targetIndex.js）にも、鉱床・木ができたとき・無くなったときに登録・解除する
+    const targetIndex = this.factory.targetIndex;
+    if (this.layout.chunked) {
+      const world = this.layout.world;
+      this.factory.setResourceNodes(this.layout.resourceNodes); // 必要になった所から登録される Map
+      world.onNodeAdded = (node) => targetIndex.addNode(node);
+      world.onChunkLoaded = (chunk) => {
+        for (const tree of chunk.trees) {
+          this.trees.set(tree.id, tree);
+          targetIndex.addTree(tree);
+        }
+        for (const grass of chunk.grasses) this.grasses.set(grass.id, grass);
+      };
+      world.onChunkUnloaded = (chunk) => {
+        for (const tree of chunk.trees) {
+          if (this.trees.get(tree.id) === tree) this.trees.delete(tree.id);
+          targetIndex.removeTree(tree);
+        }
+        for (const grass of chunk.grasses) if (this.grasses.get(grass.id) === grass) this.grasses.delete(grass.id);
+      };
+      for (const chunk of world.chunks.values()) world.onChunkLoaded(chunk);
+    } else {
+      this.factory.setResourceNodes(new Map(this.layout.resourceNodes.map((node) => [node.id, node])));
+      targetIndex.resetTrees(this.trees.values(), this.cutTrees);
+    }
     this.mining = new ManualMining(data, this.inventory, this.events);
     this.hub = new HubSystem(data, this.inventory, this.factory, this.events, this.worldConfig.seed);
     this.mapPoints = new MapPoints(this.events);
     this.buildMemo = new BuildMemo(data, this.events); // 建築メモ（2026-12-16）
     this.dayClock = new DayClock(data, this.events); // 昼夜（仕様 13.5）
+    this.hub.dayClock = this.dayClock; // ショップの品替え（ゲーム内7日ごと）
     this.handcraft = new Handcraft(data, this.inventory, this.events);
     /** 装備製作台での手作り（装備だけ。作業場の画面を開いている間だけ進む） */
     this.equipCraft = new Handcraft(data, this.inventory, this.events, EQUIPMENT_STATION);
@@ -227,6 +257,9 @@ class Game {
     this.gunCraft = new Handcraft(data, this.inventory, this.events, GUN_STATION);
     // 銃・アタッチメントはフェーズで解放（銃とサイトの置き換え 2026-12-10）。Hub はこの後で作る
     this.gunCraft.recipeAllowed = (recipe) => this.creative || Boolean(this.hub?.phaseReached(recipe.phase));
+    // 弾薬はガンスミス台の「弾薬」タブでも作れる（2026-12-23）。レシピは装備製作台と同じ物を使う
+    const ammoItems = new Set([...data.items.values()].map((item) => item.equip?.gunClass && item.equip.ammo).filter(Boolean));
+    this.gunCraft.alsoMakes = (recipe) => recipe.building === EQUIPMENT_STATION && ammoItems.has(recipe.outputs[0].item);
     this.gunsmith = new Gunsmith(data, this.inventory, this.events);
     this.fishing = new Fishing(this);
     this.player = new Player(data.config.player, this.grid, (x, z) => this.factory.groundLevel(x, z));
@@ -257,6 +290,7 @@ class Game {
     this.combat.farm = this.farm;
     this.factory.farm = this.farm;
     this.lines = new LineSystem(this);
+    this.factory.lines = this.lines; // 貨物駅が、路線の「積み込み」でも荷物を受け取るため
     /** 運転中の車両ID（null なら徒歩） */
     this.driving = null;
     /** 乗っている旅客列車のID（2026-12-03） */
@@ -267,15 +301,28 @@ class Game {
 
     // ---- 描画（GPU側） ----
     this.renderer = new WorldRenderer(this.scene, data);
+    this.renderer.foundations.isTilled = (x, z) => this.farm.tilled.has(`${x},${z}`);
     this.renderer.isTreeCut = (id) => this.cutTrees.has(id);
+    this.renderer.isGrassPicked = (id) => this.pickedGrass.has(id);
     this.renderer.removedRocks = this.removedRocks;
-    this.renderer.isCoverBlocked = (x, z) => Boolean(this.grid.get(x, z)) || this.factory.hasGroundFoundation(x, z);
+    this.renderer.isCoverBlocked = (x, z) => Boolean(this.grid.get(x, z)) || this.factory.hasGroundFoundation(x, z) || this.factory.challengeAreas.has(`${x},${z}`);
     this.renderer.buildTerrain(this.worldConfig, this.layout);
     this.farmRenderer = new FarmRenderer(this.scene, this);
     this.playerModel = this.renderer.createPlayer();
-    this.cameraRig = new CameraRig(this.scene, this.engine, data.config.camera);
+    this.cameraRig = new CameraRig(this.scene, this.engine, { ...data.config.camera, maxZ: data.config.rendering.viewDistance });
+    if (DistanceBlur.isSupported(this.engine)) {
+      const { blurStart, blurEnd, blurPixels } = data.config.rendering;
+      const rig = this.cameraRig;
+      this.distanceBlur = new DistanceBlur(this.scene, rig.camera, {
+        start: blurStart,
+        end: blurEnd,
+        pixels: blurPixels,
+        magnification: () => Math.max(rig.ads ?? 1, rig.fpBlend ? rig.fpZoom ?? 1 : 1),
+      });
+    }
     // 1.0.0 段階7b: Logi の通信・ロアの記録（story）と、記録の在りかの見た目
     this.story = new StorySystem(this);
+    this.codex = new CodexSystem(this); // 図鑑（2026-12-23 #730）
     // 1.0.0 段階7c: エリア判定（家・町・牧場）と BGM
     this.areas = new AreaSystem(this);
     // 1.0.0 段階7d: 打ち上げの瞬間、近くにいれば画面が揺れる
@@ -310,6 +357,10 @@ class Game {
     this.events.on('conveyor:directBlocked', () => {
       this.hud?.toast('設備どうしは直接受け渡しません。出口から入口へベルトでつないでください', 'warn');
     });
+    // 供給元のなくなった残液が、別の液体に入れ替わった
+    this.events.on('fluids:flushed', ({ item, amount }) => {
+      if (amount >= 0.1) this.hud?.toast(`パイプに残っていた${this.data.itemName(item)}（${Math.round(amount * 10) / 10}m³）を流し出しました`);
+    });
     this.events.on('foundation:painted', () => this.renderer.foundations.markDirty());
     // 電線・電柱を選んで建築している間は電源口を強く光らせる（2026-12-16）
     this.events.on('build:changed', () => {
@@ -338,9 +389,13 @@ class Game {
     });
     this.renderer.isFloorCell = (x, z) => this.factory.foundationAt.has(`${x},${z}`);
     this.renderer.groundLevelAt = (x, z) => this.factory.groundLevel(x, z);
+    this.renderer.terrainTopAt = (x, z) => this.factory.terrainTop(x, z);
     this.renderer.surfaceAt = (x, z) => this.factory.surfaceHeight(x, z);
     // カメラの地形よけ（2026-12-04: カメラが山・崖の裏や地面の中に入る不具合の修正）
     this.cameraRig.heightAt = (x, z) => this.factory.surfaceHeight(x, z);
+    // 主人公に寄ったときは、背中側の設備・土台・壁の手前でカメラを止める（2026-12-23）
+    this.cameraRig.terrainAt = (x, z) => this.factory.terrainSurface(x, z);
+    this.cameraRig.solidBetween = (a, b) => this.solidBetween(a, b);
     // マップの目印のうち「光の柱」をフィールドに立てる（1.0.0）
     // アタッチメントを付け替えて弾数が減ったら、はみ出た弾を持ち物へ戻す
     this.events.on('gunsmith:changed', () => {
@@ -368,11 +423,13 @@ class Game {
     // オプション画面の設定（キー割り当て・カメラ感度など。2026-12-03）
     this.settings = new GameSettings();
     this.input = new InputManager(canvas, this.settings.keyBindings());
-    setBindingResolvers({ pad: (action) => this.settings.padButton(action), key: (action) => this.settings.keyName(action) });
+    setBindingResolvers({ pad: (action) => this.settings.padButton(action), key: (action) => this.settings.keyName(action), keys: (action) => this.settings.keyNames(action) });
+    watchInputMode(); // 入力方法が変わったら案内の言葉を書き直す（#696・#702〜#704）
     this.settings.onChange((settings) => {
       this.input.setKeyBindings(settings.keyBindings());
       this.frameScheduler?.configure({ vsync: settings.get('vsync'), fpsLimit: settings.get('fpsLimit') });
       refreshBindingHints();
+      refreshGuides();
       applyUiInsets(settings);
       setViewScaleSetting(settings.get('uiScale'));
     });
@@ -387,7 +444,7 @@ class Game {
     this.panels = new Panels(this, uiRoot);
     this.miningDialog = new MiningDialog(this, uiRoot);
     this.logiComms = new LogiComms(this, uiRoot);
-    this.hubGuide = new HubBuildGuide(this, uiRoot); // Hub 建築のチュートリアル（2026-12-17）
+    this.tutorialGuide = new TutorialGuide(this, uiRoot); // チュートリアルの案内（#745）
     // スマホ縦画面のコンパクトUI（2026-12-10）
     this.portraitCompact = new PortraitCompact(this);
     // 採掘で押したとき: キャラが振り下ろし、画面を揺らして押したことを伝える（成功は強め、ずれは弱め）
@@ -406,6 +463,8 @@ class Game {
         return { x: player.x, y: player.y, z: player.z };
       }, (id) => buildItemModel(this.renderer.scene, this.data, id));
     });
+    // 納品した品物が、ロケットの横の倉庫へ入っていく演出（#710）
+    this.events.on('hub:delivered', (moved) => this.showDelivery(moved));
     this.sounds = new SoundHooks(this);
     // 弾倉（銃のアイテムID → 残り弾数）とリロード中の状態（2026-12-03）。動きの中の音（ボルト・弾倉）はキャラから届く
     this.ammo = new Map();
@@ -426,6 +485,8 @@ class Game {
     this.perfMonitor = new PerfMonitor(this.engine, this.scene, this.loop);
     this.loadGuard = new LoadGuard(this);
     this.loadGuardDialog = new LoadGuardDialog(this, uiRoot);
+    this.ending = new Ending(this); // 最終納品のあとのエンディング（2026-12-23）
+    this.pause = new PauseMenu(this, uiRoot); // 一時停止（#734）
     this.gamepad = new GamepadControls(this, uiRoot); // Xbox 系コントローラー（2026-12-02）
     this.fpAim = new FirstPersonAim(this); // 構え＝一人称視点（2026-12-09）
     this.renderer.screenRay = (x, y) => this.fpAim.screenRay(x, y); // 一人称の間の地面・物の選択は目からの線で（2026-12-16）
@@ -435,7 +496,7 @@ class Game {
       // 別のワールドのセーブを読み込むために開き直した
       try {
         this.saveSystem.loadFromText(this.pendingWorld.saveText, { force: true });
-        this.hud.toast('セーブデータを読み込みました');
+        this.hud.toast('セーブデータを読み込みました', 'good');
       } catch (error) {
         this.hud.toast(error.message, 'warn');
       }
@@ -443,6 +504,8 @@ class Game {
       // ベンチマーク用のワールド: 前のセーブには触らない
     } else if (this.pendingWorld?.settings) {
       // 新しいワールド。前のワールドのブラウザ内セーブを上書きしておく
+      // 「チュートリアルなし」（#745）: 案内を出さず、フェーズ0を終えた状態から始める
+      if (this.pendingWorld.settings.tutorial === false) this.hub.skipTutorial();
       this.saveSystem.saveToBrowser();
       const sizeName = this.worldConfig.sizes?.[this.worldConfig.size]?.name ?? '';
       this.hud.toast(`新しいワールドを作りました（${sizeName}・シード ${this.worldConfig.seed}）`, 'good');
@@ -460,17 +523,17 @@ class Game {
   }
 
   setupEngine() {
-    // 第2引数がオプションの antialias を上書きするため true にする（false だと MSAA が切れて輪郭がギザギザになる）
-    const engine = new BABYLON.Engine(this.canvas, true, {
-      antialias: true,
+    // 輪郭のギザギザ取り（MSAA）: WebGL2 では DistanceBlur の描き込み先が持つので、画面側には付けない（二重に掛けると重いだけ）。
+    // 第2引数がオプションの antialias を上書きするので、両方に同じ値を入れる
+    const antialias = typeof WebGL2RenderingContext === 'undefined';
+    const engine = new BABYLON.Engine(this.canvas, antialias, {
+      antialias,
       stencil: false,
       preserveDrawingBuffer: false,
       adaptToDeviceRatio: false,
     });
-    // くっきりした3Dローポリ表示: 端末の画素密度で描画（MSAA有効）。負荷のため上限を設ける（仮値: PC 2倍・スマホ 1.5倍）
-    const rendering = this.data.config.rendering;
-    const isMobile = window.matchMedia?.('(pointer: coarse)').matches;
-    const maxRatio = isMobile ? rendering.maxPixelRatioMobile : rendering.maxPixelRatio;
+    // くっきりした3Dローポリ表示: 端末の画素密度で描画。負荷のため上限を設ける（全端末共通）
+    const maxRatio = this.data.config.rendering.maxPixelRatio;
     // 画面サイズ・向き・画素密度が変わったら描画サイズを合わせ直す（2026-12-04 不具合修正: 画面回転や比率変更でゲーム全体が歪む）。
     // iOS などは回転直後の resize イベントの時点でまだ古い大きさを返すことがあるため、
     // 次のフレームと少し後にもう一度合わせ、キャンバス自体の大きさの変化（ResizeObserver）も見る。
@@ -534,12 +597,14 @@ class Game {
     this.timing.loadFrom({});
     this.factory.removeAll();
     this.factory.unlocked = new Set([...this.data.buildings.values()].filter((def) => def.unlockedAtStart).map((def) => def.id));
+    this.factory.newUnlocks.clear();
     // 2026-12-17 ユーザー: 新しいワールドの Hub は最初から建っておらず、着陸した脱出ポッドを壊して出てくる部品で建てる。
     // ポッドは着陸シーンが着地の瞬間に置く（ensureHubSource）。ベンチマークのワールドは今までどおり Hub を建てておく
     if (this.benchmarkMode) this.factory.place('hub', this.layout.hub.x, this.layout.hub.z, 0, null, { free: true });
     this.inventory.loadFrom({});
     for (const entry of this.data.config.startInventory?.items ?? []) this.inventory.add(entry.item, entry.amount);
     this.hub.loadFrom({});
+    this.tutorialGuide?.reset();
     this.mapPoints.loadFrom({});
     this.buildMemo.loadFrom(null);
     this.story?.loadFrom({ fresh: true });
@@ -557,6 +622,7 @@ class Game {
     this.loadGuard?.loadFrom({});
     this.player.loadFrom({ x: this.layout.spawn.x, y: 0, z: this.layout.spawn.z, facingAngle: 0 });
     this.farm.loadFrom(null); // 新しいワールド: 近くに家畜の群れを置く
+    this.codex.loadFrom(null);
     this.restoreTrees([]);
     this.cameraRig.setDirection(0);
     this.cameraRig.camera.target.set(this.player.position.x, 0, this.player.position.z);
@@ -566,7 +632,7 @@ class Game {
     if (!this.saveSystem.hasBrowserSave()) return;
     try {
       const report = this.saveSystem.loadFromBrowser({ force: true });
-      this.hud.toast('前回の続きから再開しました（ブラウザ内のセーブ）');
+      this.hud.toast('前回の続きから再開しました（ブラウザ内のセーブ）', 'good');
       if (report) this.hud.toast('Modの構成が前回と違うため、見つからない設備・アイテムを取り除きました（詳しくはセーブ画面）', 'warn');
       this.lastCompatibilityReport = report;
     } catch (error) {
@@ -588,8 +654,43 @@ class Game {
     this.cutTrees.add(treeId); // 巨大ワールドでは、まだ読み込んでいないチャンクの木も ID だけで覚える
     if (!tree) return;
     if (this.grid.get(tree.x, tree.z)?.refId === treeId) this.grid.clear(tree.x, tree.z);
+    this.factory.targetIndex.removeTree(tree);
     this.renderer.removeTree(treeId);
     if (this.mining.active && this.mining.node?.id === treeId) this.stopMining();
+  }
+
+  /** その草が今取れるか（取っていない・上に設備や土台がない） */
+  canPickGrass(grass) {
+    return !this.pickedGrass.has(grass.id) && !this.grid.get(grass.x, grass.z) && !this.factory.hasGroundFoundation(grass.x, grass.z);
+  }
+
+  /** その草から採れる種。草の場所で決まるので、摘む前の表示と採れる物が必ず同じになる */
+  grassItem(grass) {
+    const { items } = this.data.config.grass;
+    const total = items.reduce((sum, entry) => sum + entry.weight, 0);
+    let roll = ((Math.imul(grass.x, 73856093) ^ Math.imul(grass.z, 19349663)) >>> 8) % total;
+    for (const entry of items) {
+      if (roll < entry.weight) return entry.item;
+      roll -= entry.weight;
+    }
+    return items[0].item;
+  }
+
+  /** 草を1つ取る（鎌で1つずつ・チェーンソーでまとめて。採掘モードは要らない）。持ち物に入らなければ取らずに false */
+  pickGrass(grass) {
+    const item = this.grassItem(grass);
+    if (!this.canPickGrass(grass) || this.inventory.add(item, 1) < 1) return false;
+    this.pickedGrass.add(grass.id);
+    this.renderer.removeGrass(grass);
+    this.events.emit('farm:pickup', { item, amount: 1, x: grass.x + 0.5, y: (grass.y ?? 0) + 0.3, z: grass.z + 0.5 });
+    return true;
+  }
+
+  /** セーブの状態に草を合わせる */
+  restoreGrass(list) {
+    this.pickedGrass.clear();
+    for (const id of list ?? []) this.pickedGrass.add(id);
+    this.renderer.refreshDecorations(true);
   }
 
   /** どけた岩（ベンチマークのコース・石除去爆弾）をどけたままにする */
@@ -617,11 +718,13 @@ class Game {
       this.cutTrees.clear();
       world.treeWood = new Map(Object.entries(woodLeft).map(([id, wood]) => [id, Number(wood)]));
       for (const tree of this.trees.values()) tree.wood = world.treeWood.get(tree.id) ?? tree.initialWood;
+      this.factory.targetIndex.resetTrees(this.trees.values(), this.cutTrees);
       for (const id of cutList) this.cutTree(id);
       this.renderer?.refreshDecorations(true);
       return;
     }
     for (const tree of this.trees.values()) tree.wood = tree.initialWood;
+    this.factory.targetIndex.resetTrees(this.trees.values(), this.cutTrees);
     for (const id of cutList) this.cutTree(id);
     for (const [id, wood] of Object.entries(woodLeft)) {
       const tree = this.trees.get(id);
@@ -661,7 +764,7 @@ class Game {
     }
     if (!this.deepWaterWarned || performance.now() - this.deepWaterWarned > 6000) {
       this.deepWaterWarned = performance.now();
-      this.hud.toast('深すぎて泳げません。岸へ戻ってください');
+      this.hud.toast('深すぎて泳げません。岸へ戻ってください', 'warn');
       this.events.emit('player:deepWater', null);
     }
     // 近い浅い水か陸の方へ押し戻す
@@ -707,7 +810,7 @@ class Game {
     this.player.loadFrom({ x, y, z, facingAngle: 0, health: this.player.maxHealth });
     const place = bedSpot ? 'ベッド' : 'Hubの前';
     if (!dropped) this.hud.toast(`倒れたため、${place}に戻りました`, 'warn');
-    else if (dropped.toHub) this.hud.toast(`倒れたため、${place}に戻りました。持ち物と装備は近くに置けなかったため、Hubの保管に入れました`, 'warn');
+    else if (dropped.toHub) this.hud.toast(`倒れたため、${place}に戻りました。持ち物と装備は近くに置けなかったため、クラウド倉庫に入れました`, 'warn');
     else this.hud.toast(`倒れたため、${place}に戻りました。持ち物と装備は倒れた場所の落とし物ボックスにあります（橙の光の柱が目印）`, 'warn');
   }
 
@@ -723,9 +826,9 @@ class Game {
       clock.minutes = 6 * 60;
       this.events.emit('day:phase', 'day');
       this.player.health = this.player.maxHealth;
-      this.hud.toast('朝まで眠りました。このベッドが復活地点です', 'info');
+      this.hud.toast('朝まで眠りました。このベッドが復活地点です', 'good');
     } else {
-      this.hud.toast('このベッドを復活地点にしました（夜に使うと朝まで眠れます）', 'info');
+      this.hud.toast('このベッドを復活地点にしました（夜に使うと朝まで眠れます）', 'good');
     }
     this.audio?.play?.('toggle');
   }
@@ -792,6 +895,21 @@ class Game {
     return false;
   }
 
+  /** 端末だけだった古いチャレンジ端末を、端末のマスを動かさずに 5×5 のエリア一体で置く。4つの向きのどれでも置けなければ false */
+  placeChallengeArea(building) {
+    const def = this.data.buildings.get(building.typeId);
+    const y = building.y ?? 0;
+    for (let turn = 0; turn < 4; turn += 1) {
+      const rotation = (building.rotation + turn) % 4;
+      const terminal = localToWorldCell(def, { x: 0, z: 0, rotation }, 0, 0);
+      const x = building.x - terminal.x;
+      const z = building.z - terminal.z;
+      if (this.factory.challengeAreaProblem(def, x, y, z, rotation)) continue;
+      if (this.factory.place(building.typeId, x, z, rotation, { ...building, x, z, y, rotation }).ok) return true;
+    }
+    return false;
+  }
+
   /** 置く位置にあるのがベルト・パイプだけなら、それを撤去して置く（返却は refundUnplaced で） */
   clearAndPlace(def, building, cell, refunds, tryAt) {
     const removed = [];
@@ -831,7 +949,7 @@ class Game {
       }
     }
     const names = [...new Set(list.map((building) => REMOVED_BUILDINGS[building.typeId].name))].join('・');
-    this.hud.toast(`${names}は廃止になったので、建っていた${list.length}台を撤去して素材を${toCloud ? '手持ちと Hub の保管' : '手持ち'}に戻しました`, 'warn');
+    this.hud.toast(`${names}は廃止になったので、建っていた${list.length}台を撤去して素材を${toCloud ? '手持ちとクラウド倉庫' : '手持ち'}に戻しました`, 'warn');
   }
 
   refundUnplaced(list) {
@@ -849,6 +967,7 @@ class Game {
       };
       for (const entry of this.factory.placementCost(def, building)) give(entry.item, entry.amount);
       // 中身（材料の置き場・出口・燃料・保管）も返す（1.4.1）。液体は品物ではないので返せない
+      if (building.benchGun) give(building.benchGun, 1); // ガンスミス台に置いた銃
       for (const field of ['inputs', 'output', 'fuel', 'storage', 'items']) {
         const value = building[field];
         if (value && typeof value === 'object' && !Array.isArray(value)) {
@@ -860,7 +979,7 @@ class Game {
     const shown = list.filter((building) => !building.quiet); // 重なって撤去したベルト・パイプは別のお知らせで伝える
     if (!shown.length) return;
     const names = [...new Set(shown.map((building) => this.data.buildings.get(building.typeId)?.name))].join('・');
-    this.hud.toast(`設備の大きさが変わり、置き直せなかった設備（${names} ${shown.length}台）の素材と中身を${toCloud ? '手持ちと Hub の保管' : '手持ち'}に戻しました`, 'warn');
+    this.hud.toast(`設備の大きさが変わり、置き直せなかった設備（${names} ${shown.length}台）の素材と中身を${toCloud ? '手持ちとクラウド倉庫' : '手持ち'}に戻しました`, 'warn');
   }
 
   applySave(saved, text = null) {
@@ -885,13 +1004,17 @@ class Game {
     if (this.driving) this.exitVehicle();
     if (this.riding) this.exitTrain(true);
     this.factory.removeAll();
+    migrateGasRecipes(saved);
     // 切った木を先に消しておく（木の跡に建てた設備が、まだ立っている木と重なって読み込めなくなるのを防ぐ）
     this.restoreTrees(saved.world?.cutTrees ?? [], saved.world?.treeWood ?? {});
     this.restoreRemovedRocks(saved.world?.removedRocks);
     // 古いセーブにない「最初から解放」の設備も解放しておく
     this.factory.unlocked = new Set([...saved.factory.unlocked, ...[...this.data.buildings.values()].filter((def) => def.unlockedAtStart).map((def) => def.id)]);
+    // 「新」の印はセーブに残っている分だけ（2.38.0 より前のセーブには無い）
+    this.factory.newUnlocks = new Set((saved.factory.newUnlocks ?? []).filter((id) => this.data.buildings.has(id)));
     const legacyFoundations = [];
     const legacyWires = [];
+    const oldChallengeTerminals = [];
     const refunds = [];
     // 1.4.1（2026-12-09）: 製錬炉などを見た目の大きさに広げた。それより前のセーブのこれらの設備は、ほかの設備を
     // 全部置いてから、元のマスを含む位置にずらして置き直す（先に置くと、隣のベルトが重なって消えるため）。
@@ -921,13 +1044,25 @@ class Game {
         legacyWires.push(building);
         continue;
       }
-      const placed = this.factory.place(building.typeId, building.x, building.z, building.rotation, building);
+      // 端末だけ（1×1）だった古いチャレンジ端末は、ほかの設備を全部置いてから、エリア一体の形で置き直す
+      if (building.typeId === 'challenge_terminal' && !building.area) {
+        oldChallengeTerminals.push(building);
+        continue;
+      }
+      let placed = this.factory.place(building.typeId, building.x, building.z, building.rotation, building);
+      // 2.43.0 で足した鉱床の上に建っていた設備は、鉱床の方をなくして置く
+      if (!placed.ok && this.layout.world?.yieldExtraNodes && this.data.buildings.has(building.typeId)
+        && this.layout.world.yieldExtraNodes(buildingCells(this.data.buildings.get(building.typeId), building))) {
+        placed = this.factory.place(building.typeId, building.x, building.z, building.rotation, building);
+      }
       // 2026-12-05 設備の大きさを変えた。新しい大きさで重なって置けなかった設備は素材を返す
       if (!placed.ok && this.data.buildings.has(building.typeId)) refunds.push(building);
     }
     for (const building of widened.values()) {
       if (!this.placeWidened(building, refunds, oldSizeOf(building.typeId, sizeVersion))) refunds.push(building);
     }
+    for (const building of oldChallengeTerminals) if (!this.placeChallengeArea(building)) refunds.push(building);
+    this.hub.challenge.ensureBoxes();
     if (this.widenedMoved) {
       this.hud.toast(`大きさが変わった設備 ${this.widenedMoved} 台は、隣に物があって元の向きのまま置き直せなかったので、位置をずらしました。出入口のベルト・パイプをつなぎ直してください`, 'warn');
       this.widenedMoved = 0;
@@ -955,6 +1090,7 @@ class Game {
         }
       }
     }
+    if (!saved.cubeVersion) this.restoreRampBases();
     // 設備の読み込み中に移した分（古いトラックターミナルのコンテナであふれた品物など）は残す
     this.factory.carriedContainers = [...(saved.factory.carriedContainers ?? []).map((entry) => ({ storage: { ...(entry.storage ?? {}) } })), ...this.factory.carriedContainers];
     this.lines.loadFrom(saved.lines);
@@ -968,6 +1104,7 @@ class Game {
     this.refundRemovedBuildings(removedBuildings);
     migrateSaveVersion(saved, this);
     this.hub.loadFrom(saved.hub);
+    this.tutorialGuide?.reset();
     this.mapPoints.loadFrom(saved.mapPoints ?? {});
     this.buildMemo.loadFrom(saved.buildMemo ?? null);
     this.story.loadFrom(saved.story ?? null);
@@ -983,7 +1120,7 @@ class Game {
     this.gunsmith.loadFrom(saved.gunsmith ?? {});
     this.resetActionState();
     this.hotbar.loadFrom(saved.hotbar ?? {});
-    this.gear.loadFrom(saved.gear ?? null); // この仕組みより前のセーブは、ピッケル・斧を両方装備した状態にする
+    this.gear.loadFrom(saved.gear ?? null);
     this.loadGuard.loadFrom(saved.loadGuard);
     this.chainsaw.loadFrom(saved.chainsaw);
     // 弾倉に入っている弾（銃の置き換えで弾倉が小さくなった銃は、入る数までに減らす）
@@ -995,13 +1132,57 @@ class Game {
     this.setCreative(Boolean(saved.creative), { silent: true });
     this.restoreTrees(saved.world?.cutTrees ?? [], saved.world?.treeWood ?? {});
     this.restoreRemovedRocks(saved.world?.removedRocks);
+    this.restoreGrass(saved.world?.pickedGrass);
     this.player.loadFrom(saved.player);
     this.farm.loadFrom(saved.farm ?? null);
+    this.codex.loadFrom(saved.codex ?? null, saved.story ?? null);
+    this.moveToolsToHand(saved);
     if (typeof saved.cameraYaw === 'number') this.cameraRig.setView(saved.cameraYaw, saved.cameraPitch);
     else this.cameraRig.setDirection(saved.cameraDirection ?? 0);
     this.cameraRig.camera.target.set(this.player.position.x, 0, this.player.position.z);
     this.loop.tickCount = saved.tick ?? 0;
     this.hud.renderTask();
+  }
+
+  /**
+   * 2.28.0 より前のセーブ（#740）: 浮かせた斜めブロック・斜面は、坂の下に1段分の台が付いて2段を占めていた。
+   * 坂だけの立方体に直したので、見た目と通れない所が変わらないよう、台のあった所にブロックを置く
+   */
+  restoreRampBases() {
+    for (const building of [...this.factory.buildings.values()]) {
+      const def = this.data.buildings.get(building.typeId);
+      if (def?.kind !== 'foundation' || !def.ramp) continue;
+      const tile = def.tile ?? 1;
+      const y = building.y ?? 0;
+      for (let dx = 0; dx < tile; dx += 1) {
+        for (let dz = 0; dz < tile; dz += 1) {
+          const x = building.x + dx;
+          const z = building.z + dz;
+          // 地面に置いた坂には台が無かった
+          if (y > this.factory.terrainTop(x, z)) this.factory.place('foundation', x, z, 0, { y });
+        }
+      }
+    }
+  }
+
+  /**
+   * 2.36.0 より前のセーブ: 装備枠に入っていたピッケル・斧を持ち物（ホットバー）へ移す。装備枠の仕組みより前のセーブは両方を渡す。
+   * 畑のあるセーブには、クワが無いと収穫できなくなるのでクワも渡す（仮）。持ち物に入らなければ Hub の保管へ
+   */
+  moveToolsToHand(saved) {
+    if (saved.farm?.tilled) return;
+    const tools = saved.gear ? ['pickaxe', 'axe'].filter((id) => saved.gear[id]) : ['pickaxe', 'axe'];
+    if (this.farm.hasFields()) tools.push('hoe');
+    let stored = false;
+    for (const id of tools) {
+      if (this.inventory.count(id) > 0 || this.inventory.add(id, 1) > 0) continue;
+      this.factory.cloud.add(id, 1);
+      stored = true;
+    }
+    // 空のスロットを選んでいたセーブは、そこへ道具が入っても手には持たない
+    if (tools.includes(this.hotbar.selectedEntry?.item)) this.hotbar.holster();
+    if (stored) this.hud.toast('持ち物がいっぱいのため、ピッケルなどの道具を クラウド倉庫に入れました', 'warn');
+    else if (tools.some((id) => this.hotbar.slotOfItem(id) < 0)) this.hud.toast('ホットバーに空きがないため、ピッケルなどの道具は持ち物にあります。持ち物画面でホットバーに登録してください', 'warn');
   }
 
   /* ------------------------------------------------------------ */
@@ -1025,8 +1206,8 @@ class Game {
       this.player.position.z = pose.z;
     }
     this.player.tick(this.tickSeconds, this.moveDirection, this.wantsDash);
-    // 生産の間引きの中心（仕様10.6）。スマホだけ（ユーザー「あくまでスマホ時」）。PCは全部を毎回計算する
-    this.factory.lodCenter = this.touch?.enabled || document.body.classList.contains('is-touch') ? this.player.position : null;
+    // 遠くの生産を間引いてまとめて計算する中心（仕様10.6）。2026-12-23 ユーザー指示で、スマホだけでなく全端末で使う
+    this.factory.lodCenter = this.player.position;
     this.factory.tick();
     this.farm.tick();
     this.mining.tick();
@@ -1049,7 +1230,7 @@ class Game {
     if (!result) return;
     this.hud.toast(result.skipped
       ? `Hub が壁で囲まれた複合施設になりました（ほかの物があった ${result.skipped} か所は建てていません）`
-      : 'Hub が壁で囲まれた複合施設になりました。司令部・掲示板・ショップ・作業台・射撃演習所があります', 'good');
+      : 'Hub が壁で囲まれた複合施設になりました。司令部・掲示板・ショップ・クラフトテーブル・射撃演習所があります', 'good');
   }
 
   /** プレイヤーがクラフトテーブル（2026-12-16）の近くにいるか */
@@ -1139,7 +1320,7 @@ class Game {
     const equip = entry ? this.hotbar.equipOf(entry) : null;
     if (!equip || !this.fpAim?.firing || !this.canUseButtons()) return;
     if (!this.hotbar.isAvailable(entry)) {
-      this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
+      this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`, 'warn');
       return;
     }
     // 単発・ショットガンは押した瞬間に撃つ。弓は押している間引き絞って離すと射る。ライフルは押している間撃ち続ける
@@ -1154,7 +1335,7 @@ class Game {
     const action = this.action;
     if (!action || action.pointerId !== 'fp') return;
     this.action = null;
-    if (action.equip.type === 'bow' && this.fpAim?.firing) { // 構えていない一人称視点でも離すと射る（2.16.3）
+    if (action.equip.type === 'bow' && this.fpAim?.firing) { // 構えていない一人称視点でも離すと射る（2.17.3）
       this.bowCharge = this.chargeOf(action.equip, action.startedAt);
       this.attack(action.equip, null);
     }
@@ -1205,7 +1386,7 @@ class Game {
   /**
    * 脱出ポッドを壊す（2026-12-17 ユーザー「1発で破壊できるが消えるエフェクトをゆっくり入れる感じ」）。
    * 1回振ると壊れて Hubの部品一式が出てきて、ポッドはその場で光の粒になりながらゆっくり消える。
-   * そのあと Hub 建築のチュートリアル（専用ダイアログ）を出す
+   * そのあと Hub を建てる手順は tutorialGuide.js が案内する
    */
   hitEscapePod(building) {
     const def = this.data.buildings.get(building.typeId);
@@ -1216,7 +1397,9 @@ class Game {
     this.playerModel.swing(true);
     this.fpAim?.playTool('mine', { strong: true });
     clearTimeout(this.podToolTimer);
+    this.podSwinging = true;
     this.podToolTimer = setTimeout(() => {
+      this.podSwinging = false;
       if (!this.mining.active) this.playerModel.setTool(null);
     }, 700);
     // 撤去と同じく建設コスト（Hubの部品一式）が持ち物に戻る。クリエイティブでも部品は出す
@@ -1237,7 +1420,23 @@ class Game {
     this.overlay?.showPickup?.('hub_parts', 1);
     this.hud.renderTask();
     this.targeting?.refresh?.();
-    this.hubGuide?.open();
+  }
+
+  /** 納品の演出（#710）: 品物が主人公の手元から Hub の倉庫（ロケットの横のコンテナ）へ、順に弧を描いて入る */
+  showDelivery(moved) {
+    const hub = this.hubBuilding;
+    if (!hub) return;
+    const center = footprintCenter(hub.x, hub.z, this.data.buildings.get('hub').size, hub.rotation);
+    const depot = rotateVector(HUB_DEPOT.x, HUB_DEPOT.z, hub.rotation);
+    const target = { x: center.x + depot.x, y: (hub.y ?? 0) + HUB_DEPOT.y, z: center.z + depot.z };
+    const { position } = this.player;
+    const from = { x: position.x, y: position.y + 1.1, z: position.z };
+    const items = moved.flatMap(({ item, amount }) => Array(Math.min(8, amount)).fill(item));
+    items.forEach((item, index) => this.renderer.effects.deliverFly(item, from, target, {
+      delay: 0.15 + index * 0.09,
+      buildModel: (id) => buildItemModel(this.renderer.scene, this.data, id),
+      onArrive: () => this.audio?.play('pickup', { at: target, range: 24 }),
+    }));
   }
 
   /* ------------------------------------------------------------ */
@@ -1259,22 +1458,25 @@ class Game {
   findInteractionCandidates() {
     const position = this.player.position;
     const range = this.data.config.player.interactRange;
+    const miningRange = this.data.config.manualMining.range;
     const list = [];
+    // 手に持っている物で選べる対象だけを調べる。選べない分類は距離も測らない（handTools.js。2026-12-23）
+    const groups = new Set(selectableGroups(this));
     const consider = (candidate) => {
-      if (candidate.distance <= candidate.range) list.push(candidate);
+      if (candidate.distance <= candidate.range && groups.has(targetGroup(candidate))) list.push(candidate);
     };
 
-    for (const building of this.factory.buildings.values()) {
+    // 動かない物（建物・木・鉱床）は、周りの区画に登録されている分だけ見る（targetIndex.js）。
+    // 鉱床の距離は中心から 0.6 引いて測るので、その分だけ広く取る
+    const nearby = this.factory.targetIndex.near(position.x, position.z, Math.max(range, miningRange + 0.6));
+    for (const { kind, ref: building } of nearby) {
+      if (kind !== 'building' || !groups.has('facility')) continue;
       const def = this.data.buildings.get(building.typeId);
-      // ベルト・分岐機などは近づくだけでは案内しない（クリック・タップで開く）
-      if (def.kind === 'belt' || def.kind === 'splitter' || def.kind === 'merger') continue;
-      // 壁・柵・銅線・土台は調べる対象にしない（2026-12-05）
-      if ((FARM_SILENT_KINDS.has(def.kind) && !(def.kind === 'wall' && def.gate)) || TARGET_EXCLUDED_KINDS.has(def.kind) || (def.kind === 'fence' && !def.gate)) continue;
-      const size = rotatedSize(def.size, building.rotation);
-      // 占有範囲の長方形までの距離
-      const dx = Math.max(building.x - position.x, 0, position.x - (building.x + size.width));
-      const dz = Math.max(building.z - position.z, 0, position.z - (building.z + size.depth));
-      const center = def.kind === 'wall' ? (({ cx, cz }) => ({ x: cx, z: cz }))(wallBox(def, building)) : footprintCenter(building.x, building.z, def.size, building.rotation);
+      const rect = interactionRect(def, building);
+      // 占有範囲（エリア一体の設備は端末）の長方形までの距離
+      const dx = Math.max(rect.x - position.x, 0, position.x - (rect.x + rect.width));
+      const dz = Math.max(rect.z - position.z, 0, position.z - (rect.z + rect.depth));
+      const center = def.kind === 'wall' ? (({ cx, cz }) => ({ x: cx, z: cz }))(wallBox(def, building)) : { x: rect.x + rect.width / 2, z: rect.z + rect.depth / 2 };
       const farmAction = this.farmBuildingAction(building, def);
       if (farmAction) {
         consider({
@@ -1314,7 +1516,7 @@ class Game {
     }
 
     // 列車: 止まっているときだけ乗れる（客車）・運転できる（機関車）（2026-12-03）
-    for (const train of this.rail.trains.values()) {
+    for (const train of groups.has('facility') ? this.rail.trains.values() : []) {
       if (this.riding || this.driving || (train.speed ?? 0) > 0.3) continue;
       const loco = this.rail.carPose(train, this.rail.cabSlot(train));
       consider({
@@ -1339,7 +1541,7 @@ class Game {
       });
     }
 
-    for (const vehicle of this.vehicles.vehicles.values()) {
+    for (const vehicle of groups.has('facility') ? this.vehicles.vehicles.values() : []) {
       consider({
         key: `v:${vehicle.id}`,
         kind: 'vehicle',
@@ -1351,83 +1553,93 @@ class Game {
       });
     }
 
-    // 近くの木（木材は手作業でだけ取れる）。周りのセルだけ調べる
+    // 近くの草（刈れる草はマスごとに1つなので、周りのマスだけ見る）
     const px = Math.floor(position.x);
     const pz = Math.floor(position.z);
-    for (let x = px - 3; x <= px + 3; x += 1) {
+    for (let x = px - 3; groups.has('grass') && x <= px + 3; x += 1) {
       for (let z = pz - 3; z <= pz + 3; z += 1) {
-        const refId = this.grid.get(x, z)?.refId;
-        const tree = refId ? this.trees.get(refId) : null;
-        if (!tree) continue;
-        consider({
-          key: `n:${tree.id}`,
-          kind: 'node',
-          node: tree,
-          distance: Math.hypot(tree.x + 0.5 - position.x, tree.z + 0.5 - position.z) - 0.5,
-          range: this.data.config.manualMining.range,
-          label: `木材を採取（残り${tree.wood}）`,
-          markerPosition: { x: tree.x + 0.5, y: (tree.y ?? 0) + 2.6, z: tree.z + 0.5 },
-        });
+        const grass = this.grasses.get(`grass_${x}_${z}`);
+        if (grass && this.canPickGrass(grass)) consider(this.grassTarget(grass));
       }
     }
 
-    for (const node of this.factory.resourceNodes.values()) {
-      const distance = Math.hypot(node.x + 1 - position.x, node.z + 1 - position.z);
-      if (this.factory.minerOnNode(node.id)) continue; // 採掘機の下は手掘りしない
-      if (this.data.items.get(node.resource)?.category === 'fluid') continue; // 水源・原油源は手で掘れない
+    // 近くの木（木材は手作業でだけ取れる）
+    for (const { kind, ref: tree } of nearby) {
+      if (kind !== 'tree' || !groups.has('tree')) continue;
+      consider({
+        key: `n:${tree.id}`,
+        kind: 'node',
+        node: tree,
+        distance: Math.hypot(tree.x + 0.5 - position.x, tree.z + 0.5 - position.z) - 0.5,
+        range: miningRange,
+        label: `木材を採取（残り${tree.wood}）`,
+        markerPosition: { x: tree.x + 0.5, y: (tree.y ?? 0) + 2.6, z: tree.z + 0.5 },
+      });
+    }
+
+    // 手で掘れる鉱床（採掘機の下・水源・原油源は区画に登録されていない）
+    for (const { kind, ref: node } of nearby) {
+      if (kind !== 'node' || !groups.has('ore')) continue;
       consider({
         key: `n:${node.id}`,
         kind: 'node',
         node,
-        distance: distance - 0.6,
-        range: this.data.config.manualMining.range,
+        distance: Math.hypot(node.x + 1 - position.x, node.z + 1 - position.z) - 0.6,
+        range: miningRange,
         label: `${this.data.itemName(node.resource)}（${PURITY_NAMES[node.purity]}）を採掘`,
         markerPosition: { x: node.x + 1, y: (node.y ?? 0) + 1.4, z: node.z + 1 },
       });
     }
-    this.farmCandidates(position, consider);
+    this.farmCandidates(position, consider, groups);
     for (const candidate of list) candidate.rank = targetRank(candidate);
     return list.sort((a, b) => a.rank - b.rank || a.distance - b.distance);
   }
 
-  /** 柵の扉・変圧器・中継器はその場で切り替える（パネルを開かない） */
+  /** 草を調べる対象の形にする */
+  grassTarget(grass) {
+    const position = this.player.position;
+    return {
+      key: `g:${grass.id}`,
+      kind: 'grass',
+      grass,
+      distance: Math.hypot(grass.x + 0.5 - position.x, grass.z + 0.5 - position.z) - 0.5,
+      range: this.data.config.manualMining.range,
+      label: `草を刈る（${this.data.itemName(this.grassItem(grass))}）`,
+      markerPosition: { x: grass.x + 0.5, y: (grass.y ?? 0) + 1.3, z: grass.z + 0.5 },
+    };
+  }
+
+  /** 柵の扉・ベッドはその場で使う。変圧器・中継器は画面を開いて設定する（#690） */
   farmBuildingAction(building, def) {
     if (def.kind === 'fence' && def.gate) return { action: 'gate', label: building.open ? '柵の扉を閉める' : '柵の扉を開ける' };
     if (def.kind === 'wall' && def.gate) return { action: 'gate', label: building.open ? '扉を閉める' : '扉を開ける' };
-    if (def.kind === 'transformer') return { action: 'transformer', label: `変圧器の切替（今: ${TRANSFORMER_MODE_NAMES[building.mode ?? 'on']}）` };
-    if (def.kind === 'repeater') return { action: 'repeater', label: `中継器の遅れ（今: ${building.delay ?? 1}）` };
+    if (def.kind === 'transformer') return { action: 'open', label: `変圧器を開く（今: ${TRANSFORMER_MODES[building.mode ?? 'on'].name}）` };
+    if (def.kind === 'repeater') return { action: 'open', label: `中継器を開く（今: 遅れ${repeaterDelayText(building.delay)}）` };
     // ベッド（2026-12-16）: 使うと復活地点になり、夜なら朝まで眠る
     if (def.kind === 'bed') return { action: 'bed', label: this.dayClock?.isNight ? 'ベッドで眠る（朝まで・復活地点にする）' : 'ベッドを復活地点にする' };
     return null;
   }
 
-  /** 畑（植える・刈る・肥料）と家畜（餌）の操作対象（2026-12-05） */
-  farmCandidates(position, consider) {
+  /** 畑（耕す・刈る・肥料。クワを持っている間だけ）と家畜（餌）の操作対象（2026-12-05、2026-12-23） */
+  farmCandidates(position, consider, groups) {
     const farm = this.farm;
     if (!farm || this.driving || this.riding) return;
-    const reach = this.data.config.player.interactRange * 0.8;
-    const px = Math.floor(position.x);
-    const pz = Math.floor(position.z);
-    // 植えるのはホットバーで手に持っている種・人参・ジャガイモ（2026-12-05 ユーザー「ホットバーにあるアイテムを使って」）
-    const held = this.hotbar.selectedEntry?.item;
-    const seed = held && PLANTABLE[held] && (this.inventory.count(held) > 0 || this.creative) ? held : null;
-    for (let x = px - 2; x <= px + 2; x += 1) {
-      for (let z = pz - 2; z <= pz + 2; z += 1) {
-        const distance = Math.max(0, Math.hypot(x + 0.5 - position.x, z + 0.5 - position.z) - 0.5);
-        const entry = farm.crops.get(`${x},${z}`);
-        const floor = entry ? farm.floorAt(x, z) : null;
-        const markerPosition = { x: x + 0.5, y: (floor?.y ?? position.y ?? 0) + 1.2, z: z + 0.5 };
-        if (entry) {
-          const name = CROPS[entry.crop].name;
-          if (farm.isMature(entry)) consider({ key: `c:${x},${z}`, kind: 'farmAction', action: 'harvest', x, z, distance, range: reach, label: `${name}を収穫`, markerPosition });
-          else if (this.inventory.count('fertilizer') > 0) consider({ key: `c:${x},${z}`, kind: 'farmAction', action: 'fertilize', x, z, distance, range: reach, label: `${name}に肥料をまく`, markerPosition });
-        } else if (seed && farm.canPlant(x, z)) {
-          const y = farm.floorAt(x, z)?.y ?? 0;
-          consider({ key: `c:${x},${z}`, kind: 'farmAction', action: 'plant', x, z, item: seed, distance, range: reach, label: `${this.data.itemName(seed)}を植える`, markerPosition: { x: x + 0.5, y: y + 1.2, z: z + 0.5 } });
+    const reach = this.farmReach;
+    if (groups.has('farm')) {
+      const px = Math.floor(position.x);
+      const pz = Math.floor(position.z);
+      const seen = new Set();
+      for (let x = px - 2; x <= px + 2; x += 1) {
+        for (let z = pz - 2; z <= pz + 2; z += 1) {
+          const key = farm.plotKey(x, z);
+          if (!key || seen.has(key)) continue;
+          seen.add(key);
+          const target = this.plotTarget(x, z, position, reach);
+          if (target) consider(target);
         }
       }
     }
-    for (const animal of farm.animals.list.values()) {
+    for (const animal of groups.has('animal') ? farm.animals.list.values() : []) {
       const distance = Math.max(0, Math.hypot(animal.x - position.x, animal.z - position.z) - 0.5);
       if (distance > reach) continue;
       const def = ANIMALS[animal.type];
@@ -1437,26 +1649,127 @@ class Game {
     }
   }
 
+  /** 畑に手が届く距離 */
+  get farmReach() {
+    return this.data.config.player.interactRange * 0.8;
+  }
+
+  /**
+   * (x, z) を含む畑の1マス（2×2）でクワが今できること。育ちきった作物 → 収穫、耕していない所 → 耕す、
+   * 育ち途中で肥料を持っている → 肥料。どれも無ければ null
+   */
+  plotTarget(x, z, position, reach) {
+    const farm = this.farm;
+    const cells = farm.plotCells(x, z);
+    const cropAt = (cell) => farm.crops.get(`${cell.x},${cell.z}`);
+    const make = (action, cell, label) => {
+      const xs = cells.map((c) => c.x);
+      const zs = cells.map((c) => c.z);
+      const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs) + 1, Math.min(...zs), Math.max(...zs) + 1];
+      const dx = Math.max(x0 - position.x, 0, position.x - x1);
+      const dz = Math.max(z0 - position.z, 0, position.z - z1);
+      return {
+        key: farm.plotKey(x, z),
+        kind: 'farmAction',
+        action,
+        x: cell.x,
+        z: cell.z,
+        distance: Math.hypot(dx, dz),
+        range: reach,
+        label,
+        markerPosition: { x: (x0 + x1) / 2, y: (farm.floorAt(x, z)?.y ?? 0) + 1.2, z: (z0 + z1) / 2 },
+      };
+    };
+    const mature = cells.find((cell) => cropAt(cell) && farm.isMature(cropAt(cell)));
+    if (mature) return make('harvest', mature, `${CROPS[cropAt(mature).crop].name}を収穫`);
+    const raw = cells.find((cell) => farm.canTill(cell.x, cell.z));
+    if (raw) return make('till', raw, '畑を耕す');
+    const growing = cells.find(cropAt);
+    // 肥料は、持ち物にある物のうちまだ効くもの（2026-12-23 肥料2種）
+    const item = growing && Object.keys(FERTILIZERS).find((id) => this.inventory.count(id) > 0 && farm.fertilizable(growing.x, growing.z, id).length > 0);
+    if (item) return { ...make('fertilize', growing, `${CROPS[cropAt(growing).crop].name}に${this.data.itemName(item)}をまく`), item };
+    return null;
+  }
+
+  /**
+   * 種を蒔く畑のマス。畑はクワでしか選べない（2026-12-23）ので、↓ ではなく
+   * マウスで押した所（point）か、足元・目の前の畑に蒔く。耕した空きが無ければ null
+   */
+  seedSpot(point = null) {
+    const farm = this.farm;
+    const position = this.player.position;
+    const inReach = (x, z) => Math.hypot(x + 0.5 - position.x, z + 0.5 - position.z) - 0.5 <= this.farmReach;
+    const aim = point ? this.floorPointFrom(point) : null;
+    if (aim) {
+      const cell = { x: Math.floor(aim.x), z: Math.floor(aim.z) };
+      if (inReach(cell.x, cell.z) && farm.canPlant(cell.x, cell.z)) return cell;
+      if (farm.plotKey(cell.x, cell.z)) return null; // 押した畑には蒔けない（遠い・耕していない・植わっている）
+    }
+    // 向いている方へ1マス先に近い所から
+    const angle = this.player.facingAngle;
+    const ahead = { x: position.x - Math.sin(angle), z: position.z - Math.cos(angle) };
+    let best = null;
+    for (let x = Math.floor(position.x) - 2; x <= Math.floor(position.x) + 2; x += 1) {
+      for (let z = Math.floor(position.z) - 2; z <= Math.floor(position.z) + 2; z += 1) {
+        const distance = Math.hypot(x + 0.5 - ahead.x, z + 0.5 - ahead.z);
+        if ((best && distance >= best.distance) || !inReach(x, z) || !farm.canPlant(x, z)) continue;
+        best = { x, z, distance };
+      }
+    }
+    return best;
+  }
+
+  /**
+   * 手に持った食べ物（人参・ジャガイモ）を、食べずに植えるとき true。食べる操作とぶつからないように、
+   * クリックは押したマスが耕した空きの畑のとき、ボタンは足元か目の前がその畑のときだけにする
+   */
+  canPlantFood(item, point = null) {
+    if (!PLANTABLE[item] || this.data.items.get(item)?.equip?.type !== 'food') return false;
+    const spot = this.seedSpot(point);
+    if (!spot) return false;
+    const aim = point ? this.floorPointFrom(point) : null;
+    if (aim) return spot.x === Math.floor(aim.x) && spot.z === Math.floor(aim.z);
+    const { position, facingAngle } = this.player;
+    const ahead = { x: position.x - Math.sin(facingAngle), z: position.z - Math.cos(facingAngle) };
+    return Math.hypot(spot.x + 0.5 - ahead.x, spot.z + 0.5 - ahead.z) <= 1.1;
+  }
+
+  /** 種を蒔く。畑の1マス（2×2）にまとめて植え、種は植えた数だけ使う（2026-12-16） */
+  sowSeed(item, point = null) {
+    const spot = this.seedSpot(point);
+    if (!spot) {
+      this.hud.toast('近くに耕した空きの畑がありません。クワで畑土台を耕してから蒔いてください', 'warn');
+      return;
+    }
+    const planted = this.farm.plant(spot.x, spot.z, item, this.creative ? Infinity : this.inventory.count(item));
+    if (planted && !this.creative) this.inventory.remove(item, planted);
+    this.fpAim?.playTool('use');
+  }
+
+  /** 手に持ったクワ・鎌を (x, z) へ向かって1回振る */
+  swingHandTool(x, z) {
+    const item = this.hotbar.selectedEntry?.item;
+    this.player.facingAngle = Math.atan2(-(x - this.player.position.x), -(z - this.player.position.z));
+    if (this.fpAim?.eyeMode) this.fpAim.startSlash(item, heldEquip(this));
+    else this.playerModel.slash?.();
+    this.audio?.play(heldToolTarget(this) === 'farm' ? 'stepSoil' : 'swingDagger', heldToolTarget(this) === 'farm' ? { volume: 0.7, rate: 0.8 } : { volume: 0.5 });
+  }
+
   doFarmAction(target) {
     const farm = this.farm;
+    if (targetGroup(target) === 'farm') this.swingHandTool(target.markerPosition.x, target.markerPosition.z);
     if (target.action === 'gate') {
       target.building.open = !target.building.open;
       farm.version += 1;
       farm.waterDirty = true;
       const b = target.building;
       this.audio?.play?.(b.open ? 'doorOpen' : 'doorClose', { at: { x: b.x + 0.5, z: b.z + 0.5 }, range: 30 });
-    } else if (target.action === 'transformer') {
-      const order = ['on', 'off', 'pulse'];
-      const b = target.building;
-      b.mode = order[(order.indexOf(b.mode ?? 'on') + 1) % order.length];
-      this.audio?.play?.('toggle');
-      this.hud.toast(`変圧器: ${TRANSFORMER_MODE_NAMES[b.mode]}`);
+    } else if (target.action === 'open') {
+      this.panels.machineSignature = null;
+      this.panels.open('machine', target.building.id);
+      return;
     } else if (target.action === 'bed') {
       this.useBed(target.building);
-    } else if (target.action === 'repeater') {
-      target.building.delay = ((target.building.delay ?? 1) % 4) + 1;
-      this.audio?.play?.('toggle');
-      this.hud.toast(`中継器の遅れ: ${target.building.delay}（0.1秒単位）`);
     } else if (target.action === 'harvest') {
       const out = farm.harvestPlot(target.x, target.z) ?? {};
       for (const [item, count] of Object.entries(out)) {
@@ -1464,15 +1777,13 @@ class Game {
         if (added < count) farm.dropItem(target.x, target.z, item, count - added);
       }
       this.events.emit('farm:harvest', { x: target.x, z: target.z });
-    } else if (target.action === 'plant') {
-      // 畑の1マス（2×2）にまとめて植える。種は植えた数だけ使う（2026-12-16）
-      const planted = farm.plant(target.x, target.z, target.item, this.creative ? Infinity : this.inventory.count(target.item));
-      if (planted && !this.creative) this.inventory.remove(target.item, planted);
+    } else if (target.action === 'till') {
+      farm.till(target.x, target.z);
     } else if (target.action === 'fertilize') {
-      if (farm.fertilize(target.x, target.z)) this.inventory.remove('fertilizer', 1);
+      if (farm.fertilize(target.x, target.z, target.item)) this.inventory.remove(target.item, 1);
     } else if (target.action === 'feed') {
       if (farm.animals.feed(target.animal, target.item)) this.inventory.remove(target.item, 1);
-      else this.hud.toast('今は食べません');
+      else this.hud.toast('今は食べません', 'warn');
     }
     this.targeting?.refresh?.();
   }
@@ -1493,6 +1804,10 @@ class Game {
       // 2026-12-09 Sonniss: 収納・コンテナを開けたときはふたを開ける音
       if (this.data.buildings.get(target.building.typeId)?.kind === 'storage') this.audio?.play?.('containerOpen', { at: { x: target.building.x + 0.5, z: target.building.z + 0.5 }, range: 20 });
     } else if (target.kind === 'node') this.startMining(target.node);
+    else if (target.kind === 'grass') {
+      if (!this.pickGrass(target.grass)) this.hud.toast('持ち物がいっぱいで草を刈れません', 'warn');
+      else this.swingHandTool(target.grass.x + 0.5, target.grass.z + 0.5);
+    }
     else if (target.kind === 'vehicle') this.enterVehicle(target.vehicle);
     else if (target.kind === 'train') this.boardTrain(target.train);
     else if (target.kind === 'trainDrive') this.driveTrain(target.train);
@@ -1540,9 +1855,7 @@ class Game {
     this.playerModel.root.setEnabled(false);
     document.body.classList.add('is-riding', 'is-driving');
     this.touch.resetDrive();
-    this.hud.toast(this.touch.enabled
-      ? '列車の運転: アクセルで進む、ブレーキで止まる（止まってから押すと向きを変える）。分岐は ← → で選ぶ'
-      : `列車の運転: W/↑ で進む、S/↓ でブレーキ（止まってから押すと向きを変える）、分岐は A D/← → で選ぶ、${this.settings.keyName('vehicle')} で降りる`);
+    this.hud.toast(guideText('列車の運転: <kb>{moveUp+} で進む、{moveDown+} でブレーキ（止まってから押すと向きを変える）、分岐は {moveLeft} {moveRight} で選ぶ、</kb><touch>アクセルで進む、ブレーキで止まる（止まってから押すと向きを変える）、分岐は ← → で選ぶ、</touch><pad>[RT]で進む、[LT]でブレーキ（止まってから押すと向きを変える）、分岐は[LS]で選ぶ、</pad>{exitVehicle} で降りる'));
     this.events.emit('ride:changed', train);
   }
 
@@ -1565,7 +1878,7 @@ class Game {
     this.playerModel.root.setEnabled(false);
     document.body.classList.add('is-riding');
     this.audio?.play('trainDoor');
-    this.hud.toast(this.touch.enabled ? `${train.name}に乗りました。駅に止まったら「降りる」で降ります` : `${train.name}に乗りました。駅に止まったら ${this.settings.keyName('vehicle')} で降ります`);
+    this.hud.toast(guideText(`${train.name}に乗りました。駅に止まったら {exitVehicle} で降ります`));
     this.events.emit('ride:changed', train);
   }
 
@@ -1625,9 +1938,7 @@ class Game {
     this.playerModel.root.setEnabled(false);
     document.body.classList.add('is-driving');
     this.touch.resetDrive();
-    this.hud.toast(this.touch.enabled
-      ? '運転: 右下のアクセル・ブレーキ（止まると後退）、左下の ← → でハンドル'
-      : `運転: アクセル W/↑、ブレーキ S/↓（止まると後退）、ハンドル A D/← →、${this.settings.keyName('vehicle')} で降りる`);
+    this.hud.toast(guideText('運転: <kb>アクセル {moveUp+}、ブレーキ {moveDown+}（止まると後退）、ハンドル {moveLeft} {moveRight}</kb><touch>右下のアクセル・ブレーキ（止まると後退）、左下の ← → でハンドル</touch><pad>アクセル [RT]、ブレーキ [LT]（止まると後退）、ハンドル [LS]</pad>、{exitVehicle} で降りる'));
     this.events.emit('drive:changed', vehicle);
   }
 
@@ -1655,10 +1966,10 @@ class Game {
     if (this.mining.active) return;
     this.panels.close();
     if (!node.tree && this.data.items.get(node.resource)?.category === 'fluid') return; // 水源・原油源は手で掘れない
-    // 鉱石はピッケル、木は斧を装備枠に入れている間だけ（2026-12-03 ユーザー指示）
-    const need = node.tree ? 'axe' : 'pickaxe';
-    if (!this.gear.has(need)) {
-      this.hud.toast(`${node.tree ? '斧' : 'ピッケル'}を装備していません。持ち物画面の装備枠に入れてください`, 'warn');
+    // 鉱石はピッケル、木は斧を手に持っている間だけ（2026-12-23 ユーザー指示。装備枠からホットバーへ移した）
+    const target = { kind: 'node', node };
+    if (heldToolTarget(this) !== targetGroup(target)) {
+      if (this.selectedChainsaw()) this.hud.toast(guideText('{attack} を押している間、チェーンソーで周りの木を切ります'));
       return;
     }
     this.mining.start(node);
@@ -1670,7 +1981,9 @@ class Game {
     this.player.facingAngle = Math.atan2(-(node.x + half - this.player.position.x), -(node.z + half - this.player.position.z));
     this.miningDialog.show(node);
     this.zoomBeforeMining = this.cameraRig.targetZoom;
-    this.cameraRig.setZoom(this.cameraRig.targetZoom * 0.62); // 採掘開始の短いズーム演出
+    // 採掘開始の短いズーム演出。既定の距離より近くへは、プレイヤーが自分で寄っているときだけ
+    const nearest = Math.min(this.zoomBeforeMining, this.cameraRig.config.zoomDefault);
+    this.cameraRig.setZoom(Math.max(nearest, this.zoomBeforeMining * 0.62));
     document.body.classList.add('is-mining');
   }
 
@@ -1684,7 +1997,7 @@ class Game {
     this.miningDialog.hide();
     if (this.zoomBeforeMining) this.cameraRig.setZoom(this.zoomBeforeMining);
     document.body.classList.remove('is-mining');
-    if (mined > 0) this.hud.toast(`${this.data.itemName(resource)}を${mined}個${resource === 'wood' ? '採取' : '採掘'}しました`);
+    if (mined > 0) this.hud.toast(`${this.data.itemName(resource)}を${mined}個${resource === 'wood' ? '採取' : '採掘'}しました`, 'good');
   }
 
   /**
@@ -1704,39 +2017,10 @@ class Game {
       const mouseOrbit = !isTouch && (event.button === 1 || event.button === 2);
       // 2026-12-05 ユーザー: 画面タップで使う動作は廃止したので、道具・武器を持っていても1本指ドラッグは常にカメラ
       const touchOrbit = isTouch && (!this.buildMode.active || this.fpAim?.eyeMode); // 一人称視点の建築はなぞりで見回す
-      // 建築モードのスマホ: なぞって敷く物以外は、1本指のスライドで見る場所を動かす（1.0.0 仕様 6.2）
-      if (isTouch && this.buildMode.active && this.buildMode.touchPans && !this.fpAim?.eyeMode) {
-        this.buildPan = { id: event.pointerId, start: point, last: point, moved: false };
-        try { this.canvas.setPointerCapture?.(event.pointerId); } catch { /* 指がもう離れている */ }
-        return;
-      }
       if (!mouseOrbit && !touchOrbit) return;
       if (event.button === 1) event.preventDefault(); // 中ボタンの自動スクロールを止める
       this.cameraDrag = { id: event.pointerId, start: point, last: point, moved: false };
       try { this.canvas.setPointerCapture?.(event.pointerId); } catch { /* カーソル固定中（一人称）は捕まえられない */ }
-    });
-    this.input.onPointer('move', (point, event) => {
-      const pan = this.buildPan;
-      if (!pan || pan.id !== event.pointerId) return;
-      if (this.input.pinching) {
-        pan.moved = true;
-        pan.last = point;
-        return;
-      }
-      if (!pan.moved && Math.hypot(point.x - pan.start.x, point.y - pan.start.y) > DRAG_THRESHOLD_PX) pan.moved = true;
-      if (pan.moved) {
-        const rig = this.cameraRig;
-        const w = this.canvas.clientWidth || 1;
-        const h = this.canvas.clientHeight || 1;
-        const perPixel = w < h ? (rig.zoom * 0.8) / w : rig.zoom / h;
-        const forward = rig.groundForward();
-        const right = rig.groundRight();
-        const dx = (point.x - pan.last.x) * perPixel;
-        const dy = (point.y - pan.last.y) * perPixel;
-        this.buildMode.focus.x += -right.x * dx + forward.x * dy;
-        this.buildMode.focus.z += -right.z * dx + forward.z * dy;
-      }
-      pan.last = point;
     });
     this.input.onPointer('move', (point, event) => {
       const drag = this.cameraDrag;
@@ -1766,11 +2050,6 @@ class Game {
       drag.last = point;
     });
     const end = (point, event) => {
-      const pan = this.buildPan;
-      if (pan && pan.id === event.pointerId) {
-        this.pointerWasCameraDrag = pan.moved || this.input.pinching;
-        this.buildPan = null;
-      }
       const drag = this.cameraDrag;
       if (!drag || drag.id !== event.pointerId) return;
       this.pointerWasCameraDrag = drag.moved || this.input.pinching;
@@ -1782,6 +2061,7 @@ class Game {
   }
 
   bindPointer() {
+    this.canvas.addEventListener('pointercancel', (event) => { if (event.pointerType === 'touch' && this.buildMode.active) this.buildMode.abortTouch(); });
     this.bindCameraDrag();
     this.bindActions();
     this.input.onPointer('move', (point, event) => {
@@ -1795,20 +2075,28 @@ class Game {
       if (!this.buildMode.active) return;
       this.buildMode.pointerIsTouch = event.pointerType === 'touch';
       this.buildMode.padCell = null;
-      // スライドで動かすときは、指を置いただけでは置き場所を動かさない（離したときにタップなら選ぶ）
-      if (event.pointerType === 'touch' && !this.buildMode.touchPans) this.buildMode.onPointerMove(point);
+      if (event.pointerType === 'touch') {
+        // 2本目の指を置いたら移動・カメラ距離の操作（#744）。1本目の指で始めた設置・なぞりは無かったことにする
+        if (this.input.pinching) {
+          this.buildMode.abortTouch();
+          return;
+        }
+        this.buildMode.beginTouch(point);
+      }
       this.buildMode.onPointerDown(point, event);
     });
     this.input.onPointer('move', (point, event) => {
-      // タッチでも、なぞっている間はカーソルを追う
-      if (this.buildMode.active && event.pointerType === 'touch' && this.buildMode.trace) this.buildMode.onPointerMove(point);
+      // タッチは1本指で置く場所を動かす・なぞって敷く（#744）。2本指は移動とカメラ距離
+      if (!this.buildMode.active || event.pointerType !== 'touch' || this.input.pinching) return;
+      if (!this.fpAim?.eyeMode) this.buildMode.moveTouch(point);
+      else if (this.buildMode.trace) this.buildMode.onPointerMove(point); // 一人称は照準が中央に固定（なぞりは視点の動きで進む）
     });
     this.input.onPointer('up', (point, event) => {
       // 構えている（一人称）間のマウス、銃・弓を持っての右クリックは、調べる・開くのクリックにしない
       if (event.pointerType !== 'touch' && (this.fpAim?.firing || (event.button === 2 && this.fpAim?.canUse()))) return;
-      // ピンチした指を離したときは、クリック扱いにしない（建築中なら途中のなぞりも取り消す）
+      // 2本指の操作の指を離したときは、クリック扱いにしない（決めた始点・置き場所はそのまま残す）
       if (this.input.pinching) {
-        if (this.buildMode.active) this.buildMode.cancelLine?.();
+        if (this.buildMode.active) this.buildMode.abortTouch();
         this.pointerWasCameraDrag = false;
         return;
       }
@@ -1833,7 +2121,7 @@ class Game {
       // 1.0.0 E4: 見えている設備を直接タップしたときは、調べるキーより少し遠くまで届く（大きい設備で届かなかった）
       const tapRange = target.kind === 'building' || target.kind === 'hub' ? target.range * 1.6 : target.range;
       if (target.distance > tapRange) {
-        this.hud.toast('もっと近づいてください');
+        this.hud.toast('もっと近づいてください', 'warn');
         return;
       }
       if (target.key) this.targeting.lockKey = target.key;
@@ -1875,21 +2163,23 @@ class Game {
       const isTouch = event.pointerType === 'touch';
       // 2026-12-05 ユーザー「画面タップで使うは廃止」: スマホのタップは対象を選ぶだけ（攻撃・使うはボタンで）
       if (isTouch || event.button !== 0) return;
-      // 何を持っていても、届く鉱石・木を押したら採取する（チェーンソーは除く。2026-12-03 ユーザー指示）。
-      // 指・ボタンを離したときの選択（bindPointer の up）が採掘を始める
-      if (!this.selectedChainsaw() && this.nodeAtPointer(point)) return;
       // 左クリック = 攻撃・使う（2026-12-05 ユーザー「使うと攻撃は統合、選択してるホットバーのアイテムで変える」）
       const equip = entry.tool ? null : this.hotbar.equipOf(entry);
       if (!equip) return;
-      // 食べ物・種を持っていても、家畜・畑・設備などを押したらそちらを優先（離したときに実行）。何もない所を押したら食べる
-      if ((equip.type === 'food' || equip.type === 'seed') && this.targetAtPointer(point)) return;
+      // 食べ物・種・ピッケルなどの道具を持っていても、対象を押したらそちらを優先（離したときに実行）。
+      // 何もない所を押したら、食べる・蒔く・↓の対象に道具を使う
+      if (['food', 'seed', 'feed', 'tool'].includes(equip.type) && this.targetAtPointer(point)) return;
       this.actionConsumedPointer = event.pointerId;
       if (!this.hotbar.isAvailable(entry)) {
-        this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
+        this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`, 'warn');
         return;
       }
-      if (equip.type === 'seed') {
-        this.useItemDown(); // 選んでいる畑か一番近い畑へ
+      if (equip.type === 'seed' || this.canPlantFood(entry.item, point)) {
+        if (this.canUseButtons()) this.sowSeed(entry.item, point);
+        return;
+      }
+      if (equip.type === 'tool' || equip.type === 'feed') {
+        if (this.interactionTarget) this.useItemDown(); // 選べる物が無ければ何もしない（案内も出さない）
         return;
       }
       if (equip.type === 'food' || equip.type === 'scanner' || equip.type === 'fishing') {
@@ -1942,7 +2232,7 @@ class Game {
     if (!this.combat.canAct(tick)) return;
     const result = this.combat.eat(entry.item, equip, tick);
     if (result.ok) this.fpAim?.playTool('eat');
-    this.hud.toast(result.ok ? `${this.hotbar.nameOf(entry)}を食べて体力が回復しました` : result.reason, result.ok ? 'good' : 'info');
+    this.hud.toast(result.ok ? `${this.hotbar.nameOf(entry)}を食べて体力が回復しました` : result.reason, result.ok ? 'good' : 'warn');
   }
 
   /** ソナー調査を始める（resource が null ならすべての資源）。運転中は車の位置から */
@@ -1951,7 +2241,7 @@ class Game {
     const origin = driven ? { x: driven.x, y: driven.y ?? 0, z: driven.z } : this.player.position;
     this.sonar.start(origin, this.loop.tickCount, resource);
     const name = resource ? this.data.itemName(resource) : 'すべての資源';
-    this.hud.toast(`ソナー調査を開始しました: ${name}（遠いものほど時間がかかります）`);
+    this.hud.toast(`ソナー調査を開始しました: ${name}（遠いものほど時間がかかります）`, 'good');
   }
 
   /** 選んでいるチェーンソー（持っていて使えるときだけ。なければ null） */
@@ -1959,26 +2249,6 @@ class Game {
     const entry = this.hotbar.selectedEntry;
     const equip = entry && this.hotbar.isAvailable(entry) ? this.hotbar.equipOf(entry) : null;
     return equip?.type === 'chainsaw' ? equip : null;
-  }
-
-  /**
-   * 「使う」で採取する鉱床・木（↓の対象）。2026-12-03 ユーザー指示: 何を持っていても、鉱石・木の近くなら
-   * 装備枠のピッケル・斧で採取する。例外はチェーンソーで、持っている間はチェーンソーの動作を優先する
-   */
-  harvestTarget(target = this.interactionTarget) {
-    if (this.selectedChainsaw()) return null;
-    const harvestable = (c) => c?.kind === 'node' && (c.distance ?? 0) <= (c.range ?? Infinity)
-      && (c.node.tree || this.data.items.get(c.node.resource)?.category !== 'fluid'); // 水源・原油源は手で掘れない
-    if (harvestable(target)) return target;
-    // ↓で選んでいなくても（スマホは切替で選ぶまで↓が付かない）、届く鉱石・木があれば一番近いものを採取する
-    return (this.targeting?.candidates ?? []).find(harvestable) ?? null;
-  }
-
-  /** 画面の point にある、届く鉱床・木（なければ null） */
-  nodeAtPointer(point) {
-    const picked = this.renderer.pickObject(point.x, point.y);
-    const target = picked ? this.targetFromPick(picked) : null;
-    return target?.kind === 'node' && target.distance <= target.range ? target : null;
   }
 
   /** キー・ボタン（action）を押している間だけチェーンソーを回す（調べるキーで木を切るとき） */
@@ -1995,7 +2265,7 @@ class Game {
    * 調べる = interactButton（鉱石・木の採取、設備・家畜・畑・扉）、攻撃 = attackButtonDown（武器）、使う = useItemDown（食べる・蒔く・道具）
    */
   canUseButtons() {
-    return !(this.panels.isOpen || this.buildMode.active || this.driving || this.mining.active || this.loadGuard.paused);
+    return !(this.panels.isOpen || this.buildMode.active || this.driving || this.mining.active || this.loadGuard.paused || this.pause.paused);
   }
 
   /** 攻撃・使うボタン（スマホの大きいボタン・パッドの RT）: 武器なら攻撃、それ以外は使う（2026-12-05 ユーザー「使うと攻撃は統合」） */
@@ -2005,17 +2275,20 @@ class Game {
     else this.useItemDown();
   }
 
-  /** スマホの「調べる」ボタン（キーボードの F と同じ） */
+  /**
+   * 「調べる」ボタン・道具と素手の「使う」ボタン: 選んでいる対象（↓）に、その対象に合ったことをする。
+   * 選んでいないときに一番近い物へ勝手に使うことはしない（2026-12-23 ユーザー「ターゲットするのでターゲット基準」）
+   */
   interactButton() {
     if (!this.canUseButtons()) return;
-    const harvest = this.harvestTarget();
-    if (harvest) {
-      this.interact(harvest);
+    if (this.interactionTarget) {
+      this.interact();
       return;
     }
-    if (this.interactionTarget) this.interact();
-    else if (this.touch.enabled && this.targeting.candidates.length) this.hud.toast('十字キーで調べる対象を選んでください');
-    else this.hud.toast('近くに調べられるものがありません');
+    const noun = TOOL_TARGETS[heldToolTarget(this)]?.noun;
+    if (this.targeting.candidates.length) this.hud.toast(`右下の十字キーで${noun ?? '調べる対象'}を選んでください`, 'warn');
+    else if (noun === '畑') this.hud.toast('近くに、耕す・収穫する畑がありません', 'warn');
+    else this.hud.toast(noun ? `近くに${noun}がありません` : '近くに調べられるものがありません', 'warn');
   }
 
   /** 攻撃ボタン（スマホの「攻撃」・パッドの RT）: 持っている武器で攻撃。武器は近くの標的へ自動で狙う */
@@ -2025,7 +2298,7 @@ class Game {
     const equip = entry ? this.hotbar.equipOf(entry) : null;
     if (!equip || !WEAPON_TYPES.has(equip.type)) return;
     if (!this.hotbar.isAvailable(entry)) {
-      this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
+      this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`, 'warn');
       return;
     }
     if (this.fpAim?.firing && FP_TYPES.has(equip.type)) this.fpTriggerDown();
@@ -2043,31 +2316,39 @@ class Game {
       return;
     }
     const equip = entry ? this.hotbar.equipOf(entry) : null;
-    if (!equip || WEAPON_TYPES.has(equip.type)) {
-      if (!equip) this.hud.toast('ホットバーで武器・食べ物・種などを選んでください（調べるのは「調べる」）');
+    if (equip && WEAPON_TYPES.has(equip.type)) return;
+    // 素手・空きスロット: 選んでいる対象に使う（設備を開く・乗るなど）
+    if (!equip) {
+      this.interactButton();
       return;
     }
     if (!this.hotbar.isAvailable(entry)) {
-      this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`);
+      this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`, 'warn');
       return;
     }
     if (equip.type === 'fishing') {
       this.useSelectedTool();
       return;
     }
-    // 種: 選んでいる畑（なければ一番近い蒔ける畑）に蒔く
-    if (equip.type === 'seed') {
-      const plantable = (c) => c?.kind === 'farmAction' && c.action === 'plant' && (c.distance ?? 0) <= (c.range ?? Infinity);
-      const target = plantable(this.interactionTarget) ? this.interactionTarget : (this.targeting?.candidates ?? []).find(plantable);
-      if (target) this.interact(target);
-      else this.hud.toast('近くに蒔ける畑土台がありません');
+    // ピッケル・斧・クワ・鎌、餌（小麦）: 選んでいる対象に使う
+    if (equip.type === 'tool' || equip.type === 'feed') {
+      this.interactButton();
       return;
     }
-    // 食べ物: 家畜を選んでいて、その家畜の餌ならあげる。それ以外は食べる
+    // 種: 足元・目の前の耕した畑に蒔く
+    if (equip.type === 'seed') {
+      this.sowSeed(entry.item);
+      return;
+    }
+    // 食べ物: 家畜を選んでいて、その家畜の餌ならあげる。人参・ジャガイモは、足元か目の前に耕した空きの畑があれば植える。それ以外は食べる
     if (equip.type === 'food') {
       const target = this.interactionTarget;
       if (target?.kind === 'farmAction' && target.action === 'feed' && target.item === entry.item && (target.distance ?? 0) <= (target.range ?? Infinity)) {
         this.interact(target);
+        return;
+      }
+      if (this.canPlantFood(entry.item)) {
+        this.sowSeed(entry.item);
         return;
       }
       this.useSelectedTool();
@@ -2162,7 +2443,7 @@ class Game {
     const held = equip?.type === 'chainsaw' && (this.action?.equip === equip || this.useHeld === equip);
     if (!held && this.chainsaw.running) this.chainsaw.stop();
     // 押したまま次の木へ歩いたら、また回し始める（燃料・木がなければ何も言わずに待つ）
-    if (held && !this.chainsaw.running && this.chainsaw.treesInRange(equip).length
+    if (held && !this.chainsaw.running && this.chainsaw.hasTargets(equip)
       && (this.chainsaw.fuelMJ > 0 || this.inventory.count(equip.fuel ?? 'solid_biofuel') > 0)) this.chainsaw.start(equip);
     const result = this.chainsaw.update(deltaSeconds);
     this.playerModel.setSawing?.(held, this.chainsaw.running);
@@ -2174,10 +2455,13 @@ class Game {
     }
     if (!result) return;
     if (result.empty) this.hud.toast(`${this.data.itemName(equip?.fuel ?? 'solid_biofuel')}が切れました`, 'warn');
-    else if (result.trees) {
-      let text = `木を${result.trees}本切り倒しました（木材+${result.wood}）`;
-      if (result.lost > 0) text += `。持ち物がいっぱいで木材${result.lost}個は拾えませんでした`;
-      this.hud.toast(text, result.lost > 0 ? 'warn' : 'good');
+    else if (result.trees || result.grass || result.full) {
+      const parts = [];
+      if (result.trees) parts.push(`木を${result.trees}本切り倒しました（木材+${result.wood}）`);
+      else if (result.wood) parts.push(`木材+${result.wood}`);
+      if (result.grass) parts.push(`草を${result.grass}つ刈りました（${Object.entries(result.grassItems).map(([item, count]) => `${this.data.itemName(item)}+${count}`).join('・')}）`);
+      if (result.full) parts.push('持ち物がいっぱいなので止めました（残りの木はそのままです）');
+      this.hud.toast(parts.join('。'), result.full ? 'warn' : 'good');
     }
     this.hud.renderHotbar();
   }
@@ -2185,18 +2469,18 @@ class Game {
   placeCharge(equip, aim) {
     const result = this.detonator.place(aim, equip);
     if (!result.ok) this.hud.toast(result.reason, 'warn');
-    else if (result.count === 1) this.hud.toast('爆薬を置きました。長押しで起爆します');
+    else if (result.count === 1) this.hud.toast(guideText('爆薬を置きました。{attack} の長押しで起爆します'), 'good');
   }
 
   detonateCharges(equip) {
     const result = this.detonator.detonate(equip, this.loop.tickCount);
     if (!result.ok) {
-      this.hud.toast(result.reason);
+      this.hud.toast(result.reason, 'warn');
       return;
     }
     const parts = [`爆薬${result.count}個を起爆しました`];
     if (result.trees) parts.push(`木を${result.trees}本倒しました（木材+${result.wood}）`);
-    this.hud.toast(parts.join('。'), result.trees ? 'good' : 'info');
+    this.hud.toast(parts.join('。'), 'good');
   }
 
   /** ボタン攻撃の狙い: 射程内でいちばん近い相手。いなければ向いている方向 */
@@ -2218,6 +2502,12 @@ class Game {
     if (!point) return null;
     const height = this.playerFloor() + this.data.config.combat.aimHeight;
     const hit = this.renderer.pickPlanePoint(point.x, point.y, height || 0.0001);
+    return hit ? { x: hit.x, z: hit.z } : null;
+  }
+
+  /** 画面の点の先にある足元の面の点（畑のマスを押したとき。狙いの aimPointFrom は銃の高さなので奥へずれる） */
+  floorPointFrom(point) {
+    const hit = this.renderer.pickPlanePoint(point.x, point.y, this.playerFloor() || 0.0001);
     return hit ? { x: hit.x, z: hit.z } : null;
   }
 
@@ -2274,8 +2564,8 @@ class Game {
       if (performance.now() - (this.dryHintAt ?? -1e9) > 3000) {
         this.dryHintAt = performance.now();
         const ammoName = equip.ammo ? this.data.itemName(equip.ammo) : '弾';
-        if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) this.hud.toast(`${ammoName}がありません。組立機か装備作業場で作れます`, 'warn');
-        else this.hud.toast(`弾切れです。リロード: ${this.touch.enabled ? 'リロードボタン' : this.settings.keyName('reload')}（コントローラーは X）`, 'warn');
+        if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) this.hud.toast(`${ammoName}がありません。組立機か装備製作台で作れます`, 'warn');
+        else this.hud.toast(guideText('弾切れです。{reload} でリロードします'), 'warn');
       }
       return;
     }
@@ -2342,7 +2632,7 @@ class Game {
     this.events.emit('combat:attack', { equip, origin, hit: Boolean(hit) });
     this.playerModel.fire?.();
     // ボルトアクションは撃つたびにボルトを操作する（音はキャラの動きから）。弾倉のある銃は1発減らす
-    if (equip.boltAction) this.playerModel.cock?.();
+    if (equip.boltAction || equip.leverAction) this.playerModel.cock?.();
     const item = this.hotbar.selectedEntry?.item;
     if (equip.magazine && item) {
       this.ammo.set(item, this.ammoLeft(item, equip) - 1);
@@ -2529,12 +2819,13 @@ class Game {
     if (this.ammoLeft(entry.item, equip) >= equip.magazine) return;
     // 弾は作る（2026-12-05 ユーザー）。手持ちに弾がなければ込められない
     if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) {
-      this.hud.toast(`${this.data.itemName(equip.ammo)}がありません。組立機か装備作業場で作れます`, 'warn');
+      this.hud.toast(`${this.data.itemName(equip.ammo)}がありません。組立機か装備製作台で作れます`, 'warn');
       return;
     }
     this.burst = null;
     this.pendingShot = null;
     const style = equip.reloadStyle ?? 'mag';
+    const empty = this.ammoLeft(entry.item, equip) <= 0; // 撃ち切った（薬室が空）ときだけ、込めた後に初弾を送る動きをする
     if (PER_ROUND.has(style)) {
       // 1発ずつ込める（銃とサイトの置き換え 2026-12-10）: 構えを解く → 1発ずつ（1発ごとに区切り、途中で撃てる）→ 撃てる状態にする
       //   ポンプ式はポンプを後ろ→前、セミオートはボルトハンドルを引く、リボルバーはシリンダーを振り出して空薬莢を落としてから込め、最後に戻す
@@ -2543,7 +2834,7 @@ class Game {
       const missing = equip.magazine - this.ammoLeft(entry.item, equip);
       const have = this.creative || !equip.ammo ? missing : Math.min(missing, this.inventory.count(equip.ammo));
       const now = performance.now();
-      this.reloadState = { item: entry.item, equip, style, perRound: per, phase: 'open', startedAt: now, rounds: 0, planned: have, until: now + open * 1000 };
+      this.reloadState = { item: entry.item, equip, style, empty, perRound: per, phase: 'open', startedAt: now, rounds: 0, planned: have, until: now + open * 1000 };
       this.playerModel.reload?.(open + per * have + (equip.closeSeconds ?? 0.4), { style, perRound: per, open, count: have });
       this.hud.renderHotbar();
       return;
@@ -2551,7 +2842,7 @@ class Game {
     // マガジン交換・AK式・ボルト＋マガジン・中折れ: まとめて込める
     const seconds = equip.reloadSeconds ?? 2;
     const now = performance.now();
-    this.reloadState = { item: entry.item, equip, style, phase: 'full', startedAt: now, until: now + seconds * 1000 };
+    this.reloadState = { item: entry.item, equip, style, empty, phase: 'full', startedAt: now, until: now + seconds * 1000 };
     this.playerModel.reload?.(seconds, { style });
     this.hud.renderHotbar();
   }
@@ -2560,7 +2851,7 @@ class Game {
   updateActions() {
     const entry = this.actionEntry();
     const equip = entry && this.hotbar.isAvailable(entry) ? this.hotbar.equipOf(entry) : null;
-    const weapon = equip && !['food', 'seed', 'scanner', 'chainsaw'].includes(equip.type) ? equip : null;
+    const weapon = equip && !['food', 'seed', 'scanner', 'chainsaw', 'tool', 'feed'].includes(equip.type) ? equip : null;
     if (!weapon) { this.pendingStrike = null; this.pendingShot = null; }
     // リロード: 終われば満タン。別の物に持ち替えたら取りやめ
     if (this.reloadState) {
@@ -2595,7 +2886,8 @@ class Game {
               state.until = now + (state.equip.closeSeconds ?? 0.4) * 1000;
             }
           } else {
-            this.gunAudio?.cue(state.equip, state.style === 'cylinder' || state.style === 'gate' ? 'hammer' : state.style === 'lever' ? 'leverCycle' : 'boltRelease');
+            const chambers = state.empty || !['lever', 'tube_pump', 'tube_semi'].includes(state.style);
+            if (chambers) this.gunAudio?.cue(state.equip, state.style === 'cylinder' || state.style === 'gate' ? 'hammer' : state.style === 'lever' ? 'leverCycle' : 'boltRelease');
             this.stopReload();
           }
         } else {
@@ -2672,15 +2964,16 @@ class Game {
 
   /** 画面の point にある操作の対象（設備・鉱床・畑のマス・家畜など。なければ null） */
   targetAtPointer(point) {
-    const picked = this.renderer.pickObject(point.x, point.y);
+    const picked = this.renderer.pickObject(point.x, point.y, pickFilter(this)); // 今の道具で選べない物は当たらない
     const candidates = this.targeting.candidates ?? [];
     const pickedKey = picked ? pickKey(picked) : null;
     let target = pickedKey ? candidates.find((c) => c.key === pickedKey) : null;
     if (!target) {
       // 畑のマス・家畜は地面の点から探す
-      const aim = this.aimPointFrom(point);
+      const aim = this.floorPointFrom(point);
       if (aim) {
-        target = candidates.find((c) => c.key === `c:${Math.floor(aim.x)},${Math.floor(aim.z)}`)
+        const plotKey = this.farm?.plotKey(Math.floor(aim.x), Math.floor(aim.z));
+        target = (plotKey && candidates.find((c) => c.key === plotKey))
           ?? candidates.find((c) => c.animal && Math.hypot(c.animal.x - aim.x, c.animal.z - aim.z) < 0.9) ?? null;
       }
     }
@@ -2704,6 +2997,10 @@ class Game {
       if (!tree || this.cutTrees.has(tree.id)) return null;
       return { kind: 'node', node: tree, distance: Math.hypot(tree.x + 0.5 - position.x, tree.z + 0.5 - position.z) - 0.5, range: this.data.config.manualMining.range };
     }
+    if (picked.pickType === 'grass') {
+      const grass = this.grasses.get(picked.grassId);
+      return grass && this.canPickGrass(grass) ? this.grassTarget(grass) : null;
+    }
     if (picked.pickType === 'train') {
       const train = this.rail.trains.get(picked.trainId);
       return train ? { kind: 'trainPanel', train, distance: 0, range: Infinity } : null;
@@ -2717,9 +3014,9 @@ class Game {
       const building = this.factory.buildings.get(picked.buildingId);
       if (!building) return null;
       const def = this.data.buildings.get(building.typeId);
-      const size = rotatedSize(def.size, building.rotation);
-      const dx = Math.max(building.x - position.x, 0, position.x - (building.x + size.width));
-      const dz = Math.max(building.z - position.z, 0, position.z - (building.z + size.depth));
+      const rect = interactionRect(def, building);
+      const dx = Math.max(rect.x - position.x, 0, position.x - (rect.x + rect.width));
+      const dz = Math.max(rect.z - position.z, 0, position.z - (rect.z + rect.depth));
       return { kind: def.kind === 'hub' ? 'hub' : 'building', building, distance: Math.hypot(dx, dz), range: this.data.config.player.interactRange };
     }
     return null;
@@ -2728,6 +3025,7 @@ class Game {
   /** フレーム単位の入力処理 */
   handleFrameInput(deltaSeconds) {
     const input = this.input;
+    this.player.crouchHeld = false; // 歩いて操作している間だけ、下で入れる
     const rig = this.cameraRig;
     this.gamepad?.update(deltaSeconds);
 
@@ -2735,6 +3033,19 @@ class Game {
       this.hud.showPerf = !this.hud.showPerf;
       this.settings.set('showPerf', this.hud.showPerf);
     }
+
+    // 一時停止（#734）: 止めている間は、画面（オプションなど）を閉じる・再開するだけ
+    if (this.pause.paused) {
+      this.moveDirection = { x: 0, z: 0 };
+      this.wantsDash = false;
+      this.driveControls = { throttle: 0, steer: 0, brake: true };
+      if (this.touch?.editing) return;
+      if (this.panels.isOpen) {
+        if (input.wasPressed('cancel')) this.panels.close();
+      } else if (input.wasPressed('cancel') || input.wasPressed('pause')) this.pause.resume();
+      return;
+    }
+    if (input.wasPressed('pause') && this.pause.pause()) return;
 
     // 着陸シーン中（1.0.0 段階7b）: 操作を止める（ハッチから出て歩く動きだけシーンが渡す）
     if (this.landing?.blocksInput) {
@@ -2794,19 +3105,22 @@ class Game {
     if (input.wasPressed('zoomOut')) rig.zoomBy(2);
     const zoomScale = input.consumeZoomScale(); // Ctrl+ホイール・ピンチ
     if (zoomScale !== 1) rig.zoomScale(zoomScale);
+    const slide = input.consumeTwoFingerSlide(); // 建築中の移動（スマホ。#744）
 
     const move = input.moveVector();
+    const straight = straightenMove(move); // 歩くときは、スティックの小さな角度のずれを無視する（#741）
 
-    // 旅客列車に乗っている間: 降りる（E/F）・持ち物・ソナー・ズームだけ
+    // 旅客列車に乗っている間: 降りる（乗り降りのキー）・持ち物・ソナー・ズームだけ
     if (this.riding) {
       if (input.wasPressed('cancel')) {
         this.panels.open('options');
         return;
       }
-      if (input.wasPressed('vehicle') || input.wasPressed('interact')) {
+      if (input.wasPressed('vehicle')) {
         this.exitTrain();
         return;
       }
+      if (input.wasPressed('interact')) this.hud.toast(guideText('{exitVehicle} で降ります'));
       const ridingTrain = this.rail.trains.get(this.riding);
       if (this.trainDriving && ridingTrain) {
         // 列車の手動運転: アクセル W/↑・ブレーキ S/↓（止まっているときに押すと向きを変える）・分岐の選択 A D/← →
@@ -2816,7 +3130,7 @@ class Game {
         const back = input.isHeld('moveDown') || pad.throttle < 0 || gamepad.throttle < 0;
         const steer = (input.isHeld('moveRight') ? 1 : 0) - (input.isHeld('moveLeft') ? 1 : 0) + pad.steer + gamepad.steer;
         if (back && !this.trainBackLatch && (ridingTrain.speed ?? 0) < 0.05) {
-          if (this.rail.reverseTrain(ridingTrain)) this.hud.toast('列車の向きを変えました');
+          if (this.rail.reverseTrain(ridingTrain)) this.hud.toast('列車の向きを変えました', 'good');
           else if (ridingTrain.gauge === 2 && (ridingTrain.speed ?? 0) < 0.05) this.hud.toast('動力車が先頭だけなので後ろへは走れません（最後尾にも動力車をつなぐと双方向に走れます）', 'warn');
         }
         this.trainBackLatch = back;
@@ -2836,7 +3150,7 @@ class Game {
 
     // 運転中: 車両専用の操作（キャラクター操作とは別。仕様17-1）
     if (this.driving) {
-      // Esc はオプション（2026-12-03 ユーザー指示）。降りるのは F（調べる）
+      // Esc はオプション（2026-12-03 ユーザー指示）。乗るのも降りるのも同じ「乗り降り」のキー（初期は E。#693）
       if (input.wasPressed('cancel')) {
         this.panels.open('options');
         return;
@@ -2845,6 +3159,7 @@ class Game {
         this.exitVehicle();
         return;
       }
+      if (input.wasPressed('interact')) this.hud.toast(guideText('{exitVehicle} で降ります'));
       if (input.wasPressed('inventory')) this.panels.toggle('inventory');
       if (input.wasPressed('sonar')) this.panels.open('sonar'); // ソナーは運転中も使える
       const wheel = input.consumeWheel();
@@ -2892,9 +3207,13 @@ class Game {
         this.buildMode.updateFrame(deltaSeconds, { x: 0, y: 0 });
         const forward = rig.groundForward();
         const right = rig.groundRight();
-        this.moveDirection = { x: forward.x * move.y + right.x * move.x, z: forward.z * move.y + right.z * move.x };
+        // スマホは2本指を置いた所からずらした向きへ歩く（建築中はスティックを出さない。#744）
+        const stick = input.twoFingerStick();
+        const walk = stick ? straightenMove(stick) : straight;
+        this.moveDirection = { x: forward.x * walk.y + right.x * walk.x, z: forward.z * walk.y + right.z * walk.x };
         return;
       }
+      this.buildMode.slideView(slide);
       this.buildMode.updateFrame(deltaSeconds, move);
       this.moveDirection = { x: 0, z: 0 };
       return;
@@ -2920,10 +3239,10 @@ class Game {
     const rideKinds = ['vehicle', 'train', 'trainDrive'];
     if (input.wasPressed('vehicle') && rideKinds.includes(target?.kind)) this.interact();
     else if (input.wasPressed('interact')) {
-      if (rideKinds.includes(target?.kind) && !input.wasPressed('vehicle')) this.hud.toast(`${this.settings.keyName('vehicle')} で乗ります`);
+      if (rideKinds.includes(target?.kind) && !input.wasPressed('vehicle')) this.hud.toast(guideText('{vehicle} で乗ります'));
       // チェーンソーを持って木を調べたら、押している間チェーンソーで周りの木をまとめて切る（斧より優先）
       else if (target?.kind === 'node' && target.node.tree && this.selectedChainsaw()) this.holdChainsawWith('interact');
-      else this.interact();
+      else this.interactButton();
     }
     if (input.wasPressed('reload')) this.reloadWeapon();
     // ターゲットの切り替え（キー・コントローラーの切り替えボタン・スマホの切替ボタン。←→ は画面の左右の隣へ）
@@ -2933,8 +3252,10 @@ class Game {
     if (input.wasPressed('targetRight')) this.targeting.cycle(1);
     if (input.wasPressed('jump')) this.player.queuedJump = true;
     if (input.wasPressed('slide')) this.player.queuedSlide = true;
+    // しゃがみ（#739）は押している間。Ctrl は、しゃがんで前へ歩くとブラウザの Ctrl+W（タブを閉じる）になるので使わない
+    this.player.crouchHeld = input.isHeld('slide', { ignoreControl: true });
 
-    // ホイールはカメラ距離（2026-12-03 ユーザー指示。ホットバーは1〜9）。初期距離より近づけないのは cameraRig 側
+    // ホイールはカメラ距離（2026-12-03 ユーザー指示。ホットバーは1〜9）。近づける限界は cameraRig 側
     const wheel = input.consumeWheel();
     if (wheel) rig.zoomBy(wheel * 1.5);
     const digit = input.consumeDigit();
@@ -2945,8 +3266,8 @@ class Game {
     const forward = rig.groundForward();
     const right = rig.groundRight();
     this.moveDirection = {
-      x: forward.x * move.y + right.x * move.x,
-      z: forward.z * move.y + right.z * move.x,
+      x: forward.x * straight.y + right.x * straight.x,
+      z: forward.z * straight.y + right.z * straight.x,
     };
     // ダッシュは押すたびに切り替え（2026-11-27 ユーザー指定）。止まると解除する
     // 止まっているときに押したら、動き出すまでオンのまま待つ
@@ -2969,6 +3290,20 @@ class Game {
   /* ------------------------------------------------------------ */
   /* メインループ                                                    */
   /* ------------------------------------------------------------ */
+  /** すぐ隣の点 a から b へ進むとき、設備・土台・壁に当たるか（寄りの視点のカメラ用。ベルトや開いた扉は通す） */
+  solidBetween(a, b) {
+    const x0 = Math.floor(a.x);
+    const z0 = Math.floor(a.z);
+    const x1 = Math.floor(b.x);
+    const z1 = Math.floor(b.z);
+    const low = b.y - 0.15;
+    const high = b.y + 0.15;
+    const walls = this.factory.walls;
+    if (x0 !== x1 && walls.segmentBlocks(edgeKeyBetween(x0, z0, x1, z0), low, high)) return true;
+    if (z0 !== z1 && walls.segmentBlocks(edgeKeyBetween(x1, z0, x1, z1), low, high)) return true;
+    return this.factory.solidInSpan(x1, z1, low, high);
+  }
+
   /**
    * 起動時: 見ている所の周りの地形を作り終えるまで、少しずつ進めて進み具合を返す（読み込みバー用）
    * @param {(ratio:number, message:string)=>void} onProgress ratio は 0〜1
@@ -3003,10 +3338,8 @@ class Game {
       this.introPending = false;
       this.landing = new LandingScene(this).start();
     }
-    // 1.0.0 段階6（仕様10.7）: スマホでは、遠くの工場の計算を間引いていることを最初に知らせる
-    if (this.touch?.enabled || window.matchMedia?.('(pointer: coarse)').matches) {
-      setTimeout(() => this.hud?.toast('スマホでは、遠くの工場の計算を間引いてまとめて行います（生産量は変わりません）'), 2500);
-    }
+    // 1.0.0 段階6（仕様10.7）: 遠くの工場の計算を間引いていることを最初に知らせる
+    setTimeout(() => this.hud?.toast('遠くの工場の計算は、間引いてまとめて行います（生産量は変わりません）'), 2500);
     // 2026-12-08: タブを切り替える・アプリを閉じるときにも保存する（自動保存の間に閉じても進みが消えないように）。
     // 前の保存から20秒以上たっているときだけ
     document.addEventListener('visibilitychange', () => {
@@ -3030,10 +3363,22 @@ class Game {
     const deltaSeconds = deltaMs / 1000;
 
     this.handleFrameInput(deltaSeconds);
+    if (this.pause.paused) {
+      // 一時停止中（#734）: 時間を進めず、止まった景色と画面だけを描く
+      this.pause.update();
+      this.bgm.update(deltaSeconds);
+      this.panels.updateFrame();
+      this.tutorialGuide.update(); // 止めたまま開いた画面（マップなど）の上に、案内の札が残らないようにする
+      this.scene.render();
+      this.input.endFrame();
+      this.perfMonitor.recordFrame(performance.now() - frameStart, deltaMs);
+      return;
+    }
     this.loop.advance(deltaMs);
     this.benchmark?.frame(deltaSeconds); // ベンチマーク中: コースの道を歩かせて数値を取る
     this.landing?.update(deltaSeconds);
     this.story.update(deltaSeconds);
+    this.codex.update(deltaSeconds);
     this.areas.update(deltaSeconds);
     this.bgm.update(deltaSeconds);
     this.logiComms.update(deltaSeconds);
@@ -3045,16 +3390,14 @@ class Game {
     player.swimming = player.onGround && player.position.y < 0.05 && this.factory.isWaterCell(Math.floor(player.position.x), Math.floor(player.position.z));
     if (player.swimming) this.playerModel.root.position.y -= 1.05;
     this.updateDeepWater(player, deltaSeconds);
-    // 選んでいる道具・武器を背負う（採掘中は鉱石=ツルハシ・木=斧を手に持つ）
-    if (!this.mining.active) {
+    // 選んでいる道具・武器を持つ（採掘中は startMining が鉱石=ツルハシ・木=斧を持たせる）
+    if (!this.mining.active && !this.podSwinging) {
       const selected = this.hotbar.selectedEntry;
-      // 道具・武器は使っていない間は背中に背負う（2026-12-03）。採掘中だけつるはし・斧を手に持つ
-      // ホットバーで武器・チェーンソーを選んでいなければ、装備枠のピッケル（無ければ斧）を背負う（2026-12-03）
-      const gearOnBack = this.gear.has('pickaxe') ? this.gear.itemIn('pickaxe') : this.gear.itemIn('axe');
-      const carried = this.playerModel.setWeapon ? null : !selected && this.gear.has('pickaxe') ? 'pickaxe' : null;
+      // ピッケル・斧は選んでいる間ずっと手に持つ（2026-12-23 ユーザー: 装備枠から手へ）。クワ・鎌も手、武器・チェーンソーは使うまで背中
+      const inHand = this.fpAim?.bodyHidden || !this.hotbar.isAvailable(selected) ? null : selected.item;
+      const carried = inHand === 'pickaxe' || inHand === 'axe' ? inHand : null;
       if (this.playerModel.toolName !== carried) this.playerModel.setTool(carried);
-      const weaponId = this.fpAim?.bodyHidden ? null : selected?.item && isHeldWeapon(this, selected.item) && this.hotbar.isAvailable(selected) ? selected.item
-        : gearOnBack && WEAPON_SPECS[gearOnBack] ? gearOnBack : null;
+      const weaponId = this.fpAim?.bodyHidden ? null : selected?.item && !carried && isHeldWeapon(this, selected.item) && this.hotbar.isAvailable(selected) ? selected.item : null;
       // 銃は GLB の読み込み・アタッチメントの付け替えでも作り直す（2026-12-10）
       const weaponKey = weaponModelKey(this, weaponId);
       if (this.playerModel.setWeapon && (this.playerModel.weaponId !== weaponId || this.heroWeaponKey !== weaponKey)) {
@@ -3062,7 +3405,7 @@ class Game {
         this.playerModel.setWeapon(weaponId, weaponId ? buildWeaponModel(this, weaponId) : null);
       }
     }
-    this.playerModel.animate(deltaSeconds, { horizontalSpeed: player.horizontalSpeed, isSliding: player.isSliding, onGround: player.onGround, verticalSpeed: player.velocity.y, facing: player.facingAngle, swimming: Boolean(player.swimming), crawl: Boolean(player.swimming && player.wantsDash), onStep: this.driving || player.swimming ? null : (run) => this.sounds.footstep(run), onLand: (strength) => this.sounds.land(strength) });
+    this.playerModel.animate(deltaSeconds, { horizontalSpeed: player.horizontalSpeed, isSliding: player.isSliding, isCrouching: player.isCrouching, onGround: player.onGround, verticalSpeed: player.velocity.y, facing: player.facingAngle, swimming: Boolean(player.swimming), crawl: Boolean(player.swimming && player.wantsDash), onStep: this.driving || player.swimming ? null : (run) => this.sounds.footstep(run), onLand: (strength) => this.sounds.land(strength) });
     this.sounds.update(deltaSeconds);
     this.detonator.update(deltaSeconds);
     this.rockBombs.update(deltaSeconds);
@@ -3102,6 +3445,7 @@ class Game {
       this.cameraLead.z += (wantZ - this.cameraLead.z) * rate;
       this.cameraRig.follow(new BABYLON.Vector3(player.position.x + this.cameraLead.x, this.playerFloor(), player.position.z + this.cameraLead.z));
     }
+    this.cameraRig.closeUpAllowed = !landingTarget && !riddenTrain && !driven;
     this.fpAim.update(deltaSeconds); // 構え（一人称）: カメラの目の位置・手前の武器・照準
     this.cameraRig.update(deltaSeconds);
 
@@ -3164,12 +3508,15 @@ class Game {
 
     this.hud.updateFrame();
     this.panels.updateFrame();
+    this.ending.update(deltaSeconds);
     this.miningDialog.updateFrame();
+    this.tutorialGuide.update();
 
     this.scene.render();
     this.input.endFrame();
-    this.perfMonitor.recordFrame(performance.now() - frameStart, deltaMs);
-    this.loadGuard.update();
+    const workMs = performance.now() - frameStart;
+    this.perfMonitor.recordFrame(workMs, deltaMs);
+    this.loadGuard.update(workMs);
   }
 
   /**

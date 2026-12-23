@@ -10,6 +10,7 @@
  *
  * 地形・鉱床はシード値から再生成するため、セーブにはシード値と変化した部分だけを入れる。
  */
+import { GAS_VERSION } from './fuelMigration.js';
 import { migrateGunIds } from './gunMigration.js';
 import { saveStore } from '../core/saveStore.js';
 
@@ -83,6 +84,7 @@ export class SaveSystem {
     for (const building of saved.factory?.buildings ?? []) {
       if (!data.buildings.has(building.typeId)) unknownBuildings.add(building.typeId);
       checkItems(building.storage);
+      if (building.benchGun) checkItems({ [building.benchGun]: 1 });
     }
     for (const vehicle of saved.vehicles ?? []) if (!data.buildings.has(vehicle.typeId)) unknownBuildings.add(vehicle.typeId);
     checkItems(saved.inventory);
@@ -143,6 +145,7 @@ export class SaveSystem {
         generator: game.worldConfig.generator ?? 1,
         cutTrees: [...game.cutTrees],
         treeWood: game.treeWoodState(),
+        ...(game.pickedGrass.size ? { pickedGrass: [...game.pickedGrass] } : {}),
         ...(game.removedRocks?.size ? { removedRocks: [...game.removedRocks] } : {}),
       },
       tick: game.loop.tickCount,
@@ -169,6 +172,7 @@ export class SaveSystem {
       mapPoints: game.mapPoints?.toJSON() ?? null,
       buildMemo: game.buildMemo?.toJSON() ?? null, // 建築メモ（2026-12-16）
       story: game.story?.toJSON() ?? null, // 1.0.0 段階7b: Logi の通信・ロアの記録
+      codex: game.codex?.toJSON() ?? null, // 図鑑（2026-12-23）
       dayClock: game.dayClock?.toJSON() ?? null,
       ...(game.respawnBedId ? { respawnBedId: game.respawnBedId } : {}),
       ...(game.hubComplexBuilt ? { hubComplexBuilt: true } : {}),
@@ -177,6 +181,8 @@ export class SaveSystem {
       gameVersion: '0.7.1',
       gunsVersion: 3, // 銃の全面入替（2026-12-16、弾を7種に）後のセーブ。無いセーブは gunMigration.js で旧い銃のIDを付け替える
       sizeVersion: 3, // 1.4.1: 製錬炉などを見た目の大きさ（2×2 など）に広げた（2）。2.8.0: 作業台系を3×2に（3）。無いセーブは古い大きさで置いてある
+      cubeVersion: 1, // 2.28.0（#740）: 斜めブロック・斜面の立方体を1つにした。無いセーブは、浮いた坂の下に付いていた1段分をブロックに直す（main.restoreRampBases）
+      gasVersion: GAS_VERSION, // 2.43.0: アンモニアは混合機、石油コークスから一酸化炭素（fuelMigration.js の migrateGasRecipes）
       creative: game.creative,
       mods: game.data.mods.active,
       loadGuard: game.loadGuard?.toJSON() ?? null,

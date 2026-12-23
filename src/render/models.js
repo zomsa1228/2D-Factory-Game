@@ -243,9 +243,9 @@ export function buildSmelterModel(scene) {
   glowBox(scene, glowMaterial(scene, PALETTE.glowTeal), 0.24, 0.12, 0.02, 0.72, 0.52, -0.715, root);
 
   // 煙（小さな多面体を上昇させる、ローポリの煙）。1.0.0 段階6: 精錬炉ごとのメッシュをやめ、
-  // 全部の精錬炉の煙を1つの thin instance（puffField）にまとめて描く（スマホは1台3個、PCは5個）
+  // 全部の精錬炉の煙を1つの thin instance（puffField）にまとめて描く（1台3個）
   const field = puffField(scene);
-  const puffCount = field.mobile ? 3 : 5;
+  const puffCount = 3;
   const puffs = [];
   for (let i = 0; i < puffCount; i += 1) puffs.push({ age: i / puffCount });
 
@@ -822,6 +822,7 @@ const ORE_COLORS = {
   limestone: ['#cdb27e', '#e8d6a8', '#8a7b60'],
   sulfur: ['#c9b232', '#f0dc5a'],
   bauxite: ['#a4533a', '#cf7c5a'],
+  nickel_ore: ['#8c7f45', '#cdbd72', '#4d5247'],
 };
 
 export function buildOreNodeModel(scene, purity, random, resource = 'iron_ore') {
@@ -880,6 +881,7 @@ export function buildDecorationPrototypes(scene) {
     tree: [site('tree_pine_a'), site('tree_pine_b'), site('tree_round_a'), site('tree_round_b')],
     rock: [site('rock_a'), site('rock_b'), site('rock_c')],
     grass: [site('grass_a'), site('grass_b')],
+    pickGrass: [site('grass_pick')], // 摘める草（背の高い株。飾りの草・木と見分けられる別のモデル。2026-12-22 決定）
     flower: [site('flower_white'), site('flower_yellow'), site('flower_pink')],
   };
 }
@@ -921,7 +923,6 @@ export function puffField(scene) {
   const field = {
     mesh,
     count: 0,
-    mobile: Boolean(window.matchMedia?.('(pointer: coarse)').matches),
     begin() { field.count = 0; },
     /** world: 設備の root の行列、(x, y, z): root から見た位置 */
     push(world, x, y, z, scale, rotY) {

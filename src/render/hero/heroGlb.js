@@ -18,6 +18,10 @@
  * - 揺れ物: 髪（後ろ・左右・前髪）と腰の布は骨をばねで動かす。
  * - 塗り: 骨対応のトゥーン ShaderMaterial（toon.js と同じ陰影）＋骨対応の輪郭線。目は unlit。
  *
+ * 2.45.0（2026-12-23）: 見た目を 3D Builds で作った主人公に入れ替えた。形は部品ごとに書き出し、
+ *   character-pipeline/3d-builds/game/（build.py → pack.py）で軽くして骨に付け、動きは前の GLB から移している。
+ *   色は全部頂点色（RGB = 色、A = 影のなりやすさ）。右手のスパナは TOOL__wrench として体から分けてある。
+ *
  * API は以前と同じ: { root, animate(dt, state), setTool(name), swing(hit) }。
  * 読み込みは非同期。読み込み前は何も表示しない。読み込み後に onReady(meshes) を呼ぶ（影の登録用）。
  */
@@ -29,9 +33,15 @@ const { TransformNode, Vector3, Quaternion, Matrix } = BABYLON;
 const S = () => BABYLON.Effect.ShadersStore;
 
 /** 歩容ループの速さ（接地した足から測った m/s）。周期の長さはクリップから取る。motion2.py の report.json の値 */
-const GAIT = { walk: 1.066, run: 3.763, sprint: 4.039 };
+/** 2.45.0: 新しいモデルは脚が 1.062 倍長く、同じ動きでも一歩がその分広い */
+const LEG_RATIO = 1.062;
+const GAIT = { walk: 1.066 * LEG_RATIO, run: 3.763 * LEG_RATIO, sprint: 4.039 * LEG_RATIO };
 /** 足の回転の上限（周期/秒）。これより速く走るときは少し滑らせる（毎分240歩。人の全力疾走は毎分190〜220歩ほど） */
 const MAX_CYCLE_RATE = 2.0;
+/** 下ろした腕を外へ開く角度（ラジアン） */
+const ARM_OPEN = 0.24;
+/** 立ち姿は元の動きのままだと顎が上がって見えるので、頭を少し引く角度（ラジアン）。走っているときは引かない */
+const HEAD_NOD = 0.2;
 /** 振り: 振り上げが終わる時刻・当たる時刻（秒）。連続で振るときは振り上げた姿勢から始める */
 /** 前かがみになる回転の向き（root の X 軸回り）。検査で決めた符号 */
 const LEAN_SIGN = 1;
@@ -201,7 +211,7 @@ function toonMaterial(scene, name, kind, texture, hasColor, texBias = false) {
   });
   mat.setVector3('uLightDir', HERO_LIGHT);
   mat.setFloat('uThreshold', 0.05);
-  mat.setFloat('uSoftness', 0.03);
+  mat.setFloat('uSoftness', kind === 0 ? 0.06 : 0.03);
   mat.setFloat('uExposure', 1.04);
   mat.setFloat('uKind', kind);
   mat.setFloat('uUseTex', texture ? 1 : 0);
@@ -337,6 +347,16 @@ export function buildHeroModel(scene, options = {}) {
       if (!tn.rotationQuaternion) tn.rotationQuaternion = tn.rotation.toQuaternion();
       st.rest[tn.name] = { q: tn.rotationQuaternion.clone(), p: tn.position.clone() };
     }
+    // ジャンプ・落下の姿勢は、元の動きの途中を切り出した物で腰が前へ出たまま（落下は約 0.4m）。
+    // そのまま混ぜると空中で体だけ前へずれて見えるので、腰の前後左右を休みの姿勢に合わせる（仕様 #746）
+    for (const name of ['jump', 'fall']) {
+      const hips = st.clips[name]?.tracks.get('hips')?.pos;
+      if (!hips) continue;
+      // 腰の骨の座標は Z が上なので、水平は X と Y
+      const dx = hips[0] - st.rest.hips.p.x;
+      const dy = hips[1] - st.rest.hips.p.y;
+      for (let i = 0; i < hips.length; i += 3) { hips[i] -= dx; hips[i + 1] -= dy; }
+    }
     // 道具の柄と刃の向きを手の骨の座標で覚える（GLB の中では柄 = +Z、刃の向き = -Y、休みの姿勢で）
     const hand = st.nodes['hand.R'];
     if (hand) {
@@ -357,6 +377,15 @@ export function buildHeroModel(scene, options = {}) {
       mesh.hasVertexAlpha = false;
       const name = mesh.name;
       if (name.startsWith('HERO_eyes')) {
+        // 2.45.0〜: 目は形（白目・虹彩・まつげ・まぶた）と頂点色で持つ。輪郭線は付けない
+        if (hasColor) {
+          const plain = mesh.material;
+          mesh.material = toonMaterial(scene, 'hero_toon_eyes', 1, null, true);
+          plain?.dispose(false, false);
+          mesh.metadata = { noShadow: true };
+          st.eyes = mesh;
+          continue;
+        }
         const m = mesh.material;
         m.unlit = true;
         m.transparencyMode = BABYLON.PBRMaterial.PBRMATERIAL_ALPHATEST;
@@ -369,7 +398,7 @@ export function buildHeroModel(scene, options = {}) {
       let kind = 0;
       let tex = null;
       if (name.startsWith('HERO_hair')) kind = 2;
-      else if (name.startsWith('HERO_metal')) kind = 3;
+      else if (name.startsWith('HERO_metal') || name.includes('wrench')) kind = 3;
       else if (name.startsWith('HERO_face')) { kind = 1; tex = mesh.material?.albedoTexture ?? null; }
       // 体（胴・腕・脚・ブーツを一体にした曲面）は色をテクスチャで持つ（影のなりやすさは標準の 0.5）
       let texBias = false;
@@ -383,7 +412,7 @@ export function buildHeroModel(scene, options = {}) {
       hull.alwaysSelectAsActiveMesh = true;
       hull.metadata = { noShadow: true };
       if (name.startsWith('TOOL_')) {
-        const key = name.includes('pickaxe') ? 'pickaxe' : 'axe';
+        const key = name.includes('wrench') ? 'wrench' : name.includes('pickaxe') ? 'pickaxe' : 'axe';
         st.tools[key] = [mesh, hull];
         mesh.setEnabled(false); hull.setEnabled(false);
       }
@@ -553,6 +582,23 @@ export function buildHeroModel(scene, options = {}) {
     addRotFresh('hips', X, -pitch - breast * w * 0.12 * Math.sin(2 * Math.PI * (p - 0.2)));
     st.swimPitch = pitch;
   };
+  /** しゃがみ（#739）: 腰を落としてひざを曲げ、高さ1マスの隙間に収まるよう背を丸めて前を見る。歩きの足運びはそのまま重ねる */
+  const applyCrouch = (w) => {
+    const hips = st.nodes.hips;
+    const bend = 1.2 * w;
+    for (const side of ['L', 'R']) {
+      addRotFresh(`thigh.${side}`, X, bend);
+      addRotFresh(`shin.${side}`, X, -2 * bend);
+      addRotFresh(`foot.${side}`, X, bend);
+    }
+    // ひざを曲げて浮いた分だけ腰を下げ、低い方の足首を地面の高さにそろえる（骨の座標は Z が上）
+    const ankle = 0.1;
+    const feet = ['L', 'R'].map((side) => st.nodes[`foot.${side}`].getAbsolutePosition().y);
+    hips.position.z -= Math.max(0, Math.min(...feet) - root.getAbsolutePosition().y - ankle);
+    addRotFresh('spine', X, -0.85 * w);
+    addRotFresh('neck', X, 0.35 * w);
+    addRotFresh('head', X, 0.3 * w);
+  };
   const handPrev = new Vector3(); const handVel = new Vector3(0, -1, 0);
   /** 手首を回して道具を向ける: 振りの間は柄 = 肩の中点→手（腕の延長）、刃 = 手の動く向き。持ち歩きは柄を斜め下へ */
   const alignTool = (dt) => {
@@ -601,6 +647,14 @@ export function buildHeroModel(scene, options = {}) {
     rotWorld(hand, axisW, ang);
     if (Vector3.Dot(edgeLocalNow(), want) < 0.98) rotWorld(hand, axisW, -2 * ang);
   };
+  /** 手の道具の表示をそろえる。スパナは、つるはし・斧・武器を手に持っていないときだけ右手に見せる */
+  const showTools = () => {
+    const wrench = !st.toolName && !st.weapons?.inHand;
+    for (const [key, pair] of Object.entries(st.tools)) {
+      const on = !st.toolHidden && (key === 'wrench' ? wrench : key === st.toolName);
+      for (const m of pair) if (m.isEnabled(false) !== on) m.setEnabled(on);
+    }
+  };
   const api = {
     root,
     get toolName() { return st.toolName; },
@@ -632,7 +686,7 @@ export function buildHeroModel(scene, options = {}) {
     setTool(name) {
       st.toolName = name === 'pickaxe' || name === 'axe' ? name : null;
       if (st.toolName && st.weapons?.id) st.weapons.set(null, null);
-      for (const [key, pair] of Object.entries(st.tools)) for (const m of pair) m.setEnabled(key === st.toolName && !st.toolHidden);
+      showTools();
       st.swingAge = 10;
     },
     swing(hit = true) {
@@ -761,11 +815,10 @@ export function buildHeroModel(scene, options = {}) {
       addRot('neck', new Vector3(0, 1, 0), st.headLead * 0.4);
       addRot('head', new Vector3(0, 1, 0), st.headLead * 0.6);
       if (swimW > 0) applySwim(dt, swimW, move);
+      st.crouch = (st.crouch ?? 0) + ((state.isCrouching ? 1 : 0) - (st.crouch ?? 0)) * (1 - Math.exp(-14 * dt));
+      if (st.crouch > 0.01) applyCrouch(st.crouch);
       // 泳ぐ間は手の道具（つるはし・斧）をしまう
       const hideTool = swimW > 0.3;
-      if (hideTool !== Boolean(st.toolHidden) && st.toolName && st.tools[st.toolName]) {
-        for (const m of st.tools[st.toolName]) m.setEnabled(!hideTool);
-      }
       st.toolHidden = hideTool;
       if (st.look) {
         // 首・頭で向き、胸も少しだけ付いていく（root の座標: +Y 上、+X がキャラの左）
@@ -778,8 +831,13 @@ export function buildHeroModel(scene, options = {}) {
         addRot('neck', new Vector3(1, 0, 0), -st.lookS.pitch * 0.4);
         addRot('head', new Vector3(1, 0, 0), -st.lookS.pitch * 0.6);
       }
+      addRot('head', new Vector3(1, 0, 0), HEAD_NOD * (1 - move * 0.6) * (1 - clamp(swimW, 0, 1)));
       if (st.toolName && st.toolAxis) alignTool(dt);
+      // 腰の道具入れに手が埋まらないよう、下ろした腕を少し外へ開く（道具を振る間と泳ぐ間は開かない）
+      const open = ARM_OPEN * (1 - clamp(st.swingW, 0, 1)) * (1 - clamp(swimW, 0, 1)) * (1 - slide);
+      addRotFresh('upper_arm.L', Z, open); addRotFresh('upper_arm.R', Z, -open);
       st.weapons?.update(dt, move * (1 - slide));
+      showTools();
 
       // 揺れ物: 体の速度・加速度（キャラの向きの座標）
       const pos = root.position;

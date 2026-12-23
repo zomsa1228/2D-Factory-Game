@@ -1,0 +1,28 @@
+partdown 2
+part "Truck cab" {
+  material "1018 steel"
+  color "#e07b39"
+  made by stamp then weld then coat
+  // why: a tall cab-over cab, so it never reads as a pickup truck (user's choice)
+  param width: length = 144 in 120..150 "Cab width"
+  sketch side_view on yz {
+    outline = polygon([[-60, 40], [-60, 160], [-66, 166], [-112, 166], [-125, 158], [-137, 106], [-140, 100], [-140, 40]])
+  }
+  cab = extrude(side_view, width, both: true)
+  corners = fillet(edges(cab.side(outline.edge[4]) + cab.side(outline.edge[5]) + cab.side(outline.edge[6]), cab.start + cab.end), 7)
+  sketch arch_view on yz { arch = circle(r: 27, center: [-100, 21]) }
+  arch = cut(arch_view)
+  sketch side_glass on yz { pane = polygon([[-126, 112], [-117, 152], [-76, 152], [-76, 112]], corner: 3) }
+  sketch windshield_band on yz { pane = polygon([[-150, 113], [-150, 154], [-124.6, 154], [-134.1, 113]]) }
+  windshield = cut(windshield_band, depth: 124, both: true)
+  side_l = cut(side_glass, depth: 3, from: -72)
+  side_r = cut(side_glass, depth: 3, from: 69)
+  sketch grille_plan on xz(140) { grille = rect(96, 26, center: [0, 80], corner: 4) }
+  grille = cut(grille_plan, depth: 3)
+  sketch seam_view on yz { seam = stroke([[-72, 50], [-72, 157], [-114, 157], [-130, 106], [-130, 50]], width: 1.2) }
+  seam_l = cut(seam_view, depth: 1, from: -72)
+  seam_r = cut(seam_view, depth: 1, from: 71)
+  sketch deflector_view on yz { wedge = polygon([[-108, 164], [-62, 164], [-62, 184], [-70, 184]]) }
+  deflector = extrude(deflector_view, 112, both: true)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
