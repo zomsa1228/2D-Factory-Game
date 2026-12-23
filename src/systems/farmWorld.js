@@ -28,6 +28,15 @@ export const CROPS = {
   carrot: { seed: 'carrot', name: '人参', drops: [['carrot', 2, 5]] },
   potato: { seed: 'potato', name: 'ジャガイモ', drops: [['potato', 2, 5]] },
 };
+/**
+ * 肥料は2種類（2026-12-23 ユーザー決定）: 速度＝育つ時間-50%、収穫量＝収穫量+100%。
+ * どちらも1回の作付けに1度だけ効く。作物は effect の名前の印（entry.speed / entry.yield）を持つ。
+ * 両方を同じ作物にまけること・同じ種類は重ねられないことは仕様に無いので仮の扱い。
+ */
+export const FERTILIZERS = { fertilizer: 'speed', fertilizer_yield: 'yield' };
+const FERTILIZER_TIME_FACTOR = 0.5;
+const FERTILIZER_YIELD_FACTOR = 2;
+
 export const PLANTABLE = { seeds: 'wheat', carrot: 'carrot', potato: 'potato' };
 
 export class FarmWorld {
@@ -163,17 +172,20 @@ export class FarmWorld {
     return entry.growth >= this.config.growSeconds;
   }
 
-  /** 肥料をまく（畑の1マス＝2×2 の育ち途中の作物すべてに、肥料1つで） */
-  fertilize(x, z) {
-    const entry = this.crops.get(cellKey(x, z));
-    if (!entry || this.isMature(entry)) return false;
-    for (const cell of this.plotCells(x, z)) {
-      const other = this.crops.get(cellKey(cell.x, cell.z));
-      if (other && other !== entry && !this.isMature(other)) other.growth = Math.min(this.config.growSeconds, other.growth + this.config.growSeconds / 3);
-    }
-    entry.growth = Math.min(this.config.growSeconds, entry.growth + this.config.growSeconds / 3);
-    this.version += 1;
-    return true;
+  /** この肥料がまだ効く作物（畑の1マス＝2×2 の、育ち途中でその肥料をまいていないもの） */
+  fertilizable(x, z, item) {
+    const effect = FERTILIZERS[item];
+    if (!effect || !this.crops.has(cellKey(x, z))) return [];
+    return this.plotCells(x, z)
+      .map((cell) => this.crops.get(cellKey(cell.x, cell.z)))
+      .filter((entry) => entry && !this.isMature(entry) && !entry[effect]);
+  }
+
+  /** 肥料をまく（畑の1マス＝2×2 の育ち途中の作物すべてに、肥料1つで）。効く作物が無ければ false */
+  fertilize(x, z, item) {
+    const entries = this.fertilizable(x, z, item);
+    for (const entry of entries) entry[FERTILIZERS[item]] = true;
+    return entries.length > 0;
   }
 
   /** 刈る（手で）: 育ちきっていれば、畑の1マス（2×2）の育ちきった作物をまとめて刈る。途中ならそのセルだけ抜いて植えた物1つ */
@@ -201,7 +213,7 @@ export class FarmWorld {
     if (!this.isMature(entry)) return { [def.seed]: 1 };
     const out = {};
     for (const [item, min, max] of def.drops) {
-      const count = min + Math.floor(Math.random() * (max - min + 1));
+      const count = (min + Math.floor(Math.random() * (max - min + 1))) * (entry.yield ? FERTILIZER_YIELD_FACTOR : 1);
       if (count > 0) out[item] = (out[item] ?? 0) + count;
     }
     return out;
@@ -519,8 +531,8 @@ export class FarmWorld {
       this.game.events.emit('farm:water', { building });
       return;
     }
-    if (item === 'fertilizer') {
-      if (this.fertilize(front.x, front.z)) use();
+    if (FERTILIZERS[item]) {
+      if (this.fertilize(front.x, front.z, item)) use();
       return;
     }
     if (PLANTABLE[item] && this.plant(front.x, front.z, item, 1)) {
@@ -609,7 +621,7 @@ export class FarmWorld {
         entry.wetCheck = this.tickCounter;
       }
       const before = this.stageOf(entry);
-      entry.growth = Math.min(this.config.growSeconds, entry.growth + seconds * (entry.wet ? 1 : 0.5));
+      entry.growth = Math.min(this.config.growSeconds, entry.growth + (seconds * (entry.wet ? 1 : 0.5)) / (entry.speed ? FERTILIZER_TIME_FACTOR : 1));
       if (this.stageOf(entry) !== before || this.isMature(entry)) changed = true;
     }
     if (changed) this.version += 1;
@@ -620,7 +632,7 @@ export class FarmWorld {
   /* ------------------------------------------------------------ */
   toJSON() {
     return {
-      crops: [...this.crops].map(([key, entry]) => [key, entry.crop, Math.round(entry.growth)]),
+      crops: [...this.crops].map(([key, entry]) => [key, entry.crop, Math.round(entry.growth), ...(entry.speed || entry.yield ? [(entry.speed ? 1 : 0) + (entry.yield ? 2 : 0)] : [])]),
       piles: [...this.piles].map(([key, pile]) => [key, pile.item, pile.count, pile.y, pile.born]),
       animals: this.animals.toJSON(),
     };
@@ -633,7 +645,8 @@ export class FarmWorld {
       this.animals.spawnInitialHerds(this.game.player.position);
       return;
     }
-    for (const [key, crop, growth] of saved.crops ?? []) if (CROPS[crop]) this.crops.set(key, { crop, growth });
+    // 4つ目は肥料の印（1 = 速度、2 = 収穫量、3 = 両方）。無ければ肥料なし
+    for (const [key, crop, growth, fed = 0] of saved.crops ?? []) if (CROPS[crop]) this.crops.set(key, { crop, growth, speed: Boolean(fed & 1), yield: Boolean(fed & 2) });
     for (const [key, item, count, y, born] of saved.piles ?? []) if (this.data.items.has(item)) this.piles.set(key, { item, count, y, born: born ?? 0 });
     this.animals.loadFrom(saved.animals ?? []);
     this.version += 1;

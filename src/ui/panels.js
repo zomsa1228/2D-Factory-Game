@@ -2126,6 +2126,7 @@ export class Panels {
     });
     return [
       el('p', { class: 'shop-tickets' }, [icon('ticket', { size: 18 }), el('span', { text: `チケット ${hub.tickets}枚` })]),
+      el('p', { class: 'panel__note', text: `品揃えはゲーム内${hub.shopConfig.rotateDays}日ごとに変わります。次の品替えまであと${hub.shopDaysLeft}日。` }),
       el('ul', { class: 'craft-grid' }, tiles),
     ];
   }
@@ -3833,7 +3834,7 @@ export class Panels {
     if (this.current.kind === 'hub') {
       const hub = this.game.hub;
       // 状態（打ち上げ・帰還・ランダムタスク）が変わったら作り直す
-      const signature = `${hub.state}|${hub.launch ? 1 : 0}|${hub.shuttle ? 1 : 0}|${hub.history.length}|${hub.tickets}|${hub.randomTask.signature}`;
+      const signature = `${hub.state}|${hub.launch ? 1 : 0}|${hub.shuttle ? 1 : 0}|${hub.history.length}|${hub.tickets}|${hub.randomTask.signature}|${hub.dayClock?.day ?? 0}`;
       if (this.hubSignature !== signature && !this.transfer.dragging) {
         this.hubSignature = signature;
         if (this.hubTab === 'deliver' || this.hubTab === 'shop') this.render();

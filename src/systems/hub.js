@@ -14,6 +14,7 @@
  */
 import { SpaceElevatorSystem } from './spaceElevator.js';
 import { RandomTaskSystem, ChallengeSystem } from './ticketSources.js';
+import { createSeededRandom } from '../core/random.js';
 
 export const HubState = {
   ACTIVE: 'active', // 課題を選んで納品受付中
@@ -55,7 +56,9 @@ export class HubSystem {
     this.randomTask = new RandomTaskSystem(gameData, inventory, factory, events, seed, this);
     this.challenge = new ChallengeSystem(gameData, factory, events, seed, this);
     factory.challenge = this.challenge;
-    this.shop = gameData.shop?.items ?? [];
+    this.shopConfig = { rotateDays: 7, perPeriod: 8, items: [], ...(gameData.shop ?? {}) };
+    /** ゲーム内の日付（main.js が渡す）。品替えに使う */
+    this.dayClock = null;
     this.reset();
   }
 
@@ -418,10 +421,44 @@ export class HubSystem {
     this.events.emit('hub:changed', null);
   }
 
+  /** 品替えの回（最初の7日 = 0）。セーブには日付だけあればよい */
+  get shopPeriod() {
+    return Math.floor((this.dayClock?.day ?? 0) / this.shopConfig.rotateDays);
+  }
+
+  /** 次の品替えまでのゲーム内の日数（1〜7） */
+  get shopDaysLeft() {
+    return this.shopConfig.rotateDays - ((this.dayClock?.day ?? 0) % this.shopConfig.rotateDays);
+  }
+
+  /**
+   * 今並んでいる品物（2026-12-23 ユーザー決定: ゲーム内7日ごとに変わる）。
+   * 候補をシードと周で並べ替えて perPeriod 個ずつ配るので、1周すればどの品物も必ず1度は並ぶ。
+   */
+  get shop() {
+    const { items, perPeriod } = this.shopConfig;
+    const rounds = Math.ceil(items.length / perPeriod);
+    if (rounds <= 1) return items;
+    const period = this.shopPeriod;
+    if (this.shopStock?.period === period) return this.shopStock.items;
+    const cycle = Math.floor(period / rounds);
+    const random = createSeededRandom(((this.seed ^ 0x51c0b3) + Math.imul(cycle, 2246822519)) >>> 0);
+    const order = [...items];
+    for (let i = order.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const start = (period % rounds) * perPeriod;
+    const picked = new Set(order.slice(start, start + perPeriod));
+    // 並びは shop.json の順（似た品物が近くに来る）
+    this.shopStock = { period, items: items.filter((entry) => picked.has(entry)) };
+    return this.shopStock.items;
+  }
+
   /** ショップで買う。品物は持ち物へ（入りきらなければ Hub の保管へ） */
   buy(entryId) {
     const entry = this.shop.find((item) => item.id === entryId);
-    if (!entry) return { ok: false, reason: '品物がありません' };
+    if (!entry) return { ok: false, reason: '品替えで、この品物はもう並んでいません' };
     if (this.tickets < entry.price) return { ok: false, reason: 'チケットが足りません' };
     this.tickets -= entry.price;
     const counts = {};
