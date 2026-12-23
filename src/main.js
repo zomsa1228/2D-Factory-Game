@@ -65,6 +65,7 @@ import { buildWeaponModel, isHeldWeapon, PER_ROUND, weaponModelKey } from './ren
 import { WorldOverlay } from './ui/worldOverlay.js';
 import { LoadGuard } from './systems/loadGuard.js';
 import { LoadGuardDialog } from './ui/loadGuardDialog.js';
+import { PauseMenu } from './ui/pauseMenu.js';
 import { Hud } from './ui/hud.js';
 import { Panels } from './ui/panels.js';
 import { MiningDialog } from './ui/miningDialog.js';
@@ -426,6 +427,7 @@ class Game {
     this.perfMonitor = new PerfMonitor(this.engine, this.scene, this.loop);
     this.loadGuard = new LoadGuard(this);
     this.loadGuardDialog = new LoadGuardDialog(this, uiRoot);
+    this.pause = new PauseMenu(this, uiRoot); // 一時停止（#734）
     this.gamepad = new GamepadControls(this, uiRoot); // Xbox 系コントローラー（2026-12-02）
     this.fpAim = new FirstPersonAim(this); // 構え＝一人称視点（2026-12-09）
     this.renderer.screenRay = (x, y) => this.fpAim.screenRay(x, y); // 一人称の間の地面・物の選択は目からの線で（2026-12-16）
@@ -1995,7 +1997,7 @@ class Game {
    * 調べる = interactButton（鉱石・木の採取、設備・家畜・畑・扉）、攻撃 = attackButtonDown（武器）、使う = useItemDown（食べる・蒔く・道具）
    */
   canUseButtons() {
-    return !(this.panels.isOpen || this.buildMode.active || this.driving || this.mining.active || this.loadGuard.paused);
+    return !(this.panels.isOpen || this.buildMode.active || this.driving || this.mining.active || this.loadGuard.paused || this.pause.paused);
   }
 
   /** 攻撃・使うボタン（スマホの大きいボタン・パッドの RT）: 武器なら攻撃、それ以外は使う（2026-12-05 ユーザー「使うと攻撃は統合」） */
@@ -2736,6 +2738,19 @@ class Game {
       this.settings.set('showPerf', this.hud.showPerf);
     }
 
+    // 一時停止（#734）: 止めている間は、画面（オプションなど）を閉じる・再開するだけ
+    if (this.pause.paused) {
+      this.moveDirection = { x: 0, z: 0 };
+      this.wantsDash = false;
+      this.driveControls = { throttle: 0, steer: 0, brake: true };
+      if (this.touch?.editing) return;
+      if (this.panels.isOpen) {
+        if (input.wasPressed('cancel')) this.panels.close();
+      } else if (input.wasPressed('cancel') || input.wasPressed('pause')) this.pause.resume();
+      return;
+    }
+    if (input.wasPressed('pause') && this.pause.pause()) return;
+
     // 着陸シーン中（1.0.0 段階7b）: 操作を止める（ハッチから出て歩く動きだけシーンが渡す）
     if (this.landing?.blocksInput) {
       this.moveDirection = { ...this.landing.moveDirection };
@@ -3030,6 +3045,16 @@ class Game {
     const deltaSeconds = deltaMs / 1000;
 
     this.handleFrameInput(deltaSeconds);
+    if (this.pause.paused) {
+      // 一時停止中（#734）: 時間を進めず、止まった景色と画面だけを描く
+      this.pause.update();
+      this.bgm.update(deltaSeconds);
+      this.panels.updateFrame();
+      this.scene.render();
+      this.input.endFrame();
+      this.perfMonitor.recordFrame(performance.now() - frameStart, deltaMs);
+      return;
+    }
     this.loop.advance(deltaMs);
     this.benchmark?.frame(deltaSeconds); // ベンチマーク中: コースの道を歩かせて数値を取る
     this.landing?.update(deltaSeconds);

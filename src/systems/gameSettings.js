@@ -38,6 +38,7 @@ export const KEY_ACTIONS = [
   { id: 'levelUp', label: '高さを上げる', group: '建築' },
   { id: 'levelDown', label: '高さを下げる', group: '建築' },
   { id: 'liftMode', label: '上下の方式（階段/垂直）', group: '建築' },
+  { id: 'pause', label: '一時停止（もう一度押すと再開）', group: 'その他' },
   { id: 'perf', label: '負荷表示', group: 'その他' },
 ];
 
@@ -71,6 +72,7 @@ export const DEFAULT_KEYS = {
   inventory: ['Tab'],
   zoomIn: ['Equal', 'NumpadAdd'],
   zoomOut: ['Minus', 'NumpadSubtract'],
+  pause: ['KeyP'],
   perf: ['F3'],
 };
 

@@ -23,6 +23,8 @@
   --amber-dim: #a8701f;
   --amber-ink: #160c03;
   --teal: #63e3d1;
+  --chart-make: #2fa89a;   /* グラフ: 発電 */
+  --chart-use: #9a86e8;    /* グラフ: 消費 */
   --good: #8fd4a0;
   --warn: #f2876a;
   --hazard: #e2a23b;
@@ -431,6 +433,55 @@ body:has(.panel-overlay:not([hidden])) .power-alert { visibility: hidden; }
 .power-restart li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .is-touch :is(.power-stopped, .power-restart) .btn { min-height: 44px; }
 .is-power-out .hud-toasts { margin-top: 58px; }
+/* 電力の画面（#722）: グラフと電力網の一覧。系列の色は DESIGN.md の chart-make・chart-use */
+.power-block { display: grid; gap: 8px; }
+.power-chart { display: grid; gap: 6px; margin-bottom: 12px; }
+.power-chart__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.power-chart__head .save-section__title { margin: 0; }
+.power-chart__time { font-size: 12px; color: var(--ink-dim); }
+.power-chart__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-dim); }
+.power-chart__item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.power-chart__item .num { min-width: 5.6em; color: var(--ink); font-family: var(--font-mono); font-size: 13px; }
+.power-chart__key { width: 14px; height: 0; border-top: 2px solid var(--chart-use); }
+.power-chart__key.is-production { height: 10px; border: 0; background: var(--chart-make); }
+.power-chart__key.is-capacity { border-top: 2px dashed var(--ink-faint); }
+.power-chart__key.is-stopped { height: 10px; border: 0; background: rgba(242, 135, 106, 0.32); }
+.power-chart__body { display: grid; grid-template-columns: 38px 1fr; gap: 6px; padding-top: 6px; }
+.power-chart__axis { position: relative; font-size: 12px; color: var(--ink-faint); }
+.power-chart__axis span { position: absolute; right: 0; transform: translateY(-50%); font-family: var(--font-mono); }
+.power-chart__plot { position: relative; height: 150px; touch-action: pan-y; cursor: crosshair; }
+.power-chart__svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.power-chart__svg * { vector-effect: non-scaling-stroke; }
+.power-chart__grid { stroke: var(--plate-edge); stroke-width: 1; }
+.power-chart__production { fill: var(--chart-make); fill-opacity: 0.45; stroke: none; }
+.power-chart__demand { fill: none; stroke: var(--chart-use); stroke-width: 2; stroke-linejoin: round; }
+.power-chart__capacity { fill: none; stroke: var(--ink-faint); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.power-chart__stopped { fill: rgba(242, 135, 106, 0.2); }
+.power-chart__cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink); pointer-events: none; }
+.power-chart__times { display: flex; justify-content: space-between; margin-left: 44px; font-size: 12px; color: var(--ink-faint); }
+.power-chart__stored { margin: 0; }
+.power-list li { align-items: stretch; }
+.power-list li > .btn { flex: none; }
+.power-row {
+  flex: 1; min-width: 0; min-height: 44px; display: grid; grid-template-columns: auto auto 1fr; gap: 2px 10px; align-items: center;
+  padding: 6px 10px; text-align: left; font: inherit; color: var(--ink); cursor: pointer;
+  background: var(--well, #11161a); border: 1px solid var(--plate-edge); border-left: 3px solid var(--plate-edge);
+}
+.power-row.is-selected { border-left-color: var(--line); }
+.power-row__name { font-weight: 700; }
+.power-row__state { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--good); white-space: nowrap; }
+.power-row__state.is-off { color: var(--warn); }
+.power-row__place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink-dim); text-align: right; }
+.power-row__numbers { grid-column: 1 / -1; font-size: 12px; color: var(--ink-dim); }
+/* スマホの右上のメニューは幅が無いので、電力と一時停止はオプションから開く */
+body.is-touch .hud-menu :is(.btn--power, .btn--pause) { display: none; }
+/* 一時停止（#734）: 止まった工場が見えるよう、後ろは少しだけ暗くする */
+.guard-backdrop.pause-backdrop { background: rgba(6, 8, 10, 0.35); }
+.guard-dialog.pause-dialog { position: relative; width: min(400px, 100%); border-color: var(--plate-edge); border-top-color: var(--line); }
+.pause-dialog .guard-dialog__title { margin-right: 40px; }
+.pause-dialog__text { margin: 6px 0 12px; font-size: 14px; color: var(--ink-dim); }
+.pause-dialog .btn { min-height: 44px; }
+.pause-dialog .save-status:empty { display: none; }
 @keyframes power-alert-in { from { opacity: 0; transform: translate(-50%, -8px); } }
 @media (prefers-reduced-motion: reduce) { .power-alert { animation: none; } }
 

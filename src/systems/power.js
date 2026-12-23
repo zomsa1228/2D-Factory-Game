@@ -22,6 +22,10 @@
 import { footprintCells, footprintCenter, rotatedSize } from '../world/buildGrid.js';
 import { DIRS, turn } from '../world/directions.js';
 
+/** 電力グラフ（#722）に残す長さ: 2秒ごとの平均を300点＝10分（仮の値）。ゲームが止まっている間は進まない。セーブには入れない */
+export const HISTORY_STEP_SECONDS = 2;
+export const HISTORY_SAMPLES = 300;
+
 export function vertexKey(x, z) {
   return `${x},${z}`;
 }
@@ -214,6 +218,9 @@ export class PowerSystem {
     this.stoppedNetworks = 0;
     /** そのうち「再開する」を押すまで動かない数 */
     this.trippedCount = 0;
+    /** グラフの点を取った回数（画面が描き直すかの目印）と、次の点までの Tick */
+    this.sampleCount = 0;
+    this.sampleTicks = 0;
   }
 
   markDirty() {
@@ -244,6 +251,7 @@ export class PowerSystem {
     }
 
     const previous = this.networks;
+    const previousOf = new Map(this.networkOf);
     this.networks = new Map();
     this.networkOf.clear();
     for (const building of buildings.values()) {
@@ -255,7 +263,65 @@ export class PowerSystem {
       this.networkOf.set(building.id, root);
     }
     this.nodeRoot = (id) => (buildings.has(id) ? uf.find(id) : null);
+    this.inheritHistory(previous, previousOf);
     this.dirty = false;
+  }
+
+  /**
+   * 電力網の番号とグラフの履歴を、組み替える前の電力網から引き継ぐ。
+   * 分かれたときは設備をいちばん多く引き継いだ方、まとまったときは設備がいちばん多かった方の履歴を残す。残りは新しい番号で始める
+   */
+  inheritHistory(previous, previousOf) {
+    const shares = [];
+    for (const network of this.networks.values()) {
+      const counts = new Map();
+      for (const building of network.buildings) {
+        const old = previous.get(previousOf.get(building.id));
+        if (old) counts.set(old, (counts.get(old) ?? 0) + 1);
+      }
+      for (const [old, count] of counts) shares.push({ network, old, count });
+    }
+    shares.sort((a, b) => b.count - a.count || a.old.number - b.old.number);
+    const taken = new Set();
+    for (const { network, old } of shares) {
+      if (network.number || taken.has(old)) continue;
+      taken.add(old);
+      network.number = old.number;
+      network.history = old.history;
+      network.sum = old.sum;
+    }
+    const used = new Set([...this.networks.values()].map((network) => network.number));
+    let next = 1;
+    for (const network of this.networks.values()) {
+      if (network.number) continue;
+      while (used.has(next)) next += 1;
+      used.add(next);
+      network.number = next;
+      network.history = [];
+      network.sum = null;
+    }
+  }
+
+  /** グラフ用に毎Tickの値を足し、HISTORY_STEP_SECONDS ごとに平均を1点残す */
+  recordHistory() {
+    this.sampleTicks += 1;
+    const full = this.sampleTicks >= HISTORY_STEP_SECONDS * this.tps;
+    for (const network of this.networks.values()) {
+      const { stats } = network;
+      const sum = (network.sum ??= { ticks: 0, production: 0, demand: 0, capacity: 0, stopped: 0 });
+      sum.ticks += 1;
+      sum.production += stats.production;
+      sum.demand += stats.demand;
+      sum.capacity += stats.capacity;
+      if (!stats.powered) sum.stopped += 1;
+      if (!full) continue;
+      network.history.push({ production: sum.production / sum.ticks, demand: sum.demand / sum.ticks, capacity: sum.capacity / sum.ticks, powered: sum.stopped * 2 < sum.ticks });
+      if (network.history.length > HISTORY_SAMPLES) network.history.shift();
+      network.sum = null;
+    }
+    if (!full) return;
+    this.sampleTicks = 0;
+    this.sampleCount += 1;
   }
 
   /* ---------------- 1Tick ---------------- */
@@ -387,6 +453,7 @@ export class PowerSystem {
     }
     this.stoppedNetworks = stoppedNetworks;
     this.trippedCount = trippedCount;
+    this.recordHistory();
   }
 
   /** 発電機の最大出力（間欠泉発電所は下の間欠泉の純度で変わる） */
@@ -453,6 +520,12 @@ export class PowerSystem {
   }
 
   /* ---------------- 再開（#672） ---------------- */
+  /** 電力網の一覧（電力の画面） */
+  list() {
+    if (this.dirty) this.rebuild();
+    return [...this.networks.values()];
+  }
+
   /** 落ちたままの電力網の一覧 */
   trippedNetworks() {
     if (this.dirty) this.rebuild();

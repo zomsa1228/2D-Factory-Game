@@ -1,11 +1,12 @@
 /**
  * panels.js
  * 画面中央に開くパネル類: 持ち物、設備、Hub納品、セーブ・ロード、オプション（設定・操作設定・操作説明・Mod）。
- * 一度に開くのは1つだけ。パネルを開いている間もゲーム内時間は進む（オフライン進行・一時停止なし）。
+ * 一度に開くのは1つだけ。パネルを開いている間もゲーム内時間は進む（止めるのは一時停止 pauseMenu.js だけ）。
  */
 import { wireLength } from '../systems/power.js';
 import { seedFromText } from '../systems/worldSession.js';
 import { el, itemIcon, formatNumber } from './dom.js';
+import { PowerView } from './powerView.js';
 import { MapView } from './mapView.js';
 import { ATTACHMENT_SLOTS } from '../systems/gunsmith.js';
 import { HubState } from '../systems/hub.js';
@@ -185,7 +186,7 @@ export class Panels {
       creative: () => this.renderCreative(),
       vehicle: () => this.renderVehicle(this.current.context),
       train: () => this.renderTrain(this.current.context),
-      power: () => this.renderPowerRestart(),
+      power: () => (this.powerView ??= new PowerView(this.game)).render(this, this.current.context),
       map: () => (this.mapView ??= new MapView(this.game)).render(),
     };
     const previousBench = this.benchCraft;
@@ -588,30 +589,6 @@ export class Panels {
     } }, [icon('zap', { size: 16 }), '再開する']);
   }
 
-  /** 止まっている電力網が2つ以上あるとき、どれを再開するか選ぶ画面（#672）。原因は書かない（#434） */
-  renderPowerRestart() {
-    const { game } = this;
-    const me = game.player.position;
-    const rows = game.factory.power.trippedNetworks().map((network) => {
-      const machines = network.buildings.filter((building) => {
-        const def = game.data.buildings.get(building.typeId);
-        return def.powerMW || def.railPower;
-      });
-      const distance = (building) => Math.hypot(building.x - me.x, building.z - me.z);
-      const near = machines.reduce((a, b) => (distance(b) < distance(a) ? b : a));
-      return { network, near, count: machines.length, meters: Math.round(distance(near)) };
-    }).sort((a, b) => a.meters - b.meters);
-    return [
-      this.header('止まっている電力網', '電力網ごとに再開します。'),
-      rows.length
-        ? el('ul', { class: 'power-restart' }, rows.map(({ network, near, count, meters }) => el('li', {}, [
-          el('span', { text: `${game.data.buildings.get(near.typeId).name}${count > 1 ? `など${count}台` : ''}（${meters}m 先）` }),
-          this.restartPowerButton(network),
-        ])))
-        : el('p', { class: 'panel__subtitle', text: '止まっている電力網はありません。' }),
-    ];
-  }
-
   powerStatsBlock(stats, building) {
     const stored = stats.storeCapacity ? `・蓄電 ${formatNumber(stats.stored / 3600, 1)} / ${formatNumber(stats.storeCapacity / 3600, 0)} MWh` : '';
     const flow = stats.batteryFlow > 0 ? `（充電 ${formatNumber(stats.batteryFlow, 1)}MW）` : stats.batteryFlow < 0 ? `（放電 ${formatNumber(-stats.batteryFlow, 1)}MW）` : '';
@@ -620,8 +597,11 @@ export class Panels {
       dataset: { live: 'power' },
       text: `${stats.powered ? '電力ネットワーク: 正常' : '電力不足でネットワーク全体が停止中'}　発電 ${formatNumber(stats.production, 1)} / 最大 ${formatNumber(stats.capacity, 1)} MW・消費 ${formatNumber(stats.demand, 1)} MW${stored}${flow}　設備${stats.consumers}・発電機${stats.generators}・蓄電池${stats.batteries}`,
     });
-    if (!stats.tripped) return line;
-    return el('div', { class: 'power-stopped' }, [line, this.restartPowerButton(this.game.factory.power.networkAt(building))]);
+    const graph = el('button', { class: 'btn', type: 'button', onclick: () => this.open('power', building.id), text: '電力グラフを見る' });
+    return el('div', { class: `power-block${stats.tripped ? ' power-stopped' : ''}` }, [
+      line,
+      el('div', { class: 'panel__actions' }, [stats.tripped ? this.restartPowerButton(this.game.factory.power.networkAt(building)) : null, graph]),
+    ]);
   }
 
   renderGenerator(building) {
@@ -2700,7 +2680,9 @@ export class Panels {
     return [
       this.header('オプション', fromTitle ? '設定・操作設定・操作説明（Esc / コントローラーの B で閉じる）。' : game.touch?.enabled ? '設定・操作設定（UI配置もここ）・Mod。セーブは右上の「セーブ」から。' : '設定・操作設定・Mod（Esc / コントローラーの ≡ で開閉）。セーブは右上の「セーブ」から。'),
       el('div', { class: 'panel__actions options-quick' }, [
-        el('button', { class: 'btn btn--primary', type: 'button', onclick: () => this.close(), text: fromTitle ? 'タイトルに戻る' : 'ゲームに戻る' }),
+        el('button', { class: 'btn btn--primary', type: 'button', onclick: () => this.close(), text: fromTitle ? 'タイトルに戻る' : game.pause?.paused ? '一時停止の画面に戻る' : 'ゲームに戻る' }),
+        fromTitle || !game.pause?.available ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => game.pause.pause() }, [icon('pause'), el('span', { class: 'btn__label', text: '一時停止' })]),
+        fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('power') }, [icon('zap'), el('span', { class: 'btn__label', text: '電力' })]),
         fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('save') }, [icon('save'), el('span', { class: 'btn__label', text: 'セーブ・ロード' })]),
         // 右上メニューにしか無かったもの（2026-12-10: コントローラーでも開けるように、オプションにも置く）
         fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('map') }, [icon('map'), el('span', { class: 'btn__label', text: 'マップ' })]),
@@ -3781,6 +3763,8 @@ export class Panels {
       ['採取（ピッケル・斧）', `鉱石・木の近くで ${k('interact')} / 対象をクリック（何を持っていても。チェーンソーを持っていると木はチェーンソーで切る）`, '鉱石・木の近くで「採掘」「伐採」ボタン / 対象をタップ'],
       ['攻撃・使う（ホットバーで選んでいる物で変わる）', '左クリック（武器はカーソルで狙う。単発の銃（狙撃銃・ショットガン・拳銃など）は押したまま狙い、離すと発射・フルオートは押し続ける・バーストは1回で3発。食べ物=食べる・種=畑に蒔く。家畜・畑を押せばそちらに使う）', '大きい「攻撃・使う」ボタン（文字が持っている物で変わる。単発の銃は押したまま指をずらして向きを決め、離すと発射）'],
       ['カメラ距離', `ホイール / ${k1('zoomIn')} / ${k1('zoomOut')}`, '2本指でピンチ'],
+      ['一時停止', `${k('pause')}（もう一度押すと再開）/ 右上の一時停止ボタン`, 'オプションの「一時停止」'],
+      ['電力（電力網の一覧とグラフ）', '右上の稲妻ボタン', 'オプションの「電力」'],
       ['負荷表示', k('perf'), 'オプションの設定'],
     ];
     return [
@@ -3817,11 +3801,7 @@ export class Panels {
       return;
     }
     if (this.current.kind === 'power') {
-      const signature = this.game.factory.power.trippedNetworks().map((network) => network.id).join('|');
-      if (this.machineSignature !== signature) {
-        this.machineSignature = signature;
-        this.render();
-      }
+      this.powerView?.update(this);
       return;
     }
     if (this.current.kind === 'machine') {
