@@ -239,19 +239,6 @@ body.is-driving .touch-controls .fps-zone {
   body.is-touch .touch-controls .fps-btn--slide { --d: 52px; }
   body.is-touch .touch-controls .fps-btn--jump { --d: 58px; }
   body.is-touch .touch-controls .fps-btn--dash { --d: 48px; }
-
-  /* 建築中: 下のシートの上にスティックを出す（配置の変更より優先） */
-  body:has(.build-palette:not([hidden])) .touch-controls .fps-stick {
-    left: calc(20px + var(--safe-left)) !important;
-    top: auto !important;
-    bottom: calc(calc(46 * var(--vh, 1vh)) + 18px + var(--safe-bottom)) !important;
-    translate: var(--float-x, 0px) var(--float-y, 0px);
-    --d: 100px;
-  }
-  body:has(.build-palette:not([hidden])) .touch-controls .fps-zone {
-    bottom: calc(46 * var(--vh, 1vh));
-    height: calc(24 * var(--vh, 1vh));
-  }
 }
 
 /* ================================================================
@@ -566,12 +553,6 @@ body.is-ui-dragging .fps-editor__bar {
   .build-palette .palette-tabs::-webkit-scrollbar {
     display: none;
   }
-}
-
-/* 建築中: 左の移動ゾーン（浮動スティック）を止める。スティック本体だけで視点を動かし、
-   それ以外の画面はどこでもタップ・なぞりで設置先を決められるようにする（2026-12-02 ユーザー指定） */
-body:has(.build-palette:not([hidden])) .touch-controls .fps-zone {
-  pointer-events: none;
 }
 
 /* ---------- 調べる対象（↓）の十字キー（2026-12-05 ユーザー: 切替ボタンを置き換え）。探索中は常に出す ---------- */

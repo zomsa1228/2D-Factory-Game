@@ -84,7 +84,7 @@ export function isReservedKey(code) {
 export const PAD_ACTIONS = [
   { id: 'jump', label: 'ジャンプ' },
   { id: 'slide', label: 'スライディング' },
-  { id: 'interact', label: '調べる・採掘・乗り降り' },
+  { id: 'interact', label: '調べる・採掘・乗る' },
   { id: 'reload', label: 'リロード（銃）' },
   { id: 'build', label: '建築モード' },
   { id: 'dash', label: 'ダッシュ' },
@@ -312,6 +312,11 @@ export class GameSettings {
 
   keyName(action) {
     return keyLabel(this.keys[action]?.[0]);
+  }
+
+  /** その操作に割り当てたキーの名前を全部（変えられない Esc も） */
+  keyNames(action) {
+    return (this.keys[action] ?? FIXED_KEYS[action] ?? []).map((code) => keyLabel(code));
   }
 
   resetKeys() {

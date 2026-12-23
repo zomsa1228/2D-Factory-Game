@@ -9,16 +9,17 @@ import { el, itemIcon, toolIcon, formatNumber } from './dom.js';
 import { icon } from './icons.js';
 import { CompassBar } from './compassBar.js';
 import { padGlyph, padHint, padText, padActionHint, keyActionText, padButtonFor } from './padGlyphs.js';
+import { guide, guideText, setGuide, onInputModeChange } from './inputGuide.js';
 
 /** アイコン付きのボタン（スマホでは名前を隠してアイコンだけにする。名前は aria-label に残す） */
-export function iconButton(iconName, label, { key = null, pad = null, onclick, className = '', title = null, iconOnly = false } = {}) {
+export function iconButton(iconName, label, { key = null, keyExtra = '', pad = null, onclick, className = '', title = null, iconOnly = false } = {}) {
   // key / pad を '@操作名' にすると、オプションで変えた割り当てを表示する（gameSettings.js）
   const keyIsAction = typeof key === 'string' && key.startsWith('@');
   const padIsAction = typeof pad === 'string' && pad.startsWith('@');
   return el('button', { class: `btn btn--labeled${iconOnly ? ' btn--icon' : ''}${className ? ` ${className}` : ''}`, type: 'button', 'aria-label': label, title: title ?? (key && !keyIsAction ? `${label}（${key}）` : label), onclick }, [
     icon(iconName),
     iconOnly ? null : el('span', { class: 'btn__label', text: label }),
-    key && !iconOnly ? (keyIsAction ? keyActionText(key.slice(1), 'btn__key kb-only') : el('span', { class: 'btn__key kb-only', text: key })) : null,
+    key && !iconOnly ? (keyIsAction ? keyActionText(key.slice(1), 'btn__key kb-only', (name) => `${name}${keyExtra}`) : el('span', { class: 'btn__key kb-only', text: key })) : null,
     // コントローラー操作中は、キーの代わりに Xbox のボタンを出す（アイコンだけのボタンは右上に小さく）
     pad ? (padIsAction ? padActionHint(pad.slice(1), null, iconOnly ? 'btn__padbadge' : 'btn__pad') : padHint(pad, null, iconOnly ? 'btn__padbadge' : 'btn__pad')) : null,
   ]);
@@ -45,6 +46,7 @@ export class Hud {
 
     this.buildLayout();
     this.bindEvents();
+    onInputModeChange(() => { this.promptText = null; });
   }
 
   buildLayout() {
@@ -63,8 +65,8 @@ export class Hud {
     this.biomeKey = null;
     const menuButtons = el('div', { class: 'hud-menu' }, [
       padHint('MENU', 'オプション', 'hud-menu__pad'),
-      iconButton('rotate-ccw', 'カメラを左に回転', { key: 'Q', iconOnly: true, onclick: () => game.cameraRig.rotate(-1) }),
-      iconButton('rotate-cw', 'カメラを右に回転', { key: 'E', iconOnly: true, onclick: () => game.cameraRig.rotate(1) }),
+      iconButton('rotate-ccw', 'カメラを左に回転', { iconOnly: true, className: 'btn--camera-turn', onclick: () => game.cameraRig.rotate(-1) }),
+      iconButton('rotate-cw', 'カメラを右に回転', { iconOnly: true, className: 'btn--camera-turn', onclick: () => game.cameraRig.rotate(1) }),
       // 一人称視点 ⇔ 三人称視点（2026-12-10。スマホは操作ボタンの「視点」）
       this.viewButton = iconButton('scan-eye', '一人称視点 ⇔ 三人称視点', { key: '@view', iconOnly: true, className: 'btn--view', onclick: () => game.fpAim?.toggleView() }),
       this.muteButton = iconButton('volume-2', '音を消す', { iconOnly: true, className: 'btn--sound', onclick: () => this.refreshMute(game.audio.toggleMute()) }),
@@ -126,7 +128,7 @@ export class Hud {
     this.driveTimer = el('span', { class: 'drive-bar__timer' });
     // PC のキー割り当て（スマホでは画面の運転ボタンを使うので出さない）
     this.driveKeys = el('span', { class: 'drive-bar__keys' }, [
-      el('span', { class: 'kb-only', text: 'アクセル W/↑　ブレーキ S/↓　ハンドル A D/← →' }),
+      guide('span', 'kb-only', 'アクセル {moveUp+}　ブレーキ {moveDown+}　ハンドル {moveLeft} {moveRight}　強ブレーキ {handbrake}'),
       el('span', { class: 'pad-only drive-bar__pad' }, [padHint('RT', 'アクセル'), padHint('LT', 'ブレーキ'), padHint('LS', 'ハンドル'), padHint('A', '強ブレーキ')]),
     ]);
     this.driveBar = el('div', { class: 'drive-bar', hidden: true }, [
@@ -138,7 +140,7 @@ export class Hud {
           (this.driveCargoLabel = el('span', { text: '積み荷' })),
           padActionHint('inventory', null, 'btn__pad'),
         ])),
-        el('button', { class: 'btn btn--primary', type: 'button', onclick: () => (game.riding ? game.exitTrain() : game.exitVehicle()) }, ['降りる', keyActionText('vehicle', 'drive-bar__key kb-only', (key) => ` ${key}`), padActionHint('interact', null, 'btn__pad')]),
+        el('button', { class: 'btn btn--primary', type: 'button', onclick: () => (game.riding ? game.exitTrain() : game.exitVehicle()) }, ['降りる', keyActionText('vehicle', 'drive-bar__key kb-only', (key) => ` ${key}`), padHint('B', null, 'btn__pad')]),
       ]),
     ]);
     // 画面上の帯型コンパス（1.0.0。Hub はいつも出る）
@@ -218,27 +220,28 @@ export class Hud {
     if (!hotbar) return;
     const selected = hotbar.selectedEntry;
     const equip = hotbar.equipOf(selected);
-    const touch = this.game.touch?.enabled;
+    // 操作の言葉は inputGuide.js の書式（入力方法と割り当てに付いてくる）
+    const holdShot = '<kb>押して狙い、離すと発射（カーソルで照準）</kb><touch>「射撃」を押したまま指をずらして狙い、離すと発射</touch><pad>{attack}を押したまま[RS]で狙い、離すと発射</pad>';
+    const melee = (verb) => `<kb>クリックで${verb}（カーソルの方向）</kb><touch>「攻撃」で近くの標的へ</touch><pad>{attack}で近くの標的へ</pad>`;
     const hints = {
-      melee: touch ? '「攻撃」ボタンで近くの標的へ' : 'クリックで振る（カーソルの方向）',
-      thrust: touch ? '「攻撃」ボタンで近くの標的へ' : 'クリックで突く（カーソルの方向）',
-      single: touch ? '「射撃」ボタンを押したまま指をずらして狙い、離すと発射' : '押して狙い、離すと発射（カーソルで照準）',
-      shotgun: touch ? '「射撃」ボタンを押したまま指をずらして狙い、離すと発射' : '押して狙い、離すと発射（カーソルで照準）',
-      auto: touch ? '「連射」ボタンを押し続ける' : '押している間、連射（カーソルで照準）',
-      bow: touch ? '「射撃」ボタンを長く押すほど遠くへ飛ぶ。指をずらして狙い、離して放つ' : '長く押すほど遠くへ飛ぶ。離して放つ（カーソルで照準）',
-      fishing: touch ? '水辺で「使う」で投げ、浮きが沈んだら「使う」' : '水辺でクリックして投げ、浮きが沈んだらクリック',
-      food: touch ? '「食べる」ボタンで食べる（餌にする家畜を選んでいればあげる）' : 'クリックで食べる（家畜・畑を押せばそちらに使う）',
-      seed: touch ? '畑土台の近くで「蒔く」ボタン' : '畑土台をクリックして蒔く',
-      chainsaw: touch ? '「切る」ボタンを押している間、周りの木をまとめて切る' : '押している間、周りの木をまとめて切る（燃料: 固形バイオ燃料）',
+      melee: melee('振る'),
+      thrust: melee('突く'),
+      single: holdShot,
+      shotgun: holdShot,
+      auto: '<kb>押している間、連射（カーソルで照準）</kb><touch>「連射」を押し続ける</touch><pad>{attack}を押し続ける</pad>',
+      bow: '<kb>長く押すほど遠くへ飛ぶ。離して放つ（カーソルで照準）</kb><touch>「射撃」を長く押すほど遠くへ飛ぶ。指をずらして狙い、離して放つ</touch><pad>{attack}を長く押すほど遠くへ飛ぶ。離して放つ</pad>',
+      fishing: '水辺で<kb>クリックして投げ、浮きが沈んだらクリック</kb><touch>「釣る」で投げ、浮きが沈んだら「釣る」</touch><pad>{attack}で投げ、浮きが沈んだら{attack}</pad>',
+      food: '<kb>クリックで食べる（家畜・畑を押せばそちらに使う）</kb><touch>「食べる」で食べる（餌にする家畜を選んでいればあげる）</touch><pad>{attack}で食べる（餌にする家畜を選んでいればあげる）</pad>',
+      seed: '<kb>畑土台をクリックして蒔く</kb><touch>畑土台の近くで「蒔く」</touch><pad>畑土台の近くで{attack}</pad>',
+      chainsaw: '<touch>「切る」を</touch><pad>{attack}を</pad>押している間、周りの木をまとめて切る（燃料: 固形バイオ燃料）',
     };
 
-    let hint = equip ? hints[equip.type] : '';
+    let hint = equip ? hints[equip.type] ?? '' : '';
     // 銃・弓は構える（一人称）と狙いやすい（2026-12-09）。構えている間は画面の中央へ撃つ
     const fpType = equip && ['single', 'shotgun', 'auto', 'bow'].includes(equip.type);
     if (fpType && this.game.aiming) {
-      const look = touch ? '画面をなぞって視点' : this.game.gamepad?.usingPad ? '右スティックで視点' : 'マウスで視点';
-      hint = `${equip.type === 'bow' ? '長く押して引き絞り、離して放つ' : equip.type === 'auto' ? '押している間、照準へ連射' : '押すと照準へ発射'}（${look}）`;
-    } else if (fpType) hint += touch ? '。「構える」で一人称' : (this.game.gamepad?.usingPad ? '。LT 長押しで構える' : '。右クリック長押しで構える');
+      hint = `${equip.type === 'bow' ? '長く押して引き絞り、離して放つ' : equip.type === 'auto' ? '押している間、照準へ連射' : '押すと照準へ発射'}（<kb>マウスで視点</kb><touch>画面をなぞって視点</touch><pad>[RS]で視点</pad>）`;
+    } else if (fpType) hint += '。<kb>右クリック長押しで構える</kb><touch>「構える」で一人称</touch><pad>{aim}長押しで構える</pad>';
     this.game.touch?.setButtonLabels(this.buttonLabels());
     // 弾倉のある銃は残り弾数（リロード中はその表示）
     const ammo = this.game.ammoText?.(selected) ?? '';
@@ -246,7 +249,7 @@ export class Hud {
     this.game.touch?.setReloadVisible?.(Boolean(this.game.canReload?.()));
     this.game.touch?.setAimVisible?.(Boolean(this.game.fpAim?.weapon()), Boolean(this.game.aiming)); // 銃・弓を持っている間（2026-12-09）
     this.hotbarLabel.hidden = !labelText;
-    this.hotbarLabel.textContent = labelText;
+    setGuide(this.hotbarLabel, labelText);
     this.holsterButton?.classList.toggle('is-selected', hotbar.selected < 0);
     this.hotbarSlots.forEach((slot, index) => {
       const entry = hotbar.entry(index);
@@ -636,7 +639,7 @@ export class Hud {
             game.buildMemo?.add(def.id);
             game.hud.toast(`${def.name}を建築メモに足しました`);
           },
-          title: `${def.description ?? ''}${affordable ? '' : '\n（素材が足りません）'}${unlocked ? '\n右クリックで建築メモに足す' : ''}`,
+          title: guideText(`${def.description ?? ''}${affordable ? '' : '\n（素材が足りません）'}${unlocked ? '<kb>\n右クリックで建築メモに足す</kb>' : ''}`),
         },
         [
           el('span', { class: 'palette-item__key kb-only', text: index + 1 }),
@@ -658,14 +661,14 @@ export class Hud {
     const levelTools = buildMode.usesLevel
       ? [
         el('div', { class: 'palette-level' }, [
-          iconButton('chevron-down', '低くする', { key: 'G', pad: 'LT', iconOnly: true, onclick: () => buildMode.changeLevel(-1) }),
+          iconButton('chevron-down', '低くする', { key: '@levelDown', pad: 'LT', iconOnly: true, onclick: () => buildMode.changeLevel(-1) }),
           el('span', { class: 'palette-level__value', text: `地面+${buildMode.level}` }),
-          iconButton('chevron-up', '高くする', { key: 'T', pad: 'RT', iconOnly: true, onclick: () => buildMode.changeLevel(1) }),
+          iconButton('chevron-up', '高くする', { key: '@levelUp', pad: 'RT', iconOnly: true, onclick: () => buildMode.changeLevel(1) }),
         ]),
         buildMode.canCurve
-          ? iconButton(['arrow-up', 'corner-up-left', 'corner-up-right'][buildMode.curveMode], ['カーブ: なし', 'カーブ: 左', 'カーブ: 右'][buildMode.curveMode], { key: 'C', pad: 'R3', title: 'ベルトのカーブ（C）: なし → 左 → 右', className: buildMode.curveMode ? 'is-active' : '', onclick: () => buildMode.cycleCurveMode() })
+          ? iconButton(['arrow-up', 'corner-up-left', 'corner-up-right'][buildMode.curveMode], ['カーブ: なし', 'カーブ: 左', 'カーブ: 右'][buildMode.curveMode], { key: '@slide', pad: 'R3', title: guideText('ベルトのカーブ（{curve}）: なし → 左 → 右'), className: buildMode.curveMode ? 'is-active' : '', onclick: () => buildMode.cycleCurveMode() })
           : null,
-        isLine ? iconButton('move-vertical', buildMode.liftMode === 'stair' ? '上下: 階段' : '上下: 垂直', { key: 'V', pad: 'L3', title: '上下の方式（V）', onclick: () => buildMode.toggleLiftMode() }) : null,
+        isLine ? iconButton('move-vertical', buildMode.liftMode === 'stair' ? '上下: 階段' : '上下: 垂直', { key: '@liftMode', pad: 'L3', title: guideText('上下の方式（{liftMode}）'), onclick: () => buildMode.toggleLiftMode() }) : null,
       ]
       : [];
     // スマホ縦画面のコンパクトUIだけ: 一覧をたたんで操作ボタンだけにする（ほかの画面では CSS で隠す）
@@ -677,63 +680,60 @@ export class Hud {
     });
     const tools = el('div', { class: 'palette-tools' }, [
       foldButton,
-      iconButton('rotate-cw', '回転', { key: 'R', pad: 'X', onclick: () => buildMode.rotate() }),
-      iconButton('trash', '撤去', { key: 'X', pad: 'Y', className: buildMode.removeMode ? 'is-active' : '', onclick: () => buildMode.toggleRemoveMode() }),
+      iconButton('rotate-cw', '回転', { key: '@rotate', pad: 'X', onclick: () => buildMode.rotate() }),
+      iconButton('trash', '撤去', { key: '@remove', pad: 'Y', className: buildMode.removeMode ? 'is-active' : '', onclick: () => buildMode.toggleRemoveMode() }),
       // 建築メモに足す（2026-12-16）。選んでいる設備を1つ足す。メモは課題の下に出る
       def && !buildMode.removeMode ? iconButton('clipboard-list', 'メモ＋', { title: `${def.name}を建築メモに足す（必要な素材の合計が課題の下に出ます）`, onclick: () => {
         game.buildMemo?.add(def.id);
         game.hud.toast(`${def.name}を建築メモに足しました`);
       } }) : null,
       ...levelTools,
-      iconButton('layers', buildMode.sliceOn ? 'スライス: 入' : 'スライス: 切', { pad: 'VIEW', title: '縦スライス: いま置く高さの1段上より上を隠して、その層の全体を見る（高さ T/G に付いてくる）', className: buildMode.sliceOn ? 'is-active' : '', onclick: () => buildMode.toggleSlice() }),
+      iconButton('layers', buildMode.sliceOn ? 'スライス: 入' : 'スライス: 切', { pad: 'VIEW', title: guideText('縦スライス: いま置く高さの1段上より上を隠して、その層の全体を見る（高さ {levelUp}・{levelDown} に付いてくる）'), className: buildMode.sliceOn ? 'is-active' : '', onclick: () => buildMode.toggleSlice() }),
       isLine && buildMode.lineStart ? iconButton('undo-2', '取消', { key: 'Esc', pad: 'B', onclick: () => buildMode.cancelLine() }) : null,
       isTouch ? iconButton(buildMode.removeMode ? 'trash' : 'check', confirmText, { pad: 'A', className: 'btn--primary', onclick: () => buildMode.confirm() }) : null,
-      iconButton('log-out', '終了', { key: 'B', pad: buildMode.lineStart ? 'MENU' : 'B', onclick: () => game.toggleBuildMode() }),
+      iconButton('log-out', '終了', { key: '@build', keyExtra: buildMode.lineStart ? '' : '/Esc', pad: buildMode.lineStart ? null : 'B', onclick: () => game.toggleBuildMode() }),
     ]);
 
+    // 案内の言葉は inputGuide.js の書式で書く（入力方法と割り当てに付いてくる。#696・#702〜#704）
+    const isRoute = def?.kind === 'rail' || def?.kind === 'truck_route';
+    const corner = buildMode.lineStart ? '反対の角' : def?.placement === 'paint' ? '塗る範囲の角' : '敷く範囲の角';
     let hintText;
-    if (buildMode.removeMode) hintText = '撤去する設備をクリック（タップ）。素材と中身は持ち物に戻ります。';
+    if (buildMode.removeMode) hintText = '撤去する設備を<kb>クリック</kb><touch>タップ</touch><pad>照準に合わせて[A]</pad>。素材と中身は持ち物に戻ります。<pad>[Y]で設置に戻る。</pad>';
     else if (def?.placement === 'wire') {
       hintText = buildMode.lineStart
-        ? `つなぐ先の電柱か設備の接続口（矢印）をクリック（タップ→決定）。電線は最大${game.data.config.power?.wireMaxLength ?? 100}mで、届く範囲を緑の輪、届かない接続口を赤い矢印で示します。1本つなぐと終わるので、次の電線はもう一度始点から選びます。設備どうしは直接つなげません。`
-        : '電柱か設備の接続口（黄色の矢印）をクリック（タップ→決定）。電線は電柱→電柱、電柱→設備だけで、地面には置けません。1本にワイヤー×1。';
+        ? `つなぐ先の電柱か設備の接続口（矢印）を{place}選びます。電線は最大${game.data.config.power?.wireMaxLength ?? 100}mで、届く範囲を緑の輪、届かない接続口を赤い矢印で示します。1本つなぐと終わるので、次の電線はもう一度始点から選びます。設備どうしは直接つなげません。`
+        : '電柱か設備の接続口（黄色の矢印）を{place}選びます。電線は電柱→電柱、電柱→設備だけで、地面には置けません。1本にワイヤー×1。';
     } else if (isArea) {
       hintText = def.placement === 'paint'
-        ? `${buildMode.lineStart ? '反対の角をクリック' : '塗る範囲の角をクリック'}（タップ→決定）。土台の上だけ塗れます。R で模様の向き（矢印の向き）を回します。`
-        : `${buildMode.lineStart ? '反対の角をクリック' : '敷く範囲の角をクリック'}（タップ→決定）。長方形に土台を敷きます（1辺最大${game.data.config.build.maxAreaSide ?? 32}マス）。敷き終えた範囲にもう一度置くと1段積み重ね、高さを上げると宙に浮かせて置けます。`;
+        ? `${corner}を{place}選びます。土台の上だけ塗れます。{rotate} で模様の向き（矢印の向き）を回します。`
+        : `${corner}を{place}選びます。長方形に土台を敷きます（1辺最大${game.data.config.build.maxAreaSide ?? 32}マス）。敷き終えた範囲にもう一度置くと1段積み重ね、高さを上げると宙に浮かせて置けます。`;
     } else if (def?.placement === 'rail_vehicle') {
-      hintText = '線路の上をクリック（タップ→設置）して列車を置きます。置いたら列車をクリックして、時刻表に駅を登録します。';
-    } else if ((def?.kind === 'rail' || def?.kind === 'truck_route') && !buildMode.removeMode) {
-      hintText = `${isTouch ? '指でなぞると、その道筋に敷きます' : 'ドラッグでなぞると、その道筋に敷きます'}。または${buildMode.lineStart ? '終点をクリック' : '始点をクリック'}してL字に敷きます。隣の${def.kind === 'rail' ? '線路' : '道'}と自動でつながります（向きなし・分岐も可）。`;
+      hintText = '線路の上に{place}列車を置きます。置いたら列車を調べて、時刻表に駅を登録します。';
+    } else if (isRoute) {
+      hintText = `<kb>ドラッグでなぞると</kb><touch>1本指でなぞると</touch><pad>[A]を押したまま[LS]で動かすと</pad>、その道筋に敷きます。または${buildMode.lineStart ? '終点' : '始点'}を{place}選んでL字に敷きます。隣の${def.kind === 'rail' ? '線路' : '道'}と自動でつながります（向きなし・分岐も可）。`;
     } else if (def?.placement === 'vehicle') {
-      hintText = 'クリック（タップ→設置）で車両を置きます。R で向きを回します。置いたら近づいて F で運転。';
-    } else if (def?.placement === 'lift' && !buildMode.removeMode) {
+      hintText = '{place}車両を置きます。{rotate} で向きを回します。置いたら近づいて {vehicle} で運転。';
+    } else if (def?.placement === 'lift') {
       hintText = buildMode.lineStart
-        ? `上の高さ（出口）を選んで決定（今は 地面+${buildMode.level}。底は 地面+${buildMode.lineStart.y - game.factory.groundTop(buildMode.lineStart.x, buildMode.lineStart.z)}）。底より低くすると下りのリフトになります。右クリック／Escで取り消し。`
-        : `底の高さ（入口、地面+N。今は+${buildMode.level}）を選んで置く場所を決定し、次に上の高さを選んでもう一度決定します。背面から入り正面から出ます（R で向き）。ベルトを垂直式で引いても、上下の部分はこのリフトになります。`;
+        ? `上の高さ（出口）を選んで決定（今は 地面+${buildMode.level}。底は 地面+${buildMode.lineStart.y - game.factory.groundTop(buildMode.lineStart.x, buildMode.lineStart.z)}）。底より低くすると下りのリフトになります。<kb>右クリック／</kb>{cancel} で取り消し。`
+        : `底の高さ（入口、地面+N。今は+${buildMode.level}）を選んで置く場所を決定し、次に上の高さを選んでもう一度決定します。背面から入り正面から出ます（{rotate} で向き）。ベルトを垂直式で引いても、上下の部分はこのリフトになります。`;
     } else if (def?.placement === 'vertex') {
-      hintText = 'セルの角（頂点）をクリックして電柱を立てます。';
+      hintText = 'セルの角（頂点）に{place}電柱を立てます。';
     } else if (isLine) {
       hintText = buildMode.lineStart
-        ? `${isTouch ? '終点をタップして「終点を決定」' : '終点をクリック'}。高さを変えると${buildMode.liftMode === 'stair' ? '階段式（3ブロックで1段）' : '垂直式（リフト）'}で上下します。右クリック／Escで取り消し。`
-        : `${isTouch ? '指でなぞった向きに敷く（スティックは視点の移動だけ）、または始点をタップして「始点を決定」' : 'ドラッグでなぞった向きに敷く、または始点をクリック'}。${buildMode.canCurve ? (buildMode.curveMode ? `カーブ中: 1マスなら${buildMode.curveMode === 1 ? '左' : '右'}に曲がる角を置き、曲がり角は必ずカーブになります（R で向き）。` : '「カーブ」で角のベルトを置けます。') : ''}${def?.kind === 'pipe' && !def.junction ? '設備の液体口やパイプの端から引くとつながり、曲がり角はなめらかに曲がります（隣に置いただけではつながりません）。' : ''}`;
-    } else if (isTouch) hintText = '置きたい場所をタップしてから「設置する」。画面を1本指でスライドすると見る場所が動きます（2本指で拡大・縮小）。';
-    else hintText = 'クリックで設置、右クリックで撤去。WASDで視点移動、ホイールでズーム。ベルトの端の近くでは搬入出口がそろう位置に吸着します。';
-    const hint = el('p', { class: 'palette-hint kb-only', text: hintText });
-    // コントローラー操作中の案内（画面中央の照準に置く。gamepad.js の割り当てと合わせる）
-    let padHintText;
-    if (buildMode.removeMode) padHintText = '照準を撤去する設備に合わせて[A]で撤去。[Y]で設置に戻る';
-    else if (isLine || isArea) padHintText = buildMode.lineStart ? '照準を終点に合わせて[A]で決定。[B]で取り消し' : '[A]を押したまま[LS]で動かすと、なぞって敷く。短く押すと始点を決める';
-    else padHintText = '照準に[A]で設置。[LS]視点移動 [RS]回す [LT][RT]ズーム';
+        ? `終点を<kb>クリック</kb><touch>タップして「終点を決定」</touch><pad>照準に合わせて[A]</pad>。高さを変えると${buildMode.liftMode === 'stair' ? '階段式（3ブロックで1段）' : '垂直式（リフト）'}で上下します。<kb>右クリック／</kb>{cancel} で取り消し。`
+        : `<kb>ドラッグでなぞった向きに敷く、または始点をクリック</kb><touch>1本指でなぞった向きに敷く、または始点をタップして「始点を決定」</touch><pad>[A]を押したまま[LS]で動かすと、なぞって敷く。短く押すと始点を決める</pad>。${buildMode.canCurve ? (buildMode.curveMode ? `カーブ中: 1マスなら${buildMode.curveMode === 1 ? '左' : '右'}に曲がる角を置き、曲がり角は必ずカーブになります（{rotate} で向き）。` : '「カーブ」で角のベルトを置けます。') : ''}${def?.kind === 'pipe' && !def.junction ? '設備の液体口やパイプの端から引くとつながり、曲がり角はなめらかに曲がります（隣に置いただけではつながりません）。' : ''}`;
+    } else hintText = '<kb>クリックで設置、右クリックで撤去。{moveUp}{moveLeft}{moveDown}{moveRight} で視点移動、ホイールでズーム。ベルトの端の近くでは搬入出口がそろう位置に吸着します。</kb><touch>1本指で置く場所を選んで「設置する」。</touch><pad>照準に[A]で設置。[LS]視点移動 [RS]左右で回す・上下でズーム。</pad>';
+    // スマホの移動は、選んでいる物によらずいつも2本指（#744）
+    const hint = guide('p', 'palette-hint', `${hintText}<touch>2本指のスライドで移動、開閉でカメラ距離。</touch>`);
     const padHelp = el('div', { class: 'palette-pad pad-only' }, [
-      padText(padHintText, 'p', 'palette-pad__hint'),
-      padText(`[DPAD]移動・伸ばす　[LB][RB]設備　[LT][RT]高さ　[X]回転　[Y]撤去${buildMode.canCurve ? '　[R3]カーブ' : ''}　[VIEW]スライス　[B]終了`, 'p', 'palette-pad__keys'),
+      padText(`[DPAD]移動・伸ばす　[LB][RB]設備　[LT][RT]高さ　[X]回転　[Y]撤去${buildMode.canCurve ? '　[R3]カーブ' : ''}　[VIEW]スライス　[B]${buildMode.lineStart ? '取消' : '終了'}`, 'p', 'palette-pad__keys'),
     ]);
     // スマホ縦画面のコンパクトUIでは一覧の説明を省くので、選んでいる設備の大きさ・費用だけを1行で出す（CSS で他の画面は隠す）
     const selectedItem = items.find((node) => node.classList?.contains('is-selected'));
-    const info = el('p', { class: 'palette-info', text: buildMode.removeMode
-      ? '撤去: 設備をタップすると、すぐ撤去します'
-      : selectedItem ? `${selectedItem.querySelector('.palette-item__name')?.textContent ?? ''}　${selectedItem.querySelector('.palette-item__meta')?.textContent ?? ''}` : '置く設備を選んでください' });
+    const info = guide('p', 'palette-info', buildMode.removeMode
+      ? '撤去: 設備を<kb>クリック</kb><touch>タップ</touch><pad>照準に合わせて[A]</pad>すると、すぐ撤去します'
+      : selectedItem ? `${selectedItem.querySelector('.palette-item__name')?.textContent ?? ''}　${selectedItem.querySelector('.palette-item__meta')?.textContent ?? ''}` : '置く設備を選んでください');
     this.buildPalette.replaceChildren(tabs, info, el('div', { class: 'palette-items' }, items), tools, hint, padHelp);
     this.syncPaletteGap();
     this.lastPaletteSelection = buildMode.selectedTypeId;
@@ -783,7 +783,7 @@ export class Hud {
       if (this.driveSpeed.textContent !== kmh) this.driveSpeed.textContent = kmh;
       const next = game.rail.targetStation(train)?.stationName;
       const info = game.trainDriving
-        ? `${train.name}を運転中・${train.status || ''}・前進 W/↑ ブレーキ・後退 S/↓ 分岐 A D/← →`
+        ? guideText(`${train.name}を運転中・${train.status || ''}<kb>・前進 {moveUp+} ブレーキ・後退 {moveDown+} 分岐 {moveLeft} {moveRight}</kb><pad>・前進 [RT] ブレーキ・後退 [LT] 分岐 [LS]</pad>`)
         : `${train.name}・${train.state === 'dwell' ? '停車中（降りられます）' : next ? `次は ${next}` : train.status || '待機中'}`;
       if (this.driveInfo.textContent !== info) this.driveInfo.textContent = info;
       this.driveBar.classList.toggle('is-empty', !game.rail.hasFuel(train));

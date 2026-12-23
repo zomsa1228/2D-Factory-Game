@@ -201,15 +201,7 @@ body.is-compact-portrait .build-palette .palette-fold { display: inline-flex; }
 body.is-compact-portrait.pc-palette-folded .build-palette .palette-tabs,
 body.is-compact-portrait.pc-palette-folded .build-palette .palette-items { display: none; }
 
-/* 建築中のスティック・カメラボタンは、低くなった建築メニューの上へ */
-body.is-compact-portrait:has(.build-palette:not([hidden])) .touch-controls .fps-stick {
-  bottom: calc(calc(36 * var(--vh, 1vh)) + 14px + var(--safe-bottom)) !important;
-  --d: 92px;
-}
-body.is-compact-portrait.pc-palette-folded:has(.build-palette:not([hidden])) .touch-controls .fps-stick {
-  bottom: calc(84px + var(--safe-bottom)) !important;
-}
-body.is-compact-portrait:has(.build-palette:not([hidden])) .touch-controls .fps-zone { bottom: calc(36 * var(--vh, 1vh)); }
+/* 建築中のカメラボタンは、低くなった建築メニューの上へ */
 body.is-compact-portrait .build-camera { bottom: calc(calc(36 * var(--vh, 1vh)) + 14px + var(--safe-bottom)); top: auto; }
 body.is-compact-portrait.pc-palette-folded .build-camera { bottom: calc(84px + var(--safe-bottom)); }
 

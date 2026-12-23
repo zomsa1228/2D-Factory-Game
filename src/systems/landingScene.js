@@ -17,7 +17,8 @@ import { PALETTE, POD_HATCH, buildEscapePodModel } from '../render/models.js';
 import { footprintCenter } from '../world/buildGrid.js';
 import { el } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { keyActionText, padActionHint, padHint } from '../ui/padGlyphs.js';
+import { guide } from '../ui/inputGuide.js';
+import { padHint } from '../ui/padGlyphs.js';
 
 const { TransformNode, MeshBuilder, StandardMaterial, Color3, Vector3 } = BABYLON;
 
@@ -513,26 +514,16 @@ export class HubBuildGuide {
   }
 
   stepContent(index) {
-    const touch = document.body.classList.contains('is-touch');
-    const key = (text) => el('span', { class: 'hub-guide__key', text });
-    if (index === 0) {
-      return [
-        el('span', { class: 'hub-guide__text' }, touch
-          ? ['右上の「建築」ボタンで建築メニューを開く']
-          : ['建築メニューを開く（', keyActionText('build', 'hub-guide__key kb-only'), padActionHint('build'), ' か右上の「建築」）']),
-      ];
-    }
+    if (index === 0) return [guide('span', 'hub-guide__text', '<kb>建築メニューを開く（{build} か右上の「建築」）</kb><touch>右上の「建築」ボタンで建築メニューを開く</touch><pad>{build}で建築メニューを開く</pad>')];
     if (index === 1) {
       return [
         el('span', { class: 'hub-guide__text', text: 'タブ「Hub・特殊」を開いて「Hub」を選ぶ' }),
-        el('span', { class: 'hub-guide__sub', text: '光っている所を押してください' }),
+        guide('span', 'hub-guide__sub', '<kb|touch>光っている所を押してください</kb|touch><pad>[LB][RB]で選べます</pad>'),
       ];
     }
     return [
       el('span', { class: 'hub-guide__text', text: '枠が緑の所に置く' }),
-      el('span', { class: 'hub-guide__sub' }, touch
-        ? ['置きたい所をタップして「設置する」で決定。5×5 なので広い所に']
-        : ['クリックで決定。', key('R'), 'で向きを回せます。5×5 なので広い所に']),
+      guide('span', 'hub-guide__sub', '<kb>クリックで決定。</kb><touch>置きたい所をタップして「設置する」で決定。</touch><pad>照準を合わせて[A]で決定。</pad>{rotate} で向きを回せます。5×5 なので広い所に'),
     ];
   }
 
@@ -552,9 +543,8 @@ export class HubBuildGuide {
       } else if (performance.now() - this.completedAt > 5000) this.close();
       return;
     }
-    if (now !== this.lastStep || this.touchWas !== document.body.classList.contains('is-touch')) {
+    if (now !== this.lastStep) {
       this.lastStep = now;
-      this.touchWas = document.body.classList.contains('is-touch');
       this.list.replaceChildren(...[0, 1, 2].map((index) => el('li', {
         class: `hub-guide__step${index < now ? ' is-done' : index === now ? ' is-now' : ''}`,
       }, [el('span', { class: 'hub-guide__num', text: index < now ? '✓' : String(index + 1) }), el('span', {}, this.stepContent(index))])));

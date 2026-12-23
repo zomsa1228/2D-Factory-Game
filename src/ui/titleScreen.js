@@ -14,7 +14,8 @@
  *   コントローラー（十字・左スティックで選ぶ・A 決定・B 戻る・LB RB タブ。ゲームの gamepad.js はまだ無いのでここで読む）
  */
 import { el } from './dom.js';
-import { padHint } from './padGlyphs.js';
+import { padHint, setBindingResolvers } from './padGlyphs.js';
+import { refreshGuides, watchInputMode } from './inputGuide.js';
 import { seedFromText } from '../systems/worldSession.js';
 import { showEndlessWorldDialog } from './endlessWorldDialog.js';
 import { Panels } from './panels.js';
@@ -380,8 +381,13 @@ export class TitleScreen {
         cancelCapture() { title.pad.capture = null; },
       },
     };
+    // オプションの説明文のキー名（ゲームを始めると main.js が自分の設定で登録し直す）
+    const { settings } = this.host;
+    setBindingResolvers({ pad: (action) => settings.padButton(action), key: (action) => settings.keyName(action), keys: (action) => settings.keyNames(action) });
+    watchInputMode();
     // タイトルで変えた「UIの大きさ」「UIの全体範囲」もその場で効かせる（2026-12-16 ユーザー「タイトルよ問題になってるの?」）
-    this.host.settings.onChange((settings) => {
+    settings.onChange(() => {
+      refreshGuides();
       applyUiInsets(settings);
       setViewScaleSetting(settings.get('uiScale'));
     });

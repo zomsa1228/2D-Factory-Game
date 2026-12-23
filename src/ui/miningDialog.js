@@ -7,7 +7,8 @@
  * 画面全体のクリック／タップを採掘判定に使う。ただし「中断」ボタンは判定から除外する。
  */
 import { el, formatNumber } from './dom.js';
-import { padHint, padText } from './padGlyphs.js';
+import { padHint } from './padGlyphs.js';
+import { guide } from './inputGuide.js';
 
 const PURITY_NAMES = { low: '低純度', normal: '通常純度', high: '高純度' };
 
@@ -71,8 +72,7 @@ export class MiningDialog {
     this.layer.hidden = false;
     this.title.textContent = `${this.game.data.itemName(node.resource)}（${PURITY_NAMES[node.purity]}）`;
     this.note.replaceChildren(
-      el('span', { class: 'kb-only', text: '画面のどこでもクリック／タップで1個。輪が内側の円に重なる瞬間に押すとボーナス' }),
-      padText('[A]（[X]・[RT]でも）で1個。輪が内側の円に重なる瞬間に押すとボーナス。[B]でやめる', 'span', 'pad-only'),
+      guide('span', '', '<kb>画面のどこでもクリック（{jump} でも）で1個。</kb><touch>画面のどこでもタップで1個。</touch><pad>[A]（[X]・[RT]でも）で1個。</pad>輪が内側の円に重なる瞬間に押すとボーナス<pad>。[B]でやめる</pad>'),
     );
     this.judge.textContent = '';
     this.hp.hidden = !node.tree;
