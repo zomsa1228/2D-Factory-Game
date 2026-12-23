@@ -104,6 +104,8 @@ function targetRank(candidate) {
       return 4;
     case 'farmAction':
       return candidate.building ? 5 : 4;
+    case 'grass':
+      return 6; // どこにでも生えているので、ほかに何も無いときだけ自動で選ぶ
     default:
       return 4;
   }
@@ -199,14 +201,23 @@ class Game {
     this.trees = new Map(this.layout.trees.map((tree) => [tree.id, tree]));
     /** 取り尽くした木ID */
     this.cutTrees = new Set();
+    /** 草ID → 摘める草（読み込んだチャンクの分だけ）と、摘んだ草ID（2026-12-22 決定、仕様 #679） */
+    this.grasses = new Map(this.layout.grasses.map((grass) => [grass.id, grass]));
+    this.pickedGrass = new Set();
     /** どけた岩ID（ベンチマークのコースを作るときだけ。2026-12-10） */
     this.removedRocks = new Set();
     if (this.layout.chunked) {
       const world = this.layout.world;
       world.cutTrees = this.cutTrees;
       world.removedRocks = this.removedRocks;
-      world.onChunkLoaded = (chunk) => { for (const tree of chunk.trees) this.trees.set(tree.id, tree); };
-      world.onChunkUnloaded = (chunk) => { for (const tree of chunk.trees) if (this.trees.get(tree.id) === tree) this.trees.delete(tree.id); };
+      world.onChunkLoaded = (chunk) => {
+        for (const tree of chunk.trees) this.trees.set(tree.id, tree);
+        for (const grass of chunk.grasses) this.grasses.set(grass.id, grass);
+      };
+      world.onChunkUnloaded = (chunk) => {
+        for (const tree of chunk.trees) if (this.trees.get(tree.id) === tree) this.trees.delete(tree.id);
+        for (const grass of chunk.grasses) if (this.grasses.get(grass.id) === grass) this.grasses.delete(grass.id);
+      };
       for (const chunk of world.chunks.values()) world.onChunkLoaded(chunk);
     }
 
@@ -268,6 +279,7 @@ class Game {
     // ---- 描画（GPU側） ----
     this.renderer = new WorldRenderer(this.scene, data);
     this.renderer.isTreeCut = (id) => this.cutTrees.has(id);
+    this.renderer.isGrassPicked = (id) => this.pickedGrass.has(id);
     this.renderer.removedRocks = this.removedRocks;
     this.renderer.isCoverBlocked = (x, z) => Boolean(this.grid.get(x, z)) || this.factory.hasGroundFoundation(x, z);
     this.renderer.buildTerrain(this.worldConfig, this.layout);
@@ -590,6 +602,28 @@ class Game {
     if (this.grid.get(tree.x, tree.z)?.refId === treeId) this.grid.clear(tree.x, tree.z);
     this.renderer.removeTree(treeId);
     if (this.mining.active && this.mining.node?.id === treeId) this.stopMining();
+  }
+
+  /** その草が今摘めるか（摘んでいない・上に設備や土台がない） */
+  canPickGrass(grass) {
+    return !this.pickedGrass.has(grass.id) && !this.grid.get(grass.x, grass.z) && !this.factory.hasGroundFoundation(grass.x, grass.z);
+  }
+
+  /** 草を1つ摘む。持ち物に入らなければ摘まずに false（道具・採掘モードは要らない） */
+  pickGrass(grass) {
+    const item = this.data.config.grass.item;
+    if (!this.canPickGrass(grass) || this.inventory.add(item, 1) < 1) return false;
+    this.pickedGrass.add(grass.id);
+    this.renderer.removeGrass(grass);
+    this.events.emit('farm:pickup', { item, amount: 1, x: grass.x + 0.5, y: (grass.y ?? 0) + 0.3, z: grass.z + 0.5 });
+    return true;
+  }
+
+  /** セーブの状態に草を合わせる */
+  restoreGrass(list) {
+    this.pickedGrass.clear();
+    for (const id of list ?? []) this.pickedGrass.add(id);
+    this.renderer.refreshDecorations(true);
   }
 
   /** どけた岩（ベンチマークのコース・石除去爆弾）をどけたままにする */
@@ -995,6 +1029,7 @@ class Game {
     this.setCreative(Boolean(saved.creative), { silent: true });
     this.restoreTrees(saved.world?.cutTrees ?? [], saved.world?.treeWood ?? {});
     this.restoreRemovedRocks(saved.world?.removedRocks);
+    this.restoreGrass(saved.world?.pickedGrass);
     this.player.loadFrom(saved.player);
     this.farm.loadFrom(saved.farm ?? null);
     if (typeof saved.cameraYaw === 'number') this.cameraRig.setView(saved.cameraYaw, saved.cameraPitch);
@@ -1356,6 +1391,8 @@ class Game {
     const pz = Math.floor(position.z);
     for (let x = px - 3; x <= px + 3; x += 1) {
       for (let z = pz - 3; z <= pz + 3; z += 1) {
+        const grass = this.grasses.get(`grass_${x}_${z}`);
+        if (grass && this.canPickGrass(grass)) consider(this.grassTarget(grass));
         const refId = this.grid.get(x, z)?.refId;
         const tree = refId ? this.trees.get(refId) : null;
         if (!tree) continue;
@@ -1388,6 +1425,20 @@ class Game {
     this.farmCandidates(position, consider);
     for (const candidate of list) candidate.rank = targetRank(candidate);
     return list.sort((a, b) => a.rank - b.rank || a.distance - b.distance);
+  }
+
+  /** 草を調べる対象の形にする */
+  grassTarget(grass) {
+    const position = this.player.position;
+    return {
+      key: `g:${grass.id}`,
+      kind: 'grass',
+      grass,
+      distance: Math.hypot(grass.x + 0.5 - position.x, grass.z + 0.5 - position.z) - 0.5,
+      range: this.data.config.manualMining.range,
+      label: `草を摘む（${this.data.itemName(this.data.config.grass.item)}）`,
+      markerPosition: { x: grass.x + 0.5, y: (grass.y ?? 0) + 1.3, z: grass.z + 0.5 },
+    };
   }
 
   /** 柵の扉・変圧器・中継器はその場で切り替える（パネルを開かない） */
@@ -1493,6 +1544,9 @@ class Game {
       // 2026-12-09 Sonniss: 収納・コンテナを開けたときはふたを開ける音
       if (this.data.buildings.get(target.building.typeId)?.kind === 'storage') this.audio?.play?.('containerOpen', { at: { x: target.building.x + 0.5, z: target.building.z + 0.5 }, range: 20 });
     } else if (target.kind === 'node') this.startMining(target.node);
+    else if (target.kind === 'grass') {
+      if (!this.pickGrass(target.grass)) this.hud.toast('持ち物がいっぱいで草を摘めません', 'warn');
+    }
     else if (target.kind === 'vehicle') this.enterVehicle(target.vehicle);
     else if (target.kind === 'train') this.boardTrain(target.train);
     else if (target.kind === 'trainDrive') this.driveTrain(target.train);
@@ -1969,9 +2023,12 @@ class Game {
     if (this.selectedChainsaw()) return null;
     const harvestable = (c) => c?.kind === 'node' && (c.distance ?? 0) <= (c.range ?? Infinity)
       && (c.node.tree || this.data.items.get(c.node.resource)?.category !== 'fluid'); // 水源・原油源は手で掘れない
-    if (harvestable(target)) return target;
+    const pickable = (c) => c?.kind === 'grass' && c.distance <= c.range;
+    if (harvestable(target) || pickable(target)) return target;
     // ↓で選んでいなくても（スマホは切替で選ぶまで↓が付かない）、届く鉱石・木があれば一番近いものを採取する
-    return (this.targeting?.candidates ?? []).find(harvestable) ?? null;
+    // 草は、ほかに選んだ対象がないときだけ（設備を調べるつもりで草を摘まないように）
+    const candidates = this.targeting?.candidates ?? [];
+    return candidates.find(harvestable) ?? (target ? null : candidates.find(pickable)) ?? null;
   }
 
   /** 画面の point にある、届く鉱床・木（なければ null） */
@@ -2162,7 +2219,7 @@ class Game {
     const held = equip?.type === 'chainsaw' && (this.action?.equip === equip || this.useHeld === equip);
     if (!held && this.chainsaw.running) this.chainsaw.stop();
     // 押したまま次の木へ歩いたら、また回し始める（燃料・木がなければ何も言わずに待つ）
-    if (held && !this.chainsaw.running && this.chainsaw.treesInRange(equip).length
+    if (held && !this.chainsaw.running && this.chainsaw.hasTargets(equip)
       && (this.chainsaw.fuelMJ > 0 || this.inventory.count(equip.fuel ?? 'solid_biofuel') > 0)) this.chainsaw.start(equip);
     const result = this.chainsaw.update(deltaSeconds);
     this.playerModel.setSawing?.(held, this.chainsaw.running);
@@ -2174,8 +2231,11 @@ class Game {
     }
     if (!result) return;
     if (result.empty) this.hud.toast(`${this.data.itemName(equip?.fuel ?? 'solid_biofuel')}が切れました`, 'warn');
-    else if (result.trees) {
-      let text = `木を${result.trees}本切り倒しました（木材+${result.wood}）`;
+    else if (result.trees || result.grass) {
+      const parts = [];
+      if (result.trees) parts.push(`木を${result.trees}本切り倒しました（木材+${result.wood}）`);
+      if (result.grass) parts.push(`草を${result.grass}つ刈りました（${this.data.itemName(this.data.config.grass.item)}+${result.grass}）`);
+      let text = parts.join('。');
       if (result.lost > 0) text += `。持ち物がいっぱいで木材${result.lost}個は拾えませんでした`;
       this.hud.toast(text, result.lost > 0 ? 'warn' : 'good');
     }
@@ -2703,6 +2763,10 @@ class Game {
       const tree = this.trees.get(picked.treeId);
       if (!tree || this.cutTrees.has(tree.id)) return null;
       return { kind: 'node', node: tree, distance: Math.hypot(tree.x + 0.5 - position.x, tree.z + 0.5 - position.z) - 0.5, range: this.data.config.manualMining.range };
+    }
+    if (picked.pickType === 'grass') {
+      const grass = this.grasses.get(picked.grassId);
+      return grass && this.canPickGrass(grass) ? this.grassTarget(grass) : null;
     }
     if (picked.pickType === 'train') {
       const train = this.rail.trains.get(picked.trainId);

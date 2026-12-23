@@ -143,6 +143,7 @@ export class SaveSystem {
         generator: game.worldConfig.generator ?? 1,
         cutTrees: [...game.cutTrees],
         treeWood: game.treeWoodState(),
+        ...(game.pickedGrass.size ? { pickedGrass: [...game.pickedGrass] } : {}),
         ...(game.removedRocks?.size ? { removedRocks: [...game.removedRocks] } : {}),
       },
       tick: game.loop.tickCount,

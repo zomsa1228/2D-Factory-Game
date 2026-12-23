@@ -270,7 +270,7 @@ export class RockBombs {
 }
 
 /**
- * チェーンソー（2026-12-03 ユーザー指示「固形バイオ燃料で動き、周辺の木を一括で切る」）
+ * チェーンソー（2026-12-03 ユーザー指示「固形バイオ燃料で動き、周辺の木を一括で切る」。2026-12-22 決定で草も一緒に刈る）
  *
  * - 押している間エンジンが回り、cutSeconds 秒ごとに自分の周り（半径 radius）の木をまとめて切り倒す。木材は全部入る
  * - 燃料は固形バイオ燃料だけ。持ち物から1個ずつ自動で入れ、切っている間 powerMW × 秒 の MJ を使う
@@ -313,6 +313,19 @@ export class Chainsaw {
     return list;
   }
 
+  /** 半径内の摘める草。持ち物に入らないときは対象にしない（燃料だけ減り続けないように） */
+  grassInRange(equip) {
+    const game = this.game;
+    if (game.inventory.spaceFor(game.data.config.grass.item) <= 0) return [];
+    const position = game.player.position;
+    const radius = equip.radius ?? 5;
+    return [...game.grasses.values()].filter((grass) => Math.hypot(grass.x + 0.5 - position.x, grass.z + 0.5 - position.z) <= radius && game.canPickGrass(grass));
+  }
+
+  hasTargets(equip) {
+    return this.treesInRange(equip).length > 0 || this.grassInRange(equip).length > 0;
+  }
+
   /** 燃料を入れる（足りなければ持ち物から1個）。入れられなければ false */
   refuel(equip, need) {
     const item = equip.fuel ?? 'solid_biofuel';
@@ -326,7 +339,7 @@ export class Chainsaw {
   /** 動かし始める。動かせなければ理由を返す */
   start(equip) {
     if (this.running) return { ok: true };
-    if (!this.treesInRange(equip).length) return { ok: false, reason: `近く（半径${equip.radius ?? 5}m）に木がありません` };
+    if (!this.hasTargets(equip)) return { ok: false, reason: `近く（半径${equip.radius ?? 5}m）に木も草もありません` };
     if (this.fuelMJ <= 0 && !this.refuel(equip, 0.001)) {
       return { ok: false, reason: `${this.game.data.itemName(equip.fuel ?? 'solid_biofuel')}がありません（木材→バイオマス→固形バイオ燃料。製作機か Hub の作業台で作れます）` };
     }
@@ -364,11 +377,11 @@ export class Chainsaw {
     if (this.progress < (equip.cutSeconds ?? 1.4)) return null;
     this.progress = 0;
     const result = this.cut(equip);
-    if (!this.treesInRange(equip).length) this.stop();
+    if (!this.hasTargets(equip)) this.stop();
     return result;
   }
 
-  /** 半径内の木をまとめて切り倒す */
+  /** 半径内の木と草をまとめて切る */
   cut(equip) {
     const game = this.game;
     let trees = 0;
@@ -389,7 +402,9 @@ export class Chainsaw {
       game.audio?.play('treeFall', { at: { x: p.x, z: p.z } });
       game.cameraRig.shake(0.35);
     }
-    return { trees, wood, lost };
+    let grass = 0;
+    for (const entry of this.grassInRange(equip)) if (game.pickGrass(entry)) grass += 1;
+    return { trees, wood, lost, grass };
   }
 
   toJSON() {
