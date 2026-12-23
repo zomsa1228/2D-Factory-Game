@@ -946,6 +946,9 @@ body.is-touch .inventory-tools { margin-bottom: 4px; }
 .challenge-list__text { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .challenge-list__text span { font-size: 12px; opacity: 0.8; }
 .challenge-levels { flex-wrap: wrap; }
+@media (pointer: coarse) {
+  .challenge-list .btn, .challenge-levels .btn { min-height: 56px; } /* スマホでは画面を0.8倍に縮めるので、押せる大きさ（44px以上）になるように */
+}
 /* オプションのいちばん下の「適用」（2026-12-16 ユーザー「オプションは最下層に適用ボタン」） */
 .options-apply { justify-content: flex-end; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--plate-edge, #3f454b); }
 .options-apply__btn[disabled] { opacity: 0.45; cursor: default; }

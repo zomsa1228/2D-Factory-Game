@@ -1754,18 +1754,18 @@ export class Panels {
     const filterReason = (item) => (def.filterable && building.filter?.length && !building.filter.includes(item) ? '保管対象ではないアイテムです' : '倉庫がいっぱいです');
     const grid = this.boxGrid(`box-${building.id}`, building.storage, def.stacks, {
       label: def.name,
-      canPut: !def.deathCrate,
+      canPut: !def.deathCrate && !def.takeOnly,
       afterTake: def.deathCrate ? () => setTimeout(afterTake, 0) : null,
       fullReason: filterReason,
     });
     const rows = Object.keys(building.storage);
 
-    const subtitle = `${used} / ${def.stacks} スタック使用・合計 ${box.total()} 個${def.manualOnly ? '・手動のみ' : ''}`;
+    const subtitle = `${def.takeOnly ? '' : `${used} / ${def.stacks} スタック使用・`}合計 ${box.total()} 個${def.takeOnly ? '・取り出し専用' : def.manualOnly ? '・手動のみ' : ''}`;
     const content = [
       this.header(def.name, def.description),
       el('p', { class: 'panel__subtitle', text: subtitle }),
       grid,
-      rows.length ? null : el('p', { class: 'panel__empty', text: def.deathCrate ? '空です。' : '空です。下の持ち物からアイコンをドラッグして入れられます。' }),
+      rows.length ? null : el('p', { class: 'panel__empty', text: def.deathCrate || def.takeOnly ? '空です。' : '空です。下の持ち物からアイコンをドラッグして入れられます。' }),
       el('div', { class: 'panel__actions' }, [
         rows.length > 1 ? this.sortButton(building.storage, '倉庫を整理') : null,
         el('button', { class: 'btn', type: 'button', disabled: rows.length === 0, onclick: () => {
@@ -2612,23 +2612,24 @@ export class Panels {
         ]),
         el('p', { class: 'panel__subtitle', 'data-live': 'challenge', text: this.challengeStatus() }),
         el('p', { class: 'panel__subtitle', text: `運ぶ品物: ${active.items.map((item) => data.itemName(item)).join('・')}。直近${seconds}秒の速さが目標以上になればクリアです。` }),
-        el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', onclick: () => { challenge.end('チャレンジをやめました'); this.render(); }, text: 'やめる（排出口と投入口を片付ける）' })]),
+        el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', onclick: () => { challenge.end('チャレンジをやめました'); this.render(); }, text: 'やめる（排出口と投入口をしまう）' })]),
       ]));
     }
     content.push(el('h3', { class: 'panel__section', text: '段階' }));
-    content.push(el('p', { class: 'panel__subtitle', text: `始めると端末のまわりに排出口と投入口が現れます。排出口から出る品物をベルトで投入口へ運び、直近${seconds}秒の速さを目標以上にしてください。初回クリアでチケットと称号、2回目からはチケット${challenge.config.repeatTickets ?? 1}枚。` }));
+    content.push(el('p', { class: 'panel__subtitle', text: `始めると、このエリア（${def.area}×${def.area}）の中に排出口と投入口が出ます。排出口から出る品物をベルトで投入口へ運び、直近${seconds}秒の速さを目標以上にしてください。挑戦中はエリアを撤去できません。クリアすると、エリアの中に置いた物は全部片付き、素材と中身は端末の横の取り出し箱に入ります。初回クリアでチケットと称号、2回目からはチケット${challenge.config.repeatTickets ?? 1}枚。` }));
     content.push(el('ul', { class: 'challenge-list' }, challenge.stages.map((stage) => {
       const times = challenge.cleared[stage.id] ?? 0;
+      const fits = def.area >= stage.area;
       return el('li', { class: `challenge-list__row${times ? ' is-done' : ''}` }, [
         el('div', { class: 'challenge-list__text' }, [
           el('strong', { text: stage.name }),
           el('span', { text: `${stage.description} 目標 ${stage.target}個/分・${times ? `クリア${times}回（次はチケット${challenge.config.repeatTickets ?? 1}枚）` : `初回チケット${stage.tickets}枚・称号「${stage.title}」`}` }),
         ]),
-        el('button', { class: 'btn btn--primary', type: 'button', onclick: () => start({ stage: stage.id }), text: active ? '切り替える' : '始める' }),
+        el('button', { class: 'btn', type: 'button', disabled: !fits, onclick: () => start({ stage: stage.id }), text: !fits ? `${stage.area}×${stage.area}から` : active ? '切り替える' : '始める' }),
       ]);
     })));
     content.push(el('h3', { class: 'panel__section', text: `自動生成（これまで${challenge.randomCleared}回クリア）` }));
-    content.push(el('div', { class: 'panel__actions challenge-levels' }, [1, 2, 3, 4, 5].map((level) => el('button', { class: 'btn', type: 'button', title: `レベル${level}: クリアでチケット${level}枚`, onclick: () => start({ level }), text: `レベル${level}` }))));
+    content.push(el('div', { class: 'panel__actions challenge-levels' }, [1, 2, 3, 4, 5].map((level) => el('button', { class: 'btn', type: 'button', disabled: def.area < challenge.areaForLevel(level), title: `レベル${level}: クリアでチケット${level}枚`, onclick: () => start({ level }), text: def.area < challenge.areaForLevel(level) ? `レベル${level}（${challenge.areaForLevel(level)}×${challenge.areaForLevel(level)}から）` : `レベル${level}` }))));
     content.push(el('h3', { class: 'panel__section', text: '称号' }));
     content.push(el('p', { class: 'panel__subtitle', text: challenge.titles.length ? challenge.titles.map((title) => `「${title}」`).join(' ') : 'まだありません' }));
     return content;
@@ -3931,7 +3932,7 @@ export class Panels {
         if (live.textContent !== text) live.textContent = text;
       }
       const building = this.game.factory.buildings.get(this.current.context);
-      if (building?.typeId === 'challenge_terminal') {
+      if (this.game.data.buildings.get(building?.typeId)?.kind === 'challenge_terminal') {
         const challenge = this.game.hub.challenge;
         const signature = `${building.id}|${challenge.active?.name ?? ''}|${Object.values(challenge.cleared).join(',')}|${challenge.randomCleared}`;
         const sameBuilding = this.challengeSignature?.startsWith(`${building.id}|`);

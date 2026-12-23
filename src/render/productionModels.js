@@ -283,17 +283,37 @@ export function buildGeyserPlantModel(scene) {
 
 
 /* ================================================================== */
-/* 三次元チャレンジ: 端末（1×1）・排出口（1×1）・投入口（2×2）          */
+/* 三次元チャレンジ: 端末とエリアの一体（5×5〜13×13）・排出口（1×1）・投入口（2×2） */
 /* ================================================================== */
-export function buildChallengeTerminalModel(scene) {
+/** size×size のエリアの床と、正面の左の角（ローカルのマス 0,0）に立つ端末 */
+export function buildChallengeTerminalModel(scene, size) {
   const root = new TransformNode('challenge_terminal_root', scene);
-  const kit = new ModelKit(scene, 'challenge_terminal');
-  base(kit, 1, 1);
-  kit.chamferBox(PALETTE.frame, 0.5, 0.9, 0.4, 0.08, 0, 0.14, 0.1);
-  kit.box(PALETTE.panel, 0.72, 0.46, 0.08, 0, 0.98, 0.02, { rx: -0.35 });
-  kit.box(PALETTE.orange, 0.6, 0.06, 0.3, 0, 1.04, 0.14);
+  const kit = new ModelKit(scene, `challenge_terminal_${size}`);
+  const half = size / 2;
+  // 床: 歩いて入れて、上にベルトを敷ける薄い板。マス目の線と、外周の枠
+  kit.box(PALETTE.concreteDark, size - 0.04, 0.04, size - 0.04);
+  for (let k = 1; k < size; k += 1) {
+    kit.box(PALETTE.concrete, 0.03, 0.05, size - 0.3, k - half, 0, 0);
+    kit.box(PALETTE.concrete, size - 0.3, 0.05, 0.03, 0, 0, k - half);
+  }
+  for (const side of [-1, 1]) {
+    kit.box(PALETTE.orange, size - 0.04, 0.07, 0.1, 0, 0, side * (half - 0.07));
+    kit.box(PALETTE.orange, 0.1, 0.07, size - 0.04, side * (half - 0.07), 0, 0);
+  }
+  // 端末の無い3つの角の低い柱（エリアの範囲が遠くからも分かるように）
+  for (const [x, z] of [[1, -1], [-1, 1], [1, 1]]) {
+    kit.box(PALETTE.frame, 0.16, 0.5, 0.16, x * (half - 0.1), 0, z * (half - 0.1));
+    kit.box(PALETTE.orange, 0.18, 0.08, 0.18, x * (half - 0.1), 0.5, z * (half - 0.1));
+  }
+  // 端末
+  const tx = 0.5 - half;
+  const tz = 0.5 - half;
+  kit.chamferBox(PALETTE.concreteDark, 0.96, 0.14, 0.96, 0.2, tx, 0, tz);
+  kit.chamferBox(PALETTE.frame, 0.5, 0.9, 0.4, 0.08, tx, 0.14, tz + 0.1);
+  kit.box(PALETTE.panel, 0.72, 0.46, 0.08, tx, 0.98, tz + 0.02, { rx: -0.35 });
+  kit.box(PALETTE.orange, 0.6, 0.06, 0.3, tx, 1.04, tz + 0.14);
   kit.build(root);
-  const screen = glowBox(scene, glow(scene, 'challenge_terminal_screen', PALETTE.glowTeal), 0.6, 0.34, 0.02, 0, 0.92, -0.04, root);
+  const screen = glowBox(scene, glow(scene, 'challenge_terminal_screen', PALETTE.glowTeal), 0.6, 0.34, 0.02, tx, 0.92, tz - 0.04, root);
   screen.rotation.x = -0.35;
   let t = 0;
   return {
@@ -354,7 +374,7 @@ export function buildChallengeIntakeModel(scene) {
 }
 
 export const PRODUCTION_MODEL_FACTORIES = {
-  challenge_terminal: buildChallengeTerminalModel,
+  ...Object.fromEntries([5, 7, 9, 11, 13].map((size) => [`challenge_terminal_${size}`, (scene) => buildChallengeTerminalModel(scene, size)])),
   challenge_emitter: buildChallengeEmitterModel,
   challenge_intake: buildChallengeIntakeModel,
   geyser_power_plant: buildGeyserPlantModel,

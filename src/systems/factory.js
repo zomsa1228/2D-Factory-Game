@@ -81,6 +81,8 @@ export class Factory {
      * 宙に浮かせて置け、土台の上に土台を積め、設備や鉱床の上にも浮かせて置ける
      */
     this.foundationStacks = new Map();
+    /** セル "x,z" → そこを床にしているチャレンジ端末（エリア一体）のID */
+    this.challengeAreas = new Map();
     /** セル "x,z" → 線路ID */
     this.railAt = new Map();
     /** 幅2の線路（2026-12-05）: 粗い格子 "X,Z"（世界座標 / 2）→ 線路・駅の id */
@@ -611,6 +613,11 @@ export class Factory {
       }
     }
     if (!this.space.isFree(cells)) return { ok: false, reason: 'ほかの物と重なっています' };
+    // ロード時は、エリアの中に置いてあった物が先に読み込まれていてもよいので調べない
+    if (def.area && !restoring) {
+      const reason = this.challengeAreaProblem(def, x, y, z, rotation);
+      if (reason) return { ok: false, reason };
+    }
 
     const cost = this.placementCost(def, { shape });
     if (!ignoreCost && !this.creative && !(def.kind === 'container' && this.carriedContainers.length) && !this.materials.hasAll(cost)) {
@@ -618,6 +625,19 @@ export class Factory {
       return { ok: false, reason: `素材が足りません（${text}）` };
     }
     return { ok: true, nodeId, cells };
+  }
+
+  /** エリア一体のチャレンジ端末を置けない理由（置けるなら null）。エリア全体が平らで空いている必要がある */
+  challengeAreaProblem(def, x, y, z, rotation) {
+    for (const cell of footprintCells(x, z, def.size, rotation)) {
+      if (!this.grid.isInside(cell.x, cell.z)) return 'ワールドの外です';
+      if (this.slopeDirAt(cell.x, cell.z) >= 0 || this.groundLevel(cell.x, cell.z) !== y) return 'エリア全体が平らな所に置いてください（土台で平らにできます）';
+      if (this.challengeAreas.has(`${cell.x},${cell.z}`)) return 'ほかのチャレンジ端末のエリアと重なっています';
+      const onFoundation = y > this.terrainTop(cell.x, cell.z);
+      if (this.grid.get(cell.x, cell.z) && !onFoundation) return 'エリアの中にほかの物があります';
+      for (let level = y; level < y + 3; level += 1) if (this.space.get(cell.x, level, cell.z)) return 'エリアの中にほかの物があります';
+    }
+    return null;
   }
 
   /**
@@ -1061,12 +1081,17 @@ export class Factory {
       for (const cell of track.cells) this.railAt.set(`${cell.x},${cell.z}`, id);
     }
     this.buildings.set(id, building);
+    if (def.area) {
+      building.area = def.area; // 端末だけだった古いセーブ（area 無し）との見分けにも使う
+      for (const cell of footprintCells(x, z, def.size, rotation)) this.challengeAreas.set(`${cell.x},${cell.z}`, id);
+    }
     if (def.kind === 'foundation') this.addFoundationToColumns(def, building);
     if (def.kind === 'wall') this.walls.add(def, building);
     this.conveyor.markDirty();
     this.power.markDirty();
     this.fluids.markDirty();
     this.events.emit('building:placed', building);
+    if (def.area && !restore) this.challenge?.ensureBox(building); // 読み込みでは、全部置き終わってから main が置く
     return { ok: true, building };
   }
 
@@ -1085,20 +1110,35 @@ export class Factory {
     return def.buildable !== false;
   }
 
-  /** @param {{ replaced?: boolean }} [options] replaced = 上書き設置で置き換えた（演出・音を出さない） */
-  remove(buildingId, { replaced = false, force = false } = {}) {
+  /**
+   * @param {{ replaced?: boolean, force?: boolean, into?: Record<string, number> | null }} [options]
+   * replaced = 上書き設置で置き換えた（演出・音を出さない）、into = 中身と素材を持ち物ではなくこの箱（アイテムごとの個数）へ入れる
+   */
+  remove(buildingId, { replaced = false, force = false, into = null } = {}) {
     const building = this.buildings.get(buildingId);
     if (!building || (!force && !this.canRemove(building))) return false;
     const def = this.data.buildings.get(building.typeId);
 
     this.lastRemoveError = null;
+    // 挑戦中のエリアは壊せない（2026-12-23 ユーザー決定）。中に敷いたベルトなどは直せるように撤去できる
+    if (!force && this.challenge?.active?.terminalId === buildingId) {
+      this.lastRemoveError = 'チャレンジ中のエリアは撤去できません。クリアするか、端末で「やめる」を選んでください';
+      return false;
+    }
+    // チャレンジ端末は、横の取り出し箱も一緒に片付ける
+    const returnBox = def.area ? this.challenge?.boxOf(building) : null;
+    if (returnBox && !this.inventoryCanHold(returnBox.storage)) {
+      this.lastRemoveError = '取り出し箱の中身が持ち物に入りきりません。先に取り出してください';
+      return false;
+    }
     if (def.kind === 'foundation') {
       // 持ち上げた土台の上に物があると撤去しない（宙に浮くため）
       // 上に乗っている物（設備・積んだ土台）があると撤去しない（宙に浮くため）
       const onTop = tileCells(def, building.x, building.z).some((cell) => {
         if ((building.y ?? 0) <= this.terrainTop(cell.x, cell.z)) return false; // 地面に敷いた土台の上の物は地面に乗っている
         const id = this.space.get(cell.x, building.y ?? 0, cell.z);
-        return Boolean(id) && id !== building.id;
+        const area = this.buildings.get(this.challengeAreas.get(`${cell.x},${cell.z}`));
+        return (Boolean(id) && id !== building.id) || (Boolean(area) && !def.ramp && (area.y ?? 0) === (building.y ?? 0));
       });
       if (onTop) {
         this.lastRemoveError = '上に設備があります。先に上の設備を撤去してください';
@@ -1106,12 +1146,12 @@ export class Factory {
       }
     }
     // コンテナは中身ごと回収して持ち運ぶ（仕様14-2）
-    if (def.kind === 'container') {
+    if (def.kind === 'container' && !into) {
       this.carriedContainers.push({ storage: { ...(building.storage ?? {}) } });
       building.storage = {};
     } else if (def.kind === 'storage' || building.cargoStore) {
       // 倉庫・トラックターミナルの中身が持ち物に入りきらないときは撤去しない（中身を失わないため）
-      if (!this.inventoryCanHold(building.storage ?? building.cargoStore ?? {})) {
+      if (!into && !this.inventoryCanHold(building.storage ?? building.cargoStore ?? {})) {
         this.lastRemoveError = '中身が持ち物に入りきりません。先に取り出してください';
         return false;
       }
@@ -1124,6 +1164,10 @@ export class Factory {
     const returned = [];
     const giveBack = (item, amount) => {
       if (!item || amount <= 0) return;
+      if (into) {
+        into[item] = (into[item] ?? 0) + amount;
+        return;
+      }
       const added = this.inventory.add(item, amount);
       returned.push({ item, amount: added, lost: amount - added });
     };
@@ -1137,9 +1181,15 @@ export class Factory {
     for (const [item, amount] of Object.entries(building.storage ?? {})) giveBack(item, amount);
     for (const [item, amount] of Object.entries(building.cargoStore ?? {})) giveBack(item, amount);
     // プラットフォームに置かれていたコンテナは中身ごと持ち運びに回す
-    for (const slot of building.slots ?? []) if (slot) this.carriedContainers.push({ storage: { ...slot.storage } });
+    for (const slot of building.slots ?? []) {
+      if (!slot) continue;
+      if (into) {
+        for (const [item, amount] of Object.entries(slot.storage ?? {})) giveBack(item, amount);
+        for (const entry of this.data.buildings.get('container')?.cost ?? []) giveBack(entry.item, entry.amount);
+      } else this.carriedContainers.push({ storage: { ...slot.storage } });
+    }
     // コンテナ本体は持ち運ぶので建設コストは返さない
-    if (def.kind === 'container') {
+    if (def.kind === 'container' && !into) {
       this.releaseCells(def, building);
       this.buildings.delete(buildingId);
       this.events.emit('building:removed', { building, returned, carried: true });
@@ -1149,13 +1199,14 @@ export class Factory {
     if (!this.creative) for (const entry of this.placementCost(def, building)) giveBack(entry.item, entry.amount);
     // 電柱・設備を撤去したら、つながっていた電線も外す（素材は返却）
     if (def.kind === 'pole' || isPowerDef(def)) {
-      for (const wire of [...this.buildings.values()]) if (wire.ends?.includes(buildingId)) this.remove(wire.id);
+      for (const wire of [...this.buildings.values()]) if (wire.ends?.includes(buildingId)) this.remove(wire.id, { into });
     }
 
     this.releaseCells(def, building);
     this.buildings.delete(buildingId);
     this.conveyor.markDirty();
     this.events.emit('building:removed', { building, returned, replaced });
+    if (returnBox) this.remove(returnBox.id, { force: true, replaced: true });
     return true;
   }
 
@@ -1188,6 +1239,11 @@ export class Factory {
       else this.grid.clear(cell.x, cell.z);
     }
     this.space.release(this.solidCells(def, building), building.id);
+    if (def.area) {
+      for (const cell of footprintCells(building.x, building.z, def.size, building.rotation)) {
+        if (this.challengeAreas.get(`${cell.x},${cell.z}`) === building.id) this.challengeAreas.delete(`${cell.x},${cell.z}`);
+      }
+    }
     if (def.kind === 'pole' && this.poleAt.get(vertexKey(building.x, building.z)) === building.id) this.poleAt.delete(vertexKey(building.x, building.z));
     if (def.kind === 'foundation') {
       this.removeFoundationFromColumns(def, building);
@@ -1761,6 +1817,7 @@ export class Factory {
         passThrough: building.passThrough,
         paint: building.paint,
         tile: building.tile,
+        area: building.area,
         plot: building.plot ?? undefined,
         stationName: building.stationName,
         cloudItem: building.cloudItem,

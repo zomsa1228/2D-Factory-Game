@@ -36,7 +36,7 @@ import { GAS_MODEL_FACTORIES } from './gasModels.js';
 import { PipeRenderer } from './pipeModels.js';
 import { PRODUCTION_MODEL_FACTORIES } from './productionModels.js';
 import { separateCoplanarFaces } from './coplanarFix.js';
-import { shapeKind, worldPorts, groundCells, buildingCells, portOutsideCell, itemEnds } from '../systems/shapes.js';
+import { shapeKind, worldPorts, groundCells, coveredCells, buildingCells, portOutsideCell, itemEnds } from '../systems/shapes.js';
 import { DIRS } from '../world/directions.js';
 import { StatusLamps, StopMarkings } from './statusLamps.js';
 import { VehicleDockArrows, dockArrowsAround, trackTerminalArrows } from './vehicleDockArrows.js';
@@ -1036,7 +1036,7 @@ export class WorldRenderer {
     const batchList = batchStatic ? (model.batchParts ??= []) : null;
     this.addPortMarkers(model.root, def, building, batchList);
     if (isPowerDef(def)) this.addPowerConnector(model.root, def, building, batchList);
-    const cells = groundCells(def, building);
+    const cells = coveredCells(def, building);
     this.buildingModels.set(building.id, { model, def, cells });
     this.setGroundCoverHidden(cells, true);
     freezeStatic(model.root);
