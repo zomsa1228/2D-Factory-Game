@@ -447,8 +447,14 @@ export class ChallengeSystem {
         return inHeight(y) && strictlyInside(box.cx, box.cz);
       }
       if (kind.kind === 'pole') return inHeight(y) && strictlyInside(building.x, building.z);
-      // 土台の y は上面の高さ。エリアの床を支えている土台は残す
-      if (kind.kind === 'foundation') return y > floor && inHeight(y) && inArea.has(`${building.x},${building.z}`);
+      // 土台の y は上面の高さなので、床と同じ高さならエリアを支えている土台。残す。
+      // 斜めの物は y が低い端、畑は厚みが無いので、床と同じ高さでも床の上に置いた物のことがある（畑は置いた順で見分ける）
+      if (kind.kind === 'foundation') {
+        const tile = kind.tile ?? 1;
+        const covers = cells.some((cell) => cell.x >= building.x && cell.x < building.x + tile && cell.z >= building.z && cell.z < building.z + tile);
+        const placedLater = Number(building.id.slice(1)) > Number(terminal.id.slice(1));
+        return covers && inHeight(y) && (y > floor || Boolean(kind.ramp) || (kind.surface === 'farm' && placedLater));
+      }
       return buildingCells(kind, building).some((cell) => inHeight(cell.y) && inArea.has(`${cell.x},${cell.z}`));
     });
   }
