@@ -1,0 +1,9 @@
+partdown 2
+part "Small wheel" {
+  material "1018 steel"
+  color "#aab2b8"
+  made by turn
+  sketch section on xy { half = polygon([[-7, 0], [-7, 23], [-4, 23], [-3, 20.5], [5, 20], [5, 16], [1, 15], [1, 7], [6, 6], [6, 0]]) }
+  wheel = revolve(section, axis: x)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

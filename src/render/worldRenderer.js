@@ -1554,7 +1554,7 @@ export class WorldRenderer {
         const flip = index === 0 ? train.reversed : train.wagons[index - 1].type === 'power' && !train.reversed;
         car.root.rotation.y = pose.heading + Math.PI + (flip ? Math.PI : 0);
         car.root.rotation.x = (pose.pitch ?? 0) * (flip ? -1 : 1); // 斜面では前後に傾く
-        car.animate?.(deltaSeconds, { cargo: index > 0 ? train.wagons[index - 1].cargo : null, wagon: index > 0 ? train.wagons[index - 1] : null, powered: (index === 0 || train.wagons[index - 1].type === 'power') && train.powerSource === 'electric' });
+        car.animate?.(deltaSeconds, { speed: (train.speed ?? 0) * (flip ? -1 : 1), cargo: index > 0 ? train.wagons[index - 1].cargo : null, wagon: index > 0 ? train.wagons[index - 1] : null, powered: (index === 0 || train.wagons[index - 1].type === 'power') && train.powerSource === 'electric' });
       });
     }
   }

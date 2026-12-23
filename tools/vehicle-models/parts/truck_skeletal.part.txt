@@ -1,0 +1,13 @@
+partdown 2
+part "Container carrier" {
+  material "1018 steel"
+  color "#d9a92e"
+  made by laser then weld
+  sketch rails_plan on xy(46) { rails = rect(10, 190, center: [24, 43]) + rect(10, 190, center: [-24, 43]) }
+  rails = extrude(rails_plan, 7)
+  sketch beams_plan on xy(46) { beams = repeat(rect(136, 9), at: [[0, -47], [0, 13], [0, 73], [0, 133]]) }
+  beams = extrude(beams_plan, 7)
+  sketch lock_plan on xy(44) { locks = repeat(rect(11, 13, corner: 2), at: [[66, -46], [-66, -46], [66, 132], [-66, 132]]) }
+  locks = extrude(lock_plan, 11)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,12 @@
+partdown 2
+part "Cab windows" {
+  material "Glass" (density: 0.0025 g/mm3)
+  color "#3b4d5c"
+  made by cut
+  sketch side_view on yz { panes = rect(36, 42, center: [104, 190], corner: 5) + rect(30, 42, center: [150, 190], corner: 5) }
+  panes_r = extrude(side_view, 3, from: 82.5)
+  panes_l = extrude(side_view, 3, from: -85.5)
+  sketch front_view on xz(-74) { panes = circle(r: 13, center: [-67, 204]) + circle(r: 13, center: [67, 204]) }
+  panes_f = extrude(front_view, 3, down: true)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

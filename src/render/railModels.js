@@ -7,6 +7,8 @@
 import { ModelKit } from './modelKit.js';
 import { PALETTE } from './models.js';
 import { buildContainerModel } from './storageModels.js';
+import { buildSiteModel } from './siteModels.js';
+import LOGI_VEHICLES from '../../assets/vehicles/logiVehicleData.js';
 import { RAIL_DIRS, railConnected, railSlope } from '../world/railSlope.js';
 import { buildRailCurves, curvePoint, CURVE_RADIUS } from '../world/railCurves.js';
 
@@ -595,7 +597,7 @@ function wideUnderframe(kit, color = PALETTE.frame) {
 /**
  * 現代のディーゼル機関車風の動力車（幅2・長さ4、2026-12-05 ユーザー「汽車じゃなくて現代のディーゼル風に」）。
  * 前（-Z）に短いノーズと箱形の運転台、後ろに長いボンネット（側面のグリル・屋根の冷却ファン・排気口）、
- * 両側の手すりつき通路、床下の燃料タンク。石炭で走る機関車（power 'steam'）とディーゼル機関車は塗り分けだけ変える
+ * 両側の手すりつき通路、床下の燃料タンク
  */
 function buildModernLocoModel(scene, name, colors) {
   const root = new TransformNode(`${name}_root`, scene);
@@ -646,9 +648,54 @@ function buildModernLocoModel(scene, name, colors) {
   return { root };
 }
 
-/** 石炭で走る機関車（power 'steam'）。見た目は現代のディーゼル風（濃い灰色に橙の帯） */
+const LOCO_DRIVER_RADIUS = 0.39;
+const LOCO_SMALL_RADIUS = 0.23;
+const LOCO_CRANK = 0.16;
+
+/**
+ * 蒸気機関車（power 'steam'、仕様 #666「汽車・ディーゼル・電車で分ける」）。幅2・長さ4。
+ * 前から煙室と煙突、ボイラー、両わきの水タンク、運転台。動輪3組は連結棒でつながり、走ると一緒に動く。
+ * 形は tools/vehicle-models の自作モデル
+ */
 export function buildSteamLocoModel(scene) {
-  return buildModernLocoModel(scene, 'steam', { body: '#3d4349', accent: PALETTE.orange });
+  const root = new TransformNode('steam_root', scene);
+  buildSiteModel(scene, LOGI_VEHICLES, 'loco_body').parent = root;
+  const wheels = [];
+  const mount = (name, radius, spots) => {
+    const proto = buildSiteModel(scene, LOGI_VEHICLES, name);
+    for (const z of spots) for (const side of [-1, 1]) {
+      const wheel = proto.clone(name, root);
+      wheel.position.set(side * 0.72, radius, z);
+      if (side < 0) wheel.rotation.y = Math.PI; // +X が外側のモデルなので、左は半回転（回す向きも逆）
+      wheels.push({ wheel, radius, sign: side < 0 ? 1 : -1 });
+    }
+    proto.dispose();
+  };
+  mount('loco_driver', LOCO_DRIVER_RADIUS, [-0.58, 0.2, 0.98]);
+  mount('loco_small', LOCO_SMALL_RADIUS, [-1.34, 1.6]);
+  const rods = [-0.85, 0.85].map((x) => {
+    const rod = buildSiteModel(scene, LOGI_VEHICLES, 'loco_rod');
+    rod.parent = root;
+    rod.position.x = x;
+    return rod;
+  });
+  const light = glow(scene, 'steam_light', '#fff2c4');
+  glowBox(scene, light, 0.13, 0.13, 0.02, 0, 2.015, -1.885, root);
+  let distance = 0;
+  const pose = () => {
+    for (const { wheel, radius, sign } of wheels) wheel.rotation.x = (distance / radius) * sign;
+    const angle = -distance / LOCO_DRIVER_RADIUS;
+    for (const rod of rods) rod.position.set(rod.position.x, LOCO_DRIVER_RADIUS - Math.cos(angle) * LOCO_CRANK, 0.2 - Math.sin(angle) * LOCO_CRANK);
+  };
+  pose();
+  return {
+    root,
+    animate(dt, state) {
+      if (!state.speed) return;
+      distance += state.speed * dt;
+      pose();
+    },
+  };
 }
 
 /** ディーゼル機関車（黄色に濃い灰色の帯） */

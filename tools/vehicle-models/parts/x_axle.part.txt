@@ -1,0 +1,13 @@
+partdown 2
+part "Live axle" {
+  material "1018 steel"
+  color "#6b747b"
+  made by weld
+  sketch tube_view on yz { housing = circle(r: 5) }
+  housing = extrude(tube_view, 124, both: true)
+  sketch diff on xz(11) { pumpkin = circle(r: 12) }
+  pumpkin = extrude(diff, 20, down: true)
+  sketch seat_plan on xy(2) { seats = circle(r: 11, center: [46, 0]) + circle(r: 11, center: [-46, 0]) }
+  seats = extrude(seat_plan, 6)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

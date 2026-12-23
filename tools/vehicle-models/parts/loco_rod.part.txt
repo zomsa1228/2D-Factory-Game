@@ -1,0 +1,9 @@
+partdown 2
+part "Side rod" {
+  material "1018 steel"
+  color "#d3d9dc"
+  made by forge then machine
+  sketch rod_view on yz { bar = rect(156, 8) + repeat(circle(r: 7), at: [[-78, 0], [0, 0], [78, 0]]) }
+  rod = extrude(rod_view, 4, both: true)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

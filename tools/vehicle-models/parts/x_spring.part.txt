@@ -1,0 +1,8 @@
+partdown 2
+part "Coil spring" {
+  material "1018 steel"
+  color "#e8c132"
+  made by bend
+  spring = tube(along: helix(d: 17, pitch: 9, turns: 4.6), d: 3.4)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

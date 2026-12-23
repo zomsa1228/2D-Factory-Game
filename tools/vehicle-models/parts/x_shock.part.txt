@@ -1,0 +1,11 @@
+partdown 2
+part "Shock absorber" {
+  material "304 stainless"
+  color "#c3c8cb"
+  made by turn
+  sketch body_plan on xy(-2) { tube = circle(r: 4) }
+  body = extrude(body_plan, 24)
+  sketch rod_plan on xy(20) { rod = circle(r: 2) }
+  rod = extrude(rod_plan, 26)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
