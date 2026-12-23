@@ -73,7 +73,7 @@ export function renderEnding(panels) {
       el('h3', { class: 'ending__title', text: '惑星の開拓は、これで一区切り' }),
       el('p', { class: 'ending__text', text: '最後の荷物が宇宙へ届きました。手で鉄を掘るところから始めて、ここまで工場をつないできました。' }),
       rows.length ? el('dl', { class: 'ending__record', 'aria-label': '最終納品までの記録' }, rows.map(([name, value]) => el('div', {}, [el('dt', { text: name }), el('dd', { text: value })]))) : null,
-      el('p', { class: 'ending__note', text: `工場はこのまま続けられます。${farmLeft ? '農業の納品も残っています。' : ''}軌道エレベーターやランダムタスクの納品も、これまでどおり受け付けています。` }),
+      el('p', { class: 'ending__note', text: `工場はこのまま続けられます。${farmLeft ? '農業の納品も残っています。' : ''}軌道エレベーターやランダム課題の納品も、これまでどおり受け付けています。` }),
       el('button', { class: 'btn btn--primary ending__continue', type: 'button', onclick: () => panels.close(), text: '工場を続ける' }),
     ]),
   ];

@@ -167,7 +167,7 @@ export class RouteMap {
       }
       lines.remove(line.id);
       this.select(kind, null);
-      this.game.hud.toast(`${line.name}を消しました（走っていた${word}は路線なしになります）`);
+      this.game.hud.toast(`${line.name}を消しました（走っていた${word}は路線なしになります）`, 'good');
       this.rerender();
     } }, [icon('trash-2', { size: 15 }), armed ? 'もう一度押すと消す' : '路線を消す'])]));
     return content;
@@ -229,7 +229,7 @@ export class RouteMap {
           el('button', { class: 'btn btn--sm', type: 'button', disabled: index === line.items.length - 1, onclick: () => move(index + 1) }, [icon('arrow-down', { size: 15 }), '下へ']),
         ]) : null,
       ]),
-      el('button', { class: 'btn btn--icon route-item__remove', type: 'button', 'aria-label': `${label}を外す`, onclick: () => { this.tools = null; lines.removeItem(line, index); this.rerender(); } }, [icon('x', { size: 16 })]),
+      el('button', { class: 'btn btn--icon route-item__remove', type: 'button', 'aria-label': `${label}を外す`, onclick: () => { this.tools = null; lines.removeItem(line, index); this.rerender(); } }, [icon('trash-2', { size: 16 })]),
     ]);
   }
 

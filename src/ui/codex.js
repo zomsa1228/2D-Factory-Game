@@ -13,7 +13,7 @@ const BUILDING_ICONS = {
   production: 'hammer', logistics: 'arrow-left-right', power: 'zap', storage: 'warehouse', fluid: 'layers', transport: 'truck',
   structure: 'layers', decor: 'layers', farm: 'sun', circuit: 'split', special: 'house',
 };
-const HAND_STATIONS = { workbench: '手作り（作業台）' };
+const HAND_STATIONS = { workbench: '手作り（クラフトテーブル）' };
 
 /** 進み具合の帯: 名前・数・パーセント・棒 */
 export function progressBand(label, { done, total, percent }) {

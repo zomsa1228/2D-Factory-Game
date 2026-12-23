@@ -1154,19 +1154,17 @@ export class FirstPersonAim {
     this.view.right?.skeleton?.dispose();
     this.view.left?.skeleton?.dispose();
     this.view.light?.dispose();
-    if (this.view.isTool) {
+    if (this.view.isTool || !this.view.isGun) {
       this.view.root.dispose(false, true);
       this.view = null;
       return;
     }
-    // 銃・アタッチメントの材質とテクスチャは銃のモデル同士で共有（gunGlb）なので消さない。手前の腕などで作った物（fp_ で始まる）だけ消す
+    // 銃・アタッチメント・炎の材質とテクスチャは銃のモデル同士で共有（gunGlb）なので消さない。腕など、この手前の表示で作った物だけ消す
+    const shared = /^(gun_mat_|arsenal_|mf_|Mat_Ammo)/;
     const own = new Set();
-    for (const mesh of this.view.root.getChildMeshes(false)) if (mesh.material && /^fp_/.test(mesh.material.name)) own.add(mesh.material);
-    if (!this.view.isGun) this.view.root.dispose(false, true);
-    else {
-      this.view.root.dispose(false, false);
-      for (const mat of own) mat.dispose(true, true);
-    }
+    for (const mesh of this.view.root.getChildMeshes(false)) if (mesh.material && !shared.test(mesh.material.name)) own.add(mesh.material);
+    this.view.root.dispose(false, false);
+    for (const mat of own) mat.dispose(true, true);
     this.view = null;
   }
 
