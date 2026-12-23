@@ -1795,11 +1795,7 @@
         },
         {
           "item": "aluminum_frame",
-          "amount": 2
-        },
-        {
-          "item": "iron_frame",
-          "amount": 2
+          "amount": 4
         },
         {
           "item": "steel_bolt",
