@@ -879,7 +879,11 @@ export class ChunkedWorld {
       }
     }
     this.chunkNodes.set(key, nodes);
-    for (const node of nodes) if (!this.resourceNodes.has(node.id)) this.resourceNodes.set(node.id, node);
+    for (const node of nodes) {
+      if (this.resourceNodes.has(node.id)) continue;
+      this.resourceNodes.set(node.id, node);
+      this.onNodeAdded?.(node);
+    }
     return nodes;
   }
 
