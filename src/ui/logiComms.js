@@ -47,7 +47,7 @@ export class LogiComms {
     root.append(this.node);
     // PC のセリフ送り（2026-12-16）: Enter（会話中は Space も）。1回目は全文を出し、2回目で次へ（タップ・パッドの A と同じ）
     window.addEventListener('keydown', (event) => {
-      if (!this.current || this.node.hidden || event.repeat) return;
+      if (!this.current || this.node.hidden || event.repeat || this.game.pause?.paused) return;
       if (event.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
       const isEnter = event.code === 'Enter' || event.code === 'NumpadEnter';
       if (!isEnter && !(event.code === 'Space' && this.current.line.dialog)) return;

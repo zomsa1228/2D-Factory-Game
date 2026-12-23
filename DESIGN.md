@@ -9,6 +9,8 @@ colors:
   line: "#7fd6ff"
   line-dim: "#3f6b7f"
   teal: "#63e3d1"
+  chart-make: "#2fa89a"
+  chart-use: "#9a86e8"
   surface: "#151b20"
   surface-raised: "#1f272e"
   well: "#11161a"
@@ -138,6 +140,7 @@ components:
 - **line (#7fd6ff, 10.7:1)**: 選択中、進み具合、計測線、情報の強調に使います。
 - **line-dim (#3f6b7f)**: 区切りの細線。
 - **teal (#63e3d1)**: 液体と電気の読み値。
+- **chart-make / chart-use (#2fa89a / #9a86e8)**: グラフの系列だけに使います（発電 / 消費）。隣り合っても色覚によらず見分けられ、地との比は 3:1 以上です。面と線でも形を変え、名前と値を必ず添えます。上限や目安は ink-faint の点線にします。
 - **good / warn (#8fd4a0 / #f2876a)**: 結果と注意。色だけに頼らず、必ず言葉かアイコンも添えます。
 - **hazard (#e2a23b)**: 黄黒の警告帯だけに使います。
 
@@ -197,6 +200,8 @@ components:
 - **状態ランプ** → `@src/render/statusLamps.js`: 設備の正面の右の角の信号塔。緑 #5fe08a=動作、橙 #f0a33a=待ち、赤 #ff4a3d=停止（赤だけ明滅）。
 - **搬入出口** → `@src/render/transportModels.js#portMarker`: ベルトの出入り口（ベルト幅の開口＋のれん）。縁の色で搬入 #4fd1b8・搬出 #f08a2c、燃料口は庇が黄黒の縞。
 - **電力不足の表示** → `@styles/game.css#.power-alert`: 電力網が止まっている間、上の中央に出し続ける板。枠と文字は warn、左端に黄黒の警告帯、稲妻のアイコン。再開ボタンはふつうのボタンの色（主ボタンにしない）。通知はこの下に出す。
+- **電力グラフ** → `@src/ui/powerView.js`: 発電は面、消費は線、最大発電は点線、止まっていた時間は warn の薄い帯。指した時刻の値は上の凡例の横に出す。
+- **一時停止の画面** → `@src/ui/pauseMenu.js`: 後ろの工場が見えるよう、暗くするのは 35% まで。上辺は line。
 - **停車位置** → `@src/render/statusLamps.js#StopMarkings`: 白い枠と斜線の地面の模様。
 
 ## Do's and Don'ts

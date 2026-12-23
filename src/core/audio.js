@@ -346,12 +346,18 @@ export class AudioSystem {
     return true;
   }
 
+  /** 一時停止（#734）の間、ゲームの中の音（効果音・機械・環境・声）を消す。画面の操作の音と曲は残す */
+  setWorldPaused(paused) {
+    this.worldPaused = paused;
+    this.applyVolumes();
+  }
+
   applyVolumes() {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     const s = this.settings;
     this.buses.master.gain.setTargetAtTime(s.muted ? 0 : s.master, now, 0.03);
-    for (const id of BUS_IDS) this.buses[id].gain.setTargetAtTime(s.mutedBuses?.[id] ? 0 : s[id] ?? DEFAULTS[id], now, 0.03);
+    for (const id of BUS_IDS) this.buses[id].gain.setTargetAtTime(s.mutedBuses?.[id] || (this.worldPaused && id !== 'ui' && id !== 'music') ? 0 : s[id] ?? DEFAULTS[id], now, 0.03);
   }
 
   /** 項目ごとのミュート（2026-12-14 ユーザー）。'master' は全体のミュート（settings.muted）と同じ */

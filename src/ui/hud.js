@@ -69,6 +69,9 @@ export class Hud {
       this.viewButton = iconButton('scan-eye', '一人称視点 ⇔ 三人称視点', { key: '@view', iconOnly: true, className: 'btn--view', onclick: () => game.fpAim?.toggleView() }),
       this.muteButton = iconButton('volume-2', '音を消す', { iconOnly: true, className: 'btn--sound', onclick: () => this.refreshMute(game.audio.toggleMute()) }),
       iconButton('map', 'マップ', { key: '@map', iconOnly: true, className: 'btn--map', onclick: () => game.panels.toggle('map') }),
+      // 一時停止（#734）と電力の画面（#722）。スマホは場所が無いのでオプションから開く
+      iconButton('zap', '電力', { iconOnly: true, className: 'btn--power', onclick: () => game.panels.toggle('power') }),
+      iconButton('pause', '一時停止', { key: '@pause', iconOnly: true, className: 'btn--pause', onclick: () => game.pause.toggle() }),
       iconButton('hammer', '建築', { key: '@build', pad: '@build', onclick: () => game.toggleBuildMode() }),
       iconButton('backpack', '持ち物', { key: '@inventory', pad: '@inventory', onclick: () => game.panels.toggle('inventory') }),
       iconButton('save', 'セーブ', { onclick: () => game.panels.toggle('save') }),
