@@ -2460,7 +2460,7 @@ class Game {
     this.events.emit('combat:attack', { equip, origin, hit: Boolean(hit) });
     this.playerModel.fire?.();
     // ボルトアクションは撃つたびにボルトを操作する（音はキャラの動きから）。弾倉のある銃は1発減らす
-    if (equip.boltAction) this.playerModel.cock?.();
+    if (equip.boltAction || equip.leverAction) this.playerModel.cock?.();
     const item = this.hotbar.selectedEntry?.item;
     if (equip.magazine && item) {
       this.ammo.set(item, this.ammoLeft(item, equip) - 1);
@@ -2653,6 +2653,7 @@ class Game {
     this.burst = null;
     this.pendingShot = null;
     const style = equip.reloadStyle ?? 'mag';
+    const empty = this.ammoLeft(entry.item, equip) <= 0; // 撃ち切った（薬室が空）ときだけ、込めた後に初弾を送る動きをする
     if (PER_ROUND.has(style)) {
       // 1発ずつ込める（銃とサイトの置き換え 2026-12-10）: 構えを解く → 1発ずつ（1発ごとに区切り、途中で撃てる）→ 撃てる状態にする
       //   ポンプ式はポンプを後ろ→前、セミオートはボルトハンドルを引く、リボルバーはシリンダーを振り出して空薬莢を落としてから込め、最後に戻す
@@ -2661,7 +2662,7 @@ class Game {
       const missing = equip.magazine - this.ammoLeft(entry.item, equip);
       const have = this.creative || !equip.ammo ? missing : Math.min(missing, this.inventory.count(equip.ammo));
       const now = performance.now();
-      this.reloadState = { item: entry.item, equip, style, perRound: per, phase: 'open', startedAt: now, rounds: 0, planned: have, until: now + open * 1000 };
+      this.reloadState = { item: entry.item, equip, style, empty, perRound: per, phase: 'open', startedAt: now, rounds: 0, planned: have, until: now + open * 1000 };
       this.playerModel.reload?.(open + per * have + (equip.closeSeconds ?? 0.4), { style, perRound: per, open, count: have });
       this.hud.renderHotbar();
       return;
@@ -2669,7 +2670,7 @@ class Game {
     // マガジン交換・AK式・ボルト＋マガジン・中折れ: まとめて込める
     const seconds = equip.reloadSeconds ?? 2;
     const now = performance.now();
-    this.reloadState = { item: entry.item, equip, style, phase: 'full', startedAt: now, until: now + seconds * 1000 };
+    this.reloadState = { item: entry.item, equip, style, empty, phase: 'full', startedAt: now, until: now + seconds * 1000 };
     this.playerModel.reload?.(seconds, { style });
     this.hud.renderHotbar();
   }
@@ -2713,7 +2714,8 @@ class Game {
               state.until = now + (state.equip.closeSeconds ?? 0.4) * 1000;
             }
           } else {
-            this.gunAudio?.cue(state.equip, state.style === 'cylinder' || state.style === 'gate' ? 'hammer' : state.style === 'lever' ? 'leverCycle' : 'boltRelease');
+            const chambers = state.empty || !['lever', 'tube_pump', 'tube_semi'].includes(state.style);
+            if (chambers) this.gunAudio?.cue(state.equip, state.style === 'cylinder' || state.style === 'gate' ? 'hammer' : state.style === 'lever' ? 'leverCycle' : 'boltRelease');
             this.stopReload();
           }
         } else {

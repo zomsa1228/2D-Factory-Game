@@ -337,6 +337,16 @@ export function buildHeroModel(scene, options = {}) {
       if (!tn.rotationQuaternion) tn.rotationQuaternion = tn.rotation.toQuaternion();
       st.rest[tn.name] = { q: tn.rotationQuaternion.clone(), p: tn.position.clone() };
     }
+    // ジャンプ・落下の姿勢は、元の動きの途中を切り出した物で腰が前へ出たまま（落下は約 0.4m）。
+    // そのまま混ぜると空中で体だけ前へずれて見えるので、腰の前後左右を休みの姿勢に合わせる（仕様 #746）
+    for (const name of ['jump', 'fall']) {
+      const hips = st.clips[name]?.tracks.get('hips')?.pos;
+      if (!hips) continue;
+      // 腰の骨の座標は Z が上なので、水平は X と Y
+      const dx = hips[0] - st.rest.hips.p.x;
+      const dy = hips[1] - st.rest.hips.p.y;
+      for (let i = 0; i < hips.length; i += 3) { hips[i] -= dx; hips[i + 1] -= dy; }
+    }
     // 道具の柄と刃の向きを手の骨の座標で覚える（GLB の中では柄 = +Z、刃の向き = -Y、休みの姿勢で）
     const hand = st.nodes['hand.R'];
     if (hand) {
