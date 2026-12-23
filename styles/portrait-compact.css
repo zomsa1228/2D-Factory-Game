@@ -10,8 +10,6 @@
 /* ---------- 上のメニュー: 1列・小さめ ---------- */
 body.is-compact-portrait .hud-topright { top: calc(4px + var(--safe-top)); }
 body.is-compact-portrait .hud-menu { gap: 3px; }
-body.is-compact-portrait .hud-menu .btn { width: 34px; height: 34px; }
-body.is-compact-portrait .hud-menu .icon { width: 17px; height: 17px; }
 
 /* ---------- コンパス: メニューのすぐ下の細い帯。時計は右端に小さく ---------- */
 body.is-compact-portrait .compass-bar {
@@ -126,75 +124,19 @@ body.is-compact-portrait .hud-toasts .toast { padding: 3px 8px; line-height: 1.4
 body.is-compact-portrait.is-touch .hud-perf:not([hidden]) { font-size: 8px; line-height: 1.2; padding: 2px 4px; max-width: calc(58 * var(--vw, 1vw)); opacity: 0.85; }
 body.is-compact-portrait .hud-prompt { font-size: 12px; padding: 4px 9px; }
 
-/* ---------- 建築メニュー: 下の約1/3。項目は名前だけの小札、説明は選んだ物の1行だけ ---------- */
+/* ---------- 建築メニュー: 下のシート。高さは中身に合わせ、画面の半分を超えない（中の並びは v100.css のスマホの建築メニュー） ---------- */
 body.is-compact-portrait .build-palette {
-  max-height: calc(36 * var(--vh, 1vh));
+  max-height: calc(50 * var(--vh, 1vh) / var(--ui-zoom, 1));
   padding: 4px;
   gap: 3px;
   border-top-width: 2px;
   bottom: calc(4px + var(--safe-bottom));
   width: calc(calc(100 * var(--vw, 1vw)) - 8px);
 }
-body.is-compact-portrait .build-palette .palette-tabs { margin: 0; gap: 2px; }
-body.is-compact-portrait .build-palette .palette-tabs .tab { min-height: 24px; padding: 1px 7px; font-size: 11px; }
-body.is-compact-portrait .build-palette .palette-items {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3px;
-  max-height: none;
+/* 背の低い縦画面（iPhone SE など）: 全部解放した後の一番多い分類も、スクロールなしで見せる */
+@media (max-height: 600px) {
+  body.is-compact-portrait .build-palette { max-height: calc(62 * var(--vh, 1vh) / var(--ui-zoom, 1)); }
 }
-body.is-compact-portrait .build-palette .palette-item {
-  padding: 4px 6px;
-  min-height: 30px;
-  border-width: 1px;
-  align-content: center;
-}
-body.is-compact-portrait .build-palette .palette-item.is-selected { border-width: 2px; padding: 3px 5px; }
-body.is-compact-portrait .build-palette .palette-item__name {
-  font-size: 11px;
-  line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-body.is-compact-portrait .build-palette .palette-item__key,
-body.is-compact-portrait .build-palette .palette-item__meta { display: none; }
-body.is-compact-portrait .build-palette .palette-item.is-locked .palette-item__meta { display: none; }
-body.is-compact-portrait .build-palette .palette-item.is-locked .palette-item__name::before { content: '🔒 '; font-size: 9px; }
-body.is-compact-portrait .build-palette .palette-group { grid-column: 1 / -1; font-size: 9px; margin: 1px 0 0; }
-body.is-compact-portrait .build-palette .palette-hint { display: none; }
-.palette-info { display: none; }
-body.is-compact-portrait .build-palette .palette-info {
-  display: block;
-  margin: 0;
-  font-size: 10px;
-  line-height: 1.3;
-  color: var(--ink-dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* 操作の列: アイコンだけの1列（「設置する」だけ文字を残す）。横にあふれたらスクロール */
-body.is-compact-portrait .build-palette .palette-tools {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-  gap: 3px;
-  padding: 4px;
-  margin: 0 -4px -4px;
-  bottom: -4px;
-}
-body.is-compact-portrait .build-palette .palette-tools::-webkit-scrollbar { display: none; }
-body.is-compact-portrait .build-palette .palette-tools .btn {
-  flex: none;
-  min-height: 34px;
-  min-width: 34px;
-  padding: 0 7px;
-  gap: 3px;
-  font-size: 11px;
-}
-body.is-compact-portrait .build-palette .palette-tools .btn:not(.btn--primary):not(.palette-fold) .btn__label { display: none; }
-body.is-compact-portrait .build-palette .palette-tools .btn--primary { margin-left: auto; }
-body.is-compact-portrait .build-palette .palette-level__value { min-width: 3.4em; font-size: 10px; }
 .palette-fold { display: none; }
 body.is-compact-portrait .build-palette .palette-fold { display: inline-flex; }
 /* たたんだとき: タブ・一覧を隠して、選んでいる物の1行と操作の列だけ */
@@ -203,14 +145,14 @@ body.is-compact-portrait.pc-palette-folded .build-palette .palette-items { displ
 
 /* 建築中のスティック・カメラボタンは、低くなった建築メニューの上へ */
 body.is-compact-portrait:has(.build-palette:not([hidden])) .touch-controls .fps-stick {
-  bottom: calc(calc(36 * var(--vh, 1vh)) + 14px + var(--safe-bottom)) !important;
+  bottom: calc(var(--build-palette-gap, calc(36 * var(--vh, 1vh))) + 14px) !important;
   --d: 92px;
 }
 body.is-compact-portrait.pc-palette-folded:has(.build-palette:not([hidden])) .touch-controls .fps-stick {
   bottom: calc(84px + var(--safe-bottom)) !important;
 }
 body.is-compact-portrait:has(.build-palette:not([hidden])) .touch-controls .fps-zone { bottom: calc(36 * var(--vh, 1vh)); }
-body.is-compact-portrait .build-camera { bottom: calc(calc(36 * var(--vh, 1vh)) + 14px + var(--safe-bottom)); top: auto; }
+body.is-compact-portrait .build-camera { bottom: calc(var(--build-palette-gap, calc(36 * var(--vh, 1vh))) + 14px); top: auto; }
 body.is-compact-portrait.pc-palette-folded .build-camera { bottom: calc(84px + var(--safe-bottom)); }
 
 /* ---------- 持ち物などのパネル: 装備の絵を低くして、持ち物の枠を早く見せる ---------- */
@@ -223,10 +165,6 @@ body.is-compact-portrait .gear-slot--axe, body.is-compact-portrait .gear-slot--h
 body.is-compact-portrait .gear-slot--parachute, body.is-compact-portrait .gear-slot--foot { right: 8px; }
 
 /* ---------- 幅の狭い縦画面（iPhone SE など 360px 未満）: メニューとホットバーを画面幅に合わせて縮める ---------- */
-body.is-compact-portrait .hud-menu .btn {
-  width: min(34px, calc((calc(100 * var(--vw, 1vw)) - 16px - var(--safe-left) - var(--safe-right) - 8 * 3px) / 9));
-  height: min(34px, calc((calc(100 * var(--vw, 1vw)) - 16px - 8 * 3px) / 9 + 2px));
-}
 body.is-compact-portrait .hud-hotbar { gap: 2px; max-width: calc(calc(100 * var(--vw, 1vw)) - 8px); }
 body.is-compact-portrait .hotbar-slot {
   width: min(34px, calc((calc(100 * var(--vw, 1vw)) - 16px - 10 * 2px) / 11));

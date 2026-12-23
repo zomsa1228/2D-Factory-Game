@@ -47,42 +47,62 @@ export const BUILD_CATEGORIES = [
 ];
 
 /**
- * 建築メニューの各分類の中の小分類（設備の kind ごと）。並び順はこの順。
- * ここに無い kind（Mod の設備など）は「その他」として最後にまとめる。
+ * 建築メニューの各分類の中の小分類（2.38.0 で細分化、#742）。並び順はこの順。
+ * kinds は設備の kind、ids は同じ kind の中で分けたい設備（ids を先に見る）。
+ * どこにも入らない設備（Mod など）は「その他」として最後にまとめる。
  */
 export const BUILD_GROUPS = [
   { id: 'mine', name: '採掘', kinds: ['miner'] },
   { id: 'extract', name: '抽出', kinds: ['fluid_extractor'] },
-  { id: 'process', name: '加工', kinds: ['processor'] },
-  { id: 'belt', name: 'ベルト', kinds: ['belt'] },
-  { id: 'split', name: '分岐・合流', kinds: ['splitter', 'merger'] },
+  { id: 'smelt', name: '製錬・鋳造', ids: ['smelter', 'foundry'] },
+  { id: 'craft', name: '製作・組立', ids: ['constructor', 'assembler', 'manufacturer'] },
+  { id: 'chemical', name: '精製・化学・充填', ids: ['refinery', 'filler', 'electrolyzer', 'synthesizer', 'blender'] },
+  { id: 'cooking', name: '調理・農業加工', ids: ['cooker', 'composter', 'spinner'] },
+  { id: 'process', name: '加工', kinds: ['processor'] }, // 上の4つに入れていない加工設備
+  { id: 'belt', name: 'ベルトコンベア', kinds: ['belt'] },
+  { id: 'lift', name: 'コンベアリフト', kinds: [] }, // belt のうち lift のもの（buildGroupOf）
+  { id: 'split', name: '分岐・分配', kinds: ['splitter'] },
+  { id: 'merge', name: '合流', kinds: ['merger'] },
   { id: 'generate', name: '発電', kinds: ['generator'] },
   { id: 'battery', name: '蓄電', kinds: ['battery'] },
   { id: 'grid', name: '送電', kinds: ['pole', 'wire'] },
   { id: 'storage', name: '倉庫', kinds: ['storage'] },
   { id: 'container', name: 'コンテナ', kinds: ['container'] },
-  { id: 'pipe', name: 'パイプ・ポンプ', kinds: ['pipe', 'pump'] },
+  { id: 'pipe', name: 'パイプ', ids: ['pipe_mk1', 'pipe_mk2'] },
+  { id: 'pump', name: 'ポンプ・分岐', kinds: ['pump', 'pipe'] },
   { id: 'tank', name: 'タンク', kinds: ['fluid_tank'] },
-  { id: 'vehicle', name: 'トラック', kinds: ['vehicle', 'truck_route', 'truck_terminal', 'gate'] },
-  { id: 'rail', name: '鉄道', kinds: ['rail', 'rail_signal', 'station', 'cargo_platform', 'train'] },
+  // 乗り物自体と、その乗り物のための施設は分ける（#742）
+  { id: 'vehicle', name: '車両', kinds: ['vehicle'] },
+  { id: 'road', name: '道路・ターミナル', kinds: ['truck_route', 'truck_terminal', 'gate'] },
+  { id: 'rail', name: '線路', kinds: ['rail'] },
+  { id: 'station', name: '駅・信号', kinds: ['station', 'cargo_platform', 'rail_signal'] },
+  { id: 'loco', name: '機関車', kinds: ['train'] },
+  { id: 'wagon', name: '貨車・客車', kinds: [] }, // train のうち機関車につなぐもの（buildGroupOf）
   { id: 'foundation', name: '土台', kinds: ['foundation'] },
   { id: 'slope', name: '斜面', kinds: [] },
   { id: 'wall', name: '壁', kinds: ['wall'] },
-  { id: 'fence', name: '柵', kinds: ['fence'] },
+  { id: 'field', name: '畑', kinds: [] }, // foundation のうち畑土台（buildGroupOf）
   { id: 'trough', name: '水やり', kinds: ['water_trough'] },
+  { id: 'fence', name: '柵', kinds: ['fence'] },
   { id: 'signal', name: '信号', kinds: ['transformer', 'signal_wire', 'repeater'] },
   { id: 'farmio', name: '投入・回収', kinds: ['dispenser', 'collector'] },
   { id: 'paint', name: '塗装', kinds: ['paint'] },
-  { id: 'hub', name: 'Hub・軌道エレベーター', kinds: ['hub', 'space_elevator'] },
-  { id: 'cloud', name: 'クラウド', kinds: ['cloud_io'] },
+  { id: 'hub', name: 'Hub・拠点', kinds: ['hub', 'base_terminal', 'space_elevator', 'hub_facility'] },
+  { id: 'bench', name: '作業台', kinds: ['craft_table', 'workshop', 'gunsmith'] },
+  { id: 'cloud', name: 'クラウド', kinds: ['cloud_io', 'cloud_terminal'] },
   { id: 'practice', name: '練習・チャレンジ', kinds: ['target', 'challenge_terminal'] },
+  { id: 'living', name: '住まい', kinds: ['bed'] },
 ];
 const OTHER_GROUP = { id: 'other', name: 'その他', kinds: [] };
+const groupById = (id) => BUILD_GROUPS.find((group) => group.id === id);
 
 /** 設備の小分類 */
 export function buildGroupOf(def) {
-  if (def.kind === 'foundation' && def.ramp) return BUILD_GROUPS.find((group) => group.id === 'slope');
-  return BUILD_GROUPS.find((group) => group.kinds.includes(def.kind)) ?? OTHER_GROUP;
+  if (def.kind === 'foundation' && def.ramp) return groupById('slope');
+  if (def.kind === 'foundation' && def.surface === 'farm') return groupById('field');
+  if (def.kind === 'belt' && def.lift) return groupById('lift');
+  if (def.kind === 'train' && def.placement === 'rail_wagon') return groupById('wagon');
+  return BUILD_GROUPS.find((group) => group.ids?.includes(def.id)) ?? BUILD_GROUPS.find((group) => group.kinds?.includes(def.kind)) ?? OTHER_GROUP;
 }
 
 /** 建築メニューのタブ（データの分類 flat/slope/wall は「土台・壁」、塗装は「土台の装飾」にまとめる） */
@@ -139,16 +159,28 @@ export class BuildMode {
   }
 
   typesInCategory(category = this.category) {
-    // 小分類の順に並べる（同じ小分類の中はデータの順）。数字キーの番号もこの順
+    // 小分類の順 → 小分類の中の種類の順（駅の後に信号など）→ 解放される順 → データの順（#742）。数字キーの番号もこの順
     const rank = (def) => {
-      const index = BUILD_GROUPS.indexOf(buildGroupOf(def));
-      return index < 0 ? BUILD_GROUPS.length : index;
+      const group = buildGroupOf(def);
+      const index = BUILD_GROUPS.indexOf(group);
+      return (index < 0 ? BUILD_GROUPS.length : index) * 100 + Math.max(0, group.kinds?.indexOf(def.kind) ?? 0);
     };
     return this.buildableTypes()
       .filter((def) => buildCategoryOf(def) === category)
       .map((def, order) => ({ def, order }))
-      .sort((a, b) => rank(a.def) - rank(b.def) || a.order - b.order)
+      .sort((a, b) => rank(a.def) - rank(b.def) || this.unlockOrder(a.def) - this.unlockOrder(b.def) || a.order - b.order)
       .map((entry) => entry.def);
+  }
+
+  /** 解放される順番（最初から使える物は -1、課題で解放されない物は最後） */
+  unlockOrder(def) {
+    if (!this.unlockOrders) {
+      const ids = this.game.hub.tasks.flatMap((task) => task.unlocks ?? []);
+      this.unlockOrders = new Map(ids.map((id, index) => [id, index]).reverse());
+    }
+    if (def.unlockedAtStart) return -1;
+    // コンベアリフトや鉄道信号のように、ほかの設備と一緒に解放される物はその設備の順番
+    return this.unlockOrders.get(def.id) ?? this.unlockOrders.get(def.unlockedWith ?? def.beltId) ?? this.unlockOrders.size;
   }
 
   get selectedDef() {
@@ -211,12 +243,14 @@ export class BuildMode {
   setCategory(category) {
     this.category = category;
     const first = this.typesInCategory().find((def) => this.game.factory.isUnlocked(def.id));
-    if (first) this.select(first.id);
+    if (first) this.select(first.id, { auto: true });
     else this.game.events.emit('build:changed', null);
   }
 
-  select(typeId) {
+  /** auto: タブを開いて先頭が選ばれただけのとき。「新」の印はプレイヤーが自分で選ぶか、置くまで残す（#711） */
+  select(typeId, { auto = false } = {}) {
     this.selectedTypeId = typeId;
+    if (!auto) this.game.factory.newUnlocks.delete(typeId);
     const def = this.game.data.buildings.get(typeId);
     this.category = def ? buildCategoryOf(def) : this.category;
     this.removeMode = false;

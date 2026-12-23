@@ -10,14 +10,25 @@ import { icon } from './icons.js';
 import { CompassBar } from './compassBar.js';
 import { padGlyph, padHint, padText, padActionHint, keyActionText, padButtonFor } from './padGlyphs.js';
 
-/** アイコン付きのボタン（スマホでは名前を隠してアイコンだけにする。名前は aria-label に残す） */
-export function iconButton(iconName, label, { key = null, pad = null, onclick, className = '', title = null, iconOnly = false } = {}) {
+/** 新しく解放された設備の印（#711） */
+function newMark() {
+  return el('span', { class: 'new-mark', title: '新しく解放されました', text: '新' });
+}
+
+/** 設備の名前のうち、小分類の見出しと同じ部分（「ベルトコンベア Mk.1」の「ベルトコンベア 」）。無ければ空 */
+function groupHeadOf(name, groupName) {
+  return name.startsWith(`${groupName} `) ? `${groupName} ` : '';
+}
+
+/** アイコン付きのボタン。short は、アイコンだけのボタンにスマホで添える短い名前（#743） */
+export function iconButton(iconName, label, { key = null, pad = null, onclick, className = '', title = null, iconOnly = false, short = null } = {}) {
   // key / pad を '@操作名' にすると、オプションで変えた割り当てを表示する（gameSettings.js）
   const keyIsAction = typeof key === 'string' && key.startsWith('@');
   const padIsAction = typeof pad === 'string' && pad.startsWith('@');
   return el('button', { class: `btn btn--labeled${iconOnly ? ' btn--icon' : ''}${className ? ` ${className}` : ''}`, type: 'button', 'aria-label': label, title: title ?? (key && !keyIsAction ? `${label}（${key}）` : label), onclick }, [
     icon(iconName),
     iconOnly ? null : el('span', { class: 'btn__label', text: label }),
+    short ? el('span', { class: 'btn__short', 'aria-hidden': 'true', text: short }) : null,
     key && !iconOnly ? (keyIsAction ? keyActionText(key.slice(1), 'btn__key kb-only') : el('span', { class: 'btn__key kb-only', text: key })) : null,
     // コントローラー操作中は、キーの代わりに Xbox のボタンを出す（アイコンだけのボタンは右上に小さく）
     pad ? (padIsAction ? padActionHint(pad.slice(1), null, iconOnly ? 'btn__padbadge' : 'btn__pad') : padHint(pad, null, iconOnly ? 'btn__padbadge' : 'btn__pad')) : null,
@@ -63,12 +74,12 @@ export class Hud {
     this.biomeKey = null;
     const menuButtons = el('div', { class: 'hud-menu' }, [
       padHint('MENU', 'オプション', 'hud-menu__pad'),
-      iconButton('rotate-ccw', 'カメラを左に回転', { key: 'Q', iconOnly: true, onclick: () => game.cameraRig.rotate(-1) }),
-      iconButton('rotate-cw', 'カメラを右に回転', { key: 'E', iconOnly: true, onclick: () => game.cameraRig.rotate(1) }),
+      iconButton('rotate-ccw', 'カメラを左に回転', { key: 'Q', iconOnly: true, short: '左回り', onclick: () => game.cameraRig.rotate(-1) }),
+      iconButton('rotate-cw', 'カメラを右に回転', { key: 'E', iconOnly: true, short: '右回り', onclick: () => game.cameraRig.rotate(1) }),
       // 一人称視点 ⇔ 三人称視点（2026-12-10。スマホは操作ボタンの「視点」）
       this.viewButton = iconButton('scan-eye', '一人称視点 ⇔ 三人称視点', { key: '@view', iconOnly: true, className: 'btn--view', onclick: () => game.fpAim?.toggleView() }),
-      this.muteButton = iconButton('volume-2', '音を消す', { iconOnly: true, className: 'btn--sound', onclick: () => this.refreshMute(game.audio.toggleMute()) }),
-      iconButton('map', 'マップ', { key: '@map', iconOnly: true, className: 'btn--map', onclick: () => game.panels.toggle('map') }),
+      this.muteButton = iconButton('volume-2', '音を消す', { iconOnly: true, short: '音', className: 'btn--sound', onclick: () => this.refreshMute(game.audio.toggleMute()) }),
+      iconButton('map', 'マップ', { key: '@map', iconOnly: true, short: 'マップ', className: 'btn--map', onclick: () => game.panels.toggle('map') }),
       iconButton('hammer', '建築', { key: '@build', pad: '@build', onclick: () => game.toggleBuildMode() }),
       iconButton('backpack', '持ち物', { key: '@inventory', pad: '@inventory', onclick: () => game.panels.toggle('inventory') }),
       iconButton('save', 'セーブ', { onclick: () => game.panels.toggle('save') }),
@@ -110,8 +121,8 @@ export class Hud {
     this.buildPalette = el('div', { class: 'build-palette', hidden: true });
     // 建築モードのカメラ: 手では回さず、90°回転ボタンで回す（1.0.0。PCは右下、スマホは調べる対象ボタンの上）
     this.buildCamera = el('div', { class: 'build-camera', hidden: true }, [
-      iconButton('rotate-ccw', 'カメラを左に90°', { iconOnly: true, onclick: () => game.cameraRig.rotate(-1) }),
-      iconButton('rotate-cw', 'カメラを右に90°', { iconOnly: true, onclick: () => game.cameraRig.rotate(1) }),
+      iconButton('rotate-ccw', 'カメラを左に90°', { iconOnly: true, short: '左回り', onclick: () => game.cameraRig.rotate(-1) }),
+      iconButton('rotate-cw', 'カメラを右に90°', { iconOnly: true, short: '右回り', onclick: () => game.cameraRig.rotate(1) }),
     ]);
 
     // 操作対象の案内
@@ -584,28 +595,30 @@ export class Hud {
       'data-category': category.id,
       'aria-selected': String(buildMode.category === category.id),
       onclick: () => buildMode.setCategory(category.id),
-      text: category.name,
-    }))]);
+    }, [category.name, buildMode.typesInCategory(category.id).some((def) => game.factory.newUnlocks.has(def.id)) ? newMark() : null]))]);
 
-    const types = buildMode.typesInCategory();
-    const groupCount = new Set(types.map((def) => buildGroupOf(def).id)).size;
-    let lastGroup = null;
-    const items = types.flatMap((def, index) => {
-      // 小分類が変わる所に区切り線と見出し（小分類が1つだけの分類では出さない）
+    // 小分類ごとに見出しを付けてまとめる（小分類が1つだけの分類では見出しを出さない）
+    const groups = [];
+    buildMode.typesInCategory().forEach((def, index) => {
       const group = buildGroupOf(def);
-      const divider = groupCount > 1 && group.id !== lastGroup
-        ? el('div', { class: `palette-group${lastGroup ? '' : ' is-first'}`, role: 'separator' }, [el('span', { class: 'palette-group__label', text: group.name })])
-        : null;
-      lastGroup = group.id;
-      return [divider, makeItem(def, index)].filter(Boolean);
+      if (groups.at(-1)?.group !== group) groups.push({ group, items: [] });
+      groups.at(-1).items.push(makeItem(def, index, group));
     });
-    function makeItem(def, index) {
+    const items = groups.flatMap((entry) => entry.items);
+    const list = groups.map((entry) => el('div', { class: 'palette-group', role: 'group', 'aria-label': entry.group.name }, [
+      groups.length > 1 ? el('div', { class: 'palette-group__label', text: entry.group.name }) : null,
+      el('div', { class: 'palette-group__items' }, entry.items),
+    ]));
+    function makeItem(def, index, group) {
+      // 見出しと同じ言葉で始まる名前（ベルトコンベア Mk.1 など）は、狭い画面では見出しの分を省く
+      const head = groupHeadOf(def.name, group.name);
+      const isNew = game.factory.newUnlocks.has(def.id);
       const unlocked = game.factory.isUnlocked(def.id);
       const affordable = game.creative || game.factory.materials.hasAll(def.cost ?? []);
       const selected = !buildMode.removeMode && buildMode.selectedTypeId === def.id;
       const unit = def.placement === 'line' ? '/区間' : def.placement === 'lift' ? '/段' : def.placement === 'area' ? '/マス' : '';
       const cost = game.creative
-        ? '無料（クリエイティブ）'
+        ? '無料'
         : (def.cost ?? []).length
           ? def.cost.map((entry) => `${game.data.itemName(entry.item)}×${entry.amount}`).join(' ') + unit
           : '素材なし';
@@ -638,7 +651,8 @@ export class Hud {
         },
         [
           el('span', { class: 'palette-item__key kb-only', text: index + 1 }),
-          el('span', { class: 'palette-item__name', text: def.name }),
+          el('span', { class: 'palette-item__name' }, [head ? el('span', { class: 'palette-item__head', text: head }) : null, def.name.slice(head.length)]),
+          isNew ? newMark() : null,
           memoCount ? el('span', { class: 'palette-item__memo', title: `建築メモに${memoCount}個` }, [icon('clipboard-list', { size: 11 }), String(memoCount)]) : null,
           !unlocked ? el('span', { class: 'palette-item__meta' }, [icon('lock', { size: 13 }), '未解放']) : el('span', { class: 'palette-item__meta', text: carried ? `${size}・持ち運び中 ${carried}個（無料で置ける）` : `${size}・${cost}` }),
         ],
@@ -657,17 +671,17 @@ export class Hud {
       ? [
         // 撤去する高さ（2026-12-17 ユーザー「上下高さ切り替え」）。自動 = 指した物をそのまま撤去
         el('div', { class: 'palette-level', title: '撤去する高さ: 自動は指した物を撤去。段を選ぶと、上の物に隠れていてもその段の物だけを撤去（0段目より下げると自動に戻る）' }, [
-          iconButton('chevron-down', '低くする', { key: 'G', pad: 'LT', iconOnly: true, onclick: () => buildMode.changeLevel(-1) }),
+          iconButton('chevron-down', '低くする', { key: 'G', pad: 'LT', iconOnly: true, short: '低く', onclick: () => buildMode.changeLevel(-1) }),
           el('span', { class: 'palette-level__value', text: buildMode.removeLevel === null ? '高さ自動' : `地面+${buildMode.removeLevel}` }),
-          iconButton('chevron-up', '高くする', { key: 'T', pad: 'RT', iconOnly: true, onclick: () => buildMode.changeLevel(1) }),
+          iconButton('chevron-up', '高くする', { key: 'T', pad: 'RT', iconOnly: true, short: '高く', onclick: () => buildMode.changeLevel(1) }),
         ]),
       ]
       : buildMode.usesLevel
       ? [
         el('div', { class: 'palette-level' }, [
-          iconButton('chevron-down', '低くする', { key: 'G', pad: 'LT', iconOnly: true, onclick: () => buildMode.changeLevel(-1) }),
+          iconButton('chevron-down', '低くする', { key: 'G', pad: 'LT', iconOnly: true, short: '低く', onclick: () => buildMode.changeLevel(-1) }),
           el('span', { class: 'palette-level__value', text: `地面+${buildMode.level}` }),
-          iconButton('chevron-up', '高くする', { key: 'T', pad: 'RT', iconOnly: true, onclick: () => buildMode.changeLevel(1) }),
+          iconButton('chevron-up', '高くする', { key: 'T', pad: 'RT', iconOnly: true, short: '高く', onclick: () => buildMode.changeLevel(1) }),
         ]),
         buildMode.canCurve
           ? iconButton(['arrow-up', 'corner-up-left', 'corner-up-right'][buildMode.curveMode], ['カーブ: なし', 'カーブ: 左', 'カーブ: 右'][buildMode.curveMode], { key: 'C', pad: 'R3', title: 'ベルトのカーブ（C）: なし → 左 → 右', className: buildMode.curveMode ? 'is-active' : '', onclick: () => buildMode.cycleCurveMode() })
@@ -744,7 +758,7 @@ export class Hud {
     const info = el('p', { class: 'palette-info', text: buildMode.removeMode
       ? buildMode.removeLevel === null ? '撤去: 設備をタップすると、すぐ撤去します' : `撤去: 地面+${buildMode.removeLevel} の高さの設備だけ`
       : selectedItem ? `${selectedItem.querySelector('.palette-item__name')?.textContent ?? ''}　${selectedItem.querySelector('.palette-item__meta')?.textContent ?? ''}` : '置く設備を選んでください' });
-    this.buildPalette.replaceChildren(tabs, info, el('div', { class: 'palette-items' }, items), tools, hint, padHelp);
+    this.buildPalette.replaceChildren(tabs, info, el('div', { class: 'palette-items' }, list), tools, hint, padHelp);
     this.syncPaletteGap();
     this.lastPaletteSelection = buildMode.selectedTypeId;
   }

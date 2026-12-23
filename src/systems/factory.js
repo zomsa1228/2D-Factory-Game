@@ -120,6 +120,9 @@ export class Factory {
     /** クリエイティブモード（動作テスト用）: 全設備解放・建設コスト不要 */
     this.creative = false;
     this.unlocked = new Set([...gameData.buildings.values()].filter((def) => def.unlockedAtStart).map((def) => def.id));
+    /** 解放されてから、まだ選んでも置いてもいない設備（建築メニューの「新」の印、#711） */
+    this.newUnlocks = new Set();
+    events.on('building:placed', (building) => this.newUnlocks.delete(building?.typeId));
   }
 
   setResourceNodes(nodes) {
@@ -1103,6 +1106,13 @@ export class Factory {
     return this.creative || this.unlocked.has(typeId) || (Boolean(beltId) && this.unlocked.has(beltId)) || (Boolean(def?.unlockedWith) && this.unlocked.has(def.unlockedWith));
   }
 
+  /** 課題の完了で設備を解放し、新しく使えるようになった設備（一緒に解放される物も含む）に印を付ける（#711） */
+  unlockAsNew(typeIds) {
+    const locked = [...this.data.buildings.values()].filter((def) => def.buildable !== false && !def.legacy && !this.isUnlocked(def.id));
+    for (const id of typeIds) this.unlocked.add(id);
+    for (const def of locked) if (this.isUnlocked(def.id)) this.newUnlocks.add(def.id);
+  }
+
   /** Hubなど撤去できない設備は false */
   canRemove(building) {
     const def = this.data.buildings.get(building.typeId);
@@ -1759,6 +1769,7 @@ export class Factory {
   toJSON() {
     return {
       unlocked: [...this.unlocked],
+      newUnlocks: [...this.newUnlocks],
       carriedContainers: this.carriedContainers,
       buildings: [...this.buildings.values()].map((building) => ({
         id: building.id,

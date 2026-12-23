@@ -535,6 +535,7 @@ class Game {
     this.timing.loadFrom({});
     this.factory.removeAll();
     this.factory.unlocked = new Set([...this.data.buildings.values()].filter((def) => def.unlockedAtStart).map((def) => def.id));
+    this.factory.newUnlocks.clear();
     // 2026-12-17 ユーザー: 新しいワールドの Hub は最初から建っておらず、着陸した脱出ポッドを壊して出てくる部品で建てる。
     // ポッドは着陸シーンが着地の瞬間に置く（ensureHubSource）。ベンチマークのワールドは今までどおり Hub を建てておく
     if (this.benchmarkMode) this.factory.place('hub', this.layout.hub.x, this.layout.hub.z, 0, null, { free: true });
@@ -891,6 +892,8 @@ class Game {
     this.restoreRemovedRocks(saved.world?.removedRocks);
     // 古いセーブにない「最初から解放」の設備も解放しておく
     this.factory.unlocked = new Set([...saved.factory.unlocked, ...[...this.data.buildings.values()].filter((def) => def.unlockedAtStart).map((def) => def.id)]);
+    // 「新」の印はセーブに残っている分だけ（2.38.0 より前のセーブには無い）
+    this.factory.newUnlocks = new Set((saved.factory.newUnlocks ?? []).filter((id) => this.data.buildings.has(id)));
     const legacyFoundations = [];
     const legacyWires = [];
     const refunds = [];

@@ -349,6 +349,7 @@ export class HubSystem {
     const task = this.taskById(taskId);
     this.shuttle = null;
     if (!task) return;
+    this.factory.unlockAsNew(task.unlocks ?? []);
     this.applyUnlocks(task);
     if (!this.history.includes(task.id)) this.history.push(task.id);
     this.events.emit('hub:taskCompleted', task);

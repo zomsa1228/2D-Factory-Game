@@ -418,7 +418,7 @@ body {
   left: 50%;
   bottom: calc(10px + var(--safe-bottom));
   transform: translateX(-50%);
-  width: min(640px, calc(calc(100 * var(--vw, 1vw)) - 24px));
+  width: min(900px, calc(calc(100 * var(--vw, 1vw)) - 24px));
   background: var(--plate);
   border: 1px solid var(--plate-edge);
   border-top: 3px solid var(--amber);
@@ -429,9 +429,10 @@ body {
 }
 
 .palette-items {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px 10px;
 }
 
 .palette-item {
@@ -1634,7 +1635,8 @@ body.is-orbiting #game-canvas { cursor: grabbing; }
 .palette-tabs .tab { min-height: 32px; }
 .palette-level { display: inline-flex; align-items: center; gap: 4px; }
 .palette-level__value { font-family: var(--font-mono); color: var(--line); min-width: 4.2em; text-align: center; }
-.palette-items { max-height: calc(30 * var(--vh, 1vh)); overflow-y: auto; }
+/* 設備が全部見える高さまで伸ばす。背の低い画面で入りきらないときだけスクロール */
+.palette-items { max-height: calc(46 * var(--vh, 1vh)); overflow-y: auto; }
 
 /* ---------------- 倉庫パネル ---------------- */
 .slot-grid--storage {
@@ -2457,21 +2459,6 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
     gap: 4px;
   }
 
-  .palette-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-
-  .palette-items {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 4px;
-  }
-
-  .palette-item {
-    padding: 4px 6px 4px 22px;
-    font-size: 11px;
-  }
-
   .palette-hint {
     font-size: 10px;
   }
@@ -2572,35 +2559,53 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
   .mining__stats dd { font-size: 13px; }
 }
 
-/* 建築メニュー: 分類の中の小分類の区切り線と見出し */
+/* 建築メニュー: 小分類は見出しと設備をひとまとまりにし、入る分だけ横に並べる（2.38.0、#742・#743） */
 .palette-group {
-  grid-column: 1 / -1;
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  min-width: 0;
+  max-width: 100%;
+}
+.palette-group__label {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.3;
   color: var(--ink-dim);
 }
-.palette-group.is-first {
-  margin-top: 0;
-}
-.palette-group::before {
+.palette-group__label::before {
   content: '';
+  flex: none;
   width: 10px;
   height: 2px;
   background: var(--amber, #f2b233);
 }
-.palette-group::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, var(--plate-edge, #4a5058), transparent);
+.palette-group__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
 }
-@media (orientation: landscape) and (max-height: 520px) {
-  .palette-group { font-size: 10px; margin-top: 2px; }
+/* 新しく解放された設備の印（#711）。タブと設備の名前の後ろに付ける */
+.new-mark {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  background: var(--line);
+  color: var(--plate-solid);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
 }
+.palette-item > .new-mark {
+  position: absolute;
+  right: 0;
+  top: 0;
+  margin: 0;
+}
+/* アイコンだけのボタンに添える短い名前。スマホ・タブレットだけに出す（#743） */
+.btn__short { display: none; }
 
 /* 路線タブ: 停車地の並べ替え・削除 */
 .line-stop {
