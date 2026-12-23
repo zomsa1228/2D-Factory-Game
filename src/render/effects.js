@@ -478,6 +478,40 @@ export class EffectsRenderer {
     });
   }
 
+  /**
+   * 納品（#710）: 品物が from から弧を描いて target（Hub の倉庫）へ入る。delay 秒待ってから飛び始める。
+   * 動きを減らす設定では飛ばさず、倉庫の光だけ出す
+   */
+  deliverFly(itemId, from, target, { delay = 0, buildModel, onArrive }) {
+    const color = this.data.items.get(itemId)?.color ?? '#ffe08a';
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let mesh = null;
+    try {
+      mesh = calm ? null : buildModel(itemId);
+    } catch {
+      mesh = null; // 形の無い品物は光だけ
+    }
+    mesh ??= new BABYLON.Mesh('delivery', this.scene);
+    mesh.setEnabled(false);
+    for (const child of mesh.getChildMeshes(false)) child.isPickable = false;
+    const flight = 0.75;
+    let arrived = false;
+    this.addTransient(mesh, delay + flight, (m, progress) => {
+      const t = (progress * (delay + flight) - delay) / flight;
+      if (t < 0) return;
+      m.setEnabled(true);
+      const ease = t * t * (3 - 2 * t);
+      m.position.set(from.x + (target.x - from.x) * ease, from.y + (target.y - from.y) * ease + Math.sin(t * Math.PI) * 2.2, from.z + (target.z - from.z) * ease);
+      m.rotation.set(t * 3, t * 5, 0);
+      m.scaling.setAll(1.9 - t * 0.9);
+      if (t < 0.97 || arrived) return;
+      arrived = true;
+      this.pickupGlow(target, color);
+      onArrive?.();
+    });
+    mesh.renderingGroupId = 0; // 倉庫の壁の向こうへ入ったら隠れるように、ふつうの奥行きで描く
+  }
+
   pickupMaterial(hex) {
     this.pickupMaterials ??= new Map();
     if (!this.pickupMaterials.has(hex)) this.pickupMaterials.set(hex, glowMaterial(this.scene, `pickup_mat_${hex}`, mixHex(hex, '#ffffff', 0.35), 0.85));
