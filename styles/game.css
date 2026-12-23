@@ -421,6 +421,11 @@ body.is-pad .power-alert__restart { display: none !important; }
 .is-touch .power-alert__restart { min-height: 44px; }
 .is-power-out:has(.power-alert.can-restart) .hud-toasts { margin-top: 70px; }
 .is-power-out.is-touch:has(.power-alert.can-restart) .hud-toasts { margin-top: 82px; }
+/* タブレットの縦画面: 課題の札と横に並ばないので、札の下に出す */
+@media (orientation: portrait) and (min-width: 601px) and (max-width: 900px) {
+  .power-alert { top: calc(146px + var(--safe-top)); }
+  .is-power-out .hud-toasts { top: calc(122px + var(--safe-top)); }
+}
 /* 画面（パネル）を開いている間は、中身に重なるので隠す（設備の画面にも状態と再開ボタンがある） */
 body:has(.panel-overlay:not([hidden])) .power-alert { visibility: hidden; }
 /* 幅の狭いスマホの横画面: 課題とソナーのボタンの間に収める */
