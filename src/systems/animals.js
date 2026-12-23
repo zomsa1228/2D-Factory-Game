@@ -23,6 +23,11 @@ const GROW_SECONDS = 1200;
 const LOVE_SECONDS = 30;
 const HERD_LIMIT = 8;
 
+/** 家畜の餌になる物か */
+export function isFeed(item) {
+  return Object.values(ANIMALS).some((def) => def.food.includes(item));
+}
+
 export class AnimalSystem {
   constructor(game, farm) {
     this.game = game;
@@ -134,9 +139,14 @@ export class AnimalSystem {
   }
 
   /** 餌をやる。食べたら true */
+  /** 今その餌を食べるか（子はいつでも、大人は繁殖の合間だけ） */
+  canFeed(animal, item) {
+    if (!ANIMALS[animal.type].food.includes(item)) return false;
+    return !this.isAdult(animal) || (this.now >= animal.breedReadyAt && this.now >= animal.loveUntil);
+  }
+
   feed(animal, item) {
-    const def = ANIMALS[animal.type];
-    if (!def.food.includes(item)) return false;
+    if (!this.canFeed(animal, item)) return false;
     const now = this.now;
     if (!this.isAdult(animal)) {
       animal.grownAt = Math.max(now, animal.grownAt - GROW_SECONDS * 0.1);
@@ -144,7 +154,6 @@ export class AnimalSystem {
       this.version += 1;
       return true;
     }
-    if (now < animal.breedReadyAt || now < animal.loveUntil) return false;
     animal.loveUntil = now + LOVE_SECONDS;
     animal.fedAt = now;
     this.version += 1;

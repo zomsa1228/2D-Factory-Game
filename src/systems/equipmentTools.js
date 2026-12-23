@@ -277,6 +277,34 @@ export class RockBombs {
   }
 }
 
+/** 自分の周り（半径 equip.radius）の刈れる草。持ち物に入らないときは対象にしない（チェーンソーと鎌で共通） */
+export function grassInRange(game, equip) {
+  const { x, z } = game.player.position;
+  const radius = equip.radius ?? 5;
+  const list = [];
+  for (let gx = Math.floor(x - radius); gx <= x + radius; gx += 1) {
+    for (let gz = Math.floor(z - radius); gz <= z + radius; gz += 1) {
+      const grass = game.grasses.get(`grass_${gx}_${gz}`);
+      if (!grass || Math.hypot(gx + 0.5 - x, gz + 0.5 - z) > radius) continue;
+      if (game.canPickGrass(grass) && game.inventory.spaceFor(game.grassItem(grass)) > 0) list.push(grass);
+    }
+  }
+  return list;
+}
+
+/** 周りの草をまとめて刈る（チェーンソーと鎌で共通）。刈った数と、取れた物の数を返す */
+export function cutGrassAround(game, equip) {
+  let grass = 0;
+  const grassItems = {};
+  for (const entry of grassInRange(game, equip)) {
+    if (!game.pickGrass(entry)) continue;
+    const item = game.grassItem(entry);
+    grass += 1;
+    grassItems[item] = (grassItems[item] ?? 0) + 1;
+  }
+  return { grass, grassItems };
+}
+
 /**
  * チェーンソー（2026-12-03 ユーザー指示「固形バイオ燃料で動き、周辺の木を一括で切る」。2026-12-22 決定で草も一緒に刈る）
  *
@@ -321,13 +349,9 @@ export class Chainsaw {
     return list;
   }
 
-  /** 半径内の摘める草。持ち物に入らないときは対象にしない（燃料だけ減り続けないように） */
+  /** 半径内の摘める草（持ち物に入らない草は数えない。燃料だけ減り続けないように） */
   grassInRange(equip) {
-    const game = this.game;
-    const position = game.player.position;
-    const radius = equip.radius ?? 5;
-    return [...game.grasses.values()].filter((grass) => Math.hypot(grass.x + 0.5 - position.x, grass.z + 0.5 - position.z) <= radius
-      && game.canPickGrass(grass) && game.inventory.spaceFor(game.grassItem(grass)) > 0);
+    return grassInRange(this.game, equip);
   }
 
   hasTargets(equip) {
@@ -417,14 +441,7 @@ export class Chainsaw {
       game.audio?.play('treeFall', { at: { x: p.x, z: p.z } });
       game.cameraRig.shake(0.35);
     }
-    let grass = 0;
-    const grassItems = {};
-    for (const entry of this.grassInRange(equip)) {
-      if (!game.pickGrass(entry)) continue;
-      const item = game.grassItem(entry);
-      grass += 1;
-      grassItems[item] = (grassItems[item] ?? 0) + 1;
-    }
+    const { grass, grassItems } = cutGrassAround(game, equip);
     if (full) this.stop();
     return { trees, wood, full, grass, grassItems };
   }

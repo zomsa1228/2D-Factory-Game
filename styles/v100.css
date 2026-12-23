@@ -517,15 +517,18 @@ body.is-aiming:has(.fp-crosshair.is-scope)::after {
 .fp-crosshair__line--b { top: var(--gap); }
 .fp-crosshair__line--l { left: calc(-9px - var(--gap)); }
 .fp-crosshair__line--r { left: var(--gap); }
-.fp-crosshair__dot {
+/* 一人称の間いつも出す「+」。明るい所でも見えるように、一回り大きい暗い + を下に敷く */
+.fp-crosshair__plus {
   position: absolute;
-  left: -1.5px;
-  top: -1.5px;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #f08a2c;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  left: -8px;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  background:
+    linear-gradient(#fff, #fff) center / 14px 2px no-repeat,
+    linear-gradient(#fff, #fff) center / 2px 14px no-repeat,
+    linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)) center / 16px 4px no-repeat,
+    linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)) center / 4px 16px no-repeat;
 }
 /* 当たった印: 斜めの × を一瞬（倒したら赤） */
 .fp-crosshair__hit {
@@ -831,7 +834,7 @@ body.is-touch .touch-controls .fps-btn--view.is-active, .touch-controls .fps-btn
 /* 右上の目のボタン（PC）。スマホは操作ボタンの方を使う */
 body.is-touch .hud-menu .btn--view { display: none; }
 /* 一人称視点で武器を持っていないときの照準は中央の点だけ */
-.fp-crosshair.is-dot .fp-crosshair__line { display: none; }
+.fp-crosshair.is-plain .fp-crosshair__line { display: none; }
 
 /* 三次元チャレンジ端末（2.8.0） */
 .challenge-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }

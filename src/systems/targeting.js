@@ -11,10 +11,17 @@
  * - コントローラー: 近い順に自動で選び、十字キー ← → で画面の左右の隣へ（2026-12-05: カメラ90°回転の代わり）。
  * - キーボード＋マウス: マウスカーソルを合わせた対象に ↓ を出す（届く範囲のものだけ）。クリックでそのまま実行。
  *   合わせていないときは一番近いもの（F で調べられる）。Z = 左の隣・X = 右の隣（2026-12-05）。
- * - 一人称（構え・一人称視点、2026-12-10）: どの端末でも画面の中央（照準）の先の物を選ぶ。
+ * - 一人称（構え・一人称視点）: どの端末でも画面の中央の「+」が基準（2026-12-23）。+ の先の施設、
+ *   無ければ + のすぐ近くの施設を選ぶ。横や後ろの物は選ばない。
+ * - ターゲットにできるのは施設だけ（2026-12-23）。道具・餌は選ばずに近くの物へ使うので、↓ を出さずに
+ *   toolTarget へ入れる（カーソル・+ の先の物を優先し、無ければ一番近い物。一人称は + に近い物）。
  * - 切り替えたときは小さなカチッという音（ui-click）。
  */
-import { pickFilter } from './handTools.js';
+import { pickFilter, selectableGroups, toolGroups } from './handTools.js';
+
+/** 一人称で「+ のすぐ近く」とみなす角度と、十字キーで選べる「前」の角度（ラジアン） */
+const NEAR_CENTER = 0.42;
+const IN_FRONT = 1.05;
 
 export class TargetSelector {
   constructor(game) {
@@ -22,6 +29,8 @@ export class TargetSelector {
     this.lockKey = null; // 切り替えで選んだ相手（範囲外に出たら外す）
     this.current = null; // いまのターゲット { key, kind, markerPosition, label, distance, ... }
     this.candidates = [];
+    this.toolTarget = null; // 手の道具・餌が効く物（↓ は出さない）
+    this.heldItem = null;
     this.hoverKey = null;
     this.hoverAt = 0;
     this.lastHoverPoint = null;
@@ -39,30 +48,64 @@ export class TargetSelector {
     if (idle) {
       this.current = null;
       this.candidates = [];
+      this.toolTarget = null;
       return;
     }
-    const list = game.findInteractionCandidates();
+    // スマホで持ち替えたら選ぶのをやめる（「使う」ボタンが施設を開くままにならないように）
+    const held = game.hotbar.selectedEntry?.item ?? null;
+    if (held !== this.heldItem && held && game.touch?.enabled && !game.gamepad?.usingPad) this.lockKey = null;
+    this.heldItem = held;
+    const list = game.findInteractionCandidates(selectableGroups(game));
+    const near = game.findInteractionCandidates(toolGroups(game));
     this.candidates = list;
 
     if (this.lockKey && !list.some((c) => c.key === this.lockKey)) this.lockKey = null;
-    let current = null;
-    if (game.fpAim?.eyeMode) {
-      // 一人称（2026-12-10 視点切り替え）: 画面の中央（照準）の先の物。なければ選んだ物、マウス・パッドは一番近い物
-      const hover = this.hoverCandidateKey(true);
-      current = hover ? list.find((c) => c.key === hover) : null;
-      if (!current && this.lockKey) current = list.find((c) => c.key === this.lockKey);
-      if (!current && !(game.touch?.enabled && !game.gamepad?.usingPad)) current = list[0] ?? null;
-    } else if (this.usingMouse()) {
-      const hover = this.hoverCandidateKey();
-      current = hover ? list.find((c) => c.key === hover) : null;
-      if (!current && this.lockKey) current = list.find((c) => c.key === this.lockKey);
-      if (!current) current = list[0] ?? null;
-    } else if (game.touch?.enabled && !game.gamepad?.usingPad) {
-      current = (this.lockKey && list.find((c) => c.key === this.lockKey)) || null;
+    const eye = Boolean(game.fpAim?.eyeMode);
+    const touch = Boolean(game.touch?.enabled) && !game.gamepad?.usingPad;
+    // 何も近くに無ければ、当たり判定そのものをしない
+    const hover = (eye || this.usingMouse()) && (list.length || near.length) ? this.hoverCandidateKey(eye) : null;
+    const pointed = hover ? list.find((c) => c.key === hover) : null;
+    let current;
+    if (eye) {
+      if (pointed && this.lockKey !== pointed.key) this.lockKey = null;
+      const locked = this.lockKey ? list.find((c) => c.key === this.lockKey && this.offCenter(c) < IN_FRONT) : null;
+      current = pointed ?? locked ?? this.closestToCenter(list, NEAR_CENTER);
     } else {
-      current = (this.lockKey && list.find((c) => c.key === this.lockKey)) || list[0] || null;
+      current = pointed ?? (this.lockKey && list.find((c) => c.key === this.lockKey)) ?? null;
+      if (!current && !touch) current = list[0] ?? null;
     }
-    this.current = current;
+    this.current = current || null;
+    this.toolTarget = (hover && near.find((c) => c.key === hover)) || (eye ? this.closestToCenter(near) : near[0]) || null;
+  }
+
+  /** 一人称で、視線の向きからどれだけ横にずれているか（ラジアン）。設備は床の範囲のどこかが視線に重なれば 0 */
+  offCenter({ rect, markerPosition }) {
+    const { player: { position }, cameraRig } = this.game;
+    const turn = (x, z) => {
+      const angle = Math.atan2(x - position.x, z - position.z) - cameraRig.yaw;
+      return Math.atan2(Math.sin(angle), Math.cos(angle));
+    };
+    if (!rect) return Math.abs(turn(markerPosition.x, markerPosition.z));
+    const corners = [turn(rect.x, rect.z), turn(rect.x + rect.width, rect.z), turn(rect.x, rect.z + rect.depth), turn(rect.x + rect.width, rect.z + rect.depth)];
+    const [left, right] = [Math.min(...corners), Math.max(...corners)];
+    // 角が視線の左右にまたがっていれば、視線は設備を横切っている（真後ろをまたぐときは差が180度を超える）
+    return left <= 0 && right >= 0 && right - left < Math.PI ? 0 : Math.min(...corners.map(Math.abs));
+  }
+
+  /** 画面の中央に一番近い候補（limit より横の物は選ばない。同じなら近い方） */
+  closestToCenter(list, limit = Infinity) {
+    let best = null;
+    for (const candidate of list) {
+      const off = this.offCenter(candidate);
+      if (off >= limit) continue;
+      if (!best || off < best.off || (off === best.off && candidate.distance < best.candidate.distance)) best = { candidate, off };
+    }
+    return best?.candidate ?? null;
+  }
+
+  /** 十字キー・切り替えキーで選べる候補（一人称は前にある物だけ） */
+  switchable() {
+    return this.game.fpAim?.eyeMode ? this.candidates.filter((c) => this.offCenter(c) < IN_FRONT) : this.candidates;
   }
 
   /** マウスカーソルの下の物（重いので、マウスが動いたときと0.15秒ごとだけ調べる） */
@@ -76,15 +119,17 @@ export class TargetSelector {
     this.lastHoverPoint = { x: point.x, y: point.y };
     this.hoverAt = now;
     const picked = game.renderer.pickObject(point.x, point.y, pickFilter(game));
-    this.hoverKey = picked ? pickKey(picked) : null;
+    // 畑のマス・家畜は当たり判定の形が無いので、地面の点から探す
+    this.hoverKey = picked ? pickKey(picked) : game.farmKeyAt(point);
     return this.hoverKey;
   }
 
   /** 一番近い対象を選ぶ（スマホの十字キー↑） */
   selectNearest() {
-    const first = this.candidates[0];
+    // 一人称は「+」の先の施設があれば、それを選ぶ
+    const first = (this.game.fpAim?.eyeMode && this.current) || this.switchable()[0];
     if (!first) {
-      this.game.hud?.toast('近くに調べられるものがありません', 'warn');
+      this.game.hud?.toast('近くに調べられる施設がありません', 'warn');
       return;
     }
     this.lockKey = first.key;
@@ -104,9 +149,9 @@ export class TargetSelector {
    * @returns {boolean} 切り替えたか
    */
   cycle(dir = 0) {
-    const list = this.candidates;
+    const list = this.switchable();
     if (!list.length) {
-      this.game.hud?.toast('近くに調べられるものがありません', 'warn');
+      this.game.hud?.toast('近くに調べられる施設がありません', 'warn');
       return false;
     }
     const project = (c) => this.game.renderer.effects.project(c.markerPosition).x;

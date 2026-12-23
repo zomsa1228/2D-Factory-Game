@@ -1548,25 +1548,29 @@ export class FirstPersonAim {
     const el = document.createElement('div');
     el.className = 'fp-crosshair';
     el.setAttribute('aria-hidden', 'true');
+    // 中央の「+」はいつも出す。銃・弓を持つと、外側の4本の線が弾の散らばりに合わせて開く
     el.innerHTML = '<i class="fp-crosshair__line fp-crosshair__line--t"></i><i class="fp-crosshair__line fp-crosshair__line--b"></i>'
       + '<i class="fp-crosshair__line fp-crosshair__line--l"></i><i class="fp-crosshair__line fp-crosshair__line--r"></i>'
-      + '<i class="fp-crosshair__dot"></i><i class="fp-crosshair__hit"></i><i class="fp-crosshair__charge"></i>';
+      + '<i class="fp-crosshair__plus"></i><i class="fp-crosshair__hit"></i><i class="fp-crosshair__charge"></i>';
     document.body.appendChild(el);
     this.crosshair = el;
   }
 
   updateCrosshair(deltaSeconds) {
     const el = this.crosshair;
-    const show = this.eyeMode && this.blend > 0.7;
+    // 画面（持ち物・お知らせの窓など）を開いている間は、窓の文字に重ならないように隠す
+    const { panels, loadGuard, pause } = this.game;
+    const covered = panels.isOpen || loadGuard?.paused || pause?.paused;
+    const show = this.eyeMode && this.blend > 0.7 && !covered;
     el.classList.toggle('is-on', show);
-    // 一人称視点で銃・弓を持っていないときは中央の点だけ
-    el.classList.toggle('is-dot', show && !this.active && !this.weapon());
+    // 銃・弓を持っていないときは中央の「+」だけ
+    el.classList.toggle('is-plain', show && !this.active && !this.weapon());
     if (!show) return;
     const game = this.game;
     const equip = this.weapon();
     // 広がり: 武器のばらつき＋歩き・撃った直後で開く
     const moving = game.player.horizontalSpeed > 0.3 ? 1 : 0;
-    const spread = 6 + (equip?.spreadDegrees ?? 0) * 3 + moving * 6 + this.kickAmount * 14;
+    const spread = 9 + (equip?.spreadDegrees ?? 0) * 3 + moving * 6 + this.kickAmount * 14;
     el.style.setProperty('--gap', `${spread.toFixed(1)}px`);
     const action = game.action;
     const charge = action?.pointerId === 'fp' && equip?.type === 'bow' ? game.chargeOf(equip, action.startedAt) : 0;
