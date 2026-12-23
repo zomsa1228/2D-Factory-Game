@@ -697,12 +697,12 @@ export class GamepadControls {
       this.setFocus(list[0], list);
     }
     const isPanel = scope === game.panels.panel;
-    const mapView = isPanel && game.panels.current?.kind === 'map' ? game.panels.mapView : null;
+    const mapView = isPanel ? game.panels.mapScreen : null;
     if (scope.classList.contains('fps-editor__bar')) {
       // UI配置の調整: 右スティックで選んでいるUIを動かす
       if (right.x || right.y) game.touch?.nudgeSelected?.(right.x * deltaSeconds * 0.35, right.y * deltaSeconds * 0.35);
     } else if (mapView) {
-      // マップ: 右スティックで動かす・LT/RT で縮尺・X で真ん中に目印
+      // マップ: 右スティックで動かす・LT/RT で縮尺・X で真ん中に目印（工場の見渡しでは真ん中を調べる）
       if (right.x || right.y) mapView.padPan(right.x, right.y, deltaSeconds);
       if (pressed(PAD.LT)) mapView.zoom(1);
       if (pressed(PAD.RT)) mapView.zoom(-1);

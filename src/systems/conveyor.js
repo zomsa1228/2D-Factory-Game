@@ -166,6 +166,7 @@ export class ConveyorSystem {
 
   accept(target, slot, item) {
     const def = this.data.buildings.get(target.typeId);
+    target.movedTick = this.factory.tickIndex; // 最後に品物が動いた Tick（見渡し画面が「止まっている」を判定する。セーブしない）
     if (def.kind === 'belt') {
       target.items.push({ item, pos: 0 });
       target.sleeping = false;
@@ -260,6 +261,7 @@ export class ConveyorSystem {
     }
     building.moving = moved;
     if (moved) {
+      building.movedTick = this.factory.tickIndex;
       // 動いた（後ろに空きができた・先へ渡した）: 手前のベルトを起こす
       const sources = this.inLinks.get(building.id);
       if (sources) for (const source of sources) if (source?.sleeping) source.sleeping = false;
@@ -332,6 +334,7 @@ export class ConveyorSystem {
       if (front.pos < this.lengthOf(source) - 1e-9) continue;
       source.items.shift();
       building.buffer = front.item;
+      building.movedTick = this.factory.tickIndex;
       building.cursor = (slot + 1) % 3;
       return;
     }

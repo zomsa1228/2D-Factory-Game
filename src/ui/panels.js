@@ -7,6 +7,7 @@ import { wireLength } from '../systems/power.js';
 import { seedFromText } from '../systems/worldSession.js';
 import { el, itemIcon, formatNumber } from './dom.js';
 import { MapView } from './mapView.js';
+import { FactoryOverview } from './overview.js';
 import { ATTACHMENT_SLOTS } from '../systems/gunsmith.js';
 import { HubState } from '../systems/hub.js';
 import { storageOf, isStorageDef, StorageBox, sortCounts } from '../systems/storage.js';
@@ -59,6 +60,7 @@ const PAD_HELP = [
   ['画面', '十字・左スティック 選ぶ（選択式・スライダーは左右で変える）/ A 決定 / B・メニュー(≡) 閉じる / LB・RB タブ / 右スティック スクロール'],
   ['作業台', 'X・RT 長押し 押している間だけ製作（短く押すと連続製作の切り替え）'],
   ['マップ', '右スティック 動かす / LT・RT 縮尺 / X 真ん中（十字）に目印'],
+  ['工場の見渡し', '右スティック 動かす / LT・RT 縮尺 / X 真ん中（十字）を調べる'],
   ['UI配置の調整', 'LB・RB グループ / 十字←→ 動かすUI・大きさ / 右スティック 選んでいるUIを動かす / B やめる（保存しない）'],
   ['会話・着陸', 'A・X・RT 次へ / B スキップ / メニュー(≡) オプション'],
 ];
@@ -103,6 +105,12 @@ export class Panels {
     this.editLine = { truck: null, train: null };
     /** スタック単位の出し入れ（ドラッグ＆ドロップ・選んで移動・分割） */
     this.transfer = new StackTransfer(this);
+  }
+
+  /** 開いている地図の画面（マップ・工場の見渡し）。どちらも同じ操作で動かせる（gamepad.js） */
+  get mapScreen() {
+    if (this.current?.kind === 'map') return this.mapView ?? null;
+    return this.current?.kind === 'overview' ? this.overview ?? null : null;
   }
 
   get isOpen() {
@@ -152,7 +160,7 @@ export class Panels {
 
   /** 内容が変わったときに作り直す（入力中のテキストは保持したいので save は除外） */
   refresh() {
-    if (!this.current || this.current.kind === 'save' || this.current.kind === 'help' || this.current.kind === 'mods' || this.current.kind === 'options') return;
+    if (!this.current || this.current.kind === 'save' || this.current.kind === 'help' || this.current.kind === 'mods' || this.current.kind === 'options' || this.current.kind === 'overview') return;
     // アイテムをドラッグしている間は作り直さない（離したら作り直す）
     if (this.transfer?.dragging) {
       this.pendingRender = true;
@@ -184,6 +192,7 @@ export class Panels {
       vehicle: () => this.renderVehicle(this.current.context),
       train: () => this.renderTrain(this.current.context),
       map: () => (this.mapView ??= new MapView(this.game)).render(),
+      overview: () => (this.overview ??= new FactoryOverview(this.game)).render(),
     };
     const previousBench = this.benchCraft;
     this.benchCraft = null;
@@ -3784,8 +3793,8 @@ export class Panels {
   /** 毎フレーム: 開いている設備パネルの数値だけ更新（DOMは作り直さない） */
   updateFrame() {
     if (!this.current || this.transfer.dragging) return;
-    if (this.current.kind === 'map') {
-      this.mapView?.update();
+    if (this.mapScreen) {
+      this.mapScreen.update();
       return;
     }
     if (this.current.kind === 'machine') {

@@ -362,6 +362,7 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 
 /* ---------- マップ（1.0.0） ---------- */
 .panel[data-kind='map'] { width: min(760px, 100%); }
+.panel[data-kind='overview'] { width: min(960px, 100%); }
 .panel__title { white-space: nowrap; flex-shrink: 0; }
 .map-view { display: grid; gap: 8px; }
 .map-view__frame {
@@ -408,6 +409,29 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 .map-view__item { display: flex; gap: 6px; align-items: center; }
 .map-view__swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 .map-view__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- 工場の見渡し（2.40.0、src/ui/overview.js） ---------- */
+.overview__legend { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: 12px; color: var(--ink-dim); }
+.overview__key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.overview__count { font: 400 13px/1 var(--font-mono, 'Share Tech Mono', monospace); color: var(--ink); }
+/* 印の形は地図の上の印と同じ（止まっている=ひし形、待ち=丸）。色は状態ランプと同じ */
+.overview__mark { flex: none; width: 10px; height: 10px; background: #5fe08a; }
+.overview__mark--wait { background: #f0a33a; border-radius: 50%; }
+.overview__mark--stop { background: #ff4a3d; transform: rotate(45deg); }
+.overview__line { flex: none; width: 16px; height: 4px; background: var(--line); }
+.overview__line--pipe { background: var(--teal); }
+.overview__line--stop { background: #ff4a3d; }
+.overview__side { display: grid; gap: 8px; align-content: start; min-width: 0; }
+/* 横長の画面: 左に地図、右にボタンと一覧（一覧だけがスクロールし、地図とボタンは隠れない） */
+@media (orientation: landscape) and (min-width: 640px) {
+  .overview { grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
+  .overview__legend { grid-column: 1 / -1; }
+  .overview__frame { width: min(calc(62 * var(--vh, 1vh)), calc(50 * var(--vw, 1vw))); max-width: 540px; margin: 0; }
+  .overview__side { grid-template-rows: auto auto minmax(0, 1fr); height: 0; min-height: 100%; }
+  .overview__side .overview__list { overflow-y: auto; }
+}
+.overview__list { display: grid; gap: 4px; align-content: start; }
+.overview__state { flex: none; font-size: 12px; color: var(--ink-dim); }
 
 /* ---------- 銃作業台（1.0.0）: 中央に銃、周りに枠を放射状に、右に性能 ---------- */
 .panel[data-kind='machine'] .gunsmith { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; align-items: start; }
