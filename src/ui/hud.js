@@ -379,6 +379,7 @@ export class Hud {
     const task = hub.currentTask;
     this.taskCard.replaceChildren();
     this.taskStatus = null;
+    this.taskCard.classList.toggle('hud-task--start', !this.game.hubBuilding && !this.game.benchmarkMode);
 
     // 2026-12-17: Hub がまだ無い（新しいワールドの始まり・解体して置き直す途中）ときは、Hub を建てるまでの手順を出す
     if (!this.game.hubBuilding && !this.game.benchmarkMode) {
@@ -396,7 +397,8 @@ export class Hud {
           el('span', { class: 'hud-task__count', text: step.done ? '済' : '' }),
         ]));
       }
-      this.taskCard.append(
+      // append は null を「null」という文字にしてしまうので、出さない部品は除く（2.18.3）
+      this.taskCard.append(...[
         el('div', { class: 'hud-task__eyebrow', text: 'はじまり' }),
         el('div', { class: 'hud-task__title', text: pod ? 'Hub を建てる' : 'Hub を置く' }),
         list,
@@ -405,7 +407,7 @@ export class Hud {
           event.stopPropagation();
           this.game.hubGuide?.open();
         } }) : null,
-      );
+      ].filter(Boolean));
       return;
     }
 
