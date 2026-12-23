@@ -3349,6 +3349,7 @@ class Game {
       this.pause.update();
       this.bgm.update(deltaSeconds);
       this.panels.updateFrame();
+      this.tutorialGuide.update(); // 止めたまま開いた画面（マップなど）の上に、案内の札が残らないようにする
       this.scene.render();
       this.input.endFrame();
       this.perfMonitor.recordFrame(performance.now() - frameStart, deltaMs);

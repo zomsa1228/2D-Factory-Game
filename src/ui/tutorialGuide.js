@@ -258,7 +258,12 @@ export class TutorialGuide {
     for (const node of next) node.classList.add('is-guide');
     const first = [...next].find((node) => !this.lit.has(node));
     // スクロールの外にあるボタンは、見える所まで動かす（パネルと建築メニューの中だけ）
-    if (first?.closest('.panel, .build-palette')) first.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (first?.closest('.panel, .build-palette')) {
+      // パネルの上に貼り付いている案内の札の下に隠れないよう、札の高さだけ空ける（2.46.0: 横画面で、押すタブが札の下になっていた）
+      const covered = this.root.classList.contains('is-inline') ? this.root.offsetHeight + 8 : 0;
+      first.style.scrollMarginTop = `${covered}px`;
+      first.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
     this.lit = next;
   }
 

@@ -34,7 +34,8 @@ export function siteMaterial(scene, data) {
     const texture = new Texture(data.atlas, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
     texture.hasAlpha = true;
     material.diffuseTexture = texture;
-    material.useAlphaFromDiffuseTexture = false;
+    // true にしないと穴が開かない（transparencyMode を指定すると、Babylon は計算後の不透明度だけで判定する）。葉の外側が黒い四角になっていた（2.46.0）
+    material.useAlphaFromDiffuseTexture = true;
     material.alphaCutOff = 0.45;
     material.transparencyMode = 1; // ALPHATEST
     material.backFaceCulling = false; // 葉・草は両面

@@ -207,6 +207,7 @@ export class TouchControls {
     // マップ（1.0.0 仕様 6.6: スマホは調べる対象の十字キーの上）
     this.mapButton = press(fpsButton('map', 'map', 'マップ', 'fps-btn--map'), 'map');
     this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.attackButton, this.interactButton, this.targetButton, this.reloadButton, this.aimButton, this.viewButton, this.sonarButton, this.mapButton]);
+    this.blockGhostClicks();
 
     /* ---------- 運転用の操作（押している間だけ効く）。値は main.js の運転処理が drive から読む ---------- */
     this.drive = { accel: false, brake: false, left: false, right: false };
@@ -269,6 +270,25 @@ export class TouchControls {
     button.classList.add('is-pressed');
     clearTimeout(button._flashTimer);
     button._flashTimer = setTimeout(() => button.classList.remove('is-pressed'), 120);
+  }
+
+  /**
+   * 指で押した瞬間に画面（採掘・Hub など）が開くと、指を離したときの click が、開いたばかりの画面のボタンに当たる。
+   * 「伐採」を押すと同時に✕も押されてすぐ閉じる、という不具合になるので、押し始めた所と違う物に届いた click は捨てる（2.46.0）。
+   */
+  blockGhostClicks() {
+    let pressed = null;
+    document.addEventListener('pointerdown', (event) => {
+      const inWorld = event.target === this.game.canvas || Boolean(event.target.closest?.('.touch-actions, .fps-dpad'));
+      pressed = event.pointerType === 'touch' && inWorld ? event.target : null;
+    }, true);
+    document.addEventListener('click', (event) => {
+      const from = pressed;
+      pressed = null;
+      if (!from || event.detail === 0 || event.target === from || event.target.contains(from) || from.closest?.('button')?.contains(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
   }
 
   /** リロードボタンを出す・隠す（弾倉のある銃を選んでいる間だけ） */

@@ -118,6 +118,9 @@ export function buildCategoryOf(def) {
   return category;
 }
 
+/** 接続口の矢印を押したとみなす、画面の上の近さ（px） */
+const WIRE_ANCHOR_PX = 24;
+
 export class BuildMode {
   constructor(game) {
     this.game = game;
@@ -373,6 +376,8 @@ export class BuildMode {
     const groundPoint = this.pickAreaPlane(point) ?? this.game.renderer.pickTerrainPoint(point.x, point.y, level);
     // 電線は、指した電柱・設備（の接続口）を優先する（背の高い設備は地面より先に当たる）
     if (this.selectedDef?.placement === 'wire' && !this.removeMode) {
+      const marked = this.wireAnchorOnScreen(point);
+      if (marked) return this.wireCursor(connectorPoint(this.game.data.buildings.get(marked.typeId), marked), marked);
       const picked = this.pickBuilding(point);
       const def = picked ? this.game.data.buildings.get(picked.typeId) : null;
       if (isWireAnchorDef(def)) return this.wireCursor(groundPoint ?? connectorPoint(def, picked), picked);
@@ -414,6 +419,23 @@ export class BuildMode {
     const id = factory.space.get(Math.floor(groundPoint.x), 0, Math.floor(groundPoint.z));
     const building = id ? factory.buildings.get(id) : null;
     return building && isPowerDef(this.game.data.buildings.get(building.typeId)) ? building : null;
+  }
+
+  /**
+   * 画面に出ている接続口の矢印のうち、指した所にいちばん近い物の設備（2.46.0）。
+   * 矢印は電柱の上などの高い所にあるので、地面の位置で探すと、画面の端では矢印を押しても選べない
+   */
+  wireAnchorOnScreen(point) {
+    const { data, factory, renderer } = this.game;
+    let best = null;
+    for (const building of factory.buildings.values()) {
+      const def = data.buildings.get(building.typeId);
+      if (!isWireAnchorDef(def)) continue;
+      const screen = renderer.effects.project(connectorPoint(def, building));
+      const distance = Math.hypot(screen.x - point.x, screen.y - point.y);
+      if (screen.depth > 0 && screen.depth < 1 && distance <= WIRE_ANCHOR_PX && (!best || distance < best.distance)) best = { building, distance };
+    }
+    return best?.building ?? null;
   }
 
   wireCursor(groundPoint, anchor = undefined) {

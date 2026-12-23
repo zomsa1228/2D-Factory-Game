@@ -2662,6 +2662,7 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
 
 /* 採掘中はキャラの動きが見えるよう、ダイアログを画面の中央からずらす（横長: 右、縦長: 下） */
 .mining-layer {
+  z-index: 6; /* ソナーのピン・方位・時計（world-overlay など）を、採掘の画面に重ねない */
   place-items: center end;
   padding: 16px max(16px, var(--safe-right, 0px)) 16px 16px;
   background: radial-gradient(circle at 50% 50%, rgba(10, 12, 14, 0) 0, rgba(10, 12, 14, 0) 22%, rgba(10, 12, 14, 0.6) 80%);
@@ -2681,6 +2682,14 @@ body.is-touch:has(.hud-hotbar-label:not([hidden])) .sonar-status {
   .mining__note {
     display: none;
   }
+}
+/* 横画面の低い画面: 「中断する」がはみ出して押せなくなるので、数字を1段にまとめて低くする（2.46.0） */
+@media (orientation: landscape) and (max-height: 520px) {
+  .mining { gap: 5px; padding: 8px 12px; }
+  .mining__rhythm { width: 116px; height: 116px; }
+  .mining__stats { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .mining__stats dd { font-size: 13px; }
+  .mining__note { display: none; }
 }
 @media (orientation: portrait) {
   .mining { width: min(360px, calc(calc(100 * var(--vw, 1vw)) - 24px)); }
