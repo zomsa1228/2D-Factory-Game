@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '767d14e2c85f';
+const VERSION = '72097545f24f';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -341,6 +341,7 @@ const PRECACHE = [
   "src/ui/stackTransfer.js",
   "src/ui/titleScreen.js",
   "src/ui/touchControls.js",
+  "src/ui/tutorialGuide.js",
   "src/ui/uiLayout.js",
   "src/ui/viewScale.js",
   "src/ui/worldOverlay.js",

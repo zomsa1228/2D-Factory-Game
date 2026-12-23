@@ -80,6 +80,7 @@ function rotateToLocal(x, z, rotation) {
 /** 実物の形のプレビューを作らず、箱で示す種類（乗り物・列車は別の仕組みで描くため） */
 const GHOST_BOX_KINDS = new Set(['vehicle', 'train', 'locomotive', 'wagon']);
 const GHOST_VALID_TINT = new BABYLON.Color3(0.35, 0.85, 0.55);
+const HOLOGRAM_TINT = new BABYLON.Color3(0.35, 0.85, 1);
 const GHOST_INVALID_TINT = new BABYLON.Color3(0.9, 0.3, 0.27);
 
 export class WorldRenderer {
@@ -1037,6 +1038,65 @@ export class WorldRenderer {
     this.ghostModel = model;
     this.ghostModelDef = def.id;
     return model;
+  }
+
+  /**
+   * チュートリアルのホログラム（#745）: 置く場所と向きを、設備の実物の形の水色の影と、足元の矢印で示す。
+   * spec: { typeId, x, z, y, rotation } か { belt: [{ x, z, y, dir }] }。null で消す
+   */
+  showHologram(spec) {
+    const key = spec ? JSON.stringify(spec) : '';
+    if (key === this.hologramKey) return;
+    this.hologramKey = key;
+    this.hologram?.dispose(false, false);
+    this.hologram = null;
+    if (!spec) return;
+    const root = new TransformNode('tutorial_hologram', this.scene);
+    this.hologram = root;
+    this.hologramArrowMat ??= Object.assign(new StandardMaterial('hologram_arrow_mat', this.scene), {
+      emissiveColor: HOLOGRAM_TINT, diffuseColor: Color3.Black(), disableLighting: true, backFaceCulling: false, alpha: 0.95,
+    });
+    const arrow = (x, y, z, dir, scale = 1) => {
+      const mesh = buildFlatArrow(this.scene); // 回転0で南（-Z）向き
+      mesh.material = this.hologramArrowMat;
+      mesh.position.set(x, y, z);
+      mesh.rotation.y = (dir * Math.PI) / 2;
+      mesh.scaling.setAll(scale);
+      mesh.parent = root;
+    };
+    if (spec.belt) {
+      for (const cell of spec.belt) arrow(cell.x + 0.5, cell.y + 0.08, cell.z + 0.5, cell.dir, 1.15);
+      return;
+    }
+    const def = this.data.buildings.get(spec.typeId);
+    const factory = this.modelFactoryFor(def);
+    const model = factory ? factory(this.scene) : buildGenericModel(this.scene, def);
+    this.fitModelToSize(model, def);
+    for (const mesh of model.root.getChildMeshes()) {
+      mesh.isPickable = false;
+      mesh.visibility = 0.42;
+      mesh.renderOverlay = true;
+      mesh.overlayColor = HOLOGRAM_TINT;
+      mesh.overlayAlpha = 0.55;
+    }
+    const pole = def.kind === 'pole';
+    const center = pole ? { x: spec.x, z: spec.z } : footprintCenter(spec.x, spec.z, def.size, spec.rotation);
+    model.root.position.set(center.x, spec.y, center.z);
+    model.root.rotation.y = (spec.rotation * Math.PI) / 2;
+    model.root.parent = root;
+    if (pole) return;
+    // 足元の枠と、正面を示す矢印
+    const size = rotatedSize(def.size, spec.rotation);
+    const w = size.width / 2;
+    const d = size.depth / 2;
+    const y = spec.y + 0.06;
+    const corners = [[-w, -d], [w, -d], [w, d], [-w, d], [-w, -d]].map(([dx, dz]) => new Vector3(center.x + dx, y, center.z + dz));
+    const frame = MeshBuilder.CreateTube('hologram_frame', { path: corners, radius: 0.05, tessellation: 4 }, this.scene);
+    frame.material = this.hologramArrowMat;
+    frame.isPickable = false;
+    frame.parent = root;
+    const front = DIRS[spec.rotation];
+    arrow(center.x + front.x * (w + 0.6), y, center.z + front.z * (d + 0.6), spec.rotation, 1.6);
   }
 
   disposeGhostModel() {

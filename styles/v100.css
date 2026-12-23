@@ -971,3 +971,84 @@ body.is-touch .inventory-tools { margin-bottom: 4px; }
 .options-apply { justify-content: flex-end; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--plate-edge, #3f454b); }
 .options-apply__btn[disabled] { opacity: 0.45; cursor: default; }
 .ui-scale-setting .sound-settings__row input[type="range"] { width: 100%; accent-color: var(--amber); }
+
+/* ---------- チュートリアルの案内（2.26.0、#745。src/ui/tutorialGuide.js） ---------- */
+.tutorial-guide {
+  position: absolute;
+  z-index: 30;
+  left: calc(10px + var(--safe-left));
+  top: calc(226px + var(--safe-top));
+  width: min(310px, calc(100% - 20px));
+  box-sizing: border-box;
+  padding: 10px 40px 12px 14px;
+  color: var(--ink);
+  background: var(--plate);
+  border: 1px solid var(--plate-edge);
+  border-left: 3px solid var(--amber);
+  pointer-events: auto;
+}
+.tutorial-guide[hidden] { display: none; }
+.tutorial-guide .ui-close-x { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; min-width: 0; min-height: 0; padding: 0; }
+.tutorial-guide__head { display: flex; gap: 10px; align-items: baseline; font-size: 12px; color: var(--amber); }
+.tutorial-guide__count { font-family: var(--font-mono); color: var(--ink-dim); }
+.tutorial-guide__goal { margin: 1px 0 6px; font-size: 13px; color: var(--ink-dim); }
+.tutorial-guide__text { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.55; }
+.tutorial-guide__role { margin: 6px 0 0; font-size: 12px; line-height: 1.55; color: var(--ink-dim); }
+.tutorial-guide__role[hidden] { display: none; }
+.tutorial-guide__mistake { display: grid; gap: 3px; margin-top: 8px; padding: 7px 9px; font-size: 12px; line-height: 1.5; background: var(--well); border-left: 3px solid var(--warn); }
+.tutorial-guide__mistake[hidden] { display: none; }
+.tutorial-guide__reason { font-weight: 700; color: var(--warn); }
+.tutorial-guide__fix::before { content: '直し方: '; color: var(--ink-dim); }
+.tutorial-guide.is-new { animation: tutorial-guide-new 0.7s ease-out; }
+@keyframes tutorial-guide-new { from { background: var(--amber-dim); } }
+.tutorial-guide.is-complete { border-left-color: var(--teal); }
+.tutorial-guide.is-complete .tutorial-guide__head { color: var(--teal); }
+/* パネルを開いている間は、見出しのすぐ下に差し込む（重ねない）。スクロールしても見えるように上に付ける */
+.tutorial-guide.is-inline { position: sticky; z-index: 5; inset: auto; top: 0; width: 100%; margin: 0 0 10px; background: var(--plate-solid); }
+body.is-touch .tutorial-guide:not(.is-inline) { top: calc(178px + var(--safe-top)); }
+
+/* 次に押すUI・触る所の光 */
+.is-guide { outline: 3px solid var(--amber) !important; outline-offset: 2px; animation: guide-pulse 1.1s ease-in-out infinite; }
+.palette-item.is-guide, .tab.is-guide { outline-offset: -3px; }
+@keyframes guide-pulse { 50% { outline-color: var(--amber-dim); box-shadow: 0 0 0 7px rgba(240, 138, 44, 0.28); } }
+.guide-marker { position: absolute; left: 0; top: 0; z-index: 12; display: grid; justify-items: center; color: var(--amber); pointer-events: none; }
+.guide-marker[hidden] { display: none; }
+.guide-marker__arrow { order: 2; display: grid; place-items: center; width: 34px; height: 34px; color: var(--amber-ink); background: var(--amber); border-radius: 50%; }
+.guide-marker__label { padding: 0 6px; font-family: var(--font-mono); font-size: 13px; color: var(--ink); background: var(--plate); }
+.guide-marker__label:empty { display: none; }
+.hud-task__guide { margin-top: 6px; padding: 3px 10px; font-size: 12px; }
+
+/* 狭い画面: フィールドを隠さないよう、今の一手だけの小さな札にする */
+@media (max-width: 600px) {
+  .tutorial-guide:not(.is-inline) { top: calc(150px + var(--safe-top)); left: 8px; width: calc(100% - 16px); }
+}
+@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  .tutorial-guide { padding: 5px 38px 6px 10px; }
+  .tutorial-guide__head { display: inline-flex; margin-right: 8px; }
+  .tutorial-guide__goal { display: inline; margin: 0; font-size: 12px; }
+  .tutorial-guide__text { font-size: 13px; line-height: 1.45; }
+  .tutorial-guide__role { margin-top: 2px; line-height: 1.4; }
+  .tutorial-guide__mistake { margin-top: 4px; padding: 4px 7px; }
+  .tutorial-guide.is-building .tutorial-guide__goal { display: none; }
+  .tutorial-guide.is-inline { margin-bottom: 6px; }
+}
+body.is-compact-portrait .tutorial-guide:not(.is-inline) { top: calc(var(--pc-task-bottom, 140px) + 6px); }
+/* 狭い画面では、案内を出している間は課題の札と置き換える（同じ内容で場所を取らない。建築メモを付けているときは両方出す）。通知は案内の下に出す */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  body.is-guiding .hud-task:not(:has(.build-memo)) { display: none; }
+  body.is-guiding .hud-toasts { top: calc(var(--guide-bottom, 74px) + 4px) !important; }
+}
+/* 横画面の低い画面: 課題の札の場所に、横長で出す（下のマップ・視点のボタンと、右上のボタンに重ねない） */
+@media (orientation: landscape) and (max-height: 520px) {
+  .tutorial-guide:not(.is-inline), body.is-touch .tutorial-guide:not(.is-inline) {
+    top: calc(8px + var(--safe-top));
+    left: calc(8px + var(--safe-left));
+    width: calc(50 * var(--vw, 1vw) - 8px);
+  }
+  body.is-guiding #ui-root > .sonar-status { bottom: auto !important; top: calc(var(--guide-bottom, 74px) + 4px) !important; }
+  body.is-guiding:has(.sonar-status:not([hidden])) .hud-toasts { top: calc(var(--guide-bottom, 74px) + 34px) !important; }
+  body.is-guiding .hud-task:has(.build-memo) { top: calc(var(--guide-bottom, 74px) + 4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-guide, .tutorial-guide.is-new { animation: none; }
+}

@@ -37,12 +37,13 @@ import { HubSystem, buildHubComplex } from './systems/hub.js';
 import { MapPoints } from './systems/mapPoints.js';
 import { BuildMemo } from './systems/buildMemo.js';
 import { StorySystem } from './systems/story.js';
-import { HubBuildGuide, LandingScene } from './systems/landingScene.js';
+import { LandingScene } from './systems/landingScene.js';
+import { TutorialGuide } from './ui/tutorialGuide.js';
 import { buildEscapePodModel } from './render/models.js';
 import { PortraitCompact } from './ui/portraitCompact.js';
 import { LogiComms } from './ui/logiComms.js';
 import { DayClock } from './systems/dayClock.js';
-import { DIRS } from './world/directions.js';
+import { DIRS, rotateVector } from './world/directions.js';
 import { Handcraft, EQUIPMENT_STATION, GUN_STATION } from './systems/handcraft.js';
 import { Gunsmith } from './systems/gunsmith.js';
 import { Fishing } from './systems/fishing.js';
@@ -118,6 +119,8 @@ import { initViewScale, onViewScaleReset, setViewScaleSetting } from './ui/viewS
 // ページが外から拡大されて開かれたら、UIを元の大きさに縮め戻す（2026-12-16）。ほかの resize より先に当てる
 initViewScale();
 
+/** Hub の納品の倉庫（ロケットの横のコンテナ）の口。Hub の中心からのずれ（回転0。models.js の hub_crate の位置） */
+const HUB_DEPOT = { x: -1.3, y: 0.9, z: -2.05 };
 const PURITY_NAMES = { low: '低純度', normal: '通常純度', high: '高純度' };
 
 /** 1辺のブロック数からサイズ名を引く（古いセーブ用） */
@@ -390,7 +393,7 @@ class Game {
     this.panels = new Panels(this, uiRoot);
     this.miningDialog = new MiningDialog(this, uiRoot);
     this.logiComms = new LogiComms(this, uiRoot);
-    this.hubGuide = new HubBuildGuide(this, uiRoot); // Hub 建築のチュートリアル（2026-12-17）
+    this.tutorialGuide = new TutorialGuide(this, uiRoot); // チュートリアルの案内（#745）
     // スマホ縦画面のコンパクトUI（2026-12-10）
     this.portraitCompact = new PortraitCompact(this);
     // 採掘で押したとき: キャラが振り下ろし、画面を揺らして押したことを伝える（成功は強め、ずれは弱め）
@@ -409,6 +412,8 @@ class Game {
         return { x: player.x, y: player.y, z: player.z };
       }, (id) => buildItemModel(this.renderer.scene, this.data, id));
     });
+    // 納品した品物が、ロケットの横の倉庫へ入っていく演出（#710）
+    this.events.on('hub:delivered', (moved) => this.showDelivery(moved));
     this.sounds = new SoundHooks(this);
     // 弾倉（銃のアイテムID → 残り弾数）とリロード中の状態（2026-12-03）。動きの中の音（ボルト・弾倉）はキャラから届く
     this.ammo = new Map();
@@ -446,6 +451,8 @@ class Game {
       // ベンチマーク用のワールド: 前のセーブには触らない
     } else if (this.pendingWorld?.settings) {
       // 新しいワールド。前のワールドのブラウザ内セーブを上書きしておく
+      // 「チュートリアルなし」（#745）: 案内を出さず、フェーズ0を終えた状態から始める
+      if (this.pendingWorld.settings.tutorial === false) this.hub.skipTutorial();
       this.saveSystem.saveToBrowser();
       const sizeName = this.worldConfig.sizes?.[this.worldConfig.size]?.name ?? '';
       this.hud.toast(`新しいワールドを作りました（${sizeName}・シード ${this.worldConfig.seed}）`, 'good');
@@ -543,6 +550,7 @@ class Game {
     this.inventory.loadFrom({});
     for (const entry of this.data.config.startInventory?.items ?? []) this.inventory.add(entry.item, entry.amount);
     this.hub.loadFrom({});
+    this.tutorialGuide?.reset();
     this.mapPoints.loadFrom({});
     this.buildMemo.loadFrom(null);
     this.story?.loadFrom({ fresh: true });
@@ -971,6 +979,7 @@ class Game {
     this.refundRemovedBuildings(removedBuildings);
     migrateSaveVersion(saved, this);
     this.hub.loadFrom(saved.hub);
+    this.tutorialGuide?.reset();
     this.mapPoints.loadFrom(saved.mapPoints ?? {});
     this.buildMemo.loadFrom(saved.buildMemo ?? null);
     this.story.loadFrom(saved.story ?? null);
@@ -1208,7 +1217,7 @@ class Game {
   /**
    * 脱出ポッドを壊す（2026-12-17 ユーザー「1発で破壊できるが消えるエフェクトをゆっくり入れる感じ」）。
    * 1回振ると壊れて Hubの部品一式が出てきて、ポッドはその場で光の粒になりながらゆっくり消える。
-   * そのあと Hub 建築のチュートリアル（専用ダイアログ）を出す
+   * そのあと Hub を建てる手順は tutorialGuide.js が案内する
    */
   hitEscapePod(building) {
     const def = this.data.buildings.get(building.typeId);
@@ -1240,7 +1249,23 @@ class Game {
     this.overlay?.showPickup?.('hub_parts', 1);
     this.hud.renderTask();
     this.targeting?.refresh?.();
-    this.hubGuide?.open();
+  }
+
+  /** 納品の演出（#710）: 品物が主人公の手元から Hub の倉庫（ロケットの横のコンテナ）へ、順に弧を描いて入る */
+  showDelivery(moved) {
+    const hub = this.hubBuilding;
+    if (!hub) return;
+    const center = footprintCenter(hub.x, hub.z, this.data.buildings.get('hub').size, hub.rotation);
+    const depot = rotateVector(HUB_DEPOT.x, HUB_DEPOT.z, hub.rotation);
+    const target = { x: center.x + depot.x, y: (hub.y ?? 0) + HUB_DEPOT.y, z: center.z + depot.z };
+    const { position } = this.player;
+    const from = { x: position.x, y: position.y + 1.1, z: position.z };
+    const items = moved.flatMap(({ item, amount }) => Array(Math.min(8, amount)).fill(item));
+    items.forEach((item, index) => this.renderer.effects.deliverFly(item, from, target, {
+      delay: 0.15 + index * 0.09,
+      buildModel: (id) => buildItemModel(this.renderer.scene, this.data, id),
+      onArrive: () => this.audio?.play('pickup', { at: target, range: 24 }),
+    }));
   }
 
   /* ------------------------------------------------------------ */
@@ -1979,15 +2004,17 @@ class Game {
     else this.useItemDown();
   }
 
+  /** 「調べる」ボタンで触る物。選んである設備・家畜などを優先し、選んでいなければ届く鉱石・木を採る（2.26.0） */
+  buttonTarget() {
+    const target = this.interactionTarget;
+    return target && target.kind !== 'node' ? target : this.harvestTarget() ?? target;
+  }
+
   /** スマホの「調べる」ボタン（キーボードの F と同じ） */
   interactButton() {
     if (!this.canUseButtons()) return;
-    const harvest = this.harvestTarget();
-    if (harvest) {
-      this.interact(harvest);
-      return;
-    }
-    if (this.interactionTarget) this.interact();
+    const target = this.buttonTarget();
+    if (target) this.interact(target);
     else if (this.touch.enabled && this.targeting.candidates.length) this.hud.toast('右下の十字キーで調べる対象を選んでください');
     else this.hud.toast('近くに調べられるものがありません');
   }
@@ -3145,6 +3172,7 @@ class Game {
     this.hud.updateFrame();
     this.panels.updateFrame();
     this.miningDialog.updateFrame();
+    this.tutorialGuide.update();
 
     this.scene.render();
     this.input.endFrame();

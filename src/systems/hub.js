@@ -94,6 +94,7 @@ export class HubSystem {
     this.history = []; // 完了した課題ID
     this.started = []; // 選んだことのあるステップ（古いセーブ用。今は選んでも解放しない）
     this.tutorialSkipped = false;
+    this.guide = { hidden: false, seen: {} }; // チュートリアルの案内（tutorialGuide.js）: 閉じたか・一度見せた説明
     this.tickets = 0;
     this.ticketsEarned = 0;
     this.tickCount = 0;
@@ -286,6 +287,7 @@ export class HubSystem {
         moved.push({ item: requirement.item, amount: taken });
       }
     }
+    if (moved.length) this.events.emit('hub:delivered', moved);
     if (moved.length && this.isTaskComplete()) this.events.emit('hub:ready', task);
     this.events.emit('hub:changed', null);
     return moved;
@@ -356,7 +358,7 @@ export class HubSystem {
   }
 
   /**
-   * チュートリアルをスキップ（仕様19-7）: フェーズ0の全段階を完了扱いにし、関連設備・機能を一括解放する。
+   * チュートリアルなし（仕様 #745: 新規作成のときに選ぶ。Hub の画面からは飛ばせない）: フェーズ0の全段階を完了扱いにし、関連設備・機能を一括解放する。
    * 進行が詰まらないよう、まだ終えていない段階で建てる設備（deliveries.json の builds）の建設コストと同じアイテムを渡す。
    * 持ち物に入りきらない分は Hub の保管（クラウド）へ。戻り値は渡した内容 { granted, toCloud, lost }（スキップできなければ false）。
    */
@@ -466,6 +468,7 @@ export class HubSystem {
       history: this.history,
       started: this.started,
       tutorialSkipped: this.tutorialSkipped,
+      guide: this.guide,
       tickets: this.tickets,
       ticketsEarned: this.ticketsEarned,
       features: [...this.factory.features],
@@ -482,6 +485,7 @@ export class HubSystem {
     this.randomTask.loadFrom(saved.randomTask);
     this.challenge.loadFrom(saved.challenge);
     this.tutorialSkipped = Boolean(saved.tutorialSkipped);
+    this.guide = { hidden: Boolean(saved.guide?.hidden), seen: { ...saved.guide?.seen } };
     this.tickets = saved.tickets ?? 0;
     this.ticketsEarned = saved.ticketsEarned ?? this.tickets;
     if (saved.version === 2 || saved.version === 3) {

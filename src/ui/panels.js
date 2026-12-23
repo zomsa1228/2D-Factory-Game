@@ -218,6 +218,7 @@ export class Panels {
       previousBench.setHolding(false);
       this.benchPointer = null;
     }
+    this.game.tutorialGuide?.onPanelRendered(); // チュートリアルの案内を画面の中へ（タイトルのオプションには無い）
   }
 
   header(title, subtitle) {
@@ -544,7 +545,7 @@ export class Panels {
         this.powerSummary(building),
         el('div', { class: 'panel__actions' }, [
           el('button', {
-            class: 'btn btn--primary',
+            class: 'btn btn--primary insert-button',
             type: 'button',
             disabled: !inputItems.some((item) => this.game.inventory.count(item) > 0),
             onclick: () => {
@@ -601,8 +602,9 @@ export class Panels {
     const fuelText = fuels.map((fuel) => `${data.itemName(fuel.item)}（${fuel.energyMJ}MJ・最大出力で毎分${formatNumber((def.generatorMW * 60) / fuel.energyMJ, 1)}個）`).join('、');
     const current = building.fuel;
     const buttons = fuels.map((fuel) => el('button', {
-      class: 'btn',
+      class: 'btn fuel-button',
       type: 'button',
+      dataset: { item: fuel.item },
       disabled: inventory.count(fuel.item) === 0 || !factory.canInsertItem(building, fuel.item),
       onclick: () => {
         const moved = factory.insertFuelFromInventory(building, fuel.item);
@@ -1975,7 +1977,7 @@ export class Panels {
 
   takeButton(building) {
     return el('button', {
-      class: 'btn',
+      class: 'btn take-button',
       type: 'button',
       disabled: !building.output,
       onclick: () => {
@@ -2064,6 +2066,7 @@ export class Panels {
       .map(([id, label]) => el('button', {
       class: `tab${this.hubTab === id ? ' is-active' : ''}`,
       type: 'button',
+      dataset: { tab: id },
       role: 'tab',
       'aria-selected': this.hubTab === id ? 'true' : 'false',
       onclick: () => {
@@ -2436,7 +2439,7 @@ export class Panels {
       const canDeliver = state === 'active' && picked.requirements.some((req) => hub.remainingFor(req) > 0 && inventory.count(req.item) > 0);
       if (state === 'active') {
         actions.append(el('button', {
-          class: 'btn btn--primary',
+          class: 'btn btn--primary deliver-button',
           type: 'button',
           disabled: !canDeliver,
           onclick: () => {
@@ -2459,25 +2462,6 @@ export class Panels {
       }
     }
     content.push(actions);
-    if (hub.inTutorial) {
-      content.push(el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', onclick: (event) => {
-        const button = event.currentTarget;
-        if (button.dataset.armed !== 'true') {
-          button.dataset.armed = 'true';
-          button.textContent = `もう一度押すと、フェーズ0の${hub.tutorial.length}段階を完了扱いにして一括解放します`;
-          return;
-        }
-        const result = hub.skipTutorial();
-        const list = (counts) => Object.entries(counts ?? {}).map(([item, amount]) => `${data.itemName(item)}×${amount}`).join('・');
-        let text = 'チュートリアルをスキップしました（設備を一括解放）';
-        if (result && Object.keys(result.granted).length) text += `。建設用に ${list(result.granted)} を受け取りました`;
-        if (result && Object.keys(result.toCloud).length) text += `。持ち物に入りきらない ${list(result.toCloud)} はHubの保管へ`;
-        if (result && Object.keys(result.lost).length) text += `。入りきらず ${list(result.lost)} は受け取れませんでした`;
-        this.game.hud.toast(text, 'good');
-        this.game.hud.renderBuildPalette();
-        this.render();
-      }, text: 'チュートリアルをスキップ' })]));
-    }
     return content;
   }
 
@@ -3465,6 +3449,7 @@ export class Panels {
     const button = (resource) => el('button', {
       class: `sonar-choice${this.sonarLast === resource ? ' is-last' : ''}`,
       type: 'button',
+      dataset: { resource: resource ?? 'all' },
       onclick: () => choose(resource),
     }, resource
       ? [itemIcon(data, resource), el('span', { text: data.itemName(resource) })]
@@ -3624,9 +3609,8 @@ export class Panels {
       if (entry?.endless) {
         // 無限ワールドは危険を並べた確認画面で同意してから作る（2026-12-03 ユーザー指示）
         showEndlessWorldDialog(game, this.overlay.parentElement ?? document.body, () => {
-          const seed = seedFromText(seedInput.value);
           setStatus('無限ワールドを作っています…', 'info');
-          game.switchWorld({ size: select.value, seed });
+          game.switchWorld(settings());
         });
         return;
       }
@@ -3635,16 +3619,22 @@ export class Panels {
         target.textContent = entry?.warning ? '警告を確認しました。もう一度押すと作成します' : 'もう一度押すと今のワールドを閉じて作成します';
         return;
       }
-      const seed = seedFromText(seedInput.value);
       setStatus('新しいワールドを作っています…', 'info');
-      game.switchWorld({ size: select.value, seed });
+      game.switchWorld(settings());
     }, text: '新しいワールドを作る' });
     updateWarning();
+    // チュートリアルあり／なしは、ワールドを作るときにだけ選ぶ（#745）
+    const tutorialSelect = el('select', { class: 'input', id: 'new-world-tutorial' }, [
+      el('option', { value: 'on', text: 'あり（操作を一つずつ案内）' }),
+      el('option', { value: 'off', text: 'なし（案内なしで開始）' }),
+    ]);
+    const settings = () => ({ size: select.value, seed: seedFromText(seedInput.value), tutorial: tutorialSelect.value === 'on' });
     return el('div', { class: 'save-section' }, [
       el('h3', { class: 'save-section__title', text: '新しいワールド' }),
       el('p', { class: 'save-note', text: `今のワールド: ${sizeLabel(world.sizes?.[world.size])}・シード ${world.seed}。今のワールドは先に保存（JSON書き出し）しておいてください。` }),
       el('label', { class: 'field' }, [el('span', { text: '大きさ' }), select]),
       el('label', { class: 'field' }, [el('span', { text: 'シード値' }), seedInput]),
+      el('label', { class: 'field' }, [el('span', { text: 'チュートリアル' }), tutorialSelect]),
       warning,
       el('div', { class: 'panel__actions' }, [button]),
     ]);

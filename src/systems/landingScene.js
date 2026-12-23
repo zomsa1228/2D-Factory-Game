@@ -5,7 +5,7 @@
  * 脱出ポッドがパラシュートで降りてくる → 地面の手前で逆噴射して着地（揺れ・砂ぼこり）→ ハッチが倒れて主人公が出てくる
  * → Logi の自己紹介（タップで進む）→ 操作を返す。ポッドは飛び去らず、その場に「脱出ポッド」の設備として残る。
  * ポッドを壊す（採掘と同じ調べるボタンを1回。採掘のダイアログは出さない）と「Hubの部品一式」が出てきて、ポッドは光の粒になりながら
- * ゆっくり消える。部品で Hub を建てる手順は、下の HubBuildGuide（建築チュートリアルの専用ダイアログ）が案内する（main.js の hitEscapePod）。
+ * ゆっくり消える。部品で Hub を建てる手順は、ui/tutorialGuide.js（チュートリアルの案内）が示す（main.js の hitEscapePod）。
  * ポッドは Hub を建てる予定の広場の真ん中に降りる（main.escapePodSpot）。
  * 右上の✕でいつでも飛ばせる。シーン中は移動・操作を止め、HUD を隠す。
  * 2026-12-17 ユーザー「その時のキャラの動きがおかしい」: 降りてくる前からキャラが外に立っていた（一人称視点の処理が
@@ -17,7 +17,6 @@ import { PALETTE, POD_HATCH, buildEscapePodModel } from '../render/models.js';
 import { footprintCenter } from '../world/buildGrid.js';
 import { el } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { guide } from '../ui/inputGuide.js';
 import { padHint } from '../ui/padGlyphs.js';
 
 const { TransformNode, MeshBuilder, StandardMaterial, Color3, Vector3 } = BABYLON;
@@ -378,188 +377,5 @@ export class LandingScene {
     this.smokeMat?.dispose();
     if (document.body.classList.contains('is-intro')) this.restoreControls();
     this.game.landing = null;
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/**
- * Hub 建築のチュートリアル（2026-12-17 ユーザー「Hub建築は建築チュートリアルなので専用の指示を専用ダイアログで出したい」）。
- * 脱出ポッドを壊して Hubの部品一式 を取り出したら出す、手順つきの小さなダイアログ。
- * ①建築メニューを開く ②「Hub・特殊」の Hub を選ぶ ③広場に置く を、できた順にチェックしていき、
- * 今やる所の建築メニューのタブ・ボタンを光らせる。Hub を置いたら「完了」を出して閉じる。右上の✕で閉じても、
- * 左上の「はじまり」の「手順を見る」でまた開ける。遊びは止めない（モーダルにしない）
- */
-const GUIDE_STYLE = `
-.hub-guide { position: absolute; z-index: 30; left: calc(10px + var(--safe-left, 0px)); top: calc(214px + var(--safe-top, 0px));
-  width: min(300px, calc(100% - 20px)); box-sizing: border-box; padding: 12px 14px 12px; color: #e8e4da;
-  background: rgba(18, 21, 26, 0.92); border: 1px solid rgba(242, 178, 51, 0.55); border-left: 3px solid #f2b233;
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); pointer-events: auto;
-  animation: hub-guide-in 0.35s ease-out; }
-.hub-guide[hidden] { display: none; }
-@keyframes hub-guide-in { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
-.hub-guide .ui-close-x { position: absolute; top: 6px; right: 8px; width: 26px; height: 26px; min-width: 0; min-height: 0; padding: 0; }
-.hub-guide__eyebrow { font-size: 11px; letter-spacing: 0.12em; color: #f2b233; }
-.hub-guide__title { margin: 2px 0 6px; font-size: 16px; font-weight: 700; }
-.hub-guide__lead { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: #c9c4b8; }
-.hub-guide__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.hub-guide__step { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; font-size: 13px; line-height: 1.45; opacity: 0.55; }
-.hub-guide__step.is-now { opacity: 1; }
-.hub-guide__step.is-done { opacity: 0.6; }
-.hub-guide__step.is-done .hub-guide__text { text-decoration: line-through; text-decoration-color: rgba(232, 228, 218, 0.5); }
-.hub-guide__num { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid rgba(232, 228, 218, 0.5); font-size: 12px; font-weight: 700; }
-.hub-guide__step.is-now .hub-guide__num { background: #f2b233; border-color: #f2b233; color: #15171b; }
-.hub-guide__step.is-done .hub-guide__num { background: #5fe0c8; border-color: #5fe0c8; color: #15171b; }
-.hub-guide__sub { display: block; font-size: 11px; color: #a9a497; }
-.hub-guide__key { display: inline-block; min-width: 1.4em; padding: 0 4px; margin: 0 2px; border: 1px solid rgba(232, 228, 218, 0.6); font-size: 11px; text-align: center; }
-.hub-guide.is-complete { border-color: rgba(95, 224, 200, 0.7); border-left-color: #5fe0c8; }
-.hub-guide.is-complete .hub-guide__eyebrow { color: #5fe0c8; }
-.palette-tabs .tab.is-guide, .palette-item.is-guide { outline: 2px solid #f2b233; outline-offset: -2px; animation: hub-guide-pulse 1.1s ease-in-out infinite; }
-@keyframes hub-guide-pulse { 50% { outline-color: rgba(242, 178, 51, 0.25); } }
-.hud-task__guide { margin-top: 6px; padding: 3px 10px; font-size: 12px; }
-body.is-touch .hub-guide { top: calc(170px + var(--safe-top, 0px)); }
-@media (max-width: 600px) {
-  .hub-guide { top: calc(150px + var(--safe-top, 0px)); left: 8px; width: calc(100% - 16px); padding: 9px 11px; }
-  .hub-guide__lead { display: none; }
-  .hub-guide__step:not(.is-now) { display: none; } /* 2.18.3: 縦画面は今の手順だけ（下の操作ボタンを覆っていた） */
-  .hub-guide__title { font-size: 14px; margin-bottom: 4px; }
-  .hub-guide__step { font-size: 12px; }
-}
-body.is-compact-portrait .hub-guide { top: calc(var(--pc-task-bottom, 140px) + 6px); }
-/* 2.18.3: 狭い画面の建築中は、置き場所が見えるよう、今の手順だけの小さな札にする（画面の真ん中を覆っていた） */
-/* 横画面の低い画面: 左の操作ボタン・スティックに重ならないよう、左上の課題の札の右に、今の手順だけで出す */
-@media (orientation: landscape) and (max-height: 520px) {
-  .hub-guide, body.is-touch .hub-guide { top: calc(50px + var(--safe-top, 0px)); left: calc(min(200px, 26 * var(--vw, 1vw)) + 18px + var(--safe-left, 0px)); width: min(260px, calc(30 * var(--vw, 1vw))); padding: 6px 34px 6px 10px; }
-  .hub-guide.is-building .hub-guide__sub { display: none; }
-  .hub-guide .hub-guide__eyebrow, .hub-guide .hub-guide__lead, .hub-guide .hub-guide__step:not(.is-now) { display: none; }
-  .hub-guide .hub-guide__title { font-size: 13px; margin: 0 0 3px; }
-  .hub-guide .hub-guide__step { font-size: 11px; }
-}
-@media (max-width: 600px), (max-height: 500px) {
-  .hub-guide.is-building { padding: 6px 36px 6px 10px; }
-  .hub-guide.is-building .hub-guide__eyebrow,
-  .hub-guide.is-building .hub-guide__title,
-  .hub-guide.is-building .hub-guide__lead,
-  .hub-guide.is-building .hub-guide__step:not(.is-now) { display: none; }
-}
-`;
-
-const LEAD_TEXT = 'Hub は納品と技術解放の拠点です。取り出した部品一式で、好きな所に1つだけ建てられます。ポッドがあった広場が平らでおすすめです。';
-
-export class HubBuildGuide {
-  constructor(game, uiRoot) {
-    this.game = game;
-    this.uiRoot = uiRoot;
-    this.root = null;
-    this.timer = null;
-  }
-
-  get isOpen() {
-    return Boolean(this.root && !this.root.hidden);
-  }
-
-  /** 今どこまでできたか（0=建築メニューを開く, 1=Hub を選ぶ, 2=置く, 3=完了） */
-  step() {
-    const game = this.game;
-    if (game.hubBuilding) return 3;
-    const build = game.buildMode;
-    if (!build?.active) return 0;
-    if (build.selectedTypeId !== 'hub' || build.removeMode) return 1;
-    return 2;
-  }
-
-  open() {
-    if (this.game.hubBuilding) return;
-    if (!document.getElementById('hub-guide-style')) {
-      document.head.append(el('style', { id: 'hub-guide-style', text: GUIDE_STYLE }));
-    }
-    if (!this.root) this.build();
-    this.root.hidden = false;
-    this.root.classList.remove('is-complete');
-    this.eyebrow.textContent = '建築チュートリアル';
-    this.title.textContent = 'Hub を建てよう';
-    this.lead.textContent = LEAD_TEXT;
-    this.completedAt = null;
-    this.lastStep = -1;
-    this.refresh();
-    clearInterval(this.timer);
-    this.timer = setInterval(() => this.refresh(), 250);
-  }
-
-  close() {
-    clearInterval(this.timer);
-    this.timer = null;
-    if (this.root) this.root.hidden = true;
-    this.highlight(-1);
-  }
-
-  build() {
-    const close = el('button', {
-      class: 'ui-close-x',
-      type: 'button',
-      'aria-label': '閉じる',
-      title: '閉じる',
-      onclick: (event) => {
-        event.stopPropagation();
-        this.close();
-      },
-    }, [icon('x')]);
-    this.eyebrow = el('div', { class: 'hub-guide__eyebrow', text: '建築チュートリアル' });
-    this.title = el('div', { class: 'hub-guide__title', text: 'Hub を建てよう' });
-    this.lead = el('p', { class: 'hub-guide__lead', text: LEAD_TEXT });
-    this.list = el('ol', { class: 'hub-guide__steps' });
-    // 遊びは止めないので、モーダルにはしない（コントローラーの自動フォーカスの対象外）
-    this.root = el('section', { class: 'hub-guide', role: 'region', 'aria-label': '建築チュートリアル: Hub を建てる' }, [close, this.eyebrow, this.title, this.lead, this.list]);
-    this.root.addEventListener('pointerdown', (event) => event.stopPropagation());
-    this.uiRoot.append(this.root);
-  }
-
-  stepContent(index) {
-    if (index === 0) return [guide('span', 'hub-guide__text', '<kb>建築メニューを開く（{build} か右上の「建築」）</kb><touch>右上の「建築」ボタンで建築メニューを開く</touch><pad>{build}で建築メニューを開く</pad>')];
-    if (index === 1) {
-      return [
-        el('span', { class: 'hub-guide__text', text: 'タブ「Hub・特殊」を開いて「Hub」を選ぶ' }),
-        guide('span', 'hub-guide__sub', '<kb|touch>光っている所を押してください</kb|touch><pad>[LB][RB]で選べます</pad>'),
-      ];
-    }
-    return [
-      el('span', { class: 'hub-guide__text', text: '枠が緑の所に置く' }),
-      guide('span', 'hub-guide__sub', '<kb>クリックで決定。</kb><touch>置きたい所をタップして「設置する」で決定。</touch><pad>照準を合わせて[A]で決定。</pad>{rotate} で向きを回せます。5×5 なので広い所に'),
-    ];
-  }
-
-  refresh() {
-    if (!this.root || this.root.hidden) return;
-    const now = this.step();
-    this.root.classList.toggle('is-building', Boolean(this.game.buildMode?.active) && now < 3);
-    if (now >= 3) {
-      this.highlight(-1);
-      if (!this.completedAt) {
-        this.completedAt = performance.now();
-        this.root.classList.add('is-complete');
-        this.eyebrow.textContent = '建築チュートリアル 完了';
-        this.title.textContent = 'Hub を建てました';
-        this.lead.textContent = 'これで会社と回線がつながりました。Hub を調べると納品と技術の解放ができます。左上の課題を進めましょう。';
-        this.list.replaceChildren();
-      } else if (performance.now() - this.completedAt > 5000) this.close();
-      return;
-    }
-    if (now !== this.lastStep) {
-      this.lastStep = now;
-      this.list.replaceChildren(...[0, 1, 2].map((index) => el('li', {
-        class: `hub-guide__step${index < now ? ' is-done' : index === now ? ' is-now' : ''}`,
-      }, [el('span', { class: 'hub-guide__num', text: index < now ? '✓' : String(index + 1) }), el('span', {}, this.stepContent(index))])));
-    }
-    this.highlight(now);
-  }
-
-  /** 建築メニューの「Hub・特殊」タブと Hub のボタンを光らせる（建築メニューは描き直されるので毎回付け直す） */
-  highlight(now) {
-    const palette = this.game.hud?.buildPalette;
-    if (!palette) return;
-    const build = this.game.buildMode;
-    for (const node of palette.querySelectorAll('.is-guide')) node.classList.remove('is-guide');
-    if (now !== 1) return;
-    if (build.category !== 'special') palette.querySelector('.palette-tabs .tab[data-category="special"]')?.classList.add('is-guide');
-    else palette.querySelector('.palette-item[data-type="hub"]')?.classList.add('is-guide');
   }
 }

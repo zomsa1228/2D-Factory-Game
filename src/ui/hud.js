@@ -71,7 +71,7 @@ export class Hud {
       this.viewButton = iconButton('scan-eye', '一人称視点 ⇔ 三人称視点', { key: '@view', iconOnly: true, className: 'btn--view', onclick: () => game.fpAim?.toggleView() }),
       this.muteButton = iconButton('volume-2', '音を消す', { iconOnly: true, className: 'btn--sound', onclick: () => this.refreshMute(game.audio.toggleMute()) }),
       iconButton('map', 'マップ', { key: '@map', iconOnly: true, className: 'btn--map', onclick: () => game.panels.toggle('map') }),
-      iconButton('hammer', '建築', { key: '@build', pad: '@build', onclick: () => game.toggleBuildMode() }),
+      iconButton('hammer', '建築', { key: '@build', pad: '@build', className: 'btn--build', onclick: () => game.toggleBuildMode() }),
       iconButton('backpack', '持ち物', { key: '@inventory', pad: '@inventory', onclick: () => game.panels.toggle('inventory') }),
       iconButton('save', 'セーブ', { onclick: () => game.panels.toggle('save') }),
       this.creativeButton = iconButton('flask-conical', 'クリエイティブ', { className: 'btn--creative', title: 'クリエイティブモード（動作テスト用・全開放・資源不要）', onclick: () => game.panels.toggle('creative') }),
@@ -405,11 +405,7 @@ export class Hud {
         el('div', { class: 'hud-task__eyebrow', text: 'はじまり' }),
         el('div', { class: 'hud-task__title', text: pod ? 'Hub を建てる' : 'Hub を置く' }),
         list,
-        // 部品を取り出した後は、Hub 建築のチュートリアル（専用ダイアログ）をいつでも開き直せる
-        !pod && hasParts ? el('button', { class: 'btn hud-task__guide', type: 'button', text: '手順を見る', onpointerdown: (event) => event.stopPropagation(), onclick: (event) => {
-          event.stopPropagation();
-          this.game.hubGuide?.open();
-        } }) : null,
+        this.guideButton(),
       ].filter(Boolean));
       return;
     }
@@ -458,8 +454,18 @@ export class Hud {
       if (entries.length) title.append(el('span', { class: 'hud-task__raw', text: `原料 ${entries.map(([item, amount]) => `${data.itemName(item)}×${Math.ceil(amount)}`).join('・')}` }));
     }
     this.taskStatus = el('p', { class: 'hud-task__note' });
-    this.taskCard.append(this.taskStatus);
+    this.taskCard.append(...[this.taskStatus, this.guideButton()].filter(Boolean));
     this.updateTaskStatus();
+  }
+
+  /** 閉じたチュートリアルの案内を開き直すボタン（案内が出ている間・案内の無いワールドでは null） */
+  guideButton() {
+    const tutorial = this.game.tutorialGuide;
+    if (!tutorial?.available || !tutorial.hidden) return null;
+    return el('button', { class: 'btn hud-task__guide', type: 'button', text: '手順を見る', onpointerdown: (event) => event.stopPropagation(), onclick: (event) => {
+      event.stopPropagation();
+      tutorial.open();
+    } });
   }
 
   /**
@@ -680,8 +686,8 @@ export class Hud {
     });
     const tools = el('div', { class: 'palette-tools' }, [
       foldButton,
-      iconButton('rotate-cw', '回転', { key: '@rotate', pad: 'X', onclick: () => buildMode.rotate() }),
-      iconButton('trash', '撤去', { key: '@remove', pad: 'Y', className: buildMode.removeMode ? 'is-active' : '', onclick: () => buildMode.toggleRemoveMode() }),
+      iconButton('rotate-cw', '回転', { key: '@rotate', pad: 'X', className: 'palette-rotate', onclick: () => buildMode.rotate() }),
+      iconButton('trash', '撤去', { key: '@remove', pad: 'Y', className: `palette-remove${buildMode.removeMode ? ' is-active' : ''}`, onclick: () => buildMode.toggleRemoveMode() }),
       // 建築メモに足す（2026-12-16）。選んでいる設備を1つ足す。メモは課題の下に出る
       def && !buildMode.removeMode ? iconButton('clipboard-list', 'メモ＋', { title: `${def.name}を建築メモに足す（必要な素材の合計が課題の下に出ます）`, onclick: () => {
         game.buildMemo?.add(def.id);
@@ -689,9 +695,9 @@ export class Hud {
       } }) : null,
       ...levelTools,
       iconButton('layers', buildMode.sliceOn ? 'スライス: 入' : 'スライス: 切', { pad: 'VIEW', title: guideText('縦スライス: いま置く高さの1段上より上を隠して、その層の全体を見る（高さ {levelUp}・{levelDown} に付いてくる）'), className: buildMode.sliceOn ? 'is-active' : '', onclick: () => buildMode.toggleSlice() }),
-      isLine && buildMode.lineStart ? iconButton('undo-2', '取消', { key: 'Esc', pad: 'B', onclick: () => buildMode.cancelLine() }) : null,
+      isLine && buildMode.lineStart ? iconButton('undo-2', '取消', { key: 'Esc', pad: 'B', className: 'palette-cancel', onclick: () => buildMode.cancelLine() }) : null,
       isTouch ? iconButton(buildMode.removeMode ? 'trash' : 'check', confirmText, { pad: 'A', className: 'btn--primary', onclick: () => buildMode.confirm() }) : null,
-      iconButton('log-out', '終了', { key: '@build', keyExtra: buildMode.lineStart ? '' : '/Esc', pad: buildMode.lineStart ? null : 'B', onclick: () => game.toggleBuildMode() }),
+      iconButton('log-out', '終了', { key: '@build', keyExtra: buildMode.lineStart ? '' : '/Esc', pad: buildMode.lineStart ? null : 'B', className: 'palette-exit', onclick: () => game.toggleBuildMode() }),
     ]);
 
     // 案内の言葉は inputGuide.js の書式で書く（入力方法と割り当てに付いてくる。#696・#702〜#704）
