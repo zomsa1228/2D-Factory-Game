@@ -1238,10 +1238,17 @@ body.is-touch .build-camera .btn__short { display: block; font-size: 10px; line-
 .tutorial-guide.is-inline { position: sticky; z-index: 5; inset: auto; top: 0; width: 100%; margin: 0 0 10px; background: var(--plate-solid); }
 body.is-touch .tutorial-guide:not(.is-inline) { top: calc(178px + var(--safe-top)); }
 
-/* 次に押すUI・触る所の光 */
-.is-guide { outline: 3px solid var(--amber) !important; outline-offset: 2px; animation: guide-pulse 1.1s ease-in-out infinite; }
-.palette-item.is-guide, .tab.is-guide { outline-offset: -3px; }
-@keyframes guide-pulse { 50% { outline-color: var(--amber-dim); box-shadow: 0 0 0 7px rgba(240, 138, 44, 0.28); } }
+/* 次に押すUI・触る所の光。ボタンやマスは clip-path で角を切っていて外側の枠は消えるので、必ず内側に描く。
+   選択中の印（橙の枠）と見分けられるように、白い枠と橙の枠を重ねて明滅させる */
+.is-guide {
+  outline: 2px solid var(--ink) !important;
+  outline-offset: -2px !important;
+  box-shadow: inset 0 0 0 4px var(--amber) !important;
+  animation: guide-pulse 1.1s ease-in-out infinite;
+}
+/* スティックは四角い入れ物の中に円を描いているので、光も円に合わせる */
+.fps-stick.is-guide { border-radius: 50%; }
+@keyframes guide-pulse { 50% { filter: brightness(1.45); } }
 .guide-marker { position: absolute; left: 0; top: 0; z-index: 12; display: grid; justify-items: center; color: var(--amber); pointer-events: none; }
 .guide-marker[hidden] { display: none; }
 .guide-marker__arrow { order: 2; display: grid; place-items: center; width: 34px; height: 34px; color: var(--amber-ink); background: var(--amber); border-radius: 50%; }

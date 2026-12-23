@@ -674,14 +674,17 @@ export class TutorialGuide {
     }
     const [first] = raw;
     if (first) return this.gatherStep(first[0], this.game.inventory.count(first[0]) + first[1]);
-    return this.craftStep(crafts[0]);
+    return this.craftStep(crafts[0], crafts.slice(1).map((craft) => craft.item));
   }
 
-  craftStep({ recipe, station, item, runs }) {
+  craftStep({ recipe, station, item, runs }, later = []) {
     const inside = () => {
       const amount = runs * recipe.outputs[0].amount;
       const label = `${this.name(item)}（あと${amount}個）`;
-      if (station.selectedId !== recipe.id) return { text: click(this.name(item)), role: `材料は ${recipe.inputs.map((entry) => `${this.name(entry.item)}×${entry.amount}`).join('・')} です`, ui: [`.panel .craft-tile[data-recipe="${recipe.id}"]`] };
+      // 別の物を作り続けているときは、もう足りていて次へ進めることも伝える
+      const making = station.holding ? station.selected?.outputs[0].item : null;
+      const enough = making && making !== item && !later.includes(making) ? `いま作っている${this.name(making)}は、もう足りています。` : '';
+      if (station.selectedId !== recipe.id) return { text: click(this.name(item)), role: `${enough}材料は ${recipe.inputs.map((entry) => `${this.name(entry.item)}×${entry.amount}`).join('・')} です`, ui: [`.panel .craft-tile[data-recipe="${recipe.id}"]`] };
       if (station.holding) return { text: `${label}ができるまで、そのまま作り続ける`, role: '短く押すと、手を離しても続けて作ります', ui: ['.craft-bench__button'] };
       return { text: `<kb>「製作」を長押し（{jump} なら1回押す）</kb><touch>「製作」を1本指で長押し</touch><pad>[X]を長押し</pad>して${label}を作る`, role: '短く押すと、手を離しても続けて作ります', ui: ['.craft-bench__button'], mistake: this.game.inventory.spaceFor(item) < recipe.outputs[0].amount ? { reason: '持ち物がいっぱいで作れません', fix: 'Hub の「保管」タブに、いらない物を入れて空きを作ります' } : null };
     };
