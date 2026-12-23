@@ -9,7 +9,6 @@
  * 電力はプロトタイプ範囲外のため、全設備が電力なしで稼働する（仮）。
  * ベルトもプロトタイプ範囲外のため、設備への投入・取り出しはプレイヤーが手で行う。
  */
-import { TargetIndex } from './targetIndex.js';
 import { WallSystem } from './walls.js';
 import { CellType, footprintCells } from '../world/buildGrid.js';
 import { Space3D } from '../world/space3d.js';
@@ -21,6 +20,7 @@ import { StorageBox, isStorageDef, storageOf, storageCanAccept, storageNextOutpu
 import { FluidSystem, isFluidItem } from './fluids.js';
 import { pipeFrom } from './pipeLinks.js';
 import { slopeAlong as shapeAlong, slopeHeight, foundationSlopeCode } from '../world/slopeShape.js';
+import { TargetIndex } from './targetIndex.js';
 
 /** 輸送設備（地面に置いても上を歩ける） */
 /** 2×2単位の設備（土台など）が覆うマス */
