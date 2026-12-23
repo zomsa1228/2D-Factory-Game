@@ -152,10 +152,12 @@ export class RandomTaskSystem {
 /**
  * 三次元チャレンジ（2026-12-16 ユーザー決定。「一旦最初から解放しっぱなし」）。
  *
- * - チャレンジ端末（最初から置ける）で段階を選ぶと、端末のまわりに排出口（challenge_emitter）と投入口（challenge_intake）が出る。
+ * - 端末とエリアは一体の設備（2026-12-22 仕様。5×5・7×7・9×9・11×11・13×13、最初から置ける）。端末がまわりにエリアを作るのではない。
+ * - 端末で段階を選ぶと、エリアの中の排出口（challenge_emitter）と投入口（challenge_intake）が動き出す。
+ * - 段階ごとに要るエリアの広さ（stage.area）があり、それ以上の広さの端末で遊べる（どの広さで何を遊べるかは仮。Claude判断）。
  * - 排出口は決まった資源を決まった速さ（rate 個/分）で出す。burst のある排出口は burst 個ずつまとめて出す（上の段階）。
  * - 投入口に届いた数を直近 seconds 秒で数え、始めてから seconds 秒たった後に「1分あたり target 個」以上ならクリア。
- * - 段階式（phases.json の challenges.stages、置き場所は端末からの相対位置）と、レベルを選ぶ自動生成（乱数はシードと通し番号）がある。
+ * - 段階式（phases.json の challenges.stages、置き場所はエリアの中のマス）と、レベルを選ぶ自動生成（乱数はシードと通し番号）がある。
  * - 報酬: 段階の初回クリアでチケット（stage.tickets）と称号（stage.title）。2回目以降は repeatTickets。自動生成はレベルと同じ枚数。
  * - クリア・やめる・端末を撤去すると、排出口と投入口は消える（プレイヤーが敷いたベルトは残る）。数値は仮値（Claude判断）。
  */
@@ -192,23 +194,45 @@ export class ChallengeSystem {
     return this.stages.find((stage) => stage.id === id) ?? null;
   }
 
-  /** 自動生成のレイアウト（level 1〜5） */
-  generate(level, serial) {
+  /** 端末のエリアの1辺（マス） */
+  areaOf(terminal) {
+    return this.data.buildings.get(terminal.typeId)?.area ?? 0;
+  }
+
+  /** 自動生成のレベルに要るエリアの1辺（レベル1=5×5 〜 レベル5=13×13） */
+  areaForLevel(level) {
+    return 3 + level * 2;
+  }
+
+  /** 自動生成のレイアウト（level 1〜5）。size×size のエリアの中に、投入口を真ん中、排出口を外側に置く */
+  generate(level, serial, size) {
     const cfg = { items: ['iron_ore', 'copper_ore', 'limestone', 'coal'], ...(this.config.random ?? {}) };
     const random = createSeededRandom(((this.seed ^ 0x3d3c4a1) + Math.imul(serial, 2654435761) + level * 7919) >>> 0);
     const count = [1, 2, 2, 3, 4][level - 1] ?? 2;
-    const radius = 8 + level * 3;
+    const middle = (size - 1) / 2;
+    const intake = { x: middle, z: middle };
+    // 外周と、その1マス内側から選ぶ。端末のまわりと、排出口どうしが近い所は除く
+    const edge = [];
+    for (let x = 0; x < size; x += 1) {
+      for (let z = 0; z < size; z += 1) {
+        const ring = Math.min(x, z, size - 1 - x, size - 1 - z);
+        if (ring > (size >= 9 ? 1 : 0) || x + z < 3) continue;
+        // 投入口（2×2）の前後の、ベルトをつなぐマスは空けておく
+        if (x >= intake.x - 1 && x <= intake.x + 2 && z >= intake.z - 1 && z <= intake.z + 2) continue;
+        edge.push({ x, z });
+      }
+    }
     const emitters = [];
-    const base = random() * Math.PI * 2;
     for (let k = 0; k < count; k += 1) {
-      const angle = base + (k / count) * Math.PI * 2 + (random() - 0.5) * 0.8;
-      const distance = radius + Math.floor(random() * 5);
+      const free = edge.filter((cell) => emitters.every((entry) => Math.abs(entry.x - cell.x) + Math.abs(entry.z - cell.z) >= 4));
+      if (!free.length) break;
+      const cell = free[Math.floor(random() * free.length)];
       const rate = Math.min(90, 20 + level * 8 + Math.floor(random() * 3) * 5);
       const burst = level >= 3 && k % 2 === 1 ? 10 + level * 3 : 0;
-      emitters.push({ dx: Math.round(Math.cos(angle) * distance), dz: Math.round(Math.sin(angle) * distance), dy: level >= 4 && k % 2 === 0 ? 1 : 0, item: cfg.items[Math.floor(random() * cfg.items.length)], rate, burst });
+      emitters.push({ ...cell, dy: level >= 4 && k % 2 === 0 ? 1 : 0, item: cfg.items[Math.floor(random() * cfg.items.length)], rate, burst });
     }
     const total = emitters.reduce((sum, entry) => sum + entry.rate, 0);
-    return { id: `random_${level}`, name: `自動生成 レベル${level}`, level, intake: { dx: 2, dz: 0 }, emitters, target: Math.max(10, Math.floor((total * 0.8) / 5) * 5), tickets: level };
+    return { id: `random_${level}`, name: `自動生成 レベル${level}`, level, area: size, intake, emitters, target: Math.max(10, Math.floor((total * 0.8) / 5) * 5), tickets: level };
   }
 
   /** 排出口の向き: 正面の1マス先が投入口にいちばん近い向き */
@@ -227,29 +251,33 @@ export class ChallengeSystem {
     return best;
   }
 
-  /** layout を端末のまわりに置く。置けなければ置いた分を消して理由を返す */
+  /** layout を端末のエリアの中に置く。置けなければ置いた分を消して理由を返す */
   placeLayout(terminal, layout) {
+    const def = this.data.buildings.get(terminal.typeId);
+    // 段階より広いエリアでは真ん中に寄せる
+    const offset = Math.floor((def.area - layout.area) / 2);
+    const cellAt = (x, z) => localToWorldCell(def, terminal, x + offset, z + offset);
+    const floor = terminal.y ?? 0;
     const placed = [];
-    const fail = (reason) => {
+    const fail = (what, reason) => {
       this.removing = true;
       for (const id of placed) this.factory.remove(id, { force: true });
       this.removing = false;
-      return { ok: false, reason };
+      return { ok: false, reason: reason === 'ほかの物と重なっています' ? `${what}の場所に物があります。エリアの中を片付けてから始めてください` : `${what}を置けません（${reason}）` };
     };
-    const ix = terminal.x + layout.intake.dx;
-    const iz = terminal.z + layout.intake.dz;
-    const intake = this.factory.place('challenge_intake', ix, iz, 0, null, { free: true });
-    if (!intake.ok) return fail(`投入口を置けません（${intake.reason}）`);
+    const a = cellAt(layout.intake.x, layout.intake.z);
+    const b = cellAt(layout.intake.x + 1, layout.intake.z + 1);
+    const ix = Math.min(a.x, b.x);
+    const iz = Math.min(a.z, b.z);
+    const intake = this.factory.place('challenge_intake', ix, iz, terminal.rotation, null, { free: true, y: floor });
+    if (!intake.ok) return fail('投入口', intake.reason);
     placed.push(intake.building.id);
     const emitters = [];
     for (const entry of layout.emitters) {
-      const x = terminal.x + entry.dx;
-      const z = terminal.z + entry.dz;
-      const y = entry.dy ? this.factory.terrainTop?.(x, z) + entry.dy : undefined;
-      const rotation = this.facingToward(x, z, ix + 1, iz + 1);
-      let result = this.factory.place('challenge_emitter', x, z, rotation, null, { free: true, y });
-      if (!result.ok && entry.dy) result = this.factory.place('challenge_emitter', x, z, rotation, null, { free: true });
-      if (!result.ok) return fail(`排出口を置けません（${result.reason}）`);
+      const { x, z } = cellAt(entry.x, entry.z);
+      const rotation = this.facingToward(x, z, ix + 0.5, iz + 0.5);
+      const result = this.factory.place('challenge_emitter', x, z, rotation, null, { free: true, y: floor + (entry.dy ?? 0) });
+      if (!result.ok) return fail('排出口', result.reason);
       placed.push(result.building.id);
       emitters.push({ id: result.building.id, item: entry.item, rate: entry.rate, burst: entry.burst ?? 0, progress: 0 });
     }
@@ -258,16 +286,19 @@ export class ChallengeSystem {
 
   /** 始める。spec = { stage: id } か { level: 1〜5 } */
   start(terminal, spec) {
-    if (this.active) this.end();
+    const size = this.areaOf(terminal);
     let layout = spec.stage ? this.stageById(spec.stage) : null;
+    const level = Math.max(1, Math.min(5, spec.level ?? 1));
+    const need = layout ? layout.area : this.areaForLevel(level);
+    if (size < need) return { ok: false, reason: `${need}×${need}以上のチャレンジ端末で遊べます` };
+    if (this.active) this.end();
     let result = null;
     if (layout) result = this.placeLayout(terminal, layout);
     else {
-      const level = Math.max(1, Math.min(5, spec.level ?? 1));
       // 自動生成は置ける配置が出るまで作り直す
       for (let attempt = 0; attempt < 24; attempt += 1) {
         this.generated += 1;
-        layout = this.generate(level, this.generated);
+        layout = this.generate(level, this.generated, size);
         result = this.placeLayout(terminal, layout);
         if (result.ok) break;
       }
@@ -281,6 +312,7 @@ export class ChallengeSystem {
       tickets: layout.tickets ?? 1,
       title: layout.title ?? null,
       terminalId: terminal.id,
+      inArea: true,
       intakeId: result.intakeId,
       emitters: result.emitters,
       ids: result.ids,
@@ -398,7 +430,8 @@ export class ChallengeSystem {
     this.tickCount = saved.tickCount ?? 0;
     const active = saved.active;
     // 排出口・投入口が読み込めていなければ、チャレンジはやめた扱い
-    if (active && [active.intakeId, ...active.emitters.map((entry) => entry.id)].every((id) => this.factory.buildings.has(id))) this.active = active;
+    // エリア一体になる前（端末のまわりに出していたころ）の挑戦もやめた扱い
+    if (active?.inArea && [active.intakeId, ...active.emitters.map((entry) => entry.id)].every((id) => this.factory.buildings.has(id))) this.active = active;
     else if (active) {
       this.removing = true;
       for (const id of active.ids ?? []) if (this.factory.buildings.has(id)) this.factory.remove(id, { force: true });

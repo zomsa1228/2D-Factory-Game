@@ -18,7 +18,7 @@ import { SoundHooks } from './systems/soundHooks.js';
 import { ObjectScanner, Detonator, Chainsaw, RockBombs } from './systems/equipmentTools.js';
 import { PerfMonitor } from './core/perfMonitor.js';
 import { BuildGrid, CellType, footprintCenter, rotatedSize } from './world/buildGrid.js';
-import { buildingCells, localToWorldCell } from './systems/shapes.js';
+import { buildingCells, interactionRect, localToWorldCell } from './systems/shapes.js';
 import { dockArrowsAround, trackTerminalArrows, roadTerminalArrows } from './render/vehicleDockArrows.js';
 import { generateWorld } from './world/worldGenerator.js';
 import { generateChunkedWorld } from './world/chunkWorld.js';
@@ -269,7 +269,7 @@ class Game {
     this.renderer = new WorldRenderer(this.scene, data);
     this.renderer.isTreeCut = (id) => this.cutTrees.has(id);
     this.renderer.removedRocks = this.removedRocks;
-    this.renderer.isCoverBlocked = (x, z) => Boolean(this.grid.get(x, z)) || this.factory.hasGroundFoundation(x, z);
+    this.renderer.isCoverBlocked = (x, z) => Boolean(this.grid.get(x, z)) || this.factory.hasGroundFoundation(x, z) || this.factory.challengeAreas.has(`${x},${z}`);
     this.renderer.buildTerrain(this.worldConfig, this.layout);
     this.farmRenderer = new FarmRenderer(this.scene, this);
     this.playerModel = this.renderer.createPlayer();
@@ -792,6 +792,21 @@ class Game {
     return false;
   }
 
+  /** 端末だけだった古いチャレンジ端末を、端末のマスを動かさずに 5×5 のエリア一体で置く。4つの向きのどれでも置けなければ false */
+  placeChallengeArea(building) {
+    const def = this.data.buildings.get(building.typeId);
+    const y = building.y ?? 0;
+    for (let turn = 0; turn < 4; turn += 1) {
+      const rotation = (building.rotation + turn) % 4;
+      const terminal = localToWorldCell(def, { x: 0, z: 0, rotation }, 0, 0);
+      const x = building.x - terminal.x;
+      const z = building.z - terminal.z;
+      if (this.factory.challengeAreaProblem(def, x, y, z, rotation)) continue;
+      if (this.factory.place(building.typeId, x, z, rotation, { ...building, x, z, y, rotation }).ok) return true;
+    }
+    return false;
+  }
+
   /** 置く位置にあるのがベルト・パイプだけなら、それを撤去して置く（返却は refundUnplaced で） */
   clearAndPlace(def, building, cell, refunds, tryAt) {
     const removed = [];
@@ -892,6 +907,7 @@ class Game {
     this.factory.unlocked = new Set([...saved.factory.unlocked, ...[...this.data.buildings.values()].filter((def) => def.unlockedAtStart).map((def) => def.id)]);
     const legacyFoundations = [];
     const legacyWires = [];
+    const oldChallengeTerminals = [];
     const refunds = [];
     // 1.4.1（2026-12-09）: 製錬炉などを見た目の大きさに広げた。それより前のセーブのこれらの設備は、ほかの設備を
     // 全部置いてから、元のマスを含む位置にずらして置き直す（先に置くと、隣のベルトが重なって消えるため）。
@@ -921,6 +937,11 @@ class Game {
         legacyWires.push(building);
         continue;
       }
+      // 端末だけ（1×1）だった古いチャレンジ端末は、ほかの設備を全部置いてから、エリア一体の形で置き直す
+      if (building.typeId === 'challenge_terminal' && !building.area) {
+        oldChallengeTerminals.push(building);
+        continue;
+      }
       const placed = this.factory.place(building.typeId, building.x, building.z, building.rotation, building);
       // 2026-12-05 設備の大きさを変えた。新しい大きさで重なって置けなかった設備は素材を返す
       if (!placed.ok && this.data.buildings.has(building.typeId)) refunds.push(building);
@@ -928,6 +949,7 @@ class Game {
     for (const building of widened.values()) {
       if (!this.placeWidened(building, refunds, oldSizeOf(building.typeId, sizeVersion))) refunds.push(building);
     }
+    for (const building of oldChallengeTerminals) if (!this.placeChallengeArea(building)) refunds.push(building);
     if (this.widenedMoved) {
       this.hud.toast(`大きさが変わった設備 ${this.widenedMoved} 台は、隣に物があって元の向きのまま置き直せなかったので、位置をずらしました。出入口のベルト・パイプをつなぎ直してください`, 'warn');
       this.widenedMoved = 0;
@@ -1270,11 +1292,11 @@ class Game {
       if (def.kind === 'belt' || def.kind === 'splitter' || def.kind === 'merger') continue;
       // 壁・柵・銅線・土台は調べる対象にしない（2026-12-05）
       if ((FARM_SILENT_KINDS.has(def.kind) && !(def.kind === 'wall' && def.gate)) || TARGET_EXCLUDED_KINDS.has(def.kind) || (def.kind === 'fence' && !def.gate)) continue;
-      const size = rotatedSize(def.size, building.rotation);
-      // 占有範囲の長方形までの距離
-      const dx = Math.max(building.x - position.x, 0, position.x - (building.x + size.width));
-      const dz = Math.max(building.z - position.z, 0, position.z - (building.z + size.depth));
-      const center = def.kind === 'wall' ? (({ cx, cz }) => ({ x: cx, z: cz }))(wallBox(def, building)) : footprintCenter(building.x, building.z, def.size, building.rotation);
+      const rect = interactionRect(def, building);
+      // 占有範囲（エリア一体の設備は端末）の長方形までの距離
+      const dx = Math.max(rect.x - position.x, 0, position.x - (rect.x + rect.width));
+      const dz = Math.max(rect.z - position.z, 0, position.z - (rect.z + rect.depth));
+      const center = def.kind === 'wall' ? (({ cx, cz }) => ({ x: cx, z: cz }))(wallBox(def, building)) : { x: rect.x + rect.width / 2, z: rect.z + rect.depth / 2 };
       const farmAction = this.farmBuildingAction(building, def);
       if (farmAction) {
         consider({
@@ -2717,9 +2739,9 @@ class Game {
       const building = this.factory.buildings.get(picked.buildingId);
       if (!building) return null;
       const def = this.data.buildings.get(building.typeId);
-      const size = rotatedSize(def.size, building.rotation);
-      const dx = Math.max(building.x - position.x, 0, position.x - (building.x + size.width));
-      const dz = Math.max(building.z - position.z, 0, position.z - (building.z + size.depth));
+      const rect = interactionRect(def, building);
+      const dx = Math.max(rect.x - position.x, 0, position.x - (rect.x + rect.width));
+      const dz = Math.max(rect.z - position.z, 0, position.z - (rect.z + rect.depth));
       return { kind: def.kind === 'hub' ? 'hub' : 'building', building, distance: Math.hypot(dx, dz), range: this.data.config.player.interactRange };
     }
     return null;

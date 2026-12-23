@@ -3628,15 +3628,16 @@
     },
     {
       "id": "challenge_terminal",
-      "name": "チャレンジ端末",
+      "name": "チャレンジ端末 5×5",
       "kind": "challenge_terminal",
       "category": "special",
-      "model": "challenge_terminal",
+      "model": "challenge_terminal_5",
       "size": {
-        "width": 1,
-        "depth": 1,
+        "width": 5,
+        "depth": 5,
         "height": 1.8
       },
+      "area": 5,
       "placement": "ground",
       "unlockedAtStart": true,
       "cost": [
@@ -3645,7 +3646,95 @@
           "amount": 5
         }
       ],
-      "description": "三次元チャレンジを始める端末。段階を選ぶと、まわりに排出口と投入口が出る。排出口から出る資源をベルトで投入口へ運び、1分間に届いた数が目標に届けばクリア（チケットと称号）。最初から置ける。"
+      "description": "端末と5×5のエリアが一体になった、三次元チャレンジの場所。平らな所に置く。端末で段階を選び、エリアの排出口から出る資源をベルトで投入口へ運ぶ。1分間に届いた数が目標に届けばクリア（チケットと称号）。広いエリアほど、上の段階も遊べる。"
+    },
+    {
+      "id": "challenge_terminal_7",
+      "name": "チャレンジ端末 7×7",
+      "kind": "challenge_terminal",
+      "category": "special",
+      "model": "challenge_terminal_7",
+      "size": {
+        "width": 7,
+        "depth": 7,
+        "height": 1.8
+      },
+      "area": 7,
+      "placement": "ground",
+      "unlockedAtStart": true,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 5
+        }
+      ],
+      "description": "端末と7×7のエリアが一体になった、三次元チャレンジの場所。平らな所に置く。端末で段階を選び、エリアの排出口から出る資源をベルトで投入口へ運ぶ。1分間に届いた数が目標に届けばクリア（チケットと称号）。広いエリアほど、上の段階も遊べる。"
+    },
+    {
+      "id": "challenge_terminal_9",
+      "name": "チャレンジ端末 9×9",
+      "kind": "challenge_terminal",
+      "category": "special",
+      "model": "challenge_terminal_9",
+      "size": {
+        "width": 9,
+        "depth": 9,
+        "height": 1.8
+      },
+      "area": 9,
+      "placement": "ground",
+      "unlockedAtStart": true,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 5
+        }
+      ],
+      "description": "端末と9×9のエリアが一体になった、三次元チャレンジの場所。平らな所に置く。端末で段階を選び、エリアの排出口から出る資源をベルトで投入口へ運ぶ。1分間に届いた数が目標に届けばクリア（チケットと称号）。広いエリアほど、上の段階も遊べる。"
+    },
+    {
+      "id": "challenge_terminal_11",
+      "name": "チャレンジ端末 11×11",
+      "kind": "challenge_terminal",
+      "category": "special",
+      "model": "challenge_terminal_11",
+      "size": {
+        "width": 11,
+        "depth": 11,
+        "height": 1.8
+      },
+      "area": 11,
+      "placement": "ground",
+      "unlockedAtStart": true,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 5
+        }
+      ],
+      "description": "端末と11×11のエリアが一体になった、三次元チャレンジの場所。平らな所に置く。端末で段階を選び、エリアの排出口から出る資源をベルトで投入口へ運ぶ。1分間に届いた数が目標に届けばクリア（チケットと称号）。広いエリアほど、上の段階も遊べる。"
+    },
+    {
+      "id": "challenge_terminal_13",
+      "name": "チャレンジ端末 13×13",
+      "kind": "challenge_terminal",
+      "category": "special",
+      "model": "challenge_terminal_13",
+      "size": {
+        "width": 13,
+        "depth": 13,
+        "height": 1.8
+      },
+      "area": 13,
+      "placement": "ground",
+      "unlockedAtStart": true,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 5
+        }
+      ],
+      "description": "端末と13×13のエリアが一体になった、三次元チャレンジの場所。平らな所に置く。端末で段階を選び、エリアの排出口から出る資源をベルトで投入口へ運ぶ。1分間に届いた数が目標に届けばクリア（チケットと称号）。広いエリアほど、上の段階も遊べる。"
     },
     {
       "id": "challenge_emitter",
@@ -3671,7 +3760,7 @@
         }
       ],
       "cost": [],
-      "description": "三次元チャレンジの間だけ出る排出口。決まった資源を決まった速さで出す（上の段階ではまとめて出す）。チャレンジが終わると消える。"
+      "description": "チャレンジのエリアの排出口。挑戦している間だけ出ていて、決まった資源を決まった速さで出す（上の段階ではまとめて出す）。"
     },
     {
       "id": "challenge_intake",
@@ -3718,7 +3807,7 @@
         }
       ],
       "cost": [],
-      "description": "三次元チャレンジの投入口。前と後ろに入口が2つずつ。届いた資源の数を1分ごとに数える。チャレンジが終わると消える。"
+      "description": "チャレンジのエリアの投入口。挑戦している間だけ出ていて、前と後ろに入口が2つずつある。届いた資源の数を1分ごとに数える。"
     },
     {
       "id": "fluid_tank_mk1",
