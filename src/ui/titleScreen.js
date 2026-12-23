@@ -5,7 +5,9 @@
  *
  * - ページを開いたらこの画面だけを出す。ゲーム（Babylon・ワールド）はまだ作らない。
  *   ニューゲーム・ロードで始めるときに onStart を呼び、main.js が読み込み画面を出してワールドを作る
- * - 背景はユーザー提供の主人公イラスト（images/title-bg.webp・title-bg-small.webp）。タイトル画面の背景専用
+ * - 背景はユーザー提供の主人公のループ動画（images/title-loop.mp4、9秒・音なし）。タイトル画面の背景専用。
+ *   動画が流れ始めるまでと、流せないとき（動きを減らす設定・データ節約・省電力など）は、同じ絵の静止画
+ *   （images/title-bg.webp）を見せる
  * - ニューゲーム: 大きさとシードを選ぶ（ブラウザ内セーブがあれば2回押しで上書きを確かめる）
  * - ロード: 前回の続き（ブラウザ内セーブ）・JSONファイル・貼り付け・動作テスト用セーブ。どれもワールドを作ってから読み込む
  * - オプション: ゲームと同じオプション画面（panels 'options'）を、ゲームの代わりの最小限の部品（設定・効果音）で開く。
@@ -25,6 +27,9 @@ import { readPad, PAD } from '../input/gamepad.js';
 import { saveStore } from '../core/saveStore.js';
 
 export const GAME_TITLE = 'Logistories';
+const TITLE_VIDEO = 'images/title-loop.mp4';
+/** 動画をもう一度流してよい操作（ブラウザが「触れた」と認めるもの） */
+const VIDEO_GESTURES = ['touchend', 'pointerup', 'click', 'keydown'];
 const SAVE_FORMAT = 'factory-prototype-world';
 const PAD_NAME_OF = Object.fromEntries(Object.entries(PAD).map(([name, index]) => [index, name]));
 const NAV_DELAY = 0.38;
@@ -37,6 +42,16 @@ export function shouldSkipTitle(pendingWorld) {
 }
 
 const isTouchOnly = () => Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)').matches);
+
+/** ファイルの中身を data: の文字列にする */
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
 
 export class TitleScreen {
   /**
@@ -76,19 +91,18 @@ export class TitleScreen {
       padHint('B', '戻る', 'title-hints__pad'),
     ]);
 
-    // 背景: 横長の画面は大きい方、狭い画面は小さい方（srcset でブラウザが選ぶ）
-    const background = el('img', {
-      class: 'title-screen__bg',
+    // 背景の静止画。動画はこの上に重ねる
+    const still = el('img', {
+      class: 'title-screen__bg-media',
       src: 'images/title-bg.webp',
-      srcset: 'images/title-bg-small.webp 960w, images/title-bg.webp 1672w',
-      sizes: '100vw',
       alt: '',
       decoding: 'async',
       draggable: 'false',
     });
+    this.background = el('div', { class: 'title-screen__bg', 'aria-hidden': 'true' }, [still]);
 
     this.root = el('div', { class: 'title-screen is-ready', role: 'dialog', 'aria-modal': 'true', 'aria-label': GAME_TITLE }, [
-      background,
+      this.background,
       el('div', { class: 'title-screen__shade', 'aria-hidden': 'true' }),
       el('div', { class: 'title-screen__frame', 'aria-hidden': 'true' }, [
         el('span', { class: 'title-corner title-corner--tl' }),
@@ -110,6 +124,7 @@ export class TitleScreen {
       ]),
     ]);
     root.append(this.root);
+    this.startVideo();
     document.body.classList.add('is-title');
     // スマホ（タッチ）ではキー操作の案内を出さない
     if (isTouchOnly()) document.body.classList.add('is-touch');
@@ -131,6 +146,74 @@ export class TitleScreen {
 
   get visible() {
     return Boolean(this.root?.isConnected) && !this.closing;
+  }
+
+  /* ---------------- 背景の動画 ---------------- */
+  /** 背景の動画を読み込んで流す。流せなければ静止画のまま */
+  async startVideo() {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) return;
+    let blob = null;
+    try {
+      const response = await fetch(TITLE_VIDEO);
+      if (response.ok) blob = new Blob([await response.arrayBuffer()], { type: 'video/mp4' });
+    } catch {
+      // 読み込めなければ、下の「ファイルのまま」だけを試す
+    }
+    if (!this.visible) return;
+
+    const video = document.createElement('video');
+    video.className = 'title-screen__bg-media title-screen__bg-video';
+    // iPhone は「音なし・画面の中で再生」の指定が属性として付いていないと、自動で流さないことがある
+    video.defaultMuted = true;
+    video.muted = true;
+    video.loop = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.disablePictureInPicture = true;
+    video.addEventListener('playing', () => video.classList.add('is-playing'), { once: true });
+    video.addEventListener('error', () => this.nextVideoSource());
+    this.video = video;
+    // 渡し方を順に試す。丸ごと読み込んだもの（分割読み込みに応えない配信元やオフラインでも流せる）→
+    // ファイルのまま → 文字列にしたもの（Safari は枠の中のページで1つ目を断ることがある）
+    this.videoSources = [
+      ...(blob ? [() => { this.videoUrl = URL.createObjectURL(blob); return this.videoUrl; }] : []),
+      () => TITLE_VIDEO,
+      ...(blob ? [() => blobToDataUrl(blob)] : []),
+    ];
+    // 自動再生が止められた端末（省電力など）では、画面に触れたときに流す。
+    // 指を置いた瞬間（pointerdown）は Safari では操作と見なされないので、離したときのイベントで試す
+    this.onVideoGesture = () => { if (!this.closing && this.video?.paused) this.playVideo(); };
+    for (const type of VIDEO_GESTURES) window.addEventListener(type, this.onVideoGesture, { capture: true, passive: true });
+    this.background.append(video);
+    this.nextVideoSource();
+  }
+
+  /** 次の渡し方で動画を流す。全部だめなら片付けて静止画のままにする */
+  async nextVideoSource() {
+    const next = this.videoSources?.shift();
+    if (!next) {
+      this.stopVideo();
+      return;
+    }
+    const url = await next();
+    if (!this.video || this.closing) return;
+    this.video.src = url;
+    this.playVideo();
+  }
+
+  /** 流す。止められたら（NotAllowedError）次に触れたときにもう一度試す */
+  playVideo() {
+    this.video.play().catch(() => {});
+  }
+
+  /** 動画を片付けてメモリを空ける */
+  stopVideo() {
+    if (!this.video) return;
+    for (const type of VIDEO_GESTURES) window.removeEventListener(type, this.onVideoGesture, true);
+    this.video.pause();
+    this.video.remove();
+    this.video = null;
+    if (this.videoUrl) URL.revokeObjectURL(this.videoUrl);
   }
 
   click() {
@@ -592,6 +675,7 @@ export class TitleScreen {
   close() {
     if (!this.root || this.closing) return;
     this.closing = true;
+    this.video?.pause(); // 始めるボタンの操作で流れ出さないよう、下の片付けまで止めておく
     this.panels?.close();
     document.removeEventListener('keydown', this.onKey, true);
     window.removeEventListener('pointerdown', this.onPointer, true);
@@ -600,6 +684,7 @@ export class TitleScreen {
     document.activeElement?.blur?.();
     this.root.classList.add('is-leaving');
     setTimeout(() => {
+      this.stopVideo();
       this.root?.remove();
       this.root = null;
     }, 420);
