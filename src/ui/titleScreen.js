@@ -7,7 +7,7 @@
  *   ニューゲーム・ロードで始めるときに onStart を呼び、main.js が読み込み画面を出してワールドを作る
  * - 背景はユーザー提供の主人公のループ動画（images/title-loop.mp4、9秒・音なし）。タイトル画面の背景専用。
  *   動画が流れ始めるまでと、流せないとき（動きを減らす設定・データ節約・省電力など）は、同じ絵の静止画
- *   （images/title-bg.webp・title-bg-small.webp）を見せる
+ *   （images/title-bg.webp）を見せる
  * - ニューゲーム: 大きさとシードを選ぶ（ブラウザ内セーブがあれば2回押しで上書きを確かめる）
  * - ロード: 前回の続き（ブラウザ内セーブ）・JSONファイル・貼り付け・動作テスト用セーブ。どれもワールドを作ってから読み込む
  * - オプション: ゲームと同じオプション画面（panels 'options'）を、ゲームの代わりの最小限の部品（設定・効果音）で開く。
@@ -79,12 +79,10 @@ export class TitleScreen {
       padHint('B', '戻る', 'title-hints__pad'),
     ]);
 
-    // 背景の静止画: 横長の画面は大きい方、狭い画面は小さい方（srcset でブラウザが選ぶ）。動画はこの上に重ねる
+    // 背景の静止画。動画はこの上に重ねる
     const still = el('img', {
       class: 'title-screen__bg-media',
       src: 'images/title-bg.webp',
-      srcset: 'images/title-bg-small.webp 960w, images/title-bg.webp 1672w',
-      sizes: '100vw',
       alt: '',
       decoding: 'async',
       draggable: 'false',

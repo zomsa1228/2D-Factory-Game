@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = 'fbe05a0f41e4';
+const VERSION = 'fd736f4548e5';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -62,7 +62,6 @@ const PRECACHE = [
   "icons/icon-maskable-512.png",
   "images/character-fullbody-v2.webp",
   "images/ogp.jpg",
-  "images/title-bg-small.webp",
   "images/title-bg.webp",
   "images/title-loop.mp4",
   "index.html",
