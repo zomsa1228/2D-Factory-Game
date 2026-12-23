@@ -1096,7 +1096,7 @@ export class Factory {
         if ((building.y ?? 0) <= this.terrainTop(cell.x, cell.z)) return false; // 地面に敷いた土台の上の物は地面に乗っている
         const id = this.space.get(cell.x, building.y ?? 0, cell.z);
         const area = this.buildings.get(this.challengeAreas.get(`${cell.x},${cell.z}`));
-        return (Boolean(id) && id !== building.id) || (Boolean(area) && (area.y ?? 0) === (building.y ?? 0));
+        return (Boolean(id) && id !== building.id) || (Boolean(area) && !def.ramp && (area.y ?? 0) === (building.y ?? 0));
       });
       if (onTop) {
         this.lastRemoveError = '上に設備があります。先に上の設備を撤去してください';
