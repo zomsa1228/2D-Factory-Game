@@ -102,7 +102,7 @@
       "nickel_ore": { "biome": "mountains", "band": [300, 660], "count": 6 }
     },
     "biomeOnlyNodes": {
-      "_comment": "2.23.0 生成4（仕様 #409）: このバイオームの中にだけ出す資源。距離帯の保証もこの中に置く（距離帯の中に間欠泉の土地がほとんど無いワールドには1か所足す）",
+      "_comment": "2.23.0 生成4（仕様 #409）: このバイオームの中にだけ出す資源。距離帯の保証もこの中に置く（足りなければ外へ探す）。間欠泉の土地は砂漠（荒地）の中にもできる",
       "sulfur": "geyser"
     },
     "guaranteedNodes": [
@@ -233,10 +233,12 @@
     "maxAreaSide": 32
   },
   "grass": {
-    "_comment": "摘める草（仕様 #679）。1つ摘むと item が1個入る。フェーズ「農業」の説明「種は草を刈ると手に入ります」に合わせて種。どの種が採れるかは草ごとに決まっていて、weight がその割合（仮）。生える割合は biomes.json の grass",
+    "_comment": "摘める草（仕様 #679）。1つ摘むと item が1個入る。フェーズ「農業」の説明「種は草を刈ると手に入ります」に合わせて種。人参とジャガイモは種が無いので、草からまれにそのまま採れる。どれが採れるかは草ごとに決まっていて、weight がその割合（仮）。生える割合は biomes.json の grass",
     "items": [
-      { "item": "seeds", "weight": 3 },
-      { "item": "cotton_seeds", "weight": 1 }
+      { "item": "seeds", "weight": 12 },
+      { "item": "cotton_seeds", "weight": 4 },
+      { "item": "carrot", "weight": 1 },
+      { "item": "potato", "weight": 1 }
     ]
   },
   "startInventory": {

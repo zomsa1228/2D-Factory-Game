@@ -153,6 +153,7 @@ export class ChunkedWorld {
       bigRiver: createFbm(s + 1010, 3),
       plateau: createFbm(s + 1111, 3),
       geyser: createFbm(s + 1212, 2),
+      desertGeyser: createFbm(s + 1515, 2),
       warp: createFbm(s + 1313, 2),
       rolling: createFbm(s + 1414, 3),
     };
@@ -163,6 +164,7 @@ export class ChunkedWorld {
     this.seaOpenIndex = biomes.findIndex((biome) => biome.id === 'sea_open');
     this.plateauIndex = biomes.findIndex((biome) => biome.id === 'plateau');
     this.geyserIndex = biomes.findIndex((biome) => biome.id === 'geyser');
+    this.desertIndex = biomes.findIndex((biome) => biome.id === 'desert');
     this.seasideIndex = biomes.findIndex((biome) => biome.id === 'seaside');
     this.plainsIndex = Math.max(0, biomes.findIndex((biome) => biome.id === 'plains'));
     this.mountainsIndex = biomes.findIndex((biome) => biome.id === 'mountains');
@@ -188,9 +190,6 @@ export class ChunkedWorld {
     /** 進行に要る遠くの資源の距離帯（生成3。仕様2.3「スポーンから一定の距離帯に最低1つ、内側には出ない」） */
     this.resourceBands = this.generator >= 3 ? this.computeBands(worldConfig.resourceBands ?? {}) : {};
     this.fixedNodes = [];
-    /** 足した間欠泉の土地 { x, z, radius }。なければ null（鉱床を置く前に決める。地形が変わるため） */
-    this.geyserSpot = null;
-    this.geyserSpot = this.planGeyserSpot();
     this.placeFixedNodes();
     /** 後から足した資源の鉱床（2.43.0 の硫化ニッケル鉱） */
     this.extraNodes = this.planExtraNodes();
@@ -425,10 +424,10 @@ export class ChunkedWorld {
     const mountains = mountainMask * (0.2 + 0.8 * Math.pow(ridge, 1.4)) * (p.mountainHeight ?? 30);
     // 間欠泉の土地（暖かい所の、まとまった範囲）
     const geyserT = n.geyser(cx / (p.geyserScale ?? 520), cz / (p.geyserScale ?? 520));
-    // 生成4: 近くに間欠泉の土地が無いワールドに足した分（planGeyserSpot）。ふちは細かいノイズでぎざぎざにする
-    const spot = this.geyserSpot;
-    const inSpot = spot !== null && Math.hypot(cx - spot.x, cz - spot.z) < spot.radius + (n.detail(cx / 11, cz / 11) - 0.5) * 24;
-    const isGeyser = (inSpot || (geyserT > (p.geyserThreshold ?? 0.69) && temperature > 0.42)) && mountains < 2 && plateauT < 0.5 && nearStart < 0.2;
+    // 生成4: 砂漠（荒地）の中にも、小さめの間欠泉の土地を点々と作る（仕様 #409・#26）
+    const inDesert = this.generator >= 4 && climate === this.desertIndex
+      && n.desertGeyser(cx / (p.desertGeyserScale ?? 150), cz / (p.desertGeyserScale ?? 150)) > (p.desertGeyserThreshold ?? 0.64);
+    const isGeyser = (inDesert || (geyserT > (p.geyserThreshold ?? 0.69) && temperature > 0.42)) && mountains < 2 && plateauT < 0.5 && nearStart < 0.2;
 
     const raised = Math.max(plateau, mountains);
     const height = (rolling * (isGeyser ? 0.4 : 1) + raised) * startFade * bank * coast;
@@ -941,51 +940,6 @@ export class ChunkedWorld {
   onlyBiomeOf(resource) {
     const id = this.generator >= 4 ? this.config.biomeOnlyNodes?.[resource] : null;
     return id ? this.biomes.findIndex((biome) => biome.id === id) : -1;
-  }
-
-  /**
-   * 硫黄は間欠泉の土地にしか出ず、進行に要る。硫黄の距離帯の中に間欠泉の土地がほとんど無いワールドには、1か所足す。
-   * 海・山・台地・川を避けて、なるべくまとまった陸地を選ぶ。
-   */
-  planGeyserSpot() {
-    const band = this.resourceBands.sulfur;
-    if (!band || this.geyserIndex < 0 || this.onlyBiomeOf('sulfur') !== this.geyserIndex) return null;
-    const step = 24;
-    let found = 0;
-    for (let radius = band.min; radius <= band.max; radius += step) {
-      const count = Math.floor((Math.PI * 2 * radius) / step);
-      for (let i = 0; i < count; i += 1) {
-        const angle = (i / count) * Math.PI * 2;
-        const x = Math.floor(this.hubCenter.x + Math.cos(angle) * radius);
-        const z = Math.floor(this.hubCenter.z + Math.sin(angle) * radius);
-        if (!this.inside(x, z)) continue;
-        const cell = this.computeCell(x, z);
-        if (cell.biome === this.geyserIndex && !cell.lake) found += 1;
-        if (found >= 8) return null;
-      }
-    }
-    const size = Math.min(60, (band.max - band.min) / 3);
-    const avoid = new Set([this.seaIndex, this.seaOpenIndex, this.seasideIndex, this.mountainsIndex, this.plateauIndex]);
-    const random = createSeededRandom(this.seed + 1515);
-    let best = null;
-    for (let tries = 0; tries < 300; tries += 1) {
-      const angle = random() * Math.PI * 2;
-      const distance = band.min + size + random() * Math.max(0, band.max - band.min - size * 2);
-      const x = Math.floor(this.hubCenter.x + Math.cos(angle) * distance);
-      const z = Math.floor(this.hubCenter.z + Math.sin(angle) * distance);
-      let land = 0;
-      for (let i = 0; i < 9; i += 1) {
-        const r = i === 0 ? 0 : size * 0.7;
-        const px = Math.floor(x + Math.cos((i * Math.PI) / 4) * r);
-        const pz = Math.floor(z + Math.sin((i * Math.PI) / 4) * r);
-        if (!this.inside(px, pz)) continue;
-        const cell = this.computeCell(px, pz);
-        if (!cell.lake && !avoid.has(cell.biome)) land += 1;
-      }
-      if (!best || land > best.land) best = { x, z, radius: size, land };
-      if (land === 9) break;
-    }
-    return best && best.land > 0 ? best : null;
   }
 
   /**
