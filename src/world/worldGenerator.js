@@ -14,7 +14,7 @@
  * 同じシード・同じ設定なら同じワールドになる。
  */
 import { createSeededRandom, randomInt } from '../core/random.js';
-import { createNoise, stretch } from '../core/noise.js';
+import { createNoise, hash2, stretch } from '../core/noise.js';
 import { CellType, footprintCells } from './buildGrid.js';
 
 const PURITY_TABLE = [
@@ -188,7 +188,7 @@ export function generateWorld(worldConfig, grid, hubSize, biomes) {
   for (let attempts = 0; attempts < nodeTarget * 40 && resourceNodes.length < nodeTarget; attempts += 1) {
     const x = randomInt(random, borderWidth + 1, sizeX - borderWidth - 3);
     const z = randomInt(random, borderWidth + 1, sizeZ - borderWidth - 3);
-    const resource = pickWeighted(random, terrain.biomeAt(x, z).resources);
+    const resource = pickWeighted(random, terrain.biomeAt(x, z).resourcesBefore4 ?? terrain.biomeAt(x, z).resources);
     if (!resource) continue;
     tryPlaceNode(x, z, resource, pickPurity(random));
   }
@@ -235,5 +235,33 @@ export function generateWorld(worldConfig, grid, hubSize, biomes) {
     starterTrees += 1;
   }
 
-  return { hub, spawn, resourceNodes, decorations, trees, borderWidth, terrain };
+  // 摘める草（障害物ではない。乱数の順番を変えないよう、セル座標だけで決める）
+  const grasses = [];
+  for (let z = borderWidth; z < sizeZ - borderWidth; z += 1) {
+    for (let x = borderWidth; x < sizeX - borderWidth; x += 1) {
+      if (isNearStart(x, z, 6) || grid.get(x, z) || nearNode(x, z)) continue;
+      const grass = grassAt(seed, x, z, terrain.biomeAt(x, z), terrain.level(x, z));
+      if (grass) grasses.push(grass);
+    }
+  }
+
+  return { hub, spawn, resourceNodes, decorations, trees, grasses, borderWidth, terrain };
+}
+
+/**
+ * 摘める草（2026-12-22 決定、仕様 #679）。採掘モードに入らず、調べるだけで1つ取れる。
+ * 生える所はシードとセル座標だけで決まる（チャンクを作り直しても同じ所に生える）。ID は grass_x_z。
+ * 生える割合はバイオームごと（biomes.json の grass。仮値）。摘んだ草は木と同じで生え直さない。
+ * (x, z) に草が生えていれば返す（障害物・坂の確認は呼ぶ側でする）。
+ */
+export function grassAt(seed, x, z, biome, y) {
+  if (hash2(seed + 909, x, z) >= (biome.grass ?? 0)) return null;
+  return {
+    id: `grass_${x}_${z}`,
+    x,
+    z,
+    y,
+    scale: 0.85 + hash2(seed + 910, x, z) * 0.35,
+    angle: hash2(seed + 911, x, z) * Math.PI * 2,
+  };
 }

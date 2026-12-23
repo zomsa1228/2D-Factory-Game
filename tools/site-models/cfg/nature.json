@@ -1,5 +1,5 @@
 {
- "header": "自然物（木・岩・草・花）。素材: Free Game 3D Assets（CC0）nature-tree-conifer-kit / nature-tree-broadleaf-kit / nature-giant-boulder-kit / nature-terrain-grass-detail-kit / nature-flower-kit",
+ "header": "自然物（木・岩・草・花）。素材: Free Game 3D Assets（CC0）nature-tree-conifer-kit / nature-tree-broadleaf-kit / nature-giant-boulder-kit / nature-terrain-grass-detail-kit / nature-grass-reed-kit / nature-flower-kit",
  "slot": 256,
  "models": [
   {
@@ -103,6 +103,17 @@
    "height": 0.38,
    "foliageNormals": 0.6,
    "cardKeep": 0.4
+  },
+  {
+   "name": "grass_pick",
+   "file": "downloads/nature-grass-reed-kit.glb",
+   "nodes": [
+    "GrassTussock_*"
+   ],
+   "height": 0.8,
+   "foliageNormals": 0.6,
+   "cardKeep": 0.3,
+   "gain": 1.1
   },
   {
    "name": "flower_white",

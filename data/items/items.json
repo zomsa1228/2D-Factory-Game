@@ -4925,7 +4925,7 @@
       "category": "farm",
       "color": "#ef8a2e",
       "stackSize": 64,
-      "note": "畑土台にそのまま植えられる。豚の餌",
+      "note": "草を刈るとまれに手に入る。そのまま食べられる。種は無く、人参をそのまま畑土台に植えて増やす。豚の餌",
       "equip": {
         "type": "food",
         "heal": 10,
@@ -4938,9 +4938,11 @@
       "category": "farm",
       "color": "#c9a061",
       "stackSize": 64,
-      "note": "畑土台にそのまま植えられる。豚の餌。調理機で焼きジャガイモにする",
+      "note": "草を刈るとまれに手に入る。そのまま食べられ、調理機でベイクドポテトにするともっと回復する。種は無く、ジャガイモをそのまま畑土台に植えて増やす。豚の餌",
       "equip": {
-        "type": "seed"
+        "type": "food",
+        "heal": 5,
+        "cooldownSeconds": 0.8
       }
     },
     {
@@ -4977,7 +4979,7 @@
     },
     {
       "id": "baked_potato",
-      "name": "焼きジャガイモ",
+      "name": "ベイクドポテト",
       "category": "consumable",
       "color": "#b8803d",
       "stackSize": 64,

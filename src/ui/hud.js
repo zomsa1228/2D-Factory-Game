@@ -749,7 +749,7 @@ export class Hud {
     } else if (def?.placement === 'wire') {
       hintText = buildMode.lineStart
         ? `つなぐ先の電柱か設備の接続口（矢印）をクリック（タップ→決定）。電線は最大${game.data.config.power?.wireMaxLength ?? 100}mで、届く範囲を緑の輪、届かない接続口を赤い矢印で示します。1本つなぐと終わるので、次の電線はもう一度始点から選びます。設備どうしは直接つなげません。`
-        : '電柱か設備の接続口（黄色の矢印）をクリック（タップ→決定）。電線は電柱→電柱、電柱→設備だけで、地面には置けません。1本にワイヤー×1。';
+        : '電柱か設備の接続口（黄色の矢印）をクリック（タップ→決定）。電線は電柱→電柱、電柱→設備だけで、地面には置けません。1本にケーブル×1。';
     } else if (isArea) {
       hintText = def.placement === 'paint'
         ? `${buildMode.lineStart ? '反対の角をクリック' : '塗る範囲の角をクリック'}（タップ→決定）。土台の上だけ塗れます。R で模様の向き（矢印の向き）を回します。`
@@ -882,7 +882,7 @@ export class Hud {
     const reach = (c) => c && (c.distance ?? 0) <= (c.range ?? Infinity);
     const harvest = game.harvestTarget?.();
     const target = game.interactionTarget;
-    const interact = harvest ? { text: harvest.node.tree ? '伐採' : '採掘', ready: true } : { text: '調べる', ready: Boolean(reach(target)) };
+    const interact = harvest ? { text: harvest.kind === 'grass' ? '摘む' : harvest.node.tree ? '伐採' : '採掘', ready: true } : { text: '調べる', ready: Boolean(reach(target)) };
     const selected = game.hotbar.selectedEntry;
     const equip = selected ? game.hotbar.equipOf(selected) : null;
     const type = equip?.type;

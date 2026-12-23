@@ -121,6 +121,8 @@ export class WorldRenderer {
     this.treeInstances = new Map();
     /** 切り倒した木か（main から設定） */
     this.isTreeCut = () => false;
+    /** 摘んだ草か（main から設定） */
+    this.isGrassPicked = () => false;
     /** 草花を生やさないセルか（設備・木・岩・鉱床がある。main から設定） */
     this.isCoverBlocked = () => false;
     this.noPowerMarker = buildNoPowerMarker(scene);
@@ -250,11 +252,12 @@ export class WorldRenderer {
       const buckets = new Map();
       const add = (kind, item, x, z) => {
         const key = TerrainStreamer.key(Math.floor(x / CHUNK_CELLS), Math.floor(z / CHUNK_CELLS));
-        if (!buckets.has(key)) buckets.set(key, { decorations: [], nodes: [] });
+        if (!buckets.has(key)) buckets.set(key, { decorations: [], nodes: [], grasses: [] });
         buckets.get(key)[kind].push(item);
       };
       for (const decoration of worldLayout.decorations) add('decorations', decoration, decoration.x, decoration.z);
       for (const node of worldLayout.resourceNodes) add('nodes', node, node.x, node.z);
+      for (const grass of worldLayout.grasses) add('grasses', grass, grass.x, grass.z);
       this.legacyBuckets = buckets;
       this.hillForest = this.createHillForest(worldConfig);
     } else {
@@ -272,7 +275,7 @@ export class WorldRenderer {
     this.groundCoverMeshes = [...this.decorationPrototypes.grass, ...this.decorationPrototypes.flower];
     // 画面に入る木・岩・草花だけを描く（フラスタムカリング。2026-12-03）。半径は1本の大きさの目安
     this.culledDecorations = new Map();
-    const cullRadius = [[this.decorationPrototypes.tree, 1.6], [this.decorationPrototypes.rock, 0.7], [this.decorationPrototypes.grass, 0.35], [this.decorationPrototypes.flower, 0.35]];
+    const cullRadius = [[this.decorationPrototypes.tree, 1.6], [this.decorationPrototypes.rock, 0.7], [this.decorationPrototypes.grass, 0.35], [this.decorationPrototypes.flower, 0.35], [this.decorationPrototypes.pickGrass, 0.6]];
     for (const [meshes, radius] of cullRadius) for (const mesh of meshes) this.culledDecorations.set(mesh, new CulledThinInstances(mesh, radius));
     this.cullFrame = 0;
     this.lastCullMatrix = null;
@@ -607,9 +610,9 @@ export class WorldRenderer {
   chunkContent(cx, cz) {
     if (this.chunkedWorld) {
       const chunk = this.chunkedWorld.chunk(cx, cz);
-      return { decorations: chunk?.decorations ?? [], nodes: chunk?.nodes ?? [] };
+      return { decorations: chunk?.decorations ?? [], nodes: chunk?.nodes ?? [], grasses: chunk?.grasses ?? [] };
     }
-    return this.legacyBuckets.get(TerrainStreamer.key(cx, cz)) ?? { decorations: [], nodes: [] };
+    return this.legacyBuckets.get(TerrainStreamer.key(cx, cz)) ?? { decorations: [], nodes: [], grasses: [] };
   }
 
   /**
@@ -727,7 +730,44 @@ export class WorldRenderer {
       this.culledDecorations.get(group.mesh).setAll(list.values, list.count);
       group.mesh.isVisible = list.count > 0;
     }
+    this.refreshPickGrass(chunks);
     this.lastCullMatrix = null;
+  }
+
+  /** 摘める草。設備のあるセルの分は、飾りの草と同じく隠すだけにする（撤去すると戻る） */
+  refreshPickGrass(chunks) {
+    const mesh = this.decorationPrototypes.pickGrass[0];
+    const values = [];
+    const ids = [];
+    const blocked = [];
+    for (const c of chunks) {
+      for (const grass of this.chunkContent(c.cx, c.cz).grasses) {
+        if (this.isGrassPicked(grass.id)) continue;
+        const index = ids.length;
+        writeYawMatrix(values, index * 16, grass.x + 0.5, grass.y ?? 0, grass.z + 0.5, grass.scale, grass.angle);
+        ids.push(grass.id);
+        const cellKey = BuildGrid.key(grass.x, grass.z);
+        if (!this.groundCoverByCell.has(cellKey)) this.groundCoverByCell.set(cellKey, []);
+        this.groundCoverByCell.get(cellKey).push({ mesh, index, grassId: grass.id });
+        if (this.isCoverBlocked(grass.x, grass.z)) blocked.push(index);
+      }
+    }
+    mesh.isPickable = ids.length > 0;
+    mesh.thinInstanceEnablePicking = true;
+    mesh.metadata = { ...(mesh.metadata ?? {}), pickType: 'grass', treeIds: ids };
+    const culled = this.culledDecorations.get(mesh);
+    culled.setAll(values, ids.length, ids);
+    for (const index of blocked) culled.setHidden(index, true);
+    mesh.isVisible = ids.length > 0;
+  }
+
+  /** 摘んだ草を消す */
+  removeGrass(grass) {
+    const list = this.groundCoverByCell.get(BuildGrid.key(grass.x, grass.z));
+    const at = list?.findIndex((entry) => entry.grassId === grass.id) ?? -1;
+    if (at < 0) return;
+    const [entry] = list.splice(at, 1);
+    this.culledDecorations.get(entry.mesh)?.setHidden(entry.index, true);
   }
 
   /** ワールド外周の丘の上にも木を生やす（見た目だけ・小さいワールドのみ） */
@@ -2200,6 +2240,7 @@ export class WorldRenderer {
     const metadata = hit.pickedMesh.metadata;
     if (metadata.treeIds) {
       const treeId = metadata.treeIds[hit.thinInstanceIndex];
+      if (metadata.pickType === 'grass') return treeId ? { pickType: 'grass', grassId: treeId } : null;
       return treeId ? { pickType: 'tree', treeId } : null;
     }
     // thin instance でまとめて描いたもの（パイプ）は、何番目かから設備IDを引く

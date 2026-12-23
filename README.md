@@ -36,7 +36,7 @@ Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）
 ## 遊び方
 
 1. **採取する**: Hub の近くの鉄鉱石の鉱床や木に近づいて採取します。輪が円に重なる瞬間に押すと多く取れます（リズムに合わせて押し続けると連続ボーナス）。ピッケルと斧は装備枠に入っていれば、何を持っていても鉱石・木の近くで使えます
-2. **電気を通して設備を動かす**: Hub の発電所に木材などの燃料を入れ、「Hub の接続口 → 電柱 → 設備の接続口」と電線（1本にワイヤー1個）でつなぎます。製錬炉で鉄鉱石を鉄インゴットに、製作機で鉄板やロッドにします。Hub の作業台で手作りもできます
+2. **電気を通して設備を動かす**: Hub の発電所に木材などの燃料を入れ、「Hub の接続口 → 電柱 → 設備の接続口」と電線（1本にケーブル1個）でつなぎます。製錬炉で鉄鉱石を鉄インゴットに、製作機で鉄板やロッドにします。Hub の作業台で手作りもできます
 3. **納品して解放する**: Hub の「納品」で持ち物から倉庫へ入れて打ち上げ、シャトルが戻ると新しい設備が解放されます（Hub にベルトで流し込む自動納品はありません）
    - フェーズ0（チュートリアル7段階）: 手動加工 → 製作機 → 発電 → 自動化（採掘機・ベルト）→ 装備 → 料理 → 仕上げの納品。設備どうしは必ずベルトでつなぎます（隣に置いても直接は受け渡されません）。スキップすると、各段階で建てるはずだった設備の材料がもらえます
    - フェーズ1〜6: 各フェーズの作業を好きな順に選び、納品してシャトルが戻ると設備が解放されます（納品→解放）。前の作業で解放された設備を使う作業は、その作業を終えるまで鍵がかかっています
@@ -114,7 +114,7 @@ Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）
 - **畑**: 種（小麦）・人参・ジャガイモをホットバーで手に持ち、畑土台を選んで使うと蒔けます。食べ物を持っていても、家畜や畑を選んでいるときはそちらに使い、何も選んでいないときだけ食べます。近く（4マス以内）に水の入った水槽土台か水の流れがあるか、スプリンクラーの水が届く畑だと速く育ち、育ちきったら刈って収穫します。肥料で育ちを早められます
 - **柵**: 1マスを使うブロックで、隣の柵と自動でつながります。家畜も人も越えられず、水も落とし物も通しません。柵の扉はタップで開け閉めし、開いている間だけ人も家畜も通れます。今ある柵の上に柵の扉を置くと、その1マスが扉に置き換わります（向きは柵の並びに合わせます）。家畜は自分からは出ませんが、プレイヤーが押すと動きます
 - **家畜**: 牛・羊は小麦、豚は人参・ジャガイモ、鶏は種を食べ、2頭に食べさせると子どもが生まれます。攻撃で倒すと生肉・革・羊毛・羽根を落とし、ダメージを受けると少し逃げます。鶏は生きている間、卵を産みます
-- **加工**: 調理機（焼いた肉・パン・焼きジャガイモ）、堆肥機（作物 → 肥料）、紡績機（羊毛 → 布）
+- **加工**: 調理機（焼いた肉・パン・ベイクドポテト）、堆肥機（作物 → 肥料）、紡績機（羊毛 → 布）
 - **信号回路**: 部品は5つだけです
   - **変圧器**: 電力網に電気がある間、強さ15の信号を出します。タップで「入・切・一定間隔」を切り替えます（スイッチと時計を兼ねる）
   - **銅線**: 信号を伝えます。1マスごとに1弱まります
@@ -254,7 +254,7 @@ Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）
 | 大気圧縮機 | 2×2 | — | 気体1 | どこにでも置けて、空気を毎分60m³集める |
 | 分解機 | 2×3 | 液体1 | 気体2 | 空気4 → 窒素3＋酸素1、水2 → 水素4＋酸素2（2秒）。出口が2つあり、どちらかが詰まると止まる |
 | 合成機 | 2×3 | 気体2 | 気体1 | 窒素2＋水素6 → アンモニア4（2秒） |
-| 調理機 | 2×3 | ベルト2 | ベルト1 | 生肉 → 焼いた肉、小麦3 → パン、ジャガイモ → 焼きジャガイモ |
+| 調理機 | 2×3 | ベルト2 | ベルト1 | 生肉 → 焼いた肉、小麦3 → パン、ジャガイモ → ベイクドポテト |
 | 堆肥機・紡績機 | 1×1 | ベルト1 | ベルト1 | 作物 → 肥料、羊毛 → 布 |
 
 - 材料が2種以上のレシピは、すべての材料が揃うと動く。どの入口からどの材料を入れてもよい（材料ごとに置き場がある）。
@@ -505,6 +505,7 @@ BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可�
 | 木（針葉樹2種・広葉樹2種） | [nature-tree-conifer-kit](https://3d.freegameui.net/models/nature-tree-conifer-kit)（CSP・CFI）、[nature-tree-broadleaf-kit](https://3d.freegameui.net/models/nature-tree-broadleaf-kit)（TBI・TBE） |
 | 岩（3種） | [nature-giant-boulder-kit](https://3d.freegameui.net/models/nature-giant-boulder-kit)（Erratic・Split・TorRidge） |
 | 草（2種） | [nature-terrain-grass-detail-kit](https://3d.freegameui.net/models/nature-terrain-grass-detail-kit)（Weed・SeedGrass） |
+| 摘める草 | [nature-grass-reed-kit](https://3d.freegameui.net/models/nature-grass-reed-kit)（Tussock） |
 | 花（3種） | [nature-flower-kit](https://3d.freegameui.net/models/nature-flower-kit)（Daisy・Tulip・Coneflower） |
 | 剣・短剣・斧・槍 | [fantasy-sword-one-handed-kit](https://3d.freegameui.net/models/fantasy-sword-one-handed-kit)、[fantasy-dagger-kit](https://3d.freegameui.net/models/fantasy-dagger-kit)、[fantasy-axe-kit](https://3d.freegameui.net/models/fantasy-axe-kit)、[fantasy-spear-polearm-kit](https://3d.freegameui.net/models/fantasy-spear-polearm-kit) |
 | 弓・矢 | [fantasy-bow-kit](https://3d.freegameui.net/models/fantasy-bow-kit)、[fantasy-arrow-quiver-kit](https://3d.freegameui.net/models/fantasy-arrow-quiver-kit) |
