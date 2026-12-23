@@ -354,7 +354,8 @@ export class StackTransfer {
       this.game.audio?.play?.('click');
       source.afterTake?.();
     }
-    if (accepted < want && !quiet && accepted > 0) this.game.hud.toast(`${accepted}個だけ入りました`, 'info');
+    // 1個しか入らない枠（銃・アタッチメント）は、余りが戻るのが当たり前なので知らせない
+    if (accepted < want && !quiet && accepted > 0 && !target.single) this.game.hud.toast(`${accepted}個だけ入りました`, 'info');
     return accepted;
   }
 

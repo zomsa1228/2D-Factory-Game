@@ -257,6 +257,35 @@ GUN_PARTS = {
     'gun_sharps_1874': 'wood:4 iron:6 iron_bolt:2 iron_barrel:2',
 }
 
+# ---- 台のタブと小分け（アイテムツリーの「枠 › 製造国」そのまま。2026-12-23 ガンスミス台の作り直し） ----
+GUN_TREE = {
+    ('pistol', 'アメリカ'): 'gun_volcanic gun_m1911a3 gun_desert_eagle gun_colt_walker gun_remington_1858 gun_buntline gun_mr44 gun_python gun_sw500',
+    ('pistol', 'ドイツ'): 'gun_mauser_c96 gun_luger_p08 gun_usp45',
+    ('pistol', '日本'): 'gun_nambu14',
+    ('pistol', 'その他'): 'gun_p16 gun_p226 gun_m92fs gun_five_seven gun_mr73 gun_skorpion gun_micro_uzi gun_glock18c',
+    ('smg', 'アメリカ'): 'gun_thompson gun_vector gun_mp46',
+    ('smg', 'ドイツ'): 'gun_mp40 gun_mp5a3 gun_mp7a1',
+    ('smg', 'ソ連・ロシア'): 'gun_ppsh41',
+    ('smg', 'その他'): 'gun_uzi gun_p90 gun_evo3',
+    ('rifle', 'アメリカ'): 'gun_m1_carbine gun_m4a1 gun_m1_garand gun_henry_1860 gun_spencer_1860 gun_winchester_1873 gun_sharps_1874',
+    ('rifle', 'ドイツ'): 'gun_m38 gun_g3a3',
+    ('rifle', 'ソ連・ロシア'): 'gun_ak6d gun_ak214',
+    ('rifle', 'その他'): 'gun_sg550 gun_scar_l gun_aug gun_famas gun_l85a2 gun_qbz95 gun_tavor gun_fal gun_scr17',
+    ('sniper', 'アメリカ'): 'gun_mk22 gun_sv96 gun_m82a1 gun_m2018',
+    ('sniper', 'ドイツ'): 'gun_kar98k',
+    ('sniper', 'ソ連・ロシア'): 'gun_vss gun_svdt gun_mosin',
+    ('sniper', '日本'): 'gun_arisaka99',
+    ('sniper', 'その他'): 'gun_rsr1',
+    ('shotgun', 'アメリカ'): 'gun_aa12 gun_m37a1',
+    ('shotgun', 'ソ連・ロシア'): 'gun_saiga12k',
+    ('shotgun', 'その他'): 'gun_ss12 gun_spas12 gun_m1018',
+    ('lmg', 'アメリカ'): 'gun_m60e4',
+    ('lmg', 'ドイツ'): 'gun_mg42',
+    ('lmg', 'ソ連・ロシア'): 'gun_pkm gun_rpk74',
+    ('lmg', 'その他'): 'gun_m249',
+}
+GUN_FAMILY = {gid: key for key, ids in GUN_TREE.items() for gid in ids.split()}
+
 # 種類ごとの重さ（作る秒数と工程数の倍率）: 拳銃が一番軽い
 WEIGHT = {'pistol': 1, 'revolver': 1, 'mp': 1.3, 'smg': 1.6, 'carbine': 1.7, 'ar': 2, 'bullpup': 2, 'heavy_ar': 2.3,
           'sniper': 2.6, 'bolt': 2.2, 'shotgun': 2, 'lmg': 3, 'lever': 1.8, 'rifle': 2}
@@ -324,6 +353,7 @@ def gun_item(row):
         'slots': {'sight': 1, 'muzzle': 1, 'barrel': 1, 'underbarrel': 1, 'mod': 1},
         'attachmentLimit': limit,
     }
+    equip['family'], equip['country'] = GUN_FAMILY[gid]
     if black:
         equip['blackPowder'] = True
     if mode == 'burst':

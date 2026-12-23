@@ -971,6 +971,8 @@ export class Factory {
     }
     if (def.kind === 'repeater') building.delay = restore?.delay ?? 1;
     if (def.kind === 'dispenser') building.held = restore?.held ?? null;
+    // ガンスミス台: カスタマイズ中の銃（倉庫と同じで、取り出すまで台に置いたまま。2026-12-23）
+    if (def.kind === 'gunsmith') building.benchGun = this.data.items.has(restore?.benchGun) ? restore.benchGun : null;
     if (def.kind === 'water_trough') building.fluidStore = restore?.fluidStore ?? { item: null, amount: 0 };
     if (isStorageDef(def)) {
       // コンテナは持ち運び中のものがあれば、その中身ごと置く
@@ -1084,6 +1086,10 @@ export class Factory {
         return false;
       }
     }
+    if (building.benchGun && !this.inventoryCanHold({ [building.benchGun]: 1 })) {
+      this.lastRemoveError = '台に置いた銃が持ち物に入りません。先に取り出してください';
+      return false;
+    }
     // 中身と建設コストを返却（入りきらない分は失われる。仮仕様）
     const returned = [];
     const giveBack = (item, amount) => {
@@ -1096,6 +1102,7 @@ export class Factory {
     giveBack(building.output?.item, building.output?.amount ?? 0);
     for (const entry of building.items ?? []) giveBack(entry.item, 1);
     if (building.buffer) giveBack(building.buffer, 1);
+    if (building.benchGun) giveBack(building.benchGun, 1);
     giveBack(building.fuel?.item, building.fuel?.amount ?? 0);
     for (const [item, amount] of Object.entries(building.storage ?? {})) giveBack(item, amount);
     for (const [item, amount] of Object.entries(building.cargoStore ?? {})) giveBack(item, amount);
@@ -1731,6 +1738,7 @@ export class Factory {
         pulseSeconds: building.pulseSeconds,
         delay: building.delay,
         held: building.held,
+        benchGun: building.benchGun ?? undefined,
         slots: building.slots,
         cargoStore: building.cargoStore,
         platformMode: building.platformMode,

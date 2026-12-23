@@ -227,6 +227,9 @@ class Game {
     this.gunCraft = new Handcraft(data, this.inventory, this.events, GUN_STATION);
     // 銃・アタッチメントはフェーズで解放（銃とサイトの置き換え 2026-12-10）。Hub はこの後で作る
     this.gunCraft.recipeAllowed = (recipe) => this.creative || Boolean(this.hub?.phaseReached(recipe.phase));
+    // 弾薬はガンスミス台の「弾薬」タブでも作れる（2026-12-23）。レシピは装備製作台と同じ物を使う
+    const ammoItems = new Set([...data.items.values()].map((item) => item.equip?.gunClass && item.equip.ammo).filter(Boolean));
+    this.gunCraft.alsoMakes = (recipe) => recipe.building === EQUIPMENT_STATION && ammoItems.has(recipe.outputs[0].item);
     this.gunsmith = new Gunsmith(data, this.inventory, this.events);
     this.fishing = new Fishing(this);
     this.player = new Player(data.config.player, this.grid, (x, z) => this.factory.groundLevel(x, z));
@@ -849,6 +852,7 @@ class Game {
       };
       for (const entry of this.factory.placementCost(def, building)) give(entry.item, entry.amount);
       // 中身（材料の置き場・出口・燃料・保管）も返す（1.4.1）。液体は品物ではないので返せない
+      if (building.benchGun) give(building.benchGun, 1); // ガンスミス台に置いた銃
       for (const field of ['inputs', 'output', 'fuel', 'storage', 'items']) {
         const value = building[field];
         if (value && typeof value === 'object' && !Array.isArray(value)) {

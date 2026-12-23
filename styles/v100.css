@@ -406,84 +406,66 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 .map-view__swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 .map-view__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ---------- 銃作業台（1.0.0）: 中央に銃、周りに枠を放射状に、右に性能 ---------- */
-.panel[data-kind='machine'] .gunsmith { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; align-items: start; }
-.gunsmith__guns { display: flex; gap: 6px; flex-wrap: wrap; }
-.gunsmith__gun { gap: 6px; }
-.gunsmith__guns { align-items: center; }
-.gunsmith__gun-select { flex: 1; min-width: 0; padding: 6px 8px; font: inherit; color: var(--ink, #e8ecef); background: var(--well, rgba(12, 16, 20, 0.6)); border: 1px solid rgba(227, 230, 232, 0.25); border-radius: 4px; }
-.gunsmith__gun.is-active { border-color: var(--amber, #f2b233); color: var(--amber, #f2b233); }
-.gunsmith__gun small { color: var(--ink-faint, #8a939b); }
-.gunsmith__wheel {
-  position: relative;
-  aspect-ratio: 1;
-  max-width: 360px;
-  width: 100%;
-  margin: 0 auto;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(99, 227, 209, 0.12) 0 30%, transparent 31%), repeating-radial-gradient(circle, transparent 0 22%, rgba(227, 230, 232, 0.08) 22% 22.6%);
-}
-.gunsmith__gun-view {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--ink-dim, #b9c0c6);
-  text-align: center;
-}
-.gunsmith__gun-view .item-icon--lg { width: 84px; height: 84px; }
-.gunsmith__slot {
-  position: absolute;
-  width: 30%;
-  transform: translate(-50%, -50%);
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 6px 4px;
-  font: inherit;
-  font-size: 11px;
-  color: var(--ink, #e8ecef);
-  background: var(--well, rgba(12, 16, 20, 0.6));
-  border: 1px dashed rgba(227, 230, 232, 0.4);
-  border-radius: 6px;
-  cursor: pointer;
-  transition: transform 120ms ease-out, border-color 120ms ease-out;
-}
-.gunsmith__slot:active { transform: translate(-50%, -50%) scale(0.96); }
-.gunsmith__slot.is-filled { border-style: solid; border-color: rgba(99, 227, 209, 0.7); }
-.gunsmith__slot.is-selected { border-color: var(--amber, #f2b233); box-shadow: 0 0 0 2px rgba(242, 178, 51, 0.35); }
-.gunsmith__slot-name { font-weight: 700; color: var(--amber, #f2b233); }
-.gunsmith__slot-item { color: var(--ink-dim, #b9c0c6); line-height: 1.2; }
-/* 2026-12-16 銃の全面入替: 5部位（サイト・マズル・バレル・アンダーバレル・エルゴノミクス）を銃の周りに五角形で並べる */
-.gunsmith__slot { width: 27%; }
-.gunsmith__slot--sight { left: 50%; top: 12%; }
-.gunsmith__slot--muzzle { left: 86%; top: 40%; }
-.gunsmith__slot--barrel { left: 73%; top: 84%; }
-.gunsmith__slot--underbarrel { left: 27%; top: 84%; }
-.gunsmith__slot--mod { left: 14%; top: 40%; }
-.gunsmith__slot.is-disabled { opacity: 0.45; border-style: dotted; }
-.gunsmith__limit { text-align: center; font-size: 12px; color: var(--ink-dim, #b9c0c6); }
-.gunsmith__limit.is-full { color: var(--amber, #f2b233); }
+/* ---------- ガンスミス台（2026-12-23 作り直し）: 製作は種類のタブ＋小分け、カスタマイズは倉庫と同じ枠 ---------- */
+.gunsmith__switch { display: flex; flex-wrap: wrap; gap: 8px; }
+.gunsmith__switch .btn { min-height: 44px; padding: 4px 16px; font-size: 14px; }
+/* タブも小分けも、横に滑らせずに全部見えるよう折り返す */
+.gunsmith__tabs { flex-wrap: wrap; }
+.panel .gunsmith__tabs .tab { min-height: 44px; padding: 4px 12px; font-size: 13px; }
+.gunsmith__subs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.gunsmith__subs-label { min-width: 48px; font-size: 12px; color: var(--ink-dim); }
+.gunsmith__sub { min-height: 44px; padding: 4px 12px; font-size: 13px; }
+.btn.gunsmith__sub.is-active { color: var(--ink); background: var(--plate-raised); border-color: var(--line); box-shadow: inset 0 -2px 0 var(--line); }
+.craft-grid--wide { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }
+.craft-grid--wide .craft-tile { aspect-ratio: auto; min-height: 88px; padding: 16px 4px 4px; }
+.craft-grid--wide .craft-tile__name { font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+.craft-grid--wide .craft-tile__count,
+.craft-grid--wide .craft-tile__amount { font-size: 12px; }
+
+/* 枠と持ち物が離れないように、性能は持ち物の下へ送る（広い画面では右の列に並べる） */
+.gunsmith { display: contents; }
+.gunsmith__stats { order: 1; }
+.gunsmith__bench { display: grid; gap: 8px; }
+.gunsmith__cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gunsmith__cell { display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; text-align: center; font-size: 12px; line-height: 1.3; }
+.gunsmith__cell-title { font-weight: 700; color: var(--ink); }
+.gunsmith__cell-note { color: var(--ink-dim); overflow-wrap: anywhere; }
+.gunsmith__cell.is-off > span { color: var(--ink-faint); }
+.gunsmith__slot.slot { width: 64px; height: 64px; aspect-ratio: auto; }
+.gunsmith__slot .item-icon { width: 48px; height: 48px; }
+.gunsmith__slot .slot__count { display: none; }
+.gunsmith__slot.is-off { border-style: dotted; }
+.gunsmith__limit { margin: 0; font-size: 13px; color: var(--ink-dim); }
+.gunsmith__limit.is-full { color: var(--ink); }
+.gunsmith__effects { margin: 0; padding-left: 16px; font-size: 12px; color: var(--ink-dim); }
 .gunsmith__stats { display: grid; gap: 4px; }
-.gunsmith__stat { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid rgba(227, 230, 232, 0.08); font-size: 13px; }
-.gunsmith__stat-label { color: var(--ink-dim, #b9c0c6); }
+.gunsmith__stat { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--plate-edge); font-size: 13px; }
+.gunsmith__stat-label { color: var(--ink-dim); }
 .gunsmith__stat-value { font-variant-numeric: tabular-nums; }
-.gunsmith__stat-value.is-better { color: #7be38f; }
-.gunsmith__stat-value.is-worse { color: #ff8a7a; }
-.gunsmith__cost { display: grid; gap: 4px; margin-top: 6px; font-weight: 700; }
-.gunsmith__cost-bar { height: 8px; background: rgba(227, 230, 232, 0.12); border-radius: 4px; overflow: hidden; }
-.gunsmith__cost-fill { display: block; height: 100%; background: var(--amber, #f2b233); }
-.gunsmith__picker { display: grid; gap: 6px; }
-.gunsmith__part { display: flex; gap: 8px; align-items: center; padding: 6px; background: var(--well, rgba(12, 16, 20, 0.5)); border-radius: 4px; }
-.gunsmith__part.is-on { outline: 1px solid rgba(99, 227, 209, 0.6); }
-.gunsmith__part-text { flex: 1; display: grid; gap: 2px; min-width: 0; }
-.gunsmith__part-text small { color: var(--ink-dim, #b9c0c6); }
+.gunsmith__stat-value.is-better { color: var(--good); }
+.gunsmith__stat-value.is-worse { color: var(--warn); }
 @media (max-width: 700px), (orientation: landscape) and (max-height: 520px) {
-  .panel[data-kind='machine'] .gunsmith { grid-template-columns: 1fr; }
+  .gunsmith__slot.slot { width: 48px; height: 48px; }
+  .gunsmith__slot .item-icon { width: 36px; height: 36px; }
+}
+@media (min-width: 701px), (orientation: landscape) and (max-height: 520px) {
+  .gunsmith__cells { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+/* 画面全体の縮小（スマホ）を掛けたあとでも 44px を下回らないように */
+body.is-touch .panel .gunsmith__tabs .tab,
+body.is-touch .panel .gunsmith__sub,
+body.is-touch .gunsmith__switch .btn { min-height: 56px; min-width: 58px; }
+/* スマホ横画面は縦が狭いので、カスタマイズのボタンを見出しの右（✕の左）へ上げる */
+@media (orientation: landscape) and (max-height: 520px) {
+  .gunsmith__switch--craft { position: relative; z-index: 1; justify-content: flex-end; margin: -60px 56px 0 0; pointer-events: none; }
+  .gunsmith__switch--craft .btn { pointer-events: auto; }
+}
+@media (min-width: 1100px) and (min-height: 521px) {
+  .panel:has(.gunsmith__stats) { display: grid; grid-template-columns: minmax(0, 1fr) 320px; width: min(920px, 100%); column-gap: 24px; }
+  .panel:has(.gunsmith__stats) > * { grid-column: 1; min-width: 0; }
+  .panel:has(.gunsmith__stats) > .panel__header { grid-column: 1 / -1; }
+  .panel .gunsmith__stats { grid-column: 2; grid-row: 2 / span 9; align-self: start; }
+  .panel .gunsmith__bench { grid-column: 1; }
 }
 
 /* ---------- 構えるボタン（スマホ、1.0.0）: リロードの左 ---------- */
