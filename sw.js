@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = 'cba3011932b0';
+const VERSION = 'a536b77d3a6d';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -346,7 +346,6 @@ const PRECACHE = [
   "src/world/buildGrid.js",
   "src/world/chunkWorld.js",
   "src/world/directions.js",
-  "src/world/pickGrass.js",
   "src/world/railCurves.js",
   "src/world/railSlope.js",
   "src/world/slopeShape.js",

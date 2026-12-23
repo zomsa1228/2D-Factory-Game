@@ -24,7 +24,7 @@
  */
 import { createSeededRandom } from '../core/random.js';
 import { createFbm, createRidged, createValueNoise, hash2, stretch } from '../core/noise.js';
-import { grassAt } from './pickGrass.js';
+import { grassAt } from './worldGenerator.js';
 import { CellType } from './buildGrid.js';
 import { slopeHeight } from './slopeShape.js';
 
