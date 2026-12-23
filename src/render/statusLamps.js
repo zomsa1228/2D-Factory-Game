@@ -14,11 +14,28 @@ import { DIRS } from '../world/directions.js';
 
 const { MeshBuilder, StandardMaterial, Color3 } = BABYLON;
 
-const LAMP_COLORS = {
+export const LAMP_COLORS = {
   run: '#5fe08a',
   wait: '#f0a33a',
   stop: '#ff4a3d',
 };
+
+/**
+ * 設備の状態: 'run'=動作中 / 'wait'=待ち / 'stop'=停止（ランプを出さない設備は null）。
+ * 世界の状態ランプと「工場を見渡す」画面（src/ui/overview.js）は、必ずこの同じ判定を使う
+ */
+export function machineState(building, def) {
+  if (def.generatorMW) {
+    const fueled = (building.fuelEnergy ?? 0) > 0 || (building.fuel?.amount ?? 0) > 0 || (building.fluidIn?.amount ?? 0) > 1e-6;
+    if (!fueled) return 'stop';
+    return (building.generating ?? 0) > 0.01 ? 'run' : 'wait';
+  }
+  if (!def.powerMW) return null;
+  if (building.running) return 'run';
+  if (building.wantsPower && !building.powered) return 'stop';
+  if (building.blockReason === 'full') return 'stop';
+  return 'wait';
+}
 
 export class StatusLamps {
   constructor(scene, gameData) {
@@ -51,16 +68,7 @@ export class StatusLamps {
 
   /** 設備の状態 → ランプの色（ランプを出さない設備は null） */
   stateOf(building, def) {
-    if (def.generatorMW) {
-      const fueled = (building.fuelEnergy ?? 0) > 0 || (building.fuel?.amount ?? 0) > 0 || (building.fluidIn?.amount ?? 0) > 1e-6;
-      if (!fueled) return 'stop';
-      return (building.generating ?? 0) > 0.01 ? 'run' : 'wait';
-    }
-    if (!def.powerMW) return null;
-    if (building.running) return 'run';
-    if (building.wantsPower && !building.powered) return 'stop';
-    if (building.blockReason === 'full') return 'stop';
-    return 'wait';
+    return machineState(building, def);
   }
 
   update(deltaSeconds, buildings) {
