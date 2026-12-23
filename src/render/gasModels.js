@@ -89,7 +89,7 @@ export function buildElectrolyzerModel(scene) {
   // 2026-12-17: 電線が箱から 3cm、縦の電線が箱から 1cm 浮いていた → 箱に付ける
   kit.pipe(PALETTE.copperPipe, 0.9, 0.1, 0, 1.87, 0.75, 'x');
   for (const x of [-0.45, 0.45]) kit.box(PALETTE.copperPipe, 0.08, 0.5, 0.08, x, 1.4, 0.31);
-  // 配管: 後ろの左が入口、正面の左右が出口
+  // 配管: 後ろの左が入口、正面の左右が出口。後ろの右のベルトの入口は、ほかの設備と同じく出入口の表示が付く
   kit.pipe(PIPE_COLOR, 0.4, 0.26, -0.5, PIPE_Y, 1.35, 'z');
   kit.pipe(PIPE_COLOR, 0.3, 0.26, -0.5, PIPE_Y, -1.35, 'z');
   kit.pipe(PIPE_COLOR, 0.3, 0.26, 0.5, PIPE_Y, -1.35, 'z');

@@ -80,6 +80,13 @@ export class FarmRenderer {
       wheat.box('#e7c65a', 0.08, 0.16, 0.08, x, 0.56, z);
     }
     this.cropMeshes.wheat = thin(wheat.build(null));
+    const cotton = new ModelKit(scene, 'crop_cotton');
+    for (const [x, z, h] of [[-0.22, -0.2, 0.5], [0.2, -0.22, 0.44], [0, 0.02, 0.56], [-0.2, 0.22, 0.46], [0.22, 0.2, 0.52]]) {
+      cotton.box('#7a5a3a', 0.04, h, 0.04, x, 0, z);
+      cotton.blob('#5f8a45', 0.1, x, h * 0.45, z, { subdivisions: 0, sy: 0.7 });
+      for (const [dx, dy, dz] of [[0, 0.02, 0], [0.09, -0.12, 0.03], [-0.08, -0.16, -0.04]]) cotton.blob('#f4f1e8', 0.065, x + dx, h + dy, z + dz, { subdivisions: 1 });
+    }
+    this.cropMeshes.cotton = thin(cotton.build(null));
     const carrot = new ModelKit(scene, 'crop_carrot');
     for (const [x, z] of [[-0.2, -0.2], [0.2, -0.2], [0, 0.2], [-0.22, 0.2], [0.22, 0.12]]) {
       carrot.cylinder('#ef8a2e', 0.1, 0.12, 0.1, x, 0, z);
@@ -140,7 +147,7 @@ export class FarmRenderer {
     }
     fill(this.fenceRail, rails);
     // 作物
-    const byMesh = { growing: [], wheat: [], carrot: [], potato: [] };
+    const byMesh = Object.fromEntries(Object.keys(this.cropMeshes).map((name) => [name, []]));
     for (const [key, entry] of farm.crops) {
       const [x, z] = key.split(',').map(Number);
       const floor = farm.floorAt(x, z);

@@ -25,10 +25,11 @@ const parseKey = (key) => key.split(',').map(Number);
 /** 作物の定義（植える物 → 作物）。時間はすべて仮値 */
 export const CROPS = {
   wheat: { seed: 'seeds', name: '小麦', drops: [['wheat', 1, 1], ['seeds', 0, 3]] },
+  cotton: { seed: 'cotton_seeds', name: '綿', drops: [['cotton', 1, 1], ['cotton_seeds', 0, 3]] },
   carrot: { seed: 'carrot', name: '人参', drops: [['carrot', 2, 5]] },
   potato: { seed: 'potato', name: 'ジャガイモ', drops: [['potato', 2, 5]] },
 };
-export const PLANTABLE = { seeds: 'wheat', carrot: 'carrot', potato: 'potato' };
+export const PLANTABLE = { seeds: 'wheat', cotton_seeds: 'cotton', carrot: 'carrot', potato: 'potato' };
 
 export class FarmWorld {
   constructor(game) {

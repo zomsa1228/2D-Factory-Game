@@ -374,6 +374,7 @@ const BUILDERS = {
   oxygen: (k, c) => gasCloud(k, c),
   hydrogen: (k, c) => gasCloud(k, c),
   ammonia: (k, c) => gasCloud(k, c),
+  nitric_acid: (k, c) => droplet(k, c),
   empty_cylinder: (k) => cylinderBottle(k, null),
   nitrogen_cylinder: (k, c) => cylinderBottle(k, c),
   oxygen_cylinder: (k, c) => cylinderBottle(k, c),
@@ -628,6 +629,24 @@ const BUILDERS = {
       k.blob(c, 0.022, x, y, 0.12, { subdivisions: 0, sz: 2.2 });
     }
     k.pipe('#a0743a', 0.015, 0.075, 0, 0.035, -0.02, 'z', { tessellation: 8 });
+  },
+  cotton_seeds: (k, c) => {
+    // 種に白い綿毛が少し残る
+    const spots = [[0, 0], [0.045, 0.02], [-0.04, 0.03], [0.02, -0.045], [-0.035, -0.03]];
+    spots.forEach(([x, z], i) => {
+      k.blob(shade(c, 0.8 + (i % 3) * 0.12), 0.022, x, 0.018, z, { subdivisions: 0, sy: 0.75, sz: 1.3 });
+      k.blob('#f4f1e8', 0.011, x, 0.034, z + 0.012, { subdivisions: 0 });
+    });
+  },
+  cotton: (k, c) => {
+    // はじけた綿の実。下に茶色いがく
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i * Math.PI) / 2 + 0.4;
+      k.blob(shade(c, 0.95 + (i % 2) * 0.06), 0.05, Math.cos(a) * 0.045, 0.075, Math.sin(a) * 0.045, { subdivisions: 1 });
+      k.box('#7a5a3a', 0.035, 0.012, 0.08, Math.cos(a + 0.8) * 0.045, 0.025, Math.sin(a + 0.8) * 0.045, { ry: -a - 0.8 + Math.PI / 2 });
+    }
+    k.blob(shade(c, 1.04), 0.045, 0, 0.11, 0, { subdivisions: 1 });
+    k.pipe('#7a5a3a', 0.08, 0.016, 0, 0.012, -0.08, 'z', { tessellation: 6 });
   },
   carrot: (k, c) => {
     k.cylinder(c, 0.2, 0.06, 0.012, 0, 0.035, -0.02, { tessellation: 8, rx: Math.PI / 2 });
