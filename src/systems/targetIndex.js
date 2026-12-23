@@ -17,8 +17,8 @@ export const REGION_SIZE = 16;
 
 // 近づくだけでは案内しない物（クリック・タップで開く）
 const TRANSPORT_KINDS = new Set(['belt', 'splitter', 'merger']);
-// 壁・銅線・土台は調べる対象にしない（2026-12-05）。扉のある壁は対象
-const FARM_SILENT_KINDS = new Set(['wall', 'signal_wire', 'foundation', 'water_trough']);
+// 壁・屋根・銅線・土台は調べる対象にしない（2026-12-05）。扉のある壁は対象
+const FARM_SILENT_KINDS = new Set(['wall', 'roof', 'signal_wire', 'foundation', 'water_trough']);
 // 調べる対象から外す物（1.0.0 仕様 7.4: ターゲットしても無駄な物）。電線・線路・道・塗装
 const TARGET_EXCLUDED_KINDS = new Set(['wire', 'rail', 'truck_route', 'paint']);
 

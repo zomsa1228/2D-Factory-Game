@@ -291,7 +291,7 @@ export class MapView {
     for (const building of game.factory.buildings.values()) {
       if (Math.abs(building.x - c.x) > half || Math.abs(building.z - c.z) > half) continue;
       const def = game.data.buildings.get(building.typeId);
-      if (!def || def.kind === 'wire' || def.kind === 'foundation' || def.kind === 'wall') continue;
+      if (!def || def.kind === 'wire' || def.kind === 'foundation' || def.kind === 'wall' || def.kind === 'roof') continue;
       const transport = def.kind === 'belt' || def.kind === 'pipe' || def.kind === 'rail' || def.kind === 'truck_route';
       const { width: w, depth: d } = transport ? { width: 1, depth: 1 } : rotatedSize(def.size, building.rotation);
       const [px, py] = toPx(building.x, building.z + d); // 左上の角（画面の上が +Z）

@@ -14,7 +14,7 @@
 import { createSeededRandom, randomInt } from '../core/random.js';
 import { buildingCells, localToWorldCell } from './shapes.js';
 import { footprintCells } from '../world/buildGrid.js';
-import { wallBox } from './walls.js';
+import { RoofSystem, wallBox } from './walls.js';
 
 /** エリアの中身として片付ける高さ（床からの段）。これより上を通るベルトなどは、エリアの物とみなさない */
 const AREA_HEIGHT = 5;
@@ -444,6 +444,7 @@ export class ChallengeSystem {
         const box = wallBox(kind, building);
         return inHeight(y) && strictlyInside(box.cx, box.cz);
       }
+      if (kind.kind === 'roof') return inHeight(y) && RoofSystem.tileCells(kind, building).some((cell) => inArea.has(`${cell.x},${cell.z}`));
       if (kind.kind === 'pole') return inHeight(y) && strictlyInside(building.x, building.z);
       // 土台の y は上面の高さなので、床と同じ高さならエリアを支えている土台。残す。
       // 斜めの物は y が低い端、畑は厚みが無いので、床と同じ高さでも床の上に置いた物のことがある（畑は置いた順で見分ける）

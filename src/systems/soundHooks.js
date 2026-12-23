@@ -41,7 +41,7 @@ const MACHINE_LOOPS = ['production', 'miner', 'generator', 'fluid', 'belt', 'fir
 /** 1台ぶんの重み（大きいほど少ない台数で最大の音量に近づく） */
 const LOOP_WEIGHT = { production: 0.7, miner: 0.8, generator: 0.8, fluid: 0.6, belt: 0.25, fire: 0.7, electric: 0.8 };
 
-const LIGHT_KINDS = new Set(['belt', 'pipe', 'wire', 'signal_wire', 'pole', 'fence', 'foundation', 'paint', 'rail', 'truck_route', 'splitter', 'merger', 'pipe_junction']);
+const LIGHT_KINDS = new Set(['belt', 'pipe', 'wire', 'signal_wire', 'pole', 'fence', 'roof', 'foundation', 'paint', 'rail', 'truck_route', 'splitter', 'merger', 'pipe_junction']);
 /** 設置の重さ（音・揺れ・つぶれ方に使う）: light / medium / heavy / huge */
 export function placeWeight(def) {
   if (!def || LIGHT_KINDS.has(def.kind) || def.kind === 'wall') return 'light';

@@ -173,3 +173,104 @@ export class WallSystem {
     return { ok: true, cells: [], y: level };
   }
 }
+
+/** 屋根の板の厚み（上に人が乗れる） */
+export const ROOF_THICKNESS = 0.14;
+
+/**
+ * 屋根（2.48.0、#761）: 壁の上に渡す薄い板。y は板の下の面の高さ（高さ2の壁なら、床 + 2）。
+ * 壁と同じくマスを占有しないので、下にも設備を置ける。人は下を歩け、上にも乗れる。
+ */
+export class RoofSystem {
+  constructor(factory) {
+    this.factory = factory;
+    /** マス "x,z" → [{ id, y }] */
+    this.cells = new Map();
+  }
+
+  /** 屋根1枚が覆うマス */
+  static tileCells(def, building) {
+    const tile = def.tile ?? 1;
+    const cells = [];
+    for (let dx = 0; dx < tile; dx += 1) for (let dz = 0; dz < tile; dz += 1) cells.push({ x: building.x + dx, z: building.z + dz });
+    return cells;
+  }
+
+  at(x, z) {
+    return this.cells.get(`${x},${z}`) ?? [];
+  }
+
+  add(def, building) {
+    for (const { x, z } of RoofSystem.tileCells(def, building)) {
+      const key = `${x},${z}`;
+      this.cells.set(key, [...(this.cells.get(key) ?? []), { id: building.id, y: building.y ?? 0 }]);
+    }
+  }
+
+  remove(def, building) {
+    for (const { x, z } of RoofSystem.tileCells(def, building)) {
+      const key = `${x},${z}`;
+      const list = (this.cells.get(key) ?? []).filter((entry) => entry.id !== building.id);
+      if (list.length) this.cells.set(key, list);
+      else this.cells.delete(key);
+    }
+  }
+
+  /** マス (x, z) の高さ a〜b に屋根の板があるか */
+  inSpan(x, z, a, b) {
+    return this.at(x, z).some((entry) => entry.y < b && entry.y + ROOF_THICKNESS > a);
+  }
+
+  /** マス (x, z) の、高さ y より上に屋根があるか */
+  covers(x, z, y) {
+    return this.at(x, z).some((entry) => entry.y >= y);
+  }
+
+  /** 縦に続く設備のマスを、屋根の板が横切るか */
+  cutsThrough(cells) {
+    if (!this.cells.size) return false;
+    const own = new Set(cells.map((cell) => `${cell.x},${cell.y},${cell.z}`));
+    return cells.some((cell) => own.has(`${cell.x},${cell.y - 1},${cell.z}`) && this.at(cell.x, cell.z).some((entry) => entry.y === cell.y));
+  }
+
+  /**
+   * 屋根をのせる高さ: まわりの壁のいちばん上。壁が無ければ、隣の屋根と同じ高さ。どちらも無ければ null。
+   * 低い壁（柵のような物）の上にはのせない
+   */
+  restingLevel(cells) {
+    const { walls } = this.factory;
+    const wallTops = [];
+    const roofs = [];
+    for (const { x, z } of cells) {
+      for (const key of [`h:${x}:${z}`, `h:${x}:${z + 1}`, `v:${x}:${z}`, `v:${x + 1}:${z}`]) {
+        for (const wall of walls.edges.get(key) ?? []) if (!wall.low) wallTops.push(Math.ceil(wall.y1));
+      }
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const roof of this.at(x + dx, z + dz)) roofs.push(roof.y);
+    }
+    const list = wallTops.length ? wallTops : roofs;
+    return list.length ? Math.max(...list) : null;
+  }
+
+  checkPlacement(def, x, z, { ignoreCost = false, y = null } = {}) {
+    const factory = this.factory;
+    const cells = RoofSystem.tileCells(def, { x, z });
+    const level = y ?? this.defaultLevel(cells);
+    const top = factory.buildConfig.blockTop ?? 64;
+    if (level > top) return { ok: false, reason: `高さ${top}より上には置けません` };
+    for (const cell of cells) {
+      if (!factory.grid.isInside(cell.x, cell.z)) return { ok: false, reason: 'ワールドの外です' };
+      if (level <= factory.terrainTop(cell.x, cell.z)) return { ok: false, reason: '地面と重なっています。高さを上げてください' };
+      if (this.at(cell.x, cell.z).some((entry) => entry.y === level)) return { ok: false, reason: 'すでに屋根があります' };
+      // 上下のマスを同じ設備が占めていれば、板がその設備を横切る
+      const id = factory.space.get(cell.x, level, cell.z);
+      if (id && factory.space.get(cell.x, level - 1, cell.z) === id) return { ok: false, reason: '背の高い設備と重なっています。高さを上げてください' };
+    }
+    if (!ignoreCost && !factory.creative && !factory.materials.hasAll(def.cost ?? [])) return { ok: false, reason: '素材が足りません' };
+    return { ok: true, cells: [], y: level };
+  }
+
+  /** 高さを指定しないときの高さ。壁も隣の屋根も無ければ、床から壁1枚分（高さ2）の所 */
+  defaultLevel(cells) {
+    return this.restingLevel(cells) ?? Math.max(...cells.map((cell) => this.factory.groundTop(cell.x, cell.z))) + 2;
+  }
+}

@@ -23,6 +23,7 @@
  *   ライン   … 設備を置くとき、近くのベルトの端に搬入出口がそろう位置に吸着する
  *   オブジェクト … 採掘機は近くの鉱床に吸着する
  */
+import { RoofSystem } from './walls.js';
 import { rotatedSize } from '../world/buildGrid.js';
 import { slopeHeight, foundationSlopeCode } from '../world/slopeShape.js';
 import { DIRS, dirBetween, opposite, turn } from '../world/directions.js';
@@ -85,6 +86,7 @@ export const BUILD_GROUPS = [
   { id: 'foundation', name: '土台', kinds: ['foundation'] },
   { id: 'slope', name: '斜面', kinds: [] },
   { id: 'wall', name: '壁', kinds: ['wall'] },
+  { id: 'roof', name: '屋根', kinds: ['roof'] },
   { id: 'field', name: '畑', kinds: [] }, // foundation のうち畑土台（buildGroupOf）
   { id: 'trough', name: '水やり', kinds: ['water_trough'] },
   { id: 'fence', name: '柵', kinds: ['fence'] },
@@ -199,7 +201,26 @@ export class BuildMode {
   /** 高さを指定して置く設備か（輸送設備） */
   get usesLevel() {
     const def = this.selectedDef;
-    return Boolean(def) && !this.removeMode && def.kind !== 'rail' && def.kind !== 'truck_route' && (def.placement === 'line' || def.placement === 'transport' || def.placement === 'lift' || def.kind === 'foundation');
+    return Boolean(def) && !this.removeMode && def.kind !== 'rail' && def.kind !== 'truck_route' && (def.placement === 'line' || def.placement === 'transport' || def.placement === 'lift' || def.kind === 'foundation' || def.kind === 'roof');
+  }
+
+  /** 指した所を地面からどれだけ上の面で選ぶか。屋根は壁の上（床 + 2）に出るので、見えている屋根の位置で選ぶ */
+  get pickLevel() {
+    if (!this.usesLevel) return 0;
+    return this.level + (this.selectedDef.kind === 'roof' ? 2 : 0);
+  }
+
+  /** 描かない屋根の高さの下限（この高さ以上の屋根を隠す）。建築モードで決まらないときは null */
+  get roofCut() {
+    if (!this.active) return null;
+    if (this.picksRemoveLevel) {
+      const f = this.focus;
+      return this.game.factory.terrainTop(Math.floor(f.x), Math.floor(f.z)) + this.removeLevel + 0.5;
+    }
+    // 屋根を置いている間は、置いた屋根が見えるように隠さない
+    if (!this.removeMode && this.selectedDef?.kind === 'roof') return Infinity;
+    // 縦スライス中は、選んだ段の壁の上にのる屋根も切る
+    return this.sliceOn ? this.sliceTop - 0.7 : null;
   }
 
   enter() {
@@ -298,13 +319,16 @@ export class BuildMode {
       renderer.setSlice?.(null);
       return;
     }
+    this.sliceTop = this.sliceHeight();
+    renderer.setSlice?.(this.sliceTop);
+  }
+
+  /** 縦スライスで切る高さ */
+  sliceHeight() {
     const f = this.focus;
-    if (this.picksRemoveLevel) {
-      renderer.setSlice?.(this.game.factory.terrainTop(Math.floor(f.x), Math.floor(f.z)) + this.removeLevel + 2.6);
-      return;
-    }
+    if (this.picksRemoveLevel) return this.game.factory.terrainTop(Math.floor(f.x), Math.floor(f.z)) + this.removeLevel + 2.6;
     const ground = this.game.factory.groundTop?.(Math.floor(f.x), Math.floor(f.z)) ?? 0;
-    renderer.setSlice?.(ground + this.level + 2.6);
+    return ground + this.level + 2.6;
   }
 
   /** 高さを選んで撤去しているか */
@@ -372,7 +396,7 @@ export class BuildMode {
       return levelPoint ? this.cursorFromGround(levelPoint) : null;
     }
     // 高さは「地面（地形の段・土台）からの高さ」。地面の高さはセルごとに違う
-    const level = this.usesLevel ? this.level : 0;
+    const level = this.pickLevel;
     const groundPoint = this.pickAreaPlane(point) ?? this.game.renderer.pickTerrainPoint(point.x, point.y, level);
     // 電線は、指した電柱・設備（の接続口）を優先する（背の高い設備は地面より先に当たる）
     if (this.selectedDef?.placement === 'wire' && !this.removeMode) {
@@ -392,7 +416,7 @@ export class BuildMode {
    */
   pickAreaPlane(point) {
     const def = this.selectedDef;
-    if (this.removeMode || !this.lineStart || def?.kind !== 'foundation') return null;
+    if (this.removeMode || !this.lineStart || !['foundation', 'roof'].includes(def?.kind)) return null;
     const hit = this.game.renderer.pickPlanePoint(point.x, point.y, this.areaBaseY(def));
     const limit = this.game.data.config.build.maxAreaSide ?? 32;
     // 一人称視点でほぼ水平を向いているときなど、平面と遠くで交わるときは地面で選ぶ
@@ -1410,9 +1434,18 @@ export class BuildMode {
   areaBaseY(def) {
     const factory = this.game.factory;
     const start = this.lineStart ?? this.cursor;
+    if (def.kind === 'roof') return factory.roofs.defaultLevel(RoofSystem.tileCells(def, start)) + this.level;
     const block = def.kind === 'foundation' && !def.ramp && def.surface !== 'farm';
     const onFoundation = factory.foundationsAt(start.x, start.z).length > 0;
     return this.tileTop(def, start.x, start.z, (x, z) => factory.groundTop(x, z)) + this.level + (block && !onFoundation ? 1 : 0);
+  }
+
+  /** 屋根の高さ: 始点のまわりに壁も屋根も無いとき（部屋の中央から選んだときなど）は、範囲のまわりの壁に合わせる */
+  roofLayer(def, cells, fallback) {
+    const { roofs } = this.game.factory;
+    if (roofs.restingLevel(RoofSystem.tileCells(def, this.lineStart ?? this.cursor)) !== null) return fallback;
+    const around = roofs.restingLevel(cells.flatMap((cell) => RoofSystem.tileCells(def, cell)));
+    return around === null ? fallback : around + this.level;
   }
 
   /** 範囲の各セルについて、置ける（塗れる）か */
@@ -1422,6 +1455,7 @@ export class BuildMode {
     const start = this.lineStart ?? this.cursor;
     const cellsInArea = this.areaCells();
     let layer = this.areaBaseY(def);
+    if (def.kind === 'roof') layer = this.roofLayer(def, cellsInArea, layer);
     // 範囲がすべて同じ段のブロック類で埋まっていれば、その上に1段積む（ブロックを積む感覚。2026-12-03 ユーザー指定）。
     // 空いた所があれば、始点の高さで横に広げる
     const filled = (x, z, y) => {
@@ -1440,7 +1474,8 @@ export class BuildMode {
     const followsGround = def.surface === 'farm';
     return cellsInArea.map((cell) => {
       const planned = layer + rise(cell);
-      const y = def.kind !== 'foundation' ? factory.groundLevel(cell.x, cell.z)
+      const y = def.kind === 'roof' ? layer
+        : def.kind !== 'foundation' ? factory.groundLevel(cell.x, cell.z)
         : followsGround ? Math.max(planned, this.tileTop(def, cell.x, cell.z, (x, z) => factory.terrainTop(x, z))) : planned;
       // 塗装は区画（tile×tile）のどこかに平らな土台があれば塗れる
       const paintable = (x, z) => {
@@ -1758,6 +1793,8 @@ export class BuildMode {
     if (found) return found;
     const wallId = factory.walls.wallNear(this.cursor.raw.x, this.cursor.raw.z, { maxDistance: 0.3, level: y });
     if (atLevel(wallId)) return wallId;
+    const roof = factory.roofs.at(x, z).find((entry) => atLevel(entry.id));
+    if (roof) return roof.id;
     return factory.foundationsAt(x, z).find((building) => atLevel(building.id))?.id ?? null;
   }
 
@@ -1826,6 +1863,9 @@ export class BuildMode {
     const factory = this.game.factory;
     const x = Math.floor(this.cursor.raw.x);
     const z = Math.floor(this.cursor.raw.z);
+    // 見えている屋根は下の物を覆っているので、先に選ぶ
+    const roof = this.game.renderer.visibleRoofAt(factory.roofs.at(x, z));
+    if (roof) return factory.buildings.get(roof.id) ?? null;
     // 高い所の物も見つける（2026-12-17 Issue #34「高さ判定が出来ていない」）: 選んでいる高さ・地面を先に、無ければ上から順に探す
     const ground = factory.groundLevel(x, z);
     const terrain = factory.terrainLevel(x, z);
@@ -1858,7 +1898,7 @@ export class BuildMode {
     }
     renderer.setBuildLevel(this.active && this.usesLevel ? this.level : null);
     if (this.active && this.cursor && this.picksRemoveLevel) renderer.updateGridPatch(this.cursor.x, this.cursor.z, this.removeLevel, (x, z) => this.game.factory.terrainTop(x, z));
-    else if (this.active && this.cursor) renderer.updateGridPatch(this.cursor.x, this.cursor.z, this.usesLevel && this.selectedDef?.kind !== 'foundation' ? this.level : 0);
+    else if (this.active && this.cursor) renderer.updateGridPatch(this.cursor.x, this.cursor.z, this.usesLevel && !['foundation', 'roof'].includes(this.selectedDef?.kind) ? this.level : 0);
     if (!this.active || !this.cursor) {
       renderer.hideGhost();
       renderer.showRemoveHighlight(null);

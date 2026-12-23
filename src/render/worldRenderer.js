@@ -14,7 +14,7 @@
  */
 import { placeWeight } from '../systems/soundHooks.js';
 import { FARM_MODEL_FACTORIES } from './farmModels.js';
-import { wallBox } from '../systems/walls.js';
+import { ROOF_THICKNESS, wallBox } from '../systems/walls.js';
 import { MaterialLibrary } from './primitives.js';
 import { BUILDING_MODEL_FACTORIES, buildDecorationPrototypes, buildOreNodeModel, buildPlayerModel } from './models.js';
 import { vertexColorMaterial } from './modelKit.js';
@@ -28,7 +28,7 @@ import { POWER_MODEL_FACTORIES, buildWireModel, buildNoPowerMarker, buildPowerCo
 import { connectorPoint, isPowerDef } from '../systems/power.js';
 import { STORAGE_MODEL_FACTORIES } from './storageModels.js';
 import { slopeArrow, slopeCode, slopeHeight } from '../world/slopeShape.js';
-import { FoundationRenderer, STRUCTURE_MODEL_FACTORIES, buildGenericModel } from './structureModels.js';
+import { FoundationRenderer, RoofRenderer, STRUCTURE_MODEL_FACTORIES, buildGenericModel } from './structureModels.js';
 import { VEHICLE_MODEL_FACTORIES } from './vehicleModels.js';
 import { RailRenderer, createRoadRenderer, RAIL_MODEL_FACTORIES, buildLocomotiveModel, buildWagonModel, buildPassengerLocoModel, buildCoachModel, WIDE_TRAIN_MODELS, WIDE_WIRE_HEIGHT } from './railModels.js';
 import { FLUID_MODEL_FACTORIES, buildFluidSourceModel } from './fluidModels.js';
@@ -103,6 +103,8 @@ export class WorldRenderer {
     this.beltItems = new BeltItemRenderer(scene, gameData, gameData.config.rendering.maxBeltItemsDrawn ?? 6000);
     this.foundations = new FoundationRenderer(scene);
     this.foundations.defOf = (typeId) => gameData.buildings.get(typeId);
+    this.roofs = new RoofRenderer(scene, this.shadowGenerator);
+    this.roofs.defOf = this.foundations.defOf;
     this.rails = new RailRenderer(scene);
     // 幅2の線路（2026-12-05）: 2×2単位で同じ仕組みで描く
     this.wideRails = new RailRenderer(scene, { typeId: 'wide_rail', tile: 2, electricType: 'electric_wide_rail', trackKey: 'trackBlocks', wireHeight: WIDE_WIRE_HEIGHT });
@@ -903,6 +905,11 @@ export class WorldRenderer {
     this.scene.clipPlane = y === null || y === undefined ? null : new BABYLON.Plane(0, 1, 0, -y);
   }
 
+  /** 屋根の一覧 [{ id, y }] のうち、今見えているいちばん上の物（無ければ null） */
+  visibleRoofAt(list) {
+    return list.filter((roof) => !this.roofs.isHidden(roof.y)).sort((a, b) => b.y - a.y)[0] ?? null;
+  }
+
   /** 毎フレーム: マーカーをゆっくり上下させる */
   animateBuildMarker(deltaSeconds) {
     const marker = this.buildMarker;
@@ -986,6 +993,11 @@ export class WorldRenderer {
       const cells = [{ x: building.x, z: building.z }];
       this.setGroundCoverHidden(cells, true);
       this.buildingModels.set(building.id, { model: { root: { dispose: () => this.foundations.markDirty() } }, def, cells, floor: true });
+      return;
+    }
+    if (def.kind === 'roof') {
+      this.roofs.markDirty();
+      this.buildingModels.set(building.id, { model: { root: { dispose: () => this.roofs.markDirty() } }, def, cells: [] });
       return;
     }
     if (def.kind === 'wire') {
@@ -2032,9 +2044,9 @@ export class WorldRenderer {
     // 占有セルを囲む箱（電柱・電線はその位置に細い箱）
     let cells = buildingCells(def, building);
     if (def.kind === 'pole') cells = [{ x: building.x - 0.5, y: building.y ?? 0, z: building.z - 0.5 }];
-    if (def.kind === 'foundation') {
+    if (def.kind === 'foundation' || def.kind === 'roof') {
       const t = def.tile ?? 1;
-      const y = (building.y ?? 0) - (def.ramp ? 0 : 1);
+      const y = (building.y ?? 0) - (def.ramp || def.kind === 'roof' ? 0 : 1);
       cells = [{ x: building.x, y, z: building.z }, { x: building.x + t - 1, y, z: building.z + t - 1 }];
     }
     if (def.kind === 'wire') {
@@ -2050,7 +2062,7 @@ export class WorldRenderer {
       min.x = Math.min(min.x, cell.x); min.y = Math.min(min.y, cell.y); min.z = Math.min(min.z, cell.z);
       max.x = Math.max(max.x, cell.x + 1); max.y = Math.max(max.y, cell.y + 1); max.z = Math.max(max.z, cell.z + 1);
     }
-    const height = def.kind === 'belt' || def.kind === 'splitter' || def.kind === 'merger' ? (max.y - min.y) * 0.8 : max.y - min.y + 0.2;
+    const height = def.kind === 'roof' ? ROOF_THICKNESS + 0.1 : def.kind === 'belt' || def.kind === 'splitter' || def.kind === 'merger' ? (max.y - min.y) * 0.8 : max.y - min.y + 0.2;
     this.removeBox.scaling.set(max.x - min.x + 0.1, height, max.z - min.z + 0.1);
     this.removeBox.position.set((min.x + max.x) / 2, min.y + height / 2, (min.z + max.z) / 2);
     this.removeBox.isVisible = true;
@@ -2195,6 +2207,7 @@ export class WorldRenderer {
     if (buildings) {
       const list = [...buildings];
       this.foundations.rebuild(list);
+      this.roofs.rebuild(list);
       this.rails.rebuild(list);
       this.wideRails.rebuild(list);
       this.roads.rebuild(list);

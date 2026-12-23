@@ -3301,7 +3301,17 @@ class Game {
     const walls = this.factory.walls;
     if (x0 !== x1 && walls.segmentBlocks(edgeKeyBetween(x0, z0, x1, z0), low, high)) return true;
     if (z0 !== z1 && walls.segmentBlocks(edgeKeyBetween(x1, z0, x1, z1), low, high)) return true;
-    return this.factory.solidInSpan(x1, z1, low, high);
+    if (this.factory.solidInSpan(x1, z1, low, high, { roofs: false })) return true;
+    // 隠している屋根はカメラを止めない
+    return this.factory.roofs.inSpan(x1, z1, low, high) && this.renderer.visibleRoofAt(this.factory.roofs.at(x1, z1)) !== null;
+  }
+
+  /** 屋根の下にいる間は、頭より上の屋根を全部隠す（2026-12-24 ユーザー指定、#760・#761） */
+  updateRoofs() {
+    const { position, bodyHeight } = this.player;
+    const head = position.y + bodyHeight - 0.05;
+    const inside = this.factory.roofs.covers(Math.floor(position.x), Math.floor(position.z), head);
+    this.renderer.roofs.setHideAbove(this.buildMode.roofCut ?? (inside ? head : Infinity));
   }
 
   /**
@@ -3446,6 +3456,7 @@ class Game {
       this.cameraRig.follow(new BABYLON.Vector3(player.position.x + this.cameraLead.x, this.playerFloor(), player.position.z + this.cameraLead.z));
     }
     this.cameraRig.closeUpAllowed = !landingTarget && !riddenTrain && !driven;
+    this.updateRoofs();
     this.fpAim.update(deltaSeconds); // 構え（一人称）: カメラの目の位置・手前の武器・照準
     this.cameraRig.update(deltaSeconds);
 
