@@ -418,6 +418,13 @@ body {
 .is-touch .power-alert__restart { min-height: 44px; }
 .is-power-out:has(.power-alert.can-restart) .hud-toasts { margin-top: 70px; }
 .is-power-out.is-touch:has(.power-alert.can-restart) .hud-toasts { margin-top: 82px; }
+/* 画面（パネル）を開いている間は、中身に重なるので隠す（設備の画面にも状態と再開ボタンがある） */
+body:has(.panel-overlay:not([hidden])) .power-alert { visibility: hidden; }
+/* 幅の狭いスマホの横画面: 課題とソナーのボタンの間に収める */
+@media (orientation: landscape) and (max-width: 600px) {
+  .power-alert.can-restart { margin-left: -14px; }
+  .power-alert.can-restart > .icon { display: none; }
+}
 .power-stopped { display: grid; gap: 8px; justify-items: start; }
 .power-restart { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .power-restart li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
