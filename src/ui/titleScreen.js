@@ -28,6 +28,8 @@ import { saveStore } from '../core/saveStore.js';
 
 export const GAME_TITLE = 'Logistories';
 const TITLE_VIDEO = 'images/title-loop.mp4';
+/** 動画をもう一度流してよい操作（ブラウザが「触れた」と認めるもの） */
+const VIDEO_GESTURES = ['touchend', 'pointerup', 'click', 'keydown'];
 const SAVE_FORMAT = 'factory-prototype-world';
 const PAD_NAME_OF = Object.fromEntries(Object.entries(PAD).map(([name, index]) => [index, name]));
 const NAV_DELAY = 0.38;
@@ -40,6 +42,16 @@ export function shouldSkipTitle(pendingWorld) {
 }
 
 const isTouchOnly = () => Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)').matches);
+
+/** ファイルの中身を data: の文字列にする */
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
 
 export class TitleScreen {
   /**
@@ -140,45 +152,68 @@ export class TitleScreen {
   /** 背景の動画を読み込んで流す。流せなければ静止画のまま */
   async startVideo() {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) return;
-    let blob;
+    let blob = null;
     try {
       const response = await fetch(TITLE_VIDEO);
-      if (!response.ok) return;
-      blob = await response.blob();
+      if (response.ok) blob = new Blob([await response.arrayBuffer()], { type: 'video/mp4' });
     } catch {
-      return;
+      // 読み込めなければ、下の「ファイルのまま」だけを試す
     }
     if (!this.visible) return;
-    // 丸ごと読み込んでから渡す（Safari は分割読み込みに応えないサーバーやオフライン用キャッシュから直接は流せない）
-    this.videoUrl = URL.createObjectURL(blob.type.startsWith('video/') ? blob : new Blob([blob], { type: 'video/mp4' }));
+
     const video = document.createElement('video');
     video.className = 'title-screen__bg-media title-screen__bg-video';
+    // iPhone は「音なし・画面の中で再生」の指定が属性として付いていないと、自動で流さないことがある
+    video.defaultMuted = true;
     video.muted = true;
     video.loop = true;
+    video.autoplay = true;
     video.playsInline = true;
     video.disablePictureInPicture = true;
     video.addEventListener('playing', () => video.classList.add('is-playing'), { once: true });
-    video.addEventListener('error', () => this.stopVideo(), { once: true });
-    video.src = this.videoUrl;
+    video.addEventListener('error', () => this.nextVideoSource());
     this.video = video;
+    // 渡し方を順に試す。丸ごと読み込んだもの（分割読み込みに応えない配信元やオフラインでも流せる）→
+    // ファイルのまま → 文字列にしたもの（Safari は枠の中のページで1つ目を断ることがある）
+    this.videoSources = [
+      ...(blob ? [() => { this.videoUrl = URL.createObjectURL(blob); return this.videoUrl; }] : []),
+      () => TITLE_VIDEO,
+      ...(blob ? [() => blobToDataUrl(blob)] : []),
+    ];
+    // 自動再生が止められた端末（省電力など）では、画面に触れたときに流す。
+    // 指を置いた瞬間（pointerdown）は Safari では操作と見なされないので、離したときのイベントで試す
+    this.onVideoGesture = () => { if (!this.closing && this.video?.paused) this.playVideo(); };
+    for (const type of VIDEO_GESTURES) window.addEventListener(type, this.onVideoGesture, { capture: true, passive: true });
     this.background.append(video);
+    this.nextVideoSource();
+  }
+
+  /** 次の渡し方で動画を流す。全部だめなら片付けて静止画のままにする */
+  async nextVideoSource() {
+    const next = this.videoSources?.shift();
+    if (!next) {
+      this.stopVideo();
+      return;
+    }
+    const url = await next();
+    if (!this.video || this.closing) return;
+    this.video.src = url;
     this.playVideo();
   }
 
-  /** 流す。自動再生が止められた端末（省電力など）では、最初のタップ・クリックでもう一度試す */
+  /** 流す。止められたら（NotAllowedError）次に触れたときにもう一度試す */
   playVideo() {
-    this.video?.play().catch(() => {
-      window.addEventListener('pointerdown', () => this.video?.play().catch(() => {}), { once: true });
-    });
+    this.video.play().catch(() => {});
   }
 
   /** 動画を片付けてメモリを空ける */
   stopVideo() {
     if (!this.video) return;
+    for (const type of VIDEO_GESTURES) window.removeEventListener(type, this.onVideoGesture, true);
     this.video.pause();
     this.video.remove();
     this.video = null;
-    URL.revokeObjectURL(this.videoUrl);
+    if (this.videoUrl) URL.revokeObjectURL(this.videoUrl);
   }
 
   click() {
@@ -640,7 +675,7 @@ export class TitleScreen {
   close() {
     if (!this.root || this.closing) return;
     this.closing = true;
-    this.video?.pause();
+    this.video?.pause(); // 始めるボタンの操作で流れ出さないよう、下の片付けまで止めておく
     this.panels?.close();
     document.removeEventListener('keydown', this.onKey, true);
     window.removeEventListener('pointerdown', this.onPointer, true);
