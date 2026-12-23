@@ -1,14 +1,15 @@
 /**
  * handTools.js
- * 手に持っている物で決まる「選べる対象」（2026-12-23 ユーザー指示）。
+ * 選べるターゲットと、手に持っている道具が効く物（2026-12-23 ユーザー指示）。
  *
- * - 斧 → 木だけ、ピッケル → 鉱石だけ、クワ → 畑だけ、鎌 → 草だけ。
- * - 何も持っていない（素手・空きスロット） → 工場の機械・施設だけ（乗り物・列車も機械として選べる）。
- * - ほかの道具（武器・食べ物・種・スキャナーなど）は今までどおり施設・乗り物・家畜を選べる。
- *   チェーンソーは木も選べる。鉱石・畑・草は、それぞれの道具を持ったときだけ。
+ * - ターゲット（↓）にできるのは施設だけ（設備・Hub・乗り物・列車）。道具を手に持っている間は何も選ばない。
+ * - 道具はターゲットを選ばずに、近くの効く物へそのまま使う。
+ *   斧 → 木、ピッケル → 鉱石、クワ → 畑、鎌 → 周りの草をまとめて、餌になる物 → 家畜。
  *
  * 道具かどうかは items.json の equip（type: 'tool'、target: 'tree' | 'ore' | 'farm' | 'grass'）で決まる。
  */
+import { isFeed } from './animals.js';
+
 /** 道具の対象ごとの言葉。verb = ボタンの文字、noun = 対象の名前 */
 export const TOOL_TARGETS = {
   tree: { verb: '伐採', noun: '木' },
@@ -37,24 +38,27 @@ export function targetGroup(target) {
   return 'facility';
 }
 
-/** 今手に持っている物で選べる分類の一覧 */
+/** ターゲット（↓）に選べる分類。施設だけで、道具を持っている間は何も選べない */
 export function selectableGroups(game) {
+  return heldToolTarget(game) ? [] : ['facility'];
+}
+
+/** 手に持っている物を、ターゲットを選ばずに近くで使える分類 */
+export function toolGroups(game) {
   const equip = heldEquip(game);
-  if (!equip) return ['facility'];
-  if (equip.type === 'tool') return [equip.target];
-  if (equip.type === 'chainsaw') return ['facility', 'animal', 'tree'];
-  return ['facility', 'animal'];
+  if (equip?.type === 'tool') return [equip.target];
+  return isFeed(game.hotbar.selectedEntry?.item) && equip ? ['animal'] : [];
 }
 
 /** 画面の物（pickObject の pickType）の分類。列車・乗り物・パイプは施設と同じ */
 const PICK_GROUPS = { tree: 'tree', node: 'ore', grass: 'grass' };
 
 /**
- * クリック・カーソルの当たり判定に使う絞り込み。今手に持っている物で選べない物は、当たり判定の段階で外す
+ * クリック・カーソルの当たり判定に使う絞り込み。今手に持っている物で選べない・使えない物は、当たり判定の段階で外す
  * （2026-12-23 ユーザー指示。案内も出さず、手前にあっても奥の選べる物に当たる）
  */
 export function pickFilter(game) {
-  const groups = new Set(selectableGroups(game));
+  const groups = new Set([...selectableGroups(game), ...toolGroups(game)]);
   return (pickType) => groups.has(PICK_GROUPS[pickType] ?? 'facility');
 }
 

@@ -15,7 +15,7 @@ import { FixedStepLoop } from './core/fixedStepLoop.js';
 import { EventBus } from './core/eventBus.js';
 import { AudioSystem } from './core/audio.js';
 import { SoundHooks } from './systems/soundHooks.js';
-import { ObjectScanner, Detonator, Chainsaw, RockBombs } from './systems/equipmentTools.js';
+import { ObjectScanner, Detonator, Chainsaw, RockBombs, cutGrassAround, grassInRange } from './systems/equipmentTools.js';
 import { PerfMonitor } from './core/perfMonitor.js';
 import { BuildGrid, CellType, footprintCenter, rotatedSize } from './world/buildGrid.js';
 import { buildingCells, interactionRect, localToWorldCell } from './systems/shapes.js';
@@ -61,7 +61,7 @@ import { Gear } from './systems/gear.js';
 import { Sonar } from './systems/sonar.js';
 import { Combat, normalizeAngle } from './systems/combat.js';
 import { TargetSelector, pickKey } from './systems/targeting.js';
-import { TOOL_TARGETS, heldEquip, heldToolTarget, pickFilter, selectableGroups, targetGroup } from './systems/handTools.js';
+import { TOOL_TARGETS, heldEquip, heldToolTarget, pickFilter, selectableGroups, targetGroup, toolGroups } from './systems/handTools.js';
 import { EffectsRenderer } from './render/effects.js';
 import { buildItemModel } from './render/itemModels.js';
 import { FirstPersonAim } from './systems/firstPersonAim.js';
@@ -1454,14 +1454,18 @@ class Game {
     return this.findInteractionCandidates()[0] ?? null;
   }
 
-  /** 届く範囲の操作対象をすべて、近い順に（ターゲットの切り替え用。2026-12-03） */
-  findInteractionCandidates() {
+  /**
+   * 届く範囲の操作対象をすべて、近い順に（ターゲットの切り替え用。2026-12-03）。
+   * wanted = 調べる分類。省くとターゲットに選べる施設（道具が効く物は toolGroups を渡す。targeting.js）
+   */
+  findInteractionCandidates(wanted = selectableGroups(this)) {
+    if (!wanted.length) return [];
     const position = this.player.position;
     const range = this.data.config.player.interactRange;
     const miningRange = this.data.config.manualMining.range;
     const list = [];
-    // 手に持っている物で選べる対象だけを調べる。選べない分類は距離も測らない（handTools.js。2026-12-23）
-    const groups = new Set(selectableGroups(this));
+    // 頼まれた分類だけを調べる。ほかの分類は距離も測らない（handTools.js。2026-12-23）
+    const groups = new Set(wanted);
     const consider = (candidate) => {
       if (candidate.distance <= candidate.range && groups.has(targetGroup(candidate))) list.push(candidate);
     };
@@ -1483,6 +1487,7 @@ class Game {
           key: `b:${building.id}`,
           kind: 'farmAction',
           building,
+          rect,
           ...farmAction,
           distance: Math.hypot(dx, dz),
           range: range * 0.7,
@@ -1495,6 +1500,7 @@ class Game {
           key: `b:${building.id}`,
           kind: 'escapePod',
           building,
+          rect,
           def,
           distance: Math.hypot(dx, dz),
           range,
@@ -1507,6 +1513,7 @@ class Game {
         key: `b:${building.id}`,
         kind: def.kind === 'hub' ? 'hub' : 'building',
         building,
+        rect,
         def,
         distance: Math.hypot(dx, dz),
         range: def.kind === 'hub' ? range : range * 0.7,
@@ -1553,15 +1560,8 @@ class Game {
       });
     }
 
-    // 近くの草（刈れる草はマスごとに1つなので、周りのマスだけ見る）
-    const px = Math.floor(position.x);
-    const pz = Math.floor(position.z);
-    for (let x = px - 3; groups.has('grass') && x <= px + 3; x += 1) {
-      for (let z = pz - 3; z <= pz + 3; z += 1) {
-        const grass = this.grasses.get(`grass_${x}_${z}`);
-        if (grass && this.canPickGrass(grass)) consider(this.grassTarget(grass));
-      }
-    }
+    // 鎌の届く草（鎌は周りの草をまとめて刈る）
+    if (groups.has('grass')) for (const grass of grassInRange(this, heldEquip(this))) consider(this.grassTarget(grass));
 
     // 近くの木（木材は手作業でだけ取れる）
     for (const { kind, ref: tree } of nearby) {
@@ -1603,8 +1603,8 @@ class Game {
       kind: 'grass',
       grass,
       distance: Math.hypot(grass.x + 0.5 - position.x, grass.z + 0.5 - position.z) - 0.5,
-      range: this.data.config.manualMining.range,
-      label: `草を刈る（${this.data.itemName(this.grassItem(grass))}）`,
+      range: heldEquip(this)?.radius ?? 0,
+      label: '周りの草を刈る',
       markerPosition: { x: grass.x + 0.5, y: (grass.y ?? 0) + 1.3, z: grass.z + 0.5 },
     };
   }
@@ -1620,7 +1620,7 @@ class Game {
     return null;
   }
 
-  /** 畑（耕す・刈る・肥料。クワを持っている間だけ）と家畜（餌）の操作対象（2026-12-05、2026-12-23） */
+  /** クワが効く畑（耕す・刈る・肥料）と、手に持った餌を食べる家畜（2026-12-05、2026-12-23） */
   farmCandidates(position, consider, groups) {
     const farm = this.farm;
     if (!farm || this.driving || this.riding) return;
@@ -1643,10 +1643,24 @@ class Game {
       const distance = Math.max(0, Math.hypot(animal.x - position.x, animal.z - position.z) - 0.5);
       if (distance > reach) continue;
       const def = ANIMALS[animal.type];
-      const food = def.food.find((item) => this.inventory.count(item) > 0);
-      if (!food) continue;
+      const food = this.hotbar.selectedEntry?.item;
+      if (!farm.animals.canFeed(animal, food)) continue;
       consider({ key: `a:${animal.id}`, kind: 'farmAction', action: 'feed', animal, item: food, distance, range: reach, label: `${def.name}に${this.data.itemName(food)}をあげる`, markerPosition: { x: animal.x, y: (animal.y ?? 0) + 1.6 * def.size, z: animal.z } });
     }
+  }
+
+  /** 画面の点の先の、畑のマスか家畜の候補のキー（どちらも今の道具・餌が効くときだけ） */
+  farmKeyAt(point) {
+    const groups = toolGroups(this);
+    const forFarm = groups.includes('farm');
+    if (!forFarm && !groups.includes('animal')) return null;
+    const spot = this.floorPointFrom(point);
+    if (!spot) return null;
+    if (forFarm) return this.farm?.plotKey(Math.floor(spot.x), Math.floor(spot.z)) ?? null;
+    for (const animal of this.farm?.animals.list.values() ?? []) {
+      if (Math.hypot(animal.x - spot.x, animal.z - spot.z) < 0.9) return `a:${animal.id}`;
+    }
+    return null;
   }
 
   /** 畑に手が届く距離 */
@@ -1755,6 +1769,19 @@ class Game {
     this.audio?.play(heldToolTarget(this) === 'farm' ? 'stepSoil' : 'swingDagger', heldToolTarget(this) === 'farm' ? { volume: 0.7, rate: 0.8 } : { volume: 0.5 });
   }
 
+  /** 鎌を1回振って、周りの草をまとめて刈る（2026-12-23 ユーザー指示。範囲はチェーンソーと同じ） */
+  swingSickle(toward) {
+    this.swingHandTool(toward.x + 0.5, toward.z + 0.5);
+    const { grass, grassItems } = cutGrassAround(this, heldEquip(this));
+    if (grass) this.hud.toast(this.grassText(grass, grassItems), 'good');
+    this.hud.renderHotbar();
+  }
+
+  /** 刈った草の数と取れた物の文 */
+  grassText(grass, grassItems) {
+    return `草を${grass}つ刈りました（${Object.entries(grassItems).map(([item, count]) => `${this.data.itemName(item)}+${count}`).join('・')}）`;
+  }
+
   doFarmAction(target) {
     const farm = this.farm;
     if (targetGroup(target) === 'farm') this.swingHandTool(target.markerPosition.x, target.markerPosition.z);
@@ -1804,10 +1831,7 @@ class Game {
       // 2026-12-09 Sonniss: 収納・コンテナを開けたときはふたを開ける音
       if (this.data.buildings.get(target.building.typeId)?.kind === 'storage') this.audio?.play?.('containerOpen', { at: { x: target.building.x + 0.5, z: target.building.z + 0.5 }, range: 20 });
     } else if (target.kind === 'node') this.startMining(target.node);
-    else if (target.kind === 'grass') {
-      if (!this.pickGrass(target.grass)) this.hud.toast('持ち物がいっぱいで草を刈れません', 'warn');
-      else this.swingHandTool(target.grass.x + 0.5, target.grass.z + 0.5);
-    }
+    else if (target.kind === 'grass') this.swingSickle(target.grass);
     else if (target.kind === 'vehicle') this.enterVehicle(target.vehicle);
     else if (target.kind === 'train') this.boardTrain(target.train);
     else if (target.kind === 'trainDrive') this.driveTrain(target.train);
@@ -1968,10 +1992,7 @@ class Game {
     if (!node.tree && this.data.items.get(node.resource)?.category === 'fluid') return; // 水源・原油源は手で掘れない
     // 鉱石はピッケル、木は斧を手に持っている間だけ（2026-12-23 ユーザー指示。装備枠からホットバーへ移した）
     const target = { kind: 'node', node };
-    if (heldToolTarget(this) !== targetGroup(target)) {
-      if (this.selectedChainsaw()) this.hud.toast(guideText('{attack} を押している間、チェーンソーで周りの木を切ります'));
-      return;
-    }
+    if (heldToolTarget(this) !== targetGroup(target)) return;
     this.mining.start(node);
     this.player.movementLocked = true;
     // 木は斧、鉱石はツルハシ
@@ -2124,7 +2145,7 @@ class Game {
         this.hud.toast('もっと近づいてください', 'warn');
         return;
       }
-      if (target.key) this.targeting.lockKey = target.key;
+      if (target.key && targetGroup(target) === 'facility') this.targeting.lockKey = target.key;
       this.interact(target);
     });
   }
@@ -2166,9 +2187,13 @@ class Game {
       // 左クリック = 攻撃・使う（2026-12-05 ユーザー「使うと攻撃は統合、選択してるホットバーのアイテムで変える」）
       const equip = entry.tool ? null : this.hotbar.equipOf(entry);
       if (!equip) return;
-      // 食べ物・種・ピッケルなどの道具を持っていても、対象を押したらそちらを優先（離したときに実行）。
-      // 何もない所を押したら、食べる・蒔く・↓の対象に道具を使う
-      if (['food', 'seed', 'feed', 'tool'].includes(equip.type) && this.targetAtPointer(point)) return;
+      // 食べ物・種・ピッケルなどの道具を持っていても、届く物を押したらそちらを優先（離したときに実行）。
+      // 何もない所や届かない物を押したら、食べる・蒔く・近くの物に道具を使う
+      if (['food', 'seed', 'feed', 'tool'].includes(equip.type)) {
+        const pressed = this.targetAtPointer(point);
+        const usable = equip.type === 'tool' && this.targeting.toolTarget;
+        if (pressed && !(usable && pressed.distance > pressed.range)) return;
+      }
       this.actionConsumedPointer = event.pointerId;
       if (!this.hotbar.isAvailable(entry)) {
         this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`, 'warn');
@@ -2179,7 +2204,7 @@ class Game {
         return;
       }
       if (equip.type === 'tool' || equip.type === 'feed') {
-        if (this.interactionTarget) this.useItemDown(); // 選べる物が無ければ何もしない（案内も出さない）
+        if (this.targeting.toolTarget) this.useItemDown(); // 効く物が近くに無ければ何もしない（案内も出さない）
         return;
       }
       if (equip.type === 'food' || equip.type === 'scanner' || equip.type === 'fishing') {
@@ -2276,19 +2301,21 @@ class Game {
   }
 
   /**
-   * 「調べる」ボタン・道具と素手の「使う」ボタン: 選んでいる対象（↓）に、その対象に合ったことをする。
-   * 選んでいないときに一番近い物へ勝手に使うことはしない（2026-12-23 ユーザー「ターゲットするのでターゲット基準」）
+   * 「調べる」ボタン・道具と素手の「使う」ボタン: 選んでいる施設（↓）を開く・乗る。施設は選んだ物だけ。
+   * 道具と餌は選ばずに、近くの効く物へそのまま使う（2026-12-23 ユーザー指示）
    */
   interactButton() {
     if (!this.canUseButtons()) return;
-    if (this.interactionTarget) {
-      this.interact();
+    const target = this.interactionTarget ?? this.targeting.toolTarget;
+    if (target) {
+      this.interact(target);
       return;
     }
     const noun = TOOL_TARGETS[heldToolTarget(this)]?.noun;
-    if (this.targeting.candidates.length) this.hud.toast(`右下の十字キーで${noun ?? '調べる対象'}を選んでください`, 'warn');
+    if (this.targeting.candidates.length) this.hud.toast('右下の十字キーで調べる施設を選んでください', 'warn');
+    else if (noun === '草') this.hud.toast('近くに刈れる草がないか、持ち物がいっぱいです', 'warn');
     else if (noun === '畑') this.hud.toast('近くに、耕す・収穫する畑がありません', 'warn');
-    else this.hud.toast(noun ? `近くに${noun}がありません` : '近くに調べられるものがありません', 'warn');
+    else this.hud.toast(noun ? `近くに${noun}がありません` : '近くに調べられる施設がありません', 'warn');
   }
 
   /** 攻撃ボタン（スマホの「攻撃」・パッドの RT）: 持っている武器で攻撃。武器は近くの標的へ自動で狙う */
@@ -2305,6 +2332,17 @@ class Game {
     else if (equip.type === 'auto') this.useHeld = equip;
     else if (equip.type === 'single' || equip.type === 'shotgun' || equip.type === 'bow') this.aimHold = { equip, item: entry.item, dir: null, startedAt: performance.now() };
     else this.attackAt(equip, this.fpAim?.eyeMode ? this.fpAim.groundAim(equip.range) : this.autoAimPoint(equip)); // 一人称視点は向いている方へ
+  }
+
+  /** 手に持った餌を今食べる、近くの家畜。facing = 向いている方にいるときだけ（食べる操作とぶつからないように） */
+  feedTarget(facing = false) {
+    const target = this.targeting.toolTarget;
+    if (!target?.animal) return null;
+    if (!facing) return target;
+    const { position, facingAngle } = this.player;
+    const dx = target.animal.x - position.x;
+    const dz = target.animal.z - position.z;
+    return -dx * Math.sin(facingAngle) - dz * Math.cos(facingAngle) >= Math.hypot(dx, dz) * 0.5 ? target : null;
   }
 
   /** 使うボタン（スマホの「使う」・キーボードの G・パッドの LT）: 食べる・種を蒔く・スキャナー・起爆装置・チェーンソー */
@@ -2330,20 +2368,30 @@ class Game {
       this.useSelectedTool();
       return;
     }
-    // ピッケル・斧・クワ・鎌、餌（小麦）: 選んでいる対象に使う
-    if (equip.type === 'tool' || equip.type === 'feed') {
+    // ピッケル・斧・クワ・鎌: 近くの効く物に使う（道具を持っている間は施設を選べない）
+    if (equip.type === 'tool') {
       this.interactButton();
       return;
     }
-    // 種: 足元・目の前の耕した畑に蒔く
+    // 餌（小麦）: 近くの家畜にあげる
+    if (equip.type === 'feed') {
+      if (this.feedTarget()) this.interact(this.feedTarget());
+      else this.hud.toast('近くに、今これを食べる家畜がいません', 'warn');
+      return;
+    }
+    // 種: 足元・目の前の耕した畑に蒔く。畑が無く、近くに種を食べる家畜がいれば、あげる
     if (equip.type === 'seed') {
+      if (!this.seedSpot() && this.feedTarget()) {
+        this.interact(this.feedTarget());
+        return;
+      }
       this.sowSeed(entry.item);
       return;
     }
-    // 食べ物: 家畜を選んでいて、その家畜の餌ならあげる。人参・ジャガイモは、足元か目の前に耕した空きの畑があれば植える。それ以外は食べる
+    // 食べ物: 目の前に、今それを食べる家畜がいればあげる。人参・ジャガイモは、足元か目の前に耕した空きの畑があれば植える。それ以外は食べる
     if (equip.type === 'food') {
-      const target = this.interactionTarget;
-      if (target?.kind === 'farmAction' && target.action === 'feed' && target.item === entry.item && (target.distance ?? 0) <= (target.range ?? Infinity)) {
+      const target = this.feedTarget(true);
+      if (target) {
         this.interact(target);
         return;
       }
@@ -2459,7 +2507,7 @@ class Game {
       const parts = [];
       if (result.trees) parts.push(`木を${result.trees}本切り倒しました（木材+${result.wood}）`);
       else if (result.wood) parts.push(`木材+${result.wood}`);
-      if (result.grass) parts.push(`草を${result.grass}つ刈りました（${Object.entries(result.grassItems).map(([item, count]) => `${this.data.itemName(item)}+${count}`).join('・')}）`);
+      if (result.grass) parts.push(this.grassText(result.grass, result.grassItems));
       if (result.full) parts.push('持ち物がいっぱいなので止めました（残りの木はそのままです）');
       this.hud.toast(parts.join('。'), result.full ? 'warn' : 'good');
     }
@@ -2965,18 +3013,9 @@ class Game {
   /** 画面の point にある操作の対象（設備・鉱床・畑のマス・家畜など。なければ null） */
   targetAtPointer(point) {
     const picked = this.renderer.pickObject(point.x, point.y, pickFilter(this)); // 今の道具で選べない物は当たらない
-    const candidates = this.targeting.candidates ?? [];
-    const pickedKey = picked ? pickKey(picked) : null;
-    let target = pickedKey ? candidates.find((c) => c.key === pickedKey) : null;
-    if (!target) {
-      // 畑のマス・家畜は地面の点から探す
-      const aim = this.floorPointFrom(point);
-      if (aim) {
-        const plotKey = this.farm?.plotKey(Math.floor(aim.x), Math.floor(aim.z));
-        target = (plotKey && candidates.find((c) => c.key === plotKey))
-          ?? candidates.find((c) => c.animal && Math.hypot(c.animal.x - aim.x, c.animal.z - aim.z) < 0.9) ?? null;
-      }
-    }
+    const candidates = [...this.targeting.candidates, ...this.findInteractionCandidates(toolGroups(this))];
+    const key = picked ? pickKey(picked) : this.farmKeyAt(point); // 畑のマス・家畜は地面の点から探す
+    let target = key ? candidates.find((c) => c.key === key) : null;
     if (!target && picked) target = this.targetFromPick(picked);
     return target;
   }
@@ -3240,8 +3279,8 @@ class Game {
     if (input.wasPressed('vehicle') && rideKinds.includes(target?.kind)) this.interact();
     else if (input.wasPressed('interact')) {
       if (rideKinds.includes(target?.kind) && !input.wasPressed('vehicle')) this.hud.toast(guideText('{vehicle} で乗ります'));
-      // チェーンソーを持って木を調べたら、押している間チェーンソーで周りの木をまとめて切る（斧より優先）
-      else if (target?.kind === 'node' && target.node.tree && this.selectedChainsaw()) this.holdChainsawWith('interact');
+      // チェーンソーを持っていて、選んでいる施設が無ければ、押している間チェーンソーで周りをまとめて切る
+      else if (!target && this.selectedChainsaw()) this.holdChainsawWith('interact');
       else this.interactButton();
     }
     if (input.wasPressed('reload')) this.reloadWeapon();

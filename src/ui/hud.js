@@ -255,17 +255,17 @@ export class Hud {
       auto: '<kb>押している間、連射（カーソルで照準）</kb><touch>「連射」を押し続ける</touch><pad>{attack}を押し続ける</pad>',
       bow: '<kb>長く押すほど遠くへ飛ぶ。離して放つ（カーソルで照準）</kb><touch>「射撃」を長く押すほど遠くへ飛ぶ。指をずらして狙い、離して放つ</touch><pad>{attack}を長く押すほど遠くへ飛ぶ。離して放つ</pad>',
       fishing: '水辺で<kb>クリックして投げ、浮きが沈んだらクリック</kb><touch>「釣る」で投げ、浮きが沈んだら「釣る」</touch><pad>{attack}で投げ、浮きが沈んだら{attack}</pad>',
-      food: '<kb>クリックで食べる（家畜を押せば餌にする）</kb><touch>「食べる」で食べる（餌にする家畜を選んでいればあげる）</touch><pad>{attack}で食べる（餌にする家畜を選んでいればあげる）</pad>',
-      feed: '家畜を選んで<kb>クリックで</kb><touch>「あげる」で</touch><pad>{attack}で</pad>餌をあげる',
+      food: '<kb>クリックで食べる</kb><touch>「食べる」で食べる</touch><pad>{attack}で食べる</pad>（目の前に、それを餌にする家畜がいればあげる）',
+      feed: '家畜の近くで<kb>クリックで</kb><touch>「あげる」で</touch><pad>{attack}で</pad>餌をあげる',
       seed: '耕した畑の<kb>マスをクリックして</kb><touch>前で「蒔く」で</touch><pad>前で{attack}を押して</pad>蒔く',
-      chainsaw: '<touch>「切る」を</touch><pad>{attack}を</pad>押している間、周りの木をまとめて切る（燃料: 固形バイオ燃料）',
+      chainsaw: '<touch>「切る」を</touch><pad>{attack}を</pad>押している間、周りの木と草をまとめて切る（燃料: 固形バイオ燃料）',
     };
 
     const toolHints = {
-      ore: '鉱石だけを選んで採掘する',
-      tree: '木だけを選んで伐採する',
-      farm: '畑だけを選んで、耕す・収穫する・肥料をまく',
-      grass: '草だけを選んで刈る',
+      ore: '近くの鉱石を採掘する',
+      tree: '近くの木を伐採する',
+      farm: '近くの畑を耕す・収穫する・肥料をまく',
+      grass: '周りの草をまとめて刈る',
     };
     let hint = equip?.type === 'tool' ? toolHints[equip.target] : equip ? hints[equip.type] ?? '' : '';
     // 銃・弓は構える（一人称）と狙いやすい（2026-12-09）。構えている間は画面の中央へ撃つ
@@ -916,19 +916,21 @@ export class Hud {
     const game = this.game;
     const reach = (c) => c && (c.distance ?? 0) <= (c.range ?? Infinity);
     const target = game.interactionTarget;
-    // 選んでいる対象でできること。選んでいなければ、手に持っている道具でできること（2026-12-23）
+    // 選んでいる施設でできること。無ければ、手の道具・餌が効く近くの物にできること（2026-12-23）
     const tool = heldToolTarget(game);
-    const interact = target ? { text: targetVerb(target), ready: Boolean(reach(target)) } : { text: TOOL_TARGETS[tool]?.verb ?? '調べる', ready: false };
+    const usable = target ?? game.targeting?.toolTarget;
+    const interact = usable ? { text: targetVerb(usable), ready: Boolean(reach(usable)) } : { text: TOOL_TARGETS[tool]?.verb ?? '調べる', ready: false };
     const selected = game.hotbar.selectedEntry;
     const equip = selected ? game.hotbar.equipOf(selected) : null;
     const type = equip?.type;
     // 攻撃・使う（1つのボタン。選んでいる物で変わる）
     const attackLabels = { melee: '攻撃', thrust: '攻撃', single: '射撃', shotgun: '射撃', auto: '連射', bow: '射撃', fishing: '釣る' };
-    // 素手・ピッケルなどの道具は「調べる」と同じ（選んでいる対象に使う）
-    let attack = !type || type === 'tool' || type === 'feed' ? interact : { text: '使う', ready: false };
+    // 素手・ピッケルなどの道具は「調べる」と同じ
+    let attack = !type || type === 'tool' ? interact : { text: '使う', ready: false };
     if (attackLabels[type]) attack = { text: attackLabels[type], ready: true };
-    else if (type === 'food') attack = { text: target?.kind === 'farmAction' && target.action === 'feed' && target.item === selected.item && reach(target) ? 'あげる' : game.canPlantFood(selected.item) ? '植える' : '食べる', ready: true };
-    else if (type === 'seed') attack = { text: '蒔く', ready: Boolean(game.seedSpot()) };
+    else if (type === 'food') attack = { text: game.feedTarget(true) ? 'あげる' : game.canPlantFood(selected.item) ? '植える' : '食べる', ready: true };
+    else if (type === 'feed') attack = { text: 'あげる', ready: Boolean(game.feedTarget()) };
+    else if (type === 'seed') attack = game.seedSpot() ? { text: '蒔く', ready: true } : { text: game.feedTarget() ? 'あげる' : '蒔く', ready: Boolean(game.feedTarget()) };
     else if (type === 'scanner') attack = { text: 'スキャン', ready: true };
     else if (type === 'detonator') attack = { text: '起爆', ready: true };
     else if (type === 'rock_bomb') attack = { text: '置く', ready: true };
