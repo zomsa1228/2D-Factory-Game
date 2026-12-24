@@ -168,10 +168,13 @@ const check = (name, ok, detail = '') => {
       await new Promise((resolve) => setTimeout(resolve, 900));
       const pos = window.cargo?.getAbsolutePosition();
       elevator.tick = tick;
-      return pos ? [pos.x, pos.y, pos.z].map((v) => Math.round(v * 10) / 10) : null;
+      // 見えているかだけでなく、コンテナのすぐ下に付いてきているかも見る
+      const jet = game.scene.meshes.some((entry) => entry.name === 'elevator_jet' && entry.isVisible && Math.abs(pos.y - entry.getAbsolutePosition().y) < 1);
+      return pos ? [...[pos.x, pos.y, pos.z].map((v) => Math.round(v * 10) / 10), jet] : null;
     }, seconds));
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
   }
+  check('ジェットは飛んでいる間だけ噴く', ys.map((entry) => entry?.[3]).join() === 'false,false,true,true,true', ys);
   check('真上へ上がり続ける', ys.every(Boolean) && ys[2][1] > ys[1][1] && ys[3][1] > ys[2][1] && ys[4][1] > ys[0][1] + 60 && Math.abs(ys[4][0] - ys[0][0]) < 0.1, ys);
 
   // 6. セーブに貯めた品物が残る

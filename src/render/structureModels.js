@@ -617,12 +617,32 @@ export function buildSpaceElevatorModel(scene) {
   const terminal = buildTerminalScreen(scene, root, 0.92, 0.72);
   terminal.screen.position.set(0, 1.72, -1.704);
   terminal.screen.rotation.x = 0.22;
-  // 荷台
+  // 打ち上げるコンテナ。一辺 1.36 の立方体で、底の4つの噴射口からジェットを噴く（2026-12-25 ユーザー）
   const cargoKit = new ModelKit(scene, 'elevator_cargo');
-  cargoKit.box(PALETTE.yellow, 1.3, 0.5, 1.3, 0, 0, 0);
-  cargoKit.box(PALETTE.frame, 1.36, 0.08, 1.36, 0, 0.5, 0);
+  const nozzles = [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]];
+  cargoKit.box(PALETTE.yellow, 1.28, 1.2, 1.28, 0, 0.08, 0);
+  for (const y of [0, 1.24]) cargoKit.box(PALETTE.frame, 1.36, 0.12, 1.36, 0, y, 0);
+  for (const x of [-0.62, 0.62]) for (const z of [-0.62, 0.62]) cargoKit.box(PALETTE.frame, 0.12, 1.12, 0.12, x, 0.12, z);
+  for (const [x, z] of nozzles) cargoKit.cylinder(PALETTE.rubber, 0.2, 0.36, 0.24, x, -0.2, z, { tessellation: 8 });
   const cargo = cargoKit.build(null);
   cargo.parent = root;
+  // 炎は外側（橙）と芯（白に近い黄）の2重。根元を原点にして下へ伸び縮みさせる。
+  // 間に節をはさむと freezeStatic で位置が固定されるので、コンテナに直接付ける
+  const flames = [['#ff8a2a', 0.34, 1.6], ['#fff0b0', 0.18, 0.95]].flatMap(([hex, width, height], layer) => {
+    const material = glow(scene, `elevator_jet_${layer}`, hex);
+    if (layer === 0) material.alpha = 0.6; // 外側を透かして芯を見せる
+    return nozzles.map(([x, z]) => {
+      const flame = MeshBuilder.CreateCylinder('elevator_jet', { height, diameterTop: width, diameterBottom: 0, tessellation: 8 }, scene);
+      flame.bakeTransformIntoVertices(Matrix.Translation(0, -height / 2, 0));
+      flame.material = material;
+      flame.position.set(x, -0.2, z);
+      flame.parent = cargo;
+      flame.isVisible = false;
+      flame.metadata = { noShadow: true };
+      return flame;
+    });
+  });
+  const restY = 1.52; // 噴射口が台の上に乗る高さ
   let t = 0;
   return {
     root,
@@ -630,15 +650,20 @@ export function buildSpaceElevatorModel(scene) {
       t += dt;
       terminal.update(state.display);
       const stage = state.launchStage;
+      const flying = stage?.id === 'liftoff';
+      for (const flame of flames) {
+        flame.isVisible = flying;
+        if (flying) flame.scaling.y = (0.8 + Math.random() * 0.5) * (1 + stage.t * 1.5);
+      }
       if (!stage) {
-        cargo.position.set(0, 1.4 + (Math.sin(t * 0.5) + 1) * 0.3, 0); // 待機中はゆっくり上下
-      } else if (stage.id === 'liftoff') {
+        cargo.position.set(0, restY + (Math.sin(t * 0.5) + 1) * 0.3, 0); // 待機中はゆっくり上下
+      } else if (flying) {
         // 加速しながら真上へ飛んでいき、戻ってこない（3秒で約80マス上）。次の便では新しいコンテナが元の所に出る
-        cargo.position.set(0, 1.4 + 80 * stage.t * stage.t, 0);
+        cargo.position.set(0, restY + 80 * stage.t * stage.t, 0);
       } else {
         // 警告音の間に下りて止まり、秒読みの間は震えが強くなる
         const shake = stage.id === 'countdown' ? Math.sin(t * 70) * 0.02 * stage.t : 0;
-        cargo.position.set(shake, cargo.position.y + (1.4 - cargo.position.y) * Math.min(1, dt * 8), 0);
+        cargo.position.set(shake, cargo.position.y + (restY - cargo.position.y) * Math.min(1, dt * 8), 0);
       }
       beacon.emissiveColor.r = 0.6 + Math.abs(Math.sin(t * 2)) * 0.4;
     },
