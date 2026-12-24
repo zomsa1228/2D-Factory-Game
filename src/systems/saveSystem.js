@@ -12,7 +12,7 @@
  */
 import { GAS_VERSION } from './fuelMigration.js';
 import { migrateGunIds } from './gunMigration.js';
-import { saveStore } from '../core/saveStore.js';
+import { asciiText, saveStore } from '../core/saveStore.js';
 
 export const SAVE_FORMAT = 'factory-prototype-world';
 /** 2: 時代の組み直し（2.61.0、仕様 #781）。それより前のセーブは引き継がない（2026-12-25 ユーザー決定） */
@@ -27,7 +27,7 @@ export const AUTOSAVE_CHOICES = [1, 5, 10, 20, 30];
  * JSON.parse で元の文字に戻るので、読み込み側は変えなくてよい。
  */
 export function toAsciiJson(value, space) {
-  return JSON.stringify(value, null, space).replace(/[\u007f-\uffff]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  return asciiText(JSON.stringify(value, null, space));
 }
 
 /** セーブと今のゲーム（Mod）の食い違い。読み込む前に確認してもらう */

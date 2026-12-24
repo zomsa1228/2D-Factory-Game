@@ -77,6 +77,21 @@ const ready = (page) => page.waitForFunction(() => window.game?.farm && window.g
   await main.waitFor();
   check('ロード画面に進行度が日本語で出る', (await main.innerText()).includes(out.summary.text) && !(await main.isDisabled()), await main.innerText());
 
+  // 6. 日本語がそのまま入った今までのセーブは、開いたときに書き直す。壊れたものには触らない
+  const raw = JSON.stringify({ ...JSON.parse(out.stored), asciiTest: NAME });
+  const broken = '{"format":"こわれた';
+  const convert = async (current, old) => {
+    await page.evaluate(([a, b]) => { localStorage.setItem('factory-proto-world-2', a); localStorage.setItem('factory-proto-world', b); }, [current, old]);
+    await page.goto(URL);
+    await page.locator('.title-menu__item', { hasText: 'ロード' }).waitFor();
+    return page.evaluate(() => [localStorage.getItem('factory-proto-world-2'), localStorage.getItem('factory-proto-world')]);
+  };
+  const [now, before] = await convert(raw, raw);
+  check('今までのセーブがASCIIに変わり、中身は同じ', !ASCII.test(raw) && ASCII.test(now) && JSON.stringify(JSON.parse(now)) === raw);
+  check('2.60 までのセーブもASCIIに変わり、中身は同じ', ASCII.test(before) && JSON.stringify(JSON.parse(before)) === raw);
+  const [keptNow, keptBefore] = await convert(raw, broken);
+  check('壊れたセーブは元のまま残す', ASCII.test(keptNow) && keptBefore === broken);
+
   check('画面のエラーなし', errors.length === 0, errors);
   await browser.close();
   console.log(failed ? `${failed} 件の失敗` : 'すべてOK');

@@ -19,7 +19,7 @@
  * 時代の組み直し（2.61.0、仕様 #781）より前のセーブは引き継がない（ユーザー決定）。置き場所の名前を変えて、前のセーブは消さずに残す。
  */
 const DEFAULT_KEY = 'factory-proto-world-2';
-/** 2.60 までのセーブの置き場所（あることだけ調べる。読み込みも書き込みもしない） */
+/** 2.60 までのセーブの置き場所（文字をASCIIに直すだけで、続きからは読み込まない） */
 const OLD_KEY = 'factory-proto-world';
 const OLD_CLOUD_META = 'save-world';
 const ICON_CACHE_KEY = 'factory-proto-item-icons';
@@ -34,6 +34,11 @@ export function savedAtOf(text) {
   const match = /"savedAt"\s*:\s*"([^"]+)"/.exec(text.slice(0, 400));
   const time = match ? Date.parse(match[1]) : NaN;
   return Number.isFinite(time) ? time : 0;
+}
+
+/** JSON文字列の中のASCII以外の文字を \uXXXX に直す（中身は同じ。2026-12-24 ユーザー「いままでのセーブデータは変換する」） */
+export function asciiText(text) {
+  return text.replace(/[\u007f-\uffff]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
 const withTimeout = (promise, ms) => Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(null), ms))]);
@@ -113,8 +118,8 @@ export class SaveStore {
     try {
       const cloudText = await withTimeout(this.readCloud(), CLOUD_TIMEOUT_MS);
       if (cloudText && savedAtOf(cloudText) > savedAtOf(this.text)) {
-        this.text = cloudText;
-        this.writeLocal(cloudText); // この端末にも写しておく
+        this.text = asciiText(cloudText);
+        this.writeLocal(this.text); // この端末にも写しておく（クラウドの方は次に保存したときASCIIになる）
       }
     } catch (error) {
       console.warn('[save] クラウドのセーブを読めませんでした', error);
@@ -159,13 +164,34 @@ export class SaveStore {
   /* ---------- この端末 ---------- */
   readLocal() {
     try {
-      const text = window.localStorage.getItem(this.key);
       if (window.localStorage.getItem(OLD_KEY)) this.hasOldSave = true;
+      this.convertLocal(OLD_KEY);
+      const text = this.convertLocal(this.key);
       this.localWorks = true;
       return text;
     } catch {
       this.localWorks = false;
       return null;
+    }
+  }
+
+  /**
+   * この端末のセーブに日本語がそのまま入っていたら、ASCIIだけに書き直す。
+   * 直したものが元と同じ中身だと確かめてから置き換える。壊れたJSONや容量不足のときは元のまま残す
+   * @returns {string|null} 今のセーブ
+   */
+  convertLocal(key) {
+    const text = window.localStorage.getItem(key);
+    if (!text) return text;
+    const ascii = asciiText(text);
+    if (ascii === text) return text;
+    try {
+      if (JSON.stringify(JSON.parse(ascii)) !== JSON.stringify(JSON.parse(text))) return text;
+      window.localStorage.setItem(key, ascii);
+      return ascii;
+    } catch (error) {
+      console.warn('[save] セーブをASCIIに書き直せませんでした（元のまま使います）', error);
+      return text;
     }
   }
 
