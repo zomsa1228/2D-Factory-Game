@@ -1,17 +1,17 @@
 /**
  * seeThrough.js
- * カメラと主人公（乗っている間は乗り物）の間にある建物と地形を半透明にする（描画のみ）。
- * カメラは建物や地形をよけず、間に入った物の方を透かす。
+ * カメラと主人公（乗っている間は乗り物）の間にある建物と地形を、画面に見える範囲全部で半透明にする（描画のみ）。
+ * 透かすのは、主人公が何かに隠れている間だけ。
+ * カメラは建物や地形をよけず、間に入った物の方を透かす。「間」は、主人公より手前で、足元より高い所。
  *
- * - 建物: 主人公の体の数か所からカメラへ線を引き、通るマスの設備・壁・屋根を1つずつ透かす。
- *   設備はまとめ描き（thin instance）なので、透かす物だけをまとめ描きから抜き、同じ形の半透明メッシュを代わりに出す。
- *   線はメッシュではなくマス目で調べる（設備が何千あっても、調べるのは線が通るマスだけ）。
- * - 地形: チャンク（大きな1枚のメッシュ）なので、主人公の周りだけを透かす。ふつうの地形からその範囲を抜き、
- *   同じ形の半透明メッシュで範囲の中だけを描く。
+ * - 建物: 1つずつ、まとめ描き（thin instance）から抜き、半透明用のまとめ描きへ移す。
+ * - 地形: チャンクは大きな1枚のメッシュなので、画素ごとに分ける。ふつうの地形から「間」を抜き、
+ *   同じ形の半透明メッシュで「間」だけを描く。
  */
-import { edgeKeyBetween } from '../systems/walls.js';
+import { footprintCenter } from '../world/buildGrid.js';
+import { edgeKeyBetween, wallBox } from '../systems/walls.js';
 
-const { BaseTexture, MaterialPluginBase, Mesh, InstancedMesh, Quaternion, StandardMaterial, Color3, Vector3, VertexData } = BABYLON;
+const { BaseTexture, MaterialPluginBase, Mesh, InstancedMesh, StandardMaterial, Color3, Frustum, Plane, Vector3, VertexData } = BABYLON;
 
 /** 線を引く体の点: 横（ブロック）と、足元から頭までの割合 */
 const BODY_SIDES = [-0.45, 0, 0.45];
@@ -20,8 +20,10 @@ const BODY_HEIGHTS = [0.15, 0.6, 1.05];
 const SCAN_SECONDS = 0.05;
 /** 足元の地面を抜かないよう、足元からこの高さより上の地形だけを透かす */
 const GROUND_KEEP = 0.3;
-/** 山の中の断面を敷く範囲（主人公とカメラを囲む四角からの余白、ブロック）と色 */
-const SECTION_MARGIN = 12;
+/** 床と同じ高さにあるときは透かさない、背の低い設備 */
+const LOW_KINDS = new Set(['belt', 'splitter', 'merger', 'pipe', 'rail', 'truck_route', 'signal_wire', 'repeater', 'collector']);
+/** 山の断面を敷く範囲の区切り（ブロック。この幅を動くまで作り直さない）と色 */
+const SECTION_SNAP = 16;
 const SECTION_COLOR = '#4a4640';
 
 /** 半透明用にマテリアルを写す。テクスチャは元の物を使う（canvas で描いたテクスチャは、写すと中身が空になる） */
@@ -38,7 +40,7 @@ function cloneMaterial(source) {
   return copy;
 }
 
-/** 地形のマテリアルに「主人公の周りの抜き」を足す。ghost: false は範囲の外だけ、true は範囲の中だけを描く */
+/** 地形のマテリアルに「主人公より手前の抜き」を足す。ghost: false は「間」以外だけ、true は「間」だけを描く */
 class TerrainCutPlugin extends MaterialPluginBase {
   constructor(material, cut, ghost) {
     super(material, 'TerrainCut', 210, { TERRAIN_CUT: false, TERRAIN_CUT_GHOST: false });
@@ -59,31 +61,28 @@ class TerrainCutPlugin extends MaterialPluginBase {
     return {
       ubo: [
         { name: 'cutFocus', size: 3, type: 'vec3' },
-        { name: 'cutCamera', size: 3, type: 'vec3' },
-        { name: 'cutShape', size: 4, type: 'vec4' },
+        { name: 'cutToward', size: 2, type: 'vec2' },
+        { name: 'cutShape', size: 3, type: 'vec3' },
       ],
-      fragment: 'uniform vec3 cutFocus;\nuniform vec3 cutCamera;\nuniform vec4 cutShape;',
+      fragment: 'uniform vec3 cutFocus;\nuniform vec2 cutToward;\nuniform vec3 cutShape;',
     };
   }
 
   bindForSubMesh(uniformBuffer) {
-    const { focus, camera, radius, strength, floor, opacity } = this.cut;
+    const { focus, toward, strength, floor, opacity } = this.cut;
     uniformBuffer.updateFloat3('cutFocus', focus.x, focus.y, focus.z);
-    uniformBuffer.updateFloat3('cutCamera', camera.x, camera.y, camera.z);
-    uniformBuffer.updateFloat4('cutShape', radius, strength, floor, opacity);
+    uniformBuffer.updateFloat2('cutToward', toward.x, toward.z);
+    uniformBuffer.updateFloat3('cutShape', strength, floor, opacity);
   }
 
   getCustomCode(shaderType) {
     if (shaderType !== 'fragment') return null;
     return {
-      // 主人公とカメラを結ぶ線からの近さ（0〜1）。カメラに近いほど細くし、画面ではどこも同じ大きさの円にする
+      // 「間」なら 1。主人公のすぐ手前の1ブロックで、なめらかに 0 から 1 へ変わる
       CUSTOM_FRAGMENT_DEFINITIONS: `
 float terrainCut(vec3 p) {
-  vec3 axis = cutCamera - cutFocus;
-  float t = dot(p - cutFocus, axis) / dot(axis, axis);
-  if (cutShape.y <= 0.0 || t <= 0.0 || t >= 1.0 || p.y < cutShape.z) return 0.0;
-  float r = cutShape.x * (1.0 - t);
-  return 1.0 - smoothstep(r * 0.7, r, length(p - cutFocus - axis * t));
+  if (cutShape.x <= 0.0 || p.y < cutShape.y) return 0.0;
+  return smoothstep(0.0, 1.0, dot(p.xz - cutFocus.xz, cutToward));
 }`,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
 #ifdef TERRAIN_CUT_GHOST
@@ -93,16 +92,89 @@ if (terrainCut(vPositionW) > 0.0) discard;
 #endif`,
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
 #ifdef TERRAIN_CUT_GHOST
-color.a = mix(1.0, cutShape.w, terrainCut(vPositionW) * cutShape.y);
+color.a = mix(1.0, cutShape.z, terrainCut(vPositionW) * cutShape.x);
 #endif`,
     };
+  }
+}
+
+/** 半透明用のまとめ描き。元のメッシュと同じ形ごとに1つの束にし、濃さは1つずつ変えられる */
+class GhostBatch {
+  constructor(scene, shadowGenerator) {
+    this.scene = scene;
+    this.shadowGenerator = shadowGenerator;
+    /** 元のメッシュ → { mesh, parts: Set<{ matrix, ghost }>, dirty } */
+    this.groups = new Map();
+    /** 元のマテリアル → 半透明用の写し */
+    this.materials = new Map();
+  }
+
+  materialFor(source) {
+    if (!this.materials.has(source)) this.materials.set(source, cloneMaterial(source));
+    return this.materials.get(source);
+  }
+
+  groupOf(source) {
+    let group = this.groups.get(source);
+    if (!group) {
+      const mesh = new Mesh(`see_through_${source.name}`, this.scene);
+      // thin instance の行列は形（geometry）の側に入るので、元と共有せずに写す
+      const shape = VertexData.ExtractFromMesh(source, true);
+      // 1つずつの濃さは頂点カラーに掛けて渡すので、色の無い形には白を足す（見た目は変わらない）
+      shape.colors ??= new Float32Array(source.getTotalVertices() * 4).fill(1);
+      shape.applyToMesh(mesh);
+      mesh.material = this.materialFor(source.material);
+      mesh.hasVertexAlpha = true;
+      mesh.isPickable = false; // 選ぶ・撤去の判定は、マス目と元のメッシュで行う
+      mesh.receiveShadows = source.receiveShadows;
+      mesh.alwaysSelectAsActiveMesh = true;
+      mesh.isVisible = false;
+      if (this.shadowGenerator.getShadowMap().renderList.includes(source)) this.shadowGenerator.addShadowCaster(mesh, false);
+      group = { mesh, parts: new Set(), dirty: false };
+      this.groups.set(source, group);
+    }
+    return group;
+  }
+
+  /** @returns 外すときに remove へ渡す控え */
+  add(source, matrix, ghost) {
+    const group = this.groupOf(source);
+    const part = { group, matrix, ghost };
+    group.parts.add(part);
+    group.dirty = true;
+    return part;
+  }
+
+  remove(part) {
+    part.group.parts.delete(part);
+    part.group.dirty = true;
+  }
+
+  flush() {
+    for (const group of this.groups.values()) {
+      if (!group.dirty) continue;
+      group.dirty = false;
+      const { mesh, parts } = group;
+      mesh.isVisible = parts.size > 0;
+      if (!parts.size) continue;
+      const matrices = new Float32Array(parts.size * 16);
+      const colors = new Float32Array(parts.size * 4).fill(1);
+      let i = 0;
+      for (const { matrix, ghost } of parts) {
+        matrix.copyToArray(matrices, i * 16);
+        colors[i * 4 + 3] = ghost.alpha;
+        i += 1;
+      }
+      mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+      mesh.thinInstanceSetBuffer('color', colors, 4, false);
+    }
   }
 }
 
 export class SeeThrough {
   /**
    * @param {BABYLON.Scene} scene
-   * @param {object} deps { renderer, factory, config: { opacity, fadeSeconds, terrainRadius } }
+   * @param {object} deps { renderer, factory, config: { opacity, fadeSeconds } }
    */
   constructor(scene, { renderer, factory, config }) {
     this.scene = scene;
@@ -111,13 +183,15 @@ export class SeeThrough {
     this.config = config;
     /** 設備ID → 透かしている建物 */
     this.ghosts = new Map();
-    /** 元のマテリアル → 半透明用の写し */
-    this.materials = new Map();
+    this.batch = new GhostBatch(scene, renderer.shadowGenerator);
+    /** 設備の表示 → 大きさの目安（boundsOf） */
+    this.bounds = new WeakMap();
+    this.planes = Array.from({ length: 6 }, () => new Plane(0, 0, 0, 0));
     this.blockers = new Set();
     this.scanIn = 0;
     this.terrainBlocked = false;
     this.terrainGhosts = new Map();
-    this.cut = { focus: new Vector3(), camera: new Vector3(), radius: config.terrainRadius, strength: 0, floor: 0, opacity: config.opacity };
+    this.cut = { focus: new Vector3(), toward: { x: 0, z: 0 }, strength: 0, floor: 0, opacity: config.opacity };
     const terrain = renderer.terrainStreamer.material;
     this.terrainMaterial = cloneMaterial(terrain);
     this.terrainMaterial.backFaceCulling = false; // カメラが山の中に入ったときも、出口の面を透かして見せる
@@ -142,7 +216,17 @@ export class SeeThrough {
    * @param {{ position: BABYLON.Vector3, height: number, terrain: boolean } | null} subject 見せたい相手（足元の位置と背の高さ、地形も透かすか）。null なら何も透かさない
    */
   update(deltaSeconds, subject) {
-    this.scene.activeCamera.getViewMatrix(); // カメラの今の位置を計算させる
+    this.camera = this.scene.activeCamera;
+    this.camera.getViewMatrix(); // カメラの今の位置を計算させる
+    if (subject) {
+      const { position } = subject;
+      const x = this.camera.globalPosition.x - position.x;
+      const z = this.camera.globalPosition.z - position.z;
+      const flat = Math.hypot(x, z) || 1;
+      this.cut.toward = { x: x / flat, z: z / flat };
+      this.cut.focus.copyFrom(position);
+      this.cut.floor = position.y + GROUND_KEEP;
+    }
     this.scanIn -= deltaSeconds;
     if (!subject) {
       this.blockers.clear();
@@ -158,20 +242,75 @@ export class SeeThrough {
   }
 
   /* ---------------- 間にある物を探す ---------------- */
-  scan({ position, height, terrain }) {
+  scan(subject) {
+    const { position, height, terrain } = subject;
     this.blockers.clear();
     this.terrainBlocked = false;
     this.checksTerrain = terrain;
-    const eye = this.scene.activeCamera.globalPosition;
-    const dx = eye.x - position.x;
-    const dz = eye.z - position.z;
-    const flat = Math.hypot(dx, dz) || 1;
+    const { camera } = this;
+    const eye = camera.globalPosition;
+    const toward = this.cut.toward;
+    // 体のどこかが隠れたときだけ透かす。隠れたら、画面に見える「間」を全部
     for (const side of BODY_SIDES) {
       for (const ratio of BODY_HEIGHTS) {
-        const from = new Vector3(position.x - (dz / flat) * side, position.y + height * ratio, position.z + (dx / flat) * side);
-        this.trace(from, eye);
+        this.trace(new Vector3(position.x - toward.z * side, position.y + height * ratio, position.z + toward.x * side), eye);
       }
     }
+    if (!this.blockers.size && !this.terrainBlocked) return;
+    this.addBetween(position);
+    this.terrainBlocked = terrain && this.hasHighTerrain(position);
+  }
+
+  /** 画面に入っていて、主人公より手前、足元より高い建物を全部足す */
+  addBetween(position) {
+    const { toward } = this.cut;
+    Frustum.GetPlanesToRef(this.camera.getTransformationMatrix(), this.planes);
+    for (const [id, entry] of this.renderer.buildingModels) {
+      const box = this.boundsOf(id, entry);
+      if (!box || box.top <= position.y + GROUND_KEEP || (box.low && box.y <= position.y + GROUND_KEEP)) continue;
+      if ((box.x - position.x) * toward.x + (box.z - position.z) * toward.z <= 0) continue;
+      const middle = (box.y + box.top) / 2;
+      if (this.planes.every(({ normal, d }) => normal.x * box.x + normal.y * middle + normal.z * box.z + d > -box.radius)) this.blockers.add(id);
+    }
+  }
+
+  /** 設備の真ん中・下と上の高さ・半径。床（巨大Hub の床）と電線は対象にしない */
+  boundsOf(id, entry) {
+    if (this.bounds.has(entry)) return this.bounds.get(entry);
+    const { def } = entry;
+    const building = this.factory.buildings.get(id);
+    let box = null;
+    if (building && !def.core && def.kind !== 'wire') {
+      const y = building.y ?? 0;
+      let center;
+      let size = def.size ?? { width: 1, depth: 1, height: 1 };
+      let top = y + (size.height ?? 1);
+      if (def.kind === 'wall') {
+        const wall = wallBox(def, building);
+        center = { x: wall.cx, z: wall.cz };
+        top = y + (def.wallHeight ?? 2);
+      } else if (def.kind === 'pole') center = building;
+      else {
+        if (def.kind === 'foundation' || def.kind === 'roof') size = { width: def.tile ?? 1, depth: def.tile ?? 1 };
+        if (def.kind === 'foundation' && !def.ramp) top = y;
+        center = footprintCenter(building.x, building.z, size, building.rotation ?? 0);
+      }
+      box = { x: center.x, z: center.z, y, top, radius: Math.hypot(size.width, size.depth, top - y) / 2 + 0.5, low: LOW_KINDS.has(def.kind) };
+    }
+    this.bounds.set(entry, box);
+    return box;
+  }
+
+  /** 主人公からカメラまでの間に、足元より高い地形があるか（4ブロックおきに見る） */
+  hasHighTerrain(position) {
+    const { toward } = this.cut;
+    const reach = this.camera.radius;
+    for (let ahead = 1; ahead < reach; ahead += 4) {
+      for (let side = -reach; side <= reach; side += 4) {
+        if (this.factory.terrainSurface(position.x + toward.x * ahead - toward.z * side, position.z + toward.z * ahead + toward.x * side) > position.y + GROUND_KEEP) return true;
+      }
+    }
+    return false;
   }
 
   /** from から to まで、線の通るマスを順に調べる */
@@ -234,7 +373,9 @@ export class SeeThrough {
         this.removeGhost(id);
         continue;
       }
+      if (ghost.alpha !== ghost.drawn) for (const part of ghost.parts) part.group.dirty = true;
       for (const mesh of ghost.copies) mesh.visibility = ghost.alpha;
+      ghost.drawn = ghost.alpha;
       for (const part of ghost.live) {
         // animate が濃さを変える部品（炉の口の光など）は、その値に掛ける
         if (part.mesh.visibility !== part.shown) part.base = part.mesh.visibility;
@@ -243,6 +384,9 @@ export class SeeThrough {
         part.shown = part.mesh.visibility;
       }
     }
+    this.batch.flush();
+    // 抜いた・戻した分を同じフレームで描く（1フレームだけ消えたり、二重に描いたりしないように）
+    this.renderer.transportBatch?.flush();
   }
 
   isHiddenRoof(entry, id) {
@@ -265,24 +409,19 @@ export class SeeThrough {
     const { root } = entry.model;
     if (renderer.popAnims?.has(root)) return; // 置いた演出の間は、形が動いている
     const batch = this.batchOf(entry.def);
-    const ghost = { entry, batch, alpha: 1, copies: [], live: [], replaced: [] };
-    for (const { source, matrix } of batch?.partsOf(id) ?? []) ghost.copies.push(this.copyMesh(source, matrix));
+    const ghost = { entry, batch, alpha: 1, drawn: 1, parts: [], copies: [], live: [], replaced: [] };
+    for (const { source, matrix } of batch?.partsOf(id) ?? []) ghost.parts.push(this.batch.add(source, matrix, ghost));
     for (const mesh of root.getChildMeshes?.(false) ?? []) {
       if (mesh instanceof InstancedMesh) {
-        // インスタンスは1つだけ濃さを変えられないので、写しと入れ替える
+        // インスタンスは1つだけ濃さを変えられないので、写しと入れ替える（動く節の下にある物は、一緒に動くよう1つずつ）
         if (!mesh.isVisible) continue;
-        const copy = this.copyMesh(mesh.sourceMesh, null);
-        copy.parent = mesh.parent;
-        copy.position.copyFrom(mesh.position);
-        copy.rotation.copyFrom(mesh.rotation);
-        copy.rotationQuaternion = mesh.rotationQuaternion?.clone() ?? null;
-        copy.scaling.copyFrom(mesh.scaling);
+        if (mesh.isWorldMatrixFrozen) ghost.parts.push(this.batch.add(mesh.sourceMesh, mesh.getWorldMatrix().clone(), ghost));
+        else ghost.copies.push(this.copyMesh(mesh));
         mesh.isVisible = false;
         ghost.replaced.push(mesh);
-        ghost.copies.push(copy);
       } else if (mesh.material) ghost.live.push({ mesh, base: mesh.visibility, shown: mesh.visibility });
     }
-    if (!ghost.copies.length && !ghost.live.length) return;
+    if (!ghost.parts.length && !ghost.copies.length && !ghost.live.length) return;
     batch?.setHidden(id, true);
     this.ghosts.set(id, ghost);
   }
@@ -291,6 +430,7 @@ export class SeeThrough {
     const ghost = this.ghosts.get(id);
     this.ghosts.delete(id);
     ghost.batch?.setHidden(id, false);
+    for (const part of ghost.parts) this.batch.remove(part);
     for (const mesh of ghost.copies) {
       this.renderer.shadowGenerator.removeShadowCaster(mesh, false);
       mesh.dispose(false, false);
@@ -299,40 +439,38 @@ export class SeeThrough {
     for (const part of ghost.live) if (!part.mesh.isDisposed() && part.mesh.visibility === part.shown) part.mesh.visibility = part.base;
   }
 
-  copyMesh(source, matrix) {
+  copyMesh(instance) {
+    const source = instance.sourceMesh;
     const mesh = new Mesh(`see_through_${source.name}`, this.scene);
-    source.geometry.applyToMesh(mesh); // 形は元と共有する
-    mesh.material = this.materialFor(source.material);
-    mesh.isPickable = false; // 選ぶ・撤去の判定は、マス目と元のメッシュで行う
+    source.geometry.applyToMesh(mesh);
+    mesh.material = this.batch.materialFor(source.material);
+    mesh.isPickable = false;
     mesh.receiveShadows = source.receiveShadows;
-    if (matrix) {
-      mesh.rotationQuaternion = new Quaternion();
-      matrix.decompose(mesh.scaling, mesh.rotationQuaternion, mesh.position);
-      mesh.freezeWorldMatrix();
-    }
+    mesh.parent = instance.parent;
+    mesh.position.copyFrom(instance.position);
+    mesh.rotation.copyFrom(instance.rotation);
+    mesh.rotationQuaternion = instance.rotationQuaternion?.clone() ?? null;
+    mesh.scaling.copyFrom(instance.scaling);
     const { shadowGenerator } = this.renderer;
     if (shadowGenerator.getShadowMap().renderList.includes(source)) shadowGenerator.addShadowCaster(mesh, false);
     return mesh;
   }
 
-  materialFor(source) {
-    let material = this.materials.get(source);
-    if (!material) {
-      material = cloneMaterial(source);
-      this.materials.set(source, material);
-    }
-    return material;
+  /* ---------------- 地形 ---------------- */
+  /** 主人公より手前で画面に入る範囲（主人公からの距離） */
+  viewReach() {
+    return this.camera.radius * 1.1 + 4;
   }
 
-  /* ---------------- 地形 ---------------- */
-  /** 足元より低くない地形のマス（水面は除く）に、足元の高さの板を敷く。主人公かカメラのマスが変わったときだけ作り直す */
+  /** 足元より低くない地形のマス（水面は除く）に、足元の高さの板を敷く。範囲か高さが変わったときだけ作り直す */
   updateSection() {
     const { cut, section, factory } = this;
     section.setEnabled(cut.strength > 0);
     if (cut.strength <= 0) return;
     const y = cut.floor - GROUND_KEEP - 0.02; // 足元と同じ高さの地面とは重ねない
-    const low = (axis) => Math.floor(Math.min(cut.focus[axis], cut.camera[axis])) - SECTION_MARGIN;
-    const high = (axis) => Math.floor(Math.max(cut.focus[axis], cut.camera[axis])) + SECTION_MARGIN;
+    const reach = this.viewReach();
+    const low = (axis) => Math.floor((cut.focus[axis] - reach) / SECTION_SNAP) * SECTION_SNAP;
+    const high = (axis) => Math.ceil((cut.focus[axis] + reach) / SECTION_SNAP) * SECTION_SNAP;
     const [x0, x1, z0, z1] = [low('x'), high('x'), low('z'), high('z')];
     const key = [x0, x1, z0, z1, y.toFixed(2)].join(',');
     if (key === this.sectionKey) return;
@@ -362,20 +500,13 @@ export class SeeThrough {
 
   updateTerrain(step, subject) {
     const { cut } = this;
-    if (subject) {
-      const { position, height } = subject;
-      cut.focus.set(position.x, position.y + height * 0.6, position.z);
-      cut.floor = position.y + GROUND_KEEP;
-    }
-    cut.camera.copyFrom(this.scene.activeCamera.globalPosition);
     cut.strength = Math.min(1, Math.max(0, cut.strength + (this.terrainBlocked ? step : -step)));
     if (subject && !subject.terrain) cut.strength = 0; // 洞窟に入ったら、フェードを待たずに任せる
     this.updateSection();
     const wanted = new Set();
     if (cut.strength > 0) {
-      const margin = cut.radius;
-      const [x0, x1] = [Math.min(cut.focus.x, cut.camera.x) - margin, Math.max(cut.focus.x, cut.camera.x) + margin];
-      const [z0, z1] = [Math.min(cut.focus.z, cut.camera.z) - margin, Math.max(cut.focus.z, cut.camera.z) + margin];
+      const reach = this.viewReach();
+      const [x0, x1, z0, z1] = [cut.focus.x - reach, cut.focus.x + reach, cut.focus.z - reach, cut.focus.z + reach];
       for (const { mesh } of this.renderer.terrainStreamer.near.values()) {
         if (!mesh || mesh.isDisposed()) continue;
         const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox;
