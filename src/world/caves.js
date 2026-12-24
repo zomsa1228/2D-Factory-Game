@@ -168,6 +168,11 @@ export class CaveField {
     return list;
   }
 
+  /** マス (x, z) にある洞窟の鉱床（2×2マス）。無ければ null */
+  nodeAt(x, z) {
+    return this.regionCave(x, z)?.nodes.find((node) => x >= node.x && x < node.x + 2 && z >= node.z && z < node.z + 2) ?? null;
+  }
+
   /** 洞窟の鉱床（IDから） */
   nodeById(id) {
     const match = /^cave_node_(-?\d+)_(-?\d+)$/.exec(id ?? '');

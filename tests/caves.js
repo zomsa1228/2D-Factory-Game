@@ -170,11 +170,13 @@ const SHOTS = process.env.SHOTS;
     game.player.loadFrom({ x: node.x - 0.6, y: cave.floorY, z: node.z + 1, health: 100 });
     game.caveExplorer.update();
     game.toggleBuildMode();
-    return { near: near.includes(node.id), mined, fromAbove, building: game.buildMode.active };
+    const building = game.buildMode.active;
+    game.buildMode.exit();
+    return { near: near.includes(node.id), mined, fromAbove, building };
   });
   check('中の鉱石を手で掘れる', mining.near && mining.mined >= 1, mining);
   check('上の山からは掘れない', !mining.fromAbove, mining);
-  check('中では建築モードにならない', !mining.building, mining);
+  check('中でも建築モードになる', mining.building, mining);
   await shot(page, '3-ore');
 
   await page.evaluate(() => window.game.fpAim.toggleView?.());
@@ -239,6 +241,7 @@ const SHOTS = process.env.SHOTS;
   // 入口の場所に建物のある古いセーブ（2.56.0 まで。入口の記録が無い）
   const old = JSON.parse(saved);
   delete old.world.foundCaves;
+  delete old.world.cavesSettled;
   old.world.generator = 5;
   old.factory.buildings = old.factory.buildings.filter((building) => building.typeId !== 'death_crate');
   const { x, y, z } = info.entrance;

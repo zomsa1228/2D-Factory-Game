@@ -13,6 +13,7 @@ const FIND_DISTANCE = 24;
 /** 床から、切る高さまで（主人公の頭が入る高さ） */
 const CUT_ABOVE_FLOOR = 2.3;
 const CORRIDOR_CUT = 4;
+const CUT_ABOVE_LEVEL = 1.3;
 
 const CHEST = 1; // 攻撃が岩にさえぎられるかを見る高さ（足元から）
 
@@ -64,7 +65,10 @@ export class CaveExplorer {
     const firstPerson = Boolean(game.fpAim?.eyeMode);
     let cut = null;
     if (cave && !firstPerson) {
-      const want = Math.max(cave.floorY + CORRIDOR_CUT, game.playerFloor() + CUT_ABOVE_FLOOR);
+      const { buildMode } = game;
+      let want = Math.max(cave.floorY + CORRIDOR_CUT, game.playerFloor() + CUT_ABOVE_FLOOR);
+      // 建築中は、選んだ高さの段まで見せる。縦スライスを入れたら、その段の上で切る
+      if (buildMode.active) want = buildMode.sliceOn ? buildMode.sliceTop : Math.max(want, cave.floorY + buildMode.level + CUT_ABOVE_LEVEL);
       // 入った直後はその高さから、坂では床に合わせてなめらかに
       this.cutY = this.cutting ? this.cutY + (want - this.cutY) * (1 - Math.exp(-deltaSeconds * 10)) : want;
       cut = this.cutY;
@@ -77,8 +81,11 @@ export class CaveExplorer {
   canReach(candidate) {
     const { field } = this;
     if (!field) return true;
-    const thing = candidate.node ?? candidate.building ?? candidate.vehicle ?? candidate.animal ?? candidate.grass;
-    if (!thing) return !this.cave; // 畑・列車は地上だけ
+    // 畑・列車は、印の下の高さで見る
+    const { markerPosition: marker } = candidate;
+    const spot = marker ? { x: marker.x, y: marker.y - 1.2, z: marker.z } : null;
+    const thing = candidate.node ?? candidate.building ?? candidate.vehicle ?? candidate.animal ?? candidate.grass ?? spot;
+    if (!thing) return !this.cave;
     const { position } = this.game.player;
     const inside = Boolean(thing.cave) || Boolean(field.cellUnder(thing.x, thing.y ?? this.game.factory.groundLevel(Math.floor(thing.x), Math.floor(thing.z)), thing.z));
     if (!inside) return !this.cave;
@@ -114,6 +121,7 @@ export class CaveExplorer {
   toJSON() {
     const entrances = this.field?.toJSON() ?? {};
     return {
+      cavesSettled: true, // 洞窟のある版で遊んだワールド。入口の場所はもう動かさない
       ...(Object.keys(entrances).length ? { caveEntrances: entrances } : {}),
       ...(this.found.size ? { foundCaves: [...this.found.keys()] } : {}),
     };
@@ -124,16 +132,20 @@ export class CaveExplorer {
     this.cave = null;
     this.found.clear();
     if (!field) return;
+    // 地面より下にある物（洞窟の中や入口の坂に建てた物）は、入口とぶつからない
+    const above = (cell) => cell.y >= game.layout.world.level(cell.x, cell.z);
     const cells = (saved.factory?.buildings ?? []).flatMap((building) => {
       const def = game.data.buildings.get(building.typeId);
       if (!def || def.kind === 'wire' || def.deathCrate) return [];
       const cells = buildingCells(def, { ...building, y: building.y ?? 0, rotation: building.rotation ?? 0 });
-      if (cells.length) return cells;
+      if (cells.length) return cells.filter(above);
       // 土台・屋根・壁・電柱は立体のマスを持たないので、置いた所の区画で見る
       const tile = def.tile ?? 2;
-      return Array.from({ length: tile * tile }, (_, i) => ({ x: Math.floor(building.x) + (i % tile), z: Math.floor(building.z) + Math.floor(i / tile) }));
+      return Array.from({ length: tile * tile }, (_, i) => ({ x: Math.floor(building.x) + (i % tile), y: building.y ?? 0, z: Math.floor(building.z) + Math.floor(i / tile) })).filter(above);
     });
-    const changed = field.applySaved(saved.world?.caveEntrances, cells);
+    // 入口をずらすのは、洞窟の無い版のセーブを初めて開いたときだけ（入口のそばに建てても、入口は動かない）
+    const settled = saved.world?.cavesSettled || saved.world?.foundCaves?.length;
+    const changed = field.applySaved(saved.world?.caveEntrances, settled ? [] : cells);
     if (changed.length) {
       game.layout.world.dropChunksAt(changed);
       game.renderer.terrainStreamer.rebuildNear();
