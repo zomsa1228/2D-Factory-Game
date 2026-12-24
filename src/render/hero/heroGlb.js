@@ -38,6 +38,17 @@ const LEG_RATIO = 1.062;
 const GAIT = { walk: 1.066 * LEG_RATIO, run: 3.763 * LEG_RATIO, sprint: 4.039 * LEG_RATIO };
 /** 足の回転の上限（周期/秒）。これより速く走るときは少し滑らせる（毎分240歩。人の全力疾走は毎分190〜220歩ほど） */
 const MAX_CYCLE_RATE = 2.0;
+/** にぎった手の穴の中心（休みの姿勢で手首から: 外・下・前後、m）。character-pipeline/3d-builds の握りの位置 */
+const FIST = { out: 0.0116, down: -0.0804, back: -0.02 };
+/** ピッケル・斧の柄尻を伸ばす長さと、左手がにぎる所（右手から柄尻の方へ、m） */
+const HANDLE_EXTRA = 0.08;
+const LEFT_ON_HANDLE = 0.105;
+/** 刃を振る向きへ合わせるために、手首を柄の軸回りにひねってよい角度（ラジアン） */
+const TOOL_ROLL = { pickaxe: 0.35, axe: 0.9 };
+/** 頭（髪まで）と、柄・手の間に空ける大きさ: 頭の骨からの高さと半径（m） */
+const HEAD_CLEAR = { up: 0.1, radius: 0.21 };
+/** 太い物をにぎる手の形（モーフ）が開く量（手の穴の半径の増え方、m） */
+const WIDE_GRIP = 0.015;
 /** 下ろした腕を外へ開く角度（ラジアン） */
 const ARM_OPEN = 0.24;
 /** 立ち姿は元の動きのままだと顎が上がって見えるので、頭を少し引く角度（ラジアン）。走っているときは引かない */
@@ -308,6 +319,61 @@ function sampleTrack(arr, comps, frames, t, loop, out) {
 const smooth = (x) => x * x * (3 - 2 * x);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+/**
+ * 太い物をにぎる手の形を、左右のモーフとして体のメッシュに足す（指の骨が無いので頂点を動かす）。
+ * 手の穴を指先の側へ WIDE_GRIP だけ下げ、指をその周りに同じ長さのまま大きく巻き直す。親指は手のひら側へ逃がす。
+ * @param center 手の穴の中心（体の座標、休みの姿勢）{ R, L }
+ */
+function addWideGrip(scene, meshes, root, center) {
+  const body = meshes[0];
+  const base = body.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+  const bones = body.getVerticesData(BABYLON.VertexBuffer.MatricesIndicesKind);
+  const weights = body.getVerticesData(BABYLON.VertexBuffer.MatricesWeightsKind);
+  const toBody = body.computeWorldMatrix(true).multiply(Matrix.Invert(root.getWorldMatrix()));
+  const fromBody = Matrix.Invert(toBody);
+  const manager = new BABYLON.MorphTargetManager(scene);
+  const TOP = (38 * Math.PI) / 180; // 指の付け根の角度（手の穴から見て、手の甲の側を 0 として指先と逆へ）
+  const RADIUS = 0.03; // 指の太さの真ん中までの半径
+  const targets = {};
+  for (const side of ['R', 'L']) {
+    const bone = body.skeleton.bones.find((b) => b.name === `hand.${side}`).getIndex();
+    const out = side === 'R' ? -1 : 1;
+    const c = center[side];
+    const moved = Float32Array.from(base);
+    for (let i = 0; i < base.length / 3; i += 1) {
+      let w = 0;
+      for (let k = 0; k < 4; k += 1) if (bones[i * 4 + k] === bone) w += weights[i * 4 + k];
+      if (w < 0.5) continue;
+      const p = Vector3.TransformCoordinates(new Vector3(base[i * 3], base[i * 3 + 1], base[i * 3 + 2]), toBody).subtract(c);
+      const x = p.x * out; const y = p.y;
+      let dx = 0; let dy = 0;
+      if (p.z < -0.027) { // 親指（人差し指より前）
+        const k = smooth(clamp((0.03 - y) / 0.03, 0, 1));
+        dx = -WIDE_GRIP * 0.8 * k; dy = -WIDE_GRIP * 0.4 * k;
+      } else {
+        const r = Math.hypot(x, y);
+        let phi = TOP - Math.atan2(y, x);
+        if (x < 0 && y > 0) phi = y < 0.008 ? phi + 2 * Math.PI : -1;
+        const near = phi >= 0 ? 1 : x > 0 ? smooth(clamp(1 + phi / 0.9, 0, 1)) : 0;
+        const start = Math.max(phi, 0);
+        const turned = (start * RADIUS) / (RADIUS + WIDE_GRIP);
+        const at = (radius, angle) => [radius * Math.cos(TOP - angle), radius * Math.sin(TOP - angle)];
+        const [x0, y0] = at(r, start); const [x1, y1] = at(r + WIDE_GRIP, turned);
+        dx = (x1 - x0) * near; dy = (y1 - WIDE_GRIP - y0) * near;
+      }
+      if (!dx && !dy) continue;
+      const q = Vector3.TransformCoordinates(new Vector3(p.x + dx * out, y + dy, p.z).add(c), fromBody);
+      moved[i * 3] = q.x; moved[i * 3 + 1] = q.y; moved[i * 3 + 2] = q.z;
+    }
+    const target = new BABYLON.MorphTarget(`wide_grip_${side}`, 0, scene);
+    target.setPositions(moved);
+    manager.addTarget(target);
+    targets[side] = target;
+  }
+  for (const m of meshes) m.morphTargetManager = manager;
+  return targets;
+}
+
 export function buildHeroModel(scene, options = {}) {
   registerShaders();
   const root = new TransformNode('player_root', scene);
@@ -366,6 +432,25 @@ export function buildHeroModel(scene, options = {}) {
       st.toolAxis = Vector3.TransformNormal(Vector3.TransformNormal(new Vector3(0, 0, 1), m), inv).normalize();
       st.toolEdge = Vector3.TransformNormal(Vector3.TransformNormal(new Vector3(0, -1, 0), m), inv).normalize();
     }
+    // にぎった手（指の骨は無い）の穴の中心・親指側・指先側の向きを、手の骨の座標で覚える（休みの姿勢で。体の座標から）
+    const fists = {};
+    const fistRest = {};
+    root.computeWorldMatrix(true);
+    for (const side of ['R', 'L']) {
+      const node = st.nodes[`hand.${side}`];
+      updateChain(node);
+      const toHand = root.getWorldMatrix().multiply(Matrix.Invert(node.getWorldMatrix()));
+      const wrist = Vector3.TransformCoordinates(node.getAbsolutePosition(), Matrix.Invert(root.getWorldMatrix()));
+      const out = side === 'R' ? -1 : 1;
+      fistRest[side] = wrist.add(new Vector3(FIST.out * out, FIST.down, FIST.back));
+      fists[side] = {
+        center: Vector3.TransformCoordinates(fistRest[side], toHand),
+        thumb: Vector3.TransformNormal(new Vector3(0, 0, -1), toHand).normalize(),
+        fingers: Vector3.TransformNormal(new Vector3(0, -1, 0), toHand).normalize(),
+        fingersStep: Vector3.TransformNormal(new Vector3(0, -1, 0), toHand), // 体の座標の1m分
+      };
+    }
+    st.fists = fists;
     const line = new BABYLON.Color3(0.2, 0.12, 0.12);
     const lineSkin = new BABYLON.Color3(0.36, 0.2, 0.2);
     for (const mesh of container.meshes) {
@@ -412,13 +497,28 @@ export function buildHeroModel(scene, options = {}) {
       hull.alwaysSelectAsActiveMesh = true;
       hull.metadata = { noShadow: true };
       if (name.startsWith('TOOL_')) {
+        // ピッケル・斧は柄尻の側を伸ばし、左手も柄をにぎれるようにする（休みの姿勢では柄が GLB の Z 方向）
         const key = name.includes('wrench') ? 'wrench' : name.includes('pickaxe') ? 'pickaxe' : 'axe';
         st.tools[key] = [mesh, hull];
+        if (key !== 'wrench') {
+          const p = mesh.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+          let end = Infinity;
+          for (let i = 2; i < p.length; i += 3) end = Math.min(end, p[i]);
+          for (let i = 2; i < p.length; i += 3) if (p[i] < end + 0.01) p[i] -= HANDLE_EXTRA;
+          for (const m of [mesh, hull]) m.setVerticesData(BABYLON.VertexBuffer.PositionKind, p, false);
+        }
         mesh.setEnabled(false); hull.setEnabled(false);
       }
+      if (name.startsWith('HERO_body')) st.wideGrip = addWideGrip(scene, [mesh, hull], root, fistRest);
       st.meshes.push(mesh);
     }
-    st.weapons = createWeaponRig(scene, { root, nodes: st.nodes, updateChain, turnToward, addRot: (bone, axis, ang) => addRotRoot(bone, axis, ang), cue: (name) => api.onCue?.(name) });
+    // 手の穴の半径を extra（m）だけ広げ、広げた後の中心のずれを返す
+    const openHand = (side, extra) => {
+      const e = clamp(extra, 0, WIDE_GRIP * 1.2);
+      if (st.wideGrip) st.wideGrip[side].influence = e / WIDE_GRIP;
+      return e;
+    };
+    st.weapons = createWeaponRig(scene, { root, nodes: st.nodes, fists, openHand, updateChain, turnToward, addRot: (bone, axis, ang) => addRotRoot(bone, axis, ang), cue: (name) => api.onCue?.(name) });
     if (st.pendingWeapon) { api.setWeapon(...st.pendingWeapon); st.pendingWeapon = null; }
     st.ready = true;
     if (st.toolName) api.setTool(st.toolName);
@@ -601,6 +701,25 @@ export function buildHeroModel(scene, options = {}) {
   };
   const handPrev = new Vector3(); const handVel = new Vector3(0, -1, 0);
   /** 手首を回して道具を向ける: 振りの間は柄 = 肩の中点→手（腕の延長）、刃 = 手の動く向き。持ち歩きは柄を斜め下へ */
+  /** 振りかぶりで柄と両手が頭に埋まらないよう、右手を頭から離す。dir は柄の向き */
+  const keepOffHead = (hand, dir, w) => {
+    updateChain(st.nodes.head);
+    const head = st.nodes.head.getAbsolutePosition().add(new Vector3(0, HEAD_CLEAR.up, 0));
+    updateChain(hand);
+    const from = Vector3.TransformCoordinates(st.fists.R.center, hand.getWorldMatrix()).subtract(head);
+    const along = clamp(-Vector3.Dot(from, dir), -LEFT_ON_HANDLE - 0.08, 0.3); // 柄の上で頭に一番近い所（左手の側から先の方まで）
+    const near = from.add(dir.scale(along));
+    const short = HEAD_CLEAR.radius - near.length();
+    if (short <= 0) return;
+    // 頭の右前へ逃がす（真後ろや左へは押さない）
+    const side = Vector3.TransformNormal(new Vector3(-0.8, 0.25, -0.6), root.getWorldMatrix()).normalize();
+    const away = near.normalizeToNew().scale(0.4).add(side).normalize();
+    // 押した先が半径の外に出る長さ
+    const b = Vector3.Dot(near, away);
+    const push = -b + Math.sqrt(Math.max(0, b * b + HEAD_CLEAR.radius ** 2 - near.lengthSquared()));
+    const pole = Vector3.TransformNormal(new Vector3(-1, -0.6, 0.1), root.getWorldMatrix()).normalize();
+    st.weapons.solveArm('R', hand.getAbsolutePosition().add(away.scale(push * w)), pole, 1);
+  };
   const alignTool = (dt) => {
     const hand = st.nodes['hand.R'];
     const ua = st.nodes['upper_arm.R']; const ul = st.nodes['upper_arm.L'];
@@ -631,7 +750,8 @@ export function buildHeroModel(scene, options = {}) {
       swingDir = arm.add(fwdW.scale(-Math.max(arm.y, 0) * 0.9)).normalize().scale(1 - hit).add(level.scale(hit)).normalize();
     }
     const target = carry.scale(1 - w).add(swingDir.scale(w)).normalize();
-    turnToward(hand, st.toolAxis, target, 1);
+    if (w > 0.01) keepOffHead(hand, target, w);
+    st.weapons.orientHand('R', target, new Vector3(0, 1, 0));
     // 刃の向き: 柄に直交する成分どうしで合わせる（柄の軸回り）
     const axisW = Vector3.TransformNormal(st.toolAxis, hand.getWorldMatrix()).normalize();
     let want = carryEdge.scale(1 - w).add(handVel.scale(w));
@@ -643,9 +763,23 @@ export function buildHeroModel(scene, options = {}) {
       return e.subtract(axisW.scale(Vector3.Dot(e, axisW))).normalize();
     };
     const e = edgeLocalNow();
-    const ang = Math.atan2(Vector3.Dot(Vector3.Cross(e, want), axisW), Vector3.Dot(e, want));
-    rotWorld(hand, axisW, ang);
-    if (Vector3.Dot(edgeLocalNow(), want) < 0.98) rotWorld(hand, axisW, -2 * ang);
+    const limit = TOOL_ROLL[st.toolName] ?? 0.35;
+    const full = Math.atan2(Vector3.Dot(Vector3.Cross(e, want), axisW), Vector3.Dot(e, want));
+    const roll = clamp(full, -limit, limit);
+    const goal = e.scale(Math.cos(roll)).add(Vector3.Cross(axisW, e).scale(Math.sin(roll)));
+    rotWorld(hand, axisW, roll);
+    if (Vector3.Dot(edgeLocalNow(), goal) < 0.999) rotWorld(hand, axisW, -2 * roll);
+  };
+  /** 振る間は左手でも柄をにぎる（右手より柄尻の側） */
+  const holdToolWithLeft = () => {
+    const w = clamp(st.swingW ?? 0, 0, 1);
+    if (w < 0.01) return;
+    const hand = st.nodes['hand.R'];
+    updateChain(hand);
+    const axis = Vector3.TransformNormal(st.toolAxis, hand.getWorldMatrix()).normalize();
+    const at = Vector3.TransformCoordinates(st.fists.R.center, hand.getWorldMatrix()).subtract(axis.scale(LEFT_ON_HANDLE));
+    const pole = Vector3.TransformNormal(new Vector3(0.8, -1, 0.1), root.getWorldMatrix()).normalize();
+    st.weapons.reachGrip('L', at, axis, new Vector3(0, 1, 0), pole, w);
   };
   /** 手の道具の表示をそろえる。スパナは、つるはし・斧・武器を手に持っていないときだけ右手に見せる */
   const showTools = () => {
@@ -655,6 +789,8 @@ export function buildHeroModel(scene, options = {}) {
       for (const m of pair) if (m.isEnabled(false) !== on) m.setEnabled(on);
     }
   };
+  /** 手を普通のにぎりに戻す（太い物を持つ武器は、このあと heroWeapons が開く） */
+  const openHands = () => { if (st.wideGrip) for (const side of ['R', 'L']) st.wideGrip[side].influence = 0; };
   const api = {
     root,
     get toolName() { return st.toolName; },
@@ -843,7 +979,9 @@ export function buildHeroModel(scene, options = {}) {
       // 腰の道具入れに手が埋まらないよう、下ろした腕を少し外へ開く（道具を振る間と泳ぐ間は開かない）
       const open = ARM_OPEN * (1 - clamp(st.swingW, 0, 1)) * (1 - clamp(swimW, 0, 1)) * (1 - slide);
       addRotFresh('upper_arm.L', Z, open); addRotFresh('upper_arm.R', Z, -open);
+      openHands();
       st.weapons?.update(dt, move * (1 - slide));
+      if (st.toolName && !hideTool) holdToolWithLeft();
       showTools();
 
       // 揺れ物: 体の速度・加速度（キャラの向きの座標）

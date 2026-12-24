@@ -108,6 +108,99 @@ function buildTemplate() {
   return template;
 }
 
+/** 指の関節 j を angle だけ曲げる回転（骨の座標）。drop は親指の付け根を手のひら側へ倒す角度 */
+function fingerRotation(finger, j, angle, side, drop = 0) {
+  if (finger !== 'Thumb') return Matrix.RotationX(angle);
+  // 親指は4本の指と曲がる面が違う: 手のひらへ倒しつつ、指の方へ横切るように曲げる
+  // （付け根は横切る向きを強く、先の2関節は手のひら寄り。軸は 曲げ軸X と 甲Y の間）
+  const t = j === 0 ? THUMB_AXIS[0] : THUMB_AXIS[1];
+  const axis = new Vector3(Math.cos(t), Math.sin(t) * side, 0).normalize();
+  const r = Matrix.RotationAxis(axis, angle * (j === 0 ? 0.9 : 1));
+  return j === 0 && drop ? r.multiply(Matrix.RotationX(drop)) : r;
+}
+
+/** 手の型の寸法（m、手の座標）: 手のひらの厚み、柄の前の端（指の付け根の手前）、指の太さ、指先の骨の長さ */
+const HAND = { palm: 0.013, front: 0.084, finger: 0.0085, thumb: 0.0092, tip: 0.013 };
+
+const gripCache = new Map();
+/**
+ * 太さ radius（m、手の座標）の柄を握る形。柄は曲げ軸 X と平行に、手のひらに付けて置く。
+ * 4本の指は関節ごとに柄へ触れるまで曲げ、親指は柄にも指にも埋まらず柄に一番近づく角度を探す（指が柄に埋まる・浮くのを防ぐ）。
+ * @returns {{ shape: object, grip: BABYLON.Vector3, radius: number }} 指の形と、柄の中心が通る所（手の座標、place の grip に渡す）
+ */
+export function gripAround(radius) {
+  const key = Math.round(radius * 2000);
+  if (gripCache.has(key)) return gripCache.get(key);
+  const { rest, index } = buildTemplate();
+  const center = new Vector3(0, -(HAND.palm + radius), HAND.front - radius);
+  const shape = { spread: 0 };
+  const chain = (finger, j, angle, parent, drop = 0) => fingerRotation(finger, j, angle, 1, drop).multiply(rest[index[`${finger}${j + 1}`]]).multiply(parent);
+  const lengthOf = (finger, j) => (j < 2 ? rest[index[`${finger}${j + 2}`]].getTranslation().length() : HAND.tip);
+  const ends = (m, length) => [m.getTranslation(), Vector3.TransformCoordinates(new Vector3(0, 0, length), m)];
+  // 線分と柄の軸（X と平行）の距離
+  const toHandle = ([a, b]) => {
+    const dy = b.y - a.y;
+    const dz = b.z - a.z;
+    const k = Math.min(1, Math.max(0, ((center.y - a.y) * dy + (center.z - a.z) * dz) / (dy * dy + dz * dz)));
+    return Math.hypot(a.y + dy * k - center.y, a.z + dz * k - center.z);
+  };
+  const segments = [];
+  for (const finger of FINGERS.slice(1)) {
+    shape[finger] = [];
+    let parent = Matrix.Identity();
+    for (let j = 0; j < 3; j++) {
+      const length = lengthOf(finger, j);
+      let angle = 0.1;
+      while (angle < 1.75 && toHandle(ends(chain(finger, j, angle + 0.05, parent), length)) > radius + HAND.finger) angle += 0.05;
+      shape[finger].push(angle);
+      parent = chain(finger, j, angle, parent);
+      segments.push(ends(parent, length));
+    }
+  }
+  // 親指: 総当たり（1つの太さにつき1回だけ）。埋まる向きは早めに捨てる
+  const tipX = rest[index.Index1].getTranslation().x - 0.012; // 親指の先は人差し指の横まで（柄の先へ突き出さず、小指の側へも流れない）
+  const costOf = (m, j) => {
+    const seg = ends(m, lengthOf('Thumb', j));
+    const gap = toHandle(seg) - radius - HAND.thumb;
+    let cost = gap < 0 ? -gap * 400 : j > 0 ? gap * 60 : 0;
+    if (j === 2) cost += (Math.max(0, tipX - seg[1].x) + Math.max(0, seg[1].x - tipX - 0.018)) * 60;
+    for (const k of [0.25, 0.6, 1]) {
+      const p = Vector3.Lerp(seg[0], seg[1], k);
+      for (const other of segments) {
+        const near = segmentDistance(p, other) - HAND.finger - HAND.thumb;
+        if (near < 0) cost -= near * 400;
+      }
+    }
+    return cost;
+  };
+  let best = Infinity;
+  for (let drop = -0.6; drop <= 1.21; drop += 0.2) {
+    for (let a = -0.6; a <= 1.31; a += 0.15) {
+      const m1 = chain('Thumb', 0, a, Matrix.Identity(), drop);
+      const c1 = costOf(m1, 0) + 0.1 * Math.abs(drop);
+      if (c1 >= best) continue;
+      for (let b = 0; b <= 1.21; b += 0.15) {
+        const m2 = chain('Thumb', 1, b, m1);
+        const c2 = c1 + costOf(m2, 1);
+        if (c2 >= best) continue;
+        for (let c = 0; c <= 1.21; c += 0.2) {
+          const cost = c2 + costOf(chain('Thumb', 2, c, m2), 2);
+          if (cost < best) { best = cost; shape.Thumb = [a, b, c]; shape.drop = drop; }
+        }
+      }
+    }
+  }
+  const result = { shape, grip: center, radius };
+  gripCache.set(key, result);
+  return result;
+}
+
+function segmentDistance(p, [a, b]) {
+  const d = b.subtract(a);
+  const k = Math.min(1, Math.max(0, Vector3.Dot(p.subtract(a), d) / d.lengthSquared()));
+  return Vector3.Distance(p, a.add(d.scale(k)));
+}
+
 export class FpArm {
   /**
    * @param {BABYLON.Scene} scene
@@ -189,6 +282,7 @@ export class FpArm {
       for (let j = 0; j < 3; j++) this.shape[f][j] += (to[j] - this.shape[f][j]) * k;
     }
     this.shape.spread += ((target.spread ?? 0) - this.shape.spread) * k;
+    this.shape.drop = (this.shape.drop ?? 0) + ((target.drop ?? 0) - (this.shape.drop ?? 0)) * k;
   }
 
   /**
@@ -259,16 +353,8 @@ export class FpArm {
       for (let j = 0; j < 3; j++) {
         const name = `${f}${j + 1}`;
         const i = this.index[name];
-        let r = Matrix.RotationX(sh[f][j]);
-        if (f === 'Thumb') {
-          // 親指は4本の指と曲がる面が違う: 手のひらへ倒しつつ、指の方へ横切るように曲げる
-          // （付け根は横切る向きを強く、先の2関節は手のひら寄り。軸は 曲げ軸X と 甲Y の間）
-          const t = j === 0 ? THUMB_AXIS[0] : THUMB_AXIS[1];
-          const axis = new Vector3(Math.cos(t), Math.sin(t) * this.side, 0).normalize();
-          r = Matrix.RotationAxis(axis, sh[f][j] * (j === 0 ? 0.9 : 1));
-        } else if (j === 0 && spreadOf[f]) {
-          r = r.multiply(Matrix.RotationY(spread * spreadOf[f] * this.side));
-        }
+        let r = fingerRotation(f, j, sh[f][j], this.side, sh.drop);
+        if (j === 0 && spreadOf[f]) r = r.multiply(Matrix.RotationY(spread * spreadOf[f] * this.side));
         this.setBoneLocal(name, r.multiply(this.rest[i]));
       }
     }

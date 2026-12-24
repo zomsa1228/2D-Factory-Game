@@ -26,11 +26,11 @@ import { WEAPON_SPECS, SLASHES } from '../render/hero/heroWeapons.js';
 import { buildWeaponModel, partLibrary, weaponModelKey } from '../render/weaponModels.js';
 import { reloadPose, cyclePose } from './fpGunAnim.js';
 import { buildOptic } from '../render/fpOptics.js';
-import { FpArm, HAND_SHAPES, clipFingers } from '../render/fpArms.js';
+import { FpArm, HAND_SHAPES, clipFingers, gripAround } from '../render/fpArms.js';
 import { inputMode } from '../ui/inputGuide.js';
 import { FP_TOOL_KINDS, buildToolView, updateToolView, playToolAnim } from './fpToolView.js';
 
-const { Vector3, Quaternion, TransformNode, MeshBuilder, StandardMaterial, Color3 } = BABYLON;
+const { Vector3, Quaternion, TransformNode, MeshBuilder, StandardMaterial, Color3, Matrix } = BABYLON;
 
 /** 一人称で構えられる武器の種類 */
 export const FP_WEAPON_TYPES = new Set(['single', 'auto', 'shotgun', 'bow']);
@@ -58,6 +58,9 @@ const VIEW_FOV = (58 * Math.PI) / 180; // 手前の武器を作った基準の�
 const VIEW_SCALE = 0.72; // 手前の武器・腕の大きさ（キャラが持つときより小さくして、画面をふさがない）
 /** 一人称の弓の傾き（上が右へ倒れる。左手で斜めに構える） */
 const BOW_TILT = -0.42;
+/** 弓の握りの太さ（半径、モデルの座標 m）と、握りの中心から矢までの高さ（m） */
+const BOW_GRIP_RADIUS = 0.013;
+const ARROW_REST = 0.042;
 
 /**
  * 手の持ち方（仕様 #748。fpGunAnim の hand・rhand ごと）。along = 指の向き（曲げる前）、back = 手の甲の向き。
@@ -84,7 +87,7 @@ const LEFT_HOLDS = {
   belt: { along: [0.85, -0.1, 0.5], back: [-0.2, 1, 0], shape: 'pinch', grip: PINCH },
 };
 const RIGHT_HOLDS = {
-  grip: { along: [0, 0.25, 1], back: [1, 0.12, 0], shape: 'pistolGrip' }, // グリップを巻く。人差し指は引き金、親指は左側
+  grip: { along: [0, 0.25, 1], back: [1, 0.12, 0], shape: 'pistolGrip', grip: [0, -0.047, 0.065] }, // グリップを巻く（手のひらの厚みの分だけ右へ離し、甲へ突き抜けないように）。人差し指は引き金、親指は左側
   lever: { along: [0, 0.25, 1], back: [1, 0.12, 0], shape: 'pistolGrip' },
   hammer: { along: [0, 0.25, 1], back: [1, 0.12, 0], shape: 'thumbCock' },
   bolt: { along: [-0.5, -0.1, 0.85], back: [0.35, 1, 0.1], shape: 'pinch', grip: [0.0, -0.035, 0.085] }, // 上から握る
@@ -1135,8 +1138,14 @@ export class FirstPersonAim {
       tip.rotation.x = Math.PI / 2;
       tip.position.z = 0.39;
     }
-    const rightHand = isBow ? new Vector3(0.012, -0.01, -0.09 * VIEW_SCALE) : v(spec.grip ?? [0, 0.02, -0.08]);
-    const leftHand = isBow ? new Vector3(0, 0, 0.0) : v(spec.fore ?? [0, 0.07, 0.12]);
+    const rightHand = isBow ? new Vector3(0, 0, -0.12 * VIEW_SCALE) : v(spec.grip ?? [0, 0.02, -0.08]);
+    // 弓の握りの中心と、握りに沿う向き（モデルの Z が弓の縦）
+    const toHolder = isBow ? model.computeWorldMatrix(true).multiply(Matrix.Invert(holder.computeWorldMatrix(true))) : null;
+    const leftHand = isBow ? Vector3.TransformCoordinates(new Vector3(...spec.grip), toHolder) : v(spec.fore ?? [0, 0.07, 0.12]);
+    const bowUp = isBow ? Vector3.TransformNormal(Vector3.Forward(), toHolder).normalize() : null;
+    if (bowUp && bowUp.y < 0) bowUp.scaleInPlace(-1);
+    const bowGrip = isBow ? gripAround((BOW_GRIP_RADIUS * scale) / VIEW_SCALE) : null;
+    if (arrow) arrow.position.y = leftHand.y + ARROW_REST * VIEW_SCALE; // 矢はこぶしの上に載せる
     const a = VIEW_SCALE;
     // 腕と手袋の手（2026-12-16 作り直し、render/fpArms.js）。弓は左手でこぶし握り、右手は弦に指を掛ける
     const right = new FpArm(scene, 'fp_r_arm', 1, holder, a);
@@ -1147,7 +1156,7 @@ export class FirstPersonAim {
     left.shoulder = leftHand.add(new Vector3(-0.15 * a, -0.52 * a, -0.16 * a));
     const rightArm = { position: new Vector3() }; // 弦を引いた分のずれ
     this.finishView(root);
-    this.view = { root, holder, weaponId, muzzle, flash, arrow, rightArm, right, left, rightHand, leftHand, isBow, isGun: false, topY: bounds.max.y, backZ: bounds.min.z };
+    this.view = { root, holder, weaponId, muzzle, flash, arrow, rightArm, right, left, rightHand, leftHand, bowUp, bowGrip, isBow, isGun: false, topY: bounds.max.y, backZ: bounds.min.z };
   }
 
   disposeView() {
@@ -1254,7 +1263,7 @@ export class FirstPersonAim {
       const hasArrow = game.creative || game.inventory.count(equip.ammo ?? 'arrow') > 0;
       view.arrow.setEnabled(hasArrow);
       view.arrow.position.z = -charge * 0.16;
-      view.rightArm.position.set(charge * 0.05, charge * 0.02, -charge * 0.18);
+      view.rightArm.position.set(0, view.arrow.position.y, -charge * 0.16); // 矢の端（矢筈）についていく
       view.charge = charge;
     }
     this.placeBowArms(view, deltaSeconds);
@@ -1265,9 +1274,6 @@ export class FirstPersonAim {
   placeBowArms(view, deltaSeconds) {
     const { right, left } = view;
     if (view.isBow) {
-      // 弓は stand で z 周りに -0.22 傾けて立ててある。握りはその傾きに沿う縦の棒
-      const tilt = BOW_TILT;
-      const up = new Vector3(-Math.sin(tilt), Math.cos(tilt), 0);
       const clip = clipFingers('bowDraw', view.charge ?? 0, null, true); // 撮った弓を引く指の動き（あれば）
       // 細かい弦の動きはざっくり（2026-12-17 ユーザー「ざっくり誤魔化していい」）:
       // 引いていない間は右手を右下に下ろしておき、引き始めたら弦へ手を掛けて手前へ引く（両手が真ん中で重ならない）
@@ -1279,9 +1285,11 @@ export class FirstPersonAim {
       right.blendShape(reach > 0.5 ? (clip?.R ?? HAND_SHAPES.draw) : HAND_SHAPES.relaxed, deltaSeconds);
       // 右手は甲を右上に向け、人差し・中・薬指を弦に掛ける（指先の少し手前を矢筈に合わせる）
       right.place({ shoulder: right.shoulder, contact: Vector3.Lerp(rest, atString, reach), along: new Vector3(-0.35, 0.1, 1), back: new Vector3(0.75, 0.65, 0.1), grip: new Vector3(0.0, -0.025, 0.105), pole: new Vector3(1, -0.6, -0.5) });
-      left.blendShape(clip?.L ?? HAND_SHAPES.fist, deltaSeconds);
+      left.blendShape(view.bowGrip.shape, deltaSeconds);
       // 左手はこぶしを斜めにして握る（親指が上、指は弓の向こう側を巻く）
-      left.place({ shoulder: left.shoulder, contact: view.leftHand, along: new Vector3(-0.7, 0, 0.7).add(up.scale(0.1)), back: new Vector3(-0.7, 0, -0.7), pole: new Vector3(-1, -1, -0.2) });
+      const back = new Vector3(-0.7, 0, -0.7);
+      const flat = back.subtract(view.bowUp.scale(Vector3.Dot(back, view.bowUp))).normalize();
+      left.place({ shoulder: left.shoulder, contact: view.leftHand, along: Vector3.Cross(view.bowUp, flat), back: flat, grip: view.bowGrip.grip, pole: new Vector3(-1, -1, -0.2) });
     } else {
       right.blendShape(HAND_SHAPES.pistolGrip, deltaSeconds);
       right.place({ shoulder: right.shoulder, contact: view.rightHand.add(view.rightArm.position), along: new Vector3(0, 0.25, 1), back: new Vector3(1, 0.12, 0) });

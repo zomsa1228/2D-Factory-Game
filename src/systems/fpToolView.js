@@ -9,7 +9,7 @@
  */
 import { buildItemModel } from '../render/itemModels.js';
 import { WEAPON_SPECS } from '../render/hero/heroWeapons.js';
-import { FpArm, HAND_SHAPES } from '../render/fpArms.js';
+import { FpArm, HAND_SHAPES, gripAround } from '../render/fpArms.js';
 
 const { Vector3, TransformNode, Matrix, Quaternion } = BABYLON;
 
@@ -91,6 +91,15 @@ function bladeSwingPose(anim) {
   return { pos, q: Quaternion.Slerp(bladeRotation(points[i]), bladeRotation(points[i + 1]), k) };
 }
 
+/** 柄の太さ（握る所の半径、モデルの座標 m）。指はこの太さに沿って巻く（render/fpArms.js の gripAround） */
+const HANDLE_RADIUS = {
+  axe: 0.0125, pickaxe: 0.017, tool_hand_tool: 0.017, hoe: 0.015, sickle: 0.018,
+  spear: 0.01, sword: 0.006, dagger: 0.012, fishing_rod: 0.0105,
+};
+
+/** 一人称だけ握る所をずらす長さ（手の座標 m、+ で柄尻の側）。剣は一人称の手が柄に対して大きいので、柄頭に当たらないよう少し鍔へ */
+const GRIP_BACK = { sword: -0.012 };
+
 /** 持ち物のモデルと、握る所（モデルの座標、m）・持ち方 */
 function modelFor(game, itemId) {
   const spec = WEAPON_SPECS[itemId] ?? null;
@@ -107,6 +116,7 @@ function modelFor(game, itemId) {
     else if (spec.kind === 'tool') hold = 'tool';
   } else if (itemId === 'fishing_rod') {
     hold = 'rod';
+    grip = spec.grip;
     scale = 1.4;
   } else {
     scale = 0.75;
@@ -137,7 +147,10 @@ export function buildToolView(aim, itemId, viewScale) {
   model.parent = swing;
   model.position.set(-grip[0] * s, -grip[1] * s, -grip[2] * s);
   const right = new FpArm(scene, 'fp_r_arm', 1, holder, viewScale);
-  right.blendShape(HAND_SHAPES[HOLDS[hold].shape], 0, 0);
+  // 柄を握る物は、柄の太さに合わせた指の形と手の中の位置
+  const around = HANDLE_RADIUS[itemId] ? gripAround((HANDLE_RADIUS[itemId] * s) / viewScale) : null;
+  const handGrip = around?.grip.add(new Vector3(-(GRIP_BACK[itemId] ?? 0), 0, 0)) ?? null;
+  right.blendShape(around?.shape ?? HAND_SHAPES[HOLDS[hold].shape], 0, 0);
   right.shoulder = new Vector3(0.16, -0.45, 0.06);
   let left = null;
   if (hold === 'saw' && spec?.fore) {
@@ -146,7 +159,7 @@ export function buildToolView(aim, itemId, viewScale) {
     left.shoulder = new Vector3(-0.2, -0.45, 0.06);
   }
   const fore = spec?.fore ? new Vector3(spec.fore[0] - grip[0], spec.fore[1] - grip[1], spec.fore[2] - grip[2]).scale(s) : null;
-  return { root, holder, swing, model, right, left, hold, fore, itemId, isTool: true, anim: null, scale: s };
+  return { root, holder, swing, model, right, left, around, handGrip, hold, fore, itemId, isTool: true, anim: null, scale: s };
 }
 
 /**
@@ -288,17 +301,17 @@ export function updateToolView(aim, view, show, bob, deltaSeconds) {
   const dir = (x, y, z) => Vector3.TransformNormal(new Vector3(x, y, z), toHolder).normalize();
   const contact = Vector3.TransformCoordinates(Vector3.Zero(), toHolder);
   const small = view.hold === 'small';
-  view.right.blendShape(HAND_SHAPES[hold.shape], deltaSeconds);
+  view.right.blendShape(view.around?.shape ?? HAND_SHAPES[hold.shape], deltaSeconds);
   if (small) {
     // 小さい物（食べ物・機械）は手のひらに載せて指でつまむ
     view.right.place({ shoulder: view.right.shoulder, contact, along: dir(-0.3, 0.2, 1), back: dir(0.4, -1, 0), grip: new Vector3(0, -0.035, 0.08), pole: new Vector3(1, -1.2, -0.2) });
   } else if (view.hold === 'saw') {
-    view.right.place({ shoulder: view.right.shoulder, contact, along: dir(0, 0.25, 1), back: dir(1, 0.12, 0), pole: new Vector3(1, -1.2, -0.2) });
+    view.right.place({ shoulder: view.right.shoulder, contact, along: dir(0, 0.25, 1), back: dir(1, 0.12, 0), grip: new Vector3(0, -0.046, 0.065), pole: new Vector3(1, -1.2, -0.2) });
   } else if (blade) {
     // 柄を握る: 指は刃の側から巻き、親指は柄の左側、人差し指は鍔の近く
-    view.right.place({ shoulder: view.right.shoulder, contact, along: dir(1, 0, 0), back: dir(0, 1, 0), grip: new Vector3(0, -0.035, 0.06), pole: new Vector3(1, -1.2, -0.2) });
+    view.right.place({ shoulder: view.right.shoulder, contact, along: dir(1, 0, 0), back: dir(0, 1, 0), grip: view.handGrip ?? new Vector3(0, -0.035, 0.06), pole: new Vector3(1, -1.2, -0.2) });
   } else {
-    view.right.place({ shoulder: view.right.shoulder, contact, along: dir(0, -1, 0), back: dir(1, 0, 0), grip: new Vector3(0, -0.035, 0.06), pole: new Vector3(1, -1.2, -0.2) });
+    view.right.place({ shoulder: view.right.shoulder, contact, along: dir(0, -1, 0), back: dir(1, 0, 0), grip: view.handGrip ?? new Vector3(0, -0.035, 0.06), pole: new Vector3(1, -1.2, -0.2) });
   }
   if (view.left && view.fore) {
     view.left.blendShape(HAND_SHAPES.foreGrip, deltaSeconds);
