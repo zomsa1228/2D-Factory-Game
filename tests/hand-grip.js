@@ -98,6 +98,30 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     }, id);
     check(`一人称 ${id}: 指が柄に沿う`, r.item === id && r.out.every((d) => d > 0.004 && d < 0.03), r);
   }
+  // 一人称の振り: 刃の向き（モデルの刃の側）が進む向きを向き、当たりのとき頭が画面の真ん中あたりにある
+  for (const [id, hitAt, edge] of [['pickaxe', 0.433, [1, 0, 0]], ['axe', 0.4, [1, 0, 0]], ['hoe', 0.27, [0, -1, 0]], ['sickle', 0.19, [1, 0, 0]]]) {
+    const r = await page.evaluate(({ item, time, side }) => {
+      hold(item);
+      step(40);
+      const aim = game.fpAim;
+      const camera = game.cameraRig.camera;
+      const V = BABYLON.Vector3;
+      const mine = item === 'pickaxe' || item === 'axe';
+      if (mine) game.events.emit('mining:press', { hit: true });
+      else aim.startSlash(item, game.data.items.get(item).equip);
+      const look = () => { // 手前の座標（右・上・前）
+        const m = aim.view.model.computeWorldMatrix(true).multiply(BABYLON.Matrix.Invert(camera.getWorldMatrix()));
+        return { head: V.TransformCoordinates(new V(0, 0, 0.14), m), edge: V.TransformNormal(new V(...side), m).normalize() };
+      };
+      for (let t = 0; t < time - 0.02; t += 0.005) aim.updateView(0.005);
+      const a = look();
+      for (let i = 0; i < 4; i += 1) aim.updateView(0.005);
+      const b = look();
+      const way = b.head.subtract(a.head).normalize();
+      return { lead: V.Dot(way, b.edge), x: b.head.x / b.head.z, y: b.head.y / b.head.z };
+    }, { item: id, time: hitAt, side: edge });
+    check(`一人称 ${id}: 刃から先に当たり、当たる所が見える`, r.lead > 0.5 && Math.abs(r.x) < 0.35 && Math.abs(r.y) < 0.35, r);
+  }
   // 斧はモデルの中心と柄の位置がずれている。手の位置に本当に柄があるか、三角形の断面で確かめる
   for (const id of ['axe', 'pickaxe', 'hoe', 'sickle', 'spear', 'fishing_rod', 'bow']) {
     const off = await page.evaluate(async (item) => {
