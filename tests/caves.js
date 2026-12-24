@@ -76,7 +76,7 @@ const SHOTS = process.env.SHOTS;
     }
     return { ticks, y: player.position.y, minY, health: player.health, steps: path.length };
   }, to);
-  const inCave = (page) => page.evaluate(() => ({ cave: window.game.caveExplorer.cave?.id ?? null, clip: Boolean(window.game.renderer.scene.clipPlane), light: window.game.renderer.caves.light }));
+  const inCave = (page) => page.evaluate(() => ({ cave: window.game.caveExplorer.cave?.id ?? null, clip: window.game.renderer.caves.cutView.y !== null, light: window.game.renderer.caves.light }));
 
   const page = await open({ settings: { size: 'huge', seed: 12345, tutorial: false } });
   const info = await goToEntrance(page);
@@ -86,11 +86,34 @@ const SHOTS = process.env.SHOTS;
   check('近づくと入口が見つかる', await page.waitForFunction(() => window.game.caveExplorer.found.has(window.cave.id), null, { timeout: 15000 }).then(() => true, () => false));
   check('入口の前はまだ外', !(await inCave(page)).cave);
   await shot(page, '1-entrance');
+  const sonar = await page.evaluate(() => {
+    const { game, cave } = window;
+    const time = performance.now();
+    game.sonar.start(game.player.position, game.loop.tickCount);
+    const ms = performance.now() - time;
+    const ids = game.sonar.survey.pending.map((entry) => entry.nodeId);
+    const one = cave.nodes[0];
+    game.sonar.start(game.player.position, game.loop.tickCount, one.resource);
+    const only = game.sonar.survey.pending;
+    game.sonar.reset();
+    return { ms, all: cave.nodes.every((node) => ids.includes(node.id)), surface: ids.some((id) => !id.startsWith('cave_')), twice: ids.length - new Set(ids).size, only: only.some((entry) => entry.nodeId === one.id && entry.y === one.y) && only.every((entry) => entry.resource === one.resource) };
+  });
+  console.log(`     ソナーを始める処理 ${Math.round(sonar.ms)}ms`);
+  check('地上のソナーに、洞窟の中の鉱石が映る', sonar.all && sonar.surface && !sonar.twice && sonar.only, sonar);
+  const shaderCount = () => page.evaluate(() => Object.keys(window.game.engine._compiledEffects).length);
+  const shaders = await shaderCount();
   const way = await walk(page, 'in');
   check('奥の空間まで歩ける（落下ダメージなし）', !way.stuck && way.y === info.floorY && way.health === 100, way);
+<<<<<<< HEAD
   // 描画が遅いと切り替わりに時間がかかるので、終わるまで待つ
+=======
+  // 光はなめらかに変わるので、変わり終わるまで待つ（遅い機械でも同じ結果になるように）
+>>>>>>> origin/claude/project-thread-4esinb
   await page.waitForFunction(() => window.game.renderer.caves.light === 1, null, { timeout: 15000 }).catch(() => {});
   const inside = await inCave(page);
+  // 切り始めにシェーダーを作り直すと、入った瞬間に画面が固まる
+  const added = await shaderCount() - shaders;
+  check('入った瞬間に、シェーダーを作り直さない', added <= 2, added);
   check('離れたカメラでは、上の山を隠す', inside.cave === info.id && inside.clip && inside.light === 1, inside);
   await shot(page, '2-deep-room');
 
@@ -160,7 +183,7 @@ const SHOTS = process.env.SHOTS;
 
   await page.evaluate(() => window.game.fpAim.toggleView?.());
   await page.waitForTimeout(1200);
-  const eye = await page.evaluate(() => ({ eye: window.game.fpAim.eyeMode, clip: Boolean(window.game.renderer.scene.clipPlane) }));
+  const eye = await page.evaluate(() => ({ eye: window.game.fpAim.eyeMode, clip: window.game.renderer.caves.cutView.y !== null }));
   check('一人称では天井を隠さない', eye.eye && !eye.clip, eye);
   await shot(page, '4-first-person');
   await page.evaluate(() => window.game.fpAim.toggleView?.());
@@ -213,7 +236,7 @@ const SHOTS = process.env.SHOTS;
     game.player.loadFrom({ x: deepest.x + 0.5, y: window.cave.floorY, z: deepest.z + 0.5, health: 100 });
   }).then(() => walk(again, 'out'));
   check('歩いて外へ出られる', !back.stuck && back.y === info.entrance.y, back);
-  await again.waitForTimeout(1500);
+  await again.waitForFunction(() => window.game.renderer.caves.light === 0, null, { timeout: 15000 }).catch(() => {});
   const outside = await inCave(again);
   check('外へ出ると、山と光が元に戻る', !outside.cave && !outside.clip && outside.light === 0, outside);
 

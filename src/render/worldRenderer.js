@@ -927,9 +927,6 @@ export class WorldRenderer {
     if (!this.caves) return;
     const cut = cave && cutY !== null;
     this.caves.setView(cut ? cave : null, cutY ?? 0);
-    if (cut) this.setSlice(cutY);
-    else if (this.caveCut) this.setSlice(null);
-    this.caveCut = Boolean(cut);
     if (!cave && this.caves.light <= 0) return;
     const hero = this.scene.getMaterialByName?.('hero_toon');
     this.caves.updateLight(Boolean(cave), deltaSeconds, { hemi: this.hemi, sun: this.sun, hero, exposure: this.heroExposure ?? 1 });
