@@ -52,10 +52,11 @@ export class HubSystem {
     this.tps = gameData.config.simulation.ticksPerSecond;
     this.roundTripTicks = gameData.deliveries.shuttleRoundTripSeconds * this.tps;
     this.launchTicks = Math.round(LAUNCH_SECONDS * this.tps);
-    this.elevator = new SpaceElevatorSystem(gameData, inventory, factory, events, seed, this.roundTripTicks, this);
+    this.elevator = new SpaceElevatorSystem(gameData, inventory, factory, events, seed, this);
     this.randomTask = new RandomTaskSystem(gameData, inventory, factory, events, seed, this);
     this.challenge = new ChallengeSystem(gameData, factory, events, seed, this);
     factory.challenge = this.challenge;
+    factory.elevator = this.elevator; // 背面のベルト入口から品物を受け取る（2026-12-25）
     factory.giantHub.isDone = (id) => this.isDone(id);
     this.shopConfig = { rotateDays: 7, perPeriod: 8, items: [], ...(gameData.shop ?? {}) };
     /** ゲーム内の日付（main.js が渡す）。品替えに使う */
