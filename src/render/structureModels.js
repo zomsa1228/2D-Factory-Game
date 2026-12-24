@@ -503,7 +503,7 @@ function glowBox(scene, material, w, h, d, x, y, z, parent) {
   return mesh;
 }
 
-/** 軌道エレベーター（4×4・高さ6）。格子の塔と、上下する荷台 */
+/** 軌道エレベーター（4×4・高さ6）。格子の塔と、真上へ打ち上がるコンテナ */
 export function buildSpaceElevatorModel(scene) {
   const root = new TransformNode('elevator_root', scene);
   const kit = new ModelKit(scene, 'elevator');
@@ -519,11 +519,15 @@ export function buildSpaceElevatorModel(scene) {
     kit.box(PALETTE.frameLight, 0.1, 0.1, 2.0, -0.9, y, 0);
     kit.box(PALETTE.frameLight, 0.1, 0.1, 2.0, 0.9, y, 0);
   }
-  kit.box(PALETTE.orange, 2.2, 0.3, 2.2, 0, 8.7, 0);
-  kit.cylinder(PALETTE.steel, 1.4, 0.16, 0.06, 0, 9.0, 0, { tessellation: 6 });
+  // 塔の頭は四角い枠にして、真ん中をコンテナが通り抜けられるように開けておく（2026-12-25）
+  for (const side of [-1, 1]) {
+    kit.box(PALETTE.orange, 2.2, 0.3, 0.3, 0, 8.7, side * 0.95);
+    kit.box(PALETTE.orange, 0.3, 0.3, 1.6, side * 0.95, 8.7, 0);
+  }
+  kit.cylinder(PALETTE.steel, 1.4, 0.16, 0.06, 0.95, 9.0, 0.95, { tessellation: 6 });
   kit.build(root);
   const beacon = glow(scene, 'elevator_beacon', '#ff4a3a');
-  glowBox(scene, beacon, 0.16, 0.16, 0.16, 0, 10.4, 0, root);
+  glowBox(scene, beacon, 0.16, 0.16, 0.16, 0.95, 10.4, 0.95, root);
   const rail = glow(scene, 'elevator_rail', '#63e3d1');
   glowBox(scene, rail, 0.04, 6.4, 0.04, 0, 1.8, -0.82, root);
   // 荷台
@@ -537,10 +541,17 @@ export function buildSpaceElevatorModel(scene) {
     root,
     animate(dt, state) {
       t += dt;
-      const progress = state.shuttleProgress;
-      // シャトル往復中は荷台が上って戻る。待機中はゆっくり上下
-      const height = progress === null || progress === undefined ? 1.4 + (Math.sin(t * 0.5) + 1) * 0.3 : 1.4 + Math.sin(progress * Math.PI) * 6.4;
-      cargo.position.y = height;
+      const stage = state.launchStage;
+      if (!stage) {
+        cargo.position.set(0, 1.4 + (Math.sin(t * 0.5) + 1) * 0.3, 0); // 待機中はゆっくり上下
+      } else if (stage.id === 'liftoff') {
+        // 加速しながら真上へ飛んでいき、戻ってこない（3秒で約80マス上）。次の便では新しいコンテナが元の所に出る
+        cargo.position.set(0, 1.4 + 80 * stage.t * stage.t, 0);
+      } else {
+        // 警告音の間に下りて止まり、秒読みの間は震えが強くなる
+        const shake = stage.id === 'countdown' ? Math.sin(t * 70) * 0.02 * stage.t : 0;
+        cargo.position.set(shake, cargo.position.y + (1.4 - cargo.position.y) * Math.min(1, dt * 8), 0);
+      }
       beacon.emissiveColor.r = 0.6 + Math.abs(Math.sin(t * 2)) * 0.4;
     },
   };

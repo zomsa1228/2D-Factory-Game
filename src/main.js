@@ -351,6 +351,10 @@ class Game {
       const d = Math.hypot(p.x - pad.x, p.z - pad.z);
       if (d < 40) this.cameraRig.shake(1.2 * (1 - d / 40) + 0.2);
     });
+    this.events.on('elevator:launchStage', (id) => {
+      const d = this.distanceToElevator();
+      if (id === 'liftoff' && d < 40) this.cameraRig.shake(1.2 * (1 - d / 40) + 0.2);
+    });
     this.bgm = new BgmSystem(this);
     // Hub を建てるまでは、脱出ポッドの周りの円の外へ出られず、Hub もその中にだけ建てられる（2026-12-24 ユーザー）
     this.player.areaLimit = () => this.startArea;
@@ -1456,6 +1460,19 @@ class Game {
     if (!hub) return null;
     const rect = interactionRect(this.hubDef, hub);
     return { x: rect.x + rect.width / 2, z: rect.z + rect.depth / 2 };
+  }
+
+  /** 軌道エレベーターの真ん中。建っていなければ null */
+  get elevatorCenter() {
+    for (const building of this.factory.buildings.values()) {
+      if (building.typeId === 'space_elevator') return footprintCenter(building.x, building.z, this.data.buildings.get('space_elevator').size, building.rotation ?? 0);
+    }
+    return null;
+  }
+
+  distanceToElevator() {
+    const center = this.elevatorCenter;
+    return center ? Math.hypot(this.player.position.x - center.x, this.player.position.z - center.z) : Infinity;
   }
 
   /** Hub の正面（倒れたあとに戻る所の x） */
@@ -3740,7 +3757,7 @@ class Game {
     this.renderer.update(deltaSeconds, (buildingId) => {
       const building = this.factory.buildings.get(buildingId);
       if (building && building === this.hubBuilding) return { shuttleProgress: this.hub.shuttleProgress, launchStage: this.hub.launchStage, ready: this.hub.state === 'ready', filled: Object.keys(this.hub.delivered).length > 0, generating: building.generating ?? 0, powered: Boolean(this.factory.giantHub.parts.get('burner')), roundTripSeconds: this.hub.roundTripTicks / this.hub.tps, growth: this.hub.growthStage };
-      if (building?.typeId === 'space_elevator') return { shuttleProgress: this.hub.elevator.shuttleProgress };
+      if (building?.typeId === 'space_elevator') return { launchStage: this.hub.elevator.launchStage };
       if (building?.typeId === 'target_dummy') return { down: this.combat.down.has(buildingId), hitAge: building.lastHitTick === undefined ? 9 : (this.loop.tickCount - building.lastHitTick) / 60 };
       const def = building ? this.data.buildings.get(building.typeId) : null;
       return {
