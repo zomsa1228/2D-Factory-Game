@@ -19,6 +19,7 @@ export const EnemyState = {
   APPROACH: 'approach',
   WINDUP: 'windup',
   CHARGE: 'charge',
+  DAZE: 'daze',
   RETREAT: 'retreat',
   FLEE: 'flee',
   RETURN: 'return',
@@ -27,7 +28,7 @@ export const EnemyState = {
 };
 
 /** 主人公を襲っている間の状態 */
-const FIGHTING = new Set([EnemyState.APPROACH, EnemyState.WINDUP, EnemyState.CHARGE, EnemyState.RETREAT]);
+const FIGHTING = new Set([EnemyState.APPROACH, EnemyState.WINDUP, EnemyState.CHARGE, EnemyState.DAZE, EnemyState.RETREAT]);
 
 const SPAWN_CHECK_SECONDS = 1;
 const SPAWN_TRIES = 12;
@@ -462,11 +463,12 @@ export class EnemySystem {
       }
     }
     if (moved && charge.moved < charge.reach - 1e-6) return;
-    // 突進のあと: 離れる。水辺の獣は決まった回数で逃げる
+    // 突進のあと: 岩の敵は少しのあいだ動けず、それから離れる。水辺の獣は決まった回数で逃げる
     enemy.charges += 1;
     enemy.charge = null;
-    const { counterCharges } = this.types[enemy.type];
+    const { counterCharges, dazeSeconds } = this.types[enemy.type];
     if (counterCharges && enemy.charges >= counterCharges) this.startFlee(enemy);
+    else if (dazeSeconds) this.setState(enemy, EnemyState.DAZE, dazeSeconds);
     else this.setState(enemy, EnemyState.RETREAT, this.config.charge.retreatSeconds);
   }
 
@@ -532,8 +534,8 @@ export class EnemySystem {
       enemy.charge = null;
       this.setState(enemy, EnemyState.LEAVE_ZONE);
     }
-    // 追うのをやめる
-    if (FIGHTING.has(enemy.state) && (!this.playerExposed || !this.sameSide(enemy) || flat(enemy, position) > config.giveUpRange)) {
+    // 追うのをやめる（硬直の間は動けないので、終わってから）
+    if (FIGHTING.has(enemy.state) && enemy.state !== EnemyState.DAZE && (!this.playerExposed || !this.sameSide(enemy) || flat(enemy, position) > config.giveUpRange)) {
       enemy.charge = null;
       this.setState(enemy, EnemyState.RETURN);
     }
@@ -563,6 +565,9 @@ export class EnemySystem {
         break;
       case EnemyState.CHARGE:
         this.chargeStep(enemy, dt);
+        break;
+      case EnemyState.DAZE:
+        if (now >= enemy.until) this.setState(enemy, EnemyState.RETREAT, config.charge.retreatSeconds);
         break;
       case EnemyState.RETREAT: {
         if (now >= enemy.until) {

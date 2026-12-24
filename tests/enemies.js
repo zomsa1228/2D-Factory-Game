@@ -81,6 +81,18 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     out.health = player.health;
     out.pushed = Math.hypot(player.position.x - wild.x, player.position.z - wild.z);
 
+    // 突進のあとの硬直: その場から動かない。水辺の獣には無い
+    e = only('wild', wild.x + 6.5, wild.z);
+    put(wild.x, wild.z);
+    let dazed = 0;
+    const spots = new Set();
+    seconds(4, () => {
+      if (e.state !== 'daze') return;
+      dazed += dt;
+      spots.add(`${e.x},${e.z}`);
+    });
+    out.daze = [dazed, spots.size, enemies.types.waterside.dazeSeconds ?? null];
+
     // 横へよければ当たらない
     e = only('wild', wild.x + 6.5, wild.z);
     put(wild.x, wild.z);
@@ -179,7 +191,8 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
   check('荒地で敵が3体まで湧く', hostile.length === 3, JSON.stringify(result.spawned));
   check('24〜48マス離れた決まった土地にだけ湧く', result.spawned.every((e) => e.d >= 24 && e.d <= 49 && ['desert', 'geyser', 'wetland', 'seaside'].includes(e.biome)));
   check('12マスより遠ければ気づかない', result.far === 'idle', result.far);
-  check('寄る → 溜める → 突進 → 離れる', result.states.join().includes('windup,charge,retreat'), result.states.join());
+  check('寄る → 溜める → 突進 → 硬直 → 離れる', result.states.join().includes('windup,charge,daze,retreat'), result.states.join());
+  check('硬直は1.5秒で、その場から動かない（水辺の獣は無し）', Math.abs(result.daze[0] - 1.5) < 0.15 && result.daze[1] === 1 && result.daze[2] === null, result.daze);
   check('光る床は幅2×長さ8マスくらい', result.cells >= 14 && result.cells <= 20, result.cells);
   check('当たると20減る', result.health === 80, result.health);
   check('3マス突き飛ばされる', Math.abs(result.pushed - 3) < 0.15, result.pushed);

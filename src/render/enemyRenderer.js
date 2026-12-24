@@ -18,6 +18,9 @@ const RISE_SECONDS = 0.5;
 const FLOOR_LIFT = 0.04;
 /** 丸まる途中で、体と球が入れ替わる所（0〜1） */
 const SWAP_AT = 0.6;
+/** 硬直の最後の、起き上がる動きにかける秒数 */
+const GET_UP_SECONDS = 0.35;
+const TURN = Math.PI * 2;
 
 /** 突進の範囲の床。マスごとの四角を、斜面にも沿うように四隅の高さで作る */
 class ChargeFloor {
@@ -260,11 +263,13 @@ export class EnemyRenderer {
     parts.arm_r.rotation.x = swing * 0.6 + 0.9 * wind + 0.5 * rush - breathe * 0.03;
   }
 
-  /** 岩の敵: 溜めの間に丸まり、突進では転がる。終わると元の姿に戻る */
+  /** 岩の敵: 溜めの間に丸まり、突進では転がる。突進のあとは丸まったまま止まり、硬直の終わりに起き上がる */
   poseBall(node, enemy, dt) {
     const { parts, rest, pose } = node;
     const rolling = enemy.state === EnemyState.CHARGE;
-    const target = rolling || enemy.state === EnemyState.WINDUP ? 1 : 0;
+    const dazed = enemy.state === EnemyState.DAZE;
+    const lying = dazed && enemy.until - this.game.enemies.now > GET_UP_SECONDS;
+    const target = rolling || lying || enemy.state === EnemyState.WINDUP ? 1 : 0;
     node.tuck += Math.sign(target - node.tuck) * Math.min(Math.abs(target - node.tuck), dt * 3);
     const { tuck } = node;
     const isBall = tuck > SWAP_AT;
@@ -282,7 +287,10 @@ export class EnemyRenderer {
       return;
     }
     // 溜めの間は後ろへ少し回って力をため、突進では進んだ距離だけ転がる
-    node.roll += rolling ? (enemy.speed * dt) / rest.ball.y : -dt * 1.2;
+    // 止まったあとは、揺れ戻りながら顔が前に来る向きで落ち着く
+    if (rolling) node.roll += (enemy.speed * dt) / rest.ball.y;
+    else if (enemy.state === EnemyState.WINDUP) node.roll -= dt * 1.2;
+    else node.roll += (Math.round(node.roll / TURN) * TURN - node.roll) * Math.min(1, dt * 5);
     parts.ball.rotation.x = node.roll;
     parts.ball.scaling.setAll(0.85 + 0.15 * Math.min(1, (tuck - SWAP_AT) / (1 - SWAP_AT)));
     pose.rotation.x = 0;

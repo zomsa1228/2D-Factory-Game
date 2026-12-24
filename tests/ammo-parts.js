@@ -43,7 +43,7 @@ const check = (name, ok, detail = '') => {
   check('ニッケルは鋳造炉で、鉱石と石炭か石油コークスから', data.nickel === 'foundry/coal+nickel_ore' && data.coke === 'foundry/nickel_ore+petroleum_coke', `${data.nickel} ${data.coke}`);
   check('直接の素材は4つまで', data.over.length === 0, data.over.join());
   check('組立機の一覧に無煙火薬の弾が無く、図鑑に酸化ニッケルが無い', data.oldInAssembler.length === 0 && !data.codex);
-  check('原料の計算が鉛鉱石・亜鉛鉱石・硫化ニッケル鉱までたどれる', ['lead_ore', 'zinc_ore', 'nickel_ore'].every((item) => data.raw.includes(item)) && !data.raw.includes('nickel_oxide'), data.raw.join());
+  check('原料の計算が鉛鉱石・亜鉛鉱石・ニッケル鉱石までたどれる', ['lead_ore', 'zinc_ore', 'nickel_ore'].every((item) => data.raw.includes(item)) && !data.raw.includes('nickel_oxide'), data.raw.join());
 
   // 2. 1台ずつ動く
   const wrong = await page.evaluate((ammo) => {
@@ -64,7 +64,7 @@ const check = (name, ok, detail = '') => {
   }, AMMO);
   check('新しいレシピ13種類が完成品を出す', wrong.length === 0, wrong.join());
 
-  // 3. 鉱床: 鉛と亜鉛は山岳だけ。前からある鉱床（硫化ニッケル鉱も）は動かない
+  // 3. 鉱床: 鉛と亜鉛は山岳だけ。前からある鉱床（ニッケル鉱石も）は動かない
   const nodes = await page.evaluate(async () => {
     const { ChunkedWorld } = await import(new URL('src/world/chunkWorld.js', document.baseURI));
     const world = game.layout.world;

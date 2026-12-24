@@ -147,7 +147,7 @@ const SHOTS = process.env.SHOTS;
   check('空間ごとに1〜3体', result.rooms.length >= 6 && result.rooms.every((n) => n >= 1 && n <= 3) && result.filled, [result.rooms, result.filled]);
   check('通路には湧かない', result.inRooms && result.surface === 0, result);
   check('奥ほど・珍しい鉱石の近くほど強い', result.level && result.levels.length >= 2, result.levels);
-  check('溜め → 突進 → 離れる、床が光る', result.fight.states.join().includes('windup,charge,retreat') && result.fight.cells >= 6, result.fight);
+  check('溜め → 突進 → 硬直 → 離れる、床が光る', result.fight.states.join().includes('windup,charge,daze,retreat') && result.fight.cells >= 6, result.fight);
   check('当たると強さどおりに減る', result.fight.health === 100 - [20, 30, 40][result.fight.level], result.fight);
   check('突き飛ばされても岩の中へ入らない', result.stillIn);
   check('真上の地上にいる主人公には気づかず、攻撃も届かない', result.roof === 'idle' && !result.hitFromAbove, [result.roof, result.hitFromAbove]);
