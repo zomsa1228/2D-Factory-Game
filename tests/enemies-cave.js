@@ -124,6 +124,21 @@ const SHOTS = process.env.SHOTS;
     // 遠くへ離れて消えた敵の枠は、すぐ空く
     const other = [...enemies.list.values()].find((entry) => entry.slot);
     if (other) { enemies.remove(other); out.freed = other.slot.enemyId === null && other.slot.readyAt === 0; } else out.freed = true;
+    // 洞窟の中の設備から12マスには湧かず、残った敵は外へ出る。真上の地上は範囲にならない
+    enemies.spawnStep = () => {};
+    e = only(from.x + 0.5, from.z + 0.5);
+    put(cave.entrance.x + 0.5, cave.entrance.z + 0.5, 60);
+    const fake = { id: 'zone-test', typeId: 'storage_small', x: from.x, y: cave.floorY, z: from.z, rotation: 0 };
+    factory.buildings.set(fake.id, fake);
+    enemies.zone.dirty = true;
+    enemies.caveZone.dirty = true;
+    out.zone = [enemies.caveZone.contains(from.x + 10, from.z), enemies.caveZone.contains(from.x + 17, from.z), enemies.zone.contains(from.x, from.z)];
+    seconds(1);
+    out.leaving = e.state;
+    seconds(20);
+    out.leftZone = !enemies.caveZone.contains(e.x, e.z) && Boolean(caves.caveAt(e.x, e.y, e.z));
+    factory.buildings.delete(fake.id);
+    enemies.caveZone.dirty = true;
     window.cave = cave;
     window.deep = deep;
     return out;
@@ -141,6 +156,8 @@ const SHOTS = process.env.SHOTS;
   check('主人公が外へ出ると、元の場所へ帰る', result.back[0], result.back);
   check('倒すと苔むした岩核を洞窟の床に落とし、5分待つ', result.drop[0].length === 1 && result.drop[0][0][0] === result.drop[1] && result.drop[0][0][1] === result.drop[2] && Math.abs(result.wait - 300) < 1, [result.drop, result.wait]);
   check('離れて消えた敵は、待たずに戻る', result.freed);
+  check('洞窟の中の工場の範囲は12マス、地上とは別', result.zone.join() === 'true,false,false', result.zone);
+  check('範囲の中に残った敵は、洞窟の中で外へ出る', result.leaving === 'leaveZone' && result.leftZone, [result.leaving, result.leftZone]);
   check('図鑑に載る', result.codex);
   check('エラーなし', errors.length === 0, errors);
 

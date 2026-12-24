@@ -3,6 +3,7 @@
  * 敵が入らない「工場の範囲」（仕様 #776）。
  *
  * - 機械・倉庫・発電・駅・Hub・拠点端末のまわり radius マスと、bridge マス以内にある設備どうしの間を塗りつぶした範囲。
+ * - 地上と洞窟の中は別々に数える（inCave）。洞窟の中は設備のまわりだけで、間は塗りつぶさない。
  * - 線路・道・電線・ベルト・土台・壁は数えない。
  * - 設備は BUCKET マスの升ごとに1つの四角へまとめておき（大きな工場でも数が増えない）、
  *   聞かれた所だけを計算して覚えておく。設備を建てる・壊すと計算し直す。
@@ -50,8 +51,12 @@ function distanceToSegment({ ax, az, bx, bz }, x, z) {
 }
 
 export class FactoryZone {
-  /** @param {{radius:number, bridge:number}} config */
-  constructor(game, config) {
+  /**
+   * @param {{radius:number, bridge:number}} config
+   * @param {boolean} inCave true なら洞窟の中の設備だけ、false なら地上の設備だけで範囲を作る
+   */
+  constructor(game, config, inCave = false) {
+    this.inCave = inCave;
     this.game = game;
     this.config = config;
     this.dirty = true;
@@ -66,7 +71,8 @@ export class FactoryZone {
   /** 範囲を作る設備か */
   counts(building) {
     const def = building && this.game.data.buildings.get(building.typeId);
-    return Boolean(def && ZONE_KINDS.has(def.kind) && !NOT_FACTORY.has(def.id));
+    if (!def || !ZONE_KINDS.has(def.kind) || NOT_FACTORY.has(def.id)) return false;
+    return Boolean(this.game.factory.caveUnder(building.x, building.y ?? 0, building.z)) === this.inCave;
   }
 
   rebuild() {

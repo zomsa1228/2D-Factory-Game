@@ -11,6 +11,7 @@
  * - 位置はセーブに残さない。水には入らない（水中に敵はいない）。
  * - 見た目は render/enemyRenderer.js。攻撃を受ける側は combat.targets() の enemy。
  */
+import { CaveField } from '../world/caves.js';
 import { FactoryZone } from './factoryZone.js';
 
 export const EnemyState = {
@@ -42,6 +43,7 @@ export class EnemySystem {
     this.config = game.data.config.enemies;
     this.types = this.config.types;
     this.zone = new FactoryZone(game, this.config.zone);
+    this.caveZone = new FactoryZone(game, { radius: this.config.zone.caveRadius, bridge: 0 }, true);
     /** id → enemy */
     this.list = new Map();
     this.nextId = 1;
@@ -68,6 +70,7 @@ export class EnemySystem {
     this.spawnTimer = 0;
     this.playerSafeUntil = 0;
     this.zone.dirty = true;
+    this.caveZone.dirty = true;
   }
 
   /* ---------------- 湧く ---------------- */
@@ -121,9 +124,9 @@ export class EnemySystem {
     return length < 0.5 || this.caves.clearDistance(from, { x: dx / length, y: 0, z: dz / length }, length) >= length;
   }
 
-  /** 工場の範囲か。洞窟の中には設備がまだ無いので、地上の敵だけに効く */
+  /** 工場の範囲か。地上の敵は地上の設備、洞窟の敵は洞窟の中の設備の範囲を見る */
   inZone(enemy, x = enemy.x, z = enemy.z) {
-    return !enemy.cave && this.zone.contains(x, z);
+    return (enemy.cave ? this.caveZone : this.zone).contains(x, z);
   }
 
   canStand(x, z) {
@@ -229,7 +232,7 @@ export class EnemySystem {
         const z = Math.floor(room.z + Math.sin(angle) * reach) + 0.5;
         if (this.caves.caveAt(x, cave.floorY, z)?.roomId !== room.id) continue;
         if (flat({ x, z }, position) < spawn.minDistance && this.canSee({ cave: id, x, y: cave.floorY, z }, position)) continue;
-        if (this.factory.walkBlocked(Math.floor(x), Math.floor(z), cave.floorY, 0.4, 1.6)) continue;
+        if (this.caveZone.contains(x, z) || this.factory.walkBlocked(Math.floor(x), Math.floor(z), cave.floorY, 0.4, 1.6)) continue;
         const enemy = this.spawn(type, x, z, cave);
         enemy.slot = slot;
         slot.enemyId = enemy.id;
@@ -487,7 +490,24 @@ export class EnemySystem {
     enemy.fleeAimAt = this.now + 0.5;
   }
 
-  /** 工場の範囲の外の、いちばん近い所の向き */
+  /** 洞窟の中で、歩いていちばん近い工場の範囲の外。全部が範囲の中なら null */
+  caveExit(enemy) {
+    const x = Math.floor(enemy.x);
+    const z = Math.floor(enemy.z);
+    const cave = this.caves.regionCave(x, z);
+    const distanceAt = this.caves.distancesTo(cave, x, z);
+    let best = Infinity;
+    let exit = null;
+    for (const [cx, cz] of CaveField.cellList(cave)) {
+      const distance = distanceAt(cx, cz);
+      if (distance >= best || this.caveZone.contains(cx + 0.5, cz + 0.5)) continue;
+      best = distance;
+      exit = { x: cx + 0.5, z: cz + 0.5 };
+    }
+    return exit;
+  }
+
+  /** 工場の範囲の外の、いちばん近い所の向き（地上） */
   exitAngle(enemy) {
     for (let distance = 2; distance <= 96; distance += 2) {
       for (const direction of DIRECTIONS) {
@@ -583,7 +603,13 @@ export class EnemySystem {
       case EnemyState.LEAVE_ZONE:
         if (!inZone) {
           enemy.home = { x: enemy.x, z: enemy.z };
+          enemy.exit = null;
           this.setState(enemy, EnemyState.IDLE, 1);
+          break;
+        }
+        if (enemy.cave) {
+          enemy.exit ??= this.caveExit(enemy);
+          if (enemy.exit && this.walkTo(enemy, enemy.exit, config.approachSpeed, dt) === 'stuck') enemy.exit = null;
           break;
         }
         if (now >= enemy.until) {

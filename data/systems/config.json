@@ -851,7 +851,7 @@
     "wanderSpeed": 1,
     "charge": { "windupSeconds": 1, "width": 2, "length": 8, "speed": 9, "retreatSeconds": 2, "knockback": 3, "safeSeconds": 1 },
     "spawn": { "range": 48, "minDistance": 24, "despawn": 64, "respawnSeconds": 90, "limits": { "hostile": 3, "water": 4 } },
-    "zone": { "radius": 24, "bridge": 64 },
+    "zone": { "radius": 24, "bridge": 64, "caveRadius": 12 },
     "types": {
       "wild": { "name": "荒地の敵", "group": "hostile", "biomes": ["desert"], "hp": 100, "damage": 20, "height": 1.8, "drops": [{ "item": "dry_core", "min": 1, "max": 1 }] },
       "geyser": { "name": "間欠泉の敵", "group": "hostile", "biomes": ["geyser"], "hp": 100, "damage": 20, "height": 2, "drops": [{ "item": "crystal_core", "min": 1, "max": 1 }] },

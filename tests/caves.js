@@ -86,10 +86,24 @@ const SHOTS = process.env.SHOTS;
   check('近づくと入口が見つかる', await page.waitForFunction(() => window.game.caveExplorer.found.has(window.cave.id), null, { timeout: 15000 }).then(() => true, () => false));
   check('入口の前はまだ外', !(await inCave(page)).cave);
   await shot(page, '1-entrance');
+  const sonar = await page.evaluate(() => {
+    const { game, cave } = window;
+    const time = performance.now();
+    game.sonar.start(game.player.position, game.loop.tickCount);
+    const ms = performance.now() - time;
+    const ids = game.sonar.survey.pending.map((entry) => entry.nodeId);
+    const one = cave.nodes[0];
+    game.sonar.start(game.player.position, game.loop.tickCount, one.resource);
+    const only = game.sonar.survey.pending;
+    game.sonar.reset();
+    return { ms, all: cave.nodes.every((node) => ids.includes(node.id)), surface: ids.some((id) => !id.startsWith('cave_')), twice: ids.length - new Set(ids).size, only: only.some((entry) => entry.nodeId === one.id && entry.y === one.y) && only.every((entry) => entry.resource === one.resource) };
+  });
+  console.log(`     ソナーを始める処理 ${Math.round(sonar.ms)}ms`);
+  check('地上のソナーに、洞窟の中の鉱石が映る', sonar.all && sonar.surface && !sonar.twice && sonar.only, sonar);
   const way = await walk(page, 'in');
   check('奥の空間まで歩ける（落下ダメージなし）', !way.stuck && way.y === info.floorY && way.health === 100, way);
-  // 光はゆっくり変わる。描画の遅い環境でも、変わりきるまで待つ
-  await page.waitForFunction(() => window.game.renderer.caves.light === 1, null, { timeout: 10000 }).catch(() => {});
+  // 光はなめらかに変わるので、変わり終わるまで待つ（遅い機械でも同じ結果になるように）
+  await page.waitForFunction(() => window.game.renderer.caves.light === 1, null, { timeout: 15000 }).catch(() => {});
   const inside = await inCave(page);
   check('離れたカメラでは、上の山を隠す', inside.cave === info.id && inside.clip && inside.light === 1, inside);
   await shot(page, '2-deep-room');
@@ -213,7 +227,7 @@ const SHOTS = process.env.SHOTS;
     game.player.loadFrom({ x: deepest.x + 0.5, y: window.cave.floorY, z: deepest.z + 0.5, health: 100 });
   }).then(() => walk(again, 'out'));
   check('歩いて外へ出られる', !back.stuck && back.y === info.entrance.y, back);
-  await again.waitForTimeout(1500);
+  await again.waitForFunction(() => window.game.renderer.caves.light === 0, null, { timeout: 15000 }).catch(() => {});
   const outside = await inCave(again);
   check('外へ出ると、山と光が元に戻る', !outside.cave && !outside.clip && outside.light === 0, outside);
 
