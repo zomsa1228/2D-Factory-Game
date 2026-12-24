@@ -99,18 +99,38 @@ const OLD_SAVE = JSON.stringify({ format: 'factory-prototype-world', version: 1,
 
   // 4. ランダム課題は軌道エレベーターの画面に出る
   const random = await page.evaluate(() => {
-    const { panels, hub, inventory } = game;
+    const { panels, hub } = game;
     panels.hubTab = 'deliver';
     const hubHtml = panels.renderHub().filter(Boolean).map((node) => node.textContent ?? '').join('');
-    const nodes = panels.renderElevator();
-    const section = nodes.find((node) => node?.classList?.contains('random-task'));
+    const { factory, player } = game;
+    let tower = null;
+    for (let r = 12; r < 90 && !tower; r += 3) for (let a = 0; a < 16 && !tower; a += 1) {
+      const x = Math.round(player.position.x + Math.cos((a * Math.PI) / 8) * r);
+      const z = Math.round(player.position.z + Math.sin((a * Math.PI) / 8) * r);
+      const placed = factory.place('space_elevator', x, z, 0, null, { free: true });
+      if (placed.ok) tower = placed.building;
+    }
+    panels.open('machine', tower.id);
+    const section = panels.panel.querySelector('.random-task');
     const { item, amount, tickets } = hub.randomTask.current;
     const before = hub.tickets;
     hub.randomTask.setDelivered(amount);
-    return { hub: hubHtml.includes('ランダム課題'), elevator: Boolean(section), got: hub.tickets - before, tickets, item, inventory: Boolean(inventory) };
+    return { hub: hubHtml.includes('ランダム課題'), elevator: Boolean(section), got: hub.tickets - before, tickets, item };
   });
   check('ランダム課題は Hub に出ず、軌道エレベーターの画面に出る', !random.hub && random.elevator, random);
   check('ランダム課題を納めるとチケットがもらえる', random.got === random.tickets, random);
+
+  const renders = await page.evaluate(async () => {
+    const { panels } = game;
+    await new Promise((resolve) => setTimeout(resolve, 1500)); // 納めた直後の作り直しを待つ
+    const original = panels.render;
+    let count = 0;
+    panels.render = function render(...args) { count += 1; return original.apply(this, args); };
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    panels.render = original;
+    return count;
+  });
+  check('何も変わらない間は、エレベーターの画面を作り直し続けない', renders < 3, renders);
 
   // 5. 同梱のテスト用セーブ: 農業時代の終わりから産業時代へ
   await page.goto(URL);
