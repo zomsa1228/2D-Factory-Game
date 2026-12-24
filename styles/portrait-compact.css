@@ -10,10 +10,11 @@
 /* ---------- 上のメニュー: 1列・小さめ ---------- */
 body.is-compact-portrait .hud-topright { top: calc(4px + var(--safe-top)); }
 body.is-compact-portrait .hud-menu { gap: 3px; }
+html.is-size-up body.is-compact-portrait .hud-menu { flex-wrap: wrap; } /* 大きくして入りきらないときは折り返す（増えた高さは --pc-menu-extra） */
 
 /* ---------- コンパス: メニューのすぐ下の細い帯。時計は右端に小さく ---------- */
 body.is-compact-portrait .compass-bar {
-  top: calc(42px + var(--safe-top));
+  top: calc(42px + var(--safe-top) + var(--pc-menu-extra, 0px));
   left: calc(8px + var(--safe-left));
   transform: none;
   width: calc(calc(100 * var(--vw, 1vw)) - 86px - var(--safe-left) - var(--safe-right));
@@ -25,7 +26,7 @@ body.is-compact-portrait .compass-bar__tick.is-cardinal .compass-bar__label { fo
 body.is-compact-portrait .compass-bar__marker svg { width: 11px; height: 11px; }
 body.is-compact-portrait .compass-bar__dist { font-size: 8px; }
 body.is-compact-portrait .hud-clock--mobile {
-  top: calc(44px + var(--safe-top));
+  top: calc(44px + var(--safe-top) + var(--pc-menu-extra, 0px));
   left: auto;
   right: calc(8px + var(--safe-right));
   padding: 1px 5px;
@@ -35,7 +36,7 @@ body.is-compact-portrait .hud-clock--mobile {
 
 /* ---------- 課題: 1行にまとめ、タップでたたむ ---------- */
 body.is-compact-portrait .hud-task {
-  top: calc(70px + var(--safe-top));
+  top: calc(70px + var(--safe-top) + var(--pc-menu-extra, 0px));
   left: calc(8px + var(--safe-left));
   width: auto;
   padding: 3px 18px 3px 7px;
@@ -195,4 +196,50 @@ body.is-compact-portrait.is-power-out.is-touch:has(.shuttle-banner:not([hidden])
 @media (max-height: 600px) {
   body.is-compact-portrait:has(.build-palette:not([hidden])) .power-alert__restart { display: none; }
   body.is-compact-portrait.is-power-out.is-touch:has(.build-palette:not([hidden])):has(.power-alert.can-restart) .hud-toasts { margin-top: 28px; }
+}
+
+/* ================================================================
+   「UIの大きさ」「文字の大きさ」を大きくしたとき（2.64.0。PC・横画面も）
+   --text-f = 枠に対する文字の倍率、is-ui-large = UIの大きさ125%以上、is-size-up = どちらかを大きくしている（src/ui/viewScale.js）
+   ================================================================ */
+/* 文字に合わせて伸ばす・はみ出しても読めるようにする */
+.hud-health { height: calc(14px * max(1, var(--text-f, 1))); }
+.gear-window { height: calc(300px + 60px * (max(1, var(--text-f, 1)) - 1)); }
+.fps-dpad__hub { white-space: nowrap; }
+.options-row, .sound-settings__row { min-width: 0; }
+.options-row > *, .sound-settings__row > * { min-width: 0; }
+.options-row > select { max-width: 100%; }
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  .hud-health { height: calc(12px * max(1, var(--text-f, 1))); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .gear-window { height: calc(236px + 60px * (max(1, var(--text-f, 1)) - 1)); }
+}
+/* PC: コンパスが右上の時計・メニューに重ならない幅にする */
+@media (min-width: 601px) and (min-height: 521px) {
+  .compass-bar { width: calc(min(380px, 42 * var(--vw, 1vw)) / max(1, var(--text-f, 1))); }
+  html.is-ui-large .compass-bar { width: calc(26 * var(--vw, 1vw)); }
+}
+/* 丸ボタンの名前がボタンより長くなっても切らない（目盛りの輪はふだんどおり出さない） */
+html.is-size-up body.is-touch .touch-controls .fps-btn { clip-path: none; }
+html.is-size-up body.is-touch .touch-controls .fps-btn:not(.fps-btn--use)::before { display: none; }
+/* スマホ横画面: 課題カードが下に伸びて隠すので、マップと視点はスティックの右へ */
+@media (orientation: landscape) and (max-height: 520px) {
+  html.is-size-up body.is-touch .touch-controls .fps-btn--map:not(.is-placed) { left: calc(168px + var(--safe-left)); top: auto; bottom: calc(92px + var(--safe-bottom)); }
+  html.is-size-up body.is-touch .touch-controls .fps-btn--view:not(.is-placed) { left: calc(168px + var(--safe-left)); top: auto; bottom: calc(140px + var(--safe-bottom)); }
+}
+/* スマホ横画面: ホットバーも100%で止める（伸びるとスティックと「使う」に重なって押せない） */
+@media (orientation: landscape) and (max-height: 520px) {
+  html[style*='--touch-s'] .hud-hotbar { zoom: var(--touch-s, 1); }
+}
+/* スマホ: 操作ボタンは入れ物ごと縮めて、画面に並びきる大きさ（縦 120%・横 100%）で止める（--touch-s は viewScale.js） */
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  html[style*='--touch-s'] body.is-touch .touch-controls {
+    right: auto;
+    bottom: auto;
+    width: calc(100% / var(--touch-s, 1));
+    height: calc(100% / var(--touch-s, 1));
+    scale: var(--touch-s, 1);
+    transform-origin: 0 0;
+  }
 }

@@ -113,11 +113,25 @@ function matchOrientations(f, m) {
   return otherF > 0 && otherF < f ? Math.max(0.4, otherF) : f;
 }
 
-let manual = 0; // オプションの「UIの大きさ」（%）。0 = 自動
+/** 「UIの大きさ」「文字の大きさ」で選べる範囲（%。2026-12-24 ユーザー「最大150％」、文字の下限も10%） */
+export const SCALE_MIN = 10;
+export const SCALE_MAX = 150;
+const inScaleRange = (value) => typeof value === 'number' && value >= SCALE_MIN && value <= SCALE_MAX;
+/** 「UIの大きさ」に入れてよい値か（0 = 自動） */
+export const isUiScale = (value) => value === 0 || inScaleRange(value);
+/** 「文字の大きさ」に入れてよい値か */
+export const isTextScale = inScaleRange;
 
-/** オプションの「UIの大きさ」を当てる（0 = 自動、10〜100 = その大きさに固定） */
-export function setViewScaleSetting(percent) {
-  manual = Number(percent) || 0;
+let manual = 0; // オプションの「UIの大きさ」（%）。0 = 自動
+let textPercent = 100; // オプションの「文字の大きさ」（%）
+
+/**
+ * オプションの「UIの大きさ」（0 = 自動、10〜150 = その大きさに固定）と「文字の大きさ」（10〜150）を当てる。
+ * 2つは完全に別々（2026-12-24 ユーザー決定）: UIの大きさを変えても文字は変わらず、文字の大きさを変えても枠・ボタン・アイコンは変わらない
+ */
+export function setViewScaleSetting(percent, text = textPercent) {
+  manual = isUiScale(percent) ? percent : 0;
+  textPercent = isTextScale(text) ? text : 100;
   applyViewScale();
 }
 
@@ -164,7 +178,7 @@ export function applyTextZoomFix() {
   textZoom.k = k;
   textZoom.after = k;
   document.documentElement.classList.toggle('is-text-zoomed', isTextZoomed());
-  compensateTextZoom(isTextZoomed() ? k : 1);
+  applyTextScale();
   if (changed && started) applyViewScale();
   return textZoom;
 }
@@ -174,21 +188,69 @@ export function applyTextZoomFix() {
  * Claude アプリの文字サイズ設定で、決めた文字の大きさがすべて k 倍（1.24倍）になる（枠の px は変わらない）。
  * text-size-adjust は効かず、UI全体を縮めると枠まで縮んで文字があふれる（ロゴが切れる・「ニューゲーム」が折り返す）。
  * そこで、読み込んだ CSS の font-size（px・vw・rem・var・calc など、親に対する割合でないもの）をすべて「元の値 / k」に書き換える。
- * アプリが k 倍するので、出る大きさは決めた大きさに戻る。元の値は覚えておき、k が変わったら付け直す
+ * アプリが k 倍するので、出る大きさは決めた大きさに戻る。元の値は覚えておき、k が変わったら付け直す。
+ *
+ * オプションの「文字の大きさ」も同じ仕組みで当てる（2026-12-24）。UI全体は body ごと f 倍しているので、
+ * 文字には f を打ち消す分も掛けて、UIの大きさが文字に響かないようにする
  */
-const fontOriginals = new Map(); // CSSStyleDeclaration → { value, priority }
-let fontCompensation = 1;
+const fontOriginals = new Map(); // CSSStyleDeclaration → { value, priority, art, touch }
+let fontFactor = 1;
+let artFactor = 1;
+let touchFactor = 1;
+/** 文字でも絵として扱うもの（題字・ボタンの絵の中の字）。枠と一緒に「UIの大きさ」で変わり、「文字の大きさ」では変えない */
+const ART_TEXT = /\.title-brand__name|\.pad-svg__text/;
+/** 操作ボタンの中の文字（入れ物が縮む分を打ち消す） */
+const TOUCH_TEXT = /\.(fps-btn|fps-dpad|fps-stick|drive-pad)/;
 const RELATIVE_FONT = /(^|[^r])em\b|%|^(inherit|initial|unset|revert|smaller|larger)$/;
 const ABSOLUTE_FONT = /px|vw|vh|vmin|vmax|rem|var\(|pt\b/;
 function eachStyleRule(rules, visit) {
   for (const rule of rules) {
-    if (rule.style) visit(rule.style);
+    if (rule.style) visit(rule.style, rule.selectorText ?? '');
     if (rule.cssRules) eachStyleRule(rule.cssRules, visit);
   }
 }
-export function compensateTextZoom(k) {
-  if (Math.abs(k - fontCompensation) < 0.005) return;
-  fontCompensation = k;
+/** font-size の決めた値。`font: 12px/1 var(--font-mono)` のように var() 入りの省略形は、大きさだけを取り出す */
+function declaredFontSize(style) {
+  const value = style.getPropertyValue('font-size').trim();
+  if (value) return { value, priority: style.getPropertyPriority('font-size') };
+  const size = /(?:^|\s)([\d.]+(?:px|rem))(?=[\s/])/.exec(style.getPropertyValue('font'))?.[1];
+  return size ? { value: size, priority: style.getPropertyPriority('font') } : null;
+}
+
+/** 枠の倍率に対する文字の倍率（canvas に描く文字の大きさにも掛ける） */
+export function textFactor() {
+  return (textPercent / 100) * (textBase / viewScale.f);
+}
+
+/** これより大きい UI では、PC のコンパスを短くする（portrait-compact.css の is-ui-large） */
+const LARGE_UI = 1.25;
+
+/**
+ * スマホの操作ボタン（スティック・ジャンプなど）の大きさの上限。これより大きいと画面に並びきらず、ボタンどうしが重なって押せない。
+ * 縦画面は120%、横画面は高さが足りないので100%まで。超える分は、入れ物（.touch-controls）ごと縮める。1つずつの大きさは「UI配置を調整する」で変えられる
+ */
+let touchScale = 1;
+const TOUCH_MAX = [['(orientation: portrait) and (max-width: 600px)', 1.2], ['(orientation: landscape) and (max-height: 520px)', 1]];
+
+/** 見た目の px を、操作ボタンの入れ物の中の px に直す */
+export function toTouch(px) {
+  return toUi(px) / touchScale;
+}
+
+/** 読み込んだ CSS の文字の大きさに、「文字の大きさ」の設定と拡大の打ち消しを当てる */
+function applyTextScale() {
+  const k = isTextZoomed() ? textZoom.k : 1;
+  const text = textFactor() / k;
+  // 文字に合わせて伸ばす枠（体力の帯など）は CSS の --text-f（枠に対する文字の倍率）で計算する
+  const root = document.documentElement;
+  if (Math.abs(textFactor() - 1) < 0.002) root.style.removeProperty('--text-f');
+  else root.style.setProperty('--text-f', textFactor().toFixed(4));
+  const art = 1 / k;
+  const touch = text / touchScale;
+  if (Math.abs(text - fontFactor) < 0.002 && Math.abs(art - artFactor) < 0.002 && Math.abs(touch - touchFactor) < 0.002) return;
+  fontFactor = text;
+  artFactor = art;
+  touchFactor = touch;
   for (const sheet of document.styleSheets) {
     let rules;
     try {
@@ -196,20 +258,22 @@ export function compensateTextZoom(k) {
     } catch {
       continue; // 別の場所の CSS は読めない
     }
-    eachStyleRule(rules, (style) => {
+    eachStyleRule(rules, (style, selector) => {
       let original = fontOriginals.get(style);
       if (!original) {
-        const value = style.getPropertyValue('font-size').trim();
-        if (!value || RELATIVE_FONT.test(value) || !ABSOLUTE_FONT.test(value)) return;
-        original = { value, priority: style.getPropertyPriority('font-size') };
+        const declared = declaredFontSize(style);
+        if (!declared || RELATIVE_FONT.test(declared.value) || !ABSOLUTE_FONT.test(declared.value)) return;
+        original = { ...declared, art: ART_TEXT.test(selector), touch: TOUCH_TEXT.test(selector) };
         fontOriginals.set(style, original);
       }
-      style.setProperty('font-size', k === 1 ? original.value : `calc((${original.value}) / ${k})`, original.priority);
+      const factor = original.art ? art : original.touch ? touch : text;
+      style.setProperty('font-size', factor === 1 ? original.value : `calc((${original.value}) * ${factor.toFixed(4)})`, original.priority);
     });
   }
 }
 
 let onChange = null;
+let textBase = 1; // 文字を合わせる割合（ページの拡大を打ち消す分）
 let started = false;
 
 /** アプリの文字サイズ設定で、ページの文字が全体に大きく（1.1倍より上）なっているか */
@@ -219,13 +283,20 @@ function isTextZoomed() {
 
 /** 拡大の打ち消しを当てる（起動時・画面の大きさが変わったとき） */
 export function applyViewScale() {
-  // 文字だけ大きくなっている分（textZoom.k）は compensateTextZoom が CSS の文字の大きさを 1/k にして打ち消す（枠は縮めない）
-  const auto = () => detectViewScale();
-  const f = manual >= 10 && manual <= 100 ? manual / 100 : auto();
+  // 文字だけ大きくなっている分（textZoom.k）は applyTextScale が CSS の文字の大きさを 1/k にして打ち消す（枠は縮めない）
+  // 文字は「UIの大きさ」を手で変えても変えず、ページの拡大を打ち消す分（自動の割合）だけに合わせる
+  textBase = detectViewScale();
+  const f = manual ? manual / 100 : textBase;
   const root = document.documentElement;
   const changed = f !== viewScale.f;
   viewScale.f = f;
   root.classList.toggle('is-view-scaled', f !== 1);
+  root.classList.toggle('is-ui-large', f >= LARGE_UI);
+  root.classList.toggle('is-size-up', f * textFactor() > 1.02 || f > 1.02); // 上のメニューを折り返してよい印
+  const touchMax = TOUCH_MAX.find(([query]) => window.matchMedia?.(query).matches)?.[1] ?? Infinity;
+  touchScale = f > touchMax ? touchMax / f : 1;
+  if (touchScale === 1) root.style.removeProperty('--touch-s');
+  else root.style.setProperty('--touch-s', String(touchScale));
   if (f === 1) {
     for (const name of ['--view-f', '--view-w', '--view-h', '--vw', '--vh']) root.style.removeProperty(name);
   } else {
@@ -235,6 +306,7 @@ export function applyViewScale() {
     root.style.setProperty('--vw', `${window.innerWidth / 100 / f}px`);
     root.style.setProperty('--vh', `${window.innerHeight / 100 / f}px`);
   }
+  applyTextScale();
   if (changed) onChange?.(f);
   return f;
 }
@@ -243,7 +315,7 @@ export function applyViewScale() {
  * 戻せなくならないための仕組み（2026-12-16 ユーザー「アーティファクトが開かない」）:
  * 大きすぎ・小さすぎにするとボタンが押せなくなるので、
  *  - 「適用」のあとは確かめる帯を出し、「このままにする」を押さなければ10秒で元に戻す（confirmViewScale）
- *  - 起動したとき大きさを変えていれば、しばらく「自動に戻す」帯を出す（showStartupReset）
+ *  - 起動したとき大きさを変えていれば、しばらく「初期設定に戻す」帯を出す（showStartupReset）
  * 帯は body の外（html の直下）に置くので、UIの大きさに関係なくいつも普通の大きさで出る
  */
 const GUARD_STYLE = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:2147483000;'
@@ -286,10 +358,13 @@ function guardBar(text, buttons) {
   return guard;
 }
 
+/** 帯に出す、いまの大きさ */
+const scaleText = (ui, text) => `UIの大きさ ${ui === 0 ? '自動' : `${ui}%`}・文字の大きさ ${text}%`;
+
 /** 「適用」のあと: 「このままにする」を押さなければ seconds 秒で revert() を呼ぶ */
-export function confirmViewScale(percent, revert, seconds = 10) {
+export function confirmViewScale({ ui, text }, revert, seconds = 10) {
   let left = seconds;
-  const message = () => `UIの大きさを${percent === 0 ? '自動' : `${percent}%`}にしました。このままにしますか？（${left}秒で元に戻ります）`;
+  const message = () => `${scaleText(ui, text)}にしました。このままにしますか？（${left}秒で元に戻ります）`;
   const bar = guardBar(message(), [
     ['このままにする', true, () => removeGuard()],
     ['元に戻す', false, () => { removeGuard(); revert(); }],
@@ -305,17 +380,17 @@ export function confirmViewScale(percent, revert, seconds = 10) {
   }, 1000);
 }
 
-/** 起動したとき、大きさを手で変えていれば「自動に戻す」帯を少しのあいだ出す */
+/** 起動したとき、大きさを手で変えていれば「初期設定に戻す」帯を少しのあいだ出す */
 function showStartupReset() {
-  if (!manual) return;
+  if (!manual && textPercent === 100) return;
   let left = 12;
-  const message = () => `UIの大きさ: ${manual}%（大きさを変えています）`;
+  const message = () => `${scaleText(manual, textPercent)}（大きさを変えています）`;
   const bar = guardBar(message(), [
-    ['自動に戻す', true, () => {
+    ['初期設定に戻す', true, () => {
       removeGuard();
-      writeStoredScale(0);
-      setViewScaleSetting(0);
-      onReset?.(0);
+      writeStoredScale({ uiScale: 0, textScale: 100 });
+      setViewScaleSetting(0, 100);
+      onReset?.();
     }],
     ['閉じる', false, () => removeGuard()],
   ]);
@@ -326,10 +401,10 @@ function showStartupReset() {
 }
 
 const SETTINGS_KEY = 'factory-proto.settings.v1';
-function writeStoredScale(value) {
+function writeStoredScale(values) {
   try {
     const stored = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) ?? '{}') ?? {};
-    stored.uiScale = value;
+    Object.assign(stored, values);
     window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(stored));
   } catch {
     // 保存できなくても、この回は自動に戻っている
@@ -337,7 +412,7 @@ function writeStoredScale(value) {
 }
 
 let onReset = null;
-/** 起動時の「自動に戻す」で、ゲームの設定（GameSettings）にも 0 を入れてもらう */
+/** 起動時の「初期設定に戻す」で、ゲームの設定（GameSettings）にも初期値を入れてもらう */
 export function onViewScaleReset(callback) {
   onReset = callback;
 }
@@ -348,7 +423,14 @@ export function initViewScale(changed) {
   // タイトル画面（ゲームの設定を読む前）から「UIの大きさ」を効かせる（2026-12-16 ユーザー「タイトルよ問題になってるの?」）
   try {
     const stored = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) ?? '{}');
-    if (typeof stored?.uiScale === 'number' && (stored.uiScale === 0 || (stored.uiScale >= 10 && stored.uiScale <= 100))) manual = stored.uiScale;
+    if (isUiScale(stored?.uiScale)) manual = stored.uiScale;
+    if (isTextScale(stored?.textScale)) {
+      textPercent = stored.textScale;
+    } else if (manual) {
+      // 2.63.0 までは「UIの大きさ」で文字も一緒に変わっていた。変えていた人の文字の見た目が急に変わらないよう、同じ大きさを引き継ぐ
+      textPercent = Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.round(manual / detectViewScale() / 5) * 5));
+      writeStoredScale({ textScale: textPercent });
+    }
   } catch {
     // 読めないときは自動のまま
   }

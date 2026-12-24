@@ -467,13 +467,16 @@ class Game {
       refreshBindingHints();
       refreshGuides();
       applyUiInsets(settings);
-      setViewScaleSetting(settings.get('uiScale'));
+      setViewScaleSetting(settings.get('uiScale'), settings.get('textScale'));
       this.cameraRig.fpFovDegrees = settings.get('fpFov');
     });
     this.cameraRig.fpFovDegrees = this.settings.get('fpFov'); // 一人称の視野角（2026-12-24）
     applyUiInsets(this.settings); // UIの全体範囲（2026-12-16）
-    setViewScaleSetting(this.settings.get('uiScale')); // UIの大きさ（2026-12-16）
-    onViewScaleReset(() => this.settings.set('uiScale', 0));
+    setViewScaleSetting(this.settings.get('uiScale'), this.settings.get('textScale')); // UIの大きさ・文字の大きさ（2026-12-16・2026-12-24）
+    onViewScaleReset(() => {
+      this.settings.set('uiScale', 0);
+      this.settings.set('textScale', 100);
+    });
     this.buildMode = new BuildMode(this);
     this.saveSystem = new SaveSystem(this);
     this.touch = new TouchControls(this, uiRoot);
