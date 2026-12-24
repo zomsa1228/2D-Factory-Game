@@ -1,4 +1,4 @@
-// Hub を建てるまで BGM を流さない（2.52.0）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/bgm-before-hub.js
+// Hub を建てるまで BGM を流さない・環境音をバイオーム別に鳴らす（2.52.0）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/bgm-before-hub.js
 // Playwright が必要です（npm i playwright）。1つでも失敗したら終了コード 1
 const { chromium } = require('playwright');
 
@@ -37,7 +37,7 @@ const { chromium } = require('playwright');
       await new Promise((resolve) => setTimeout(resolve, 40));
     }
     const { bgm, audio } = window.game;
-    const loops = [...audio.loops].filter(([name, loop]) => ['wind', 'birds', 'waves'].includes(name) && loop.level > 0.01).map(([name]) => name).sort();
+    const loops = [...audio.loops].filter(([name, loop]) => !['machine', 'production', 'miner', 'generator', 'fluid', 'belt', 'fire', 'electric'].includes(name) && loop.level > 0.01).map(([name]) => name).sort();
     return { ...peak, scene: bgm.sceneKey, playing: bgm.nowPlaying, loops: loops.join('+') };
   }, seconds);
   const show = (state) => JSON.stringify(state);
@@ -50,8 +50,24 @@ const { chromium } = require('playwright');
 
   await page.evaluate(() => { window.game.dayClock.minutes = 22 * 60; });
   state = await listen(5);
-  check('夜: 風だけ', state.loops === 'wind' && state.music === 0, show(state));
+  check('夜: 虫の声だけ', state.loops === 'insects' && state.music === 0, show(state));
   await page.evaluate(() => { window.game.dayClock.minutes = 9 * 60; });
+
+  // バイオームごとの昼と夜（場所の判定だけ差し替えて、実際に鳴っている音を見る）
+  const expected = {
+    plains: ['birds+wind', 'insects'], hills: ['birds+wind', 'insects'], forest: ['springBirds', 'owl'], woodland: ['springBirds', 'owl'],
+    plateau: ['grass', 'grass'], wetland: ['pond', 'frogs'], seaside: ['seagull', 'waves'], sea_shallow: ['calmSea', 'calmSea'],
+    desert: ['desertWind', 'desertWind'], geyser: ['wind', 'wind'], mountains: ['wind', 'wind'], sea_open: ['waves', 'waves'],
+  };
+  for (const [biome, sounds] of Object.entries(expected)) for (const [i, hour] of [9, 22].entries()) {
+    await page.evaluate(([id, h]) => { window.game.story.currentBiome = () => id; window.game.dayClock.minutes = h * 60; }, [biome, hour]);
+    state = await listen(2);
+    check(`${biome} ${i ? '夜' : '昼'}: ${sounds[i]}`, state.loops === sounds[i] && state.ambient > 0.005 && state.music === 0, state.loops === sounds[i] ? '' : show(state));
+  }
+  await page.evaluate(() => { delete window.game.story.currentBiome; window.game.dayClock.minutes = 9 * 60; });
+  await listen(2);
+  const levels = () => page.evaluate(() => Object.fromEntries([...window.game.audio.loops].map(([name, loop]) => [name, loop.level])));
+  const before = await levels();
 
   const placed = await page.evaluate(() => {
     const { game } = window;
@@ -62,7 +78,12 @@ const { chromium } = require('playwright');
   });
   check('Hub を建てる', placed);
   state = await listen(8);
-  check('Hub の後: 曲が流れ、鳥は止まる', Boolean(state.playing) && state.music > 0.01 && state.loops === '', show(state));
+  const after = await levels();
+  check('Hub の後: 曲が流れ、環境音は半分になる', Boolean(state.playing) && state.music > 0.01 && state.loops === 'birds+wind' && after.birds === before.birds / 2 && after.wind === before.wind / 2, show(state));
+  await page.evaluate(() => { window.game.story.currentBiome = () => 'mountains'; });
+  await listen(5);
+  check('Hub の後の山岳: 風は今までの大きさ', (await levels()).wind === 1);
+  await page.evaluate(() => { delete window.game.story.currentBiome; });
 
   await page.evaluate(() => window.game.factory.remove(window.game.hubBuilding.id, { force: true }));
   state = await listen(6);

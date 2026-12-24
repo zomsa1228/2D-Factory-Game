@@ -5,9 +5,10 @@
  * - いる場所で曲を決める。優先順: Hub 内部 > Hub 周辺 > 町 > バイオーム。
  *   Hub 内部 = 複合施設の敷地（15×15、建つ前は Hub 本体の 5×5）。Hub 周辺 = 敷地の真ん中から HUB_AROUND_RADIUS 以内。
  *   町はエリア判定（systems/areas.js）のまま、BGM だけ1曲（My Hometown）に統合。昼夜で曲は分けない。
- * - 山岳・沖にも曲を付けた（Destiny / Waffle）。風・波の環境音はそのまま重ねる。
+ * - 山岳・沖にも曲を付けた（Destiny / Waffle）。
  * - 場所が変わっても、約4秒そこに留まってから約3秒かけてクロスフェードする（境目を行き来しても曲がばたばた変わらない）。
- * - Hub を建てるまでは曲を流さず、風と鳥の音だけにする。建てたら待たずに曲が始まる（2.52.0、2026-12-24 ユーザー）。
+ * - Hub を建てるまでは曲を流さず、環境音だけにする。建てたら待たずに曲が始まる（2.52.0、2026-12-24 ユーザー）。
+ * - 環境音はバイオームと昼夜で決まる（BIOME_AMBIENT）。Hub を建てたあとは半分の大きさにして曲と重ねる（2.52.0、2026-12-24 ユーザー）。
  * - 曲のファイルは music/zs/<id>.b64.txt。規約で音源そのままの二次配布が禁止なので、ゲームの中でだけ戻せる形にしてある
  *   （tools/pack-bgm.py で作る。戻すのは unpackBgm）。ファイルが無いとき（公開リポジトリなど）は、前の PeriTune の曲で鳴らす。
  * - 曲は <audio> で鳴らす（スマホのメモリを使いすぎないよう、圧縮したまま再生する）。ファイルは鳴らすときに読む。
@@ -29,7 +30,7 @@ const TRACKS = {
   workshop: { name: 'Workshop', fallback: 'resort' },
 };
 
-/** バイオーム → 曲。ambient は一緒に鳴らす環境音 { 音の名前: 大きさ } */
+/** バイオーム → 曲 */
 const BIOME_MUSIC = {
   plains: { track: 'overflow' },
   hills: { track: 'overflow' },
@@ -41,13 +42,30 @@ const BIOME_MUSIC = {
   wetland: { track: 'call_me_again' },
   sea_shallow: { track: 'take_care' },
   seaside: { track: 'access' },
-  mountains: { track: 'destiny', ambient: { wind: 1 } },
-  sea_open: { track: 'waffle', ambient: { waves: 1 } },
+  mountains: { track: 'destiny' },
+  sea_open: { track: 'waffle' },
 };
-/** Hub を建てる前の環境音。鳥は昼だけで、鳥のいない所（砂漠・間欠泉・海）と、もとから風や波だけの所（山岳・沖）では鳴らさない（2026-12-24 ユーザー決定。風は山岳の約3分の1） */
-const QUIET_WIND = 0.35;
-const QUIET_BIRDS = 0.9;
-const NO_BIRDS = new Set(['desert', 'geyser', 'sea_shallow', 'mountains', 'sea_open']);
+/** 弱い風（山岳の風の約3分の1） */
+const SOFT_WIND = 0.35;
+const FIELD = { day: { birds: 1, wind: SOFT_WIND }, night: { insects: 1 } };
+const WOODS = { day: { springBirds: 1 }, night: { owl: 1 } };
+/** バイオーム → 環境音 { 音の名前: 大きさ }。night が無ければ夜も昼と同じ。full は Hub を建てたあとも小さくしない（前からある山岳の風・沖の波） */
+const BIOME_AMBIENT = {
+  plains: FIELD,
+  hills: FIELD,
+  forest: WOODS,
+  woodland: WOODS,
+  plateau: { day: { grass: 1 } },
+  wetland: { day: { pond: 1 }, night: { frogs: 1 } },
+  seaside: { day: { seagull: 1 }, night: { waves: 1 } },
+  sea_shallow: { day: { calmSea: 1 } },
+  desert: { day: { desertWind: 1 } },
+  geyser: { day: { wind: SOFT_WIND } },
+  mountains: { day: { wind: 1 }, full: true },
+  sea_open: { day: { waves: 1 }, full: true },
+};
+/** Hub を建てたあとの環境音の大きさ */
+const AMBIENT_WITH_MUSIC = 0.5;
 const TOWN_TRACK = 'my_hometown';
 const HUB_AROUND_TRACK = 'make_it';
 const HUB_INSIDE_TRACK = 'workshop';
@@ -130,9 +148,9 @@ export class BgmSystem {
     const biome = story?.currentBiome?.() ?? 'plains';
     const position = story?.playerPosition?.() ?? game.player.position;
     const entry = BIOME_MUSIC[biome] ?? BIOME_MUSIC.plains;
-    if (!this.hubSeen && !game.hubBuilding) return { key: 'before_hub', track: null, ambient: this.quietAmbient(biome, entry) };
+    if (!this.hubSeen && !game.hubBuilding) return { key: 'before_hub', track: null, ambient: this.ambientOf(biome, 1) };
     this.hubSeen = true;
-    const ambient = entry.ambient ?? null;
+    const ambient = this.ambientOf(biome, AMBIENT_WITH_MUSIC);
     const hub = this.hubZone(position.x, position.z);
     if (hub === 'inside') return { key: 'hub_inside', track: HUB_INSIDE_TRACK, ambient };
     if (hub === 'around') return { key: 'hub_around', track: HUB_AROUND_TRACK, ambient };
@@ -141,11 +159,12 @@ export class BgmSystem {
     return { key: `b_${entry.track}`, track: entry.track, ambient };
   }
 
-  /** Hub を建てる前の環境音（風と鳥） */
-  quietAmbient(biome, entry) {
-    if (entry.ambient) return entry.ambient;
-    const birds = !NO_BIRDS.has(biome) && !this.game.dayClock?.isNight;
-    return birds ? { wind: QUIET_WIND, birds: QUIET_BIRDS } : { wind: QUIET_WIND };
+  /** バイオームと昼夜で決まる環境音 { 音の名前: 大きさ } */
+  ambientOf(biome, scale) {
+    const entry = BIOME_AMBIENT[biome] ?? BIOME_AMBIENT.plains;
+    const sounds = (this.game.dayClock?.isNight && entry.night) || entry.day;
+    if (entry.full || scale === 1) return sounds;
+    return Object.fromEntries(Object.entries(sounds).map(([name, level]) => [name, level * scale]));
   }
 
   update(dt) {

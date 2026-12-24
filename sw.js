@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '3a9314b6f5da';
+const VERSION = '2119fcf3b72f';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -87,8 +87,17 @@ const PRECACHE = [
   "sounds/land.mp3",
   "sounds/loop-belt.mp3",
   "sounds/loop-birds.mp3",
+  "sounds/loop-calm-sea.mp3",
+  "sounds/loop-desert-wind.mp3",
   "sounds/loop-fluid.mp3",
+  "sounds/loop-frogs.mp3",
+  "sounds/loop-grass.mp3",
+  "sounds/loop-insects.mp3",
   "sounds/loop-miner.mp3",
+  "sounds/loop-owl.mp3",
+  "sounds/loop-pond.mp3",
+  "sounds/loop-seagull.mp3",
+  "sounds/loop-spring-birds.mp3",
   "sounds/loop-waves.mp3",
   "sounds/machine-loop.mp3",
   "sounds/machinegun-magazine-remove1.mp3",
@@ -195,23 +204,6 @@ const PRECACHE = [
   "sounds/truck-start.mp3",
   "sounds/truck-stop.mp3",
   "sounds/ui-hover.mp3",
-  "sounds/voice-attack1.mp3",
-  "sounds/voice-attack2.mp3",
-  "sounds/voice-attack3.mp3",
-  "sounds/voice-damage1.mp3",
-  "sounds/voice-damage2.mp3",
-  "sounds/voice-death1.mp3",
-  "sounds/voice-faint1.mp3",
-  "sounds/voice-greeting1.mp3",
-  "sounds/voice-guard1.mp3",
-  "sounds/voice-guard2.mp3",
-  "sounds/voice-lose1.mp3",
-  "sounds/voice-special1.mp3",
-  "sounds/voice-special2.mp3",
-  "sounds/voice-special3.mp3",
-  "sounds/voice-start1.mp3",
-  "sounds/voice-start2.mp3",
-  "sounds/voice-win1.mp3",
   "src/core/audio.js",
   "src/core/dataLoader.js",
   "src/core/eventBus.js",

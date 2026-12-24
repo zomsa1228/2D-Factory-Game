@@ -377,12 +377,12 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 | sn-strap / sn-attach | VelcroRip29（InMotionAudio / Velcro）、Climbing Gear Carabiner（344 Audio / Climbing Gear Foley） | 装備を付け外し、銃のアタッチメント |
 | sn-water-drop / sn-water-deep | Water Liquid Impact Bubble（344 Audio / Elemental Palette）、Impact Water Deep Submerge（Epic Stock Media / Elemental Mutation） | 浮きが落ちる・魚が掛かる、深い水 |
 | sn-loop-production / sn-loop-generator / sn-loop-electric / sn-loop-fire | Factory Loop Heavy Machinery（Epic Stock Media / Strange Game Ambient Loops 3）、Rhythmic Electric Fridge Hum（Jake Fielding / Fridge Hums Vol.2）、Buzz27（InMotionAudio / Arc）、Loop Elements Fire Crackling（Epic Stock Media / Synthesized Nature） | 動いている製作機など、発電機、間欠泉発電所、製錬炉・鋳造炉・調理機・燃やす発電機 |
-| sn-loop-truck / sn-loop-wind | Diesel Engine Boat Idle（Epic Stock Media / Public Spaces - Transportation）、Loop Weather Wind Whipping（Epic Stock Media / Synthesized Nature） | 走っているトラック、山岳の風と Hub を建てる前の風 |
+| sn-loop-truck / sn-loop-wind | Diesel Engine Boat Idle（Epic Stock Media / Public Spaces - Transportation）、Loop Weather Wind Whipping（Epic Stock Media / Synthesized Nature） | 走っているトラック、山岳の風、草原・丘陵の昼と間欠泉の弱い風 |
 
 #### 効果音ラボ
 
 - 利用規約: https://soundeffect-lab.info/agreement/ （商用・ゲームへの組み込みは無料、クレジット表記は任意。このゲームでは全素材を載せています）
-- 守ること: 音のファイルだけを取り出して再配布しない。直リンクしない。AI の学習に使わない。Content ID などに登録しない。声素材は声優の尊厳を傷つける使い方をしない
+- 守ること: 音のファイルだけを取り出して再配布しない。直リンクしない。AI の学習に使わない。Content ID などに登録しない
 
 | ゲーム内のファイル | 元の素材（効果音ラボ） | 使う場面 |
 |---|---|---|
@@ -398,8 +398,12 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 | machine-loop | 工業地帯（industrialzone1） | 遠くの工場のざわめき |
 | truck-start / truck-loop / truck-stop | エンジン始動（car-engine1）、車内（car-interior1）、エンジン停止（car-engine-stop2） | 車両の始動・運転中の走行音・停止 |
 | train-horn / train-brake / train-door / train-start / train-loop / train-steam | 電車の警笛2、ブレーキ、ドア、発車・外から、走行、プシューッ | 列車 |
-| loop-miner / loop-fluid / loop-belt / loop-waves | 洗濯機の運転（低めに再生）、水中、エスカレーター、海岸1をループに加工 | 採掘機、揚水機・油井・ポンプ、ベルト、沖の波 |
-| loop-birds | 軽井沢の野鳥たち2（karuizawa-birds-2）の一部をループに加工 | Hub を建てる前の鳥の声（昼） |
+| loop-miner / loop-fluid / loop-belt / loop-waves | 洗濯機の運転（低めに再生）、水中、エスカレーター、海岸1をループに加工 | 採掘機、揚水機・油井・ポンプ、ベルト、沖の波と海辺の夜 |
+| loop-birds / loop-insects | 軽井沢の野鳥たち2、夏の田舎の夜をループに加工 | 草原・丘陵の昼、夜 |
+| loop-spring-birds / loop-owl | 春の山、リュウキュウコノハズクが鳴く奄美大島の森をループに加工 | 森林・疎林の昼、夜 |
+| loop-pond / loop-frogs | 山奥の池、カエルの大合唱をループに加工 | 湿地の昼、夜 |
+| loop-grass / loop-desert-wind | 風に揺れる草木1、風が吹く1をループに加工 | 台地、荒地 |
+| loop-seagull / loop-calm-sea | カモメが鳴くビーチ、海岸4をループに加工 | 海辺の昼、浅瀬 |
 | tree-fall / refuel | 木材が落ちる破壊音（wall-destruction1）、水の流れ（water-flow1） | 木を取り尽くした、給油 |
 | sword-gesture3 / knife-slash-1 | 剣の素振り3、ナイフで切る | 短剣を振る・当たる |
 | sniperrifle-boltaction1 / machinegun-magazine-remove1 / machinegun-magazine-set1 / machinegun-slide1 / handgun-out-bullets1 | 狙撃銃のボルトアクション、サブマシンガンの弾倉を外す・セット・ボルトリリース、拳銃の弾切れ | 銃（銃ごとの操作音が無いときの代わり） |
@@ -407,11 +411,10 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 | charge-set / ricochet | 効果音ラボの素材（元の素材名は記録が残っていません）、跳弾（bullets-bounce1） | 爆薬を置く、外れた弾が跳ねる |
 | hurt / hurt-fall | 服越しに殴る（punch-light2、高音を落とす）、倒れる（real-down1） | ダメージ、落下ダメージ |
 | car-engine-start / car-idle-loop / car-bump / reverse-beep | エンジン始動・車内（car-engine2 の頭）、アイドリング（car-idling1）、ガン（machine-hit2）、心電図の「ピッ」1回 | エンジン、停車中、衝突、後退ブザー |
-| voice-*（17個） | 声素材「ゲームの戦闘」の **僧侶見習いの女の子**（CV: 藤堂れんげ） | 主人公の声。**2026-12-03 から一旦止めている**（audio.js の VOICE_ENABLED = false） |
 
 ### BGM
 
-BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可・クレジット任意。2026年4月以前のアーカイブ曲）。Hub を建てるまでは流れず、風と鳥の音だけになります。
+BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可・クレジット任意。2026年4月以前のアーカイブ曲）。Hub を建てるまでは流れず、バイオームごとの環境音だけになります。
 
 | 曲名 | 流れる場所 |
 |---|---|
@@ -429,10 +432,6 @@ BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可�
 | Workshop | Hub の中（複合施設の敷地） |
 
 規約で音源データそのままの二次配布が禁止されているため、曲はゲームの中でだけ鳴らせる形（`music/zs/*.b64.txt`、`tools/pack-bgm.py` で作成）にしています。曲のファイルが無いときは、前の **PeriTune**（https://peritune.com/ 、CC BY 4.0）の曲 Prairie / Desert2 / Sketch_Forest / Limpid_Water / Deep_Sea / Sea_Breeze / Pastorale3 / Resort（`music/*.mp3`）で鳴ります。山岳の風の音は Sonniss の Loop Weather Wind Whipping、沖の波の音は効果音ラボ「海岸1」をループに加工したものです。守ること: Content ID・JASRAC などに登録しない。曲のファイルだけを取り出して再配布しない。
-
-### 声
-
-主人公の声は、声素材「ゲームの戦闘」の **僧侶見習いの女の子**（CV: **藤堂れんげ**）を使っています（`sounds/voice-*`）。いまは一旦鳴らさない設定です（`src/core/audio.js` の `VOICE_ENABLED = false`）。
 
 ### フォント
 
