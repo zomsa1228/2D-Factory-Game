@@ -3165,7 +3165,8 @@ class Game {
     // 銃は押している間・撃つ直前に構える
     const gun = weapon && (weapon.type === 'single' || weapon.type === 'auto' || weapon.type === 'shotgun' || weapon.type === 'bow');
     if (this.aimHold && this.aimHold.equip !== weapon) this.aimHold = null;
-    this.playerModel.setAiming?.(Boolean(gun && (this.action || this.useHeld || this.pendingShot || this.aimHold)));
+    const drawing = weapon?.type === 'bow' ? this.aimHold ?? this.action : null; // 弓は引き絞りに合わせて弦を引く
+    this.playerModel.setAiming?.(Boolean(gun && (this.action || this.useHeld || this.pendingShot || this.aimHold)), drawing ? this.chargeOf(weapon, drawing.startedAt) : this.pendingShot ? this.bowCharge ?? 0 : 0);
     if (this.aimHold) {
       // 押している間: 撃つ向きの線を出し、その向きを向く
       const dir = this.aimHoldDirection();
@@ -3663,11 +3664,10 @@ class Game {
     // 選んでいる道具・武器を持つ（採掘中は startMining が鉱石=ツルハシ・木=斧を持たせる）
     if (!this.mining.active && !this.podSwinging) {
       const selected = this.hotbar.selectedEntry;
-      // ピッケル・斧は選んでいる間ずっと手に持つ（2026-12-23 ユーザー: 装備枠から手へ）。クワ・鎌も手、武器・チェーンソーは使うまで背中
-      const inHand = this.fpAim?.bodyHidden || !this.hotbar.isAvailable(selected) ? null : selected.item;
-      const carried = inHand === 'pickaxe' || inHand === 'axe' ? inHand : null;
-      if (this.playerModel.toolName !== carried) this.playerModel.setTool(carried);
-      const weaponId = this.fpAim?.bodyHidden ? null : selected?.item && !carried && isHeldWeapon(this, selected.item) && this.hotbar.isAvailable(selected) ? selected.item : null;
+      // 選んでいる装備は背中に背負い、使うときだけ手に持つ（2026-12-24 ユーザー指示。ピッケル・斧・クワ・鎌も）。
+      // 一人称では体を隠し、手前の持ち物（fpToolView・firstPersonAim）をずっと手に持って見せる
+      if (this.playerModel.toolName) this.playerModel.setTool(null);
+      const weaponId = !this.fpAim?.bodyHidden && this.hotbar.isAvailable(selected) && isHeldWeapon(this, selected.item) ? selected.item : null;
       // 銃は GLB の読み込み・アタッチメントの付け替えでも作り直す（2026-12-10）
       const weaponKey = weaponModelKey(this, weaponId);
       if (this.playerModel.setWeapon && (this.playerModel.weaponId !== weaponId || this.heroWeaponKey !== weaponKey)) {
@@ -3768,6 +3768,7 @@ class Game {
     this.renderer.vehicleDockArrows.animate();
     this.updateActions();
     this.fishing.update();
+    this.playerModel.setUsing?.(Boolean(this.fishing.state));
     this.dayClock.update(deltaSeconds);
     this.renderer.applyDaylight(this.dayClock.sunElevation(), this.dayClock.fraction, this.data.config.dayNight?.nightLight);
     this.renderer.effects.update(deltaSeconds);
