@@ -12,6 +12,7 @@ import { el } from './dom.js';
 import { icon } from './icons.js';
 import { LINE_KINDS, STOP_ACTIONS, STOP_UNTIL } from '../systems/lines.js';
 import { canRunBothWays } from '../systems/rail.js';
+import { textFactor } from './viewScale.js';
 
 const LANE = 6; // レーンの間隔（px）
 const RAIL_COLOR = '#575c62';
@@ -535,12 +536,14 @@ export class RouteMap {
     const placed = labels.map(({ box }) => box);
     const clear = (r) => placed.every((b) => r[0] + r[2] <= b[0] || b[0] + b[2] <= r[0] || r[1] + r[3] <= b[1] || b[1] + b[3] <= r[1]);
     ctx.textBaseline = 'middle';
+    const fontPx = 12 * textFactor(); // オプションの「文字の大きさ」に合わせる
+    const lineH = fontPx + 4;
     for (const label of labels.sort((a, b) => b.here - a.here || b.lit - a.lit)) {
-      ctx.font = `${label.here ? 700 : 400} 12px ${family}`;
+      ctx.font = `${label.here ? 700 : 400} ${fontPx}px ${family}`;
       const w = ctx.measureText(label.text).width + 6;
       const [bx, by, bw, bh] = label.box;
-      const sides = [[bx + bw + 3, by + bh / 2 - 8, w, 16], [bx - w - 3, by + bh / 2 - 8, w, 16]];
-      const ends = [[bx + bw / 2 - w / 2, by - 19, w, 16], [bx + bw / 2 - w / 2, by + bh + 3, w, 16]];
+      const sides = [[bx + bw + 3, by + bh / 2 - lineH / 2, w, lineH], [bx - w - 3, by + bh / 2 - lineH / 2, w, lineH]];
+      const ends = [[bx + bw / 2 - w / 2, by - lineH - 3, w, lineH], [bx + bw / 2 - w / 2, by + bh + 3, w, lineH]];
       const spots = label.flat ? [...ends, ...sides] : [...sides, ...ends]; // 線路と重ならない側から
       const inside = (r) => r[0] >= 0 && r[1] >= 0 && r[0] + r[2] <= this.canvas.clientWidth && r[1] + r[3] <= this.canvas.clientHeight;
       const spot = spots.find((r) => inside(r) && clear(r)) ?? (label.here ? spots[0] : null);
@@ -548,9 +551,9 @@ export class RouteMap {
       placed.push(spot);
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#11161a';
-      ctx.strokeText(label.text, spot[0] + 3, spot[1] + 8);
+      ctx.strokeText(label.text, spot[0] + 3, spot[1] + lineH / 2);
       ctx.fillStyle = label.here ? '#7fd6ff' : label.lit ? INK : FAINT;
-      ctx.fillText(label.text, spot[0] + 3, spot[1] + 8);
+      ctx.fillText(label.text, spot[0] + 3, spot[1] + lineH / 2);
     }
   }
 

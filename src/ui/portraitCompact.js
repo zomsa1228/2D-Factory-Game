@@ -43,6 +43,8 @@ export class PortraitCompact {
     // 高さの変わる段（課題・通信）の下端を CSS 変数で渡す
     this.observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.measure()) : null;
     this.observer?.observe(task);
+    this.menu = document.querySelector('.hud-menu');
+    if (this.menu) this.observer?.observe(this.menu);
     const logiCard = game.logiComms?.card;
     if (logiCard) this.observer?.observe(logiCard);
     this.logiNode = game.logiComms?.node ?? null;
@@ -81,9 +83,14 @@ export class PortraitCompact {
   measure() {
     if (!this.active) return;
     const root = document.documentElement;
+    // 上のメニュー: UI・文字を大きくして1列に入りきらないと折り返すので、増えた高さの分だけ下の段を下げる（2.64.0）
+    const menu = this.menu;
+    const button = menu && [...menu.children].find((node) => node.offsetHeight);
+    const extra = button ? Math.max(0, menu.offsetHeight - button.offsetHeight) : 0;
+    root.style.setProperty('--pc-menu-extra', `${Math.round(extra)}px`);
     const task = this.game.hud.taskCard;
     const taskRect = task.offsetParent ? { bottom: task.offsetTop + task.offsetHeight } : null;
-    const taskBottom = taskRect ? taskRect.bottom : 74;
+    const taskBottom = taskRect ? taskRect.bottom : 74 + extra;
     root.style.setProperty('--pc-task-bottom', `${Math.round(taskBottom)}px`);
     // 2.10.0: 通信（セリフ）はスマホでは画面の下に出す（2026-12-15 ユーザー「下に小さく」）ので、通知は課題のすぐ下から
     root.style.setProperty('--pc-logi-bottom', `${Math.round(taskBottom)}px`);
