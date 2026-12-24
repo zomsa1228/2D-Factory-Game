@@ -88,7 +88,8 @@ const SHOTS = process.env.SHOTS;
   await shot(page, '1-entrance');
   const way = await walk(page, 'in');
   check('奥の空間まで歩ける（落下ダメージなし）', !way.stuck && way.y === info.floorY && way.health === 100, way);
-  await page.waitForTimeout(1500);
+  // 描画が遅いと切り替わりに時間がかかるので、終わるまで待つ
+  await page.waitForFunction(() => window.game.renderer.caves.light === 1, null, { timeout: 15000 }).catch(() => {});
   const inside = await inCave(page);
   check('離れたカメラでは、上の山を隠す', inside.cave === info.id && inside.clip && inside.light === 1, inside);
   await shot(page, '2-deep-room');
