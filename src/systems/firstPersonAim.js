@@ -461,9 +461,7 @@ export class FirstPersonAim {
     const w = game.canvas.clientWidth || 1;
     const h = game.canvas.clientHeight || 1;
     const aspect = w / h;
-    const half = Math.atan(Math.tan(((rig.fpFovDegrees * Math.PI) / 180) / 2) / Math.max(0.3, aspect));
-    const vertical = Math.min((95 * Math.PI) / 180, half * 2);
-    const tanV = Math.tan(vertical / 2) / Math.max(1, rig.fpZoom ?? 1);
+    const tanV = rig.fpHalfHeight(aspect);
     const forward = this.direction();
     const right = Vector3.Cross(Vector3.Up(), forward).normalize();
     const up = Vector3.Cross(forward, right).normalize();

@@ -20,6 +20,8 @@ const { ArcRotateCamera, Camera, Vector3, Matrix } = BABYLON;
  * 手前の腕と武器（描画グループ 2、深さを消してから描く）だけを別の近い範囲（0.02〜20）で描く。
  */
 const FP_WORLD_NEAR = 0.2;
+const FP_FOV_DEFAULT = 72; // 一人称の横の画角の初期値（設定 fpFov で変えられる）
+
 const VIEW_GROUP = 2;
 const VIEW_NEAR = 0.02;
 const VIEW_FAR = 20;
@@ -83,7 +85,7 @@ export class CameraRig {
     this.fpEye = null;
     this.fpPitch = 0;
     this.fpZoom = 1;
-    this.fpFovDegrees = cameraConfig.fpFovDegrees ?? 72; // 一人称の横の画角
+    this.fpFovDegrees = FP_FOV_DEFAULT; // 一人称の横の画角。main.js が設定 fpFov を入れる
     // 見渡し: カメラの距離と、引いたぶん遠ざける霧・ぼかし・描画の端（地面までの見え方を変えないため）
     this.overviewRadius = 0;
     this.distanceShift = 0;
@@ -332,6 +334,17 @@ export class CameraRig {
   }
 
   /**
+   * 一人称の画面の上半分の高さ（目から 1 先）。横の画角 fpFovDegrees を縦に直し、覗いた倍率で狭める。
+   * 縦長の画面では縦が広がりすぎるので上限を付ける（初期値の 72° で 95°、120° で 120°）。
+   * 上限も設定に合わせて動かすので、縦長の画面でも設定が効く。
+   */
+  fpHalfHeight(aspect) {
+    const maxVertical = 95 + ((this.fpFovDegrees - FP_FOV_DEFAULT) * 25) / 48;
+    const tan = (degrees) => Math.tan((degrees * Math.PI) / 360);
+    return Math.min(tan(this.fpFovDegrees) / Math.max(0.3, aspect), tan(maxVertical)) / Math.max(1, this.fpZoom ?? 1);
+  }
+
+  /**
    * 一人称へ寄せる（構え）。三人称の値を計算し終えたあとで、fpBlend の割合だけ目の位置・向き・画角へ動かす。
    * ArcRotateCamera のまま、見ている点を目の 1 先・半径 1 にすると、カメラは目の位置に来る。
    */
@@ -350,10 +363,7 @@ export class CameraRig {
     camera.target.copyFrom(Vector3.Lerp(camera.target, fpTarget, k));
     camera.radius += (1 - camera.radius) * k;
     camera.beta += (Math.PI / 2 + pitch - camera.beta) * k;
-    // 画角: 横の画角 fpFovDegrees を縦に直す（縦長の画面で広がりすぎないよう 95° まで）。覗いた倍率で狭める
-    const half = Math.atan(Math.tan(((this.fpFovDegrees * Math.PI) / 180) / 2) / Math.max(0.3, aspect));
-    const vertical = Math.min((95 * Math.PI) / 180, half * 2);
-    const fpFov = 2 * Math.atan(Math.tan(vertical / 2) / Math.max(1, this.fpZoom ?? 1));
+    const fpFov = 2 * Math.atan(this.fpHalfHeight(aspect));
     camera.fov += (fpFov - camera.fov) * k;
     camera.minZ = 0.3 + (FP_WORLD_NEAR - 0.3) * k;
     camera.targetScreenOffset.set(0, 0);
