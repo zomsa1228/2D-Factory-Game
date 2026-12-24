@@ -741,7 +741,7 @@ export class Panels {
     const line = el('p', {
       class: `power-line${stats.powered ? '' : ' is-off'}`,
       dataset: { live: 'power' },
-      text: `${stats.powered ? '電力ネットワーク: 正常' : '電力不足でネットワーク全体が停止中'}　発電 ${formatNumber(stats.production, 1)} / 最大 ${formatNumber(stats.capacity, 1)} MW・消費 ${formatNumber(stats.demand, 1)} MW${stored}${flow}　設備${stats.consumers}・発電機${stats.generators}・蓄電池${stats.batteries}`,
+      text: `${stats.powered ? '電力ネットワーク: 正常' : '電力不足でネットワーク全体が停止中'}　発電 ${formatNumber(stats.production, 1)} / 最大 ${formatNumber(stats.capacity, 1)} MW・消費 ${formatNumber(stats.demand, 1)} MW${stored}${flow}　設備${stats.consumers}・発電機${stats.generators}・蓄電所${stats.batteries}`,
     });
     const graph = el('button', { class: 'btn', type: 'button', onclick: () => this.open('power', building.id), text: '電力グラフを見る' });
     return el('div', { class: `power-block${stats.tripped ? ' power-stopped' : ''}` }, [

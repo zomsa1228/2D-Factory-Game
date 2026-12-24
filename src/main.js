@@ -981,7 +981,7 @@ class Game {
           toCloud += 1;
         }
       };
-      for (const entry of this.factory.placementCost(def, building)) give(entry.item, entry.amount);
+      for (const entry of this.factory.placementCost(def, { ...building, costVersion: building.costVersion ?? 1 })) give(entry.item, entry.amount);
       // 中身（材料の置き場・出口・燃料・保管）も返す（1.4.1）。液体は品物ではないので返せない
       if (building.benchGun) give(building.benchGun, 1); // ガンスミス台に置いた銃
       for (const field of ['inputs', 'output', 'fuel', 'storage', 'items']) {

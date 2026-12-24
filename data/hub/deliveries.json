@@ -189,7 +189,6 @@
       "unlocks": [
         "splitter_priority",
         "merger_priority",
-        "battery",
         "storage_small",
         "space_elevator",
         "gun_workbench"
