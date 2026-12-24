@@ -32,7 +32,7 @@ import { renderCodex, renderUnlocks, taskProgress } from './codex.js';
 import { overviewSignature, renderHubRecord, renderHubUpgrade, renderOverview } from './giantHubUi.js';
 import { padHint, padGlyph, PAD_WORDS } from './padGlyphs.js';
 import { guide, guideText, inputMode } from './inputGuide.js';
-import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey } from '../systems/gameSettings.js';
+import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey, FP_FOV_RANGE } from '../systems/gameSettings.js';
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
 import { GEAR_SLOTS } from '../systems/gear.js';
 import { TOOL_TARGETS } from '../systems/handTools.js';
@@ -3058,8 +3058,7 @@ export class Panels {
   renderOptionsSettings() {
     const game = this.game;
     const settings = game.settings;
-    const slider = (key, label, min, max, step) => {
-      const format = (value) => `${Number(value).toFixed(1)}×`;
+    const slider = (key, label, min, max, step, format = (value) => `${Number(value).toFixed(1)}×`) => {
       const value = el('span', { class: 'sound-settings__value options-value', text: format(settings.get(key)) });
       const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(settings.get(key)), 'aria-label': label, oninput: (event) => {
         value.textContent = format(event.target.value);
@@ -3082,6 +3081,7 @@ export class Panels {
         check('invertX', '左右を反転する'),
         check('invertY', '上下を反転する'),
         check('firstPersonView', `一人称視点で遊ぶ（${guideText('<kb>{view} キー・右上の目のボタン</kb><touch>{view} ボタン</touch><pad>一番近いときに[DPAD_UP]、戻るときは[DPAD_DOWN]</pad>')}でも切り替え）`, (on) => game.fpAim?.toggleView(on)),
+        slider('fpFov', '一人称の視野角', FP_FOV_RANGE.min, FP_FOV_RANGE.max, 1, (value) => `${value}°`),
         check('driveCameraFollow', '運転中はカメラを車の後ろに回す'),
         el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', onclick: () => {
           settings.resetCamera();
