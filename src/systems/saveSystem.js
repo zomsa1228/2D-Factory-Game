@@ -147,6 +147,7 @@ export class SaveSystem {
         treeWood: game.treeWoodState(),
         ...(game.pickedGrass.size ? { pickedGrass: [...game.pickedGrass] } : {}),
         ...(game.removedRocks?.size ? { removedRocks: [...game.removedRocks] } : {}),
+        ...game.caveExplorer.toJSON(),
       },
       tick: game.loop.tickCount,
       cameraDirection: game.cameraRig.directionIndex,

@@ -140,7 +140,7 @@ export class Detonator {
     }
     const x = position.x + dx;
     const z = position.z + dz;
-    const y = factory.groundLevel(Math.floor(x), Math.floor(z));
+    const y = factory.floorBelow(x, z, position.y + 1); // 洞窟の中では洞窟の床
     const visual = renderer.effects.addCharge(x, y, z);
     this.charges.push({ x, y, z, visual });
     this.game.audio?.play('chargeSet', { at: { x, z } });
@@ -166,6 +166,7 @@ export class Detonator {
           hits += 1;
         }
       }
+      if (game.caveExplorer.field?.cellUnder(charge.x, charge.y, charge.z)) continue; // 洞窟の中の爆発は、上の山の木に届かない
       for (const tree of game.trees.values()) {
         if (game.cutTrees.has(tree.id)) continue;
         if (Math.hypot(tree.x + 0.5 - charge.x, tree.z + 0.5 - charge.z) > radius) continue;
@@ -211,7 +212,7 @@ export class RockBombs {
     const cz = Math.floor(aim.z);
     const x = cx + 0.5;
     const z = cz + 0.5;
-    const y = factory.groundLevel(cx, cz);
+    const y = factory.floorBelow(x, z, this.game.player.position.y + 1); // 洞窟の中では洞窟の床
     const visual = renderer.effects.addCharge(x, y, z);
     this.bombs.push({ cx, cz, x, y, z, timer: equip.fuseSeconds ?? 3, equip, visual });
     this.game.audio?.play('chargeSet', { at: { x, z } });
@@ -238,7 +239,8 @@ export class RockBombs {
     let rocks = 0;
     let trees = 0;
     let wood = 0;
-    for (const cell of RockBombs.cellsInRadius(bomb.cx, bomb.cz, radius)) {
+    const inCave = Boolean(game.caveExplorer.field?.cellUnder(bomb.x, bomb.y, bomb.z)); // 洞窟の中からは、上の山の岩と木に届かない
+    for (const cell of inCave ? [] : RockBombs.cellsInRadius(bomb.cx, bomb.cz, radius)) {
       const info = game.grid.get(cell.x, cell.z);
       const id = info?.refId;
       if (!id) continue;
