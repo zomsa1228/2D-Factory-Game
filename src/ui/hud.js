@@ -191,6 +191,7 @@ export class Hud {
     events.on('building:placed', (building) => { if (hubOrPod(building)) this.renderTask(); });
     events.on('building:removed', ({ building } = {}) => { if (hubOrPod(building)) this.renderTask(); });
     events.on('hub:shuttleLaunched', (task) => this.toast(`「${task.title}」を打ち上げました`, 'good'));
+    events.on('elevator:ready', (order) => this.toast(`軌道エレベーター 第${order.number}便の品物が揃いました。打ち上げできます`, 'good'));
     events.on('hub:ready', (task) => this.toast(`「${task.title}」の納品が揃いました。Hub で打ち上げできます`, 'good'));
     events.on('hub:tickets', ({ count, reason }) => this.toast(`チケットを${count}枚もらいました${reason ? `（${reason}）` : ''}`, 'good'));
     events.on('challenge:started', (active) => this.toast(`チャレンジ「${active.name}」開始。排出口の品物をベルトで投入口へ運んでください（目標 毎分${active.target}個）`, 'good'));
@@ -604,7 +605,7 @@ export class Hud {
       this.shuttleBanner = el('div', { class: 'shuttle-banner', hidden: true, 'aria-live': 'off' }, [icon('rocket', { size: 16 }), this.shuttleBannerText, el('span', { class: 'shuttle-banner__bar' }, [this.shuttleBannerFill])]);
       this.root.append(this.shuttleBanner);
     }
-    const stage = hub.launchStage;
+    const stage = hub.launchStage ?? hub.elevator.launchStage;
     let text = '';
     let ratio = 0;
     if (stage) {
@@ -632,14 +633,16 @@ export class Hud {
     const game = this.game;
     const hub = game.hub;
     if (!this.launchButton) {
-      this.launchButton = el('button', { class: 'launch-button', type: 'button', hidden: true, onclick: () => game.hub.pressLaunch() }, [
+      this.launchButton = el('button', { class: 'launch-button', type: 'button', hidden: true, onclick: () => this.launchTarget?.pressLaunch() }, [
         icon('rocket', { size: 28 }), el('span', { class: 'launch-button__text', text: '打ち上げ' }),
       ]);
       this.root.append(this.launchButton);
     }
     // 巨大Hub では、敷地の中ならどこからでも押せる
     const near = game.factory.giantHub.contains(game.player.position.x, game.player.position.z) || (game.distanceToHub?.() ?? 0) < 16;
-    const show = hub.canLaunch && near && !game.buildMode?.active && !game.panels?.isOpen;
+    // 軌道エレベーターも、品物がそろって近くにいるときに同じボタンを出す（2026-12-25）
+    this.launchTarget = hub.canLaunch && near ? hub : hub.elevator.canLaunch && game.distanceToElevator() < 16 ? hub.elevator : null;
+    const show = Boolean(this.launchTarget) && !game.buildMode?.active && !game.panels?.isOpen;
     if (this.launchButton.hidden === show) this.launchButton.hidden = !show;
   }
 

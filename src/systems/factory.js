@@ -1284,6 +1284,7 @@ export class Factory {
       building.fuelEnergy = restore?.fuelEnergy ?? 0;
     }
     if (def.kind === 'battery') building.charge = restore?.charge ?? 0;
+    if (def.kind === 'space_elevator') building.cargoStore = { ...(restore?.cargoStore ?? {}) }; // 今の便に要らない品物の置き場（2026-12-25）
     // どの素材で建てたか。記録のない前のセーブの分は 1（変える前の素材）
     if (def.costVersion) building.costVersion = restore ? restore.costVersion ?? 1 : def.costVersion;
     if (restore?.tripped) building.tripped = true; // 電力不足で落ちたまま（power.js の restart で戻す）
@@ -1816,6 +1817,8 @@ export class Factory {
       const stacks = Object.entries(stock).reduce((sum, [id, count]) => sum + Math.ceil(count / this.data.stackSize(id)), 0);
       return stacks < (def.cargoStacks ?? 8) || ((stock[item] ?? 0) % this.data.stackSize(item)) > 0;
     }
+    // 軌道エレベーター: 今の便に要る品物は納品へ、ほかは中に貯める。どちらもいっぱいなら受け取らない
+    if (def.kind === 'space_elevator') return Boolean(this.elevator) && (this.elevator.needs(item) || this.cargoBoxOf(building).spaceFor(item) > 0);
     // トラックターミナルの「積む」設定: 荷物置き場に貯めて、止まったトラックへ積む
     if (building.cargoStore) return building.platformMode === 'load' && this.cargoBoxOf(building).spaceFor(item) > 0;
     // 三次元チャレンジの投入口（2026-12-16）: チャレンジ中に出ている品物だけ受け取る
@@ -1857,6 +1860,10 @@ export class Factory {
     if (def.id === 'freight_station') {
       building.cargoIn ??= {};
       building.cargoIn[item] = (building.cargoIn[item] ?? 0) + 1;
+      return;
+    }
+    if (def.kind === 'space_elevator' && this.elevator.needs(item)) {
+      this.elevator.receive(item);
       return;
     }
     if (building.cargoStore) {
