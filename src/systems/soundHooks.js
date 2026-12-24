@@ -160,10 +160,7 @@ export class SoundHooks {
       if (detail?.crafted) audio.play('craft');
     });
     // 打ち上げの演出（1.0.0 仕様 5.5）: ボタン→警告音、コンテナが閉まる、ベルトでガシャン、ロック、扉（警告音は止まる）、カウントダウン、再び警告音とロケット
-    const hubAt = () => {
-      const hub = game.hubBuilding;
-      return hub ? { x: hub.x + 2.5, z: hub.z + 2.5 } : null;
-    };
+    const hubAt = () => game.launchPad;
     events.on('hub:launchPressed', () => audio.play('hubAlarm'));
     events.on('hub:launchStage', (stage) => {
       const at = hubAt();

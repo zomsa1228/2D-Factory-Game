@@ -25,6 +25,7 @@
  */
 import { RoofSystem } from './walls.js';
 import { rotatedSize } from '../world/buildGrid.js';
+import { GIANT_HUB_ID } from './giantHub.js';
 import { slopeHeight, foundationSlopeCode } from '../world/slopeShape.js';
 import { DIRS, dirBetween, opposite, turn } from '../world/directions.js';
 import { itemEnds, exitTargetCell, localToWorldCell, portOutsideCell, worldPorts, buildingCells } from './shapes.js';
@@ -166,7 +167,7 @@ export class BuildMode {
   /** 建築メニューに出す設備（未解放のものは出さない。2026-11-27 ユーザー指定） */
   buildableTypes() {
     const factory = this.game.factory;
-    return [...this.game.data.buildings.values()].filter((def) => def.buildable !== false && !def.legacy && factory.isUnlocked(def.id)); // legacy: 幅1の線路など（2026-12-05）
+    return [...this.game.data.buildings.values()].filter((def) => def.buildable !== false && !def.legacy && factory.isUnlocked(def.id) && (def.kind !== 'hub' || def.id === this.game.hubTypeId)); // legacy: 幅1の線路など（2026-12-05）
   }
 
   typesInCategory(category = this.category) {
@@ -293,6 +294,10 @@ export class BuildMode {
   }
 
   rotate() {
+    if (this.selectedTypeId === GIANT_HUB_ID && !this.removeMode) {
+      this.game.hud.toast('Hubの向きは変えられません（出入口は北と南）');
+      return;
+    }
     this.rotation = (this.rotation + 1) % 4;
     this.recomputeCursor();
   }
@@ -541,6 +546,12 @@ export class BuildMode {
       return cell;
     }
 
+    if (def.id === GIANT_HUB_ID) {
+      // 巨大Hub: 向きは固定。床の高さは敷地でいちばん多い高さに合わせる
+      const x = Math.round(groundPoint.x - def.size.width / 2);
+      const z = Math.round(groundPoint.z - def.size.depth / 2);
+      return { x, z, y: factory.giantHub.levelFor(x, z), raw: groundPoint, snapped: null };
+    }
     const size = rotatedSize(def.size, this.rotation);
     let x = Math.round(groundPoint.x - size.width / 2);
     let z = Math.round(groundPoint.z - size.depth / 2);
@@ -1387,6 +1398,7 @@ export class BuildMode {
         const names = [...new Set(blocked.map(({ port, what }) => `${port.kind === 'fluid' ? '液体口' : port.io === 'out' ? '搬出口' : '搬入口'}の前が${what}`))];
         this.game.hud.toast(`${def.name}を設置しました。${names.join('、')}でふさがっています`, 'warn');
       } else this.game.hud.toast(`${def.name}を設置しました`, 'good');
+      if (def.id === GIANT_HUB_ID) this.reportHubRestore();
     }
     this.refreshPreview();
   }
@@ -1844,6 +1856,11 @@ export class BuildMode {
       return;
     }
     const def = this.game.data.buildings.get(building.typeId);
+    const core = this.game.factory.buildings.get(building.hubId) ?? building;
+    if (core.typeId === GIANT_HUB_ID) {
+      this.confirmLoss('Hub', '撤去', this.game.factory.giantHub.fluidsInside(), () => this.removeGiantHub(core));
+      return;
+    }
     this.confirmLoss(def.name, '撤去', [building.fluidStore], () => this.removeBuilding(building, def));
   }
 
@@ -1868,6 +1885,28 @@ export class BuildMode {
         this.refreshPreview();
       },
     });
+  }
+
+  /** 建て直した Hub に、前に置いていた設備がどれだけ戻ったか */
+  reportHubRestore() {
+    const { placed, left } = this.game.factory.giantHub.lastRestore ?? {};
+    if (placed) this.game.hud.toast(`前に置いていた設備を${placed}台、元の位置に建てました`, 'good');
+    if (left) this.game.hud.toast(`あと${left}台は、素材を持って Hub の「納品」の画面から戻せます`);
+  }
+
+  /** 巨大Hubを丸ごと撤去する。空いた床の設備の素材と中身は、出口の前のチェストに入る */
+  removeGiantHub(core) {
+    const { factory, hud } = this.game;
+    const { giantHub } = factory;
+    if (!factory.remove(core.id)) {
+      hud.toast(factory.lastRemoveError ?? '撤去できませんでした', 'warn');
+      return;
+    }
+    const { guests, chest } = giantHub.lastDismantle;
+    hud.toast(`Hubを撤去しました（${this.game.creative ? '' : '部品一式は持ち物へ。'}保管したアイテムは残っています）`, 'good');
+    if (chest) hud.toast(`中に置いていた設備${guests ? `${guests}台` : ''}の素材と中身は、出口の前のチェストに入れました`, 'good');
+    if (giantHub.record.length) hud.toast('設備の位置と向きを記録しました。Hubを建て直すと、素材を持っている分だけ元の位置に建ちます');
+    this.refreshPreview();
   }
 
   removeBuilding(building, def) {
@@ -1945,14 +1984,17 @@ export class BuildMode {
     if (!this.active || !this.cursor) {
       renderer.hideGhost();
       renderer.showRemoveHighlight(null);
+      renderer.showBadCells(null);
       return;
     }
     if (this.removeMode) {
+      renderer.showBadCells(null);
       renderer.hideGhost();
       renderer.showRemoveHighlight(this.removalPreview());
       return;
     }
     renderer.showRemoveHighlight(null);
+    renderer.showBadCells(null);
     const def = this.selectedDef;
     if (!def) {
       renderer.hideGhost();
@@ -2048,6 +2090,7 @@ export class BuildMode {
     const y = this.cursor.y ?? 0;
     const check = this.game.factory.checkPlacement(def.id, this.cursor.x, this.cursor.z, this.rotation, { y });
     this.lastCheck = check;
+    renderer.showBadCells(check.bad ?? null, check.y ?? y); // 巨大Hub: 建てられないマスを赤く示す
     // 上書き設置はパイプ・ベルトの向きにそろえて表示する
     renderer.showGhost(def, this.cursor.x, this.cursor.z, check.rotation ?? this.rotation, check.ok, check.y ?? y);
   }

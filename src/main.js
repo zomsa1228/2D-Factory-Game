@@ -34,12 +34,14 @@ import { Player } from './entities/player.js';
 import { Inventory } from './systems/inventory.js';
 import { Factory } from './systems/factory.js';
 import { ManualMining } from './systems/manualMining.js';
-import { HubSystem, buildHubComplex } from './systems/hub.js';
+import { HubSystem, buildHubComplex, clearSite } from './systems/hub.js';
+import { GIANT_HUB_ID } from './systems/giantHub.js';
 import { MapPoints } from './systems/mapPoints.js';
 import { BuildMemo } from './systems/buildMemo.js';
 import { StorySystem } from './systems/story.js';
 import { CodexSystem } from './systems/codex.js';
 import { LandingScene } from './systems/landingScene.js';
+import { HubUpgrade } from './ui/giantHubUi.js';
 import { FactoryOverview } from './systems/factoryOverview.js';
 import { TutorialGuide } from './ui/tutorialGuide.js';
 import { buildEscapePodModel } from './render/models.js';
@@ -124,6 +126,8 @@ initViewScale();
 
 /** Hub の納品の倉庫（ロケットの横のコンテナ）の口。Hub の中心からのずれ（回転0。models.js の hub_crate の位置） */
 const HUB_DEPOT = { x: -1.3, y: 0.9, z: -2.05 };
+/** 巨大Hub の倉庫: 発射台の東側（発射台の真ん中から） */
+const GIANT_HUB_DEPOT = { x: 1.05, y: 0.55, z: 0 };
 const PURITY_NAMES = { low: '低純度', normal: '通常純度', high: '高純度' };
 
 /** 1辺のブロック数からサイズ名を引く（古いセーブ用） */
@@ -306,7 +310,7 @@ class Game {
     this.renderer.isTreeCut = (id) => this.cutTrees.has(id);
     this.renderer.isGrassPicked = (id) => this.pickedGrass.has(id);
     this.renderer.removedRocks = this.removedRocks;
-    this.renderer.isCoverBlocked = (x, z) => Boolean(this.grid.get(x, z)) || this.factory.hasGroundFoundation(x, z) || this.factory.challengeAreas.has(`${x},${z}`);
+    this.renderer.isCoverBlocked = (x, z) => Boolean(this.grid.get(x, z)) || this.factory.hasGroundFoundation(x, z) || this.factory.challengeAreas.has(`${x},${z}`) || this.factory.giantHub.contains(x, z);
     this.renderer.buildTerrain(this.worldConfig, this.layout);
     this.farmRenderer = new FarmRenderer(this.scene, this);
     this.playerModel = this.renderer.createPlayer();
@@ -331,7 +335,8 @@ class Game {
     this.events.on('hub:launchStage', (id) => {
       if (id !== 'liftoff' || !this.hubBuilding) return;
       const p = this.player.position;
-      const d = Math.hypot(p.x - this.hubBuilding.x - 4, p.z - this.hubBuilding.z - 4);
+      const pad = this.launchPad;
+      const d = Math.hypot(p.x - pad.x, p.z - pad.z);
       if (d < 40) this.cameraRig.shake(1.2 * (1 - d / 40) + 0.2);
     });
     this.bgm = new BgmSystem(this);
@@ -344,8 +349,9 @@ class Game {
       this.hud.toast('先にHubを建てよう', 'warn');
     };
     this.factory.hubArea = () => this.startArea;
+    this.factory.giantHub.clearObstacles = (x, z, width, depth) => clearSite(this, x, z, width, depth);
     this.events.on('building:placed', (building) => {
-      if (building.typeId === 'hub') this.hubEverBuilt = true;
+      if (this.data.buildings.get(building.typeId).kind === 'hub') this.hubEverBuilt = true;
     });
     this.events.on('building:placed', (building) => {
       this.renderer.addBuilding(building);
@@ -401,8 +407,9 @@ class Game {
       this.overlay?.showDamage(target.center, amount, killed);
       if (this.fpAim?.eyeMode) this.fpAim.showHit(killed);
     });
-    this.renderer.isFloorCell = (x, z) => this.factory.foundationAt.has(`${x},${z}`);
+    this.renderer.isFloorCell = (x, z) => this.factory.foundationAt.has(`${x},${z}`) || this.factory.giantHub.contains(x, z);
     this.renderer.groundLevelAt = (x, z) => this.factory.groundLevel(x, z);
+    this.renderer.hubPartList = () => this.factory.giantHub.standingParts();
     this.renderer.terrainTopAt = (x, z) => this.factory.terrainTop(x, z);
     this.renderer.surfaceAt = (x, z) => this.factory.surfaceHeight(x, z);
     // カメラの地形よけ（2026-12-04: カメラが山・崖の裏や地面の中に入る不具合の修正）
@@ -456,6 +463,7 @@ class Game {
     this.hud = new Hud(this, uiRoot);
     this.hud.refreshMute();
     this.panels = new Panels(this, uiRoot);
+    this.hubUpgrade = new HubUpgrade(this); // 小さい Hub から巨大Hubへの建て替え（#760）
     this.overview = new FactoryOverview(this); // 工場を見渡す（#727）
     this.miningDialog = new MiningDialog(this, uiRoot);
     this.logiComms = new LogiComms(this, uiRoot);
@@ -620,6 +628,7 @@ class Game {
     this.inventory.loadFrom({});
     for (const entry of this.data.config.startInventory?.items ?? []) this.inventory.add(entry.item, entry.amount);
     this.hub.loadFrom({});
+    this.hub.giant = (this.worldConfig.generator ?? 1) >= 5; // 巨大Hub（#760）は、この版から後に作ったワールドで建つ
     this.tutorialGuide?.reset();
     this.mapPoints.loadFrom({});
     this.buildMemo.loadFrom(null);
@@ -677,7 +686,7 @@ class Game {
 
   /** その草が今取れるか（取っていない・上に設備や土台がない） */
   canPickGrass(grass) {
-    return !this.pickedGrass.has(grass.id) && !this.grid.get(grass.x, grass.z) && !this.factory.hasGroundFoundation(grass.x, grass.z);
+    return !this.pickedGrass.has(grass.id) && !this.grid.get(grass.x, grass.z) && !this.factory.hasGroundFoundation(grass.x, grass.z) && !this.factory.giantHub.contains(grass.x, grass.z);
   }
 
   /** その草から採れる種。草の場所で決まるので、摘む前の表示と採れる物が必ず同じになる */
@@ -819,8 +828,7 @@ class Game {
     // 2026-12-16: 最後に使ったベッドがあればその横で起きる。無ければ Hub の前
     const bedSpot = this.respawnBedSpot();
     const hub = this.hubBuilding;
-    const def = this.data.buildings.get('hub');
-    const x = bedSpot ? bedSpot.x : hub ? hub.x + def.size.width / 2 : this.layout.spawn.x;
+    const x = bedSpot ? bedSpot.x : hub ? this.hubEntrance.x : this.layout.spawn.x;
     const z = bedSpot ? bedSpot.z : hub ? hub.z - 2 : this.layout.spawn.z;
     const y = bedSpot ? bedSpot.y : this.factory.groundLevel(Math.floor(x), Math.floor(z));
     this.player.loadFrom({ x, y, z, facingAngle: 0, health: this.player.maxHealth });
@@ -858,8 +866,11 @@ class Game {
     }
     const def = this.data.buildings.get(bed.typeId);
     const center = footprintCenter(bed.x, bed.z, def.size, bed.rotation);
-    // ベッドの横（回転0で東）の地面。置けなければベッドの上
-    const side = DIRS[(bed.rotation + 1) % 4];
+    // ベッドの横（回転0で東）の地面。壁ぎわなら反対の横。置けなければベッドの上
+    const bx = Math.floor(center.x);
+    const bz = Math.floor(center.z);
+    const walled = (dir) => this.factory.walls.blocksFlow(bx, bz, bx + dir.x, bz + dir.z, bed.y ?? 0);
+    const [side = DIRS[(bed.rotation + 1) % 4]] = [DIRS[(bed.rotation + 1) % 4], DIRS[(bed.rotation + 3) % 4]].filter((dir) => !walled(dir));
     const sx = center.x + side.x * 1;
     const sz = center.z + side.z * 1;
     const ref = (bed.y ?? 0) + 1.5;
@@ -1240,17 +1251,48 @@ class Game {
     this.gunCraft.tick(this.panels.benchCraft === this.gunCraft);
     this.saveSystem.tick();
     this.checkHubComplex();
+    if (this.loop.tickCount % 30 === 0) this.syncGiantHub();
+    this.updateRangeAmmo();
   }
 
   /** チュートリアルを終えたら（飛ばしたら）Hub の複合施設を建てる（2026-12-16、1回だけ） */
   checkHubComplex() {
-    if (this.hubComplexBuilt || !this.hubBuilding || (this.hub.growthStage ?? 0) < 3) return;
+    if (this.hubComplexBuilt || this.hubBuilding?.typeId !== 'hub' || (this.hub.growthStage ?? 0) < 3) return;
     this.hubComplexBuilt = true;
     const result = buildHubComplex(this);
     if (!result) return;
     this.hud.toast(result.skipped
       ? `Hub が壁で囲まれた複合施設になりました（ほかの物があった ${result.skipped} か所は建てていません）`
       : 'Hub が壁で囲まれた複合施設になりました。司令部・掲示板・ショップ・クラフトテーブル・射撃演習所があります', 'good');
+  }
+
+  /** 巨大Hub（#760）: 課題の進みに合わせて施設を増やし、増えたら知らせる */
+  syncGiantHub() {
+    const { giantHub } = this.factory;
+    if (!giantHub.core) return;
+    const names = giantHub.sync();
+    const bed = giantHub.parts.get('bed');
+    if (bed && !this.factory.buildings.has(this.respawnBedId)) this.respawnBedId = bed.id;
+    if (!names.length) return;
+    this.hud.toast(`Hubに${names.join('・')}ができました`, 'good');
+    // 中に立っていたら外へ出す
+    const spot = this.freeSpotNear(this.player.position);
+    if (spot) Object.assign(this.player.position, spot);
+  }
+
+  /** 体が設備に埋まっているとき、いちばん近い空いたマスの真ん中。埋まっていなければ null */
+  freeSpotNear({ x, y = 0, z }) {
+    const { factory } = this;
+    const blocked = (cx, cz) => factory.walkBlocked(cx, cz, y, 0.4, 1.6);
+    const cx = Math.floor(x);
+    const cz = Math.floor(z);
+    if (!blocked(cx, cz)) return null;
+    for (let r = 1; r <= 12; r += 1) {
+      const ring = [];
+      for (let dx = -r; dx <= r; dx += 1) for (let dz = -r; dz <= r; dz += 1) if (Math.max(Math.abs(dx), Math.abs(dz)) === r && !blocked(cx + dx, cz + dz)) ring.push({ x: cx + dx + 0.5, z: cz + dz + 0.5 });
+      if (ring.length) return ring.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+    }
+    return null;
   }
 
   /** プレイヤーがクラフトテーブル（2026-12-16）の近くにいるか */
@@ -1272,7 +1314,7 @@ class Game {
   isNearHub() {
     const hubBuilding = this.hubBuilding;
     if (!hubBuilding) return false;
-    const def = this.data.buildings.get('hub');
+    const def = this.hubDef;
     const position = this.player.position;
     const dx = Math.max(hubBuilding.x - position.x, 0, position.x - (hubBuilding.x + def.size.width));
     const dz = Math.max(hubBuilding.z - position.z, 0, position.z - (hubBuilding.z + def.size.depth));
@@ -1284,7 +1326,7 @@ class Game {
     const hub = this.hubBuilding;
     const fuel = hub?.fuel;
     if (!fuel?.amount) return;
-    const def = this.data.buildings.get('hub');
+    const def = this.hubDef;
     if ((def.fuels ?? []).some((entry) => entry.item === fuel.item)) return;
     const toCloud = this.factory.cloud.add(fuel.item, fuel.amount);
     const rest = fuel.amount - toCloud;
@@ -1362,15 +1404,99 @@ class Game {
   }
 
   distanceToHub() {
-    const hub = this.hubBuilding;
-    if (!hub) return Infinity;
-    const def = this.data.buildings.get('hub');
-    return Math.hypot(this.player.position.x - (hub.x + def.size.width / 2), this.player.position.z - (hub.z + def.size.depth / 2));
+    const pad = this.launchPad;
+    return pad ? Math.hypot(this.player.position.x - pad.x, this.player.position.z - pad.z) : Infinity;
   }
 
+  /** 建っている Hub（巨大Hub なら本体）。無ければ null */
   get hubBuilding() {
+    const { giantHub } = this.factory;
+    if (giantHub.core) return giantHub.core;
     for (const building of this.factory.buildings.values()) if (building.typeId === 'hub') return building;
     return null;
+  }
+
+  /** このワールドで建てる Hub の設備ID。巨大Hub（#760）は新しいワールドと、建て替えたワールドで建つ */
+  get hubTypeId() {
+    return this.hub?.giant ? GIANT_HUB_ID : 'hub';
+  }
+
+  /** 建っている Hub（無ければこれから建てる Hub）の設備データ */
+  get hubDef() {
+    return this.data.buildings.get(this.hubBuilding?.typeId ?? this.hubTypeId);
+  }
+
+  /** Hub の敷地の真ん中。無ければ null */
+  get hubCenter() {
+    const hub = this.hubBuilding;
+    return hub ? footprintCenter(hub.x, hub.z, this.hubDef.size, hub.rotation ?? 0) : null;
+  }
+
+  /** 打ち上げロケットのある所の真ん中（小さい Hub では本体の真ん中）。無ければ null */
+  get launchPad() {
+    const hub = this.hubBuilding;
+    if (!hub) return null;
+    const rect = interactionRect(this.hubDef, hub);
+    return { x: rect.x + rect.width / 2, z: rect.z + rect.depth / 2 };
+  }
+
+  /** Hub の正面（倒れたあとに戻る所の x） */
+  get hubEntrance() {
+    const hub = this.hubBuilding;
+    return { x: hub.x + (hub.typeId === GIANT_HUB_ID ? 7 : this.hubDef.size.width / 2), z: hub.z - 2 };
+  }
+
+  /** Hub の発電機: 小さい Hub は本体、巨大Hub は中のバイオマス発電機（まだ無ければ null） */
+  get hubGenerator() {
+    const { giantHub } = this.factory;
+    return giantHub.core ? giantHub.parts.get('burner') ?? null : this.hubBuilding;
+  }
+
+  /* ---------------- 射撃場（#760: 中では弾が減らず、外へ持ち出せない） ---------------- */
+  /** 射撃場に入ったときの弾倉を覚えておき、出たら戻す */
+  updateRangeAmmo() {
+    const { x, z } = this.player.position;
+    const inside = this.factory.giantHub.inRange(x, z);
+    if (inside === Boolean(this.rangeAmmo)) return;
+    if (inside) this.rangeAmmo = { magazines: new Map(this.ammo), arrows: false };
+    else {
+      // 射撃場の中で初めて持った銃は、入る前の弾数が無いので空に戻る
+      this.ammo = this.rangeAmmo.magazines;
+      this.rangeAmmo = null;
+      this.stopReload();
+      this.burst = null;
+    }
+    this.hud.renderHotbar();
+  }
+
+  /** 弾薬補給: 手に持っている銃を満タンにする（射撃場の中だけの弾） */
+  refillRangeAmmo() {
+    this.updateRangeAmmo();
+    const entry = this.hotbar.selectedEntry;
+    const equip = entry && this.hotbar.isAvailable(entry) ? this.hotbar.equipOf(entry) : null;
+    if (!this.rangeAmmo || (!equip?.magazine && equip?.type !== 'bow')) {
+      this.hud.toast('銃か弓を手に持ってから使ってください', 'warn');
+      return;
+    }
+    if (equip.type === 'bow') this.rangeAmmo.arrows = true;
+    else {
+      this.stopReload();
+      this.ammo.set(entry.item, equip.magazine);
+      this.gunAudio?.cue?.(equip, 'magIn');
+    }
+    this.hud.toast(`${this.hotbar.nameOf(entry)}に${equip.type === 'bow' ? '矢' : '弾'}を補給しました（射撃場の中だけ）`, 'good');
+    this.hud.renderHotbar();
+  }
+
+  /** 撃った銃の弾倉を1発減らす。射撃場の中では減らさない */
+  spendRound(item, equip) {
+    if (!this.rangeAmmo) this.ammo.set(item, this.ammoLeft(item, equip) - 1);
+    this.hud.renderHotbar();
+  }
+
+  /** 弾（矢）を持っているか。射撃場の中では減らないので、弓は弾薬補給を使えば撃てる */
+  hasSpareAmmo(equip) {
+    return !equip.ammo || this.creative || this.inventory.count(equip.ammo) > 0 || Boolean(this.rangeAmmo?.arrows && equip.type === 'bow');
   }
 
   /* ---------------- 脱出ポッド（2026-12-17） ---------------- */
@@ -1462,8 +1588,9 @@ class Game {
   showDelivery(moved) {
     const hub = this.hubBuilding;
     if (!hub) return;
-    const center = footprintCenter(hub.x, hub.z, this.data.buildings.get('hub').size, hub.rotation);
-    const depot = rotateVector(HUB_DEPOT.x, HUB_DEPOT.z, hub.rotation);
+    const center = this.launchPad;
+    const at = hub.typeId === GIANT_HUB_ID ? GIANT_HUB_DEPOT : HUB_DEPOT;
+    const depot = rotateVector(at.x, at.z, hub.rotation);
     const target = { x: center.x + depot.x, y: (hub.y ?? 0) + HUB_DEPOT.y, z: center.z + depot.z };
     const { position } = this.player;
     const from = { x: position.x, y: position.y + 1.1, z: position.z };
@@ -1553,7 +1680,7 @@ class Game {
         def,
         distance: Math.hypot(dx, dz),
         range: def.kind === 'hub' ? range : range * 0.7,
-        label: def.kind === 'hub' ? 'Hubを開く（納品・クラフトテーブル）' : `${def.name}を開く`,
+        label: def.kind === 'hub' ? (def.core ? 'ロケット発射台を開く（納品・打ち上げ）' : 'Hubを開く（納品・クラフトテーブル）') : def.rangeSupply ? '弾薬補給を使う' : `${def.name}を開く`,
         markerPosition: { x: center.x, y: (building.y ?? 0) + (def.size.height ?? 1) + 0.9, z: center.z },
       });
     }
@@ -1857,6 +1984,7 @@ class Game {
     if (target.kind === 'escapePod') return this.hitEscapePod(target.building);
     const facility = target.kind === 'building' ? this.data.buildings.get(target.building.typeId) : null;
     if (target.kind === 'hub') this.panels.open('hub');
+    else if (facility?.rangeSupply) this.refillRangeAmmo();
     else if (facility?.kind === 'hub_facility') {
       // Hub 複合施設の設備（2026-12-16）: Hub の画面をその施設のタブで開く
       this.panels.hubTab = facility.hubTab;
@@ -2654,7 +2782,7 @@ class Game {
       if (this.reloadState.perRound && this.ammoLeft(this.reloadState.item, equip) > 0) this.stopReload();
       else return;
     }
-    if (equip.type === 'bow' && !this.creative && this.inventory.count(equip.ammo) <= 0) {
+    if (equip.type === 'bow' && !this.hasSpareAmmo(equip)) {
       this.combat.setCooldown(tick, { cooldownSeconds: 0.3 });
       if (performance.now() - (this.dryHintAt ?? -1e9) > 3000) {
         this.dryHintAt = performance.now();
@@ -2671,7 +2799,7 @@ class Game {
       if (performance.now() - (this.dryHintAt ?? -1e9) > 3000) {
         this.dryHintAt = performance.now();
         const ammoName = equip.ammo ? this.data.itemName(equip.ammo) : '弾';
-        if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) this.hud.toast(`${ammoName}がありません。組立機か装備製作台で作れます`, 'warn');
+        if (!this.hasSpareAmmo(equip)) this.hud.toast(this.rangeAmmo ? '弾薬補給で弾を入れられます' : `${ammoName}がありません。組立機か装備製作台で作れます`, 'warn');
         else this.hud.toast(guideText('弾切れです。{reload} でリロードします'), 'warn');
       }
       return;
@@ -2742,8 +2870,7 @@ class Game {
     if (equip.boltAction || equip.leverAction) this.playerModel.cock?.();
     const item = this.hotbar.selectedEntry?.item;
     if (equip.magazine && item) {
-      this.ammo.set(item, this.ammoLeft(item, equip) - 1);
-      this.hud.renderHotbar();
+      this.spendRound(item, equip);
     }
     this.afterShot(equip, aim);
     const muzzle = this.playerModel.muzzle?.() ?? { x: origin.x + Math.sin(angle) * 0.4, y: origin.y, z: origin.z + Math.cos(angle) * 0.4 };
@@ -2801,8 +2928,7 @@ class Game {
     fp.kick(equip);
     const item = this.hotbar.selectedEntry?.item;
     if (equip.magazine && item) {
-      this.ammo.set(item, this.ammoLeft(item, equip) - 1);
-      this.hud.renderHotbar();
+      this.spendRound(item, equip);
     }
     if (equip.type !== 'bow') this.afterShot(equip, null);
   }
@@ -2870,8 +2996,7 @@ class Game {
     if (equip.pumpAction) this.playerModel.cock?.(); // ポンプを引く動き
     const item = this.hotbar.selectedEntry?.item;
     if (item) {
-      this.ammo.set(item, this.ammoLeft(item, equip) - 1);
-      this.hud.renderHotbar();
+      this.spendRound(item, equip);
     }
     this.afterShot(equip, null);
   }
@@ -2880,6 +3005,7 @@ class Game {
   takeAmmo(equip, count) {
     if (!equip.ammo) return count;
     if (this.creative) return count;
+    if (this.rangeAmmo) return equip.type === 'bow' ? count : Math.min(count, this.inventory.count(equip.ammo)); // 射撃場の中では減らない
     return this.inventory.remove(equip.ammo, count);
   }
 
@@ -2925,8 +3051,8 @@ class Game {
     if (!equip?.magazine || this.reloadState) return;
     if (this.ammoLeft(entry.item, equip) >= equip.magazine) return;
     // 弾は作る（2026-12-05 ユーザー）。手持ちに弾がなければ込められない
-    if (equip.ammo && !this.creative && this.inventory.count(equip.ammo) <= 0) {
-      this.hud.toast(`${this.data.itemName(equip.ammo)}がありません。組立機か装備製作台で作れます`, 'warn');
+    if (!this.hasSpareAmmo(equip)) {
+      this.hud.toast(this.rangeAmmo ? '弾薬補給で弾を入れられます' : `${this.data.itemName(equip.ammo)}がありません。組立機か装備製作台で作れます`, 'warn');
       return;
     }
     this.burst = null;
@@ -2985,7 +3111,7 @@ class Game {
               state.rounds += 1;
               this.gunAudio?.cue(state.equip, 'shellLoad');
             }
-            const more = got > 0 && left + 1 < state.equip.magazine && (this.creative || !state.equip.ammo || this.inventory.count(state.equip.ammo) > 0);
+            const more = got > 0 && left + 1 < state.equip.magazine && this.hasSpareAmmo(state.equip);
             if (more) state.until = now + state.perRound * 1000;
             else {
               state.phase = 'close';
@@ -3566,13 +3692,14 @@ class Game {
     }
     this.cameraRig.closeUpAllowed = !landingTarget && !riddenTrain && !driven;
     this.updateRoofs();
+    this.hubUpgrade.update(deltaSeconds);
     this.fpAim.update(deltaSeconds); // 構え（一人称）: カメラの目の位置・手前の武器・照準
     this.cameraRig.update(deltaSeconds);
     this.renderer.shiftFog(this.cameraRig.distanceShift);
 
     this.renderer.update(deltaSeconds, (buildingId) => {
       const building = this.factory.buildings.get(buildingId);
-      if (building?.typeId === 'hub') return { shuttleProgress: this.hub.shuttleProgress, launchStage: this.hub.launchStage, ready: this.hub.state === 'ready', filled: Object.keys(this.hub.delivered).length > 0, generating: building.generating ?? 0, roundTripSeconds: this.hub.roundTripTicks / this.hub.tps, growth: this.hub.growthStage };
+      if (building && building === this.hubBuilding) return { shuttleProgress: this.hub.shuttleProgress, launchStage: this.hub.launchStage, ready: this.hub.state === 'ready', filled: Object.keys(this.hub.delivered).length > 0, generating: building.generating ?? 0, powered: Boolean(this.factory.giantHub.parts.get('burner')), roundTripSeconds: this.hub.roundTripTicks / this.hub.tps, growth: this.hub.growthStage };
       if (building?.typeId === 'space_elevator') return { shuttleProgress: this.hub.elevator.shuttleProgress };
       if (building?.typeId === 'target_dummy') return { down: this.combat.down.has(buildingId), hitAge: building.lastHitTick === undefined ? 9 : (this.loop.tickCount - building.lastHitTick) / 60 };
       const def = building ? this.data.buildings.get(building.typeId) : null;

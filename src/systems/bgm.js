@@ -132,6 +132,11 @@ export class BgmSystem {
   hubZone(x, z) {
     const hub = this.game.hubBuilding;
     if (!hub) return null;
+    if (hub.typeId !== 'hub') {
+      if (this.game.factory.giantHub.contains(x, z)) return 'inside';
+      const center = this.game.hubCenter;
+      return Math.hypot(x - center.x, z - center.z) <= HUB_AROUND_RADIUS ? 'around' : null;
+    }
     const built = this.game.hubComplexBuilt;
     const minX = built ? hub.x - HUB_SITE.hubX : hub.x;
     const minZ = built ? hub.z - HUB_SITE.hubZ : hub.z;

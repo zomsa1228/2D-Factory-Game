@@ -20,6 +20,8 @@ import { BUILD_CATEGORIES, buildCategoryOf } from '../systems/buildMode.js';
 
 const REFRESH_MS = 200;
 /** 案内を画面の中に差し込むパネル。ほかの画面（オプション・セーブなど）を開いている間は案内を出さない */
+/** Hub の画面のタブと、それを開く巨大Hubの施設 */
+const HUB_TAB_PARTS = { deliver: 'delivery', workbench: 'craft' };
 const GUIDED_PANELS = new Set(['hub', 'machine', 'sonar', 'inventory']);
 /** 電柱を立てる間隔（電線の最大の長さより短くして、次のつなぎ先が見えるようにする） */
 const POLE_SPAN = 36;
@@ -321,6 +323,7 @@ export class TutorialGuide {
 
   startGoals() {
     const { game } = this;
+    const { size } = game.hubDef;
     const hasParts = () => game.factory.materials.count('hub_parts') > 0;
     return [
       { label: '動いてみる', next: () => this.moveStep() },
@@ -332,20 +335,20 @@ export class TutorialGuide {
       { label: '建てる場所を探す', next: () => {
         if (!hasParts()) return null;
         const spot = this.hubSpot();
-        const at = this.spotPoint('hub', spot);
+        const at = this.spotPoint(game.hubTypeId, spot);
         if (this.distanceTo(at) > 14 && !game.buildMode.active) return this.walkStep(at, '光る枠');
         return this.once('hub_site', 4500, game.buildMode.active) ? null
-          : { text: '広くて平らな所を探す。光る枠の所なら建てられます', role: 'Hub は 5×5 マス。納品・手作り・発電の拠点になるので、周りに広い空きがある所が向いています', at, holo: this.holo('hub', spot) };
+          : { text: '広くて平らな所を探す。光る枠の所なら建てられます', role: `Hub は ${size.width}×${size.depth} マス。納品・手作り・発電の拠点になるので、周りに広い空きがある所が向いています`, at, holo: this.holo(game.hubTypeId, spot) };
       } },
-      { label: 'Hub を建てる', next: () => this.placeStep('hub', this.hubSpot(), { teachRotate: true, teachCost: true }) },
+      { label: 'Hub を建てる', next: () => this.placeStep(game.hubTypeId, this.hubSpot(), { teachRotate: !game.hub.giant, teachCost: true }) },
     ];
   }
 
   hubSpot() {
-    const { hub } = this.game.layout;
-    const def = this.game.data.buildings.get('hub');
-    const center = footprintCenter(hub.x, hub.z, def.size, 0);
-    return this.spotFor('hub', 'hub', center, { margin: 0 });
+    const { game } = this;
+    const { hub } = game.layout;
+    const center = footprintCenter(hub.x, hub.z, game.data.buildings.get('hub').size, 0);
+    return this.spotFor('hub', game.hubTypeId, center, { margin: 0 });
   }
 
   goals_phase0_1(needs) {
@@ -359,9 +362,9 @@ export class TutorialGuide {
     return [
       { label: '製錬炉を置く', next: () => this.ownStep('smelter') },
       { label: '製作機を置く', next: () => this.ownStep('constructor') },
-      { label: 'Hub で発電する', next: () => this.fuelStep(this.game.hubBuilding) },
-      { label: '製錬炉へ電気を送る', next: () => this.powerStep(this.game.hubBuilding, this.find('smelter')) },
-      { label: '製作機へ電気を送る', next: () => this.powerStep(this.game.hubBuilding, this.find('constructor')) },
+      { label: 'Hub で発電する', next: () => this.fuelStep(this.game.hubGenerator) },
+      { label: '製錬炉へ電気を送る', next: () => this.powerStep(this.game.hubGenerator, this.find('smelter')) },
+      { label: '製作機へ電気を送る', next: () => this.powerStep(this.game.hubGenerator, this.find('constructor')) },
       { label: '製作機で鉄板を作る', next: () => this.produceNeeds(needs, { iron_plate: 'constructor', iron_ingot: 'smelter' }) },
     ];
   }
@@ -390,7 +393,7 @@ export class TutorialGuide {
       { label: '製錬炉から製作機へベルトを引く', next: () => this.lineStep((line) => this.beltStep(line.smelter, line.constructor_)) },
       { label: '作る物を選ぶ', next: () => this.lineStep((line) => this.recipeStep(line.smelter, 'copper_ingot') ?? this.recipeStep(line.constructor_, 'wire')) },
       { label: 'ラインへ電気を送る', next: () => this.lineStep((line) => {
-        const source = this.find('biomass_burner') ?? this.game.hubBuilding;
+        const source = this.find('biomass_burner') ?? this.game.hubGenerator;
         return this.fuelStep(source) ?? this.powerStep(source, line.constructor_) ?? this.powerStep(source, line.smelter) ?? this.powerStep(source, line.miner);
       }) },
       { label: 'できたワイヤーを取り出す', next: () => this.lineStep((line) => {
@@ -408,7 +411,7 @@ export class TutorialGuide {
 
   goals_phase0_5(needs) {
     return [
-      { label: '装備製作台を置く', next: () => this.ownStep('equipment_workshop') },
+      ...(this.game.factory.giantHub.core ? [] : [{ label: '装備製作台を置く', next: () => this.ownStep('equipment_workshop') }]), // 巨大Hubには中にある
       { label: '短剣を作る', next: () => this.planStep(needs) },
     ];
   }
@@ -416,7 +419,7 @@ export class TutorialGuide {
   goals_phase0_cook(needs) {
     const missing = () => needs.reduce((sum, entry) => sum + entry.amount - this.game.inventory.count(entry.item), 0);
     const cooker = () => this.find('cooker');
-    const source = () => this.find('biomass_burner') ?? this.game.hubBuilding;
+    const source = () => this.find('biomass_burner') ?? this.game.hubGenerator;
     const fishLeft = () => {
       const oven = cooker();
       const inside = (oven?.inputs?.fish ?? 0) + (oven?.output?.item === 'cooked_fish' ? oven.output.amount : 0);
@@ -450,8 +453,9 @@ export class TutorialGuide {
     return true;
   }
 
+  /** 自分で置いた設備（巨大Hubの施設は数えない） */
   find(typeId) {
-    for (const building of this.game.factory.buildings.values()) if (building.typeId === typeId) return building;
+    for (const building of this.game.factory.buildings.values()) if (building.typeId === typeId && !building.hubId) return building;
     return null;
   }
 
@@ -465,7 +469,8 @@ export class TutorialGuide {
 
   centerOf(building, height = 1) {
     const def = this.game.data.buildings.get(building.typeId);
-    const center = footprintCenter(building.x, building.z, def.size, building.rotation);
+    // 巨大Hubの本体はロケット発射台
+    const center = def.core ? this.game.launchPad : footprintCenter(building.x, building.z, def.size, building.rotation);
     return { x: center.x, y: (building.y ?? 0) + height, z: center.z };
   }
 
@@ -568,6 +573,8 @@ export class TutorialGuide {
       if (panels.hubTab === tab) return inside();
       return { text: `光っているタブ「${label}」を<kb>クリック</kb><touch>1本指でタップ</touch><pad>[LB]・[RB]で選ぶ</pad>`, ui: [`.panel .tab[data-tab="${tab}"]`] };
     }
+    const part = game.factory.giantHub.parts.get(HUB_TAB_PARTS[tab]);
+    if (part) return this.machineStep(part, inside);
     const hub = game.hubBuilding;
     return this.interactStep({ at: this.centerOf(hub, 3.4), name: 'Hub', match: (c) => c.building?.id === hub.id });
   }
@@ -704,7 +711,7 @@ export class TutorialGuide {
       return { text: `<kb>「製作」を長押し（{jump} なら1回押す）</kb><touch>「製作」を1本指で長押し</touch><pad>[X]を長押し</pad>して${label}を作る`, role: '短く押すと、手を離しても続けて作ります', ui: ['.craft-bench__button'], mistake: this.game.inventory.spaceFor(item) < recipe.outputs[0].amount ? { reason: '持ち物がいっぱいで作れません', fix: 'Hub の「保管」タブに、いらない物を入れて空きを作ります' } : null };
     };
     if (station === this.game.handcraft) return this.hubStep('workbench', 'クラフトテーブル', inside);
-    const bench = this.find('equipment_workshop');
+    const bench = this.find('equipment_workshop') ?? this.game.factory.giantHub.parts.get('equipment');
     return bench ? this.machineStep(bench, inside) : this.ownStep('equipment_workshop');
   }
 
@@ -726,6 +733,7 @@ export class TutorialGuide {
     const pole = def.kind === 'pole';
     const fits = (x, z) => {
       if (pole) return factory.checkPlacement(typeId, x, z, 0, { ignoreCost: true }).ok && !factory.grid.get(x, z) && !factory.grid.get(x - 1, z) && !factory.grid.get(x, z - 1) && !factory.grid.get(x - 1, z - 1);
+      if (def.core) return factory.checkPlacement(typeId, x, z, 0, { ignoreCost: true }).ok; // 木と岩は建てるときに片付く
       const y = factory.baseLevelFor(def, x, z, rotation);
       if (!factory.checkPlacement(typeId, x, z, rotation, { ignoreCost: true, y }).ok) return false;
       const size = rotatedSize(def.size, rotation);
@@ -762,11 +770,13 @@ export class TutorialGuide {
   }
 
   holo(typeId, spot, rotation = spot?.rotation) {
-    return spot ? { typeId, x: spot.x, z: spot.z, y: spot.y, rotation: rotation ?? 0 } : null;
+    return spot ? { typeId, x: spot.x, z: spot.z, y: spot.y, rotation: this.game.data.buildings.get(typeId).core ? 0 : rotation ?? 0 } : null; // 巨大Hubは回さない
   }
 
   /** Hub の前の空き地。Hub の後ろと左右は、あとで Hub が育つ場所なので空けておく */
   yard() {
+    const { core } = this.game.factory.giantHub;
+    if (core) return { x: core.x + 3, z: core.z + 27 }; // 巨大Hub: 発電機に近い、北の出入口の外
     const hub = this.game.hubBuilding;
     const center = this.centerOf(hub);
     const front = DIRS[hub.rotation];
@@ -980,7 +990,7 @@ export class TutorialGuide {
     }
     const mistake = this.noPower(building);
     const source = this.find('biomass_burner');
-    if (mistake) return this.fuelStep(game.hubBuilding) ?? (source ? this.fuelStep(source) : null) ?? { text: 'Hub か発電機の燃料と、電線のつながりを確かめる', at: this.centerOf(building, 2.6), mistake };
+    if (mistake) return (game.hubGenerator ? this.fuelStep(game.hubGenerator) : null) ?? (source ? this.fuelStep(source) : null) ?? { text: 'Hub か発電機の燃料と、電線のつながりを確かめる', at: this.centerOf(building, 2.6), mistake };
     const text = `${this.name(item)}ができあがるまで待つ（${have + made} / ${amount}）`;
     if (game.panels.isOpen && game.panels.current.context === building.id) return { text, role: '画面を閉じても、設備は動き続けます' };
     return this.leaveStep() ?? { text, role: '待っている間に、木や鉱石を集めておけます', at: this.centerOf(building, 2.6) };
@@ -1116,7 +1126,7 @@ export class TutorialGuide {
     const { seen } = this.memory;
     if (seen.line_materials) return null;
     return this.lineStep((line) => {
-      const { data, factory, hubBuilding } = this.game;
+      const { data, factory, hubGenerator } = this.game;
       const total = new Map();
       const add = (typeId, count) => {
         for (const entry of data.buildings.get(typeId).cost ?? []) total.set(entry.item, (total.get(entry.item) ?? 0) + entry.amount * count);
@@ -1124,7 +1134,7 @@ export class TutorialGuide {
       if (!factory.isUnlocked('miner')) return this.placeStep('miner', null);
       for (const typeId of ['miner', 'smelter', 'constructor']) add(typeId, 1);
       add('belt_mk1', BELT_GAP * 2);
-      const source = this.centerOf(this.find('biomass_burner') ?? hubBuilding);
+      const source = this.centerOf(this.find('biomass_burner') ?? hubGenerator);
       const poles = Math.ceil(Math.hypot(source.x - line.spots.miner.x, source.z - line.spots.miner.z) / POLE_SPAN) + 1;
       add('power_pole', poles);
       add('power_wire', poles + 3);

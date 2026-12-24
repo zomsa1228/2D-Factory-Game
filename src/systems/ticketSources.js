@@ -263,7 +263,8 @@ export class ChallengeSystem {
     const def = this.data.buildings.get(terminal.typeId);
     // 段階より広いエリアでは真ん中に寄せる
     const offset = Math.floor((def.area - layout.area) / 2);
-    const cellAt = (x, z) => localToWorldCell(def, terminal, x + offset, z + offset);
+    // 巨大Hubでは、床の5×5・7×7の線に合わせて端末の側（西）へ寄せる
+    const cellAt = (x, z) => localToWorldCell(def, terminal, x + (def.terminalCell ? 0 : offset), z + offset);
     const floor = terminal.y ?? 0;
     const placed = [];
     const fail = (what, reason) => {
@@ -438,7 +439,7 @@ export class ChallengeSystem {
     const inHeight = (y) => y >= floor && y < floor + AREA_HEIGHT;
     return [...this.factory.buildings.values()].filter((building) => {
       const kind = this.data.buildings.get(building.typeId);
-      if (!kind || kind.buildable === false || KEEP_KINDS.has(kind.kind) || kind.kind === 'wire') return false; // 電線は、つないだ設備と一緒に外れる
+      if (!kind || building.hubId || kind.buildable === false || KEEP_KINDS.has(kind.kind) || kind.kind === 'wire') return false; // 電線は、つないだ設備と一緒に外れる
       const y = building.y ?? 0;
       if (kind.kind === 'wall') {
         const box = wallBox(kind, building);
@@ -460,7 +461,8 @@ export class ChallengeSystem {
 
   /** 取り出し箱を置くマス（端末の隣。どの段階の排出口・投入口とも重ならない） */
   boxCell(terminal) {
-    return localToWorldCell(this.data.buildings.get(terminal.typeId), terminal, 1, 0);
+    const def = this.data.buildings.get(terminal.typeId);
+    return localToWorldCell(def, terminal, def.boxCell?.x ?? 1, def.boxCell?.z ?? 0);
   }
 
   /** 端末の横の取り出し箱（無ければ null） */

@@ -4088,3 +4088,54 @@ html.is-view-scaled #game-canvas {
   .hud-task--start .hud-task__name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hud-task--start .hud-task__guide { margin-top: 2px; padding: 1px 8px; min-height: 0; }
 }
+
+/* ---------- 巨大Hub（仕様 #760） ---------- */
+.overview-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.overview-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: center;
+  background: var(--well);
+  border: 1px solid var(--plate-edge);
+  padding: 6px 8px;
+}
+
+.overview-list li.is-off { color: var(--warn); }
+.overview-list li > span { display: inline-flex; align-items: center; gap: 4px; }
+.overview-list__where { margin-left: auto; color: var(--ink-dim); }
+
+.hub-record { margin-top: 12px; }
+.hub-record .item-summary li.is-short .num { color: var(--warn); }
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* 建て替えの範囲を見せている間の帯。通知と同じ所の先頭に出す */
+.hub-upgrade {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--plate);
+  border: 1px solid var(--line-dim);
+  padding: 8px 12px;
+  color: var(--ink);
+  pointer-events: auto;
+}
+
+.hub-upgrade[hidden] { display: none; }
+.hub-upgrade .button-row { justify-content: flex-end; }
+
+/* Hub のタブは最大7つ。幅の狭い画面では、文字を折らずに2段に並べる */
+.hub-tabs { flex-wrap: wrap; }
+.hub-tabs .tab { white-space: nowrap; }

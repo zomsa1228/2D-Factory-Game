@@ -10,7 +10,7 @@
 import { el } from './dom.js';
 import { icon } from './icons.js';
 import { guide } from './inputGuide.js';
-import { footprintCenter, rotatedSize } from '../world/buildGrid.js';
+import { rotatedSize } from '../world/buildGrid.js';
 
 const SCALES = [64, 128, 256, 512, 1024]; // 画面の幅に映るマス数
 const RES = 192; // 地形の絵の1辺の点の数
@@ -295,15 +295,14 @@ export class MapView {
       const transport = def.kind === 'belt' || def.kind === 'pipe' || def.kind === 'rail' || def.kind === 'truck_route';
       const { width: w, depth: d } = transport ? { width: 1, depth: 1 } : rotatedSize(def.size, building.rotation);
       const [px, py] = toPx(building.x, building.z + d); // 左上の角（画面の上が +Z）
-      ctx.fillStyle = def.kind === 'hub' ? '#f2b233' : transport ? 'rgba(40, 44, 50, 0.85)' : '#ddd7c9';
+      ctx.fillStyle = def.core ? 'rgba(242, 178, 51, 0.3)' : def.kind === 'hub' ? '#f2b233' : transport ? 'rgba(40, 44, 50, 0.85)' : '#ddd7c9';
       ctx.fillRect(px, py, Math.max(1.5, w * cell), Math.max(1.5, d * cell));
     }
   }
 
   drawHub({ ctx, toPx }) {
-    const hub = this.game.hubBuilding;
-    if (hub) {
-      const center = footprintCenter(hub.x, hub.z, this.game.data.buildings.get('hub').size, hub.rotation ?? 0);
+    const center = this.game.hubCenter;
+    if (center) {
       const [hx, hy] = toPx(center.x, center.z);
       ctx.fillStyle = '#f2b233';
       ctx.strokeStyle = '#1b1405';

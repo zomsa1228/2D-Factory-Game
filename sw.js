@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '25107cab1f1f';
+const VERSION = 'b4c1d2cc28e1';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -232,6 +232,7 @@ const PRECACHE = [
   "src/render/fpArms.js",
   "src/render/fpOptics.js",
   "src/render/gasModels.js",
+  "src/render/giantHubModels.js",
   "src/render/gunGlb.js",
   "src/render/hero/face.js",
   "src/render/hero/geo.js",
@@ -290,6 +291,7 @@ const PRECACHE = [
   "src/systems/fuelMigration.js",
   "src/systems/gameSettings.js",
   "src/systems/gear.js",
+  "src/systems/giantHub.js",
   "src/systems/gunAudio.js",
   "src/systems/gunMigration.js",
   "src/systems/gunsmith.js",
@@ -328,6 +330,7 @@ const PRECACHE = [
   "src/ui/dom.js",
   "src/ui/ending.js",
   "src/ui/endlessWorldDialog.js",
+  "src/ui/giantHubUi.js",
   "src/ui/hud.js",
   "src/ui/icons.js",
   "src/ui/inputGuide.js",

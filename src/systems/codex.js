@@ -10,6 +10,7 @@
  *
  * 建っている設備は少しずつ順番に見て回る（1回に SCAN_BUILDINGS 棟まで。大きな工場でも重くならないように）。
  */
+import { GIANT_HUB_ID } from './giantHub.js';
 import { ANIMALS } from './animals.js';
 
 const POLL_SECONDS = 0.5;
@@ -37,6 +38,7 @@ export function percentOf(done, total) {
 
 /** 図鑑に載せる施設か（古い版の設備・塗装・一時的に現れる物は載せない） */
 function isCodexBuilding(def) {
+  if (def.id === 'hub') return false; // 小さい Hub は、図鑑では今の Hub（hub_giant）と同じ物
   if (def.legacy || def.kind === 'paint' || def.placement === 'paint') return false;
   return def.buildable !== false || Boolean(def.hubPart);
 }
@@ -49,6 +51,7 @@ export class CodexSystem {
     /** まとめ置きの設備（1枚ずつ置かれる設備ID → 図鑑に載せる設備ID） */
     this.groups = new Map();
     for (const def of game.data.buildings.values()) if (def.groupOf) this.groups.set(def.groupOf, def.id);
+    this.groups.set('hub', GIANT_HUB_ID);
     this.reset();
     const { events } = game;
     events.on('building:placed', (building) => this.findBuilding(building?.typeId));

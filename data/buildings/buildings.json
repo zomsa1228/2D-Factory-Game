@@ -835,6 +835,188 @@
       "generatorSameAs": "biomass_burner"
     },
     {
+      "id": "hub_giant",
+      "name": "Hub",
+      "kind": "hub",
+      "model": "hub_giant",
+      "size": {
+        "width": 28,
+        "depth": 22,
+        "height": 3
+      },
+      "core": {
+        "x": 0,
+        "z": 0,
+        "width": 3,
+        "depth": 3
+      },
+      "placement": "ground",
+      "buildable": true,
+      "cost": [
+        {
+          "item": "hub_parts",
+          "amount": 1
+        }
+      ],
+      "unlockedAtStart": true,
+      "category": "special",
+      "description": "納品・技術解放の拠点。壁で囲まれた28×22マスの施設で、チュートリアルを進めると中の施設が増える。平らで空いた所に、「Hubの部品一式」で建てる（向きは変えられない）。空いた床には、ほかの設備も置ける。どこを撤去しても全体が一度に片付き、部品一式に戻る。空いた床に置いた設備の素材と中身は、出口の前のチェストに入る。保管したアイテムは失われない。ワールドに1つだけ。"
+    },
+    {
+      "id": "hub_delivery",
+      "name": "納品端末",
+      "kind": "hub_facility",
+      "hubTab": "deliver",
+      "category": "special",
+      "model": "hub_delivery",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub の中の、ロケットの横の端末。納品と課題を見て、品物を納める。"
+    },
+    {
+      "id": "hub_storage",
+      "name": "Hubの倉庫",
+      "kind": "hub_facility",
+      "hubTab": "cloud",
+      "category": "special",
+      "model": "storage",
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub の中の倉庫。クラウド倉庫を開く。"
+    },
+    {
+      "id": "hub_notice",
+      "name": "掲示板",
+      "kind": "hub_facility",
+      "hubTab": "deliver",
+      "category": "special",
+      "model": "hub_notice",
+      "size": {
+        "width": 4,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub の中央の大きな掲示板。納品と課題を見る。"
+    },
+    {
+      "id": "hub_market",
+      "name": "ショップ",
+      "kind": "hub_facility",
+      "hubTab": "shop",
+      "category": "special",
+      "model": "hub_market",
+      "size": {
+        "width": 3,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub の中の売店。チケットで品物を買う。"
+    },
+    {
+      "id": "hub_terminal",
+      "name": "拠点端末",
+      "kind": "hub_facility",
+      "hubTab": "overview",
+      "category": "special",
+      "model": "hub_terminal",
+      "size": {
+        "width": 3,
+        "depth": 1,
+        "height": 1.6
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "HQ の中の端末。課題と解放の進み具合、町の一覧、電力網をまとめて見る。"
+    },
+    {
+      "id": "hub_ammo",
+      "name": "弾薬補給",
+      "kind": "hub_facility",
+      "category": "special",
+      "model": "hub_ammo",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.6
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "射撃場の弾薬箱。手に持っている銃や弓に補給する。射撃場の中では弾が減らず、外へは持ち出せない。",
+      "rangeSupply": true
+    },
+    {
+      "id": "hub_challenge",
+      "name": "チャレンジ端末",
+      "kind": "challenge_terminal",
+      "category": "special",
+      "model": "hub_challenge",
+      "size": {
+        "width": 9,
+        "depth": 9,
+        "height": 1.8
+      },
+      "area": 9,
+      "terminalCell": {
+        "x": -1,
+        "z": 4
+      },
+      "boxCell": {
+        "x": -1,
+        "z": 3
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub の中の、9×9のチャレンジエリアの端末。端末で段階を選び、エリアの排出口から出る資源をベルトで投入口へ運ぶ。1分間に届いた数が目標に届けばクリア（チケットと称号）。"
+    },
+    {
+      "id": "hub_chest",
+      "name": "Hubのチェスト",
+      "kind": "storage",
+      "category": "storage",
+      "model": "storage_small",
+      "legacy": true,
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "ground",
+      "stacks": 24,
+      "manualOnly": true,
+      "takeOnly": true,
+      "unlockedWith": "hub_giant",
+      "cost": [],
+      "description": "Hub を撤去したときに出口の前にできるチェスト。Hub の空いた床に置いていた設備の素材と中身が全部入っている（いくらでも入る）。物を入れることはできず、空になれば撤去できる。"
+    },
+    {
       "id": "escape_pod",
       "name": "脱出ポッド",
       "kind": "escape_pod",
@@ -901,7 +1083,8 @@
       "buildable": false,
       "hubPart": true,
       "cost": [],
-      "description": "Hub 複合施設の司令部にある PC と Logi の通信台。クラウド倉庫を開く。隣のベッドが最初の復活地点。"
+      "description": "Hub 複合施設の司令部にある PC と Logi の通信台。クラウド倉庫を開く。隣のベッドが最初の復活地点。",
+      "legacy": true
     },
     {
       "id": "hub_board",
@@ -919,7 +1102,8 @@
       "buildable": false,
       "hubPart": true,
       "cost": [],
-      "description": "Hub 複合施設の中央の掲示板。納品と課題を見る（Hub の「納品」と同じ）。"
+      "description": "Hub 複合施設の中央の掲示板。納品と課題を見る（Hub の「納品」と同じ）。",
+      "legacy": true
     },
     {
       "id": "hub_shop",
@@ -937,7 +1121,8 @@
       "buildable": false,
       "hubPart": true,
       "cost": [],
-      "description": "Hub 複合施設の中央の売店。チケットで品物を買う（Hub の「ショップ」と同じ）。"
+      "description": "Hub 複合施設の中央の売店。チケットで品物を買う（Hub の「ショップ」と同じ）。",
+      "legacy": true
     },
     {
       "id": "hub_power_station",
@@ -955,7 +1140,8 @@
       "buildable": false,
       "hubPart": true,
       "cost": [],
-      "description": "Hub 複合施設の発電所の操作盤。Hub の「発電所」と同じ（燃料を入れる・送電）。"
+      "description": "Hub 複合施設の発電所の操作盤。Hub の「発電所」と同じ（燃料を入れる・送電）。",
+      "legacy": true
     },
     {
       "id": "death_crate",
