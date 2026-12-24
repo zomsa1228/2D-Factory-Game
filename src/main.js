@@ -85,6 +85,7 @@ import { readPendingWorld, clearPendingWorld, browserSaveWorld, makeWorldConfig,
 import { migrateLegacyPipes } from './systems/pipeLinks.js';
 import { migrateFluidFuels, migrateGasRecipes, migrateOldRecipes } from './systems/fuelMigration.js';
 import { FarmWorld, CROPS, PLANTABLE, FERTILIZERS, TRANSFORMER_MODES, repeaterDelayText } from './systems/farmWorld.js';
+import { EnemySystem } from './systems/enemies.js';
 import { ANIMALS } from './systems/animals.js';
 import { wallBox } from './systems/walls.js';
 import { SeeThrough } from './render/seeThrough.js';
@@ -118,6 +119,7 @@ function targetRank(candidate) {
   }
 }
 import { FarmRenderer } from './render/farmRenderer.js';
+import { EnemyRenderer } from './render/enemyRenderer.js';
 import { migrateSaveVersion } from './systems/migrations07.js';
 import { DeathCrates } from './systems/deathCrate.js';
 import { CaveExplorer } from './systems/caveExplorer.js';
@@ -299,6 +301,8 @@ class Game {
     this.rail = new RailSystem(this);
     this.farm = new FarmWorld(this); // 農場・牧場・信号回路（2026-12-05）
     this.combat.farm = this.farm;
+    this.enemies = new EnemySystem(this); // 場所ごとの敵（2026-12-24 仕様 #774〜#777）
+    this.combat.enemies = this.enemies;
     this.factory.farm = this.farm;
     this.lines = new LineSystem(this);
     this.factory.lines = this.lines; // 貨物駅が、路線の「積み込み」でも荷物を受け取るため
@@ -319,6 +323,7 @@ class Game {
     this.renderer.isCoverBlocked = (x, z) => Boolean(this.grid.get(x, z)) || this.factory.hasGroundFoundation(x, z) || this.factory.challengeAreas.has(`${x},${z}`) || this.factory.giantHub.contains(x, z);
     this.renderer.buildTerrain(this.worldConfig, this.layout);
     this.farmRenderer = new FarmRenderer(this.scene, this);
+    this.enemyRenderer = new EnemyRenderer(this.scene, this);
     this.playerModel = this.renderer.createPlayer();
     this.cameraRig = new CameraRig(this.scene, this.engine, { ...data.config.camera, maxZ: data.config.rendering.viewDistance });
     if (DistanceBlur.isSupported(this.engine)) {
@@ -655,6 +660,7 @@ class Game {
     this.gear.loadFrom(null);
     this.loadGuard?.loadFrom({});
     this.player.loadFrom({ x: this.layout.spawn.x, y: 0, z: this.layout.spawn.z, facingAngle: 0 });
+    this.enemies.reset();
     this.farm.loadFrom(null); // 新しいワールド: 近くに家畜の群れを置く
     this.codex.loadFrom(null);
     this.restoreTrees([]);
@@ -1176,6 +1182,7 @@ class Game {
     this.restoreGrass(saved.world?.pickedGrass);
     this.player.loadFrom(saved.player);
     this.farm.loadFrom(saved.farm ?? null);
+    this.enemies.reset(); // 敵の位置はセーブに残さず、湧き直す
     this.codex.loadFrom(saved.codex ?? null, saved.story ?? null);
     this.moveToolsToHand(saved);
     if (typeof saved.cameraYaw === 'number') this.cameraRig.setView(saved.cameraYaw, saved.cameraPitch);
@@ -1251,6 +1258,7 @@ class Game {
     this.factory.lodCenter = this.player.position;
     this.factory.tick();
     this.farm.tick();
+    this.enemies.tick(this.tickSeconds);
     this.mining.tick();
     this.hub.tick();
     this.sonar.tick(this.loop.tickCount);
@@ -2970,12 +2978,13 @@ class Game {
 
   /**
    * 撃ったあと（銃とサイトの置き換え 2026-12-10）:
-   * - 発砲の音で、気づかれる距離（マズルで変わる。何も付けないと60マス）の中の家畜が逃げる（敵が入ったら敵が寄ってくる距離）
+   * - 発砲の音で、気づかれる距離（マズルで変わる。何も付けないと60マス）の中の家畜が逃げ、敵は寄ってくる
    * - バースト（SCR-17）は1回引くと3発。残りの弾はレートの間隔で続けて撃つ
    */
   afterShot(equip, aim) {
     const position = this.player.position;
     this.farm?.animals?.hearShot?.(position, equip.noticeRange ?? 60);
+    this.enemies.hearShot(position, equip.noticeRange ?? 60);
     if (equip.fireMode !== 'burst') return;
     if (this.burst?.equip === equip) {
       this.burst.left -= 1;
@@ -3752,6 +3761,7 @@ class Game {
     }, this.factory.conveyor, this.factory.buildings.values());
     this.seeThrough.update(deltaSeconds, this.seeThroughSubject());
     this.farmRenderer.update(deltaSeconds);
+    this.enemyRenderer.update(deltaSeconds);
     this.renderer.updateTrains(deltaSeconds, this.rail);
     this.renderer.updateVehicles(deltaSeconds, this.driving, this.driveControls.brake || (this.driveControls.throttle < 0 && (driven?.speed ?? 0) > 0.2));
     this.renderer.updateNoPowerMarkers(this.factory.buildings.values());

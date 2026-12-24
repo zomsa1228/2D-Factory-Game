@@ -149,6 +149,13 @@ export class CaveField {
     };
   }
 
+  /** 洞窟 cave の中で、マス (x, z) まで歩く距離を返す関数。歩いて行けないマスは Infinity */
+  distancesTo(cave, x, z) {
+    const start = keyOf(x, z);
+    const distances = cave.cells.has(start) ? this.walkDistances(cave, [start]) : new Map();
+    return (cx, cz) => distances.get(keyOf(cx, cz)) ?? Infinity;
+  }
+
   /** 点から radius マス以内に届く洞窟の一覧 */
   cavesNear(x, z, radius) {
     const list = [];

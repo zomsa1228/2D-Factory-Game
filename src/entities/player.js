@@ -73,6 +73,8 @@ export class Player {
     this.areaLimit = null;
     /** 円の端で止まったとき */
     this.onAreaLimit = null;
+    /** 突き飛ばされている間の向きと残りの距離 { x, z, left }（敵の突進 #775） */
+    this.knock = null;
     /** 採掘中など、移動を止めたいとき true */
     this.movementLocked = false;
   }
@@ -132,7 +134,7 @@ export class Player {
     const config = this.config;
     this.tickSeconds = dt;
     this.wantsDash = Boolean(wantsDash);
-    if (this.movementLocked) {
+    if (this.movementLocked || this.knock) {
       moveDirection = { x: 0, z: 0 };
       this.queuedJump = false;
       this.queuedSlide = false;
@@ -220,6 +222,8 @@ export class Player {
       }
     }
 
+    if (this.knock) this.stepKnock(dt);
+
     // --- 重力 ---
     if (!this.onGround) {
       this.velocity.y -= config.gravity * dt;
@@ -233,6 +237,11 @@ export class Player {
     this.moveAxis('x', this.velocity.x * dt);
     this.moveAxis('z', this.velocity.z * dt);
     this.keepInArea(from);
+    if (this.knock && (this.knock.left <= 0 || (this.velocity.x === 0 && this.velocity.z === 0))) {
+      this.knock = null;
+      this.velocity.x = 0;
+      this.velocity.z = 0;
+    }
 
     this.liftOntoLedge(dt);
 
@@ -301,6 +310,23 @@ export class Player {
   damage(amount, reason) {
     this.health = Math.max(0, this.health - amount);
     this.onDamage?.(amount, reason);
+  }
+
+  /** 向き (x, z) へ distance マス突き飛ばされる。壁や設備で止まる（仕様 #775） */
+  knockBack(x, z, distance) {
+    this.knock = { x, z, left: distance };
+    this.moveState = PlayerMoveState.NORMAL;
+    this.carryingMomentum = false;
+    this.faceTowards(Math.atan2(x, z), 0.6); // 当たってきた方を向いたまま下がる
+  }
+
+  /** 突き飛ばされている間の速度。このTickで残りの距離を使い切る */
+  stepKnock(dt) {
+    const { knock } = this;
+    const step = Math.min(knock.left, (this.config.knockSpeed ?? 9) * dt);
+    this.velocity.x = (knock.x * step) / dt;
+    this.velocity.z = (knock.z * step) / dt;
+    knock.left -= step;
   }
 
   /** 攻撃した方向をしばらく向く（移動方向とは独立・仕様8-6） */
@@ -520,6 +546,7 @@ export class Player {
   loadFrom(saved) {
     this.position.set(saved.x, saved.y ?? 0, saved.z);
     this.velocity.set(0, 0, 0);
+    this.knock = null;
     this.facingAngle = saved.facingAngle ?? Math.PI;
     this.health = saved.health ?? this.maxHealth;
     this.onGround = this.position.y <= this.surfaceAt(this.position.x, this.position.z, this.position.y + 0.3) + 0.01;
