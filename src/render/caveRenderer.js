@@ -10,7 +10,7 @@ import { CaveField } from '../world/caves.js';
 import { MeshBuilderData } from './terrain.js';
 import { cornerHeights } from '../world/slopeShape.js';
 
-const { Color3, Color4, StandardMaterial } = BABYLON;
+const { Color3, Color4, Matrix, Plane, StandardMaterial, Vector3 } = BABYLON;
 
 /** 面の色（光を当てず、この色のまま描く） */
 const FLOOR = [0.36, 0.335, 0.31];
@@ -32,6 +32,59 @@ const SIDES = [
 ];
 const RAMP_NORMALS = [[0, Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, Math.SQRT1_2, 0], [0, Math.SQRT1_2, -Math.SQRT1_2], [-Math.SQRT1_2, Math.SQRT1_2, 0]];
 
+/** カメラが切り口よりこれだけ上にあるときだけ切る（下からは、天井がそのまま見える） */
+const CUT_MARGIN = 0.4;
+
+/**
+ * 高さ y より上を描かない切り方。カメラの「手前の端」を水平な面にそろえて、それより手前（上）を描く範囲から外す。
+ * scene.clipPlane は、切り始めと切り終わりに全部の材質のシェーダーを作り直し、入った瞬間に画面が固まるので使わない。
+ * 影響は scene.render() の間だけ。クリック位置の計算などは、いつもの投影のまま。
+ */
+export class CutView {
+  constructor(scene) {
+    this.scene = scene;
+    /** 切る高さ（null = 切らない） */
+    this.y = null;
+    this.original = null;
+    this.projection = new Matrix();
+    scene.onBeforeRenderObservable.add(() => this.begin());
+    scene.onAfterRenderObservable.add(() => this.end());
+  }
+
+  begin() {
+    const camera = this.scene.activeCamera;
+    if (this.y === null || !camera || camera.globalPosition.y < this.y + CUT_MARGIN) return;
+    const original = camera.getProjectionMatrix();
+    if (!this.cut(camera.getViewMatrix(), original)) return;
+    this.original = original;
+    camera.freezeProjectionMatrix(this.projection);
+  }
+
+  end() {
+    if (!this.original) return;
+    const camera = this.scene.activeCamera;
+    camera.freezeProjectionMatrix(this.original);
+    camera.unfreezeProjectionMatrix();
+    this.original = null;
+    this.scene.updateTransformMatrix();
+  }
+
+  /** 手前の端を、高さ y の水平な面（見えるのは下側）に置きかえた投影を作る */
+  cut(view, original) {
+    const plane = new Plane(0, -1, 0, this.y).transform(view);
+    // 奥の端は、元の見える範囲の隅をちょうど含む所まで。隅がすべて面の上なら、映る物が無い
+    const corner = Vector3.TransformCoordinates(new Vector3(Math.sign(plane.normal.x), Math.sign(plane.normal.y), 1), Matrix.Invert(original));
+    const depth = plane.dotCoordinate(corner);
+    if (depth <= 0) return false;
+    const w = original.m[11] * corner.z + original.m[15];
+    const scale = (2 * w) / depth;
+    const values = original.asArray().slice();
+    [plane.normal.x, plane.normal.y, plane.normal.z, plane.d].forEach((value, row) => { values[row * 4 + 2] = value * scale - values[row * 4 + 3]; });
+    Matrix.FromArrayToRef(values, 0, this.projection);
+    return true;
+  }
+}
+
 export class CaveRenderer {
   /**
    * @param {BABYLON.Scene} scene
@@ -52,6 +105,7 @@ export class CaveRenderer {
     this.shown = new Map();
     this.cap = null;
     this.view = null;
+    this.cutView = new CutView(scene);
     /** 洞窟の光の強さ（0=外、1=中） */
     this.light = 0;
   }
@@ -165,9 +219,10 @@ export class CaveRenderer {
       for (const { meshes } of this.shown.values()) for (const mesh of meshes) if (mesh.name.endsWith('_upper')) mesh.setEnabled(mesh.name === `${cave?.id}_upper`);
     }
     this.view = cave;
+    this.cutView.y = cave ? y : null;
     if (!cave) return;
     this.cap ??= this.buildCap(cave);
-    this.cap.position.y = y - 0.01;
+    this.cap.position.y = y - 0.02;
   }
 
   /** 切り口の板。洞窟のマスだけ穴をあける */

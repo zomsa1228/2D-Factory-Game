@@ -327,7 +327,8 @@ class Game {
         start: blurStart,
         end: blurEnd,
         pixels: blurPixels,
-        magnification: () => Math.max(rig.ads ?? 1, rig.fpBlend ? rig.fpZoom ?? 1 : 1),
+        // 洞窟を切って見る間は、深さの測り方が変わるのでぼかさない
+        magnification: () => (this.renderer.caves?.view ? 2 : Math.max(rig.ads ?? 1, rig.fpBlend ? rig.fpZoom ?? 1 : 1)),
         shift: () => rig.distanceShift,
       });
     }
