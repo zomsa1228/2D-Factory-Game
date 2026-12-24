@@ -12,7 +12,7 @@
 import { collectPipeNetwork, linkTarget, UP, DOWN } from '../systems/pipeLinks.js';
 import { groundLevelAt } from '../systems/shapes.js';
 import { DIRS } from '../world/directions.js';
-import { SlotIndex } from './slotIndex.js';
+import { SlotIndex } from './thinBatch.js';
 
 const { MeshBuilder, Mesh, StandardMaterial, Color3, Matrix, Quaternion, Vector3, VertexBuffer } = BABYLON;
 

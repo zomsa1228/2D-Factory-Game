@@ -5,7 +5,7 @@
  * 土台は大量に敷かれるので、1枚ずつメッシュを作らず thin instance でまとめて描く（仕様24-2）。
  * 塗装は模様ごとに1枚の板（路面＋白線などを描いたテクスチャ）を thin instance で並べる。
  */
-import { SlotIndex } from './slotIndex.js';
+import { SlotIndex } from './thinBatch.js';
 import { ModelKit, toColor4 } from './modelKit.js';
 import { CORNER_UV, cornerHeights, diagonalStart, slopeCode } from '../world/slopeShape.js';
 import { PALETTE } from './models.js';
