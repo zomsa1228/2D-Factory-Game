@@ -464,7 +464,9 @@ class Game {
       refreshGuides();
       applyUiInsets(settings);
       setViewScaleSetting(settings.get('uiScale'));
+      this.cameraRig.fpFovDegrees = settings.get('fpFov');
     });
+    this.cameraRig.fpFovDegrees = this.settings.get('fpFov'); // 一人称の視野角（2026-12-24）
     applyUiInsets(this.settings); // UIの全体範囲（2026-12-16）
     setViewScaleSetting(this.settings.get('uiScale')); // UIの大きさ（2026-12-16）
     onViewScaleReset(() => this.settings.set('uiScale', 0));
