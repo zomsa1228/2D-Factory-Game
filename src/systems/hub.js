@@ -17,6 +17,22 @@ import { RandomTaskSystem, ChallengeSystem } from './ticketSources.js';
 import { gainWood } from './equipmentTools.js';
 import { createSeededRandom } from '../core/random.js';
 
+/**
+ * 番号の進行度（progressNumbers）を画面に出す文にする。フェーズの名前は今の phases.json から取るので、後で名前を変えても前のセーブに新しい名前が出る
+ * @param {object|null} progress セーブの progress。2.64.0 までのセーブは文 text が入っているのでそのまま使う
+ * @param {Array<{number:number, name:string}>} phases
+ */
+export function progressText(progress, phases = []) {
+  if (!progress) return '';
+  if (progress.text) return progress.text;
+  const { phase, step, steps, done, total } = progress;
+  if (total > 0 && done >= total) return 'すべてのフェーズを完了';
+  if (phase === 0) return `チュートリアル ${Math.min(step + 1, steps)}/${steps}`;
+  if (step >= steps) return '最終納品を完了';
+  const name = phases.find((entry) => entry.number === phase && !entry.independent)?.name;
+  return `フェーズ${phase}${name ? `「${name}」` : ''} ${step}/${steps}`;
+}
+
 export const HubState = {
   ACTIVE: 'active', // 課題を選んで納品受付中
   READY: 'ready', // 納品が揃った（打ち上げボタン待ち）
@@ -186,24 +202,27 @@ export class HubSystem {
   }
 
   /**
-   * 進行度の要約（2026-12-15 ユーザー「セーブ画面に日時と進行度を出す」）。セーブにも入れてタイトル・セーブ画面で出す
-   * @returns {{ text: string, done: number, total: number, percent: number }}
+   * 進行度の要約（2026-12-15 ユーザー「セーブ画面に日時と進行度を出す」）。画面に出す文 text は progressText が番号から作る
+   * @returns {{ text: string, phase: number, step: number, steps: number, done: number, total: number, percent: number }}
    */
   progressSummary() {
+    const progress = this.progressNumbers();
+    return { text: progressText(progress, this.phases), ...progress };
+  }
+
+  /**
+   * セーブに入れる進行度。フェーズは番号だけで持つ（2026-12-25 ユーザー「フェーズの管理は番号で良くない？」）。
+   * phase: 今のフェーズ番号（0 = チュートリアル。全部終えたら最後のフェーズの番号で step = steps）、step / steps: その中で終えた数と全部の数、done / total / percent: 全体
+   */
+  progressNumbers() {
     const tasks = this.tasks;
     const done = tasks.filter((task) => this.isDone(task.id)).length;
     const total = tasks.length;
     const percent = total ? Math.floor((done / total) * 100) : 0;
-    let text;
-    if (this.allDone) text = 'すべてのフェーズを完了';
-    else if (!this.tutorialDone && !this.tutorialSkipped) text = `チュートリアル ${Math.min(this.tutorialIndex + 1, this.tutorial.length)}/${this.tutorial.length}`;
-    else {
-      const main = this.phases.filter((phase) => !phase.independent);
-      const phase = main.find((entry) => this.phaseOpen(entry) && entry.steps.some((step) => !this.isDone(step.id)));
-      if (phase) text = `フェーズ${phase.number}「${phase.name}」 ${phase.steps.filter((step) => this.isDone(step.id)).length}/${phase.steps.length}`;
-      else text = this.cleared ? '最終納品を完了' : '';
-    }
-    return { text, done, total, percent };
+    if (!this.allDone && !this.tutorialDone && !this.tutorialSkipped) return { phase: 0, step: this.tutorialIndex, steps: this.tutorial.length, done, total, percent };
+    const main = this.phases.filter((entry) => !entry.independent);
+    const phase = main.find((entry) => entry.steps.some((step) => !this.isDone(step.id))) ?? main[main.length - 1];
+    return { phase: phase.number, step: phase.steps.filter((step) => this.isDone(step.id)).length, steps: phase.steps.length, done, total, percent };
   }
 
   /**

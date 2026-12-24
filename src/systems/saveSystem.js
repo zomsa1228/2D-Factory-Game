@@ -145,8 +145,8 @@ export class SaveSystem {
       format: SAVE_FORMAT,
       version: SAVE_VERSION,
       savedAt: new Date().toISOString(),
-      // 進行度（2026-12-16。セーブ画面・タイトルの表示用。読み込みには使わない。先頭近くに置いて全体を読まずに取り出せるようにする）
-      progress: game.hub?.progressSummary?.() ?? null,
+      // 進行度（2026-12-16。フェーズは番号だけで持つ。セーブ画面・タイトルの表示用。読み込みには使わない。先頭近くに置いて全体を読まずに取り出せるようにする）
+      progress: game.hub?.progressNumbers?.() ?? null,
       world: {
         seed: game.worldConfig.seed,
         size: game.worldConfig.size,
@@ -318,7 +318,7 @@ export class SaveSystem {
 
 /**
  * セーブの文字列の先頭から、保存日時と進行度だけを取り出す（全体を JSON.parse しない。2026-12-16）
- * @returns {{ savedAt: Date|null, progress: {text:string, percent:number}|null }}
+ * @returns {{ savedAt: Date|null, progress: {phase:number, percent:number}|null }}
  */
 export function saveHeadline(text) {
   if (!text) return { savedAt: null, progress: null };

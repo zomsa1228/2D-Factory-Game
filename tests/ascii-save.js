@@ -33,6 +33,7 @@ const ready = (page) => page.waitForFunction(() => window.game?.farm && window.g
   // 2. 書き出し・ブラウザ内保存がASCIIだけで、日本語と絵文字が元に戻る
   const out = await page.evaluate(async (name) => {
     const { saveHeadline } = await import('./src/systems/saveSystem.js');
+    const { progressText } = await import('./src/systems/hub.js');
     const { saveStore } = await import('./src/core/saveStore.js');
     const system = game.saveSystem;
     const original = system.serialize.bind(system);
@@ -41,21 +42,36 @@ const ready = (page) => page.waitForFunction(() => window.game?.farm && window.g
     const stored = localStorage.getItem(saveStore.key);
     const exported = system.exportText();
     system.serialize = original;
-    return { stored, exported, headline: saveHeadline(stored), headlineExport: saveHeadline(exported), summary: game.hub.progressSummary() };
+    const headline = saveHeadline(stored);
+    const read = [headline, saveHeadline(exported)].map((entry) => progressText(entry.progress, game.hub.phases));
+    return { stored, exported, headline, read, summary: game.hub.progressSummary() };
   }, NAME);
   check('書き出したJSONがASCIIだけ', ASCII.test(out.exported));
   check('ブラウザ内のセーブがASCIIだけ', ASCII.test(out.stored));
   check('日本語と絵文字が元に戻る', JSON.parse(out.exported).asciiTest === NAME && JSON.parse(out.stored).asciiTest === NAME);
-  check('保存日時と進行度を先頭から読める', out.headline.savedAt && out.headline.progress?.text === out.summary.text && out.headlineExport.progress?.text === out.summary.text, out.headline);
+  check('保存日時と進行度を先頭から読める', out.headline.savedAt && out.read.every((text) => text && text === out.summary.text), out.read);
+  check('セーブの進行度は番号だけで、文が入っていない', Object.values(JSON.parse(out.stored).progress).every((value) => typeof value === 'number') && out.headline.progress.phase === 0, out.headline.progress);
 
-  // 3. いちばん長くなる進行度でも先頭から読める
+  // 3. 進行度の文は番号から作る。文が入った 2.64.0 までのセーブも先頭から読める
   const long = await page.evaluate(async () => {
     const { saveHeadline, toAsciiJson } = await import('./src/systems/saveSystem.js');
     const longest = game.hub.phases.map((phase) => `フェーズ${phase.number}「${phase.name}」 10/10`).sort((a, b) => b.length - a.length)[0];
     const save = { ...game.saveSystem.serialize(), progress: { text: longest, done: 100, total: 100, percent: 100 } };
-    return { longest, read: saveHeadline(toAsciiJson(save, 2)).progress?.text };
+    const { progressText } = await import('./src/systems/hub.js');
+    const { phases } = game.hub;
+    const base = { done: 9, total: 57, percent: 15 };
+    const texts = [{ phase: 0, step: 0, steps: 7 }, { phase: 1, step: 2, steps: 5 }, { phase: 99, step: 1, steps: 3 }, { phase: 9, step: 3, steps: 3 }, { phase: 9, step: 3, steps: 3, done: 57 }].map((entry) => progressText({ ...base, ...entry }, phases));
+    // 全部終えたとき
+    const { hub } = game;
+    const history = hub.history;
+    hub.history = hub.tasks.map((task) => task.id);
+    const finished = hub.progressSummary();
+    hub.history = history;
+    return { finished, longest, read: progressText(saveHeadline(toAsciiJson(save, 2)).progress, phases), texts };
   });
-  check('長い進行度も読める', long.read === long.longest, long);
+  check('文が入った前のセーブの進行度も読める', long.read === long.longest, long);
+  check('全部終えたら最後のフェーズの番号になる', long.finished.phase === 9 && long.finished.step === long.finished.steps && long.finished.percent === 100 && long.finished.text === 'すべてのフェーズを完了', long.finished);
+  check('番号からフェーズの名前が出る', JSON.stringify(long.texts) === JSON.stringify(['チュートリアル 1/7', 'フェーズ1「農業時代」 2/5', 'フェーズ99 1/3', '最終納品を完了', 'すべてのフェーズを完了']), long.texts);
 
   // 4. 日本語がそのまま入った前のセーブと、ASCIIのセーブの両方を読み込める
   const loaded = await page.evaluate((text) => {
