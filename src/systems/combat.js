@@ -32,7 +32,7 @@ export class Combat {
     this.readyTick = tick + Math.max(1, Math.round((equip.cooldownSeconds ?? 0.3) * this.tps));
   }
 
-  /** 攻撃できる相手の一覧 */
+  /** 攻撃できる相手の一覧。canHit があれば、洞窟の岩の向こうなどを除く */
   targets() {
     const list = [];
     for (const building of this.factory.buildings.values()) {
@@ -54,7 +54,7 @@ export class Combat {
         list.push({ id: `e:${enemy.id}`, enemy, center: { x: enemy.x, y: enemy.y + height * 0.5, z: enemy.z }, radius: height * 0.42 });
       }
     }
-    return list;
+    return this.canHit ? list.filter((target) => this.canHit(target)) : list;
   }
 
   maxHp(building) {

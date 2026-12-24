@@ -855,7 +855,16 @@
     "types": {
       "wild": { "name": "荒地の敵", "group": "hostile", "biomes": ["desert"], "hp": 100, "damage": 20, "height": 1.8, "drops": [{ "item": "dry_core", "min": 1, "max": 1 }] },
       "geyser": { "name": "間欠泉の敵", "group": "hostile", "biomes": ["geyser"], "hp": 100, "damage": 20, "height": 2, "drops": [{ "item": "crystal_core", "min": 1, "max": 1 }] },
-      "waterside": { "name": "水辺の獣", "group": "water", "biomes": ["wetland", "seaside"], "waterWithin": 6, "hp": 60, "damage": 10, "height": 1.3, "fleeSpeed": 5, "counterCharges": 3, "drops": [{ "item": "blue_mane", "min": 1, "max": 1 }, { "item": "raw_meat", "min": 1, "max": 2 }] }
+      "waterside": { "name": "水辺の獣", "group": "water", "biomes": ["wetland", "seaside"], "waterWithin": 6, "hp": 60, "damage": 10, "height": 1.3, "fleeSpeed": 5, "counterCharges": 3, "drops": [{ "item": "blue_mane", "min": 1, "max": 1 }, { "item": "raw_meat", "min": 1, "max": 2 }] },
+      "cave": {
+        "_comment": "洞窟（#778）。levels は、入口からいちばん奥までの道のりを等分した、入口・中ほど・奥。珍しい鉱石まで歩いて rareWithin マス以内なら、いつもいちばん奥の強さ。perRoom は開けた空間ごとの数。",
+        "name": "洞窟の敵", "group": "cave", "height": 2, "rolls": true, "rareWithin": 10, "perRoom": { "min": 1, "max": 3 }, "respawnSeconds": 300,
+        "levels": [
+          { "hp": 100, "damage": 20, "drops": [{ "item": "moss_core", "min": 1, "max": 1 }] },
+          { "hp": 180, "damage": 30, "drops": [{ "item": "moss_core", "min": 2, "max": 2 }] },
+          { "hp": 300, "damage": 40, "drops": [{ "item": "moss_core", "min": 3, "max": 3 }] }
+        ]
+      }
     }
   },
   "hotbar": {

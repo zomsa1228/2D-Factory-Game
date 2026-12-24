@@ -95,8 +95,8 @@ function detailLines(game, kind, entry) {
     if (entry.id === 'fish') return ['海・海辺・川で、釣り竿を使って釣れます。'];
     const enemy = data.config.enemies.types[entry.id];
     if (enemy) {
-      const manner = enemy.group === 'water' ? '近づくと逃げます。攻撃すると突進で反撃してきます。' : '近づくと突進してきます。床が橙に光った所から離れるとよけられます。';
-      return [manner, `落とす物: ${enemy.drops.map(({ item }) => data.itemName(item)).join('・')}`];
+      const manner = enemy.rolls ? '洞窟の奥ほど、珍しい鉱石の近くほど強くなります。丸まって転がってきます。床が橙に光った所から離れるとよけられます。' : enemy.group === 'water' ? '近づくと逃げます。攻撃すると突進で反撃してきます。' : '近づくと突進してきます。床が橙に光った所から離れるとよけられます。';
+      return [manner, `落とす物: ${(enemy.drops ?? enemy.levels[0].drops).map(({ item }) => data.itemName(item)).join('・')}`];
     }
     return [
       `食べ物: ${entry.food.map((item) => data.itemName(item)).join('・')}`,

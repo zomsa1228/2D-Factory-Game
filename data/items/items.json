@@ -5251,6 +5251,14 @@
       "note": "荒地の敵を倒すと落とす。研究で使う素材"
     },
     {
+      "id": "moss_core",
+      "name": "苔むした岩核",
+      "category": "farm",
+      "color": "#7f8f45",
+      "stackSize": 64,
+      "note": "洞窟の敵を倒すと落とす。奥の敵ほど多い。研究で使う素材"
+    },
+    {
       "id": "crystal_core",
       "name": "黄色い結晶核",
       "category": "farm",

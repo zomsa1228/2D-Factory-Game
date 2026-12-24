@@ -6,6 +6,8 @@
  * - 水辺の獣: 水辺でうろつき、近づくと水と反対の陸へ逃げる。攻撃されると同じ突進で反撃し、counterCharges 回で逃げる。
  * - 追うのをやめたら元の場所（home）へ帰る。やめるのは、離れた・主人公が水に入った・乗り物に乗った・工場の範囲に阻まれたとき。
  * - 工場の範囲（factoryZone.js）には湧かず、入らない。後から設備が建って中に残った敵は外へ出ていく。
+ * - 洞窟の敵（group: cave）: 開けた空間ごとに決まった数だけ湧く。奥ほど・珍しい鉱石の近くほど強い（level）。
+ *   同じ洞窟の中どうしだけで気づき、岩の壁ごしには見えない。洞窟からは出ない。突進は丸まって転がる（見た目だけの違い）。
  * - 位置はセーブに残さない。水には入らない（水中に敵はいない）。
  * - 見た目は render/enemyRenderer.js。攻撃を受ける側は combat.targets() の enemy。
  */
@@ -59,6 +61,10 @@ export class EnemySystem {
     this.list.clear();
     /** 倒した敵の枠が空く時刻 [{ group, at }] */
     this.waiting = [];
+    /** 洞窟の開けた空間ごとの枠 「洞窟のID:空間の番号」→ [{ enemyId, readyAt }] */
+    this.rooms = new Map();
+    /** 洞窟の中の道のり（目的地のマス → 距離の関数） */
+    this.routes = new Map();
     this.spawnTimer = 0;
     this.playerSafeUntil = 0;
     this.zone.dirty = true;
@@ -89,6 +95,37 @@ export class EnemySystem {
     return null;
   }
 
+  /** 洞窟の一覧（洞窟の無いワールドは null） */
+  get caves() {
+    return this.factory.terrain?.caves ?? null;
+  }
+
+  /** 主人公のいる洞窟のID。地上なら null */
+  get playerCave() {
+    const { x, y, z } = this.game.player.position;
+    return this.caves?.caveAt(x, y, z)?.caveId ?? null;
+  }
+
+  /** 主人公と同じ側（地上か、同じ洞窟の中か）にいるか */
+  sameSide(enemy) {
+    return enemy.cave === this.playerCave;
+  }
+
+  /** 洞窟の岩にさえぎられずに見通せるか。地上ではいつも true */
+  canSee(enemy, point) {
+    if (!enemy.cave) return true;
+    const from = { x: enemy.x, y: enemy.y + 1, z: enemy.z };
+    const dx = point.x - from.x;
+    const dz = point.z - from.z;
+    const length = Math.hypot(dx, dz);
+    return length < 0.5 || this.caves.clearDistance(from, { x: dx / length, y: 0, z: dz / length }, length) >= length;
+  }
+
+  /** 工場の範囲か。洞窟の中には設備がまだ無いので、地上の敵だけに効く */
+  inZone(enemy, x = enemy.x, z = enemy.z) {
+    return !enemy.cave && this.zone.contains(x, z);
+  }
+
   canStand(x, z) {
     const { factory } = this;
     const cx = Math.floor(x);
@@ -98,9 +135,19 @@ export class EnemySystem {
     return !factory.walkBlocked(cx, cz, y, 0.4, 1.6);
   }
 
-  spawn(type, x, z) {
+  /** 洞窟の (x, z) での強さ（config の levels の番号）。奥ほど強く、珍しい鉱石の近くはいつもいちばん強い */
+  levelAt(def, info) {
+    const last = def.levels.length - 1;
+    if (info.rareDistance <= def.rareWithin) return last;
+    return Math.min(last, Math.floor(info.depth * def.levels.length));
+  }
+
+  /** 湧かせる。cave があれば、その洞窟の床に置く */
+  spawn(type, x, z, cave = null) {
     const def = this.types[type];
     if (!def) return null;
+    const level = cave ? this.levelAt(def, this.caves.caveAt(x, cave.floorY, z)) : 0;
+    const { hp, damage, drops } = def.levels ? def.levels[level] : def;
     const id = `e${this.nextId}`;
     this.nextId += 1;
     const cx = Math.floor(x);
@@ -110,10 +157,14 @@ export class EnemySystem {
       type,
       x,
       z,
-      y: this.factory.floorBelow(x, z, this.factory.groundTop(cx, cz) + 0.5),
+      y: this.factory.floorBelow(x, z, (cave ? cave.floorY : this.factory.groundTop(cx, cz)) + 0.5),
+      cave: cave?.id ?? null,
+      level,
+      damage,
+      drops,
       home: { x, z },
       heading: Math.random() * Math.PI * 2,
-      hp: def.hp,
+      hp,
       state: EnemyState.IDLE,
       until: this.now + Math.random() * 3,
       target: null,
@@ -132,7 +183,9 @@ export class EnemySystem {
     const { spawn } = this.config;
     const now = this.now;
     this.waiting = this.waiting.filter((slot) => slot.at > now);
-    for (const enemy of this.list.values()) if (flat(enemy, player.position) > spawn.despawn) this.list.delete(enemy.id);
+    for (const enemy of this.list.values()) if (flat(enemy, player.position) > spawn.despawn) this.remove(enemy);
+    this.caveSpawnStep();
+    if (this.playerCave) return; // 地上の敵は、地上にいるときだけ湧く
     const room = {};
     for (const [group, max] of Object.entries(spawn.limits)) {
       const near = [...this.list.values()].filter((enemy) => this.types[enemy.type].group === group && flat(enemy, player.position) <= spawn.range).length;
@@ -152,6 +205,44 @@ export class EnemySystem {
     }
   }
 
+  /** 洞窟: 開けた空間ごとに、決まった数を湧かせる。見えている所には湧かない */
+  caveSpawnStep() {
+    const id = this.playerCave;
+    if (!id) return;
+    const { spawn } = this.config;
+    const { position } = this.game.player;
+    const cave = this.caves.regionCave(Math.floor(position.x), Math.floor(position.z));
+    const [type, def] = Object.entries(this.types).find(([, { group }]) => group === 'cave');
+    const { perRoom } = def;
+    for (const room of cave.rooms) {
+      if (flat(room, position) > spawn.range) continue;
+      const key = `${id}:${room.id}`;
+      if (!this.rooms.has(key)) {
+        const count = perRoom.min + Math.floor(Math.random() * (perRoom.max - perRoom.min + 1));
+        this.rooms.set(key, Array.from({ length: count }, () => ({ enemyId: null, readyAt: 0 })));
+      }
+      for (const slot of this.rooms.get(key)) {
+        if (slot.enemyId || slot.readyAt > this.now) continue;
+        const angle = Math.random() * Math.PI * 2;
+        const reach = Math.sqrt(Math.random()) * (room.r - 1.5);
+        const x = Math.floor(room.x + Math.cos(angle) * reach) + 0.5;
+        const z = Math.floor(room.z + Math.sin(angle) * reach) + 0.5;
+        if (this.caves.caveAt(x, cave.floorY, z)?.roomId !== room.id) continue;
+        if (flat({ x, z }, position) < spawn.minDistance && this.canSee({ cave: id, x, y: cave.floorY, z }, position)) continue;
+        if (this.factory.walkBlocked(Math.floor(x), Math.floor(z), cave.floorY, 0.4, 1.6)) continue;
+        const enemy = this.spawn(type, x, z, cave);
+        enemy.slot = slot;
+        slot.enemyId = enemy.id;
+      }
+    }
+  }
+
+  /** 遠くへ離れて消える。洞窟の枠はすぐ空く（倒したのではないので待たない） */
+  remove(enemy) {
+    this.list.delete(enemy.id);
+    if (enemy.slot) enemy.slot.enemyId = null;
+  }
+
   /* ---------------- 主人公との関係 ---------------- */
 
   /** 今、主人公を襲ってよいか */
@@ -163,7 +254,7 @@ export class EnemySystem {
   /** 気づいて襲い始められるか（工場の範囲にいる主人公は狙わない） */
   canNotice(enemy, range = this.config.noticeRange) {
     const { position } = this.game.player;
-    return this.playerExposed && flat(enemy, position) <= range && !this.zone.contains(position.x, position.z);
+    return this.playerExposed && this.sameSide(enemy) && flat(enemy, position) <= range && !this.inZone(enemy, position.x, position.z) && this.canSee(enemy, position);
   }
 
   setState(enemy, state, seconds = 0) {
@@ -187,7 +278,8 @@ export class EnemySystem {
     if (!from || !(range > 0) || this.game.creative) return;
     for (const enemy of this.list.values()) {
       if (flat(enemy, from) > range || FIGHTING.has(enemy.state) || enemy.state === EnemyState.LEAVE_ZONE) continue;
-      if (this.types[enemy.type].group === 'hostile') {
+      if (!this.sameSide(enemy)) continue; // 岩をへだてた地上と洞窟の間では聞こえない
+      if (this.types[enemy.type].group !== 'water') {
         this.setState(enemy, EnemyState.INVESTIGATE);
         enemy.sound = { x: from.x, z: from.z };
       } else this.startFlee(enemy);
@@ -201,8 +293,9 @@ export class EnemySystem {
     enemy.hitAt = this.now;
     if (enemy.hp <= 0) {
       this.list.delete(enemy.id);
-      this.waiting.push({ group: def.group, at: this.now + this.config.spawn.respawnSeconds });
-      for (const { item, min, max } of def.drops) {
+      if (enemy.slot) Object.assign(enemy.slot, { enemyId: null, readyAt: this.now + def.respawnSeconds });
+      else this.waiting.push({ group: def.group, at: this.now + this.config.spawn.respawnSeconds });
+      for (const { item, min, max } of enemy.drops) {
         const count = min + Math.floor(Math.random() * (max - min + 1));
         this.game.farm.dropItem(Math.floor(enemy.x), Math.floor(enemy.z), item, count, enemy.y);
       }
@@ -218,13 +311,14 @@ export class EnemySystem {
   cellBlocked(fromX, fromZ, cx, cz, enemy) {
     const { factory } = this;
     const { y } = enemy;
-    if (!factory.grid.isInside(cx, cz) || factory.isWaterCell(cx, cz)) return true;
+    if (!factory.grid.isInside(cx, cz)) return true;
+    if (enemy.cave ? !this.caves.cell(cx, cz) : factory.isWaterCell(cx, cz)) return true; // 洞窟の敵は洞窟から出ない
     if (factory.walls.blocksFlow(fromX, fromZ, cx, cz, y)) return true;
     const floor = factory.floorBelow(cx + 0.5, cz + 0.5, y + 0.6);
     if (floor > y + 0.55 || floor < y - 1.2) return true;
     if (factory.walkBlocked(cx, cz, floor, 0.4, 1.6)) return true;
     // 外にいる敵は工場の範囲に入らない（中に残った敵は歩いて出られる）
-    return this.zone.contains(cx + 0.5, cz + 0.5) && !this.zone.contains(enemy.x, enemy.z);
+    return this.inZone(enemy, cx + 0.5, cz + 0.5) && !this.inZone(enemy);
   }
 
   tryMove(enemy, dx, dz) {
@@ -263,9 +357,40 @@ export class EnemySystem {
   walkTo(enemy, point, speed, dt, near = 0.4) {
     const distance = flat(enemy, point);
     if (distance <= near) return true;
+    if (!this.canSee(enemy, point)) return this.followRoute(enemy, point, speed, dt);
     this.walk(enemy, Math.atan2(point.x - enemy.x, point.z - enemy.z), speed, dt);
     if (!enemy.stuckAt || distance < enemy.stuckAt.distance - 0.5) enemy.stuckAt = { distance, at: this.now };
     return this.now - enemy.stuckAt.at > 3 ? 'stuck' : false;
+  }
+
+  /** 洞窟で、見えない目的地へ通路をたどって歩く。道が無ければ 'stuck' */
+  followRoute(enemy, point, speed, dt) {
+    const px = Math.floor(point.x);
+    const pz = Math.floor(point.z);
+    const key = `${px},${pz}`;
+    if (!this.routes.has(key)) {
+      if (this.routes.size > 12) this.routes.clear();
+      this.routes.set(key, this.caves.distancesTo(this.caves.regionCave(px, pz), px, pz));
+    }
+    const distanceAt = this.routes.get(key);
+    const x = Math.floor(enemy.x);
+    const z = Math.floor(enemy.z);
+    let best = distanceAt(x, z);
+    let next = null;
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dz = -1; dz <= 1; dz += 1) {
+        // 斜めは、角の両側があいているときだけ
+        if (dx && dz && (distanceAt(x + dx, z) === Infinity || distanceAt(x, z + dz) === Infinity)) continue;
+        const distance = distanceAt(x + dx, z + dz);
+        if (distance >= best) continue;
+        best = distance;
+        next = { x: x + dx + 0.5, z: z + dz + 0.5 };
+      }
+    }
+    enemy.stuckAt = null;
+    if (!next) return 'stuck';
+    this.walk(enemy, Math.atan2(next.x - enemy.x, next.z - enemy.z), speed, dt);
+    return false;
   }
 
   /** 突進で通るマス。向き angle へ、幅2・長さ8。壁・設備・水・工場の範囲の手前まで */
@@ -274,7 +399,7 @@ export class EnemySystem {
     const dirX = Math.sin(angle);
     const dirZ = Math.cos(angle);
     // 実際に進める長さ
-    const probe = { x: enemy.x, y: enemy.y, z: enemy.z };
+    const probe = { x: enemy.x, y: enemy.y, z: enemy.z, cave: enemy.cave };
     const step = 0.25;
     let reach = 0;
     while (reach < length && this.tryMove(probe, dirX * step, dirZ * step)) reach += step;
@@ -291,7 +416,8 @@ export class EnemySystem {
         const across = dx * dirZ - dz * dirX;
         if (along < 0 || along > end || Math.abs(across) > half) continue;
         const y = this.factory.floorBelow(cx + 0.5, cz + 0.5, enemy.y + 2);
-        if (this.factory.isWaterCell(cx, cz) || this.factory.walkBlocked(cx, cz, y, 0.4, 1)) continue;
+        if (enemy.cave ? !this.caves.cell(cx, cz) : this.factory.isWaterCell(cx, cz)) continue;
+        if (this.factory.walkBlocked(cx, cz, y, 0.4, 1)) continue;
         cells.push({ x: cx, y, z: cz });
       }
     }
@@ -329,7 +455,7 @@ export class EnemySystem {
         this.playerSafeUntil = this.now + safeSeconds;
         player.knockBack(dirX, dirZ, knockback);
         this.game.events.emit('enemy:hitPlayer', { enemy });
-        player.damage(this.types[enemy.type].damage, 'enemy');
+        player.damage(enemy.damage, 'enemy');
       }
     }
     if (moved && charge.moved < charge.reach - 1e-6) return;
@@ -381,13 +507,13 @@ export class EnemySystem {
     enemy.speed = 0;
 
     // 設備が建って工場の範囲に入ってしまったら、外へ出る
-    const inZone = this.zone.contains(enemy.x, enemy.z);
+    const inZone = this.inZone(enemy);
     if (inZone && enemy.state !== EnemyState.LEAVE_ZONE) {
       enemy.charge = null;
       this.setState(enemy, EnemyState.LEAVE_ZONE);
     }
     // 追うのをやめる
-    if (FIGHTING.has(enemy.state) && (!this.playerExposed || flat(enemy, position) > config.giveUpRange)) {
+    if (FIGHTING.has(enemy.state) && (!this.playerExposed || !this.sameSide(enemy) || flat(enemy, position) > config.giveUpRange)) {
       enemy.charge = null;
       this.setState(enemy, EnemyState.RETURN);
     }
@@ -400,13 +526,13 @@ export class EnemySystem {
       case EnemyState.APPROACH: {
         // 突進が届く所まで来たら溜める
         const distance = flat(enemy, position);
-        if (distance <= config.charge.length - 1 && Math.abs(position.y - enemy.y) < 1.4) {
+        if (distance <= config.charge.length - 1 && Math.abs(position.y - enemy.y) < 1.4 && this.canSee(enemy, position)) {
           this.startWindup(enemy);
           break;
         }
         const arrived = this.walkTo(enemy, position, config.approachSpeed, dt);
         // 工場の範囲の手前で止まる・回り込めないなら帰る
-        if (arrived === 'stuck' || (this.zone.contains(position.x, position.z) && this.nearZone(enemy, position))) this.setState(enemy, EnemyState.RETURN);
+        if (arrived === 'stuck' || (this.inZone(enemy, position.x, position.z) && this.nearZone(enemy, position))) this.setState(enemy, EnemyState.RETURN);
         break;
       }
       case EnemyState.WINDUP:
@@ -473,19 +599,19 @@ export class EnemySystem {
   /** 進む先が工場の範囲で、もう手前まで来ているか */
   nearZone(enemy, point) {
     const angle = Math.atan2(point.x - enemy.x, point.z - enemy.z);
-    return this.zone.contains(enemy.x + Math.sin(angle) * 2, enemy.z + Math.cos(angle) * 2);
+    return this.inZone(enemy, enemy.x + Math.sin(angle) * 2, enemy.z + Math.cos(angle) * 2);
   }
 
   /** 近づいた主人公に気づく: 敵対する敵は寄ってくる、水辺の獣は逃げる */
   noticeStep(enemy, def) {
-    if (def.group === 'hostile') {
+    if (def.group !== 'water') {
       if (!this.canNotice(enemy)) return false;
       // 工場の範囲に阻まれて帰るところなら、すぐには振り向かない
       if (enemy.state === EnemyState.RETURN && this.nearZone(enemy, this.game.player.position)) return false;
       this.startFight(enemy);
       return true;
     }
-    if (!this.playerExposed || flat(enemy, this.game.player.position) > this.config.noticeRange) return false;
+    if (!this.playerExposed || !this.sameSide(enemy) || flat(enemy, this.game.player.position) > this.config.noticeRange) return false;
     this.startFlee(enemy);
     return true;
   }
@@ -540,7 +666,7 @@ export class EnemySystem {
         const a = list[i];
         const b = list[j];
         const distance = flat(a, b);
-        if (distance >= 1.6 || distance < 1e-4) continue;
+        if (a.cave !== b.cave || distance >= 1.6 || distance < 1e-4) continue;
         const push = Math.min(1.6 - distance, 2 * dt) / 2;
         const nx = (a.x - b.x) / distance;
         const nz = (a.z - b.z) / distance;

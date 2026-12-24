@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = 'a28f4b67b3f4';
+const VERSION = '08e9ff3e39ef';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -222,6 +222,7 @@ const PRECACHE = [
   "src/main.js",
   "src/render/animalGlb.js",
   "src/render/cameraRig.js",
+  "src/render/caveRenderer.js",
   "src/render/coplanarFix.js",
   "src/render/deathCrateModel.js",
   "src/render/distanceBlur.js",
@@ -273,6 +274,7 @@ const PRECACHE = [
   "src/systems/bgm.js",
   "src/systems/buildMemo.js",
   "src/systems/buildMode.js",
+  "src/systems/caveExplorer.js",
   "src/systems/codex.js",
   "src/systems/combat.js",
   "src/systems/containerSwap.js",
@@ -354,6 +356,7 @@ const PRECACHE = [
   "src/ui/viewScale.js",
   "src/ui/worldOverlay.js",
   "src/world/buildGrid.js",
+  "src/world/caves.js",
   "src/world/chunkWorld.js",
   "src/world/directions.js",
   "src/world/railCurves.js",
