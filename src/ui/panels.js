@@ -4031,9 +4031,9 @@ export class Panels {
       }
     }
     if (this.current.kind === 'machine' && this.game.factory.buildings.get(this.current.context)?.typeId === 'space_elevator') {
-      // ベルトで届いた数・打ち上げの状態が変わったら作り直す
+      // ベルトで届いた数・打ち上げの状態・ランダム課題（引き直しまでの秒数も）が変わったら作り直す
       const store = this.game.factory.buildings.get(this.current.context).cargoStore ?? {};
-      const signature = `${this.game.hub.elevator.signature}|${Object.entries(store).join(';')}`;
+      const signature = `${this.game.hub.elevator.signature}|${this.game.hub.randomTask.signature}|${Object.entries(store).join(';')}`;
       if (this.elevatorSignature !== signature && !this.transfer.dragging) {
         this.elevatorSignature = signature;
         this.render();
@@ -4046,15 +4046,6 @@ export class Panels {
         if (live.textContent !== text) live.textContent = text;
       }
       const building = this.game.factory.buildings.get(this.current.context);
-      if (building?.typeId === 'space_elevator') {
-        // 便とランダム課題（引き直しまでの秒数も）が変わったら作り直す
-        const { elevator, randomTask, tickets } = this.game.hub;
-        const signature = `${elevator.state}|${elevator.shipped}|${elevator.shipping ? elevator.shuttleSecondsLeft : 0}|${tickets}|${randomTask.signature}`;
-        if (this.elevatorSignature !== signature && !this.transfer.dragging) {
-          this.elevatorSignature = signature;
-          this.render();
-        }
-      }
       if (this.game.data.buildings.get(building?.typeId)?.kind === 'challenge_terminal') {
         const challenge = this.game.hub.challenge;
         const signature = `${building.id}|${challenge.active?.name ?? ''}|${Object.values(challenge.cleared).join(',')}|${challenge.randomCleared}`;
