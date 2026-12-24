@@ -282,7 +282,7 @@
       "category": "industrial_part",
       "color": "#4f8f8a",
       "stackSize": 64,
-      "note": "混合機でニッケルと水素から作る。車両の燃料になる"
+      "note": "混合機でニッケルと水素から作る。蓄電所 Mk.1 の材料と、車両の燃料になる"
     },
     {
       "id": "fuel_cell",

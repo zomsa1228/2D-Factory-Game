@@ -70,7 +70,7 @@ export class Factory {
     this.buildConfig = gameData.config.build;
     /** ベルト・分岐機・合流機 */
     this.conveyor = new ConveyorSystem(this);
-    /** 電力（電柱・電線・発電機・蓄電池） */
+    /** 電力（電柱・電線・発電機・蓄電所） */
     this.power = new PowerSystem(this);
     /** 液体（パイプ・ポンプ・タンク） */
     this.fluids = new FluidSystem(this);
@@ -913,7 +913,9 @@ export class Factory {
   placementCost(def, building) {
     // ベルトの垂直式の部分はコンベアリフトの素材
     if (building?.shape?.lift && this.liftDefFor(def)) def = this.liftDefFor(def);
-    const base = def.cost ?? [];
+    // 素材を変えた設備（costVersion）: 前の素材で建てた分は、撤去しても前の素材を返す
+    const old = building?.costVersion && building.costVersion < (def.costVersion ?? 1);
+    const base = (old ? def.previousCost : def.cost) ?? [];
     if (def.kind !== 'belt' && def.kind !== 'pipe') return base;
     const count = buildingCells(def, { x: 0, y: 0, z: 0, rotation: 0, shape: building.shape }).length;
     return base.map((entry) => ({ item: entry.item, amount: entry.amount * count }));
@@ -1064,6 +1066,8 @@ export class Factory {
       building.fuelEnergy = restore?.fuelEnergy ?? 0;
     }
     if (def.kind === 'battery') building.charge = restore?.charge ?? 0;
+    // どの素材で建てたか。記録のない前のセーブの分は 1（変える前の素材）
+    if (def.costVersion) building.costVersion = restore ? restore.costVersion ?? 1 : def.costVersion;
     if (restore?.tripped) building.tripped = true; // 電力不足で落ちたまま（power.js の restart で戻す）
     // 2026-12-05: 柵の扉・信号回路・投入機・水槽土台の状態
     if (def.gate) building.open = restore?.open ?? false;
@@ -1972,6 +1976,7 @@ export class Factory {
         fuel: building.fuel,
         fuelEnergy: building.fuelEnergy,
         charge: building.charge,
+        costVersion: building.costVersion,
         tripped: building.tripped || undefined,
         fluidIn: building.fluidIn,
         fluidOut: building.fluidOut,

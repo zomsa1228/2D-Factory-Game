@@ -607,7 +607,9 @@ export class HubSystem {
       const doneOld = oldNumber ? oldIds.filter((id) => id.startsWith(`step_${oldNumber}_`)).length : 0;
       for (const step of phase.steps) {
         const allPhase = oldCount > 0 && doneOld >= oldCount;
-        const byUnlocks = ((step.unlocks ?? []).length > 0 || (step.features ?? []).length > 0) && (step.unlocks ?? []).every((id) => unlocked.has(id)) && (step.features ?? []).every((f) => this.factory.features.has(f));
+        // 蓄電所は、このころはチュートリアルで解放されていた。解放済みでも、このステップを終えた印にはならない
+        const unlocks = (step.unlocks ?? []).filter((id) => id !== 'battery');
+        const byUnlocks = (unlocks.length > 0 || (step.features ?? []).length > 0) && unlocks.every((id) => unlocked.has(id)) && (step.features ?? []).every((f) => this.factory.features.has(f));
         if ((allPhase || byUnlocks) && !this.history.includes(step.id)) this.history.push(step.id);
       }
     }
