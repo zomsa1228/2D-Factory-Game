@@ -823,6 +823,8 @@ const ORE_COLORS = {
   sulfur: ['#c9b232', '#f0dc5a'],
   bauxite: ['#a4533a', '#cf7c5a'],
   nickel_ore: ['#8c7f45', '#cdbd72', '#4d5247'],
+  lead_ore: ['#4f5670', '#8b95b8', '#2f3340'],
+  zinc_ore: ['#7d4f3c', '#b9c6c2', '#6d6a62'],
 };
 
 export function buildOreNodeModel(scene, purity, random, resource = 'iron_ore') {

@@ -78,7 +78,7 @@ function detailLines(game, kind, entry) {
   const names = (list) => list.map(({ item, amount }) => `${data.itemName(item)}×${formatNumber(amount, amount % 1 ? 1 : 0)}`).join('・');
   if (kind === 'items') {
     const category = (data.itemCategories ?? []).find((item) => item.id === entry.category)?.name;
-    const recipes = [...data.recipes.values()].filter((recipe) => (recipe.outputs ?? []).some((output) => output.item === entry.id));
+    const recipes = [...data.recipes.values()].filter((recipe) => !recipe.legacy && (recipe.outputs ?? []).some((output) => output.item === entry.id));
     return [
       category ? `種類: ${category}` : null,
       ...recipes.map((recipe) => `作り方: ${names(recipe.inputs ?? [])}（${HAND_STATIONS[recipe.building] ?? data.buildings.get(recipe.building)?.name ?? recipe.building}）`),

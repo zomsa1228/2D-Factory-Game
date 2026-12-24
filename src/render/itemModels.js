@@ -199,6 +199,22 @@ function ingot(k, color) {
 }
 
 /* ---------- 同じ形を使い回す部品 ---------- */
+/** 弾の部品の形 [底からの高さ, 半径]（mm）。銃のモデル集の .45 ACP（弾と空薬莢）を測った値。弾頭の底側は、薬莢に隠れる分を足した長さ */
+const PISTOL_BULLET = [[0, 5.2], [0.8, 5.68], [7.5, 5.68], [10.9, 5.51], [13.8, 4.71], [15.7, 3.1], [16.7, 1.38], [16.9, 0.3]];
+const PISTOL_CASE = [[0, 5.61], [0.3, 6.1], [1.21, 6.1], [1.51, 4.84], [2.66, 4.84], [3.06, 6.05], [23, 6]];
+/** 2つを、アイコンで重ならない向きに並べる */
+const TWO_ROUNDS = [[-0.066, 0.05], [0.066, -0.05]];
+
+/** 断面の形 profile を回した物を立てる。上の高さを返す */
+function lathe(k, c, profile, x, z, scale) {
+  for (let i = 1; i < profile.length; i += 1) {
+    const [y0, r0] = profile[i - 1];
+    const [y1, r1] = profile[i];
+    k.cylinder(c, (y1 - y0) * scale, r0 * 2 * scale, r1 * 2 * scale, x, y0 * scale, z, { tessellation: 14 });
+  }
+  return profile[profile.length - 1][0] * scale;
+}
+
 /** 管（鋼管・鉄管） */
 function tube(k, c) {
   k.pipe(c, 0.28, 0.105, 0, 0.0525, 0, 'z', { tessellation: 8 });
@@ -252,6 +268,8 @@ const BUILDERS = {
   },
   bauxite: (k, c) => orePile(k, c, '#8e4430', 61, { rough: 0.3 }),
   nickel_ore: (k, c) => orePile(k, c, '#5d6b52', 66, { rough: 0.36 }),
+  lead_ore: (k, c) => orePile(k, c, '#8b95b8', 71, { rough: 0.24 }),
+  zinc_ore: (k, c) => orePile(k, c, '#b9c6c2', 76, { rough: 0.32 }),
   wood: (k, c) => {
     for (const [x, y] of [[-0.05, 0.045], [0.05, 0.045], [0, 0.125]]) {
       k.pipe(c, 0.26, 0.09, x, y, 0, 'z', { tessellation: 7 });
@@ -267,6 +285,9 @@ const BUILDERS = {
     ingot(k, c);
     k.box('#5fb39a', 0.155, 0.02, 0.04, 0, 0.03, 0); // 純度を上げた印の帯
   },
+  lead_ingot: (k, c) => ingot(k, c),
+  zinc_ingot: (k, c) => ingot(k, c),
+  brass_ingot: (k, c) => ingot(k, c),
   nickel_oxide: (k, c) => {
     // 焼いてできた粉の山
     k.cylinder(c, 0.1, 0.26, 0.03, 0, 0, 0, { tessellation: 9 });
@@ -821,15 +842,36 @@ const BUILDERS = {
     k.box('#e7c65a', 0.142, 0.02, 0.06, 0, 0.07, 0);
   },
   black_powder: (k, c) => {
-    k.cylinder('#7a5a3a', 0.11, 0.1, 0.09, 0, 0, 0, { tessellation: 10 });
-    k.cylinder(c, 0.02, 0.085, 0.07, 0, 0.11, 0, { tessellation: 10 });
-    k.box(ORANGE, 0.102, 0.025, 0.04, 0, 0.04, 0);
+    // 粉の山（2026-12-24 ユーザー指示「粉末状だとわかりやすい」）。すその広い山と、こぼれた粒
+    let y = 0;
+    for (const [height, bottom, top] of [[0.018, 0.3, 0.25], [0.04, 0.25, 0.15], [0.035, 0.15, 0.05], [0.01, 0.05, 0.012]]) {
+      k.cylinder(c, height, bottom, top, 0, y, 0, { tessellation: 16 });
+      y += height;
+    }
+    for (let i = 0; i < 46; i += 1) {
+      const angle = i * 2.4; // 黄金角。まんべんなく散らす
+      const r = 0.165 * Math.sqrt((i + 0.5) / 46);
+      const top = r < 0.025 ? 0.095 : r < 0.075 ? 0.058 + (0.075 - r) * 0.7 : r < 0.125 ? 0.018 + (0.125 - r) * 0.8 : r < 0.15 ? (0.15 - r) * 0.72 : 0;
+      const size = 0.012 + (i % 3) * 0.004;
+      k.box(shade(c, i % 4 === 0 ? 1.9 : i % 2 ? 1.35 : 0.7), size, size, size, Math.cos(angle) * r, top - size * 0.3, Math.sin(angle) * r, { ry: angle });
+    }
   },
   bullet: (k, c) => {
     // ボルトアクションライフル・アサルトライフルの銃弾。数発を並べる
     for (const [x, z] of [[-0.04, 0], [0, 0.02], [0.04, -0.01]]) {
       k.cylinder(BRASS, 0.08, 0.026, 0.026, x, 0, z, { tessellation: 8 });
       k.cylinder(c, 0.035, 0.024, 0.008, x, 0.08, z, { tessellation: 8 });
+    }
+  },
+  bullet_tip: (k, c) => {
+    // 鉛の弾頭。先の丸いピストル弾（.45 ACP）の形
+    for (const [x, z] of TWO_ROUNDS) lathe(k, c, PISTOL_BULLET, x, z, 0.0115);
+  },
+  cartridge_case: (k, c) => {
+    // 真鍮の薬莢。同じ .45 ACP の空薬莢の形（底のみぞと、口の暗い穴）
+    for (const [x, z] of TWO_ROUNDS) {
+      const top = lathe(k, c, PISTOL_CASE, x, z, 0.0105);
+      k.cylinder('#2a2418', 0.004, 0.1, 0.1, x, top, z, { tessellation: 14 });
     }
   },
   shell: (k, c) => {

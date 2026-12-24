@@ -78,7 +78,7 @@ export class RandomTaskSystem {
     if (depth > 12) return false;
     memo.set(itemId, false); // 循環するレシピは作れない扱いで止める
     const unlocked = this.factory.unlocked;
-    const recipes = [...this.data.recipes.values()].filter((recipe) => recipe.outputs.some((out) => out.item === itemId) && !recipe.id.startsWith('unpack_'));
+    const recipes = [...this.data.recipes.values()].filter((recipe) => !recipe.legacy && recipe.outputs.some((out) => out.item === itemId) && !recipe.id.startsWith('unpack_'));
     let ok = recipes.length === 0;
     for (const recipe of recipes) {
       if (!(recipe.building === 'workbench' || unlocked.has(recipe.building))) continue;

@@ -619,7 +619,11 @@ export class Panels {
         onchange: (event) => {
           this.changeRecipe(building, event.target.value);
         },
-      }, recipes.map((entry) => el('option', { value: entry.id, selected: entry.id === building.recipeId, text: entry.name })));
+      }, [
+        // 作り方がなくなって止まっている設備（fuelMigration.js の migrateOldRecipes）
+        recipe ? null : el('option', { value: '', selected: true, disabled: true, text: 'レシピを選んでください' }),
+        ...recipes.map((entry) => el('option', { value: entry.id, selected: entry.id === building.recipeId, text: entry.name })),
+      ]);
 
       const recipeText = recipe
         ? `${recipe.inputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')} → ${recipe.outputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')}（${recipe.seconds}秒）`

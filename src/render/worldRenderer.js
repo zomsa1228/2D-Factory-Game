@@ -498,7 +498,7 @@ export class WorldRenderer {
     for (const mesh of [...prototypes.tree, ...prototypes.rock]) sources.push({ key: mesh.name, mesh });
     // 鉱床は資源ごとに1つの見本（純度「普通」・決まった乱数）を撮る。遠くでは見本の形で描く
     const temporary = [];
-    for (const resource of ['iron_ore', 'copper_ore', 'coal', 'limestone', 'sulfur', 'bauxite', 'water', 'crude_oil', 'geyser', 'quartz', 'nickel_ore']) {
+    for (const resource of ['iron_ore', 'copper_ore', 'coal', 'limestone', 'sulfur', 'bauxite', 'water', 'crude_oil', 'geyser', 'quartz', 'nickel_ore', 'lead_ore', 'zinc_ore']) {
       const random = createSeededRandom(4242);
       const model = resource === 'water' || resource === 'crude_oil' || resource === 'geyser'
         ? buildFluidSourceModel(this.scene, resource, 'normal', random)

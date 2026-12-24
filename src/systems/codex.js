@@ -62,7 +62,7 @@ export class CodexSystem {
     const { data, worldConfig } = this.game;
     const generator = worldConfig.generator ?? 1;
     return {
-      items: [...data.items.values()].filter((item) => !NOT_ITEMS.has(item.id)),
+      items: [...data.items.values()].filter((item) => !item.legacy && !NOT_ITEMS.has(item.id)),
       buildings: [...data.buildings.values()].filter(isCodexBuilding),
       creatures: [
         ...Object.entries(ANIMALS).map(([id, def]) => ({ id, ...def })),
