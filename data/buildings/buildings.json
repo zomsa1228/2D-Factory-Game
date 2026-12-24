@@ -3291,7 +3291,7 @@
     },
     {
       "id": "roaster",
-      "name": "焙焼炉",
+      "name": "焙焼炉（旧型）",
       "kind": "processor",
       "category": "production",
       "model": "roaster",
@@ -3332,11 +3332,12 @@
           "amount": 10
         }
       ],
-      "description": "鉱石を空気の中で焼く炉。硫化ニッケル鉱を酸化ニッケルにする。入口は後ろの左、出口は正面の左。"
+      "description": "2.53.0 より前の設備。新しくは建てられない（ニッケルは鋳造炉で作る）。前のセーブに置いてある物は、そのまま硫化ニッケル鉱を酸化ニッケルにし続ける。",
+      "legacy": true
     },
     {
       "id": "blast_furnace",
-      "name": "高炉",
+      "name": "高炉（旧型）",
       "kind": "processor",
       "category": "production",
       "model": "blast_furnace",
@@ -3348,7 +3349,7 @@
       "placement": "ground",
       "inputSlots": 1,
       "outputSlots": 1,
-      "defaultRecipe": "nickel_ingot",
+      "defaultRecipe": "nickel_ingot_blast",
       "powerMW": 20,
       "defaultClockSpeed": 1.0,
       "ports": [
@@ -3388,7 +3389,8 @@
           "amount": 2
         }
       ],
-      "description": "酸化ニッケルを石油コークス（または石炭）と熱してニッケルインゴットにする。後ろの2つがベルトの入口（どちらに何を入れてもよい）、正面の左が出口。"
+      "description": "2.53.0 より前の設備。新しくは建てられない（ニッケルは鋳造炉で作る）。前のセーブに置いてある物は、そのまま酸化ニッケルと石油コークス（または石炭）からニッケルインゴットを作り続ける。",
+      "legacy": true
     },
     {
       "id": "synthesizer",
@@ -4883,7 +4885,7 @@
           "amount": 10
         }
       ],
-      "description": "2種類の素材を一緒に溶かす炉。鉄鉱石＋石炭で鋼鉄インゴット、アルミくずでアルミインゴット。入口は後ろに2つ、出口は正面の左。",
+      "description": "2種類の素材を一緒に溶かす炉。鉄鉱石＋石炭で鋼鉄インゴット、硫化ニッケル鉱＋石炭（または石油コークス）でニッケルインゴット、銅＋亜鉛で真鍮インゴット、アルミくずでアルミインゴット。入口は後ろに2つ、出口は正面の左。",
       "modelSize": {
         "width": 2,
         "depth": 2,

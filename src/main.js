@@ -81,7 +81,7 @@ import { Benchmark, BENCHMARK_SEED, BENCHMARK_GENERATOR } from './systems/benchm
 import { saveStore } from './core/saveStore.js';
 import { readPendingWorld, clearPendingWorld, browserSaveWorld, makeWorldConfig, reloadIntoWorld, seedFromText } from './systems/worldSession.js';
 import { migrateLegacyPipes } from './systems/pipeLinks.js';
-import { migrateFluidFuels, migrateGasRecipes } from './systems/fuelMigration.js';
+import { migrateFluidFuels, migrateGasRecipes, migrateOldRecipes } from './systems/fuelMigration.js';
 import { FarmWorld, CROPS, PLANTABLE, FERTILIZERS, TRANSFORMER_MODES, repeaterDelayText } from './systems/farmWorld.js';
 import { ANIMALS } from './systems/animals.js';
 import { edgeKeyBetween, wallBox } from './systems/walls.js';
@@ -1008,6 +1008,8 @@ class Game {
     if (this.riding) this.exitTrain(true);
     this.factory.removeAll();
     migrateGasRecipes(saved);
+    const stoppedAmmo = migrateOldRecipes(saved);
+    if (stoppedAmmo) this.hud.toast(`弾の作り方が変わったため、弾を作っていた組立機${stoppedAmmo}台を止めました。弾は製造機で、弾頭・薬莢・無煙火薬から作ります`, 'warn');
     // 切った木を先に消しておく（木の跡に建てた設備が、まだ立っている木と重なって読み込めなくなるのを防ぐ）
     this.restoreTrees(saved.world?.cutTrees ?? [], saved.world?.treeWood ?? {});
     this.restoreRemovedRocks(saved.world?.removedRocks);

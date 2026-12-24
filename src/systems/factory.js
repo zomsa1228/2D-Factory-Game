@@ -1489,7 +1489,7 @@ export class Factory {
     const def = target && this.data.buildings.get(target.typeId);
     if (!def) return true;
     if (def.generatorMW) return Boolean(this.power.fuelEnergyOf(def, item));
-    if (def.kind !== 'processor' || !target.recipeId) return true;
+    if (def.kind !== 'processor' || target.recipeId == null) return true;
     let room = this.inputCapacity(target, item) - (target.inputs?.[item] ?? 0);
     for (const belt of belts) for (const entry of belt.items) if (entry.item === item) room -= 1;
     return room > 0;

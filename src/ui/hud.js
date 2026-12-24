@@ -565,7 +565,7 @@ export class Hud {
       this.recipeByOutput = new Map();
       for (const recipe of data.recipes.values()) {
         const out = recipe.outputs?.[0]?.item;
-        if (out && !this.recipeByOutput.has(out) && !/alt|alternate|代替/.test(recipe.id)) this.recipeByOutput.set(out, recipe);
+        if (out && !recipe.legacy && !this.recipeByOutput.has(out) && !/alt|alternate|代替/.test(recipe.id)) this.recipeByOutput.set(out, recipe);
       }
     }
     for (const { item, amount } of list) {
