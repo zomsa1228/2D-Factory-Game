@@ -86,7 +86,7 @@ import { FarmWorld, CROPS, PLANTABLE, FERTILIZERS, TRANSFORMER_MODES, repeaterDe
 import { ANIMALS } from './systems/animals.js';
 import { edgeKeyBetween, wallBox } from './systems/walls.js';
 import { AreaSystem } from './systems/areas.js';
-import { BgmSystem } from './systems/bgm.js';
+import { BgmSystem, HUB_AROUND_RADIUS } from './systems/bgm.js';
 // 調べる対象の優先順位（1.0.0 仕様 7.3）: 施設 > 駅 > 乗り物 > 資源 > 電線などのオブジェクト。小さいほど先
 const STATION_KINDS = new Set(['station', 'truck_terminal', 'cargo_platform']);
 const OBJECT_KINDS = new Set(['pole', 'pipe', 'pump', 'fence', 'transformer', 'repeater', 'gate', 'collector', 'dispenser']);
@@ -335,6 +335,18 @@ class Game {
       if (d < 40) this.cameraRig.shake(1.2 * (1 - d / 40) + 0.2);
     });
     this.bgm = new BgmSystem(this);
+    // Hub を建てるまでは、脱出ポッドの周りの円の外へ出られず、Hub もその中にだけ建てられる（2026-12-24 ユーザー）
+    this.player.areaLimit = () => this.startArea;
+    this.player.onAreaLimit = () => {
+      const now = performance.now();
+      if (now - (this.areaLimitToastAt ?? -Infinity) < 6000) return;
+      this.areaLimitToastAt = now;
+      this.hud.toast('先にHubを建てよう', 'warn');
+    };
+    this.factory.hubArea = () => this.startArea;
+    this.events.on('building:placed', (building) => {
+      if (building.typeId === 'hub') this.hubEverBuilt = true;
+    });
     this.events.on('building:placed', (building) => {
       this.renderer.addBuilding(building);
       this.renderer.refreshSupportsAround(building);
@@ -602,6 +614,7 @@ class Game {
     this.factory.unlocked = new Set([...this.data.buildings.values()].filter((def) => def.unlockedAtStart).map((def) => def.id));
     this.factory.newUnlocks.clear();
     // 2026-12-17 ユーザー: 新しいワールドの Hub は最初から建っておらず、着陸した脱出ポッドを壊して出てくる部品で建てる。
+    this.hubEverBuilt = false;
     // ポッドは着陸シーンが着地の瞬間に置く（ensureHubSource）。ベンチマークのワールドは今までどおり Hub を建てておく
     if (this.benchmarkMode) this.factory.place('hub', this.layout.hub.x, this.layout.hub.z, 0, null, { free: true });
     this.inventory.loadFrom({});
@@ -1006,6 +1019,7 @@ class Game {
 
     if (this.driving) this.exitVehicle();
     if (this.riding) this.exitTrain(true);
+    this.hubEverBuilt = true; // 読み込む Hub が円の外でも断らない（正しい値は下で入れる）
     this.factory.removeAll();
     migrateGasRecipes(saved);
     // 切った木を先に消しておく（木の跡に建てた設備が、まだ立っている木と重なって読み込めなくなるのを防ぐ）
@@ -1115,6 +1129,7 @@ class Game {
     this.dayClock.loadFrom(saved.dayClock ?? null);
     this.respawnBedId = saved.respawnBedId ?? null; // 2026-12-16: 復活地点のベッド
     this.hubComplexBuilt = Boolean(saved.hubComplexBuilt); // 2026-12-16: Hub の複合施設を建てたか
+    this.hubEverBuilt = saved.hubEverBuilt ?? this.guessHubEverBuilt(saved);
     this.factory.setCloud(saved.cloud ?? {});
     this.returnUnusableHubFuel();
     this.handcraft.loadFrom(saved.handcraft);
@@ -1372,6 +1387,22 @@ class Game {
       z: hub.z + Math.floor((hubDef.size.depth - podDef.size.depth) / 2),
       rotation: 0,
     };
+  }
+
+  /** Hub を建てるまで出られない円（脱出ポッドの真ん中から、Hub の周りと同じ広さ）。一度でも Hub を建てたら・クリエイティブでは null */
+  get startArea() {
+    if (this.hubEverBuilt || this.creative || this.benchmarkMode) return null;
+    const pod = this.escapePodSpot();
+    const { size } = this.data.buildings.get('escape_pod');
+    return { x: pod.x + size.width / 2, z: pod.z + size.depth / 2, radius: HUB_AROUND_RADIUS };
+  }
+
+  /** 2.52.0 より前のセーブには Hub を建てたことがあるかの記録が無いので、進み具合から決める（途中の人を閉じ込めないよう、迷うときは建てたことにする） */
+  guessHubEverBuilt(saved) {
+    if ([...this.factory.buildings.values()].some((building) => building.typeId !== 'escape_pod')) return true;
+    if (saved.hub?.history?.length && !saved.hub.tutorialSkipped) return true;
+    const spot = this.escapePodSpot();
+    return Math.hypot(saved.player.x - spot.x, saved.player.z - spot.z) > HUB_AROUND_RADIUS;
   }
 
   /**

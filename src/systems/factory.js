@@ -593,6 +593,8 @@ export class Factory {
       for (const other of this.buildings.values()) if (other.typeId === typeId) return { ok: false, reason: `${def.name}はワールドに1つだけです` };
     }
     const cells = buildingCells(def, { x, y, z, rotation, shape });
+    const hubArea = def.kind === 'hub' && !restoring ? this.hubArea?.() : null;
+    if (hubArea && cells.some((cell) => Math.hypot(cell.x + 0.5 - hubArea.x, cell.z + 0.5 - hubArea.z) > hubArea.radius)) return { ok: false, reason: '最初のHubは、脱出ポッドの近くに建ててください' };
     if (!cells.every((cell) => this.grid.isInside(cell.x, cell.z))) return { ok: false, reason: 'ワールドの外です' };
     if (cells.some((cell) => cell.y < 0)) return { ok: false, reason: '地面より下には置けません' };
     if (this.roofs.cutsThrough(cells)) return { ok: false, reason: '屋根と重なっています' };

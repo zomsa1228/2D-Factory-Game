@@ -70,7 +70,7 @@ const TOWN_TRACK = 'my_hometown';
 const HUB_AROUND_TRACK = 'make_it';
 const HUB_INSIDE_TRACK = 'workshop';
 /** Hub 周辺の広さ（複合施設の真ん中からの距離、マス）。仮値 */
-const HUB_AROUND_RADIUS = 48;
+export const HUB_AROUND_RADIUS = 48;
 /** 複合施設の大きさと、その中の Hub 本体の位置（systems/hub.js の HUB_COMPLEX_SIZE・HUB_AT と同じ） */
 const HUB_SITE = { size: 15, hubX: 5, hubZ: 0 };
 

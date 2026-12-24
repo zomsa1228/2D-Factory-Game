@@ -174,6 +174,7 @@ export class SaveSystem {
       story: game.story?.toJSON() ?? null, // 1.0.0 段階7b: Logi の通信・ロアの記録
       codex: game.codex?.toJSON() ?? null, // 図鑑（2026-12-23）
       dayClock: game.dayClock?.toJSON() ?? null,
+      hubEverBuilt: Boolean(game.hubEverBuilt),
       ...(game.respawnBedId ? { respawnBedId: game.respawnBedId } : {}),
       ...(game.hubComplexBuilt ? { hubComplexBuilt: true } : {}),
       ammo: Object.fromEntries(game.ammo ?? []),
