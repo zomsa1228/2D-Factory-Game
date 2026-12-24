@@ -195,7 +195,7 @@ export class ChunkedWorld {
     this.resourceBands = this.generator >= 3 ? this.computeBands(worldConfig.resourceBands ?? {}) : {};
     this.fixedNodes = [];
     this.placeFixedNodes();
-    /** 後から足した資源の鉱床（2.43.0 の硫化ニッケル鉱） */
+    /** 後から足した資源の鉱床（2.43.0 のニッケル鉱石） */
     this.extraNodes = this.planExtraNodes();
   }
 
