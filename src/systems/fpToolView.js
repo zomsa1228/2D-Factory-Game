@@ -33,7 +33,8 @@ const HOLDS = {
   // 剣: 体の右側に立て、剣先は正面やや上、刃は前向き（仕様 #748。向きは BLADE_STANCE）
   blade: { pos: [0.19, -0.16, 0.36], rot: [0, 0, 0], shape: 'fist' },
   spear: { pos: [0.15, -0.15, 0.28], rot: [-0.12, -0.08, 0.2], shape: 'fist' },
-  tool: { pos: [0.17, -0.15, 0.34], rot: [-0.7, -0.35, 0.35], shape: 'fist' },
+  // ピッケル・斧・クワ・鎌: 向きは TOOL_STANCE
+  tool: { pos: [0.17, -0.15, 0.34], rot: [0, 0, 0], shape: 'fist' },
   saw: { pos: [0.17, -0.2, 0.36], rot: [0.05, -0.12, 0], shape: 'pistolGrip' },
   small: { pos: [0.14, -0.12, 0.32], rot: [-0.2, -0.5, 0.2], shape: 'pinch' },
   rod: { pos: [0.16, -0.15, 0.32], rot: [-0.6, -0.2, 0.3], shape: 'fist' },
@@ -68,6 +69,39 @@ const BLADE_SWINGS = {
   ],
 };
 
+/** ピッケル・斧・クワ・鎌の構えの向き。edge = 刃（くちばし）の向き。振り下ろす前と少し左へ向ける */
+const TOOL_STANCE = { dir: [-0.26, 0.64, 0.72], edge: [-0.55, -0.6, 0.45] };
+/** ピッケル・斧・クワ・鎌の一人称の振り。振りかぶり → 当たり → 振り抜きの3点。当たりは「+」の少し下で、刃（edge）は進む方向へ向ける */
+const TOOL_SWINGS = {
+  // 上から振り下ろし、石に当たって止まる
+  pickaxe: [
+    { pos: [0.15, -0.06, 0.35], dir: [0.06, 0.95, 0.12], edge: [-0.2, -0.12, 0.95] },
+    { pos: [0.1, -0.12, 0.43], dir: [-0.22, 0.28, 0.93], edge: [-0.12, -0.95, 0.28] },
+    { pos: [0.1, -0.14, 0.42], dir: [-0.22, 0.16, 0.96], edge: [-0.12, -0.97, 0.16] },
+  ],
+  // 右上から左下へ、幹に斜めに打ち込む
+  axe: [
+    { pos: [0.2, -0.07, 0.35], dir: [0.3, 0.9, 0.1], edge: [-0.7, 0.15, 0.68] },
+    { pos: [0.1, -0.11, 0.43], dir: [-0.16, 0.22, 0.96], edge: [-0.82, -0.56, 0] },
+    { pos: [0.07, -0.13, 0.42], dir: [-0.26, 0.14, 0.95], edge: [-0.82, -0.56, -0.12] },
+  ],
+  // 上から土へ打ち込み、手前へ引く
+  hoe: [
+    { pos: [0.15, -0.09, 0.36], dir: [0.06, 0.93, 0.2], edge: [-0.12, -0.2, 0.95] },
+    { pos: [0.1, -0.14, 0.42], dir: [-0.16, 0.06, 0.98], edge: [-0.1, -0.98, 0.06] },
+    { pos: [0.11, -0.13, 0.33], dir: [-0.16, 0.0, 0.98], edge: [-0.1, -0.98, 0] },
+  ],
+  // 右から左へ、草の高さで払う
+  sickle: [
+    { pos: [0.25, -0.12, 0.33], dir: [0.6, 0.3, 0.74], edge: [-0.75, 0, 0.66] },
+    { pos: [0.08, -0.14, 0.42], dir: [-0.05, 0.1, 1], edge: [-1, 0, 0] },
+    { pos: [-0.12, -0.15, 0.34], dir: [-0.78, 0.08, 0.6], edge: [-0.62, 0, -0.78] },
+  ],
+};
+/** 採掘・伐採の時刻（秒）: 振りかぶり・当たり。キャラの振り（heroGlb.js の SWING）と同じ。打った後は振りかぶって次を待つ */
+const MINE_TIMES = { pickaxe: { lift: 0.233, hit: 0.433 }, axe: { lift: 0.2, hit: 0.4 } };
+const MINE_AFTER = { follow: 0.09, raise: 0.36, hold: 1.0, end: 1.35 };
+
 /** 剣先の向き dir と刃の向き edge から持ち物の回転（モデルは +Z が剣先、+X が刃、Y が平らな面） */
 function bladeRotation({ dir, edge }) {
   const z = new Vector3(...dir).normalize();
@@ -76,19 +110,39 @@ function bladeRotation({ dir, edge }) {
   return Quaternion.RotationQuaternionFromAxis(x, Vector3.Cross(z, x), z);
 }
 
-/** 剣・短剣の振りの time 秒の姿勢（構えからのずれ pos と、向き q）。打ち込みは加速し、振り抜いてゆっくり構えへ戻る */
-function bladeSwingPose(anim) {
-  const stance = { pos: HOLDS.blade.pos, ...BLADE_STANCE };
-  const swing = BLADE_SWINGS[anim.fp];
-  const points = [stance, ...swing, stance];
-  const times = [0, ...anim.keys.map((k) => k.t), anim.end];
-  const t = Math.min(anim.time, anim.end);
+/** 刃の向きを決めて振る物の構え */
+const stanceOf = (hold) => ({ pos: HOLDS[hold].pos, ...(hold === 'blade' ? BLADE_STANCE : TOOL_STANCE) });
+
+const poseAt = (point) => ({ pos: new Vector3(...point.pos), q: bladeRotation(point) });
+
+/** 振りの通り道: 姿勢 points と時刻 times。strike は当たりの番号（そこへは加速し、そこからは減速する） */
+function swingPath(hold, swing, keys, end) {
+  const stance = stanceOf(hold);
+  return { points: [stance, ...swing, stance].map(poseAt), times: [0, ...keys.map((k) => k.t), end], strike: 2 };
+}
+
+/** 採掘・伐採の1回。空振り（strong でない）は当たりの手前で止める */
+function minePath(itemId, strong) {
+  const { lift, hit } = MINE_TIMES[itemId];
+  const stance = poseAt(stanceOf('tool'));
+  const [raised, impact, follow] = TOOL_SWINGS[itemId].map(poseAt);
+  const reach = strong ? 1 : 0.7;
+  const part = (to) => ({ pos: Vector3.Lerp(raised.pos, to.pos, reach), q: Quaternion.Slerp(raised.q, to.q, reach) });
+  return {
+    points: [stance, raised, part(impact), part(follow), raised, raised, stance],
+    times: [0, lift, hit, hit + MINE_AFTER.follow, hit + MINE_AFTER.raise, hit + MINE_AFTER.hold, hit + MINE_AFTER.end],
+    strike: 2,
+  };
+}
+
+/** 通り道の time 秒の姿勢（手前の座標の位置 pos と、向き q） */
+function pathPose({ points, times, strike }, time) {
+  const t = Math.min(time, times[times.length - 1]);
   let i = 0;
   while (i < times.length - 2 && t > times[i + 1]) i += 1;
-  const raw = (t - times[i]) / Math.max(0.01, times[i + 1] - times[i]);
-  const k = i === 1 ? raw * raw * (1.6 - 0.6 * raw) : i === 2 ? raw * (2 - raw) : ease(raw); // 打ち込みは加速、振り抜きは減速
-  const pos = Vector3.Lerp(new Vector3(...points[i].pos), new Vector3(...points[i + 1].pos), k).subtract(new Vector3(...stance.pos));
-  return { pos, q: Quaternion.Slerp(bladeRotation(points[i]), bladeRotation(points[i + 1]), k) };
+  const raw = Math.max(0, (t - times[i]) / Math.max(0.01, times[i + 1] - times[i]));
+  const k = i === strike - 1 ? raw * raw * (1.6 - 0.6 * raw) : i === strike ? raw * (2 - raw) : ease(raw); // 打ち込みは加速、振り抜きは減速
+  return { pos: Vector3.Lerp(points[i].pos, points[i + 1].pos, k), q: Quaternion.Slerp(points[i].q, points[i + 1].q, k) };
 }
 
 /** 柄の太さ（握る所の半径、モデルの座標 m）。指はこの太さに沿って巻く（render/fpArms.js の gripAround） */
@@ -99,6 +153,9 @@ const HANDLE_RADIUS = {
 
 /** 一人称だけ握る所をずらす長さ（手の座標 m、+ で柄尻の側）。剣は一人称の手が柄に対して大きいので、柄頭に当たらないよう少し鍔へ */
 const GRIP_BACK = { sword: -0.012 };
+
+/** 柄の軸まわりにモデルを回す角度（ラジアン）。刃・くちばしを +X にそろえる（クワのモデルは刃が -Y） */
+const MODEL_ROLL = { hoe: Math.PI / 2 };
 
 /** 持ち物のモデルと、握る所（モデルの座標、m）・持ち方 */
 function modelFor(game, itemId) {
@@ -145,7 +202,10 @@ export function buildToolView(aim, itemId, viewScale) {
   const s = scale * viewScale * (hold === 'small' ? 1 : hold === 'tool' ? 0.55 : 0.8); // 長い物は画面をふさがないよう少し小さく（ツルハシ・斧は頭が大きいのでさらに）
   model.scaling.setAll(s);
   model.parent = swing;
-  model.position.set(-grip[0] * s, -grip[1] * s, -grip[2] * s);
+  const roll = MODEL_ROLL[itemId] ?? 0;
+  model.rotationQuaternion = null;
+  model.rotation.set(0, 0, roll);
+  model.position.copyFrom(Vector3.TransformCoordinates(new Vector3(-grip[0] * s, -grip[1] * s, -grip[2] * s), Matrix.RotationZ(roll)));
   const right = new FpArm(scene, 'fp_r_arm', 1, holder, viewScale);
   // 柄を握る物は、柄の太さに合わせた指の形と手の中の位置
   const around = HANDLE_RADIUS[itemId] ? gripAround((HANDLE_RADIUS[itemId] * s) / viewScale) : null;
@@ -172,7 +232,20 @@ export function playToolAnim(view, name, o = {}) {
   if (!view?.isTool) return;
   // 三人称のキャラと同じ振り（2026-12-16 ユーザー「これらは三人称でも使う」）: キャラの振りの手首の動き・刃の向き（SLASHES）をそのまま使う
   if (o.slash?.keys?.length) {
-    view.anim = { name: 'slash', time: 0, keys: o.slash.keys, end: o.slash.end ?? 0.6, fp: o.slash.fp };
+    const swing = BLADE_SWINGS[o.slash.fp] ?? TOOL_SWINGS[view.itemId];
+    if (swing) {
+      view.anim = { name: 'slash', time: 0, end: o.slash.end ?? 0.6, path: swingPath(view.hold, swing, o.slash.keys, o.slash.end ?? 0.6) };
+      return;
+    }
+    view.anim = { name: 'slash', time: 0, keys: o.slash.keys, end: o.slash.end ?? 0.6 };
+    return;
+  }
+  if (name === 'mine' && MINE_TIMES[view.itemId]) {
+    const path = minePath(view.itemId, o.strong !== false);
+    // 続けて振るとき（前の振りがまだ終わっていない）は、今の姿勢からすぐ打ち下ろす。キャラと同じ
+    const chained = view.anim?.path && view.anim.time > path.times[1];
+    if (chained) path.points[1] = pathPose(view.anim.path, view.anim.time);
+    view.anim = { name: 'slash', time: chained ? path.times[1] : 0, end: path.times[path.times.length - 1], path };
     return;
   }
   // 三人称のキャラと同じタイミング（2026-12-16 ユーザー「これらは三人称でも使う」）: contact（振り始めから当たるまでの秒）が
@@ -267,7 +340,8 @@ export function updateToolView(aim, view, show, bob, deltaSeconds) {
   let slash = null;
   if (view.anim?.name === 'slash') {
     view.anim.time += deltaSeconds;
-    slash = view.anim.fp ? bladeSwingPose(view.anim) : slashPose(view.anim);
+    slash = view.anim.path ? pathPose(view.anim.path, view.anim.time) : slashPose(view.anim);
+    if (view.anim.path) slash.pos.subtractInPlace(new Vector3(...hold.pos)); // 構えからのずれ
     if (view.anim.time >= view.anim.end) view.anim = null;
   } else if (view.anim) {
     view.anim.t += deltaSeconds / view.anim.dur;
@@ -286,8 +360,8 @@ export function updateToolView(aim, view, show, bob, deltaSeconds) {
     pos.z += 0.05 * view.sawing;
   }
   view.holder.position.copyFrom(pos);
-  const blade = view.hold === 'blade';
-  const restQ = blade ? bladeRotation(BLADE_STANCE) : Quaternion.FromEulerAngles(hold.rot[0] + pose.rot.x - view.sawing * 0.12, hold.rot[1] + pose.rot.y, hold.rot[2] + pose.rot.z);
+  const blade = view.hold === 'blade' || view.hold === 'tool'; // 刃の向きを決めて持つ物
+  const restQ = blade ? bladeRotation(stanceOf(view.hold)) : Quaternion.FromEulerAngles(hold.rot[0] + pose.rot.x - view.sawing * 0.12, hold.rot[1] + pose.rot.y, hold.rot[2] + pose.rot.z);
   if (slash?.q) view.swing.rotationQuaternion = slash.q;
   else if (slash && slash.weight > 0) {
     const toDir = new Quaternion();
