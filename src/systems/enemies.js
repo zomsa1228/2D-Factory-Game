@@ -277,10 +277,14 @@ export class EnemySystem {
     }
   }
 
-  /** 発砲の音: 聞こえた敵は音の場所へ来る。水辺の獣は逃げる */
+  /** 発砲の音: 聞こえた敵は音の場所へ来る。水辺の獣は逃げる。洞窟の中では、歩いて届く近くの敵にしか聞こえない */
   hearShot(from, range) {
     if (!from || !(range > 0) || this.game.creative) return;
+    const x = Math.floor(from.x);
+    const z = Math.floor(from.z);
+    const walkFrom = this.playerCave ? this.caves.distancesTo(this.caves.regionCave(x, z), x, z) : null;
     for (const enemy of this.list.values()) {
+      if (walkFrom && walkFrom(Math.floor(enemy.x), Math.floor(enemy.z)) > this.config.caveHearRange) continue;
       if (flat(enemy, from) > range || FIGHTING.has(enemy.state) || enemy.state === EnemyState.LEAVE_ZONE) continue;
       if (!this.sameSide(enemy)) continue; // 岩をへだてた地上と洞窟の間では聞こえない
       if (this.types[enemy.type].group !== 'water') {

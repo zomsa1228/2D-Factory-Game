@@ -845,7 +845,7 @@
   },
   "enemies": {
     "_comment": "仕様 #774〜#777（2026-12-24 ユーザー決定）。長さはマス、時間は秒。group は湧く数の上限（spawn.limits）の分け方。dazeSeconds は突進のあと動けない時間。hostile は近づくと襲い、water は逃げて、攻撃されたときだけ反撃する。",
-    "noticeRange": 12,
+    "noticeRange": 12, "caveHearRange": 16,
     "giveUpRange": 24,
     "approachSpeed": 3.5,
     "wanderSpeed": 1,
