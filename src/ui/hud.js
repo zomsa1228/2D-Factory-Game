@@ -488,7 +488,7 @@ export class Hud {
     }
     if (!task || hub.isDone(task.id) || hub.shuttle?.taskId === task.id) {
       this.taskCard.append(
-        el('div', { class: 'hud-task__eyebrow', text: hub.inTutorial ? 'フェーズ0（チュートリアル）' : 'Hub 課題' }),
+        el('div', { class: 'hud-task__eyebrow', text: hub.inTutorial ? hub.tutorialName : 'Hub 課題' }),
         el('div', { class: 'hud-task__title', text: hub.cleared && !hub.openPhases.some((phase) => !phase.independent) ? '最終納品を完了' : '次の課題を選んでください' }),
       );
       this.taskStatus = el('p', { class: 'hud-task__note' });
@@ -497,7 +497,7 @@ export class Hud {
       return;
     }
 
-    const eyebrowText = task.tutorial ? `フェーズ0（チュートリアル） ${task.stage}` : `フェーズ${task.phaseNumber}「${task.phaseName}」 ${task.stage}`;
+    const eyebrowText = task.tutorial ? `${hub.tutorialName} ${task.stage}` : `フェーズ${task.phaseNumber}「${task.phaseName}」 ${task.stage}`;
     const eyebrow = el('div', { class: 'hud-task__eyebrow', text: eyebrowText });
     const title = el('div', { class: 'hud-task__title', text: task.title });
     const list = el('ul', { class: 'hud-task__list' });

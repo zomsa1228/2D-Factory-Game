@@ -1,6 +1,6 @@
 {
   "format": "factory-prototype-world",
-  "version": 1,
+  "version": 2,
   "savedAt": "2026-12-05T13:31:22.483Z",
   "world": {
     "seed": 12345,
@@ -626,7 +626,7 @@
       "name": "自動トラック",
       "x": 2299,
       "z": 2281,
-      "heading": 0.000004521126288113255,
+      "heading": 4.521126288113255e-06,
       "cargo": null,
       "storage": {},
       "odometer": 4.000000000000091,
@@ -823,7 +823,8 @@
       "shipping": false,
       "shipped": 0,
       "totals": {}
-    }
+    },
+    "version": 4
   },
   "cloud": {},
   "handcraft": {

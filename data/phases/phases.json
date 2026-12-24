@@ -1,136 +1,14 @@
 {
-  "_comment": "フェーズ（2026-12-16 作り替え: 納品→解放）。フェーズ1からは選択式: 各フェーズに複数のステップがあり、好きな順に選んで進める。ステップの納品物を送り、シャトルが戻ったときにそのステップの解放（unlocks・features）が使えるようになる（選んだだけでは解放されない）。requires のあるステップは、そこに書いたステップを終えるまで選べない（そのステップで解放される設備を使う納品のため）。前のフェーズのステップを全部終えると次のフェーズが選べる。農業（independent）はチュートリアル後いつでも選べる独立フェーズ。納品物は Hub（ロケットの横の倉庫）に入り、揃ったら打ち上げボタンで送る。Hub へのベルトの自動納品はない。数量はすべて仮値。",
+  "_comment": "フェーズ＝時代（2026-12-25 作り替え、仕様 #781。フェーズ0 は data/hub/deliveries.json の黎明時代）。前の時代の課題を全部終えると、次の時代の課題を選べる（農業時代も必須）。時代の中は好きな順に選んで進める。課題の納品物を送り、シャトルが戻ったときにその課題の解放（unlocks・features）が使えるようになる（選んだだけでは解放されない）。requires のある課題は、そこに書いた課題を終えるまで選べない（そこで解放される設備を使う納品のため）。final は最終納品（エンディング）。納品物は Hub（ロケットの横の倉庫）に入り、揃ったら打ち上げボタンで送る。Hub へのベルトの自動納品はない。数量はすべて仮値。",
   "phases": [
     {
       "id": "phase_1",
       "number": 1,
-      "name": "基礎物流",
+      "name": "農業時代",
       "steps": [
         {
-          "id": "p1_assembler",
+          "id": "f1_field",
           "stage": "1-1",
-          "title": "組立機を手に入れる",
-          "learn": "組立機",
-          "description": "鉄板と鉄のロッドを送ると組立機が解放される。組立機は2種類の材料を組み合わせて部品を作る。",
-          "hint": "今のラインで作れる鉄板とロッドを集めて納品します。",
-          "unlocks": [
-            "assembler"
-          ],
-          "requirements": [
-            {
-              "item": "iron_plate",
-              "amount": 60
-            },
-            {
-              "item": "iron_rod",
-              "amount": 60
-            }
-          ]
-        },
-        {
-          "id": "p1_fast_belt",
-          "stage": "1-2",
-          "title": "速いベルトで運ぶ",
-          "learn": "速いベルト",
-          "description": "組立機で鉄板とネジから強化鉄板を作って送ると、ベルトコンベア Mk.2 が解放される。Mk.2 は Mk.1 の2倍の速さ。",
-          "hint": "解放されたら、ベルトは上からなぞると同じ向きのまま上位版に置き換わります。",
-          "unlocks": [
-            "belt_mk2",
-            "conveyor_lift_mk2"
-          ],
-          "requirements": [
-            {
-              "item": "reinforced_iron_plate",
-              "amount": 10
-            }
-          ],
-          "requires": [
-            "p1_assembler"
-          ]
-        },
-        {
-          "id": "p1_storage",
-          "stage": "1-3",
-          "title": "貯めて仕分ける",
-          "learn": "倉庫とコンテナ",
-          "description": "ネジとロッドを送ると、決めた品物だけを受け取る仕分け倉庫とコンテナが解放される。ラインの途中に置いて余りを貯めよう。",
-          "hint": "",
-          "unlocks": [
-            "storage_filter",
-            "container"
-          ],
-          "requirements": [
-            {
-              "item": "screw",
-              "amount": 200
-            },
-            {
-              "item": "iron_rod",
-              "amount": 80
-            }
-          ]
-        },
-        {
-          "id": "p1_truck",
-          "stage": "1-4",
-          "title": "トラックで遠くへ運ぶ",
-          "learn": "トラック輸送",
-          "description": "強化鉄板とローターを送ると、トラック用の道・ターミナル・トラックが解放される。離れた鉱床から自動で運ばせよう。",
-          "hint": "ローターはロッドとネジから組立機で作ります。",
-          "unlocks": [
-            "truck_route",
-            "truck",
-            "road_terminal"
-          ],
-          "requirements": [
-            {
-              "item": "reinforced_iron_plate",
-              "amount": 20
-            },
-            {
-              "item": "rotor",
-              "amount": 10
-            }
-          ],
-          "requires": [
-            "p1_assembler"
-          ]
-        },
-        {
-          "id": "p1_explorer",
-          "stage": "1-5",
-          "title": "探索車で遠くへ出かける",
-          "learn": "探検",
-          "description": "強化鉄板とケーブルを送ると乗用車と探索車が解放される。遠くへ出かけて、石灰岩などの新しい資源を見つけよう。",
-          "hint": "",
-          "unlocks": [
-            "explorer"
-          ],
-          "requirements": [
-            {
-              "item": "reinforced_iron_plate",
-              "amount": 30
-            },
-            {
-              "item": "cable",
-              "amount": 60
-            }
-          ],
-          "requires": [
-            "p1_assembler"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "farm",
-      "number": "農",
-      "name": "農業",
-      "independent": true,
-      "steps": [
-        {
-          "id": "step_farm_1",
-          "stage": "農-1",
           "title": "畑を手に入れる",
           "learn": "畑",
           "description": "石灰岩と種を送ると畑土台が解放される。畑土台（2×2）が畑の1マスで、種を植えると1マスまとめて植わる。",
@@ -151,8 +29,8 @@
           ]
         },
         {
-          "id": "step_farm_2",
-          "stage": "農-2",
+          "id": "f1_wheat",
+          "stage": "1-2",
           "title": "小麦を育てる",
           "learn": "水やりと囲い",
           "description": "畑で小麦を育てて送ると、水槽土台・スプリンクラー Mk.1・柵が解放される。畑を3×3に並べて真ん中にスプリンクラーを置くと、上下左右の畑に水が届く。",
@@ -171,12 +49,12 @@
             }
           ],
           "requires": [
-            "step_farm_1"
+            "f1_field"
           ]
         },
         {
-          "id": "step_farm_3",
-          "stage": "農-3",
+          "id": "f1_cook",
+          "stage": "1-3",
           "title": "調理する",
           "learn": "調理機",
           "description": "調理機で小麦をパンにして送ろう。食べ物は体力を回復する。",
@@ -189,12 +67,12 @@
             }
           ],
           "requires": [
-            "step_farm_1"
+            "f1_field"
           ]
         },
         {
-          "id": "step_farm_4",
-          "stage": "農-4",
+          "id": "f1_vegetables",
+          "stage": "1-4",
           "title": "野菜を育てる",
           "learn": "堆肥と紡績",
           "description": "人参とジャガイモを育てて送ると、堆肥機と紡績機が解放される。余った作物は堆肥機で肥料に、羊の毛は紡績機で布にできる。",
@@ -214,19 +92,17 @@
             }
           ],
           "requires": [
-            "step_farm_1"
+            "f1_field"
           ]
         },
         {
-          "id": "step_farm_5",
-          "stage": "農-5",
+          "id": "f1_fertilizer",
+          "stage": "1-5",
           "title": "肥料と布で広く水をまく",
-          "learn": "スプリンクラー Mk.2",
-          "description": "速度の肥料と布を送ると、スプリンクラー Mk.2 が解放される。Mk.2 は周りの畑8マス（斜めも含む）全部に水をまく。",
-          "hint": "速度の肥料をまくと育つ時間が半分に、収穫量の肥料をまくと収穫物が2倍になります。布はパラシュートの素材にもなります。",
-          "unlocks": [
-            "sprinkler_mk2"
-          ],
+          "learn": "肥料と布",
+          "description": "堆肥機で作った速度の肥料と、紡績機で作った布を送ろう。農業時代の仕上げの納品。",
+          "hint": "速度の肥料をまくと育つ時間が半分に、収穫量の肥料をまくと収穫物が2倍になります。畑8マスに水をまけるスプリンクラー Mk.2 は、次の産業時代の 2-1 で解放されます。",
+          "unlocks": [],
           "requirements": [
             {
               "item": "fertilizer",
@@ -238,7 +114,7 @@
             }
           ],
           "requires": [
-            "step_farm_4"
+            "f1_vegetables"
           ]
         }
       ]
@@ -246,22 +122,63 @@
     {
       "id": "phase_2",
       "number": 2,
-      "name": "鉄道と液体",
+      "name": "産業時代",
       "steps": [
         {
-          "id": "p2_rail",
+          "id": "f2_assembler",
           "stage": "2-1",
+          "title": "組立機を手に入れる",
+          "learn": "組立機",
+          "description": "鉄板と鉄のロッドを送ると、組立機とスプリンクラー Mk.2 が解放される。組立機は2種類の材料を組み合わせて部品を作る。スプリンクラー Mk.2 は、周りの畑8マス（斜めも含む）全部に水をまく。",
+          "hint": "今のラインで作れる鉄板とロッドを集めて納品します。",
+          "unlocks": [
+            "assembler",
+            "sprinkler_mk2"
+          ],
+          "requirements": [
+            {
+              "item": "iron_plate",
+              "amount": 60
+            },
+            {
+              "item": "iron_rod",
+              "amount": 60
+            }
+          ]
+        },
+        {
+          "id": "f2_fast_belt",
+          "stage": "2-2",
+          "title": "速いベルトで運ぶ",
+          "learn": "速いベルト",
+          "description": "組立機で鉄板とネジから強化鉄板を作って送ると、ベルトコンベア Mk.2 が解放される。Mk.2 は Mk.1 の2倍の速さ。",
+          "hint": "解放されたら、ベルトは上からなぞると同じ向きのまま上位版に置き換わります。",
+          "unlocks": [
+            "belt_mk2",
+            "conveyor_lift_mk2"
+          ],
+          "requirements": [
+            {
+              "item": "reinforced_iron_plate",
+              "amount": 10
+            }
+          ],
+          "requires": [
+            "f2_assembler"
+          ]
+        },
+        {
+          "id": "f2_rail",
+          "stage": "2-3",
           "title": "線路と貨物列車",
           "learn": "鉄道",
-          "description": "ケーブルとネジを送ると、線路・貨物駅・蒸気機関車・コンテナ車・コンテナターミナルが解放される。遠くの資源を列車で運ぼう。",
-          "hint": "コンテナターミナルでは列車とトラックの荷を載せ替えられます。",
+          "description": "ケーブルとネジを送ると、線路・貨物駅・蒸気機関車・コンテナ車が解放される。遠くの資源を列車で運ぼう。",
+          "hint": "蒸気機関車にコンテナ車をつなぎ、貨物駅で荷物を積み降ろしします。",
           "unlocks": [
             "wide_rail",
             "freight_station",
             "loco_steam",
-            "wagon_container",
-            "container_terminal_road",
-            "container_truck"
+            "wagon_container"
           ],
           "requirements": [
             {
@@ -272,11 +189,14 @@
               "item": "screw",
               "amount": 150
             }
+          ],
+          "requires": [
+            "f2_assembler"
           ]
         },
         {
-          "id": "p2_passenger",
-          "stage": "2-2",
+          "id": "f2_passenger",
+          "stage": "2-4",
           "title": "旅客列車",
           "learn": "旅客輸送",
           "description": "鉄板と強化鉄板を送ると、旅客駅と客車が解放される。線路を使って遠くの拠点へ素早く移動しよう。",
@@ -296,21 +216,22 @@
             }
           ],
           "requires": [
-            "p2_rail"
+            "f2_rail"
           ]
         },
         {
-          "id": "p2_water",
-          "stage": "2-3",
+          "id": "f2_water",
+          "stage": "2-5",
           "title": "パイプで水を運ぶ",
           "learn": "液体",
-          "description": "銅インゴットを送ると、パイプ・揚水ポンプ・抽出機・液体タンクが解放される。池の水をくんでパイプで運ぼう。",
-          "hint": "",
+          "description": "銅インゴットを送ると、パイプ・抽出機・揚水ポンプ・液体タンク・ポンプが解放される。池の水をくんでパイプで運ぼう。",
+          "hint": "高い所へ水を送るときは、パイプの途中にポンプを置きます。",
           "unlocks": [
             "pipe_mk1",
             "water_extractor",
             "water_pump",
-            "fluid_tank_mk1"
+            "fluid_tank_mk1",
+            "pump"
           ],
           "requirements": [
             {
@@ -320,8 +241,8 @@
           ]
         },
         {
-          "id": "p2_coal_power",
-          "stage": "2-4",
+          "id": "f2_coal_power",
+          "stage": "2-6",
           "title": "石炭で大きく発電する",
           "learn": "石炭発電",
           "description": "石炭と強化鉄板を送ると石炭発電機が解放される。石炭発電機はパイプで水を入れて動く、バイオマスよりずっと強い発電機。",
@@ -340,62 +261,56 @@
             }
           ],
           "requires": [
-            "p2_water"
+            "f2_assembler",
+            "f2_water"
           ]
         },
         {
-          "id": "p2_oil",
-          "stage": "2-5",
-          "title": "原油と精製",
-          "learn": "石油",
-          "description": "石灰岩とワイヤーを送ると、原油の抽出機と精製機が解放される。原油は海辺などの遠い場所から湧き出る。精製機でプラスチックやゴム、燃料に変えよう。",
-          "hint": "",
+          "id": "f2_gunsmith",
+          "stage": "2-7",
+          "title": "銃を作れるようにする",
+          "learn": "ガンスミス台",
+          "description": "強化鉄板と銅インゴットを送ると、ガンスミス台が解放される。銃とアタッチメントを作って、付け替えられる。",
+          "hint": "巨大Hubなら、Hub の中にもガンスミス台が建ちます。",
           "unlocks": [
-            "oil_extractor",
-            "refinery",
-            "pipe_junction",
-            "pump",
-            "fluid_tank",
-            "fluid_tank_mk3"
+            "gun_workbench"
           ],
           "requirements": [
             {
-              "item": "limestone",
-              "amount": 100
+              "item": "reinforced_iron_plate",
+              "amount": 20
             },
             {
-              "item": "wire",
-              "amount": 150
-            }
-          ],
-          "requires": [
-            "p2_water"
-          ]
-        },
-        {
-          "id": "p2_filler",
-          "stage": "2-6",
-          "title": "液体を詰めて運ぶ",
-          "learn": "充填",
-          "description": "精製機で作ったプラスチックとゴムを送ると、充填機・ディーゼル軌道車・大型倉庫が解放される。液体を容器に詰めると、ベルトやトラックで運べる。",
-          "hint": "",
-          "unlocks": [
-            "filler",
-            "loco_diesel",
-            "storage_large"
-          ],
-          "requirements": [
-            {
-              "item": "plastic",
-              "amount": 50
-            },
-            {
-              "item": "rubber",
+              "item": "copper_ingot",
               "amount": 50
             }
           ],
           "requires": [
-            "p2_oil"
+            "f2_assembler"
+          ]
+        },
+        {
+          "id": "f2_explorer",
+          "stage": "2-8",
+          "title": "探索車で遠くへ出かける",
+          "learn": "探検",
+          "description": "強化鉄板とケーブルを送ると乗用車が解放される。遠くへ出かけて、新しい資源を見つけよう。",
+          "hint": "",
+          "unlocks": [
+            "explorer"
+          ],
+          "requirements": [
+            {
+              "item": "reinforced_iron_plate",
+              "amount": 30
+            },
+            {
+              "item": "cable",
+              "amount": 60
+            }
+          ],
+          "requires": [
+            "f2_assembler"
           ]
         }
       ]
@@ -403,10 +318,10 @@
     {
       "id": "phase_3",
       "number": 3,
-      "name": "複合加工",
+      "name": "鉄鋼時代",
       "steps": [
         {
-          "id": "p3_foundry",
+          "id": "f3_foundry",
           "stage": "3-1",
           "title": "鋳造炉を手に入れる",
           "learn": "鋳造",
@@ -427,17 +342,17 @@
           ]
         },
         {
-          "id": "p3_upgrade",
+          "id": "f3_steel",
           "stage": "3-2",
           "title": "鋼鉄でアップグレードする",
           "learn": "アップグレード",
-          "description": "鋼梁と鋼管を送ると、ベルト Mk.3・パイプ Mk.2・液体輸送車・電化線路・電気軌道車が解放される。今のラインと線路を置き換えよう。",
+          "description": "鋼梁と鋼管を送ると、ベルト Mk.3・パイプ Mk.2・液体タンク Mk.2・電化線路・電気軌道車が解放される。今のラインと線路を置き換えよう。",
           "hint": "鋼梁と鋼管は鋼鉄インゴットから製作機で作ります。",
           "unlocks": [
             "belt_mk3",
             "conveyor_lift_mk3",
             "pipe_mk2",
-            "wagon_tank",
+            "fluid_tank",
             "electric_wide_rail",
             "loco_electric"
           ],
@@ -452,12 +367,190 @@
             }
           ],
           "requires": [
-            "p3_foundry"
+            "f3_foundry"
           ]
         },
         {
-          "id": "p3_oil_mass",
+          "id": "f3_storage",
           "stage": "3-3",
+          "title": "大きな倉庫に貯める",
+          "learn": "大型倉庫",
+          "description": "鋼梁と強化鉄板を送ると、64スタック入る大型倉庫が解放される。ベルトで自動で出し入れできる。",
+          "hint": "",
+          "unlocks": [
+            "storage_large"
+          ],
+          "requirements": [
+            {
+              "item": "steel_beam",
+              "amount": 40
+            },
+            {
+              "item": "reinforced_iron_plate",
+              "amount": 40
+            }
+          ],
+          "requires": [
+            "f3_foundry"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase_4",
+      "number": 4,
+      "name": "瓦斯時代",
+      "steps": [
+        {
+          "id": "f4_air",
+          "stage": "4-1",
+          "title": "空気を集める",
+          "learn": "気体",
+          "description": "鋼管とモーターを送ると、まわりの空気を集める大気圧縮機が解放される。気体は液体と同じパイプで運べる。",
+          "hint": "1本のパイプに違う気体・液体は混ぜられません。空気を窒素と酸素に分ける分解機は、化学時代の 6-1 で解放されます。",
+          "unlocks": [
+            "air_compressor"
+          ],
+          "requirements": [
+            {
+              "item": "steel_pipe",
+              "amount": 60
+            },
+            {
+              "item": "motor",
+              "amount": 10
+            }
+          ]
+        },
+        {
+          "id": "f4_tank",
+          "stage": "4-2",
+          "title": "大きなタンクに貯める",
+          "learn": "液体タンク Mk.3",
+          "description": "鋼管と鋼梁を送ると、9600m³まで貯められる液体タンク Mk.3 が解放される。集めた空気も貯めておける。",
+          "hint": "",
+          "unlocks": [
+            "fluid_tank_mk3"
+          ],
+          "requirements": [
+            {
+              "item": "steel_pipe",
+              "amount": 60
+            },
+            {
+              "item": "steel_beam",
+              "amount": 40
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase_5",
+      "number": 5,
+      "name": "石油時代",
+      "steps": [
+        {
+          "id": "f5_oil",
+          "stage": "5-1",
+          "title": "原油と精製",
+          "learn": "石油",
+          "description": "石灰岩とワイヤーを送ると、原油の抽出機・精製機・パイプの十字分岐が解放される。原油は海辺などの遠い場所から湧き出る。精製機でプラスチックやゴム、燃料に変えよう。",
+          "hint": "",
+          "unlocks": [
+            "oil_extractor",
+            "refinery",
+            "pipe_junction"
+          ],
+          "requirements": [
+            {
+              "item": "limestone",
+              "amount": 100
+            },
+            {
+              "item": "wire",
+              "amount": 150
+            }
+          ]
+        },
+        {
+          "id": "f5_fuel",
+          "stage": "5-2",
+          "title": "液体燃料を使う",
+          "learn": "液体燃料",
+          "description": "精製機で作った石油コークスと硫黄を送ると、燃料発電機とディーゼル軌道車が解放される。どちらも精製機で作った燃料をパイプで入れて動かす。",
+          "hint": "硫黄は間欠泉の地域で採れます。",
+          "unlocks": [
+            "fuel_generator",
+            "loco_diesel"
+          ],
+          "requirements": [
+            {
+              "item": "petroleum_coke",
+              "amount": 50
+            },
+            {
+              "item": "sulfur",
+              "amount": 50
+            }
+          ],
+          "requires": [
+            "f5_oil"
+          ]
+        },
+        {
+          "id": "f5_truck",
+          "stage": "5-3",
+          "title": "トラックで遠くへ運ぶ",
+          "learn": "トラック輸送",
+          "description": "強化鉄板とローターを送ると、トラック用の道・ターミナル・トラックが解放される。離れた鉱床から自動で運ばせよう。",
+          "hint": "ローターはロッドとネジから組立機で作ります。",
+          "unlocks": [
+            "truck_route",
+            "truck",
+            "road_terminal"
+          ],
+          "requirements": [
+            {
+              "item": "reinforced_iron_plate",
+              "amount": 20
+            },
+            {
+              "item": "rotor",
+              "amount": 10
+            }
+          ]
+        },
+        {
+          "id": "f5_tanker",
+          "stage": "5-4",
+          "title": "液体を車で運ぶ",
+          "learn": "液体の輸送",
+          "description": "プラスチックと鋼管を送ると、液体や気体をタンクで運ぶ液体輸送車（貨車）・液体輸送トラックと、トラックの積み下ろし場が解放される。遠い原油を工場まで運ぼう。",
+          "hint": "液体輸送トラックが大破すると、積み荷の気体は大爆発します。",
+          "unlocks": [
+            "wagon_tank",
+            "tanker_truck",
+            "tanker_terminal"
+          ],
+          "requirements": [
+            {
+              "item": "plastic",
+              "amount": 50
+            },
+            {
+              "item": "steel_pipe",
+              "amount": 30
+            }
+          ],
+          "requires": [
+            "f5_oil",
+            "f5_truck"
+          ]
+        },
+        {
+          "id": "f5_mass",
+          "stage": "5-5",
           "title": "石油製品を量産する",
           "learn": "量産",
           "description": "精製機を並べてプラスチック・ゴム・石油コークスを量産して送ると、ベルト Mk.4 が解放される。",
@@ -479,37 +572,14 @@
               "item": "petroleum_coke",
               "amount": 100
             }
-          ]
-        },
-        {
-          "id": "p3_upgrade2",
-          "stage": "3-4",
-          "title": "もっと速いベルト",
-          "learn": "アップグレード",
-          "description": "鋼梁とプラスチックを送ると、ベルト Mk.5 が解放される。",
-          "hint": "",
-          "unlocks": [
-            "belt_mk5",
-            "conveyor_lift_mk5"
-          ],
-          "requirements": [
-            {
-              "item": "steel_beam",
-              "amount": 60
-            },
-            {
-              "item": "plastic",
-              "amount": 200
-            }
           ],
           "requires": [
-            "p3_upgrade",
-            "p3_oil_mass"
+            "f5_oil"
           ]
         },
         {
-          "id": "p3_aluminum",
-          "stage": "3-5",
+          "id": "f5_aluminum",
+          "stage": "5-6",
           "title": "アルミを精錬する",
           "learn": "アルミ",
           "description": "ボーキサイトと水を精製機でアルミナ溶液にし、シリカを加えてアルミくずに、鋳造炉でアルミインゴットにして送ろう。",
@@ -522,19 +592,69 @@
             }
           ],
           "requires": [
-            "p3_foundry"
+            "f5_oil"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase_6",
+      "number": 6,
+      "name": "化学時代",
+      "steps": [
+        {
+          "id": "f6_split",
+          "stage": "6-1",
+          "title": "分けて、詰めて運ぶ",
+          "learn": "分解と充填",
+          "description": "プラスチックとゴムを送ると、空気や水を分ける分解機と、液体や気体を容器に詰める充填機が解放される。詰めた物は、ベルトやトラックで運べる。",
+          "hint": "分解機は出口が2つあり、どちらかが詰まると止まります。",
+          "unlocks": [
+            "electrolyzer",
+            "filler"
+          ],
+          "requirements": [
+            {
+              "item": "plastic",
+              "amount": 50
+            },
+            {
+              "item": "rubber",
+              "amount": 50
+            }
           ]
         },
         {
-          "id": "p3_blender",
-          "stage": "3-6",
+          "id": "f6_cylinder",
+          "stage": "6-2",
+          "title": "気体をボンベに詰める",
+          "learn": "ボンベ",
+          "description": "分解機で空気から窒素と酸素を取り出し、充填機で空きボンベに詰めて送ろう。",
+          "hint": "空きボンベは製作機で鋼管から作ります。",
+          "unlocks": [],
+          "requirements": [
+            {
+              "item": "nitrogen_cylinder",
+              "amount": 20
+            },
+            {
+              "item": "oxygen_cylinder",
+              "amount": 20
+            }
+          ],
+          "requires": [
+            "f6_split"
+          ]
+        },
+        {
+          "id": "f6_blender",
+          "stage": "6-3",
           "title": "混合機と強い燃料",
           "learn": "混合",
-          "description": "パック燃料・硫黄・石油コークスを送ると、混合機・燃料発電機・間欠泉発電所が解放される。混合機でターボ燃料を作り、燃料発電機で使おう。",
-          "hint": "硫黄は間欠泉の地域で採れます。",
+          "description": "パック燃料・硫黄・石油コークスを送ると、混合機と間欠泉発電所が解放される。混合機でターボ燃料を作り、燃料発電機で使おう。",
+          "hint": "パック燃料は充填機で作ります。硫黄は間欠泉の地域で採れます。酸素は混合機の「酸素製鋼」で鋼鉄づくりにも使えます。",
           "unlocks": [
             "blender",
-            "fuel_generator",
             "geyser_power_plant"
           ],
           "requirements": [
@@ -550,71 +670,20 @@
               "item": "petroleum_coke",
               "amount": 50
             }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "phase_gas",
-      "number": 4,
-      "name": "気体",
-      "steps": [
-        {
-          "id": "pg_collect",
-          "stage": "4-1",
-          "title": "気体を集めて分ける",
-          "learn": "気体",
-          "description": "鋼管とモーターを送ると、空気を集める大気圧縮機と、空気や水を分ける分解機が解放される。気体は液体と同じパイプで運べる。",
-          "hint": "1本のパイプに違う気体・液体は混ぜられません。分解機は出口が2つあり、どちらかが詰まると止まります。",
-          "unlocks": [
-            "air_compressor",
-            "electrolyzer"
-          ],
-          "requirements": [
-            {
-              "item": "steel_pipe",
-              "amount": 60
-            },
-            {
-              "item": "motor",
-              "amount": 10
-            }
-          ]
-        },
-        {
-          "id": "pg_cylinder",
-          "stage": "4-2",
-          "title": "気体をボンベに詰める",
-          "learn": "ボンベ",
-          "description": "分解機で空気から窒素と酸素を取り出し、充填機で空きボンベに詰めて送ろう。送ると、余った電力を貯める蓄電所 Mk.1 が解放される。",
-          "hint": "空きボンベは製作機で鋼管から作ります。酸素は混合機の「酸素製鋼」で鋼鉄づくりにも使えます。ニッケル鉱石は山岳の土地にあり、鋳造炉で石炭か石油コークスと溶かすとニッケルになります。ソナーで探せます。",
-          "unlocks": [
-            "battery"
-          ],
-          "requirements": [
-            {
-              "item": "nitrogen_cylinder",
-              "amount": 20
-            },
-            {
-              "item": "oxygen_cylinder",
-              "amount": 20
-            }
           ],
           "requires": [
-            "pg_collect"
+            "f6_split"
           ]
         },
         {
-          "id": "pg_ammonia",
-          "stage": "4-3",
+          "id": "f6_ammonia",
+          "stage": "6-4",
           "title": "水素とアンモニア",
           "learn": "合成",
-          "description": "分解機で水から水素を取り出し、混合機で窒素と水素からアンモニアを作ろう。送ると、液体や気体をタンクで運ぶ液体輸送トラックと、その積み下ろし場が解放される。",
-          "hint": "水素は燃料発電機でも燃やせます（水素燃料）。水素ボンベはトラックなどの燃料にもなります。",
+          "description": "分解機で水から水素を取り出し、混合機で窒素と水素からアンモニアを作ろう。送ると、余った電力を貯める蓄電所 Mk.1 が解放される。",
+          "hint": "水素は燃料発電機でも燃やせます（水素燃料）。水素ボンベはトラックなどの燃料にもなります。蓄電所の電池に使うニッケル鉱石は山岳の土地にあり、鋳造炉で石炭か石油コークスと溶かすとニッケルになります。ソナーで探せます。",
           "unlocks": [
-            "tanker_truck",
-            "tanker_terminal"
+            "battery"
           ],
           "requirements": [
             {
@@ -627,16 +696,16 @@
             }
           ],
           "requires": [
-            "pg_cylinder"
+            "f6_blender"
           ]
         },
         {
-          "id": "pg_fertilizer",
-          "stage": "4-4",
+          "id": "f6_fertilizer",
+          "stage": "6-5",
           "title": "化学肥料を量産する",
           "learn": "化学肥料",
           "description": "アンモニアと石灰石を混合機で合わせると、速度の肥料か収穫量の肥料ができる。液体輸送トラックでアンモニアを運び、速度の肥料を量産しよう。",
-          "hint": "分解機で空気から採った二酸化炭素をアンモニアと合わせると、石灰石なしで肥料を多く作れます（尿素肥料）。アンモニアと酸素を混合機で合わせると硝酸、硝酸と畑の綿を合わせると無煙火薬になります。無煙火薬は、鉛の弾頭・真鍮の薬莢と合わせて弾にします。液体輸送トラックが大破すると、積み荷の気体は大爆発します。",
+          "hint": "分解機で空気から採った二酸化炭素をアンモニアと合わせると、石灰石なしで肥料を多く作れます（尿素肥料）。アンモニアと酸素を混合機で合わせると硝酸、硝酸と畑の綿を合わせると無煙火薬になります。無煙火薬は、鉛の弾頭・真鍮の薬莢と合わせて弾にします。",
           "unlocks": [],
           "requirements": [
             {
@@ -649,19 +718,19 @@
             }
           ],
           "requires": [
-            "pg_ammonia"
+            "f6_ammonia"
           ]
         }
       ]
     },
     {
-      "id": "phase_4",
-      "number": 5,
-      "name": "コンピュータ",
+      "id": "phase_7",
+      "number": 7,
+      "name": "情報時代",
       "steps": [
         {
-          "id": "p4_manufacturer",
-          "stage": "5-1",
+          "id": "f7_manufacturer",
+          "stage": "7-1",
           "title": "製造機を手に入れる",
           "learn": "製造機",
           "description": "組立機で作れるプロセッサとヒートシンクを送ると製造機が解放される。製造機は4種類の材料を組み合わせる。",
@@ -681,8 +750,8 @@
           ]
         },
         {
-          "id": "p4_smart",
-          "stage": "5-2",
+          "id": "f7_smart",
+          "stage": "7-2",
           "title": "コンピューターで仕分ける",
           "learn": "仕分け",
           "description": "製造機でコンピューターを作って送ると、スマート分配器が解放される。出口ごとに通す品物を選んで、混ざったベルトを仕分けよう。",
@@ -697,12 +766,12 @@
             }
           ],
           "requires": [
-            "p4_manufacturer"
+            "f7_manufacturer"
           ]
         },
         {
-          "id": "p4_signal",
-          "stage": "5-3",
+          "id": "f7_signal",
+          "stage": "7-3",
           "title": "配線で細かく制御する",
           "learn": "信号回路",
           "description": "ケーブルを送ると、銅線・中継器・変圧器などの信号回路が解放される。ラインを細かく制御しよう。",
@@ -722,114 +791,113 @@
             }
           ],
           "requires": [
-            "p4_smart"
-          ]
-        },
-        {
-          "id": "p4_internet",
-          "stage": "5-4",
-          "title": "クラウド倉庫をどこからでも",
-          "learn": "クラウド倉庫",
-          "description": "コンピューターを送ると、クラウド倉庫がどこからでも使えるようになる。",
-          "hint": "",
-          "unlocks": [],
-          "requirements": [
-            {
-              "item": "computer",
-              "amount": 10
-            }
-          ],
-          "requires": [
-            "p4_manufacturer"
-          ],
-          "features": [
-            "cloud_storage"
+            "f7_smart"
           ]
         }
       ]
     },
     {
-      "id": "phase_5",
-      "number": 6,
-      "name": "クラウド物流",
+      "id": "phase_8",
+      "number": 8,
+      "name": "供給網時代",
       "steps": [
         {
-          "id": "p5_upload",
-          "stage": "6-1",
-          "title": "クラウドへ送る",
-          "learn": "クラウド投入口",
-          "description": "ケーブルとプラスチックを送ると、クラウド投入口が解放される。ベルトで品物をクラウド倉庫へ送ろう。クラウドの中身は、建築のときに持ち物で足りない分の素材として自動で使われる。",
-          "hint": "投入口は後ろに入口が2つあります。",
+          "id": "f8_fast_belt",
+          "stage": "8-1",
+          "title": "もっと速いベルト",
+          "learn": "アップグレード",
+          "description": "鋼梁とプラスチックを送ると、ベルト Mk.5 が解放される。",
+          "hint": "",
           "unlocks": [
-            "cloud_uploader"
+            "belt_mk5",
+            "conveyor_lift_mk5"
           ],
           "requirements": [
             {
-              "item": "cable",
-              "amount": 200
+              "item": "steel_beam",
+              "amount": 60
             },
             {
               "item": "plastic",
-              "amount": 150
+              "amount": 200
             }
           ]
         },
         {
-          "id": "p5_download",
-          "stage": "6-2",
-          "title": "クラウドの中身を見る",
-          "learn": "クラウド管理端末",
-          "description": "ゴムとパック燃料を送ると、クラウド管理端末が解放される。クラウド倉庫に何がどれだけ入っているか、空きがどれだけあるかを確かめられる。",
-          "hint": "管理端末は見るだけで、取り出すことはできません。",
+          "id": "f8_storage",
+          "stage": "8-2",
+          "title": "貯めて仕分ける",
+          "learn": "倉庫とコンテナ",
+          "description": "ネジとロッドを送ると、決めた品物だけを受け取る仕分け倉庫とコンテナが解放される。ラインの途中に置いて余りを貯めよう。",
+          "hint": "",
           "unlocks": [
-            "cloud_downloader"
+            "storage_filter",
+            "container"
           ],
           "requirements": [
             {
-              "item": "rubber",
-              "amount": 150
+              "item": "screw",
+              "amount": 200
             },
             {
-              "item": "packaged_fuel",
-              "amount": 150
+              "item": "iron_rod",
+              "amount": 80
             }
-          ],
-          "requires": [
-            "p5_upload"
           ]
         },
         {
-          "id": "p5_bulk",
-          "stage": "6-3",
-          "title": "大量搬送の仕上げ",
-          "learn": "大量搬送",
-          "description": "Mk.5 のベルトとクラウドで、大量の品物を一気に運ぼう。",
-          "hint": "ベルトで倉庫に集めておき、取り出して Hub でまとめて納品します。",
-          "unlocks": [],
+          "id": "f8_priority",
+          "stage": "8-3",
+          "title": "優先して流す",
+          "learn": "優先の分岐と合流",
+          "description": "強化鉄板とモーターを送ると、優先分岐機と優先合流機が解放される。先に流したい出口や入口を決めて、足りない所へ優先して届けよう。",
+          "hint": "",
+          "unlocks": [
+            "splitter_priority",
+            "merger_priority"
+          ],
           "requirements": [
             {
-              "item": "iron_plate",
-              "amount": 400
+              "item": "reinforced_iron_plate",
+              "amount": 60
             },
             {
-              "item": "copper_ingot",
-              "amount": 300
+              "item": "motor",
+              "amount": 20
             }
           ],
           "requires": [
-            "p5_download"
+            "f8_storage"
           ]
-        }
-      ]
-    },
-    {
-      "id": "phase_6",
-      "number": 7,
-      "name": "大規模化",
-      "steps": [
+        },
         {
-          "id": "p6_frame",
-          "stage": "7-1",
+          "id": "f8_container",
+          "stage": "8-4",
+          "title": "コンテナで運ぶ",
+          "learn": "コンテナ輸送",
+          "description": "鋼梁とプラスチックを送ると、コンテナターミナルとコンテナトラックが解放される。コンテナごと荷物を運ぼう。",
+          "hint": "コンテナターミナルでは、列車とトラックの荷を載せ替えられます。",
+          "unlocks": [
+            "container_terminal_road",
+            "container_truck"
+          ],
+          "requirements": [
+            {
+              "item": "steel_beam",
+              "amount": 60
+            },
+            {
+              "item": "plastic",
+              "amount": 100
+            }
+          ],
+          "requires": [
+            "f8_storage"
+          ]
+        },
+        {
+          "id": "f8_frame",
+          "stage": "8-5",
           "title": "複合部品の量産",
           "learn": "量産",
           "description": "モジュラーフレームを量産するラインを組もう。",
@@ -843,8 +911,8 @@
           ]
         },
         {
-          "id": "p6_computer",
-          "stage": "7-2",
+          "id": "f8_computer",
+          "stage": "8-6",
           "title": "電子部品の量産",
           "learn": "電子部品",
           "description": "コンピューターを量産するラインを組もう。",
@@ -858,8 +926,8 @@
           ]
         },
         {
-          "id": "p6_motor",
-          "stage": "7-3",
+          "id": "f8_motor",
+          "stage": "8-7",
           "title": "動力部品の量産",
           "learn": "動力",
           "description": "モーターとローターを量産するラインを組もう。",
@@ -877,10 +945,10 @@
           ]
         },
         {
-          "id": "p6_final",
+          "id": "f8_final",
           "final": true,
-          "stage": "7-4",
-          "title": "最終納品",
+          "stage": "8-8",
+          "title": "供給網を完成させる",
           "learn": "最終納品",
           "description": "これまでの全部のラインを使う複合納品。送り出せば惑星の開拓は一区切り。",
           "hint": "",
@@ -904,9 +972,82 @@
             }
           ],
           "requires": [
-            "p6_frame",
-            "p6_computer",
-            "p6_motor"
+            "f8_frame",
+            "f8_computer",
+            "f8_motor"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase_9",
+      "number": 9,
+      "name": "通信時代",
+      "steps": [
+        {
+          "id": "f9_cloud",
+          "stage": "9-1",
+          "title": "クラウド倉庫をどこからでも",
+          "learn": "クラウド倉庫",
+          "description": "コンピューターを送ると、クラウド倉庫がどこからでも使えるようになる。",
+          "hint": "",
+          "unlocks": [],
+          "requirements": [
+            {
+              "item": "computer",
+              "amount": 10
+            }
+          ],
+          "features": [
+            "cloud_storage"
+          ]
+        },
+        {
+          "id": "f9_upload",
+          "stage": "9-2",
+          "title": "クラウドへ送る",
+          "learn": "クラウド投入口",
+          "description": "ケーブルとプラスチックを送ると、クラウド投入口が解放される。ベルトで品物をクラウド倉庫へ送ろう。クラウドの中身は、建築のときに持ち物で足りない分の素材として自動で使われる。",
+          "hint": "投入口は後ろに入口が2つあります。",
+          "unlocks": [
+            "cloud_uploader"
+          ],
+          "requirements": [
+            {
+              "item": "cable",
+              "amount": 200
+            },
+            {
+              "item": "plastic",
+              "amount": 150
+            }
+          ],
+          "requires": [
+            "f9_cloud"
+          ]
+        },
+        {
+          "id": "f9_download",
+          "stage": "9-3",
+          "title": "クラウドの中身を見る",
+          "learn": "クラウド管理端末",
+          "description": "ゴムとパック燃料を送ると、クラウド管理端末が解放される。クラウド倉庫に何がどれだけ入っているか、空きがどれだけあるかを確かめられる。",
+          "hint": "管理端末は見るだけで、取り出すことはできません。",
+          "unlocks": [
+            "cloud_downloader"
+          ],
+          "requirements": [
+            {
+              "item": "rubber",
+              "amount": 150
+            },
+            {
+              "item": "packaged_fuel",
+              "amount": 150
+            }
+          ],
+          "requires": [
+            "f9_upload"
           ]
         }
       ]
@@ -995,9 +1136,8 @@
     "ticketsBase": 2,
     "ticketsPerKind": 1
   },
-  "stepIdVersion": 3,
   "randomTask": {
-    "_comment": "ランダムタスク（2026-12-16、randomTask.js）。チュートリアル後に Hub の「納品」に1件だけ出る。pool から解放済みの設備で作れる品物を1種類、数量は min〜max（5単位）。納品するとその場で tickets 枚（無ければ ticketsBase）。引き直しは無料で rerollSeconds 秒に1回。数値は仮値（Claude判断）。軌道エレベーターより少なめの量・少なめのチケット。",
+    "_comment": "ランダムタスク（2026-12-16、randomTask.js）。軌道エレベーターの画面に1件だけ出る（2026-12-25 に Hub から移動、仕様 #782）。pool から解放済みの設備で作れる品物を1種類、数量は min〜max（5単位）。納品するとその場で tickets 枚（無ければ ticketsBase）。引き直しは無料で rerollSeconds 秒に1回。数値は仮値（Claude判断）。軌道エレベーターより少なめの量・少なめのチケット。",
     "ticketsBase": 1,
     "rerollSeconds": 30,
     "pool": [

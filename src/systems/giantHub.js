@@ -4,7 +4,7 @@
  *
  * - 本体（設備 hub_giant）の体は左下のロケット発射台の 3×3 だけで、ほかの施設（壁・作業台・的など）は「部品」として本体が建てる。
  *   部品は普通の設備と同じ物で、hubId（本体のID）と hubKey（HUB_PARTS の key）を持つ。1つだけ壊すことはできず、壊すと Hub 全体が壊れる。
- * - 最初の施設だけで始まり、チュートリアルの課題を終えるごとに増える（HUB_PARTS の after）。まだ建っていない施設の場所は空けておく。
+ * - 最初の施設だけで始まり、課題を終えるごとに増える（HUB_PARTS の after。ガンスミス台だけは産業時代の 2-7、ほかはチュートリアルの間）。まだ建っていない施設の場所は空けておく。
  * - 空いた床には、ほかの設備を自由に置ける。Hub を撤去すると、その素材と中身は出口の前のチェストに入り、
  *   位置・向き・設定は記録される。建て直すと、素材を持っている分だけ元の位置に建つ（残りは Hub の画面から）。
  * - 向きは固定（出入口は北と南）。平らで空いた所にだけ建つ。
@@ -40,7 +40,7 @@ const FACILITIES = [
   { key: 'terminal', type: 'hub_terminal', x: 5, z: 14, rotation: 2, after: 'phase0_3', facility: 'HQ' },
   { key: 'equipment', type: 'equipment_workshop', x: 10, z: 15, rotation: 2, after: 'phase0_4', facility: '装備製作台' },
   { key: 'dummy', type: 'target_dummy', x: 11, z: 19, rotation: 0, after: 'phase0_5', facility: '練習用の標的' },
-  { key: 'gunsmith', type: 'gun_workbench', x: 10, z: 13, rotation: 0, after: 'phase0_6', facility: 'ガンスミス台' },
+  { key: 'gunsmith', type: 'gun_workbench', x: 10, z: 13, rotation: 0, after: 'f2_gunsmith', facility: 'ガンスミス台' },
   { key: 'shop', type: 'hub_market', x: 7, z: 4, rotation: 0, after: 'phase0_6', facility: 'ショップ' },
   { key: 'ammo', type: 'hub_ammo', x: 11, z: 0, rotation: 2, after: 'phase0_6', facility: '射撃場' },
   { key: 'challenge', type: 'hub_challenge', x: 19, z: 13, rotation: 0, after: 'phase0_6', facility: 'チャレンジエリア' },

@@ -2245,7 +2245,7 @@ export class Panels {
     if (this.hubTab === 'workbench') return this.renderCraftStation(this.game.handcraft, this.game.data.buildings.get('craft_table'), tabs);
     const header = this.header(this.hubTab === 'power' ? 'Hub発電所' : 'Hub', subtitles[this.hubTab]);
     let body;
-    if (this.hubTab === 'deliver') body = [taskProgress(this.game.hub), ...this.renderDelivery(), this.renderRandomTask(), renderHubRecord(this), renderHubUpgrade(this)].filter(Boolean);
+    if (this.hubTab === 'deliver') body = [taskProgress(this.game.hub), ...this.renderDelivery(), renderHubRecord(this), renderHubUpgrade(this)].filter(Boolean);
     else if (this.hubTab === 'overview') body = renderOverview(this);
     else if (this.hubTab === 'unlocks') body = renderUnlocks(this.game, FEATURE_NAMES);
     else if (this.hubTab === 'cloud') body = this.renderCloud();
@@ -2592,7 +2592,7 @@ export class Panels {
     }
     const unlockNames = (picked.unlocks ?? []).map((id) => data.buildings.get(id)?.name).filter(Boolean);
     const featureNames = (picked.features ?? []).map((id) => FEATURE_NAMES[id] ?? id);
-    const indexText = picked.tutorial ? `フェーズ0（チュートリアル） ${picked.stage}` : `フェーズ${picked.phaseNumber}「${picked.phaseName}」 ${picked.stage}${picked.learn ? `・学ぶこと: ${picked.learn}` : ''}`;
+    const indexText = picked.tutorial ? `${hub.tutorialName} ${picked.stage}` : `フェーズ${picked.phaseNumber}「${picked.phaseName}」 ${picked.stage}${picked.learn ? `・学ぶこと: ${picked.learn}` : ''}`;
     content.push(
       el('div', { class: 'task-head' }, [
         el('span', { class: 'task-head__index', text: indexText }),
@@ -2658,7 +2658,7 @@ export class Panels {
     return content;
   }
 
-  /* ---------------- ランダム課題（2026-12-16。チュートリアル後、Hub の納品の下に1件） ---------------- */
+  /* ---------------- ランダム課題（1種類だけの小さな納品。2026-12-25 に Hub から軌道エレベーターの画面へ移した。仕様 #782） ---------------- */
   /** 三次元チャレンジ端末: 段階の一覧・自動生成・進行中の様子・称号 */
   renderChallenge(building, def) {
     const challenge = this.game.hub.challenge;
@@ -2762,7 +2762,7 @@ export class Panels {
     const elevator = hub.elevator;
     const order = elevator.currentOrder;
     const content = [];
-    if (!order) return [...content, el('p', { class: 'panel__empty', text: '納品の候補がありません。' })];
+    if (!order) return [...content, el('p', { class: 'panel__empty', text: '納品の候補がありません。' }), this.renderRandomTask()].filter(Boolean);
     const launching = elevator.state === 'launching';
     const rows = order.requirements.map((requirement) => {
       const delivered = elevator.delivered[requirement.item] ?? 0;
@@ -2808,6 +2808,8 @@ export class Panels {
         el('ul', {}, totals.map(([item, amount]) => el('li', { text: `${data.itemName(item)} ${amount}` }))),
       ]) : null,
     );
+    const randomTask = this.renderRandomTask();
+    if (randomTask) content.push(randomTask);
     return content;
   }
 
@@ -4048,9 +4050,9 @@ export class Panels {
       }
     }
     if (this.current.kind === 'machine' && this.game.factory.buildings.get(this.current.context)?.typeId === 'space_elevator') {
-      // ベルトで届いた数・打ち上げの状態が変わったら作り直す
+      // ベルトで届いた数・打ち上げの状態・ランダム課題（引き直しまでの秒数も）が変わったら作り直す
       const store = this.game.factory.buildings.get(this.current.context).cargoStore ?? {};
-      const signature = `${this.game.hub.elevator.signature}|${Object.entries(store).join(';')}`;
+      const signature = `${this.game.hub.elevator.signature}|${this.game.hub.randomTask.signature}|${Object.entries(store).join(';')}`;
       if (this.elevatorSignature !== signature && !this.transfer.dragging) {
         this.elevatorSignature = signature;
         this.render();
@@ -4079,8 +4081,8 @@ export class Panels {
     }
     if (this.current.kind === 'hub') {
       const hub = this.game.hub;
-      // 状態（打ち上げ・帰還・ランダムタスク）が変わったら作り直す
-      const signature = `${hub.state}|${hub.launch ? 1 : 0}|${hub.shuttle ? 1 : 0}|${hub.history.length}|${hub.tickets}|${hub.randomTask.signature}|${hub.dayClock?.day ?? 0}|${this.hubTab === 'power' ? `${Math.floor(this.game.hubGenerator?.fuel?.amount ?? 0)}|${Math.round(this.game.hubGenerator?.generating ?? 0)}` : this.hubTab === 'overview' ? overviewSignature(this.game) : ''}`;
+      // 状態（打ち上げ・帰還）が変わったら作り直す
+      const signature = `${hub.state}|${hub.launch ? 1 : 0}|${hub.shuttle ? 1 : 0}|${hub.history.length}|${hub.tickets}|${hub.dayClock?.day ?? 0}|${this.hubTab === 'power' ? `${Math.floor(this.game.hubGenerator?.fuel?.amount ?? 0)}|${Math.round(this.game.hubGenerator?.generating ?? 0)}` : this.hubTab === 'overview' ? overviewSignature(this.game) : ''}`;
       const typing = this.panel.contains(document.activeElement) && document.activeElement.matches('input');
       if (this.hubSignature !== signature && !this.transfer.dragging && !typing) {
         this.hubSignature = signature;

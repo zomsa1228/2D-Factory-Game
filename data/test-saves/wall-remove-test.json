@@ -1,6 +1,6 @@
 {
   "format": "factory-prototype-world",
-  "version": 1,
+  "version": 2,
   "savedAt": "2026-12-17T06:02:38.456Z",
   "progress": {
     "text": "チュートリアル 1/7",
@@ -395,13 +395,12 @@
   "trains": [],
   "timing": {},
   "hub": {
-    "version": 3,
+    "version": 4,
     "selectedId": "phase0_1",
     "delivered": {},
     "launch": null,
     "shuttle": null,
     "history": [],
-    "started": [],
     "tutorialSkipped": false,
     "tickets": 0,
     "ticketsEarned": 0,

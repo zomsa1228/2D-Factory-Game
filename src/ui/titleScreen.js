@@ -27,12 +27,12 @@ import { setViewScaleSetting } from './viewScale.js';
 import { AudioSystem } from '../core/audio.js';
 import { readPad, PAD } from '../input/gamepad.js';
 import { saveStore } from '../core/saveStore.js';
+import { OLD_SAVE_MESSAGE, SAVE_FORMAT, SAVE_VERSION } from '../systems/saveSystem.js';
 
 export const GAME_TITLE = 'Logistories';
 const TITLE_VIDEO = 'images/title-loop.mp4';
 /** 動画をもう一度流してよい操作（ブラウザが「触れた」と認めるもの） */
 const VIDEO_GESTURES = ['touchend', 'pointerup', 'click', 'keydown'];
-const SAVE_FORMAT = 'factory-prototype-world';
 const PAD_NAME_OF = Object.fromEntries(Object.entries(PAD).map(([name, index]) => [index, name]));
 const NAV_DELAY = 0.38;
 const NAV_REPEAT = 0.11;
@@ -386,6 +386,10 @@ export class TitleScreen {
         fail('このゲームのセーブデータではありません。');
         return;
       }
+      if (!(saved.version >= SAVE_VERSION)) {
+        fail(OLD_SAVE_MESSAGE);
+        return;
+      }
       this.click();
       this.start({ kind: 'load', saveText: text });
     };
@@ -400,7 +404,7 @@ export class TitleScreen {
       this.start({ kind: 'continue' });
     } }, [
       el('span', { class: 'title-load__name', text: '前回の続きから' }),
-      el('span', { class: 'title-load__detail', text: saved ? `${whenText ? `${whenText}・` : ''}${progressText ? `${progressText}・` : ''}${saveStore.cloudState === 'on' ? 'クラウド' : 'ブラウザ内'}のセーブ・${this.sizeName(saved.world)}・シード ${saved.world.seed}` : 'ブラウザ内のセーブはまだありません' }),
+      el('span', { class: 'title-load__detail', text: saved ? `${whenText ? `${whenText}・` : ''}${progressText ? `${progressText}・` : ''}${saveStore.cloudState === 'on' ? 'クラウド' : 'ブラウザ内'}のセーブ・${this.sizeName(saved.world)}・シード ${saved.world.seed}` : saveStore.hasOldSave ? OLD_SAVE_MESSAGE : 'ブラウザ内のセーブはまだありません' }),
     ]);
 
     const fileInput = el('input', { type: 'file', accept: 'application/json,.json', class: 'visually-hidden', tabindex: '-1', onchange: async (event) => {

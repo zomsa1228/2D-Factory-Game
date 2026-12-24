@@ -2,7 +2,7 @@
  * ending.js
  * エンディング（2026-12-23 ユーザー決定: 最終納品 → エンディング画面 → そのまま工場を続ける。仕様 #653）。
  *
- * - 最終納品は data/phases/phases.json で final: true の付いたステップ（7-4「最終納品」）。
+ * - 最終納品は data/phases/phases.json で final: true の付いたステップ（8-8「供給網を完成させる」）。
  * - そのシャトルが帰還したら1回だけ出す。ほかの画面・建築・運転などの最中は、それが終わってから出す。
  * - 画面はパネル（panels.js の kind 'ending'）として出すので、閉じ方・パッド操作・スマホの縮小は他の画面と同じ。
  *   工場の時間は止めない。閉じればそのまま続けられる。
@@ -60,7 +60,7 @@ export function renderEnding(panels) {
   const { game } = panels;
   const { hub } = game;
   const record = hub.ending?.record;
-  const farmLeft = hub.phases.some((phase) => phase.independent && phase.steps.some((step) => !hub.isDone(step.id)));
+  const next = hub.phases.find((phase) => phase.steps.some((step) => !hub.isDone(step.id)));
   const rows = record ? [
     ['遊んだ時間', playTimeText(record.ticks / hub.tps)],
     ['過ごした日数', `${record.day}日`],
@@ -73,7 +73,7 @@ export function renderEnding(panels) {
       el('h3', { class: 'ending__title', text: '惑星の開拓は、これで一区切り' }),
       el('p', { class: 'ending__text', text: '最後の荷物が宇宙へ届きました。手で鉄を掘るところから始めて、ここまで工場をつないできました。' }),
       rows.length ? el('dl', { class: 'ending__record', 'aria-label': '最終納品までの記録' }, rows.map(([name, value]) => el('div', {}, [el('dt', { text: name }), el('dd', { text: value })]))) : null,
-      el('p', { class: 'ending__note', text: `工場はこのまま続けられます。${farmLeft ? '農業の納品も残っています。' : ''}軌道エレベーターやランダム課題の納品も、これまでどおり受け付けています。` }),
+      el('p', { class: 'ending__note', text: `工場はこのまま続けられます。${next ? `${next.name}の納品も残っています。` : ''}軌道エレベーターやランダム課題の納品も、これまでどおり受け付けています。` }),
       el('button', { class: 'btn btn--primary ending__continue', type: 'button', onclick: () => panels.close(), text: '工場を続ける' }),
     ]),
   ];
