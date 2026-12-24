@@ -86,7 +86,8 @@ import { migrateLegacyPipes } from './systems/pipeLinks.js';
 import { migrateFluidFuels, migrateGasRecipes, migrateOldRecipes } from './systems/fuelMigration.js';
 import { FarmWorld, CROPS, PLANTABLE, FERTILIZERS, TRANSFORMER_MODES, repeaterDelayText } from './systems/farmWorld.js';
 import { ANIMALS } from './systems/animals.js';
-import { edgeKeyBetween, wallBox } from './systems/walls.js';
+import { wallBox } from './systems/walls.js';
+import { SeeThrough } from './render/seeThrough.js';
 import { AreaSystem } from './systems/areas.js';
 import { BgmSystem, HUB_AROUND_RADIUS } from './systems/bgm.js';
 // 調べる対象の優先順位（1.0.0 仕様 7.3）: 施設 > 駅 > 乗り物 > 資源 > 電線などのオブジェクト。小さいほど先
@@ -412,11 +413,8 @@ class Game {
     this.renderer.hubPartList = () => this.factory.giantHub.standingParts();
     this.renderer.terrainTopAt = (x, z) => this.factory.terrainTop(x, z);
     this.renderer.surfaceAt = (x, z) => this.factory.surfaceHeight(x, z);
-    // カメラの地形よけ（2026-12-04: カメラが山・崖の裏や地面の中に入る不具合の修正）
     this.cameraRig.heightAt = (x, z) => this.factory.surfaceHeight(x, z);
-    // 主人公に寄ったときは、背中側の設備・土台・壁の手前でカメラを止める（2026-12-23）
-    this.cameraRig.terrainAt = (x, z) => this.factory.terrainSurface(x, z);
-    this.cameraRig.solidBetween = (a, b) => this.solidBetween(a, b);
+    this.seeThrough = new SeeThrough(this.scene, { renderer: this.renderer, factory: this.factory, config: data.config.camera.seeThrough });
     // マップの目印のうち「光の柱」をフィールドに立てる（1.0.0）
     // アタッチメントを付け替えて弾数が減ったら、はみ出た弾を持ち物へ戻す
     this.events.on('gunsmith:changed', () => {
@@ -3550,20 +3548,13 @@ class Game {
   /* ------------------------------------------------------------ */
   /* メインループ                                                    */
   /* ------------------------------------------------------------ */
-  /** すぐ隣の点 a から b へ進むとき、設備・土台・壁に当たるか（寄りの視点のカメラ用。ベルトや開いた扉は通す） */
-  solidBetween(a, b) {
-    const x0 = Math.floor(a.x);
-    const z0 = Math.floor(a.z);
-    const x1 = Math.floor(b.x);
-    const z1 = Math.floor(b.z);
-    const low = b.y - 0.15;
-    const high = b.y + 0.15;
-    const walls = this.factory.walls;
-    if (x0 !== x1 && walls.segmentBlocks(edgeKeyBetween(x0, z0, x1, z0), low, high)) return true;
-    if (z0 !== z1 && walls.segmentBlocks(edgeKeyBetween(x1, z0, x1, z1), low, high)) return true;
-    if (this.factory.solidInSpan(x1, z1, low, high, { roofs: false })) return true;
-    // 隠している屋根はカメラを止めない
-    return this.factory.roofs.inSpan(x1, z1, low, high) && this.renderer.visibleRoofAt(this.factory.roofs.at(x1, z1)) !== null;
+  /** 建物や地形に隠れないようにする相手。一人称・建築・見渡し・着陸の間は無し */
+  seeThroughSubject() {
+    if (this.cameraRig.mode !== 'play' || this.cameraRig.fpBlend || this.landing?.blocksInput) return null;
+    const riddenTrain = this.riding ? this.rail.trains.get(this.riding) : null;
+    const ride = riddenTrain ? this.ridePose(riddenTrain) : this.driving ? this.vehicles.vehicles.get(this.driving) : null;
+    const position = ride ? new BABYLON.Vector3(ride.x, ride.y ?? 0, ride.z) : this.player.position;
+    return { position, height: this.player.bodyHeight };
   }
 
   /** 屋根の下にいる間は、頭より上の屋根を全部隠す（2026-12-24 ユーザー指定、#760・#762） */
@@ -3746,6 +3737,7 @@ class Game {
         fluidColor: building?.fluidStore?.item ? this.data.items.get(building.fluidStore.item)?.color : null,
       };
     }, this.factory.conveyor, this.factory.buildings.values());
+    this.seeThrough.update(deltaSeconds, this.seeThroughSubject());
     this.farmRenderer.update(deltaSeconds);
     this.renderer.updateTrains(deltaSeconds, this.rail);
     this.renderer.updateVehicles(deltaSeconds, this.driving, this.driveControls.brake || (this.driveControls.throttle < 0 && (driven?.speed ?? 0) > 0.2));

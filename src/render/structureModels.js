@@ -5,6 +5,7 @@
  * 土台は大量に敷かれるので、1枚ずつメッシュを作らず thin instance でまとめて描く（仕様24-2）。
  * 塗装は模様ごとに1枚の板（路面＋白線などを描いたテクスチャ）を thin instance で並べる。
  */
+import { SlotIndex } from './slotIndex.js';
 import { ModelKit, toColor4 } from './modelKit.js';
 import { CORNER_UV, cornerHeights, diagonalStart, slopeCode } from '../world/slopeShape.js';
 import { PALETTE } from './models.js';
@@ -179,6 +180,7 @@ export class FoundationRenderer {
   constructor(scene) {
     this.scene = scene;
     this.dirty = true;
+    this.slots = new SlotIndex();
     const kit = new ModelKit(scene, 'foundation');
     kit.box(PALETTE.concrete, 1, FOUNDATION_TOP - 0.012, 1, 0, 0, 0);
     // 縁の面取りと継ぎ目（ガンメタルの細い枠）
@@ -286,6 +288,7 @@ export class FoundationRenderer {
   rebuild(buildings) {
     if (!this.dirty) return;
     this.dirty = false;
+    this.slots.clear();
     const bases = [];
     const farms = [];
     const rawFarms = [];
@@ -303,7 +306,8 @@ export class FoundationRenderer {
       const cx = building.x + t / 2;
       const cz = building.z + t / 2;
       const rotation = Quaternion.RotationYawPitchRoll(((building.rotation ?? 0) * Math.PI) / 2, 0, 0);
-      const matrix = (rot) => Matrix.Compose(new Vector3(t, 1, t), rot, new Vector3(cx, y, cz));
+      const { id } = building;
+      const matrix = (rot) => ({ id, matrix: Matrix.Compose(new Vector3(t, 1, t), rot, new Vector3(cx, y, cz)) });
       if (def.ramp === 'outer') outers.push(matrix(rotation));
       else if (def.ramp === 'inner') inners.push(matrix(rotation));
       else if (def.ramp) ramps.push(matrix(rotation));
@@ -313,7 +317,7 @@ export class FoundationRenderer {
       for (let dx = 0; dx < t; dx += 1) for (let dz = 0; dz < t; dz += 1) floor = Math.min(floor, this.terrainLevelAt(building.x + dx, building.z + dz));
       // ブロック・土台は高さ1の立方体（上面が y）。斜めブロック・斜面は坂の部分だけで、下には何も付けない（#740）
       const lift = def.ramp ? 0 : Math.min(1, y - floor);
-      if (lift > 0) pillars.push(Matrix.Compose(new Vector3(t, lift, t), Quaternion.Identity(), new Vector3(cx, y, cz)));
+      if (lift > 0) pillars.push({ id, matrix: Matrix.Compose(new Vector3(t, lift, t), Quaternion.Identity(), new Vector3(cx, y, cz)) });
       if (building.paint?.pattern && !def.ramp) {
         // 模様の「上」（テクスチャのv方向 = +Z）を、塗ったときの向き（設備の正面と同じ規格）へ回す
         const angle = ((building.paint.rotation ?? 0) * Math.PI) / 2 + Math.PI;
@@ -331,18 +335,18 @@ export class FoundationRenderer {
           mesh = this.decal(building.paint.pattern);
         }
         const list = byDecal.get(mesh) ?? [];
-        list.push(Matrix.Compose(new Vector3(t, 1, t), Quaternion.RotationYawPitchRoll(angle, 0, 0), new Vector3(cx, y + FOUNDATION_TOP + 0.004, cz)));
+        list.push({ id, matrix: Matrix.Compose(new Vector3(t, 1, t), Quaternion.RotationYawPitchRoll(angle, 0, 0), new Vector3(cx, y + FOUNDATION_TOP + 0.004, cz)) });
         byDecal.set(mesh, list);
       }
     }
-    fill(this.base, bases);
-    fill(this.farm, farms);
-    fill(this.farmRaw, rawFarms);
-    fill(this.ramp, ramps);
-    fill(this.cornerOuter, outers);
-    fill(this.cornerInner, inners);
-    fill(this.pillar, pillars);
-    for (const mesh of this.decals.values()) fill(mesh, byDecal.get(mesh) ?? []);
+    fill(this.base, bases, this.slots);
+    fill(this.farm, farms, this.slots);
+    fill(this.farmRaw, rawFarms, this.slots);
+    fill(this.ramp, ramps, this.slots);
+    fill(this.cornerOuter, outers, this.slots);
+    fill(this.cornerInner, inners, this.slots);
+    fill(this.pillar, pillars, this.slots);
+    for (const mesh of this.decals.values()) fill(mesh, byDecal.get(mesh) ?? [], this.slots);
   }
 }
 
@@ -361,6 +365,7 @@ export class RoofRenderer {
     /** 高さ y → メッシュ */
     this.layers = new Map();
     this.hideAbove = Infinity;
+    this.slots = new SlotIndex();
     this.defOf = () => null;
   }
 
@@ -389,6 +394,7 @@ export class RoofRenderer {
   rebuild(buildings) {
     if (!this.dirty) return;
     this.dirty = false;
+    this.slots.clear();
     const byLevel = new Map([...this.layers.keys()].map((y) => [y, []]));
     const covered = new Set();
     for (const building of buildings) {
@@ -403,13 +409,13 @@ export class RoofRenderer {
       const mesh = this.layer(y);
       // 隣に屋根が無い辺は、軒の分だけ外へ伸ばす
       const eave = (tile, cellAt) => (Array.from({ length: tile }, (_, i) => cellAt(i)).some(([x, z]) => covered.has(`${x},${y},${z}`)) ? 0 : EAVES);
-      fill(mesh, list.map(({ building: { x, z }, tile }) => {
+      fill(mesh, list.map(({ building: { id, x, z }, tile }) => {
         const x0 = x - eave(tile, (i) => [x - 1, z + i]);
         const x1 = x + tile + eave(tile, (i) => [x + tile, z + i]);
         const z0 = z - eave(tile, (i) => [x + i, z - 1]);
         const z1 = z + tile + eave(tile, (i) => [x + i, z + tile]);
-        return Matrix.Compose(new Vector3(x1 - x0, 1, z1 - z0), Quaternion.Identity(), new Vector3((x0 + x1) / 2, y, (z0 + z1) / 2));
-      }));
+        return { id, matrix: Matrix.Compose(new Vector3(x1 - x0, 1, z1 - z0), Quaternion.Identity(), new Vector3((x0 + x1) / 2, y, (z0 + z1) / 2)) };
+      }), this.slots);
       mesh.metadata.instanceIds = list.map(({ building }) => building.id);
     }
     this.applyVisibility();
@@ -431,13 +437,15 @@ export class RoofRenderer {
   }
 }
 
-function fill(mesh, matrices) {
-  const buffer = new Float32Array(Math.max(1, matrices.length) * 16);
-  matrices.forEach((matrix, index) => matrix.copyToArray(buffer, index * 16));
+/** entries は { id（設備）, matrix } の並び */
+function fill(mesh, entries, slots) {
+  const buffer = new Float32Array(Math.max(1, entries.length) * 16);
+  entries.forEach(({ matrix }, index) => matrix.copyToArray(buffer, index * 16));
   mesh.thinInstanceSetBuffer('matrix', buffer, 16, false);
-  mesh.thinInstanceCount = matrices.length;
-  mesh.isVisible = matrices.length > 0;
+  mesh.thinInstanceCount = entries.length;
+  mesh.isVisible = entries.length > 0;
   mesh.thinInstanceRefreshBoundingInfo(false);
+  slots.record(mesh, buffer, entries);
 }
 
 function glow(scene, name, hex) {
