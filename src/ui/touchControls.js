@@ -15,7 +15,7 @@ import { icon } from './icons.js';
 import { padText } from './padGlyphs.js';
 import { guide, inputMode, setGuide } from './inputGuide.js';
 import { UI_GROUPS, UI_TARGETS, UI_TARGET_BY_ID, buildUiLayoutCss, previewRect, uiKey, visibleRect } from './uiLayout.js';
-import { toUi, toUiRect, uiHeight, uiWidth } from './viewScale.js';
+import { toTouch, toUiRect, uiHeight, uiWidth } from './viewScale.js';
 
 const LAYOUT_KEY = 'factory-proto-touch-layout';
 /** 「使う」ボタンの文字 → アイコン */
@@ -365,8 +365,8 @@ export class TouchControls {
 
     const update = (event) => {
       // 見た目の px を UI の px に（ページの拡大を打ち消しているとき、src/ui/viewScale.js）
-      let dx = toUi(event.clientX - center.x);
-      let dy = toUi(event.clientY - center.y);
+      let dx = toTouch(event.clientX - center.x);
+      let dy = toTouch(event.clientY - center.y);
       const length = Math.hypot(dx, dy);
       if (length > radius) {
         dx = (dx / length) * radius;
@@ -393,8 +393,8 @@ export class TouchControls {
       const rest = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
       if (floating) {
         // 触った場所にスティックを移す（浮動スティック）
-        this.joystick.style.setProperty('--float-x', `${toUi(event.clientX - rest.x)}px`);
-        this.joystick.style.setProperty('--float-y', `${toUi(event.clientY - rest.y)}px`);
+        this.joystick.style.setProperty('--float-x', `${toTouch(event.clientX - rest.x)}px`);
+        this.joystick.style.setProperty('--float-y', `${toTouch(event.clientY - rest.y)}px`);
         center = { x: event.clientX, y: event.clientY };
       } else {
         center = rest;
