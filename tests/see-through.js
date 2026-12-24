@@ -154,7 +154,7 @@ const OUT = process.env.OUT_DIR;
     const cost = [];
     for (let i = 0; i < 200; i += 1) {
       const start = performance.now();
-      game.seeThrough.scan({ position: game.player.position, height: game.player.bodyHeight });
+      game.seeThrough.scan({ position: game.player.position, height: game.player.bodyHeight, terrain: true });
       cost.push(performance.now() - start);
     }
     return { play, build, again, scanMs: cost.sort((a, b) => a - b)[100] };

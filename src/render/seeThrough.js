@@ -139,7 +139,7 @@ export class SeeThrough {
 
   /**
    * 毎フレーム、カメラと設備の動きを決めた後に呼ぶ
-   * @param {{ position: BABYLON.Vector3, height: number } | null} subject 見せたい相手（足元の位置と背の高さ）。null なら何も透かさない
+   * @param {{ position: BABYLON.Vector3, height: number, terrain: boolean } | null} subject 見せたい相手（足元の位置と背の高さ、地形も透かすか）。null なら何も透かさない
    */
   update(deltaSeconds, subject) {
     this.scene.activeCamera.getViewMatrix(); // カメラの今の位置を計算させる
@@ -158,9 +158,10 @@ export class SeeThrough {
   }
 
   /* ---------------- 間にある物を探す ---------------- */
-  scan({ position, height }) {
+  scan({ position, height, terrain }) {
     this.blockers.clear();
     this.terrainBlocked = false;
+    this.checksTerrain = terrain;
     const eye = this.scene.activeCamera.globalPosition;
     const dx = eye.x - position.x;
     const dz = eye.z - position.z;
@@ -195,7 +196,7 @@ export class SeeThrough {
       for (const roof of factory.roofs.at(cell.x, cell.z)) {
         if (roof.y >= Math.min(y0, y1) && roof.y <= Math.max(y0, y1)) this.addBlocker(roof.id);
       }
-      if (!this.terrainBlocked) {
+      if (this.checksTerrain && !this.terrainBlocked) {
         const x = from.x + d.x * leave;
         const z = from.z + d.z * leave;
         this.terrainBlocked = factory.terrainSurface(x, z) > y1;
@@ -368,6 +369,7 @@ export class SeeThrough {
     }
     cut.camera.copyFrom(this.scene.activeCamera.globalPosition);
     cut.strength = Math.min(1, Math.max(0, cut.strength + (this.terrainBlocked ? step : -step)));
+    if (subject && !subject.terrain) cut.strength = 0; // 洞窟に入ったら、フェードを待たずに任せる
     this.updateSection();
     const wanted = new Set();
     if (cut.strength > 0) {

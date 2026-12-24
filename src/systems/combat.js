@@ -32,7 +32,7 @@ export class Combat {
     this.readyTick = tick + Math.max(1, Math.round((equip.cooldownSeconds ?? 0.3) * this.tps));
   }
 
-  /** 攻撃できる相手の一覧（いまは練習用の標的だけ） */
+  /** 攻撃できる相手の一覧（いまは練習用の標的と家畜）。canHit があれば、洞窟の岩の向こうなどを除く */
   targets() {
     const list = [];
     for (const building of this.factory.buildings.values()) {
@@ -48,7 +48,7 @@ export class Combat {
         list.push({ id: `a:${animal.id}`, animal, center: { x: animal.x, y: (animal.y ?? 0) + 0.6 * size, z: animal.z }, radius: 0.45 * size + 0.1 });
       }
     }
-    return list;
+    return this.canHit ? list.filter((target) => this.canHit(target)) : list;
   }
 
   maxHp(building) {

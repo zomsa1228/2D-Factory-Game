@@ -120,6 +120,7 @@ function targetRank(candidate) {
 import { FarmRenderer } from './render/farmRenderer.js';
 import { migrateSaveVersion } from './systems/migrations07.js';
 import { DeathCrates } from './systems/deathCrate.js';
+import { CaveExplorer } from './systems/caveExplorer.js';
 import { initViewScale, onViewScaleReset, setViewScaleSetting } from './ui/viewScale.js';
 
 // ページが外から拡大されて開かれたら、UIを元の大きさに縮め戻す（2026-12-16）。ほかの resize より先に当てる
@@ -236,6 +237,7 @@ class Game {
           this.trees.set(tree.id, tree);
           targetIndex.addTree(tree);
         }
+        for (const node of chunk.caveNodes) targetIndex.addNode(node);
         for (const grass of chunk.grasses) this.grasses.set(grass.id, grass);
       };
       world.onChunkUnloaded = (chunk) => {
@@ -243,6 +245,7 @@ class Game {
           if (this.trees.get(tree.id) === tree) this.trees.delete(tree.id);
           targetIndex.removeTree(tree);
         }
+        for (const node of chunk.caveNodes) targetIndex.delete(`n:${node.id}`);
         for (const grass of chunk.grasses) if (this.grasses.get(grass.id) === grass) this.grasses.delete(grass.id);
       };
       for (const chunk of world.chunks.values()) world.onChunkLoaded(chunk);
@@ -253,6 +256,7 @@ class Game {
     this.mining = new ManualMining(data, this.inventory, this.events);
     this.hub = new HubSystem(data, this.inventory, this.factory, this.events, this.worldConfig.seed);
     this.mapPoints = new MapPoints(this.events);
+    this.caveExplorer = new CaveExplorer(this); // 洞窟（2.57.0）
     this.buildMemo = new BuildMemo(data, this.events); // 建築メモ（2026-12-16）
     this.dayClock = new DayClock(data, this.events); // 昼夜（仕様 13.5）
     this.hub.dayClock = this.dayClock; // ショップの品替え（ゲーム内7日ごと）
@@ -288,6 +292,7 @@ class Game {
     this.deathCrates = new DeathCrates(this); // 倒れたときの落とし物ボックス（2026-12-03）
     this.sonar = new Sonar(data, this.factory, this.events);
     this.combat = new Combat(data, this.factory, this.player, this.inventory, this.events);
+    this.combat.canHit = (target) => this.caveExplorer.canHit(target);
     this.targeting = new TargetSelector(this);
     this.vehicles = new VehicleSystem(this);
     this.timing = new TimingSystem(this);
@@ -413,7 +418,8 @@ class Game {
     this.renderer.hubPartList = () => this.factory.giantHub.standingParts();
     this.renderer.terrainTopAt = (x, z) => this.factory.terrainTop(x, z);
     this.renderer.surfaceAt = (x, z) => this.factory.surfaceHeight(x, z);
-    this.cameraRig.heightAt = (x, z) => this.factory.surfaceHeight(x, z);
+    // 洞窟の中では、上の山を隠しているので山をよけない
+    this.cameraRig.heightAt = (x, z) => (this.caveExplorer.cave ? this.caveExplorer.cave.floorY : this.factory.surfaceHeight(x, z));
     this.seeThrough = new SeeThrough(this.scene, { renderer: this.renderer, factory: this.factory, config: data.config.camera.seeThrough });
     // マップの目印のうち「光の柱」をフィールドに立てる（1.0.0）
     // アタッチメントを付け替えて弾数が減ったら、はみ出た弾を持ち物へ戻す
@@ -1037,6 +1043,7 @@ class Game {
     const stoppedAmmo = migrateOldRecipes(saved);
     if (stoppedAmmo) this.hud.toast(`弾の作り方が変わったため、弾を作っていた組立機${stoppedAmmo}台を止めました。弾は製造機で、弾頭・薬莢・無煙火薬から作ります`, 'warn');
     // 切った木を先に消しておく（木の跡に建てた設備が、まだ立っている木と重なって読み込めなくなるのを防ぐ）
+    this.caveExplorer.loadFrom(saved); // 入口を、建物と重ならない所に決める（建物を置く前に）
     this.restoreTrees(saved.world?.cutTrees ?? [], saved.world?.treeWood ?? {});
     this.restoreRemovedRocks(saved.world?.removedRocks);
     // 古いセーブにない「最初から解放」の設備も解放しておく
@@ -1634,6 +1641,7 @@ class Game {
     if (this.mining.active) return;
     this.panels.close();
     if (this.buildMode.active) this.buildMode.exit();
+    else if (this.caveExplorer.cave) this.hud.toast('洞窟の中では建築できません', 'warn');
     else this.buildMode.enter();
   }
 
@@ -1655,7 +1663,7 @@ class Game {
     // 頼まれた分類だけを調べる。ほかの分類は距離も測らない（handTools.js。2026-12-23）
     const groups = new Set(wanted);
     const consider = (candidate) => {
-      if (candidate.distance <= candidate.range && groups.has(targetGroup(candidate))) list.push(candidate);
+      if (candidate.distance <= candidate.range && groups.has(targetGroup(candidate)) && this.caveExplorer.canReach(candidate)) list.push(candidate);
     };
 
     // 動かない物（建物・木・鉱床）は、周りの区画に登録されている分だけ見る（targetIndex.js）。
@@ -2885,7 +2893,8 @@ class Game {
       this.hud.renderHotbar();
     }
     angle += (((Math.random() * 2 - 1) * (equip.spreadHip ?? equip.spreadDegrees ?? 0)) * Math.PI) / 180;
-    const end = { x: origin.x + Math.sin(angle) * equip.range, y: origin.y, z: origin.z + Math.cos(angle) * equip.range };
+    const reach = this.caveExplorer.shotRange(origin, angle, equip.range);
+    const end = { x: origin.x + Math.sin(angle) * reach, y: origin.y, z: origin.z + Math.cos(angle) * reach };
     const hit = this.renderer.effects.screenHitTest(origin, end, this.combat.targets(), this.data.config.combat.hitTolerancePx);
     this.combat.setCooldown(tick, equip);
     if (hit) this.combat.damage(hit.target, equip.damage, tick);
@@ -3005,7 +3014,8 @@ class Game {
     let anyHit = false;
     for (let index = 0; index < pellets; index += 1) {
       const a = angle + ((index + 0.5) / pellets - 0.5) * spread + (Math.random() - 0.5) * (spread / pellets);
-      const end = { x: origin.x + Math.sin(a) * equip.range, y: origin.y, z: origin.z + Math.cos(a) * equip.range };
+      const reach = this.caveExplorer.shotRange(origin, a, equip.range);
+      const end = { x: origin.x + Math.sin(a) * reach, y: origin.y, z: origin.z + Math.cos(a) * reach };
       const hit = this.renderer.effects.screenHitTest(origin, end, targets, this.data.config.combat.hitTolerancePx * 0.6);
       if (hit) {
         anyHit = true;
@@ -3233,8 +3243,8 @@ class Game {
   targetFromPick(picked) {
     const position = this.player.position;
     if (picked.pickType === 'node') {
-      const node = this.factory.resourceNodes.get(picked.nodeId);
-      if (!node || this.factory.minerOnNode(node.id)) return null;
+      const node = this.factory.resourceNodes.get(picked.nodeId) ?? this.layout.world?.caves?.nodeById(picked.nodeId);
+      if (!node || !this.caveExplorer.canReach({ node }) || this.factory.minerOnNode(node.id)) return null;
       if (this.data.items.get(node.resource)?.category === 'fluid') {
         this.hud.toast(`${this.data.itemName(node.resource)}の源です（${node.purity === 'high' ? '高' : node.purity === 'low' ? '低' : '通常'}純度）。${node.resource === 'water' ? '抽出機' : '抽出機か原油抽出機'}を置いてくみ上げます`);
         return null;
@@ -3554,7 +3564,8 @@ class Game {
     const riddenTrain = this.riding ? this.rail.trains.get(this.riding) : null;
     const ride = riddenTrain ? this.ridePose(riddenTrain) : this.driving ? this.vehicles.vehicles.get(this.driving) : null;
     const position = ride ? new BABYLON.Vector3(ride.x, ride.y ?? 0, ride.z) : this.player.position;
-    return { position, height: this.player.bodyHeight };
+    // 洞窟の中では、頭より上の山を隠す処理（caveExplorer）に任せる
+    return { position, height: this.player.bodyHeight, terrain: !this.caveExplorer.cave };
   }
 
   /** 屋根の下にいる間は、頭より上の屋根を全部隠す（2026-12-24 ユーザー指定、#760・#762） */
@@ -3710,6 +3721,7 @@ class Game {
     }
     this.cameraRig.closeUpAllowed = !landingTarget && !riddenTrain && !driven;
     this.updateRoofs();
+    this.caveExplorer.update();
     this.hubUpgrade.update(deltaSeconds);
     this.fpAim.update(deltaSeconds); // 構え（一人称）: カメラの目の位置・手前の武器・照準
     this.cameraRig.update(deltaSeconds);
@@ -3762,6 +3774,7 @@ class Game {
     this.fishing.update();
     this.dayClock.update(deltaSeconds);
     this.renderer.applyDaylight(this.dayClock.sunElevation(), this.dayClock.fraction, this.data.config.dayNight?.nightLight);
+    this.caveExplorer.updateView(deltaSeconds);
     this.renderer.effects.update(deltaSeconds);
     this.overlay.update(deltaSeconds);
 
