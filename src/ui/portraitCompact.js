@@ -90,7 +90,7 @@ export class PortraitCompact {
     root.style.setProperty('--pc-menu-extra', `${Math.round(extra)}px`);
     const task = this.game.hud.taskCard;
     const taskRect = task.offsetParent ? { bottom: task.offsetTop + task.offsetHeight } : null;
-    const taskBottom = taskRect ? taskRect.bottom : 74;
+    const taskBottom = taskRect ? taskRect.bottom : 74 + extra;
     root.style.setProperty('--pc-task-bottom', `${Math.round(taskBottom)}px`);
     // 2.10.0: 通信（セリフ）はスマホでは画面の下に出す（2026-12-15 ユーザー「下に小さく」）ので、通知は課題のすぐ下から
     root.style.setProperty('--pc-logi-bottom', `${Math.round(taskBottom)}px`);

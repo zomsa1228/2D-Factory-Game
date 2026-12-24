@@ -503,14 +503,98 @@ function glowBox(scene, material, w, h, d, x, y, z, parent) {
   return mesh;
 }
 
-/** 軌道エレベーター（4×4・高さ6）。格子の塔と、上下する荷台 */
+/** 情報端末の画面の色: 受付中・打ち上げできる・打ち上げ中 */
+const TERMINAL_TONES = { active: '#63e3d1', ready: '#8be36a', launch: '#ff8a3a' };
+
+/**
+ * 軌道エレベーターの情報端末の画面。便の番号・品物ごとの納品数・状態を映す（2026-12-25 ユーザー）。
+ * 絵は、内容（display.key）が変わったときだけ描き直す
+ */
+function buildTerminalScreen(scene, parent, width, height) {
+  const material = new StandardMaterial('elevator_terminal_screen', scene);
+  material.diffuseColor = Color3.Black();
+  material.specularColor = Color3.Black();
+  material.emissiveColor = Color3.FromHexString('#0d1b1e');
+  const screen = MeshBuilder.CreatePlane('elevator_terminal_screen', { width, height }, scene);
+  screen.material = material;
+  screen.parent = parent;
+  screen.metadata = { noShadow: true };
+  let texture = null;
+  let shown = null;
+  screen.onDisposeObservable.add(() => {
+    texture?.dispose();
+    material.dispose();
+  });
+  const draw = (display) => {
+    const w = 640;
+    const h = Math.round((w * height) / width);
+    texture ??= new DynamicTexture('elevator_terminal_tex', { width: w, height: h }, scene, true, Texture.TRILINEAR_SAMPLINGMODE);
+    const ctx = texture.getContext();
+    const color = TERMINAL_TONES[display.tone];
+    const family = '"M PLUS 1", "Hiragino Sans", "Yu Gothic", sans-serif';
+    ctx.fillStyle = '#0d1b1e';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, w, 82);
+    ctx.fillStyle = '#0d1b1e';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.font = `700 46px ${family}`;
+    ctx.fillText(`第${display.number}便`, 22, 43, 220);
+    ctx.textAlign = 'right';
+    ctx.font = `700 40px ${family}`;
+    ctx.fillText(display.status, w - 22, 43, 360);
+    const { rows } = display;
+    const rowHeight = Math.min(84, (h - 100) / rows.length);
+    rows.forEach(({ name, have, need }, index) => {
+      const y = 96 + rowHeight * index;
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(22, y + rowHeight - 14, w - 44, 8);
+      ctx.fillStyle = color;
+      ctx.fillRect(22, y + rowHeight - 14, ((w - 44) * have) / need, 8);
+      ctx.fillStyle = have >= need ? color : '#e8f3f1';
+      ctx.font = `700 38px ${family}`;
+      ctx.textAlign = 'left';
+      ctx.fillText(name, 22, y + (rowHeight - 14) / 2, 340);
+      ctx.textAlign = 'right';
+      ctx.fillText(`${have} / ${need}`, w - 22, y + (rowHeight - 14) / 2, 240);
+    });
+    texture.update(true);
+    material.emissiveTexture = texture;
+    material.emissiveColor = Color3.Black(); // 絵の色がそのまま光る（色とテクスチャは足し算になる）
+  };
+  return {
+    screen,
+    update(display) {
+      if (!display || display.key === shown) return;
+      shown = display.key;
+      draw(display);
+      // 文字の形がまだ読み込まれていないときは、読み込んでからもう一度描く
+      const text = `第便${display.status}${display.rows.map((row) => row.name).join('')}`;
+      const font = '700 40px "M PLUS 1"';
+      if (document.fonts && !document.fonts.check(font, text)) {
+        document.fonts.load(font, text).then(() => {
+          if (shown === display.key && !screen.isDisposed()) draw(display);
+        }).catch(() => {});
+      }
+    },
+  };
+}
+
+/** 軌道エレベーター（4×4・高さ6）。格子の塔と、真上へ打ち上がるコンテナ */
 export function buildSpaceElevatorModel(scene) {
   const root = new TransformNode('elevator_root', scene);
   const kit = new ModelKit(scene, 'elevator');
   kit.chamferBox(PALETTE.concreteDark, 3.96, 0.4, 3.96, 0.4, 0, 0, 0);
   kit.chamferBox(PALETTE.panel, 3.2, 0.9, 3.2, 0.36, 0, 0.4, 0);
   kit.hazardStripe(3.0, 0.12, 0.05, 0, 0.5, -1.62, 'x', 12);
-  kit.vent(PALETTE.rubber, 1.2, 0.4, 0, 0.62, -1.62, 4);
+  // 正面の情報端末の台（2026-12-25）。ここをターゲットすると画面が開く（buildings.json の terminalCell）
+  kit.chamferBox(PALETTE.frame, 0.86, 0.12, 0.36, 0.06, 0, 0.4, -1.79);
+  kit.chamferBox(PALETTE.panel, 0.66, 0.62, 0.26, 0.06, 0, 0.52, -1.77);
+  kit.box(PALETTE.orange, 0.68, 0.05, 0.28, 0, 1.0, -1.77);
+  kit.box(PALETTE.frame, 0.84, 0.07, 0.3, 0, 1.14, -1.83, { rx: -0.35 }); // 操作盤
+  for (const x of [-0.24, -0.08, 0.08, 0.24]) kit.box(PALETTE.rubber, 0.11, 0.03, 0.12, x, 1.2, -1.85, { rx: -0.35 });
+  kit.box(PALETTE.frame, 1.0, 0.82, 0.08, 0, 1.3, -1.66, { rx: 0.22 }); // 画面の枠
   // 4本の柱と、段ごとの梁（格子の塔）
   for (const [x, z] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) kit.box(PALETTE.frame, 0.2, 7.4, 0.2, x, 1.3, z);
   for (let y = 2.0; y < 8.6; y += 1.1) {
@@ -519,28 +603,68 @@ export function buildSpaceElevatorModel(scene) {
     kit.box(PALETTE.frameLight, 0.1, 0.1, 2.0, -0.9, y, 0);
     kit.box(PALETTE.frameLight, 0.1, 0.1, 2.0, 0.9, y, 0);
   }
-  kit.box(PALETTE.orange, 2.2, 0.3, 2.2, 0, 8.7, 0);
-  kit.cylinder(PALETTE.steel, 1.4, 0.16, 0.06, 0, 9.0, 0, { tessellation: 6 });
+  // 塔の頭は四角い枠にして、真ん中をコンテナが通り抜けられるように開けておく（2026-12-25）
+  for (const side of [-1, 1]) {
+    kit.box(PALETTE.orange, 2.2, 0.3, 0.3, 0, 8.7, side * 0.95);
+    kit.box(PALETTE.orange, 0.3, 0.3, 1.6, side * 0.95, 8.7, 0);
+  }
+  kit.cylinder(PALETTE.steel, 1.4, 0.16, 0.06, 0.95, 9.0, 0.95, { tessellation: 6 });
   kit.build(root);
   const beacon = glow(scene, 'elevator_beacon', '#ff4a3a');
-  glowBox(scene, beacon, 0.16, 0.16, 0.16, 0, 10.4, 0, root);
+  glowBox(scene, beacon, 0.16, 0.16, 0.16, 0.95, 10.4, 0.95, root);
   const rail = glow(scene, 'elevator_rail', '#63e3d1');
   glowBox(scene, rail, 0.04, 6.4, 0.04, 0, 1.8, -0.82, root);
-  // 荷台
+  const terminal = buildTerminalScreen(scene, root, 0.92, 0.72);
+  terminal.screen.position.set(0, 1.72, -1.704);
+  terminal.screen.rotation.x = 0.22;
+  // 打ち上げるコンテナ。一辺 1.36 の立方体で、底の4つの噴射口からジェットを噴く（2026-12-25 ユーザー）
   const cargoKit = new ModelKit(scene, 'elevator_cargo');
-  cargoKit.box(PALETTE.yellow, 1.3, 0.5, 1.3, 0, 0, 0);
-  cargoKit.box(PALETTE.frame, 1.36, 0.08, 1.36, 0, 0.5, 0);
+  const nozzles = [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]];
+  cargoKit.box(PALETTE.yellow, 1.28, 1.2, 1.28, 0, 0.08, 0);
+  for (const y of [0, 1.24]) cargoKit.box(PALETTE.frame, 1.36, 0.12, 1.36, 0, y, 0);
+  for (const x of [-0.62, 0.62]) for (const z of [-0.62, 0.62]) cargoKit.box(PALETTE.frame, 0.12, 1.12, 0.12, x, 0.12, z);
+  for (const [x, z] of nozzles) cargoKit.cylinder(PALETTE.rubber, 0.2, 0.36, 0.24, x, -0.2, z, { tessellation: 8 });
   const cargo = cargoKit.build(null);
   cargo.parent = root;
+  // 炎は外側（橙）と芯（白に近い黄）の2重。根元を原点にして下へ伸び縮みさせる。
+  // 間に節をはさむと freezeStatic で位置が固定されるので、コンテナに直接付ける
+  const flames = [['#ff8a2a', 0.34, 1.6], ['#fff0b0', 0.18, 0.95]].flatMap(([hex, width, height], layer) => {
+    const material = glow(scene, `elevator_jet_${layer}`, hex);
+    if (layer === 0) material.alpha = 0.6; // 外側を透かして芯を見せる
+    return nozzles.map(([x, z]) => {
+      const flame = MeshBuilder.CreateCylinder('elevator_jet', { height, diameterTop: width, diameterBottom: 0, tessellation: 8 }, scene);
+      flame.bakeTransformIntoVertices(Matrix.Translation(0, -height / 2, 0));
+      flame.material = material;
+      flame.position.set(x, -0.2, z);
+      flame.parent = cargo;
+      flame.isVisible = false;
+      flame.metadata = { noShadow: true };
+      return flame;
+    });
+  });
+  const restY = 1.52; // 噴射口が台の上に乗る高さ
   let t = 0;
   return {
     root,
     animate(dt, state) {
       t += dt;
-      const progress = state.shuttleProgress;
-      // シャトル往復中は荷台が上って戻る。待機中はゆっくり上下
-      const height = progress === null || progress === undefined ? 1.4 + (Math.sin(t * 0.5) + 1) * 0.3 : 1.4 + Math.sin(progress * Math.PI) * 6.4;
-      cargo.position.y = height;
+      terminal.update(state.display);
+      const stage = state.launchStage;
+      const flying = stage?.id === 'liftoff';
+      for (const flame of flames) {
+        flame.isVisible = flying;
+        if (flying) flame.scaling.y = (0.8 + Math.random() * 0.5) * (1 + stage.t * 1.5);
+      }
+      if (!stage) {
+        cargo.position.set(0, restY + (Math.sin(t * 0.5) + 1) * 0.3, 0); // 待機中はゆっくり上下
+      } else if (flying) {
+        // 加速しながら真上へ飛んでいき、戻ってこない（3秒で約80マス上）。次の便では新しいコンテナが元の所に出る
+        cargo.position.set(0, restY + 80 * stage.t * stage.t, 0);
+      } else {
+        // 警告音の間に下りて止まり、秒読みの間は震えが強くなる
+        const shake = stage.id === 'countdown' ? Math.sin(t * 70) * 0.02 * stage.t : 0;
+        cargo.position.set(shake, cargo.position.y + (restY - cargo.position.y) * Math.min(1, dt * 8), 0);
+      }
       beacon.emissiveColor.r = 0.6 + Math.abs(Math.sin(t * 2)) * 0.4;
     },
   };

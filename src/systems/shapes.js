@@ -178,9 +178,9 @@ export function terminalCellOf(def, building) {
   return localToWorldCell(def, building, def.terminalCell?.x ?? 0, def.terminalCell?.z ?? 0);
 }
 
-/** 近づいて操作する所の長方形（ワールドの南西角と大きさ）。エリア一体の設備は端末のマス、ほかは占有範囲 */
+/** 近づいて操作する所の長方形（ワールドの南西角と大きさ）。エリア一体の設備と、端末の付いた設備（軌道エレベーター）は端末のマス、ほかは占有範囲 */
 export function interactionRect(def, building) {
-  if (def.area) return { ...terminalCellOf(def, building), width: 1, depth: 1 };
+  if (def.area || def.terminalCell) return { ...terminalCellOf(def, building), width: 1, depth: 1 };
   if (def.core) return { ...localToWorldCell(def, building, def.core.x, def.core.z), width: def.core.width, depth: def.core.depth };
   return { x: building.x, z: building.z, ...rotatedSize(def.size, building.rotation) };
 }

@@ -596,7 +596,7 @@ export class Panels {
     if (def.kind === 'workshop') {
       return this.renderCraftStation(this.game.equipCraft, def);
     }
-    if (def.kind === 'space_elevator') return [this.header(def.name, def.description), ...this.renderElevator()];
+    if (def.kind === 'space_elevator') return [this.header(def.name, def.description), ...this.renderElevator(building, def)];
     if (def.kind === 'foundation') return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: building.paint ? `塗装: ${this.game.data.buildings.get(`paint_${building.paint.pattern}`)?.name ?? building.paint.pattern}` : '塗装なし' })];
 
     if (def.kind === 'miner') {
@@ -2757,26 +2757,31 @@ export class Panels {
   }
 
   /* ---------------- 軌道エレベーター（ランダム納品のエンドコンテンツ） ---------------- */
-  renderElevator() {
+  renderElevator(building, def) {
     const { hub, data, inventory } = this.game;
     const elevator = hub.elevator;
     const order = elevator.currentOrder;
     const content = [];
     if (!order) return [...content, el('p', { class: 'panel__empty', text: '納品の候補がありません。' })];
-    const shipping = elevator.state === 'shuttle';
+    const launching = elevator.state === 'launching';
     const rows = order.requirements.map((requirement) => {
-      const delivered = shipping ? requirement.amount : elevator.delivered[requirement.item] ?? 0;
+      const delivered = elevator.delivered[requirement.item] ?? 0;
       return el('li', { class: delivered >= requirement.amount ? 'is-done' : '' }, [
-        shipping ? itemIcon(data, requirement.item) : this.deliverySlot(`orbit-${requirement.item}`, requirement.item, requirement.amount, () => elevator.delivered[requirement.item] ?? 0, (amount) => elevator.setDelivered(requirement.item, amount)),
+        launching ? itemIcon(data, requirement.item) : this.deliverySlot(`orbit-${requirement.item}`, requirement.item, requirement.amount, () => elevator.delivered[requirement.item] ?? 0, (amount) => elevator.setDelivered(requirement.item, amount)),
         el('span', { class: 'req__name', text: data.itemName(requirement.item) }),
         el('span', { class: 'req__count', text: `納品 ${delivered} / ${requirement.amount}` }),
         el('span', { class: 'req__have', text: `所持 ${inventory.count(requirement.item)}` }),
       ]);
     });
-    const canDeliver = !shipping && order.requirements.some((req) => elevator.remainingFor(req) > 0 && inventory.count(req.item) > 0);
+    const canDeliver = !launching && order.requirements.some((req) => elevator.remainingFor(req) > 0 && inventory.count(req.item) > 0);
     const actions = el('div', { class: 'panel__actions' });
-    if (shipping) {
-      actions.append(el('p', { class: 'shuttle-line', text: `シャトル往復中… 残り${elevator.shuttleSecondsLeft}秒（帰還すると次の便の要求が出ます）` }));
+    if (launching || elevator.canLaunch) {
+      actions.append(el('button', {
+        class: 'launch-button launch-button--panel',
+        type: 'button',
+        disabled: launching,
+        onclick: () => { if (elevator.pressLaunch()) this.close(); },
+      }, [icon('rocket', { size: 28 }), el('span', { class: 'launch-button__text', text: launching ? '打ち上げ中…' : '打ち上げ' })]));
     } else {
       actions.append(el('button', {
         class: 'btn btn--primary',
@@ -2796,6 +2801,8 @@ export class Panels {
       ]),
       el('ul', { class: 'req-list' }, rows),
       actions,
+      ...this.boxSection(`estore-${building.id}`, this.game.factory.cargoBoxOf(building).counts, def.stacks, { label: '中に貯めた品物', canPut: false }),
+      el('p', { class: 'panel__subtitle', text: '背面の4つの入口（青緑）へベルトをつなぐと、今の便に要る品物は自動で納品されます。要らない品物はここに貯まり、持ち物へ取り出せます。次の便で要るときは、ここから自動で納品します。' }),
       totals.length ? el('details', { class: 'history' }, [
         el('summary', { text: `これまでに送った便: ${elevator.shipped}` }),
         el('ul', {}, totals.map(([item, amount]) => el('li', { text: `${data.itemName(item)} ${amount}` }))),
@@ -4037,6 +4044,15 @@ export class Panels {
       const signature = vehicle ? `${Boolean(vehicle.cargo)}|${this.game.vehicles.cargoCount(vehicle)}|${Boolean(this.game.vehicles.nearbyContainer(vehicle))}|${Math.round(Math.abs(vehicle.speed ?? 0) * 3.6)}|${vehicle.auto}|${vehicle.status}|${vehicle.stopIndex}|${vehicle.lineId}` : 'none';
       if (this.machineSignature !== signature) {
         this.machineSignature = signature;
+        this.render();
+      }
+    }
+    if (this.current.kind === 'machine' && this.game.factory.buildings.get(this.current.context)?.typeId === 'space_elevator') {
+      // ベルトで届いた数・打ち上げの状態が変わったら作り直す
+      const store = this.game.factory.buildings.get(this.current.context).cargoStore ?? {};
+      const signature = `${this.game.hub.elevator.signature}|${Object.entries(store).join(';')}`;
+      if (this.elevatorSignature !== signature && !this.transfer.dragging) {
+        this.elevatorSignature = signature;
         this.render();
       }
     }

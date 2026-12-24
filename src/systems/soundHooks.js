@@ -169,9 +169,7 @@ export class SoundHooks {
     });
     // 打ち上げの演出（1.0.0 仕様 5.5）: ボタン→警告音、コンテナが閉まる、ベルトでガシャン、ロック、扉（警告音は止まる）、カウントダウン、再び警告音とロケット
     const hubAt = () => game.launchPad;
-    events.on('hub:launchPressed', () => audio.play('hubAlarm'));
-    events.on('hub:launchStage', (stage) => {
-      const at = hubAt();
+    const launchSounds = (stage, at) => {
       const opts = at ? { at, range: 60 } : {};
       if (stage === 'close') audio.play('container', opts);
       if (stage === 'convey') { audio.play('crane', opts); audio.play('hubAlarm'); }
@@ -183,7 +181,13 @@ export class SoundHooks {
         setTimeout(() => audio.play('hubCount'), 2000);
       }
       if (stage === 'liftoff') { audio.play('hubAlarm'); audio.play('launch', opts); setTimeout(() => audio.play('boomLiftoff', opts), 250); }
-    });
+    };
+    events.on('hub:launchPressed', () => audio.play('hubAlarm'));
+    events.on('hub:launchStage', (stage) => launchSounds(stage, hubAt()));
+    // 軌道エレベーターも同じ警告音・秒読み・発射音（2026-12-25）
+    events.on('elevator:launchPressed', () => audio.play('hubAlarm'));
+    events.on('elevator:launchStage', (stage) => launchSounds(stage, game.elevatorCenter));
+    events.on('elevator:ready', () => audio.play('hubReady'));
     events.on('hub:shuttleLanding', () => {
       const at = hubAt();
       audio.play('hubThruster', at ? { at, range: 80 } : {});
