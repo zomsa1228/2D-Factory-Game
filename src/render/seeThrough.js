@@ -130,10 +130,18 @@ class GhostBatch {
       mesh.alwaysSelectAsActiveMesh = true;
       mesh.isVisible = false;
       if (this.shadowGenerator.getShadowMap().renderList.includes(source)) this.shadowGenerator.addShadowCaster(mesh, false);
+      // 描く前に ready で確かめられるよう、1つ分の入れ物を先に付ける
+      mesh.thinInstanceSetBuffer('matrix', new Float32Array(16), 16, false);
+      mesh.thinInstanceSetBuffer('color', new Float32Array(4), 4, false);
       group = { mesh, parts: new Set(), dirty: false };
       this.groups.set(source, group);
     }
     return group;
+  }
+
+  /** 半透明用のシェーダーの用意ができているか（まだなら用意を始める） */
+  ready(sources) {
+    return sources.map((source) => this.groupOf(source).mesh.isReady(true)).every(Boolean);
   }
 
   /** @returns 外すときに remove へ渡す控え */
@@ -409,9 +417,14 @@ export class SeeThrough {
     const { root } = entry.model;
     if (renderer.popAnims?.has(root)) return; // 置いた演出の間は、形が動いている
     const batch = this.batchOf(entry.def);
+    const parts = batch?.partsOf(id) ?? [];
+    const children = root.getChildMeshes?.(false) ?? [];
+    // 用意ができるまでは元のまま描く（初めて透かすときに、一瞬消えないように）
+    const instanced = children.filter((mesh) => mesh instanceof InstancedMesh && mesh.isVisible).map((mesh) => mesh.sourceMesh);
+    if (!this.batch.ready([...new Set([...parts.map(({ source }) => source), ...instanced])])) return;
     const ghost = { entry, batch, alpha: 1, drawn: 1, parts: [], copies: [], live: [], replaced: [] };
-    for (const { source, matrix } of batch?.partsOf(id) ?? []) ghost.parts.push(this.batch.add(source, matrix, ghost));
-    for (const mesh of root.getChildMeshes?.(false) ?? []) {
+    for (const { source, matrix } of parts) ghost.parts.push(this.batch.add(source, matrix, ghost));
+    for (const mesh of children) {
       if (mesh instanceof InstancedMesh) {
         // インスタンスは1つだけ濃さを変えられないので、写しと入れ替える（動く節の下にある物は、一緒に動くよう1つずつ）
         if (!mesh.isVisible) continue;
@@ -500,11 +513,13 @@ export class SeeThrough {
 
   updateTerrain(step, subject) {
     const { cut } = this;
-    cut.strength = Math.min(1, Math.max(0, cut.strength + (this.terrainBlocked ? step : -step)));
+    // 半透明用のシェーダーの用意ができるまでは、地形を抜き始めない（初めて透かすときに、一瞬穴があかないように）
+    const ready = cut.strength > 0 || (this.terrainGhosts.size > 0 && [...this.terrainGhosts.values()].map((copy) => copy.isReady(true)).every(Boolean));
+    cut.strength = Math.min(1, Math.max(0, cut.strength + (!this.terrainBlocked ? -step : ready ? step : 0)));
     if (subject && !subject.terrain) cut.strength = 0; // 洞窟に入ったら、フェードを待たずに任せる
     this.updateSection();
     const wanted = new Set();
-    if (cut.strength > 0) {
+    if (cut.strength > 0 || this.terrainBlocked) {
       const reach = this.viewReach();
       const [x0, x1, z0, z1] = [cut.focus.x - reach, cut.focus.x + reach, cut.focus.z - reach, cut.focus.z + reach];
       for (const { mesh } of this.renderer.terrainStreamer.near.values()) {
