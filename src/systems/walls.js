@@ -33,7 +33,7 @@ export function wallBox(def, building) {
 }
 
 /** 縁の区間の両側のマス */
-const sideCells = (segment) => (segment.axis === 'h' ? [[segment.x, segment.z - 1], [segment.x, segment.z]] : [[segment.x - 1, segment.z], [segment.x, segment.z]]);
+export const sideCells = (segment) => (segment.axis === 'h' ? [[segment.x, segment.z - 1], [segment.x, segment.z]] : [[segment.x - 1, segment.z], [segment.x, segment.z]]);
 
 const keyOf = (segment) => `${segment.axis}:${segment.x}:${segment.z}`;
 
@@ -162,6 +162,12 @@ export class WallSystem {
     const height = def.wallHeight ?? 2;
     for (const segment of wallSegments(def, { x, z, rotation })) {
       if (!factory.grid.isInside(segment.x, segment.z)) return { ok: false, reason: 'ワールドの外です' };
+      if (factory.cave) {
+        // 岩の壁ぎわにも立てられるよう、両側のうち洞窟のマスだけを見る
+        const cells = sideCells(segment).filter(([cx, cz]) => factory.caveCell(cx, cz)).flatMap(([cx, cz]) => [level, level + Math.ceil(height) - 1].map((cy) => ({ x: cx, y: cy, z: cz })));
+        const reason = factory.caveProblem(def, cells);
+        if (reason) return { ok: false, reason };
+      }
       if (this.segmentBlocks(keyOf(segment), level, level + height, { closedDoors: true })) return { ok: false, reason: 'ほかの壁と重なっています' };
     }
     const floor = Math.max(...wallSegments(def, { x, z, rotation }).flatMap((segment) => sideCells(segment)).map(([cx, cz]) => factory.groundTop(cx, cz)));
@@ -259,6 +265,10 @@ export class RoofSystem {
     if (level > top) return { ok: false, reason: `高さ${top}より上には置けません` };
     for (const cell of cells) {
       if (!factory.grid.isInside(cell.x, cell.z)) return { ok: false, reason: 'ワールドの外です' };
+      if (factory.cave) {
+        const reason = factory.caveProblem(def, [{ ...cell, y: level }]);
+        if (reason) return { ok: false, reason };
+      }
       if (level <= factory.terrainTop(cell.x, cell.z)) return { ok: false, reason: '地面と重なっています。高さを上げてください' };
       if (this.at(cell.x, cell.z).some((entry) => entry.y === level)) return { ok: false, reason: 'すでに屋根があります' };
       // 上下のマスを同じ設備が占めていれば、板がその設備を横切る

@@ -1128,6 +1128,10 @@ export class ChunkedWorld {
 export function generateChunkedWorld(worldConfig, grid, hubSize, biomes) {
   const world = new ChunkedWorld(worldConfig, biomes, hubSize);
   grid.staticSource = (x, z) => world.staticAt(x, z);
+  grid.caveSource = (x, z) => {
+    const node = world.caves.nodeAt(x, z);
+    return node ? { type: CellType.NODE, refId: node.id } : null;
+  };
   // スタート地点の周りは先に作っておく
   const hc = { x: Math.floor(world.hubCenter.x / CHUNK), z: Math.floor(world.hubCenter.z / CHUNK) };
   for (let cx = hc.x - 1; cx <= hc.x + 1; cx += 1) for (let cz = hc.z - 1; cz <= hc.z + 1; cz += 1) world.chunk(cx, cz);

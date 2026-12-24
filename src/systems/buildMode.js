@@ -199,6 +199,39 @@ export class BuildMode {
     return this.game.data.buildings.get(this.selectedTypeId) ?? null;
   }
 
+  /** 洞窟の中から建てているか（2.57.0）。建築中の計算は、主人公のいる側（地上か洞窟）の床で行う */
+  get inCave() {
+    return Boolean(this.game.caveExplorer?.cave);
+  }
+
+  /** 主人公のいる側の床を見ている状態で fn を行う。地上からは、入口の穴の坂にベルト・パイプを敷ける */
+  inLayer(fn) {
+    const { factory } = this.game;
+    const pit = !this.inCave && (this.removeMode || ['belt', 'pipe'].includes(this.selectedDef?.kind));
+    return factory.inLayer(this.inCave, fn, pit);
+  }
+
+  /** 画面で選んだ物が、主人公と同じ側にあるか（岩や地面に隠れた、反対側の物を選ばないように） */
+  onThisSide(picked) {
+    if (picked?.pickType !== 'building') return !this.inCave;
+    const building = this.game.factory.buildings.get(picked.buildingId);
+    if (!building) return false;
+    if (Boolean(building.inCave) === this.inCave) return true;
+    // 入口の坂のベルト・パイプは、外からも中からも見える
+    return Boolean(this.game.factory.caveCell(building.x, building.z)?.open);
+  }
+
+  /** 電線の相手に選べる設備か。始点を決めたあとは、岩に当たらず届く反対側の物も選べる（入口を通してつなぐ） */
+  isWireTarget(building, start) {
+    if (Boolean(building.inCave) === this.inCave) return true;
+    if (!start || building === start) return false;
+    return this.game.factory.checkPlacement('power_wire', 0, 0, 0, { ends: [start.id, building.id] }).ok;
+  }
+
+  get wireStart() {
+    return this.lineStart?.anchorId ? this.game.factory.buildings.get(this.lineStart.anchorId) ?? null : null;
+  }
+
   /** 高さを指定して置く設備か（輸送設備） */
   get usesLevel() {
     const def = this.selectedDef;
@@ -216,7 +249,7 @@ export class BuildMode {
     if (!this.active) return null;
     if (this.picksRemoveLevel) {
       const f = this.focus;
-      return this.game.factory.terrainTop(Math.floor(f.x), Math.floor(f.z)) + this.removeLevel + 0.5;
+      return this.inLayer(() => this.game.factory.terrainTop(Math.floor(f.x), Math.floor(f.z))) + this.removeLevel + 0.5;
     }
     // 屋根を置いている間は、置いた屋根が見えるように隠さない
     if (!this.removeMode && this.selectedDef?.kind === 'roof') return Infinity;
@@ -325,6 +358,10 @@ export class BuildMode {
       return;
     }
     this.sliceTop = this.sliceHeight();
+    if (this.inCave) {
+      renderer.setSlice?.(null);
+      return; // 洞窟の中では、山を切る高さの方を下げる（caveExplorer.updateView）
+    }
     renderer.setSlice?.(this.sliceTop);
   }
 
@@ -438,7 +475,7 @@ export class BuildMode {
     let best = null;
     for (const building of factory.buildings.values()) {
       const def = this.game.data.buildings.get(building.typeId);
-      if (!isWireAnchorDef(def)) continue;
+      if (!isWireAnchorDef(def) || !this.isWireTarget(building, this.wireStart)) continue;
       const point = connectorPoint(def, building);
       const distance = Math.hypot(point.x - groundPoint.x, point.z - groundPoint.z);
       const reach = def.kind === 'pole' ? 0.75 : 1.0;
@@ -459,7 +496,7 @@ export class BuildMode {
     let best = null;
     for (const building of factory.buildings.values()) {
       const def = data.buildings.get(building.typeId);
-      if (!isWireAnchorDef(def)) continue;
+      if (!isWireAnchorDef(def) || !this.isWireTarget(building, this.wireStart)) continue;
       const screen = renderer.effects.project(connectorPoint(def, building));
       const distance = Math.hypot(screen.x - point.x, screen.y - point.y);
       if (screen.depth > 0 && screen.depth < 1 && distance <= WIRE_ANCHOR_PX && (!best || distance < best.distance)) best = { building, distance };
@@ -484,10 +521,10 @@ export class BuildMode {
     const max = this.game.data.config.power?.wireMaxLength ?? 100;
     for (const building of factory.buildings.values()) {
       const def = this.game.data.buildings.get(building.typeId);
-      if (!isWireAnchorDef(def)) continue;
+      if (!isWireAnchorDef(def) || !this.isWireTarget(building, startBuilding)) continue;
       const point = connectorPoint(def, building);
       const far = start && building !== startBuilding && wireLength([start, point]) > max;
-      points.push({ x: point.x, y: point.y + (def.kind === 'pole' ? 0.3 : 0.2), z: point.z, kind: far ? 'far' : def.kind === 'pole' ? 'pole' : 'machine' });
+      points.push({ x: point.x, y: point.y + (def.kind === 'pole' ? 0.3 : 0.2), z: point.z, kind: building.inCave && !this.inCave ? 'cave' : far ? 'far' : def.kind === 'pole' ? 'pole' : 'machine' });
     }
     return points;
   }
@@ -561,7 +598,8 @@ export class BuildMode {
     if (def.placement === 'resource_node') {
       let best = null;
       const isFluid = (resource) => this.game.data.items.get(resource)?.category === 'fluid';
-      for (const node of this.game.factory.resourceNodes.values()) {
+      const nodes = this.inCave ? this.game.caveExplorer.cave.nodes : factory.resourceNodes.values();
+      for (const node of nodes) {
         // 抽出機は対応する液体の源、採掘機は鉱床にだけ吸着する
         if (def.nodeResources ? !def.nodeResources.includes(node.resource) : isFluid(node.resource)) continue;
         const distance = Math.hypot(node.x + 1 - groundPoint.x, node.z + 1 - groundPoint.z);
@@ -1343,8 +1381,16 @@ export class BuildMode {
     return true;
   }
 
+  /** 指した所にある、主人公と同じ側の物のうち、いちばん手前 */
+  pickOnThisSide(point) {
+    const { renderer } = this.game;
+    const picked = renderer.pickObject(point.x, point.y);
+    if (!picked || this.onThisSide(picked)) return picked;
+    return renderer.pickObjects(point.x, point.y).find((hit) => this.onThisSide(hit)) ?? null;
+  }
+
   pickBuilding(point) {
-    const picked = this.game.renderer.pickObject(point.x, point.y);
+    const picked = this.pickOnThisSide(point);
     if (picked?.pickType !== 'building') return null;
     return this.game.factory.buildings.get(picked.buildingId) ?? null;
   }
@@ -1779,7 +1825,7 @@ export class BuildMode {
       }
       return (picked.pickType === 'vehicle' || picked.pickType === 'train') && renderer.movingPositions(picked).some(nearLevel);
     };
-    const hits = this.pickPoint ? renderer.pickObjects(this.pickPoint.x, this.pickPoint.y).filter(isTarget) : [];
+    const hits = this.pickPoint ? renderer.pickObjects(this.pickPoint.x, this.pickPoint.y).filter((picked) => this.onThisSide(picked) && isTarget(picked)) : [];
     // 土台は床なので、同じ段に設備があれば設備を先にする
     const isFoundation = (picked) => picked.pickType === 'building' && this.game.data.buildings.get(factory.buildings.get(picked.buildingId).typeId).kind === 'foundation';
     const solid = hits.find((picked) => !isFoundation(picked));
@@ -1813,7 +1859,7 @@ export class BuildMode {
   removeAtCursor() {
     // 車両は回収する（積み荷のコンテナは持ち運びに回る）
     const byLevel = this.picksRemoveLevel;
-    const picked = byLevel ? this.pickAtRemoveLevel() : this.pickPoint ? this.game.renderer.pickObject(this.pickPoint.x, this.pickPoint.y) : null;
+    const picked = byLevel ? this.pickAtRemoveLevel() : this.pickPoint ? this.pickOnThisSide(this.pickPoint) : null;
     if (picked?.pickType === 'train') {
       const train = this.game.rail.trains.get(picked.trainId);
       if (train) {
@@ -2122,6 +2168,19 @@ export class BuildMode {
       }
     }
   }
+}
+
+/** 外から呼ばれる操作は、主人公のいる側（地上か洞窟）の床で計算する */
+const ENTRY_POINTS = [
+  'enter', 'setCategory', 'select', 'rotate', 'toggleRemoveMode', 'toggleSlice', 'changeLevel', 'toggleLiftMode', 'cycleCurveMode', 'cancelLine',
+  'beginTouch', 'moveTouch', 'abortTouch', 'onPointerDown', 'onPointerMove', 'onPointerUp', 'confirm', 'updateFrame',
+  'clearTail', 'tailTouchKind', 'extendFromTail', 'cursorFromGround', 'refreshPreview', 'recomputeCursor',
+];
+for (const name of ENTRY_POINTS) {
+  const method = BuildMode.prototype[name];
+  BuildMode.prototype[name] = function inSameLayer(...args) {
+    return this.inLayer(() => method.apply(this, args));
+  };
 }
 
 export { localToWorldCell };
