@@ -83,7 +83,7 @@ const check = (name, ok, detail = '') => {
     }
     return rows;
   });
-  check('硫化ニッケル鉱が山岳に2か所以上あり、ほかの鉱床は前と同じ', nodes.every((row) => row.same && row.mountain && row.count >= 2), JSON.stringify(nodes));
+  check('ニッケル鉱石が山岳に2か所以上あり、ほかの鉱床は前と同じ', nodes.every((row) => row.same && row.mountain && row.count >= 2), JSON.stringify(nodes));
 
   // 4. 前のセーブ: 合成機・石油コークス・鉱床の上に建っていた設備
   const save = await page.evaluate(() => {
