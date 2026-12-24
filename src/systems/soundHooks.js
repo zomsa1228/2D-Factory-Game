@@ -16,6 +16,7 @@ const MACHINE_RANGE = 18; // 設備の音が聞こえる距離（マス）
 const BELT_RANGE = 10; // ベルトの音が聞こえる距離
 const FACTORY_RANGE = 48; // 遠くの工場のざわめきが聞こえる距離
 const VEHICLE_RANGE = 24;
+const ENEMY_RANGE = 26; // 敵の音が聞こえる距離
 
 /** 設備の種類（buildings.json の kind）→ ループ音の名前 */
 const LOOP_OF_KIND = {
@@ -99,6 +100,13 @@ export class SoundHooks {
       if (killed) audio.play('targetDown', { at });
       else audio.play('hit', { at, volume: 0.8 });
     });
+    // 敵（仕様 #774）: 溜め・突進・ぶつかる・倒れる。水辺の獣は岩ではないので、溜めは鳴らさず、突進と倒れる音を替える
+    const isBeast = (enemy) => game.enemies.types[enemy.type].group === 'water';
+    const enemyAt = ({ x, z }) => ({ at: { x, z }, range: ENEMY_RANGE });
+    events.on('enemy:windup', ({ enemy }) => { if (!isBeast(enemy)) audio.play('enemyWindup', enemyAt(enemy)); });
+    events.on('enemy:charge', ({ enemy }) => audio.play(isBeast(enemy) ? 'beastCharge' : 'enemyCharge', enemyAt(enemy)));
+    events.on('enemy:hitPlayer', ({ enemy }) => audio.play('enemyHit', enemyAt(enemy)));
+    events.on('enemy:down', ({ enemy }) => audio.play(isBeast(enemy) ? 'beastDown' : 'enemyDown', enemyAt(enemy)));
     // プレイヤーがダメージを受けた
     events.on('player:damaged', ({ reason }) => {
       audio.play(reason === 'fall' ? 'hurtFall' : 'hurt');

@@ -96,6 +96,13 @@ const SOUNDS = {
   ricochet: { files: ['ricochet'], bus: 'sfx', volume: 0.35, pitch: 0.1, minGap: 0.3 },
   targetDown: { files: ['sn-target-down'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.2 },
   hurt: { files: ['hurt'], bus: 'sfx', volume: 0.7, pitch: 0.06, minGap: 0.15 },
+  // 敵（2026-12-24 仕様 #774）
+  enemyWindup: { files: ['enemy-windup'], bus: 'sfx', volume: 0.7, pitch: 0.06, minGap: 0.1 },
+  enemyCharge: { files: ['enemy-charge'], bus: 'sfx', volume: 0.75, pitch: 0.06, minGap: 0.1 },
+  enemyHit: { files: ['enemy-hit'], bus: 'sfx', volume: 0.8, pitch: 0.05, minGap: 0.1 },
+  enemyDown: { files: ['enemy-down'], bus: 'sfx', volume: 0.7, pitch: 0.06, minGap: 0.1 },
+  beastCharge: { files: ['enemy-beast-charge'], bus: 'sfx', volume: 0.7, pitch: 0.05, minGap: 0.1 },
+  beastDown: { files: ['enemy-beast-down'], bus: 'sfx', volume: 0.7, pitch: 0.05, minGap: 0.1 },
   hurtFall: { files: ['hurt-fall'], bus: 'sfx', volume: 0.75, pitch: 0.05, minGap: 0.2 },
   // 車（systems/vehicleFx.js）: ドア → セル → エンジン、ギア、後退ブザー、ブレーキ、衝突
   carDoorOpen: { files: ['sn-car-door-open'], bus: 'sfx', volume: 0.5, pitch: 0.04 },

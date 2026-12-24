@@ -4,7 +4,7 @@
  *
  * - モデルは 3D Builds 製の GLB（assets/enemies/enemyGlbData.js、データURL）。最初に敵が湧いたときに読み込む。
  *   部品は節（body・head・arm_l など）に分かれていて、歩く・溜める・突進・倒れる動きは節を回して作る。色は頂点の色。
- * - 洞窟の敵は、溜めの間に丸まって（節 ball と入れ替わる）、転がって突進する。
+ * - 岩の敵（洞窟・荒地・間欠泉）は、溜めの間に丸まって（節 ball と入れ替わる）、転がって突進する。
  * - 突進の溜めの間、通る範囲の床をマスごとに橙に光らせる（ChargeFloor、仕様 #775）。
  */
 import { EnemyState } from '../systems/enemies.js';
@@ -260,7 +260,7 @@ export class EnemyRenderer {
     parts.arm_r.rotation.x = swing * 0.6 + 0.9 * wind + 0.5 * rush - breathe * 0.03;
   }
 
-  /** 洞窟の敵: 溜めの間に丸まり、突進では転がる。終わると元の姿に戻る */
+  /** 岩の敵: 溜めの間に丸まり、突進では転がる。終わると元の姿に戻る */
   poseBall(node, enemy, dt) {
     const { parts, rest, pose } = node;
     const rolling = enemy.state === EnemyState.CHARGE;

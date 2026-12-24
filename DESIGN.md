@@ -203,6 +203,7 @@ components:
 - **電力不足の表示** → `@styles/game.css#.power-alert`: 電力網が止まっている間、上の中央に出し続ける板。枠と文字は warn、左端に黄黒の警告帯、稲妻のアイコン。再開ボタンはふつうのボタンの色（主ボタンにしない）。通知はこの下に出す。
 - **電力グラフ** → `@src/ui/powerView.js`: 発電は面、消費は線、最大発電は点線、止まっていた時間は warn の薄い帯。指した時刻の値は上の凡例の横に出す。
 - **一時停止の画面** → `@src/ui/pauseMenu.js`: 後ろの工場が見えるよう、暗くするのは 35% まで。上辺は line。
+- **敵の突進の予告** → `@src/render/enemyRenderer.js#ChargeFloor`: 突進が通るマスの床を1マスずつ塗る。面 #b8590f、縁 #ffc074。溜めが進むほど濃くなる。
 - **停車位置** → `@src/render/statusLamps.js#StopMarkings`: 白い枠と斜線の地面の模様。
 
 ## Do's and Don'ts
