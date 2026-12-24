@@ -37,7 +37,7 @@ import { SCAN_KINDS } from '../systems/equipmentTools.js';
 import { GEAR_SLOTS } from '../systems/gear.js';
 import { TOOL_TARGETS } from '../systems/handTools.js';
 import { readInstalledMods, writeInstalledMods, parseModText, SAMPLE_MOD } from '../core/modLoader.js';
-import { autoViewScale, confirmViewScale, textZoom, viewMetrics, viewScale } from './viewScale.js';
+import { SCALE_MAX, SCALE_MIN, autoViewScale, confirmViewScale, textZoom, viewMetrics, viewScale } from './viewScale.js';
 
 const PURITY_NAMES = { low: '低純度', normal: '通常純度', high: '高純度' };
 const FEATURE_NAMES = { cloud_storage: 'クラウド倉庫をどこからでも使える機能' };
@@ -2872,7 +2872,7 @@ export class Panels {
     ];
   }
 
-  /** UIの大きさ（自動 or 10〜100%）。値は下書き（pendingUiScale）に置き、「適用」で設定に入れる */
+  /** UIの大きさ（自動 or 10〜150%）と文字の大きさ（10〜150%）。値は下書き（pendingUiScale・pendingTextScale）に置き、「適用」で設定に入れる */
   renderUiScaleSection() {
     const settings = this.game.settings;
     const saved = settings.get('uiScale');
@@ -2886,7 +2886,7 @@ export class Panels {
       this.pendingUiScale = value === saved ? undefined : value;
       this.refreshOptionsApply();
     };
-    const slider = el('input', { type: 'range', min: 10, max: 100, step: 5, value: shown, 'aria-label': 'UIの大きさ', disabled: isAuto, oninput: (event) => {
+    const slider = el('input', { type: 'range', min: SCALE_MIN, max: SCALE_MAX, step: 5, value: shown, 'aria-label': 'UIの大きさ', disabled: isAuto, oninput: (event) => {
       valueNode.textContent = `${event.target.value}%`;
       setPending(Number(event.target.value));
     } });
@@ -2899,6 +2899,16 @@ export class Panels {
       }
       setPending(on ? 0 : Number(slider.value));
     } });
+    // 文字の大きさ（2026-12-24 ユーザー「UIと文字サイズを個別に」「最大150％」）
+    const savedText = settings.get('textScale');
+    const shownText = this.pendingTextScale ?? savedText;
+    const textValue = el('span', { class: 'sound-settings__value', text: `${shownText}%` });
+    const textSlider = el('input', { type: 'range', min: SCALE_MIN, max: SCALE_MAX, step: 5, value: shownText, 'aria-label': '文字の大きさ', oninput: (event) => {
+      const value = Number(event.target.value);
+      textValue.textContent = `${value}%`;
+      this.pendingTextScale = value === savedText ? undefined : value;
+      this.refreshOptionsApply();
+    } });
     const m = viewMetrics();
     const now = Math.round(viewScale.f * 100);
     const note = `${auto < 1 ? `自動: ページが約${(1 / auto).toFixed(2)}倍に拡大されているので${autoPercent}%にします。` : '自動: ページの拡大は見つかっていません（100%）。'}`
@@ -2906,7 +2916,9 @@ export class Panels {
       + ` いま ${now}%（画面 ${m.screenWidth}×${m.screenHeight}・ページ ${m.innerWidth}×${m.innerHeight}・画素比 ${Math.round(m.dpr * 100) / 100}・文字 ${textZoom.k.toFixed(2)}倍・ボタンの文字 ${this.sampleButtonFont()}）。変えたらいちばん下の「適用」で反映します。`;
     return el('div', { class: 'ui-scale-setting' }, [
       el('div', { class: 'field sound-settings__row options-row' }, [el('span', { text: 'UIの大きさ' }), slider, valueNode]),
-      el('label', { class: 'field field--check' }, [autoBox, el('span', { text: '自動（ページの拡大に合わせる）' })]),
+      el('label', { class: 'field field--check' }, [autoBox, el('span', { text: 'UIの大きさは自動（ページの拡大に合わせる）' })]),
+      el('div', { class: 'field sound-settings__row options-row' }, [el('span', { text: '文字の大きさ' }), textSlider, textValue]),
+      el('p', { class: 'save-note', text: 'UIの大きさは枠・ボタン・アイコン、文字の大きさは文字だけを変えます。' }),
       el('p', { class: 'save-note', text: note }),
     ]);
   }
@@ -2971,6 +2983,7 @@ export class Panels {
     add('UIの縮め f（いま）', viewScale.f);
     add('自動で見つけた割合', r(autoViewScale() * 1000) / 1000);
     add('設定 UIの大きさ', `${this.game.settings?.get('uiScale') ?? '?'}（0=自動）`);
+    add('設定 文字の大きさ', `${this.game.settings?.get('textScale') ?? '?'}%`);
     add('文字の倍率 k（参考）', r(textZoom.k * 100) / 100);
     let orient = '';
     try { orient = window.localStorage.getItem('factory-proto.view-scale-by-orientation.v1') ?? 'なし'; } catch { orient = '読めない'; }
@@ -3033,18 +3046,24 @@ export class Panels {
     return lines.join('\n');
   }
 
-  /** オプションのいちばん下の「適用」（いまは UIの大きさ を反映する） */
+  /** オプションのいちばん下の「適用」（UIの大きさ・文字の大きさ を反映する） */
   renderOptionsApply() {
     this.optionsApplyButton = el('button', { class: 'btn btn--primary options-apply__btn', type: 'button', onclick: () => {
-      if (this.pendingUiScale === undefined) return;
-      const value = this.pendingUiScale;
-      const previous = this.game.settings.get('uiScale');
+      if (this.pendingUiScale === undefined && this.pendingTextScale === undefined) return;
+      const { settings } = this.game;
+      const previous = { ui: settings.get('uiScale'), text: settings.get('textScale') };
+      const next = { ui: this.pendingUiScale ?? previous.ui, text: this.pendingTextScale ?? previous.text };
+      const apply = ({ ui, text }) => {
+        settings.set('uiScale', ui);
+        settings.set('textScale', text);
+      };
       this.pendingUiScale = undefined;
-      this.game.settings.set('uiScale', value);
+      this.pendingTextScale = undefined;
+      apply(next);
       this.render();
       // 押せなくなっても戻せるよう、「このままにする」を押さなければ10秒で元の大きさに戻す
-      confirmViewScale(value, () => {
-        this.game.settings.set('uiScale', previous);
+      confirmViewScale(next, () => {
+        apply(previous);
         if (this.isOpen) this.render();
       });
     } }, [icon('check'), el('span', { class: 'btn__label', text: '適用' })]);
@@ -3056,9 +3075,9 @@ export class Panels {
   refreshOptionsApply() {
     const button = this.optionsApplyButton;
     if (!button) return;
-    const dirty = this.pendingUiScale !== undefined;
+    const dirty = this.pendingUiScale !== undefined || this.pendingTextScale !== undefined;
     button.disabled = !dirty;
-    button.title = dirty ? '変えた設定（UIの大きさ）を反映する' : '反映待ちの変更はありません';
+    button.title = dirty ? '変えた設定（UIの大きさ・文字の大きさ）を反映する' : '反映待ちの変更はありません';
   }
 
   /** 設定タブ: カメラ・音量・表示（スマホのUI配置は操作設定タブ） */

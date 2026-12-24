@@ -6,6 +6,8 @@
  * 音量は audio.js が別に保存している。
  */
 
+import { isTextScale, isUiScale } from '../ui/viewScale.js';
+
 const STORAGE_KEY = 'factory-proto.settings.v1';
 /** キーボードの初期割り当ての版。上がったら保存済みのキー割り当てを初期値に戻す（2026-12-03 ユーザー指示で Q 建築 / E 乗り降り / R リロードに変更） */
 const KEYS_VERSION = 2;
@@ -137,8 +139,10 @@ const DEFAULTS = {
   compactPortrait: true, // スマホ縦画面はコンパクトUI（2026-12-10。src/ui/portraitCompact.js）
   // 整理ボタンの並べ方（2026-12-15 ユーザー: 種類順と名前順の両方を実装し設定で切り替え）。'kind' / 'name'
   sortMode: 'kind',
-  // UIの大きさ（2026-12-16 ユーザー「アーティファクトで開くとUIがでかい」）: 0 = 自動（ページの拡大を見つけたら縮め戻す）、10〜100 = その % に固定（2026-12-16 ユーザー「100％を最大にしていいぞ」）。src/ui/viewScale.js
+  // UIの大きさ（2026-12-16 ユーザー「アーティファクトで開くとUIがでかい」）: 0 = 自動（ページの拡大を見つけたら縮め戻す）、10〜150 = その % に固定（2026-12-24 ユーザー「最大150％」）。src/ui/viewScale.js
   uiScale: 0,
+  // 文字の大きさ（10〜150%。2026-12-24 ユーザー「UIと文字サイズを個別に」＝UIの大きさとは完全に別々）
+  textScale: 100,
   // UIの全体範囲（2026-12-14 ユーザー「iPhoneでUIの全体範囲を調整可能に」）: 画面の端からUIを離す量（px）。
   // 端末の安全領域（ノッチ・角の丸み）に足す。applyUiInsets で --safe-* に当てる
   uiInsetTop: 0,
@@ -211,7 +215,8 @@ export class GameSettings {
     }
     if (![60, 120, 240].includes(this.values.fpsLimit)) this.values.fpsLimit = DEFAULTS.fpsLimit;
     if (!['kind', 'name'].includes(this.values.sortMode)) this.values.sortMode = DEFAULTS.sortMode;
-    if (!(this.values.uiScale === 0 || (this.values.uiScale >= 10 && this.values.uiScale <= 100))) this.values.uiScale = DEFAULTS.uiScale;
+    if (!isUiScale(this.values.uiScale)) this.values.uiScale = DEFAULTS.uiScale;
+    if (!isTextScale(this.values.textScale)) this.values.textScale = DEFAULTS.textScale;
     this.values.fpFov = Math.min(FP_FOV_RANGE.max, Math.max(FP_FOV_RANGE.min, this.values.fpFov));
     // 負荷表示の既定がオンだった頃の保存（showPerfVersion なし）は、一度だけオフに戻す（2026-12-17）
     if (stored.showPerfVersion !== SHOW_PERF_VERSION) this.values.showPerf = false;

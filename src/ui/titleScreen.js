@@ -487,7 +487,7 @@ export class TitleScreen {
     settings.onChange(() => {
       refreshGuides();
       applyUiInsets(settings);
-      setViewScaleSetting(settings.get('uiScale'));
+      setViewScaleSetting(settings.get('uiScale'), settings.get('textScale'));
     });
     return this.host;
   }
