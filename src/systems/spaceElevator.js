@@ -191,6 +191,17 @@ export class SpaceElevatorSystem {
     this.events.emit('hub:changed', null);
   }
 
+  /** 正面の情報端末に映す内容（2026-12-25）。key が変わったときだけ描き直す */
+  get display() {
+    const order = this.currentOrder;
+    if (!order) return null;
+    const stage = this.launchStage;
+    const status = stage?.id === 'countdown' ? `発射まで ${Math.max(1, 3 - Math.floor(stage.t * 3))}`
+      : stage?.id === 'liftoff' ? '打ち上げ' : stage ? '打ち上げ準備' : this.orderComplete ? '打ち上げできます' : '納品受付中';
+    const rows = order.requirements.map((req) => ({ name: this.data.itemName(req.item), have: req.amount - this.remainingFor(req), need: req.amount }));
+    return { key: `${order.number}|${status}|${rows.map((row) => row.have).join(';')}`, number: order.number, rows, status, tone: stage ? 'launch' : this.orderComplete ? 'ready' : 'active' };
+  }
+
   /** 画面を作り直すかの判定に使う（ベルトで届いた数・打ち上げの状態が変わると変わる） */
   get signature() {
     return `${this.state}|${this.shipped}|${Object.entries(this.delivered).join(';')}`;

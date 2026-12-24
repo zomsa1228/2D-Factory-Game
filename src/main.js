@@ -1741,8 +1741,8 @@ class Game {
         def,
         distance: Math.hypot(dx, dz),
         range: def.kind === 'hub' ? range : range * 0.7,
-        label: def.kind === 'hub' ? (def.core ? 'ロケット発射台を開く（納品・打ち上げ）' : 'Hubを開く（納品・クラフトテーブル）') : def.rangeSupply ? '弾薬補給を使う' : `${def.name}を開く`,
-        markerPosition: { x: center.x, y: (building.y ?? 0) + (def.size.height ?? 1) + 0.9, z: center.z },
+        label: def.kind === 'space_elevator' ? '軌道エレベーターの情報端末を開く' : def.kind === 'hub' ? (def.core ? 'ロケット発射台を開く（納品・打ち上げ）' : 'Hubを開く（納品・クラフトテーブル）') : def.rangeSupply ? '弾薬補給を使う' : `${def.name}を開く`,
+        markerPosition: { x: center.x, y: (building.y ?? 0) + (def.terminalHeight ?? def.size.height ?? 1) + 0.9, z: center.z },
       });
     }
 
@@ -3759,7 +3759,7 @@ class Game {
     this.renderer.update(deltaSeconds, (buildingId) => {
       const building = this.factory.buildings.get(buildingId);
       if (building && building === this.hubBuilding) return { shuttleProgress: this.hub.shuttleProgress, launchStage: this.hub.launchStage, ready: this.hub.state === 'ready', filled: Object.keys(this.hub.delivered).length > 0, generating: building.generating ?? 0, powered: Boolean(this.factory.giantHub.parts.get('burner')), roundTripSeconds: this.hub.roundTripTicks / this.hub.tps, growth: this.hub.growthStage };
-      if (building?.typeId === 'space_elevator') return { launchStage: this.hub.elevator.launchStage };
+      if (building?.typeId === 'space_elevator') return { launchStage: this.hub.elevator.launchStage, display: this.hub.elevator.display };
       if (building?.typeId === 'target_dummy') return { down: this.combat.down.has(buildingId), hitAge: building.lastHitTick === undefined ? 9 : (this.loop.tickCount - building.lastHitTick) / 60 };
       const def = building ? this.data.buildings.get(building.typeId) : null;
       return {

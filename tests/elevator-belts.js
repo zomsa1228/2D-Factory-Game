@@ -74,6 +74,24 @@ const check = (name, ok, detail = '') => {
   check('要らない品物は中に貯まる', flow.stored === 4, flow);
   check('中が24スタックで満杯なら要らない品物だけ止まる', flow.full[0] === false && flow.full[1] === true, flow);
 
+  // 正面の情報端末の前でだけ調べられ、開ける
+  const near = await page.evaluate(() => {
+    const at = (dx, dz) => {
+      game.player.position.x = T.spot.x + dx;
+      game.player.position.z = T.spot.z + dz;
+      return game.findInteractionCandidates().filter((entry) => entry.building?.id === T.elevator.id).map((entry) => entry.label);
+    };
+    const sides = { back: at(2.5, 5.5), left: at(-0.5, 3.5), right: at(5.5, 3.5) };
+    sides.front = at(2.5, -0.8);
+    game.interact(game.findInteractionCandidates().find((entry) => entry.building?.id === T.elevator.id));
+    return { ...sides, opened: game.panels.current?.kind === 'machine' && game.panels.current.context === T.elevator.id };
+  });
+  check('正面の情報端末の前でだけ開ける', near.front[0] === '軌道エレベーターの情報端末を開く' && near.opened && !near.back.length && !near.left.length && !near.right.length, near);
+
+  // 端末の画面に、便の番号と納品数が映る
+  const display = await page.evaluate(() => ({ ...game.hub.elevator.display }));
+  check('端末に便の番号と納品数を映す', display.number === 1 && display.rows.some((row) => row.have === 4) && display.status === '納品受付中', display);
+
   // 3. 画面から取り出せる
   await page.evaluate(() => game.panels.open('machine', T.elevator.id));
   await page.waitForTimeout(500);
