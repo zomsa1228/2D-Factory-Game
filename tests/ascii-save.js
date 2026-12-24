@@ -50,7 +50,7 @@ const ready = (page) => page.waitForFunction(() => window.game?.farm && window.g
   check('ブラウザ内のセーブがASCIIだけ', ASCII.test(out.stored));
   check('日本語と絵文字が元に戻る', JSON.parse(out.exported).asciiTest === NAME && JSON.parse(out.stored).asciiTest === NAME);
   check('保存日時と進行度を先頭から読める', out.headline.savedAt && out.read.every((text) => text && text === out.summary.text), out.read);
-  check('セーブの進行度は番号だけで、文が入っていない', Object.values(JSON.parse(out.stored).progress).every((value) => typeof value === 'number') && out.headline.progress.phase === 0, out.headline.progress);
+  check('セーブの進行度は番号だけで、文が入っていない', Object.values(JSON.parse(out.stored).progress).every((value) => typeof value === 'number') && out.headline.progress.phaseId === 0, out.headline.progress);
 
   // 3. 進行度の文は番号から作る。文が入った 2.64.0 までのセーブも先頭から読める
   const long = await page.evaluate(async () => {
@@ -60,7 +60,7 @@ const ready = (page) => page.waitForFunction(() => window.game?.farm && window.g
     const { progressText } = await import('./src/systems/hub.js');
     const { phases } = game.hub;
     const base = { done: 9, total: 57, percent: 15 };
-    const texts = [{ phase: 0, step: 0, steps: 7 }, { phase: 1, step: 2, steps: 5 }, { phase: 99, step: 1, steps: 3 }, { phase: 9, step: 3, steps: 3 }, { phase: 9, step: 3, steps: 3, done: 57 }].map((entry) => progressText({ ...base, ...entry }, phases));
+    const texts = [{ phaseId: 0, step: 0, steps: 7 }, { phaseId: 1, step: 2, steps: 5 }, { phaseId: 99, step: 1, steps: 3 }, { phaseId: 9, step: 3, steps: 3 }, { phaseId: 9, step: 3, steps: 3, done: 57 }].map((entry) => progressText({ ...base, ...entry }, phases));
     // 全部終えたとき
     const { hub } = game;
     const history = hub.history;
@@ -70,8 +70,33 @@ const ready = (page) => page.waitForFunction(() => window.game?.farm && window.g
     return { finished, longest, read: progressText(saveHeadline(toAsciiJson(save, 2)).progress, phases), texts };
   });
   check('文が入った前のセーブの進行度も読める', long.read === long.longest, long);
-  check('全部終えたら最後のフェーズの番号になる', long.finished.phase === 9 && long.finished.step === long.finished.steps && long.finished.percent === 100 && long.finished.text === 'すべてのフェーズを完了', long.finished);
-  check('番号からフェーズの名前が出る', JSON.stringify(long.texts) === JSON.stringify(['チュートリアル 1/7', 'フェーズ1「農業時代」 2/5', 'フェーズ99 1/3', '最終納品を完了', 'すべてのフェーズを完了']), long.texts);
+  check('全部終えたら最後のフェーズの番号になる', long.finished.phaseId === 9 && long.finished.step === long.finished.steps && long.finished.percent === 100 && long.finished.text === 'すべてのフェーズを完了', long.finished);
+  check('番号からフェーズの名前が出る', JSON.stringify(long.texts) === JSON.stringify(['チュートリアル 1/7', 'フェーズ1「農業時代」 2/5', 'フェーズ 1/3', '最終納品を完了', 'すべてのフェーズを完了']), long.texts);
+
+  // 途中にフェーズを足しても、前のセーブは同じフェーズ・同じ課題を指す
+  const inserted = await page.evaluate(async () => {
+    const { progressText } = await import('./src/systems/hub.js');
+    const { hub } = game;
+    const saved = hub.toJSON();
+    const phases = hub.phases;
+    const doneBefore = (id) => phases.slice(0, phases.findIndex((phase) => phase.id === id)).flatMap((phase) => phase.steps.map((step) => step.id));
+    // 鉄鋼時代（phase_3）の1つ目まで終えたセーブ
+    hub.loadFrom({ ...saved, history: [...hub.tutorial.map((task) => task.id), ...doneBefore('phase_3'), phases[2].steps[0].id] });
+    const progress = hub.progressNumbers();
+    const old = { ...hub.toJSON() };
+    const before = progressText(progress, phases);
+    // 2番目と3番目の間に新しいフェーズ（id は phase_10）を足し、並び順の番号だけ振り直す
+    const list = game.data.phases.phases.map((phase) => ({ ...phase }));
+    list.splice(2, 0, { id: 'phase_10', name: '新しい時代', steps: [{ ...phases[0].steps[0], id: 'f10_new', requires: [] }] });
+    list.forEach((phase, index) => { phase.number = index + 1; });
+    hub.phases = hub.buildPhases(list);
+    hub.loadFrom(old);
+    const result = { before, after: progressText(progress, hub.phases), kept: old.history.every((id) => hub.isDone(id)), now: hub.progressNumbers().phaseId, reached2: hub.phaseReached(2), reached10: hub.phaseReached(10) };
+    hub.phases = phases;
+    hub.loadFrom(saved);
+    return result;
+  });
+  check('途中にフェーズが増えても、前のセーブは同じフェーズを指し、終えた課題も残る', inserted.before === 'フェーズ3「鉄鋼時代」 1/3' && inserted.after === 'フェーズ4「鉄鋼時代」 1/3' && inserted.kept && inserted.now === 10 && inserted.reached2 && inserted.reached10, inserted);
 
   // 4. 日本語がそのまま入った前のセーブと、ASCIIのセーブの両方を読み込める
   const loaded = await page.evaluate((text) => {

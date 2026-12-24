@@ -318,7 +318,7 @@ export class SaveSystem {
 
 /**
  * セーブの文字列の先頭から、保存日時と進行度だけを取り出す（全体を JSON.parse しない。2026-12-16）
- * @returns {{ savedAt: Date|null, progress: {phase:number, percent:number}|null }}
+ * @returns {{ savedAt: Date|null, progress: {phaseId:number, percent:number}|null }}
  */
 export function saveHeadline(text) {
   if (!text) return { savedAt: null, progress: null };
