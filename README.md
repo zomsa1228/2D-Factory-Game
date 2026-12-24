@@ -37,11 +37,14 @@ Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）
 
 1. **採取する**: Hub の近くの鉄鉱石の鉱床や木に近づいて採取します。輪が円に重なる瞬間に押すと多く取れます（リズムに合わせて押し続けると連続ボーナス）。鉱石はピッケル、木は斧をホットバーで手に持って、近くで使います（選ぶ必要はありません）
 2. **電気を通して設備を動かす**: Hub の発電所に木材などの燃料を入れ、「Hub の接続口 → 電柱 → 設備の接続口」と電線（1本にケーブル1個）でつなぎます。製錬炉で鉄鉱石を鉄インゴットに、製作機で鉄板やロッドにします。Hub の作業台で手作りもできます
+   - Hub は 28×22 マスの1つの設備です。ロケット発射台・納品端末・倉庫・クラフトテーブル・掲示板から始まり、チュートリアルを進めると、発電機、HQ（ベッドと拠点端末）、装備製作台、射撃場、ショップ、チャレンジエリアが増えます。空いた床には設備を置けます。撤去すると全体が一度に壊れ、床に置いた設備の素材と中身は出入口の前のチェストに入ります。建て直すと、素材を持っている分だけ元の位置に戻ります
+   - 前のセーブの小さい Hub は、Hub の「納品」の下の「巨大Hubにする」で建て替えられます
+   - 射撃場の中では弾が減りません（弾薬補給で満タンにでき、外へ出ると元の弾数に戻ります）
 3. **納品して解放する**: Hub の「納品」で持ち物から倉庫へ入れて打ち上げ、シャトルが戻ると新しい設備が解放されます（Hub にベルトで流し込む自動納品はありません）
    - フェーズ0（チュートリアル7段階）: 手動加工 → 製作機 → 発電 → 自動化（採掘機・ベルト）→ 装備 → 料理 → 仕上げの納品。設備どうしは必ずベルトでつなぎます（隣に置いても直接は受け渡されません）。ニューゲームで「チュートリアルなし」を選ぶと、案内なしでフェーズ1から始まり、各段階で建てるはずだった設備の材料がもらえます
    - フェーズ1〜6: 各フェーズの作業を好きな順に選び、納品してシャトルが戻ると設備が解放されます（納品→解放）。前の作業で解放された設備を使う作業は、その作業を終えるまで鍵がかかっています
    - チュートリアルのあと: 軌道エレベーターでは便ごとに納品物と数がランダムに決まる大量の納品ができ、送るとチケットがもらえます（シードで決まり、セーブに残ります）。Hub の「納品」の下には、解放済みの製品から1つ選ばれるランダムタスクが1件出ます（納品でチケット、引き直しは無料で30秒に1回）。最初から置ける「三次元チャレンジ端末」では、現れた排出口から投入口までベルトで品物を運ぶ課題に挑め、クリアでチケットと称号がもらえます。チケットは Hub のショップで使います（品揃えはゲーム内7日ごとに変わります）
-4. **工場を広げる**: ベルト、分岐機・合流機、電力と蓄電池、倉庫、液体とパイプ、トラックとコンテナ、鉄道、クラウド保管を使ってラインを組み、見直していきます
+4. **工場を広げる**: ベルト、分岐機・合流機、電力と蓄電所、倉庫、液体とパイプ、トラックとコンテナ、鉄道、クラウド保管を使ってラインを組み、見直していきます
 5. **農場・牧場をつくる**: 畑土台をクワで耕して作物を植え、柵で囲った牧場で家畜を育てます。信号回路で水を流して収穫を自動化できます（下の「農場・牧場と信号回路」）
 
 ### 持ち物と装備
@@ -232,7 +235,7 @@ Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）
 大きさは「単純な装置ほど小さい」段（1×1 → 1×2 → 2×3 → 3×3 → 3×4 → 4×5 → 5×5）から選んでいます（0.7.0）。
 
 - 入口は後ろの短い辺、出口は正面の辺にそろえます（横の辺には付けません）。出入口が辺より少ないときは真ん中に寄せます。
-- 採掘機・抽出機は2×2の鉱床をまたぐので2×2のまま。保管庫は容量の違いを大きさで見せるので対象外。製錬炉・バイオマス発電機・クラウド搬入出機は2×2、製作機は2×3、石炭発電機は3×4（1.4.1、見た目の大きさに合わせた）。液体タンクは Mk.1=2×2（低いタンク）、Mk.2=2×2、Mk.3=3×3、蓄電池は2×2。
+- 採掘機・抽出機は2×2の鉱床をまたぐので2×2のまま。保管庫は容量の違いを大きさで見せるので対象外。製錬炉・バイオマス発電機・クラウド搬入出機は2×2、製作機は2×3、石炭発電機は3×4（1.4.1、見た目の大きさに合わせた）。液体タンクは Mk.1=2×2（低いタンク）、Mk.2=2×2、Mk.3=3×3、蓄電所は2×2。
 - 作業台はクラフトテーブル・装備製作台・ガンスミス台とも3×2、倉庫と仕分け倉庫は2×3、大型倉庫は3×4、小さい保管庫はチェスト（1×1）です（2.11.0）。
 - 古いセーブの設備は新しい大きさで置き直します。周りと重なって置き直せない設備は、素材を手持ち（いっぱいなら Hub の保管）に戻します。
 
@@ -377,12 +380,12 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 | sn-strap / sn-attach | VelcroRip29（InMotionAudio / Velcro）、Climbing Gear Carabiner（344 Audio / Climbing Gear Foley） | 装備を付け外し、銃のアタッチメント |
 | sn-water-drop / sn-water-deep | Water Liquid Impact Bubble（344 Audio / Elemental Palette）、Impact Water Deep Submerge（Epic Stock Media / Elemental Mutation） | 浮きが落ちる・魚が掛かる、深い水 |
 | sn-loop-production / sn-loop-generator / sn-loop-electric / sn-loop-fire | Factory Loop Heavy Machinery（Epic Stock Media / Strange Game Ambient Loops 3）、Rhythmic Electric Fridge Hum（Jake Fielding / Fridge Hums Vol.2）、Buzz27（InMotionAudio / Arc）、Loop Elements Fire Crackling（Epic Stock Media / Synthesized Nature） | 動いている製作機など、発電機、間欠泉発電所、製錬炉・鋳造炉・調理機・燃やす発電機 |
-| sn-loop-truck / sn-loop-wind | Diesel Engine Boat Idle（Epic Stock Media / Public Spaces - Transportation）、Loop Weather Wind Whipping（Epic Stock Media / Synthesized Nature） | 走っているトラック、山岳の風 |
+| sn-loop-truck / sn-loop-wind | Diesel Engine Boat Idle（Epic Stock Media / Public Spaces - Transportation）、Loop Weather Wind Whipping（Epic Stock Media / Synthesized Nature） | 走っているトラック、山岳の風、草原・丘陵の昼と間欠泉の弱い風 |
 
 #### 効果音ラボ
 
 - 利用規約: https://soundeffect-lab.info/agreement/ （商用・ゲームへの組み込みは無料、クレジット表記は任意。このゲームでは全素材を載せています）
-- 守ること: 音のファイルだけを取り出して再配布しない。直リンクしない。AI の学習に使わない。Content ID などに登録しない。声素材は声優の尊厳を傷つける使い方をしない
+- 守ること: 音のファイルだけを取り出して再配布しない。直リンクしない。AI の学習に使わない。Content ID などに登録しない
 
 | ゲーム内のファイル | 元の素材（効果音ラボ） | 使う場面 |
 |---|---|---|
@@ -398,7 +401,12 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 | machine-loop | 工業地帯（industrialzone1） | 遠くの工場のざわめき |
 | truck-start / truck-loop / truck-stop | エンジン始動（car-engine1）、車内（car-interior1）、エンジン停止（car-engine-stop2） | 車両の始動・運転中の走行音・停止 |
 | train-horn / train-brake / train-door / train-start / train-loop / train-steam | 電車の警笛2、ブレーキ、ドア、発車・外から、走行、プシューッ | 列車 |
-| loop-miner / loop-fluid / loop-belt / loop-waves | 洗濯機の運転（低めに再生）、水中、エスカレーター、海岸1をループに加工 | 採掘機、揚水機・油井・ポンプ、ベルト、沖の波 |
+| loop-miner / loop-fluid / loop-belt / loop-waves | 洗濯機の運転（低めに再生）、水中、エスカレーター、海岸1をループに加工 | 採掘機、揚水機・油井・ポンプ、ベルト、沖の波と海辺の夜 |
+| loop-birds / loop-insects | 軽井沢の野鳥たち2、夏の田舎の夜をループに加工 | 草原・丘陵の昼、夜 |
+| loop-spring-birds / loop-owl | 春の山、リュウキュウコノハズクが鳴く奄美大島の森をループに加工 | 森林・疎林の昼、夜 |
+| loop-pond / loop-frogs | 山奥の池、カエルの大合唱をループに加工 | 湿地の昼、夜 |
+| loop-grass / loop-desert-wind | 風に揺れる草木1、風が吹く1をループに加工 | 台地、荒地 |
+| loop-seagull / loop-calm-sea | カモメが鳴くビーチ、海岸4をループに加工 | 海辺の昼、浅瀬 |
 | tree-fall / refuel | 木材が落ちる破壊音（wall-destruction1）、水の流れ（water-flow1） | 木を取り尽くした、給油 |
 | sword-gesture3 / knife-slash-1 | 剣の素振り3、ナイフで切る | 短剣を振る・当たる |
 | sniperrifle-boltaction1 / machinegun-magazine-remove1 / machinegun-magazine-set1 / machinegun-slide1 / handgun-out-bullets1 | 狙撃銃のボルトアクション、サブマシンガンの弾倉を外す・セット・ボルトリリース、拳銃の弾切れ | 銃（銃ごとの操作音が無いときの代わり） |
@@ -406,11 +414,10 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 | charge-set / ricochet | 効果音ラボの素材（元の素材名は記録が残っていません）、跳弾（bullets-bounce1） | 爆薬を置く、外れた弾が跳ねる |
 | hurt / hurt-fall | 服越しに殴る（punch-light2、高音を落とす）、倒れる（real-down1） | ダメージ、落下ダメージ |
 | car-engine-start / car-idle-loop / car-bump / reverse-beep | エンジン始動・車内（car-engine2 の頭）、アイドリング（car-idling1）、ガン（machine-hit2）、心電図の「ピッ」1回 | エンジン、停車中、衝突、後退ブザー |
-| voice-*（17個） | 声素材「ゲームの戦闘」の **僧侶見習いの女の子**（CV: 藤堂れんげ） | 主人公の声。**2026-12-03 から一旦止めている**（audio.js の VOICE_ENABLED = false） |
 
 ### BGM
 
-BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可・クレジット任意。2026年4月以前のアーカイブ曲）。
+BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可・クレジット任意。2026年4月以前のアーカイブ曲）。Hub を建てるまでは流れず、バイオームごとの環境音だけになります。
 
 | 曲名 | 流れる場所 |
 |---|---|
@@ -425,13 +432,9 @@ BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可�
 | Waffle | 沖（波の音も一緒に鳴ります） |
 | My Hometown | 町（農場・町・都市のどれでも） |
 | Make It | Hub の周り |
-| Workshop | Hub の中（複合施設の敷地） |
+| Workshop | Hub の中（敷地の中） |
 
 規約で音源データそのままの二次配布が禁止されているため、曲はゲームの中でだけ鳴らせる形（`music/zs/*.b64.txt`、`tools/pack-bgm.py` で作成）にしています。曲のファイルが無いときは、前の **PeriTune**（https://peritune.com/ 、CC BY 4.0）の曲 Prairie / Desert2 / Sketch_Forest / Limpid_Water / Deep_Sea / Sea_Breeze / Pastorale3 / Resort（`music/*.mp3`）で鳴ります。山岳の風の音は Sonniss の Loop Weather Wind Whipping、沖の波の音は効果音ラボ「海岸1」をループに加工したものです。守ること: Content ID・JASRAC などに登録しない。曲のファイルだけを取り出して再配布しない。
-
-### 声
-
-主人公の声は、声素材「ゲームの戦闘」の **僧侶見習いの女の子**（CV: **藤堂れんげ**）を使っています（`sounds/voice-*`）。いまは一旦鳴らさない設定です（`src/core/audio.js` の `VOICE_ENABLED = false`）。
 
 ### フォント
 

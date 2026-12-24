@@ -78,7 +78,8 @@ export function makeWorldConfig(base, settings = {}) {
   // 0.7.0 より前のセーブは 1 のまま（同じシードで同じ地形）。版 2 はどの大きさでもチャンク方式で作る
   // 1.0.0（2026-12-08）: 新しいワールドは 3（浅瀬と沖・小川と大河・台地・間欠泉・丘陵・疎林・資源の距離帯）。古いセーブは保存された版のまま
   // 2.23.0（2026-12-23）: 新しいワールドは 4（硫黄は間欠泉の土地にだけ出る。砂漠の中にも間欠泉の土地ができる。ほかの地形は 3 と同じ。仕様 #409）
-  const generator = Number(settings.generator ?? 4);
+  // 2.55.0（2026-12-24）: 新しいワールドは 5（最初の所に巨大Hub 28×22 の入る平らな土地があり、最初の鉱床はその外。ほかは 4 と同じ。仕様 #760）
+  const generator = Number(settings.generator ?? 5);
   return { ...base, size, seed, sizeX: side, sizeZ: side, endless, generator, chunkedWorld: endless || Boolean(entry?.chunked) || generator >= 2 };
 }
 

@@ -15,6 +15,7 @@ import { Space3D } from '../world/space3d.js';
 import { buildingCells, worldPorts, portOutsideCell, groundCells, setGroundLevelFunction, terminalTrack, terminalRoad } from './shapes.js';
 export { terminalTrack };
 import { ConveyorSystem } from './conveyor.js';
+import { GIANT_HUB_ID, GiantHub } from './giantHub.js';
 import { PowerSystem, vertexKey, connectorPoint, isWireAnchorDef, isPowerDef, wireLength, legacyWireLinks } from './power.js';
 import { StorageBox, isStorageDef, storageOf, storageCanAccept, storageNextOutput } from './storage.js';
 import { FluidSystem, isFluidItem } from './fluids.js';
@@ -70,12 +71,14 @@ export class Factory {
     this.buildConfig = gameData.config.build;
     /** ベルト・分岐機・合流機 */
     this.conveyor = new ConveyorSystem(this);
-    /** 電力（電柱・電線・発電機・蓄電池） */
+    /** 電力（電柱・電線・発電機・蓄電所） */
     this.power = new PowerSystem(this);
     /** 液体（パイプ・ポンプ・タンク） */
     this.fluids = new FluidSystem(this);
     this.walls = new WallSystem(this);
     this.roofs = new RoofSystem(this);
+    /** 巨大Hub（1つの設備として、施設をまとめて建てる・壊す） */
+    this.giantHub = new GiantHub(this);
     /** 頂点 → 電柱ID */
     this.poleAt = new Map();
     /** セル "x,z" → 一番上の土台ID（地面の高さ・塗装・撤去に使う） */
@@ -566,9 +569,11 @@ export class Factory {
     return { ok: true, cells: buildingCells(def, { x: target.x, y: target.y ?? 0, z: target.z, rotation }), replace: target.id, rotation, y: target.y ?? 0 };
   }
 
-  checkPlacement(typeId, x, z, rotation, { ignoreCost = false, y = 0, shape = null, path = null, ends = null, restoring = false, unlockedBy = null } = {}) {
+  checkPlacement(typeId, x, z, rotation, { ignoreCost = false, y = 0, shape = null, path = null, ends = null, restoring = false, unlockedBy = null, hubKey = null } = {}) {
     const def = this.data.buildings.get(typeId);
     if (!def) return { ok: false, reason: '未定義の設備です' };
+    // 巨大Hubの部品: 場所は本体を建てるときに調べてある
+    if (hubKey) return !restoring && this.giantHub.partBlocked(def, { x, y, z, rotation }) ? { ok: false, reason: 'ほかの物と重なっています' } : { ok: true, nodeId: null, cells: [] };
     if (!this.isUnlocked(typeId) && !(unlockedBy && this.isUnlocked(unlockedBy))) return { ok: false, reason: 'まだ解放されていません' };
     if (def.lift && !shape?.lift) return { ok: false, reason: '上げる（下げる）高さを1段以上にしてください' };
     // 上書き設置（ロード時は置き換えない）
@@ -583,16 +588,24 @@ export class Factory {
       if (upgrade) return this.checkUpgrade(def, upgrade, ignoreCost, rotation);
     }
     if (def.kind === 'wire') return this.checkWireLink(def, ends, ignoreCost);
+    if (def.kind === 'hub' && !restoring && this.hubPlaced) return { ok: false, reason: 'Hubはワールドに1つだけです' };
+    if (def.id === GIANT_HUB_ID) return this.giantHub.checkPlacement(def, x, z, { ignoreCost, restoring });
+    if (!restoring && !def.groupOf) {
+      const reason = this.giantHub.reservedProblem(def, { x, y: y ?? this.giantHub.core?.y ?? 0, z, rotation, shape });
+      if (reason) return { ok: false, reason };
+    }
     if (def.kind === 'pole') return this.checkVertexPlacement(def, x, z, path, ignoreCost);
     if (def.groupOf) return this.checkGroupPlacement(def, x, z, rotation, { ignoreCost, y });
     if (def.kind === 'foundation') return this.checkFoundationPlacement(def, x, z, ignoreCost, y, restoring);
     if (def.kind === 'roof') return this.roofs.checkPlacement(def, x, z, { ignoreCost, y });
     if (def.placement === 'edge') return this.walls.checkPlacement(def, x, z, rotation, { ignoreCost, y, shape });
 
-    if (def.kind === 'hub' || def.kind === 'space_elevator') {
+    if (def.kind === 'space_elevator') {
       for (const other of this.buildings.values()) if (other.typeId === typeId) return { ok: false, reason: `${def.name}はワールドに1つだけです` };
     }
     const cells = buildingCells(def, { x, y, z, rotation, shape });
+    const hubArea = def.kind === 'hub' && !restoring ? this.hubArea?.() : null;
+    if (hubArea && cells.some((cell) => Math.hypot(cell.x + 0.5 - hubArea.x, cell.z + 0.5 - hubArea.z) > hubArea.radius)) return { ok: false, reason: '最初のHubは、脱出ポッドの近くに建ててください' };
     if (!cells.every((cell) => this.grid.isInside(cell.x, cell.z))) return { ok: false, reason: 'ワールドの外です' };
     if (cells.some((cell) => cell.y < 0)) return { ok: false, reason: '地面より下には置けません' };
     if (this.roofs.cutsThrough(cells)) return { ok: false, reason: '屋根と重なっています' };
@@ -670,6 +683,17 @@ export class Factory {
       return { ok: false, reason: `素材が足りません（${text}）` };
     }
     return { ok: true, nodeId, cells };
+  }
+
+  /** Hub（どちらの大きさでも）が建っているか */
+  get hubPlaced() {
+    for (const building of this.buildings.values()) if (this.data.buildings.get(building.typeId)?.kind === 'hub') return true;
+    return false;
+  }
+
+  /** エリア一体の設備の、エリアのマス */
+  areaCells(def, building) {
+    return footprintCells(building.x, building.z, def.size, building.rotation);
   }
 
   /** エリア一体のチャレンジ端末を置けない理由（置けるなら null）。エリア全体が平らで空いている必要がある */
@@ -913,7 +937,9 @@ export class Factory {
   placementCost(def, building) {
     // ベルトの垂直式の部分はコンベアリフトの素材
     if (building?.shape?.lift && this.liftDefFor(def)) def = this.liftDefFor(def);
-    const base = def.cost ?? [];
+    // 素材を変えた設備（costVersion）: 前の素材で建てた分は、撤去しても前の素材を返す
+    const old = building?.costVersion && building.costVersion < (def.costVersion ?? 1);
+    const base = (old ? def.previousCost : def.cost) ?? [];
     if (def.kind !== 'belt' && def.kind !== 'pipe') return base;
     const count = buildingCells(def, { x: 0, y: 0, z: 0, rotation: 0, shape: building.shape }).length;
     return base.map((entry) => ({ item: entry.item, amount: entry.amount * count }));
@@ -943,7 +969,7 @@ export class Factory {
     const shape = restore?.shape ?? options.shape ?? null;
     const ends = restore?.ends ?? options.ends ?? null;
     let path = restore?.path ?? options.path ?? null;
-    const check = this.checkPlacement(typeId, x, z, rotation, { ignoreCost: Boolean(restore) || Boolean(options.free), y, shape, path, ends, restoring: Boolean(restore), unlockedBy: options.unlockedBy });
+    const check = this.checkPlacement(typeId, x, z, rotation, { ignoreCost: Boolean(restore) || Boolean(options.free), y, shape, path, ends, restoring: Boolean(restore), unlockedBy: options.unlockedBy, hubKey: restore?.hubKey ?? options.hubKey ?? null });
     if (kind === 'wire' && check.ok) path = this.wirePathOf(ends);
     if (!check.ok && !(restore && check.reason === 'まだ解放されていません')) return check;
     if (check.upgrade) return this.upgradeInPlace(this.buildings.get(check.upgrade), this.data.buildings.get(typeId), { free: Boolean(options.free), rotation: check.rotation });
@@ -958,6 +984,13 @@ export class Factory {
     }
 
     const def = this.data.buildings.get(typeId);
+    if (typeId === GIANT_HUB_ID) {
+      rotation = 0;
+      if (!restore) {
+        y = check.y;
+        this.giantHub.clearObstacles?.(x, z, def.size.width, def.size.depth);
+      }
+    }
     const usesCarried = def.kind === 'container' && this.carriedContainers.length > 0;
     if (!restore && !options.free && !this.creative && !usesCarried) {
       for (const entry of this.placementCost(def, { shape, path })) this.materials.remove(entry.item, entry.amount);
@@ -985,6 +1018,11 @@ export class Factory {
       startupTicks: restore?.startupTicks ?? Math.round((def.startupSeconds ?? 0) * this.tps),
       running: false,
     };
+    // 巨大Hubの部品（hubId = 本体の設備ID、hubKey = どの部品か）
+    if (restore?.hubKey ?? options.hubKey) {
+      building.hubId = restore?.hubId ?? options.hubId;
+      building.hubKey = restore?.hubKey ?? options.hubKey;
+    }
     if (def.kind === 'belt') building.items = restore?.items ?? [];
     if (def.kind === 'wire') {
       building.path = path;
@@ -1064,6 +1102,8 @@ export class Factory {
       building.fuelEnergy = restore?.fuelEnergy ?? 0;
     }
     if (def.kind === 'battery') building.charge = restore?.charge ?? 0;
+    // どの素材で建てたか。記録のない前のセーブの分は 1（変える前の素材）
+    if (def.costVersion) building.costVersion = restore ? restore.costVersion ?? 1 : def.costVersion;
     if (restore?.tripped) building.tripped = true; // 電力不足で落ちたまま（power.js の restart で戻す）
     // 2026-12-05: 柵の扉・信号回路・投入機・水槽土台の状態
     if (def.gate) building.open = restore?.open ?? false;
@@ -1146,6 +1186,7 @@ export class Factory {
     this.fluids.markDirty();
     this.events.emit('building:placed', building);
     if (!restore) this.turnBeltEndsToward(def, building);
+    if (typeId === GIANT_HUB_ID && !restore) this.giantHub.raise();
     if (def.area && !restore) this.challenge?.ensureBox(building); // 読み込みでは、全部置き終わってから main が置く
     return { ok: true, building };
   }
@@ -1216,7 +1257,7 @@ export class Factory {
   /** Hubなど撤去できない設備は false */
   canRemove(building) {
     const def = this.data.buildings.get(building.typeId);
-    return def.buildable !== false;
+    return def.buildable !== false || Boolean(building.hubId); // 巨大Hubの部品を壊すと、Hub全体の撤去になる
   }
 
   /**
@@ -1229,6 +1270,9 @@ export class Factory {
     const def = this.data.buildings.get(building.typeId);
 
     this.lastRemoveError = null;
+    // 巨大Hubは1つの設備: どの部品を壊しても全体を撤去する
+    if (building.hubId && !force && this.buildings.has(building.hubId)) return this.remove(building.hubId, { replaced, into });
+    if (def.id === GIANT_HUB_ID) return this.giantHub.dismantle({ into });
     // 挑戦中のエリアは壊せない（2026-12-23 ユーザー決定）。中に敷いたベルトなどは直せるように撤去できる
     if (!force && this.challenge?.active?.terminalId === buildingId) {
       this.lastRemoveError = 'チャレンジ中のエリアは撤去できません。クリアするか、端末で「やめる」を選んでください';
@@ -1238,6 +1282,10 @@ export class Factory {
     const returnBox = def.area ? this.challenge?.boxOf(building) : null;
     if (returnBox && !this.inventoryCanHold(returnBox.storage)) {
       this.lastRemoveError = '取り出し箱の中身が持ち物に入りきりません。先に取り出してください';
+      return false;
+    }
+    if (def.kind === 'foundation' && !def.ramp && this.giantHub.supports(building, tileCells(def, building.x, building.z)) && tileCells(def, building.x, building.z).some((cell) => (building.y ?? 0) > this.terrainTop(cell.x, cell.z))) {
+      this.lastRemoveError = 'Hubの床を支えています。先にHubを撤去してください';
       return false;
     }
     if (def.kind === 'foundation') {
@@ -1266,7 +1314,7 @@ export class Factory {
         return false;
       }
     }
-    if (building.benchGun && !this.inventoryCanHold({ [building.benchGun]: 1 })) {
+    if (building.benchGun && !into && !this.inventoryCanHold({ [building.benchGun]: 1 })) {
       this.lastRemoveError = '台に置いた銃が持ち物に入りません。先に取り出してください';
       return false;
     }
@@ -1306,7 +1354,8 @@ export class Factory {
       return true;
     }
     // クリエイティブでは建設コストを払っていないので返さない
-    if (!this.creative) for (const entry of this.placementCost(def, building)) giveBack(entry.item, entry.amount);
+    // 巨大Hubの部品は Hubの部品一式の一部なので、部品ごとには返さない
+    if (!this.creative && !building.hubId) for (const entry of this.placementCost(def, building)) giveBack(entry.item, entry.amount);
     // 電柱・設備を撤去したら、つながっていた電線も外す（素材は返却）
     if (def.kind === 'pole' || isPowerDef(def)) {
       for (const wire of [...this.buildings.values()]) if (wire.ends?.includes(buildingId)) this.remove(wire.id, { into });
@@ -1489,7 +1538,7 @@ export class Factory {
     const def = target && this.data.buildings.get(target.typeId);
     if (!def) return true;
     if (def.generatorMW) return Boolean(this.power.fuelEnergyOf(def, item));
-    if (def.kind !== 'processor' || !target.recipeId) return true;
+    if (def.kind !== 'processor' || target.recipeId == null) return true;
     let room = this.inputCapacity(target, item) - (target.inputs?.[item] ?? 0);
     for (const belt of belts) for (const entry of belt.items) if (entry.item === item) room -= 1;
     return room > 0;
@@ -1963,6 +2012,8 @@ export class Factory {
         z: building.z,
         rotation: building.rotation,
         shape: building.shape ?? null,
+        hubId: building.hubId,
+        hubKey: building.hubKey,
         items: building.items,
         buffer: building.buffer,
         priorities: building.priorities,
@@ -1972,6 +2023,7 @@ export class Factory {
         fuel: building.fuel,
         fuelEnergy: building.fuelEnergy,
         charge: building.charge,
+        costVersion: building.costVersion,
         tripped: building.tripped || undefined,
         fluidIn: building.fluidIn,
         fluidOut: building.fluidOut,

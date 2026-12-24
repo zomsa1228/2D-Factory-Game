@@ -932,6 +932,44 @@
       ]
     },
     {
+      "id": "bullet_tip",
+      "name": "弾頭",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "lead_ingot",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "bullet_tip",
+          "amount": 10
+        }
+      ],
+      "handcraftHammers": 2
+    },
+    {
+      "id": "cartridge_case",
+      "name": "薬莢",
+      "building": "constructor",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "brass_ingot",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cartridge_case",
+          "amount": 10
+        }
+      ],
+      "handcraftHammers": 2
+    },
+    {
       "id": "craft_gun_volcanic",
       "name": "Volcanic pistol",
       "building": "gun_workbench",
@@ -3148,28 +3186,6 @@
       "handcraftHammers": 18
     },
     {
-      "id": "nitric_acid",
-      "name": "硝酸",
-      "building": "blender",
-      "seconds": 4,
-      "inputs": [
-        {
-          "item": "ammonia",
-          "amount": 2
-        },
-        {
-          "item": "oxygen",
-          "amount": 4
-        }
-      ],
-      "outputs": [
-        {
-          "item": "nitric_acid",
-          "amount": 2
-        }
-      ]
-    },
-    {
       "id": "smokeless_powder",
       "name": "無煙火薬",
       "building": "blender",
@@ -3239,15 +3255,19 @@
     {
       "id": "ammo_rifle",
       "name": "ライフル弾",
-      "building": "assembler",
+      "building": "manufacturer",
       "seconds": 4,
       "inputs": [
         {
-          "item": "smokeless_powder",
-          "amount": 1
+          "item": "bullet_tip",
+          "amount": 10
         },
         {
-          "item": "iron_rod",
+          "item": "cartridge_case",
+          "amount": 10
+        },
+        {
+          "item": "smokeless_powder",
           "amount": 1
         }
       ],
@@ -3265,11 +3285,15 @@
       "seconds": 2,
       "inputs": [
         {
-          "item": "smokeless_powder",
-          "amount": 1
+          "item": "bullet_tip",
+          "amount": 10
         },
         {
-          "item": "iron_rod",
+          "item": "cartridge_case",
+          "amount": 10
+        },
+        {
+          "item": "smokeless_powder",
           "amount": 1
         }
       ],
@@ -3284,15 +3308,19 @@
     {
       "id": "ammo_smg",
       "name": "SMG弾",
-      "building": "assembler",
+      "building": "manufacturer",
       "seconds": 4,
       "inputs": [
         {
-          "item": "smokeless_powder",
-          "amount": 1
+          "item": "bullet_tip",
+          "amount": 14
         },
         {
-          "item": "iron_rod",
+          "item": "cartridge_case",
+          "amount": 14
+        },
+        {
+          "item": "smokeless_powder",
           "amount": 1
         }
       ],
@@ -3310,11 +3338,15 @@
       "seconds": 2,
       "inputs": [
         {
-          "item": "smokeless_powder",
-          "amount": 1
+          "item": "bullet_tip",
+          "amount": 14
         },
         {
-          "item": "iron_rod",
+          "item": "cartridge_case",
+          "amount": 14
+        },
+        {
+          "item": "smokeless_powder",
           "amount": 1
         }
       ],
@@ -3329,15 +3361,19 @@
     {
       "id": "ammo_handgun",
       "name": "ハンドガン弾",
-      "building": "assembler",
+      "building": "manufacturer",
       "seconds": 4,
       "inputs": [
         {
-          "item": "smokeless_powder",
-          "amount": 1
+          "item": "bullet_tip",
+          "amount": 12
         },
         {
-          "item": "iron_rod",
+          "item": "cartridge_case",
+          "amount": 12
+        },
+        {
+          "item": "smokeless_powder",
           "amount": 1
         }
       ],
@@ -3355,11 +3391,15 @@
       "seconds": 2,
       "inputs": [
         {
-          "item": "smokeless_powder",
-          "amount": 1
+          "item": "bullet_tip",
+          "amount": 12
         },
         {
-          "item": "iron_rod",
+          "item": "cartridge_case",
+          "amount": 12
+        },
+        {
+          "item": "smokeless_powder",
           "amount": 1
         }
       ],
@@ -3374,16 +3414,20 @@
     {
       "id": "ammo_shotgun",
       "name": "散弾",
-      "building": "assembler",
+      "building": "manufacturer",
       "seconds": 4,
       "inputs": [
         {
-          "item": "smokeless_powder",
-          "amount": 2
+          "item": "bullet_tip",
+          "amount": 5
         },
         {
-          "item": "iron_rod",
-          "amount": 1
+          "item": "cartridge_case",
+          "amount": 5
+        },
+        {
+          "item": "smokeless_powder",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -3400,12 +3444,16 @@
       "seconds": 2,
       "inputs": [
         {
-          "item": "smokeless_powder",
-          "amount": 2
+          "item": "bullet_tip",
+          "amount": 5
         },
         {
-          "item": "iron_rod",
-          "amount": 1
+          "item": "cartridge_case",
+          "amount": 5
+        },
+        {
+          "item": "smokeless_powder",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -3419,16 +3467,20 @@
     {
       "id": "ammo_sniper",
       "name": "スナイパー弾",
-      "building": "assembler",
+      "building": "manufacturer",
       "seconds": 4,
       "inputs": [
         {
-          "item": "smokeless_powder",
-          "amount": 2
+          "item": "bullet_tip",
+          "amount": 5
         },
         {
-          "item": "iron_rod",
-          "amount": 1
+          "item": "cartridge_case",
+          "amount": 5
+        },
+        {
+          "item": "smokeless_powder",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -3445,12 +3497,16 @@
       "seconds": 2,
       "inputs": [
         {
-          "item": "smokeless_powder",
-          "amount": 2
+          "item": "bullet_tip",
+          "amount": 5
         },
         {
-          "item": "iron_rod",
-          "amount": 1
+          "item": "cartridge_case",
+          "amount": 5
+        },
+        {
+          "item": "smokeless_powder",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -3464,16 +3520,20 @@
     {
       "id": "ammo_lmg",
       "name": "LMG弾",
-      "building": "assembler",
+      "building": "manufacturer",
       "seconds": 4,
       "inputs": [
         {
-          "item": "smokeless_powder",
-          "amount": 2
+          "item": "bullet_tip",
+          "amount": 20
         },
         {
-          "item": "iron_rod",
-          "amount": 1
+          "item": "cartridge_case",
+          "amount": 20
+        },
+        {
+          "item": "smokeless_powder",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -3490,12 +3550,16 @@
       "seconds": 2,
       "inputs": [
         {
-          "item": "smokeless_powder",
-          "amount": 2
+          "item": "bullet_tip",
+          "amount": 20
         },
         {
-          "item": "iron_rod",
-          "amount": 1
+          "item": "cartridge_case",
+          "amount": 20
+        },
+        {
+          "item": "smokeless_powder",
+          "amount": 2
         }
       ],
       "outputs": [
@@ -5351,6 +5415,28 @@
       "handcraftHammers": 14
     },
     {
+      "id": "nitric_acid",
+      "name": "硝酸",
+      "building": "blender",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "ammonia",
+          "amount": 2
+        },
+        {
+          "item": "oxygen",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "nitric_acid",
+          "amount": 2
+        }
+      ]
+    },
+    {
       "id": "craft_object_scanner",
       "name": "オブジェクトスキャナー",
       "building": "equipment_workshop",
@@ -6898,6 +6984,110 @@
       ]
     },
     {
+      "id": "nickel_ingot",
+      "name": "ニッケルインゴット（石炭）",
+      "building": "foundry",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "nickel_ore",
+          "amount": 2
+        },
+        {
+          "item": "coal",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "nickel_ingot",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "nickel_ingot_coke",
+      "name": "ニッケルインゴット（石油コークス）",
+      "building": "foundry",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "nickel_ore",
+          "amount": 2
+        },
+        {
+          "item": "petroleum_coke",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "nickel_ingot",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "lead_ingot",
+      "name": "鉛インゴット",
+      "building": "smelter",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "lead_ore",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "lead_ingot",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 3
+    },
+    {
+      "id": "zinc_ingot",
+      "name": "亜鉛インゴット",
+      "building": "smelter",
+      "seconds": 2,
+      "inputs": [
+        {
+          "item": "zinc_ore",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "zinc_ingot",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 3
+    },
+    {
+      "id": "brass_ingot",
+      "name": "真鍮インゴット",
+      "building": "foundry",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "copper_ingot",
+          "amount": 2
+        },
+        {
+          "item": "zinc_ingot",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "brass_ingot",
+          "amount": 3
+        }
+      ]
+    },
+    {
       "id": "nickel_oxide",
       "name": "酸化ニッケル",
       "building": "roaster",
@@ -6913,10 +7103,11 @@
           "item": "nickel_oxide",
           "amount": 2
         }
-      ]
+      ],
+      "legacy": true
     },
     {
-      "id": "nickel_ingot",
+      "id": "nickel_ingot_blast",
       "name": "ニッケルインゴット（石油コークス）",
       "building": "blast_furnace",
       "seconds": 4,
@@ -6935,7 +7126,8 @@
           "item": "nickel_ingot",
           "amount": 2
         }
-      ]
+      ],
+      "legacy": true
     },
     {
       "id": "nickel_ingot_coal",
@@ -6957,7 +7149,8 @@
           "item": "nickel_ingot",
           "amount": 2
         }
-      ]
+      ],
+      "legacy": true
     },
     {
       "id": "pure_nickel",

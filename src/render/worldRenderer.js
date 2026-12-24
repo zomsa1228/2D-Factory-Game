@@ -14,6 +14,8 @@
  */
 import { placeWeight } from '../systems/soundHooks.js';
 import { FARM_MODEL_FACTORIES } from './farmModels.js';
+import { GIANT_HUB_MODEL_FACTORIES, buildGiantHubPreview } from './giantHubModels.js';
+import { GIANT_HUB_ID } from '../systems/giantHub.js';
 import { ROOF_THICKNESS, wallBox } from '../systems/walls.js';
 import { MaterialLibrary } from './primitives.js';
 import { BUILDING_MODEL_FACTORIES, buildDecorationPrototypes, buildOreNodeModel, buildPlayerModel } from './models.js';
@@ -498,7 +500,7 @@ export class WorldRenderer {
     for (const mesh of [...prototypes.tree, ...prototypes.rock]) sources.push({ key: mesh.name, mesh });
     // 鉱床は資源ごとに1つの見本（純度「普通」・決まった乱数）を撮る。遠くでは見本の形で描く
     const temporary = [];
-    for (const resource of ['iron_ore', 'copper_ore', 'coal', 'limestone', 'sulfur', 'bauxite', 'water', 'crude_oil', 'geyser', 'quartz', 'nickel_ore']) {
+    for (const resource of ['iron_ore', 'copper_ore', 'coal', 'limestone', 'sulfur', 'bauxite', 'water', 'crude_oil', 'geyser', 'quartz', 'nickel_ore', 'lead_ore', 'zinc_ore']) {
       const random = createSeededRandom(4242);
       const model = resource === 'water' || resource === 'crude_oil' || resource === 'geyser'
         ? buildFluidSourceModel(this.scene, resource, 'normal', random)
@@ -1062,7 +1064,14 @@ export class WorldRenderer {
   modelFactoryFor(def) {
     // Object.hasOwn: モデル名 "constructor"（製作機）が Object.prototype.constructor に当たらないように
     const own = (table) => (Object.hasOwn(table, def.model) ? table[def.model] : undefined);
-    return own(FARM_MODEL_FACTORIES) ?? own(BUILDING_MODEL_FACTORIES) ?? own(POWER_MODEL_FACTORIES) ?? own(STORAGE_MODEL_FACTORIES) ?? own(STRUCTURE_MODEL_FACTORIES) ?? own(RAIL_MODEL_FACTORIES) ?? own(FLUID_MODEL_FACTORIES) ?? own(GAS_MODEL_FACTORIES) ?? own(PRODUCTION_MODEL_FACTORIES) ?? null;
+    return own(GIANT_HUB_MODEL_FACTORIES) ?? own(FARM_MODEL_FACTORIES) ?? own(BUILDING_MODEL_FACTORIES) ?? own(POWER_MODEL_FACTORIES) ?? own(STORAGE_MODEL_FACTORIES) ?? own(STRUCTURE_MODEL_FACTORIES) ?? own(RAIL_MODEL_FACTORIES) ?? own(FLUID_MODEL_FACTORIES) ?? own(GAS_MODEL_FACTORIES) ?? own(PRODUCTION_MODEL_FACTORIES) ?? null;
+  }
+
+  /** プレビューに使うモデル。巨大Hubは中の施設まで建った形で見せる */
+  previewModel(def, parts = undefined) {
+    if (def.id === GIANT_HUB_ID) return buildGiantHubPreview(this.scene, this.data, (part) => this.previewModel(part), parts);
+    const factory = this.modelFactoryFor(def);
+    return factory ? factory(this.scene) : buildGenericModel(this.scene, def);
   }
 
   /**
@@ -1072,10 +1081,9 @@ export class WorldRenderer {
   ghostModelFor(def) {
     if (this.ghostModelDef === def.id) return this.ghostModel;
     this.disposeGhostModel();
-    const factory = this.modelFactoryFor(def);
     let model = null;
     try {
-      model = factory ? factory(this.scene) : buildGenericModel(this.scene, def);
+      model = this.previewModel(def);
     } catch {
       model = null;
     }
@@ -1122,8 +1130,7 @@ export class WorldRenderer {
       return;
     }
     const def = this.data.buildings.get(spec.typeId);
-    const factory = this.modelFactoryFor(def);
-    const model = factory ? factory(this.scene) : buildGenericModel(this.scene, def);
+    const model = this.previewModel(def);
     this.fitModelToSize(model, def);
     for (const mesh of model.root.getChildMeshes()) {
       mesh.isPickable = false;
@@ -1448,7 +1455,7 @@ export class WorldRenderer {
         this.shadowGenerator.addShadowCaster(support, false);
       }
     }
-    const ground = groundCells(def, building);
+    const ground = def.core ? coveredCells(def, building) : groundCells(def, building); // 巨大Hubは床の全部
     this.buildingModels.set(building.id, { model: { root }, def, cells: ground });
     this.setGroundCoverHidden(ground, true);
     freezeStatic(root);
@@ -2027,13 +2034,79 @@ export class WorldRenderer {
   }
 
   /** 撤去モードで対象設備を赤く示す枠 */
+  /** 建てられないマスの赤い印。cells = [{ x, z }]、y = 床の高さ。null で消す */
+  showBadCells(cells, y = 0, slot = 'badCells', height = 0.06) {
+    if (!cells?.length) {
+      if (this[slot]) this[slot].isVisible = false;
+      return;
+    }
+    if (!this[slot]) {
+      const mesh = MeshBuilder.CreateBox('bad_cells', { width: 0.94, height, depth: 0.94 }, this.scene);
+      mesh.material = this.materials.get('#ff4a3a', { emissive: '#c22a1f', alpha: height > 1 ? 0.35 : 0.6 });
+      mesh.isPickable = false;
+      mesh.alwaysSelectAsActiveMesh = true;
+      this[slot] = mesh;
+    }
+    const matrices = new Float32Array(cells.length * 16);
+    cells.forEach(({ x, z }, index) => Matrix.Translation(x + 0.5, Math.max(y, this.groundLevelAt(x, z)) + 0.09 + height / 2, z + 0.5).copyToArray(matrices, index * 16));
+    this[slot].thinInstanceSetBuffer('matrix', matrices, 16, false);
+    this[slot].isVisible = true;
+  }
+
+  /** 建て替えの範囲: 巨大Hubの完成した形の影と、どかす必要のあるマス。plan = { x, z, y, bad }、null で消す */
+  showHubPlan(plan) {
+    this.showBadCells(plan?.bad, plan?.y, 'hubPlanCells', 2.4); // 設備に隠れないよう、柱の形で示す
+    if (!plan) {
+      this.hubPlan?.dispose(false, false);
+      this.hubPlan = null;
+      return;
+    }
+    const def = this.data.buildings.get(GIANT_HUB_ID);
+    if (!this.hubPlan) {
+      const { root } = this.previewModel(def);
+      for (const mesh of root.getChildMeshes()) {
+        mesh.isPickable = false;
+        mesh.visibility = 0.35;
+        mesh.renderOverlay = true;
+        mesh.overlayColor = HOLOGRAM_TINT;
+        mesh.overlayAlpha = 0.4;
+      }
+      this.hubPlan = root;
+    }
+    const center = footprintCenter(plan.x, plan.z, def.size, 0);
+    this.hubPlan.position.set(center.x, plan.y + 0.03, center.z);
+  }
+
+  /** 撤去で選んだ巨大Hubの全体の形（今建っている施設だけ）。core = 本体のモデルの記録、null で消す */
+  showHubRemoveShape(core) {
+    const parts = core ? this.hubPartList() : [];
+    const key = core ? `${core.model.root.uniqueId}:${parts.length}` : null;
+    if (this.hubRemoveKey === key) return;
+    this.hubRemoveKey = key;
+    this.hubRemoveShape?.dispose(false, false);
+    this.hubRemoveShape = null;
+    if (!core) return;
+    const { root } = this.previewModel(core.def, parts);
+    root.position.copyFrom(core.model.root.position);
+    root.position.y += 0.02;
+    this.hubRemoveMaterial ??= this.materials.get('#e05a4f', { emissive: '#7a1d1d', alpha: 0.4 });
+    for (const mesh of root.getChildMeshes()) {
+      mesh.isPickable = false;
+      mesh.material = this.hubRemoveMaterial;
+    }
+    this.hubRemoveShape = root;
+  }
+
   showRemoveHighlight(building) {
     if (!this.removeBox) {
       this.removeBox = MeshBuilder.CreateBox('remove_box', { size: 1 }, this.scene);
       this.removeBox.material = this.materials.get('#e05a4f', { emissive: '#7a1d1d', alpha: 0.35 });
       this.removeBox.isPickable = false;
     }
-    if (!building) {
+    // 巨大Hubはどこを選んでも、全体を赤く示す
+    const core = building?.hubId ? this.buildingModels.get(building.hubId) : building?.typeId === GIANT_HUB_ID ? this.buildingModels.get(building.id) : null;
+    this.showHubRemoveShape(core);
+    if (!building || core) {
       this.removeBox.isVisible = false;
       this.clearRemoveShape();
       return;

@@ -26,6 +26,8 @@ OLD_RECIPES = {'craft_pistol', 'craft_rifle', 'craft_shotgun', 'bullet', 'shell'
 
 # ---- 弾薬（7種） ----
 # (id, 名前, 色, 火薬の種類, 火薬の数, 鉄のロッド, できる数, アイコンにするパックの弾)
+# 無煙火薬の弾は、火薬＋弾頭（鉛）＋薬莢（真鍮）。弾頭と薬莢は、できる弾と同じ数を使う（2026-12-24）。
+# 鉄のロッドは黒色火薬弾だけが使う
 AMMO = [
     ('ammo_blackpowder', '黒色火薬弾', '#8a6a3a', 'black_powder', 1, 1, 8, 'ammo_44_40_winchester'),
     ('ammo_rifle', 'ライフル弾', '#d6b04a', 'smokeless_powder', 1, 1, 10, 'ammo_556x45mm_nato'),
@@ -177,7 +179,14 @@ PARTS = [
     ('steel_frame', '鋼鉄フレーム', '#565e68', 4, 'steel_beam', 1, 2, None),
     ('aluminum_frame', 'アルミフレーム', '#aab6bf', 4, 'aluminum_casing', 1, 1, None),
     ('polymer_frame', 'ポリマーフレーム', '#3a3f45', 4, 'plastic', 1, 1, None),
+    # 弾の部品（2026-12-24 ユーザー決定: 弾頭は鉛、薬莢は真鍮。1個から10個、4秒）
+    ('bullet_tip', '弾頭', '#6f7480', 4, 'lead_ingot', 1, 10, 2),
+    ('cartridge_case', '薬莢', '#cfa349', 4, 'brass_ingot', 1, 10, 2),
 ]
+PART_NOTES = {
+    'bullet_tip': '鉛インゴットから作る、弾の先の部分。薬莢・無煙火薬と合わせて弾にする',
+    'cartridge_case': '真鍮インゴットから作る、火薬を入れる筒。弾頭・無煙火薬と合わせて弾にする',
+}
 PART_IDS = {p[0] for p in PARTS}
 
 # 1つのレシピで直接使う素材の種類の上限（仕様 #668）
@@ -562,9 +571,10 @@ def main():
         ammo.append({'id': aid, 'name': name, 'category': 'ammo', 'color': color, 'stackSize': 100, 'iconModel': icon,
                      'note': f'{powder_name}の弾。' + '・'.join(users) + 'で使う。1発で1個使う'})
     powder_item = {'id': 'smokeless_powder', 'name': '無煙火薬', 'category': 'ammo', 'color': '#c9c2a8', 'stackSize': 100,
-                   'note': '黒色火薬の次の火薬。黒色火薬弾以外の弾の材料'}
+                   'note': '黒色火薬の次の火薬。混合機で硝酸と綿から作る（手作りはできない）。黒色火薬弾以外の弾の材料'}
     att_items, att_recipes = attachment_items_and_recipes()
-    parts = [{'id': pid, 'name': name, 'category': 'basic_part', 'color': color, 'stackSize': 64} for pid, name, color, *_ in PARTS]
+    parts = [{'id': pid, 'name': name, 'category': 'basic_part', 'color': color, 'stackSize': 64,
+              **({'note': PART_NOTES[pid]} if pid in PART_NOTES else {})} for pid, name, color, *_ in PARTS]
     items_doc['items'] = kept[:insert_at] + parts + guns + ammo + [powder_item] + att_items + kept[insert_at:]
 
     recipes = recipes_doc['recipes']
@@ -581,12 +591,17 @@ def main():
         gid, name, cls = row[:3]
         hammers = int(10 + WEIGHT[cls] * 4)
         new_r.append(recipe(f'craft_{gid}', name, 'gun_workbench', round(3 + WEIGHT[cls], 1), gun_recipe_inputs(gid), [(gid, 1)], hammers))
-    # 無煙火薬（仮値）: 混合機でアンモニアと木材から。気体フェーズの前でも作れるよう、装備製作台で黒色火薬から高くつく作り方も置く
-    new_r.append(recipe('smokeless_powder', '無煙火薬', 'blender', 4, [('ammonia', 2), ('wood', 2)], [('smokeless_powder', 4)]))
-    new_r.append(recipe('craft_smokeless_powder', '無煙火薬', 'equipment_workshop', 3, [('black_powder', 3), ('coal', 1)], [('smokeless_powder', 1)], 6))
+    # 無煙火薬: 混合機で硝酸と綿から（2.33.0。手作りは無い）
+    new_r.append(recipe('smokeless_powder', '無煙火薬', 'blender', 4, [('nitric_acid', 2), ('cotton', 2)], [('smokeless_powder', 4)]))
     for aid, name, _color, powder, amount, rod, count, _icon in AMMO:
-        new_r.append(recipe(f'ammo_{aid[5:]}', name, 'assembler', 4, [(powder, amount), ('iron_rod', rod)], [(aid, count)]))
-        new_r.append(recipe(f'craft_{aid}', name, 'equipment_workshop', 2, [(powder, amount), ('iron_rod', rod)], [(aid, count)], 4))
+        with_rod = [(powder, amount), ('iron_rod', rod)]
+        if powder == 'black_powder':
+            new_r.append(recipe(aid, name, 'assembler', 4, with_rod, [(aid, count)]))
+            new_r.append(recipe(f'craft_{aid}', name, 'equipment_workshop', 2, with_rod, [(aid, count)], 4))
+            continue
+        cartridge = [('bullet_tip', count), ('cartridge_case', count), (powder, amount)]
+        new_r.append(recipe(aid, name, 'manufacturer', 4, cartridge, [(aid, count)]))
+        new_r.append(recipe(f'craft_{aid}', name, 'equipment_workshop', 2, cartridge, [(aid, count)], 4))
     new_r += att_recipes
     recipes_doc['recipes'] = kept_r[:insert_r] + new_r + kept_r[insert_r:]
     too_many = [r['id'] for r in recipes_doc['recipes'] if len(r['inputs']) > MAX_INPUTS]

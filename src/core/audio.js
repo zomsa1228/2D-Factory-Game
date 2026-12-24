@@ -4,7 +4,7 @@
  * 素材: 効果音ラボ（https://soundeffect-lab.info/）と Sonniss #GameAudioGDC 2026（sn- で始まるファイル）。sounds/ に短く切り出して入れている。
  * 出典と利用規約のメモは README の「効果音のクレジット」を参照。
  *
- * - 系統（バス）: master → sfx（採掘・建築・足音など）/ ui（ボタン・パネル）/ machine（機械・車両のループ）/ ambient（風・波のループ）
+ * - 系統（バス）: master → sfx（採掘・建築・足音など）/ ui（ボタン・パネル）/ machine（機械・車両のループ）/ ambient（風・波・鳥や虫などのループ）
  * - 音量とミュートはブラウザに保存する（localStorage が使えないときは保存せずに動く）
  * - ブラウザの決まりで、最初のクリックかキー入力までは音を鳴らせない。そのときに準備する
  *   （タイトルが出たら起動の音を1回鳴らす。止められた端末では最初の操作の中で鳴らす＝playStartup。2026-12-17）
@@ -97,19 +97,6 @@ const SOUNDS = {
   targetDown: { files: ['sn-target-down'], bus: 'sfx', volume: 0.6, pitch: 0.05, minGap: 0.2 },
   hurt: { files: ['hurt'], bus: 'sfx', volume: 0.7, pitch: 0.06, minGap: 0.15 },
   hurtFall: { files: ['hurt-fall'], bus: 'sfx', volume: 0.75, pitch: 0.05, minGap: 0.2 },
-  // 主人公の声（効果音ラボ「僧侶見習いの女の子」CV: 藤堂れんげ）。声どうしは重ならないよう VOICE_GAP 秒あける
-  voiceGreeting: { files: ['voice-greeting1'], bus: 'voice', volume: 0.8 },
-  voiceReady: { files: ['voice-start1', 'voice-start2'], bus: 'voice', volume: 0.75, minGap: 40 },
-  voiceAttack: { files: ['voice-attack1', 'voice-attack2', 'voice-attack3'], bus: 'voice', volume: 0.8, pitch: 0.02, minGap: 1.2 },
-  voiceDamage: { files: ['voice-damage1', 'voice-damage2'], bus: 'voice', volume: 0.85, pitch: 0.02, minGap: 0.6 },
-  voiceFaint: { files: ['voice-faint1'], bus: 'voice', volume: 0.8, minGap: 20 },
-  voiceDeath: { files: ['voice-death1'], bus: 'voice', volume: 0.85 },
-  voiceLose: { files: ['voice-lose1'], bus: 'voice', volume: 0.8 },
-  voiceRevive: { files: ['voice-special3'], bus: 'voice', volume: 0.75 },
-  voiceHeal: { files: ['voice-special1'], bus: 'voice', volume: 0.8, minGap: 4 },
-  voiceBlast: { files: ['voice-special2'], bus: 'voice', volume: 0.85, minGap: 3 },
-  voiceScared: { files: ['voice-guard1', 'voice-guard2'], bus: 'voice', volume: 0.75, minGap: 15 },
-  voiceWin: { files: ['voice-win1'], bus: 'voice', volume: 0.8, minGap: 5 },
   // 車（systems/vehicleFx.js）: ドア → セル → エンジン、ギア、後退ブザー、ブレーキ、衝突
   carDoorOpen: { files: ['sn-car-door-open'], bus: 'sfx', volume: 0.5, pitch: 0.04 },
   engineStart: { files: ['car-engine-start'], bus: 'sfx', volume: 0.6 },
@@ -169,14 +156,21 @@ const SOUNDS = {
   // 1.0.0 段階7c: 山岳の風・沖の波（BGMの代わりに鳴る環境音。systems/bgm.js）
   wind: { files: ['sn-loop-wind'], bus: 'ambient', volume: 0.55, loop: true, loopPad: 0.1, fade: 1.2 },
   waves: { files: ['loop-waves'], bus: 'ambient', volume: 0.55, loop: true, loopPad: 0.1, fade: 1.2 },
+  // バイオーム別の環境音（2.52.0。どこで鳴らすかは systems/bgm.js）。音の大きさは全部同じにそろえてある
+  birds: { files: ['loop-birds'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1, fade: 1.2 },
+  insects: { files: ['loop-insects'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1, fade: 1.2 },
+  springBirds: { files: ['loop-spring-birds'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1, fade: 1.2 },
+  owl: { files: ['loop-owl'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1, fade: 1.2 },
+  grass: { files: ['loop-grass'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1, fade: 1.2 },
+  pond: { files: ['loop-pond'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1, fade: 1.2 },
+  frogs: { files: ['loop-frogs'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1, fade: 1.2 },
+  seagull: { files: ['loop-seagull'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1, fade: 1.2 },
+  calmSea: { files: ['loop-calm-sea'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1, fade: 1.2 },
+  desertWind: { files: ['loop-desert-wind'], bus: 'ambient', volume: 0.45, loop: true, loopPad: 0.1, fade: 1.2 },
 };
 
-const DEFAULTS = { master: 0.8, music: 0.5, sfx: 0.9, ui: 0.8, machine: 0.6, ambient: 0.6, voice: 0.85, muted: false, mutedBuses: {} };
-const BUS_IDS = ['music', 'sfx', 'ui', 'machine', 'ambient', 'voice'];
-/** 主人公の声（2026-12-03 ユーザー指示で一旦止めている。true に戻すと鳴り、設定に「声」の音量も出る） */
-export const VOICE_ENABLED = false;
-/** 声どうしの最小の間隔（秒）。前の声が終わる前に次の声を重ねない */
-const VOICE_GAP = 0.9;
+const DEFAULTS = { master: 0.8, music: 0.5, sfx: 0.9, ui: 0.8, machine: 0.6, ambient: 0.6, muted: false, mutedBuses: {} };
+const BUS_IDS = ['music', 'sfx', 'ui', 'machine', 'ambient'];
 
 export const AUDIO_BUSES = [
   { id: 'master', label: '全体' },
@@ -185,7 +179,6 @@ export const AUDIO_BUSES = [
   { id: 'ui', label: 'UI' },
   { id: 'machine', label: '機械' },
   { id: 'ambient', label: '環境音' },
-  ...(VOICE_ENABLED ? [{ id: 'voice', label: '声' }] : []),
 ];
 
 export class AudioSystem {
@@ -263,7 +256,7 @@ export class AudioSystem {
     this.applyVolumes();
     // よく使う短い音は先に読んでおく（初回の遅れを減らす）
     // ループ音は鳴らすときに読む（スマホのメモリを使いすぎないように）
-    for (const sound of Object.values(SOUNDS)) if ((!sound.loop || sound.fromStart) && (VOICE_ENABLED || sound.bus !== 'voice')) for (const file of sound.files) this.load(file);
+    for (const sound of Object.values(SOUNDS)) if (!sound.loop || sound.fromStart) for (const file of sound.files) this.load(file);
     return true;
   }
 
@@ -346,7 +339,7 @@ export class AudioSystem {
     return true;
   }
 
-  /** 一時停止（#734）の間、ゲームの中の音（効果音・機械・環境・声）を消す。画面の操作の音と曲は残す */
+  /** 一時停止（#734）の間、ゲームの中の音（効果音・機械・環境）を消す。画面の操作の音と曲は残す */
   setWorldPaused(paused) {
     this.worldPaused = paused;
     this.applyVolumes();
@@ -450,9 +443,6 @@ export class AudioSystem {
     const now = this.ctx.currentTime;
     const gap = sound.minGap ?? 0.03;
     if (now - (this.lastPlayed.get(name) ?? -Infinity) < gap) return;
-    if (sound.bus === 'voice' && !VOICE_ENABLED) return;
-    // 声は1つずつ（force のときは前の声が鳴っていても鳴らす）
-    if (sound.bus === 'voice' && !options.force && now < (this.voiceUntil ?? 0)) return;
     let volume = sound.volume * (options.volume ?? 1);
     if (options.at) {
       volume *= this.falloff(options.at, options.range ?? 26);
@@ -465,7 +455,6 @@ export class AudioSystem {
       return;
     }
     this.lastPlayed.set(name, now);
-    if (sound.bus === 'voice') this.voiceUntil = now + Math.max(VOICE_GAP, buffer.duration * 0.8);
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     const spread = sound.pitch ?? 0;

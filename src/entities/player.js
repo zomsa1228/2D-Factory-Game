@@ -69,6 +69,10 @@ export class Player {
     this.crouchAmount = 0;
     /** このTickの移動入力（長さ0〜1） */
     this.moveInput = { x: 0, z: 0 };
+    /** 出られない円 { x, z, radius } を返す（Hub を建てるまで。main が設定）。制限が無ければ null */
+    this.areaLimit = null;
+    /** 円の端で止まったとき */
+    this.onAreaLimit = null;
     /** 採掘中など、移動を止めたいとき true */
     this.movementLocked = false;
   }
@@ -225,8 +229,10 @@ export class Player {
     }
 
     // --- 位置の更新と当たり判定（X・Z を別々に解決） ---
+    const from = { x: this.position.x, z: this.position.z };
     this.moveAxis('x', this.velocity.x * dt);
     this.moveAxis('z', this.velocity.z * dt);
+    this.keepInArea(from);
 
     this.liftOntoLedge(dt);
 
@@ -411,6 +417,30 @@ export class Player {
     const before = this.position[other];
     this.position[other] += way * Math.min(way < 0 ? minus : plus, speed * (this.tickSeconds ?? 1 / 60));
     if (this.bodyBlocked()) this.position[other] = before;
+  }
+
+  /** 円の外へ出ようとしたら端で止める（端に沿っては歩ける）。もう外にいるときは、それより遠くへは行けない */
+  keepInArea(from) {
+    const area = this.areaLimit?.();
+    if (!area) return;
+    const { position, velocity } = this;
+    const limit = Math.max(area.radius, Math.hypot(from.x - area.x, from.z - area.z));
+    const dx = position.x - area.x;
+    const dz = position.z - area.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance <= limit) return;
+    position.x = area.x + (dx / distance) * limit;
+    position.z = area.z + (dz / distance) * limit;
+    if (this.bodyBlocked()) {
+      position.x = from.x;
+      position.z = from.z;
+    }
+    const outward = (velocity.x * dx + velocity.z * dz) / distance;
+    if (outward > 0) {
+      velocity.x -= (dx / distance) * outward;
+      velocity.z -= (dz / distance) * outward;
+    }
+    this.onAreaLimit?.();
   }
 
   /** 1軸だけ移動し、通れないセルにめり込んだら押し戻す。しゃがんでいる間は、床の端から先へ出ない */

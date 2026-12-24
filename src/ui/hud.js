@@ -187,7 +187,7 @@ export class Hud {
     const events = this.game.events;
     events.on('hub:changed', () => this.renderTask());
     // Hub と脱出ポッドが置かれた・無くなったら、「はじまり」の手順と課題を出し直す（2026-12-17）
-    const hubOrPod = (building) => building?.typeId === 'hub' || building?.typeId === 'escape_pod';
+    const hubOrPod = (building) => ['hub', 'escape_pod'].includes(this.game.data.buildings.get(building?.typeId)?.kind);
     events.on('building:placed', (building) => { if (hubOrPod(building)) this.renderTask(); });
     events.on('building:removed', ({ building } = {}) => { if (hubOrPod(building)) this.renderTask(); });
     events.on('hub:shuttleLaunched', (task) => this.toast(`「${task.title}」を打ち上げました`, 'good'));
@@ -326,7 +326,8 @@ export class Hud {
     else if (tone === 'good' && !this.game.audio?.playedWithin?.(RESULT_SOUNDS, 0.25)) this.game.audio?.play('success'); // 設置音など、その操作の音が鳴ったばかりなら重ねない
     const toast = el('div', { class: `toast toast--${tone}` }, [TOAST_ICONS[tone] ? icon(TOAST_ICONS[tone], { size: 15 }) : null, el('span', { text: message })]);
     this.toastArea.append(toast);
-    while (this.toastArea.children.length > 4) this.toastArea.firstElementChild.remove();
+    const toasts = this.toastArea.querySelectorAll('.toast');
+    if (toasts.length > 4) toasts[0].remove();
     setTimeout(() => toast.classList.add('is-leaving'), 2600);
     setTimeout(() => toast.remove(), 3100);
   }
@@ -565,7 +566,7 @@ export class Hud {
       this.recipeByOutput = new Map();
       for (const recipe of data.recipes.values()) {
         const out = recipe.outputs?.[0]?.item;
-        if (out && !this.recipeByOutput.has(out) && !/alt|alternate|代替/.test(recipe.id)) this.recipeByOutput.set(out, recipe);
+        if (out && !recipe.legacy && !this.recipeByOutput.has(out) && !/alt|alternate|代替/.test(recipe.id)) this.recipeByOutput.set(out, recipe);
       }
     }
     for (const { item, amount } of list) {
@@ -636,8 +637,9 @@ export class Hud {
       ]);
       this.root.append(this.launchButton);
     }
-    const near = game.distanceToHub?.() ?? 0;
-    const show = hub.canLaunch && near < 16 && !game.buildMode?.active && !game.panels?.isOpen;
+    // 巨大Hub では、敷地の中ならどこからでも押せる
+    const near = game.factory.giantHub.contains(game.player.position.x, game.player.position.z) || (game.distanceToHub?.() ?? 0) < 16;
+    const show = hub.canLaunch && near && !game.buildMode?.active && !game.panels?.isOpen;
     if (this.launchButton.hidden === show) this.launchButton.hidden = !show;
   }
 

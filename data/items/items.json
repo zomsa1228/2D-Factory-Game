@@ -108,7 +108,23 @@
       "category": "raw",
       "color": "#a89a5c",
       "stackSize": 64,
-      "note": "山岳の土地で採れるニッケルの原料。焙焼炉で焼いて酸化ニッケルにする"
+      "note": "山岳の土地で採れるニッケルの原料。鋳造炉で石炭か石油コークスと一緒に溶かすとニッケルインゴットになる"
+    },
+    {
+      "id": "lead_ore",
+      "name": "鉛鉱石",
+      "category": "raw",
+      "color": "#5b6275",
+      "stackSize": 64,
+      "note": "山岳の土地で採れる鉛の原料。製錬炉で溶かすと鉛インゴットになる"
+    },
+    {
+      "id": "zinc_ore",
+      "name": "亜鉛鉱石",
+      "category": "raw",
+      "color": "#8a6f62",
+      "stackSize": 64,
+      "note": "山岳の土地で採れる亜鉛の原料。製錬炉で溶かすと亜鉛インゴットになる"
     },
     {
       "id": "wood",
@@ -167,7 +183,8 @@
       "category": "ingot",
       "color": "#5f8f6a",
       "stackSize": 64,
-      "note": "硫化ニッケル鉱を焙焼炉で焼いたもの。高炉で石油コークスか石炭と合わせるとニッケルインゴットになる"
+      "note": "2.53.0 より前の中間素材。今は作らない（ニッケルは鋳造炉で鉱石から作る）。前のセーブに置いてある高炉では、今も使える",
+      "legacy": true
     },
     {
       "id": "nickel_ingot",
@@ -184,6 +201,30 @@
       "color": "#ece8d6",
       "stackSize": 64,
       "note": "ニッケルインゴットを混合機で一酸化炭素と合わせて純度を上げたもの。触媒や電池に使うと、ふつうのニッケルより効率がよい"
+    },
+    {
+      "id": "lead_ingot",
+      "name": "鉛インゴット",
+      "category": "ingot",
+      "color": "#6f7480",
+      "stackSize": 64,
+      "note": "弾頭の材料"
+    },
+    {
+      "id": "zinc_ingot",
+      "name": "亜鉛インゴット",
+      "category": "ingot",
+      "color": "#b4c0cc",
+      "stackSize": 64,
+      "note": "鋳造炉で銅インゴットと合わせると真鍮インゴットになる"
+    },
+    {
+      "id": "brass_ingot",
+      "name": "真鍮インゴット",
+      "category": "ingot",
+      "color": "#d6ab45",
+      "stackSize": 64,
+      "note": "銅と亜鉛の合金。薬莢の材料"
     },
     {
       "id": "iron_plate",
@@ -282,7 +323,7 @@
       "category": "industrial_part",
       "color": "#4f8f8a",
       "stackSize": 64,
-      "note": "混合機でニッケルと水素から作る。車両の燃料になる"
+      "note": "混合機でニッケルと水素から作る。蓄電所 Mk.1 の材料と、車両の燃料になる"
     },
     {
       "id": "fuel_cell",
@@ -772,6 +813,22 @@
       "category": "basic_part",
       "color": "#3a3f45",
       "stackSize": 64
+    },
+    {
+      "id": "bullet_tip",
+      "name": "弾頭",
+      "category": "basic_part",
+      "color": "#6f7480",
+      "stackSize": 64,
+      "note": "鉛インゴットから作る、弾の先の部分。薬莢・無煙火薬と合わせて弾にする"
+    },
+    {
+      "id": "cartridge_case",
+      "name": "薬莢",
+      "category": "basic_part",
+      "color": "#cfa349",
+      "stackSize": 64,
+      "note": "真鍮インゴットから作る、火薬を入れる筒。弾頭・無煙火薬と合わせて弾にする"
     },
     {
       "id": "gun_volcanic",

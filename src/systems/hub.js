@@ -57,6 +57,7 @@ export class HubSystem {
     this.randomTask = new RandomTaskSystem(gameData, inventory, factory, events, seed, this);
     this.challenge = new ChallengeSystem(gameData, factory, events, seed, this);
     factory.challenge = this.challenge;
+    factory.giantHub.isDone = (id) => this.isDone(id);
     this.shopConfig = { rotateDays: 7, perPeriod: 8, items: [], ...(gameData.shop ?? {}) };
     /** ゲーム内の日付（main.js が渡す）。品替えに使う */
     this.dayClock = null;
@@ -103,6 +104,8 @@ export class HubSystem {
     this.tickets = 0;
     this.ticketsEarned = 0;
     this.tickCount = 0;
+    this.giant = false; // 巨大Hub（giantHub.js）を建てるワールドか
+    this.factory.giantHub.loadFrom(null);
   }
 
   /** すべての課題（チュートリアル＋全ステップ） */
@@ -426,6 +429,7 @@ export class HubSystem {
     for (const task of this.tutorial) {
       if (this.history.includes(task.id)) continue;
       for (const build of task.builds ?? []) {
+        if (this.giant && build.building === 'equipment_workshop') continue; // 巨大Hubの中にできる
         const def = this.data.buildings.get(build.building);
         for (const entry of def?.cost ?? []) total[entry.item] = (total[entry.item] ?? 0) + entry.amount * (build.count ?? 1);
       }
@@ -549,6 +553,8 @@ export class HubSystem {
       tickets: this.tickets,
       ticketsEarned: this.ticketsEarned,
       features: [...this.factory.features],
+      giant: this.giant || undefined,
+      giantHub: this.factory.giantHub.toJSON(),
       elevator: this.elevator.toJSON(),
       randomTask: this.randomTask.toJSON(),
       challenge: this.challenge.toJSON(),
@@ -561,6 +567,8 @@ export class HubSystem {
     this.elevator.loadFrom(saved.elevator);
     this.randomTask.loadFrom(saved.randomTask);
     this.challenge.loadFrom(saved.challenge);
+    this.giant = Boolean(saved.giant);
+    this.factory.giantHub.loadFrom(saved.giantHub);
     this.tutorialSkipped = Boolean(saved.tutorialSkipped);
     this.ending = saved.ending ?? null;
     this.guide = { hidden: Boolean(saved.guide?.hidden), seen: { ...saved.guide?.seen } };
@@ -607,7 +615,9 @@ export class HubSystem {
       const doneOld = oldNumber ? oldIds.filter((id) => id.startsWith(`step_${oldNumber}_`)).length : 0;
       for (const step of phase.steps) {
         const allPhase = oldCount > 0 && doneOld >= oldCount;
-        const byUnlocks = ((step.unlocks ?? []).length > 0 || (step.features ?? []).length > 0) && (step.unlocks ?? []).every((id) => unlocked.has(id)) && (step.features ?? []).every((f) => this.factory.features.has(f));
+        // 蓄電所は、このころはチュートリアルで解放されていた。解放済みでも、このステップを終えた印にはならない
+        const unlocks = (step.unlocks ?? []).filter((id) => id !== 'battery');
+        const byUnlocks = (unlocks.length > 0 || (step.features ?? []).length > 0) && unlocks.every((id) => unlocked.has(id)) && (step.features ?? []).every((f) => this.factory.features.has(f));
         if ((allPhase || byUnlocks) && !this.history.includes(step.id)) this.history.push(step.id);
       }
     }
@@ -710,6 +720,30 @@ const DOORS = [['door', 4, 7, 1]];
 /** 射撃演習所の分厚い壁（x = 11 の線、z 4〜11）。南側（z 3）が入り口 */
 const THICK = [['wall_thick', 11, 4, 1], ['wall_thick', 11, 6, 1], ['wall_thick', 11, 8, 1], ['wall_thick', 11, 10, 1]];
 
+/** 今の Hub のまわりに自動で建った複合施設のうち、まだ元の位置に残っている物（巨大Hubへの建て替えで一緒に片付ける） */
+export function complexPieces(game) {
+  const hub = game.hubBuilding;
+  if (!hub || !game.hubComplexBuilt) return [];
+  const keyOf = (typeId, x, z, rotation) => `${typeId}:${x}:${z}:${rotation}`;
+  const spots = new Set([...FACILITIES, ...walls(), ...DOORS, ...THICK].map(([typeId, x, z, rotation]) => keyOf(typeId, hub.x - HUB_AT.x + x, hub.z - HUB_AT.z + z, rotation)));
+  return [...game.factory.buildings.values()].filter((building) => (building.y ?? 0) === (hub.y ?? 0) && spots.has(keyOf(building.typeId, building.x, building.z, building.rotation ?? 0)));
+}
+
+/** 敷地の中の木と岩をどける（木材は持ち物へ） */
+export function clearSite(game, x0, z0, width, depth) {
+  for (let x = x0; x < x0 + width; x += 1) {
+    for (let z = z0; z < z0 + depth; z += 1) {
+      const id = game.grid.get(x, z)?.refId;
+      if (!id) continue;
+      if (id.startsWith('tree_') && !game.cutTrees.has(id)) {
+        const wood = game.trees.get(id)?.wood ?? 0;
+        if (wood > 0) gainWood(game, wood, { x, z });
+        game.cutTree(id);
+      } else if (id.startsWith('rock_')) game.removeRock(id, x, z);
+    }
+  }
+}
+
 /**
  * Hub 本体の位置から複合施設を建てる。置けた数と、ほかの物があって置けなかった数を返す
  * @param {object} game
@@ -731,18 +765,7 @@ export function buildHubComplex(game) {
       if (typeId === 'bed') bedId = result.building.id;
     } else skipped += 1;
   };
-  // 敷地の中の木と岩は先にどける（木材は持ち物へ）
-  for (let x = 0; x < HUB_COMPLEX_SIZE; x += 1) {
-    for (let z = 0; z < HUB_COMPLEX_SIZE; z += 1) {
-      const id = game.grid.get(ox + x, oz + z)?.refId;
-      if (!id) continue;
-      if (id.startsWith('tree_') && !game.cutTrees.has(id)) {
-        const wood = game.trees.get(id)?.wood ?? 0;
-        if (wood > 0) gainWood(game, wood, { x: ox + x, z: oz + z });
-        game.cutTree(id);
-      } else if (id.startsWith('rock_')) game.removeRock(id, ox + x, oz + z);
-    }
-  }
+  clearSite(game, ox, oz, HUB_COMPLEX_SIZE, HUB_COMPLEX_SIZE);
   for (const entry of FACILITIES) put(entry);
   for (const entry of [...walls(), ...DOORS]) put(entry);
   for (const entry of THICK) put(entry);

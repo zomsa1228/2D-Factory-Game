@@ -29,6 +29,7 @@ import { AUDIO_BUSES } from '../core/audio.js';
 import { BGM_CREDITS } from '../systems/bgm.js';
 import { icon } from './icons.js';
 import { renderCodex, renderUnlocks, taskProgress } from './codex.js';
+import { overviewSignature, renderHubRecord, renderHubUpgrade, renderOverview } from './giantHubUi.js';
 import { padHint, padGlyph, PAD_WORDS } from './padGlyphs.js';
 import { guide, guideText, inputMode } from './inputGuide.js';
 import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey } from '../systems/gameSettings.js';
@@ -619,7 +620,11 @@ export class Panels {
         onchange: (event) => {
           this.changeRecipe(building, event.target.value);
         },
-      }, recipes.map((entry) => el('option', { value: entry.id, selected: entry.id === building.recipeId, text: entry.name })));
+      }, [
+        // 作り方がなくなって止まっている設備（fuelMigration.js の migrateOldRecipes）
+        recipe ? null : el('option', { value: '', selected: true, disabled: true, text: 'レシピを選んでください' }),
+        ...recipes.map((entry) => el('option', { value: entry.id, selected: entry.id === building.recipeId, text: entry.name })),
+      ]);
 
       const recipeText = recipe
         ? `${recipe.inputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')} → ${recipe.outputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')}（${recipe.seconds}秒）`
@@ -737,7 +742,7 @@ export class Panels {
     const line = el('p', {
       class: `power-line${stats.powered ? '' : ' is-off'}`,
       dataset: { live: 'power' },
-      text: `${stats.powered ? '電力ネットワーク: 正常' : '電力不足でネットワーク全体が停止中'}　発電 ${formatNumber(stats.production, 1)} / 最大 ${formatNumber(stats.capacity, 1)} MW・消費 ${formatNumber(stats.demand, 1)} MW${stored}${flow}　設備${stats.consumers}・発電機${stats.generators}・蓄電池${stats.batteries}`,
+      text: `${stats.powered ? '電力ネットワーク: 正常' : '電力不足でネットワーク全体が停止中'}　発電 ${formatNumber(stats.production, 1)} / 最大 ${formatNumber(stats.capacity, 1)} MW・消費 ${formatNumber(stats.demand, 1)} MW${stored}${flow}　設備${stats.consumers}・発電機${stats.generators}・蓄電所${stats.batteries}`,
     });
     const graph = el('button', { class: 'btn', type: 'button', onclick: () => this.open('power', building.id), text: '電力グラフを見る' });
     return el('div', { class: `power-block${stats.tripped ? ' power-stopped' : ''}` }, [
@@ -2197,16 +2202,26 @@ export class Panels {
   }
 
   /* ---------------- Hub ---------------- */
-  renderHub() {
-    const tabs = el('div', { class: 'tabs', role: 'tablist' }, [
+  /** 今の Hub で開けるタブ（まだ建っていない施設のタブは出さない） */
+  hubTabs() {
+    const { hub, factory, hubGenerator } = this.game;
+    const { core, parts } = factory.giantHub;
+    return [
       ['deliver', '納品'],
+      ['overview', '全体', parts.has('terminal')],
       ['unlocks', '解放'],
       ['cloud', 'クラウド倉庫'],
       ['workbench', 'クラフトテーブル'],
-      ['power', '発電所'],
-      ['shop', 'ショップ'],
-    ].filter(([id]) => id !== 'power' || this.game.hub.growthStage >= 1) // 発電所はチュートリアル 0-1 の後に届く（仕様5.2）
-      .map(([id, label]) => el('button', {
+      ['power', '発電所', core ? hubGenerator : hub.growthStage >= 1], // 発電所はチュートリアル 0-1 の後に届く（仕様5.2）
+      ['shop', 'ショップ', !core || parts.has('shop')],
+    ].filter(([, , open = true]) => open);
+  }
+
+  renderHub() {
+    const giant = Boolean(this.game.factory.giantHub.core);
+    const hubTabs = this.hubTabs();
+    if (!hubTabs.some(([id]) => id === this.hubTab)) this.hubTab = 'deliver';
+    const tabs = el('div', { class: 'tabs hub-tabs', role: 'tablist' }, hubTabs.map(([id, label]) => el('button', {
       class: `tab${this.hubTab === id ? ' is-active' : ''}`,
       type: 'button',
       dataset: { tab: id },
@@ -2220,21 +2235,22 @@ export class Panels {
     })));
     const subtitles = {
       deliver: '課題を選んで、ロケットの横の倉庫へ納品。揃ったら打ち上げ。',
+      overview: '課題と解放の進み具合、町、電力網。',
       unlocks: '課題を終えると使えるようになる設備と機能。',
       cloud: 'アイコンを{drag}して出し入れ。Hub を移設しても中身は失われません。',
-      power: 'Hub 内蔵の発電所（バイオマス発電機と同じ。木材で最大30MW）。背面の接続口に電柱から電線をつなぐと、通常の電力ネットワークに送電します。',
+      power: giant ? 'Hub のバイオマス発電機。電柱から電線をつなぐと送電します。' : 'Hub 内蔵の発電所（バイオマス発電機と同じ。木材で最大30MW）。背面の接続口に電柱から電線をつなぐと、通常の電力ネットワークに送電します。',
       shop: `チケットで品物と交換します。チケットは軌道エレベーターの便とランダム課題でもらえます（所持 ${this.game.hub.tickets}枚）。`,
     };
-    if (this.hubTab === 'power' && this.game.hub.growthStage < 1) this.hubTab = 'deliver';
     // 同じ設備は置き場所が違っても同じ画面にする（仕様 #686・#688）
     if (this.hubTab === 'workbench') return this.renderCraftStation(this.game.handcraft, this.game.data.buildings.get('craft_table'), tabs);
     const header = this.header(this.hubTab === 'power' ? 'Hub発電所' : 'Hub', subtitles[this.hubTab]);
     let body;
-    if (this.hubTab === 'deliver') body = [taskProgress(this.game.hub), ...this.renderDelivery(), this.renderRandomTask()].filter(Boolean);
+    if (this.hubTab === 'deliver') body = [taskProgress(this.game.hub), ...this.renderDelivery(), this.renderRandomTask(), renderHubRecord(this), renderHubUpgrade(this)].filter(Boolean);
+    else if (this.hubTab === 'overview') body = renderOverview(this);
     else if (this.hubTab === 'unlocks') body = renderUnlocks(this.game, FEATURE_NAMES);
     else if (this.hubTab === 'cloud') body = this.renderCloud();
     else if (this.hubTab === 'shop') body = this.renderShop();
-    else body = this.renderGenerator(this.game.hubBuilding);
+    else body = this.renderGenerator(this.game.hubGenerator);
     return [header, tabs, ...body];
   }
 
@@ -3373,7 +3389,7 @@ export class Panels {
           if (bus.id === 'music') return; // BGM は確認音を鳴らさない（流れている曲の音量がそのまま変わる）
           // 確認音はその項目の音量で鳴らす（機械・環境音はループしか無いので、近い短い音を借りる）
           if (bus.id === 'machine' || bus.id === 'ambient') audio.play(bus.id === 'machine' ? 'machineStart' : 'waterDrop', { bus: bus.id });
-          else audio.play(bus.id === 'ui' ? 'click' : bus.id === 'voice' ? 'voiceAttack' : 'place');
+          else audio.play(bus.id === 'ui' ? 'click' : 'place');
         } });
         return el('div', { class: `field sound-settings__row sound-settings__row--mute${busMuted ? ' is-muted' : ''}` }, [mute, el('span', { text: bus.label }), slider, value]);
       }),
@@ -4029,11 +4045,11 @@ export class Panels {
     if (this.current.kind === 'hub') {
       const hub = this.game.hub;
       // 状態（打ち上げ・帰還・ランダムタスク）が変わったら作り直す
-      const signature = `${hub.state}|${hub.launch ? 1 : 0}|${hub.shuttle ? 1 : 0}|${hub.history.length}|${hub.tickets}|${hub.randomTask.signature}|${hub.dayClock?.day ?? 0}|${this.hubTab === 'power' ? `${Math.floor(this.game.hubBuilding?.fuel?.amount ?? 0)}|${Math.round(this.game.hubBuilding?.generating ?? 0)}` : ''}`;
+      const signature = `${hub.state}|${hub.launch ? 1 : 0}|${hub.shuttle ? 1 : 0}|${hub.history.length}|${hub.tickets}|${hub.randomTask.signature}|${hub.dayClock?.day ?? 0}|${this.hubTab === 'power' ? `${Math.floor(this.game.hubGenerator?.fuel?.amount ?? 0)}|${Math.round(this.game.hubGenerator?.generating ?? 0)}` : this.hubTab === 'overview' ? overviewSignature(this.game) : ''}`;
       const typing = this.panel.contains(document.activeElement) && document.activeElement.matches('input');
       if (this.hubSignature !== signature && !this.transfer.dragging && !typing) {
         this.hubSignature = signature;
-        if (this.hubTab === 'deliver' || this.hubTab === 'shop' || this.hubTab === 'power') this.render();
+        if (this.hubTab === 'deliver' || this.hubTab === 'shop' || this.hubTab === 'power' || this.hubTab === 'overview') this.render();
       }
       const line = this.panel.querySelector('[data-live="shuttle"]');
       const text = hub.launch ? '打ち上げ中…' : `シャトル往復中… 帰還まで${hub.shuttleSecondsLeft}秒（この間に次の課題を選べます）`;

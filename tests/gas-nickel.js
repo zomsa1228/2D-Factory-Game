@@ -35,16 +35,16 @@ const check = (name, ok, detail = '') => {
         for (const entry of list) if (fluid(entry) && entry.amount > (def.fluidCapacity ?? 50)) bad.push(`${recipe.id}:${entry.item} が置き場より多い`);
       }
     }
-    return { bad, menu: game.buildMode.buildableTypes().some((def) => def.id === 'synthesizer') };
+    return { bad, menu: game.buildMode.buildableTypes().some((def) => ['synthesizer', 'roaster', 'blast_furnace'].includes(def.id)) };
   });
   check('材料と完成品の数が、設備の出入口と置き場に収まる', data.bad.length === 0, data.bad.join(', '));
-  check('合成機は建築メニューに出ない', !data.menu);
+  check('合成機・焙焼炉・高炉は建築メニューに出ない', !data.menu);
 
   // 2. 新しいレシピが1台ずつ動く（電気と材料はその場で与える）
   const made = await page.evaluate(() => {
     game.setCreative(true, { silent: true });
     const { factory, data } = game;
-    const ids = ['ammonia', 'split_water', 'split_air_co2', 'split_ammonia', 'split_ammonia_pure', 'ozone', 'nickel_oxide', 'nickel_ingot', 'nickel_ingot_coal', 'pure_nickel', 'refine_coke',
+    const ids = ['ammonia', 'split_water', 'split_air_co2', 'split_ammonia', 'split_ammonia_pure', 'ozone', 'nickel_ingot', 'pure_nickel', 'refine_coke',
       'urea_fertilizer', 'urea_fertilizer_yield', 'semiconductor_ozone', 'fuel_cell', 'nimh_battery', 'nimh_battery_pure', 'pack_ozone', 'pack_carbon_monoxide', 'unpack_carbon_dioxide'];
     const result = {};
     for (const id of ids) {

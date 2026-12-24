@@ -760,7 +760,7 @@
     },
     {
       "id": "battery",
-      "name": "蓄電池",
+      "name": "蓄電所 Mk.1",
       "kind": "battery",
       "category": "power",
       "model": "battery",
@@ -773,6 +773,17 @@
       "capacityMWh": 100,
       "rateMW": 100,
       "cost": [
+        {
+          "item": "nimh_battery",
+          "amount": 10
+        },
+        {
+          "item": "steel_beam",
+          "amount": 10
+        }
+      ],
+      "costVersion": 2,
+      "previousCost": [
         {
           "item": "iron_plate",
           "amount": 20
@@ -822,6 +833,188 @@
         }
       ],
       "generatorSameAs": "biomass_burner"
+    },
+    {
+      "id": "hub_giant",
+      "name": "Hub",
+      "kind": "hub",
+      "model": "hub_giant",
+      "size": {
+        "width": 28,
+        "depth": 22,
+        "height": 3
+      },
+      "core": {
+        "x": 0,
+        "z": 0,
+        "width": 3,
+        "depth": 3
+      },
+      "placement": "ground",
+      "buildable": true,
+      "cost": [
+        {
+          "item": "hub_parts",
+          "amount": 1
+        }
+      ],
+      "unlockedAtStart": true,
+      "category": "special",
+      "description": "納品・技術解放の拠点。壁で囲まれた28×22マスの施設で、チュートリアルを進めると中の施設が増える。平らで空いた所に、「Hubの部品一式」で建てる（向きは変えられない）。空いた床には、ほかの設備も置ける。どこを撤去しても全体が一度に片付き、部品一式に戻る。空いた床に置いた設備の素材と中身は、出口の前のチェストに入る。保管したアイテムは失われない。ワールドに1つだけ。"
+    },
+    {
+      "id": "hub_delivery",
+      "name": "納品端末",
+      "kind": "hub_facility",
+      "hubTab": "deliver",
+      "category": "special",
+      "model": "hub_delivery",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub の中の、ロケットの横の端末。納品と課題を見て、品物を納める。"
+    },
+    {
+      "id": "hub_storage",
+      "name": "Hubの倉庫",
+      "kind": "hub_facility",
+      "hubTab": "cloud",
+      "category": "special",
+      "model": "storage",
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub の中の倉庫。クラウド倉庫を開く。"
+    },
+    {
+      "id": "hub_notice",
+      "name": "掲示板",
+      "kind": "hub_facility",
+      "hubTab": "deliver",
+      "category": "special",
+      "model": "hub_notice",
+      "size": {
+        "width": 4,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub の中央の大きな掲示板。納品と課題を見る。"
+    },
+    {
+      "id": "hub_market",
+      "name": "ショップ",
+      "kind": "hub_facility",
+      "hubTab": "shop",
+      "category": "special",
+      "model": "hub_market",
+      "size": {
+        "width": 3,
+        "depth": 2,
+        "height": 2
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub の中の売店。チケットで品物を買う。"
+    },
+    {
+      "id": "hub_terminal",
+      "name": "拠点端末",
+      "kind": "hub_facility",
+      "hubTab": "overview",
+      "category": "special",
+      "model": "hub_terminal",
+      "size": {
+        "width": 3,
+        "depth": 1,
+        "height": 1.6
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "HQ の中の端末。課題と解放の進み具合、町の一覧、電力網をまとめて見る。"
+    },
+    {
+      "id": "hub_ammo",
+      "name": "弾薬補給",
+      "kind": "hub_facility",
+      "category": "special",
+      "model": "hub_ammo",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1.6
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "射撃場の弾薬箱。手に持っている銃や弓に補給する。射撃場の中では弾が減らず、外へは持ち出せない。",
+      "rangeSupply": true
+    },
+    {
+      "id": "hub_challenge",
+      "name": "チャレンジ端末",
+      "kind": "challenge_terminal",
+      "category": "special",
+      "model": "hub_challenge",
+      "size": {
+        "width": 9,
+        "depth": 9,
+        "height": 1.8
+      },
+      "area": 9,
+      "terminalCell": {
+        "x": -1,
+        "z": 4
+      },
+      "boxCell": {
+        "x": -1,
+        "z": 3
+      },
+      "placement": "ground",
+      "buildable": false,
+      "hubPart": true,
+      "cost": [],
+      "description": "Hub の中の、9×9のチャレンジエリアの端末。端末で段階を選び、エリアの排出口から出る資源をベルトで投入口へ運ぶ。1分間に届いた数が目標に届けばクリア（チケットと称号）。"
+    },
+    {
+      "id": "hub_chest",
+      "name": "Hubのチェスト",
+      "kind": "storage",
+      "category": "storage",
+      "model": "storage_small",
+      "legacy": true,
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "ground",
+      "stacks": 24,
+      "manualOnly": true,
+      "takeOnly": true,
+      "unlockedWith": "hub_giant",
+      "cost": [],
+      "description": "Hub を撤去したときに出口の前にできるチェスト。Hub の空いた床に置いていた設備の素材と中身が全部入っている（いくらでも入る）。物を入れることはできず、空になれば撤去できる。"
     },
     {
       "id": "escape_pod",
@@ -890,7 +1083,8 @@
       "buildable": false,
       "hubPart": true,
       "cost": [],
-      "description": "Hub 複合施設の司令部にある PC と Logi の通信台。クラウド倉庫を開く。隣のベッドが最初の復活地点。"
+      "description": "Hub 複合施設の司令部にある PC と Logi の通信台。クラウド倉庫を開く。隣のベッドが最初の復活地点。",
+      "legacy": true
     },
     {
       "id": "hub_board",
@@ -908,7 +1102,8 @@
       "buildable": false,
       "hubPart": true,
       "cost": [],
-      "description": "Hub 複合施設の中央の掲示板。納品と課題を見る（Hub の「納品」と同じ）。"
+      "description": "Hub 複合施設の中央の掲示板。納品と課題を見る（Hub の「納品」と同じ）。",
+      "legacy": true
     },
     {
       "id": "hub_shop",
@@ -926,7 +1121,8 @@
       "buildable": false,
       "hubPart": true,
       "cost": [],
-      "description": "Hub 複合施設の中央の売店。チケットで品物を買う（Hub の「ショップ」と同じ）。"
+      "description": "Hub 複合施設の中央の売店。チケットで品物を買う（Hub の「ショップ」と同じ）。",
+      "legacy": true
     },
     {
       "id": "hub_power_station",
@@ -944,7 +1140,8 @@
       "buildable": false,
       "hubPart": true,
       "cost": [],
-      "description": "Hub 複合施設の発電所の操作盤。Hub の「発電所」と同じ（燃料を入れる・送電）。"
+      "description": "Hub 複合施設の発電所の操作盤。Hub の「発電所」と同じ（燃料を入れる・送電）。",
+      "legacy": true
     },
     {
       "id": "death_crate",
@@ -3291,7 +3488,7 @@
     },
     {
       "id": "roaster",
-      "name": "焙焼炉",
+      "name": "焙焼炉（旧型）",
       "kind": "processor",
       "category": "production",
       "model": "roaster",
@@ -3332,11 +3529,12 @@
           "amount": 10
         }
       ],
-      "description": "鉱石を空気の中で焼く炉。硫化ニッケル鉱を酸化ニッケルにする。入口は後ろの左、出口は正面の左。"
+      "description": "2.53.0 より前の設備。新しくは建てられない（ニッケルは鋳造炉で作る）。前のセーブに置いてある物は、そのまま硫化ニッケル鉱を酸化ニッケルにし続ける。",
+      "legacy": true
     },
     {
       "id": "blast_furnace",
-      "name": "高炉",
+      "name": "高炉（旧型）",
       "kind": "processor",
       "category": "production",
       "model": "blast_furnace",
@@ -3348,7 +3546,7 @@
       "placement": "ground",
       "inputSlots": 1,
       "outputSlots": 1,
-      "defaultRecipe": "nickel_ingot",
+      "defaultRecipe": "nickel_ingot_blast",
       "powerMW": 20,
       "defaultClockSpeed": 1.0,
       "ports": [
@@ -3388,7 +3586,8 @@
           "amount": 2
         }
       ],
-      "description": "酸化ニッケルを石油コークス（または石炭）と熱してニッケルインゴットにする。後ろの2つがベルトの入口（どちらに何を入れてもよい）、正面の左が出口。"
+      "description": "2.53.0 より前の設備。新しくは建てられない（ニッケルは鋳造炉で作る）。前のセーブに置いてある物は、そのまま酸化ニッケルと石油コークス（または石炭）からニッケルインゴットを作り続ける。",
+      "legacy": true
     },
     {
       "id": "synthesizer",
@@ -4883,7 +5082,7 @@
           "amount": 10
         }
       ],
-      "description": "2種類の素材を一緒に溶かす炉。鉄鉱石＋石炭で鋼鉄インゴット、アルミくずでアルミインゴット。入口は後ろに2つ、出口は正面の左。",
+      "description": "2種類の素材を一緒に溶かす炉。鉄鉱石＋石炭で鋼鉄インゴット、硫化ニッケル鉱＋石炭（または石油コークス）でニッケルインゴット、銅＋亜鉛で真鍮インゴット、アルミくずでアルミインゴット。入口は後ろに2つ、出口は正面の左。",
       "modelSize": {
         "width": 2,
         "depth": 2,
@@ -4975,5 +5174,5 @@
       "id": "splitter_smart"
     }
   ],
-  "_sizeRule": "設備の大きさ（2026-12-05 改定）: 単純な装置ほど小さい段にする。段は 1×1 → 1×2 → 2×3 → 3×3 → 3×4 → 4×5 → 5×5（→ 5×6 → 6×7 → 7×7）。入口は後ろの短い辺に同じ向きでそろえ、出口は正面の短い辺にそろえる（横の辺には置かない）。出入口が辺の長さより少ないときは真ん中寄せ。例外: 蓄電池 2×2、液体タンク Mk.1 1×1 / Mk.2 2×2 / Mk.3 3×3、倉庫・採掘機・抽出機・駅・乗り物。modelSize はモデルを作ったときの大きさで、描画はここから合わせる。 1.4.1（2026-12-09 ユーザー「大きくなった方に合わせるのが正解」）: 製錬炉 2×2・製作機 2×3・バイオマス発電機 2×2・クラウド搬入機/搬出機 2×2・石炭発電機 3×4・液体タンク Mk.1 2×2（高さ1.5）に変更。"
+  "_sizeRule": "設備の大きさ（2026-12-05 改定）: 単純な装置ほど小さい段にする。段は 1×1 → 1×2 → 2×3 → 3×3 → 3×4 → 4×5 → 5×5（→ 5×6 → 6×7 → 7×7）。入口は後ろの短い辺に同じ向きでそろえ、出口は正面の短い辺にそろえる（横の辺には置かない）。出入口が辺の長さより少ないときは真ん中寄せ。例外: 蓄電所 2×2、液体タンク Mk.1 1×1 / Mk.2 2×2 / Mk.3 3×3、倉庫・採掘機・抽出機・駅・乗り物。modelSize はモデルを作ったときの大きさで、描画はここから合わせる。 1.4.1（2026-12-09 ユーザー「大きくなった方に合わせるのが正解」）: 製錬炉 2×2・製作機 2×3・バイオマス発電機 2×2・クラウド搬入機/搬出機 2×2・石炭発電機 3×4・液体タンク Mk.1 2×2（高さ1.5）に変更。"
 }

@@ -1,6 +1,6 @@
 /**
  * powerModels.js
- * 電力設備の固有モデル（電柱・電線・バイオマス発電機・石炭発電機・蓄電池）と、電力不足の表示。
+ * 電力設備の固有モデル（電柱・電線・バイオマス発電機・石炭発電機・蓄電所）と、電力不足の表示。
  * デザインは他の設備と同じ: 生成りパネル＋ガンメタル＋警告帯、細い発光ライン。
  * 規格: ルートは占有範囲の中心・地面の高さ（電柱は頂点、電線は原点）。正面は南（-Z）。
  */
@@ -198,7 +198,7 @@ export function buildCoalGeneratorModel(scene) {
   };
 }
 
-/** 蓄電池（2×2）。側面のゲージが蓄電量で伸びる */
+/** 蓄電所（2×2）。側面のゲージが蓄電量で伸びる */
 export function buildBatteryModel(scene) {
   const root = new TransformNode('battery_root', scene);
   const kit = new ModelKit(scene, 'battery');

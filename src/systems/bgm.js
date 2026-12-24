@@ -5,8 +5,10 @@
  * - いる場所で曲を決める。優先順: Hub 内部 > Hub 周辺 > 町 > バイオーム。
  *   Hub 内部 = 複合施設の敷地（15×15、建つ前は Hub 本体の 5×5）。Hub 周辺 = 敷地の真ん中から HUB_AROUND_RADIUS 以内。
  *   町はエリア判定（systems/areas.js）のまま、BGM だけ1曲（My Hometown）に統合。昼夜で曲は分けない。
- * - 山岳・沖にも曲を付けた（Destiny / Waffle）。風・波の環境音はそのまま重ねる。
+ * - 山岳・沖にも曲を付けた（Destiny / Waffle）。
  * - 場所が変わっても、約4秒そこに留まってから約3秒かけてクロスフェードする（境目を行き来しても曲がばたばた変わらない）。
+ * - Hub を建てるまでは曲を流さず、環境音だけにする。建てたら待たずに曲が始まる（2.52.0、2026-12-24 ユーザー）。
+ * - 環境音はバイオームと昼夜で決まる（BIOME_AMBIENT）。Hub を建てたあとは半分の大きさにして曲と重ねる（2.52.0、2026-12-24 ユーザー）。
  * - 曲のファイルは music/zs/<id>.b64.txt。規約で音源そのままの二次配布が禁止なので、ゲームの中でだけ戻せる形にしてある
  *   （tools/pack-bgm.py で作る。戻すのは unpackBgm）。ファイルが無いとき（公開リポジトリなど）は、前の PeriTune の曲で鳴らす。
  * - 曲は <audio> で鳴らす（スマホのメモリを使いすぎないよう、圧縮したまま再生する）。ファイルは鳴らすときに読む。
@@ -28,7 +30,7 @@ const TRACKS = {
   workshop: { name: 'Workshop', fallback: 'resort' },
 };
 
-/** バイオーム → 曲。ambient は一緒に鳴らす環境音 */
+/** バイオーム → 曲 */
 const BIOME_MUSIC = {
   plains: { track: 'overflow' },
   hills: { track: 'overflow' },
@@ -40,14 +42,35 @@ const BIOME_MUSIC = {
   wetland: { track: 'call_me_again' },
   sea_shallow: { track: 'take_care' },
   seaside: { track: 'access' },
-  mountains: { track: 'destiny', ambient: 'wind' },
-  sea_open: { track: 'waffle', ambient: 'waves' },
+  mountains: { track: 'destiny' },
+  sea_open: { track: 'waffle' },
 };
+/** 弱い風（山岳の風の約3分の1） */
+const SOFT_WIND = 0.35;
+const FIELD = { day: { birds: 1, wind: SOFT_WIND }, night: { insects: 1 } };
+const WOODS = { day: { springBirds: 1 }, night: { owl: 1 } };
+/** バイオーム → 環境音 { 音の名前: 大きさ }。night が無ければ夜も昼と同じ。full は Hub を建てたあとも小さくしない（前からある山岳の風・沖の波） */
+const BIOME_AMBIENT = {
+  plains: FIELD,
+  hills: FIELD,
+  forest: WOODS,
+  woodland: WOODS,
+  plateau: { day: { grass: 1 } },
+  wetland: { day: { pond: 1 }, night: { frogs: 1 } },
+  seaside: { day: { seagull: 1 }, night: { waves: 1 } },
+  sea_shallow: { day: { calmSea: 1 } },
+  desert: { day: { desertWind: 1 } },
+  geyser: { day: { wind: SOFT_WIND } },
+  mountains: { day: { wind: 1 }, full: true },
+  sea_open: { day: { waves: 1 }, full: true },
+};
+/** Hub を建てたあとの環境音の大きさ */
+const AMBIENT_WITH_MUSIC = 0.5;
 const TOWN_TRACK = 'my_hometown';
 const HUB_AROUND_TRACK = 'make_it';
 const HUB_INSIDE_TRACK = 'workshop';
 /** Hub 周辺の広さ（複合施設の真ん中からの距離、マス）。仮値 */
-const HUB_AROUND_RADIUS = 48;
+export const HUB_AROUND_RADIUS = 48;
 /** 複合施設の大きさと、その中の Hub 本体の位置（systems/hub.js の HUB_COMPLEX_SIZE・HUB_AT と同じ） */
 const HUB_SITE = { size: 15, hubX: 5, hubZ: 0 };
 
@@ -81,7 +104,10 @@ export class BgmSystem {
     this.sceneKey = null;
     this.pendingKey = null;
     this.pendingTime = 0;
-    this.ambient = null;
+    /** 鳴らしている環境音の名前 */
+    this.ambient = new Set();
+    /** このワールドを開いてから Hub があったことがあるか（置き直しで撤去しても曲を止めない） */
+    this.hubSeen = false;
     /** 再生機（2つを交互に使う）: [{ id, audio, gain, live, fading }] */
     this.decks = [];
     this.urls = new Map();
@@ -106,6 +132,11 @@ export class BgmSystem {
   hubZone(x, z) {
     const hub = this.game.hubBuilding;
     if (!hub) return null;
+    if (hub.typeId !== 'hub') {
+      if (this.game.factory.giantHub.contains(x, z)) return 'inside';
+      const center = this.game.hubCenter;
+      return Math.hypot(x - center.x, z - center.z) <= HUB_AROUND_RADIUS ? 'around' : null;
+    }
     const built = this.game.hubComplexBuilt;
     const minX = built ? hub.x - HUB_SITE.hubX : hub.x;
     const minZ = built ? hub.z - HUB_SITE.hubZ : hub.z;
@@ -122,13 +153,23 @@ export class BgmSystem {
     const biome = story?.currentBiome?.() ?? 'plains';
     const position = story?.playerPosition?.() ?? game.player.position;
     const entry = BIOME_MUSIC[biome] ?? BIOME_MUSIC.plains;
-    const ambient = entry.ambient ?? null;
+    if (!this.hubSeen && !game.hubBuilding) return { key: 'before_hub', track: null, ambient: this.ambientOf(biome, 1) };
+    this.hubSeen = true;
+    const ambient = this.ambientOf(biome, AMBIENT_WITH_MUSIC);
     const hub = this.hubZone(position.x, position.z);
     if (hub === 'inside') return { key: 'hub_inside', track: HUB_INSIDE_TRACK, ambient };
     if (hub === 'around') return { key: 'hub_around', track: HUB_AROUND_TRACK, ambient };
     if (game.areas?.townAt?.(position.x, position.z)) return { key: 'town', track: TOWN_TRACK, ambient };
     // 同じ曲を使うバイオーム同士は同じ場面にする（草原→丘陵で曲を最初からにしない）
     return { key: `b_${entry.track}`, track: entry.track, ambient };
+  }
+
+  /** バイオームと昼夜で決まる環境音 { 音の名前: 大きさ } */
+  ambientOf(biome, scale) {
+    const entry = BIOME_AMBIENT[biome] ?? BIOME_AMBIENT.plains;
+    const sounds = (this.game.dayClock?.isNight && entry.night) || entry.day;
+    if (entry.full || scale === 1) return sounds;
+    return Object.fromEntries(Object.entries(sounds).map(([name, level]) => [name, level * scale]));
   }
 
   update(dt) {
@@ -148,8 +189,8 @@ export class BgmSystem {
     }
     if (scene.key !== this.pendingKey) {
       this.pendingKey = scene.key;
-      // 最初の1曲（ゲーム開始直後）は待たずに流す
-      this.pendingTime = this.sceneKey === null ? DWELL_SECONDS : 0;
+      // 最初の1曲（ゲーム開始直後・Hub を建てた直後）は待たずに流す
+      this.pendingTime = this.sceneKey === null || this.sceneKey === 'before_hub' ? DWELL_SECONDS : 0;
     }
     this.pendingTime += step;
     if (this.pendingTime < DWELL_SECONDS) return;
@@ -160,10 +201,10 @@ export class BgmSystem {
   }
 
   keepAmbient(scene) {
-    const want = scene.ambient ?? null;
-    if (this.ambient && this.ambient !== want) this.audio.setLoop(this.ambient, 0);
-    if (want) this.audio.setLoop(want, 1);
-    this.ambient = want;
+    const want = scene.ambient ?? {};
+    for (const name of this.ambient) if (!want[name]) this.audio.setLoop(name, 0);
+    for (const [name, level] of Object.entries(want)) this.audio.setLoop(name, level);
+    this.ambient = new Set(Object.keys(want));
   }
 
   /** 曲のファイルを読んで、使える URL を返す（Blob にしておくので、ループのたびにネットへ行かない）。無ければ PeriTune の曲 */
@@ -283,8 +324,8 @@ export class BgmSystem {
     const ctx = this.audio?.ctx;
     this.switchToken = (this.switchToken ?? 0) + 1;
     if (ctx) for (const deck of this.decks) if (deck.live) this.fadeOut(deck, ctx.currentTime);
-    if (this.ambient) this.audio.setLoop(this.ambient, 0);
-    this.ambient = null;
+    for (const name of this.ambient) this.audio.setLoop(name, 0);
+    this.ambient.clear();
     this.sceneKey = null;
   }
 }

@@ -492,6 +492,41 @@ export class GunGlbLibrary {
   }
 }
 
+/** 散弾の筒の色。撃ったあとに飛ぶ薬莢（firstPersonAim.js）と同じ赤 */
+const SHELL_HULL_COLOR = '#a8322b';
+
+/** 散弾の筒だけを赤くする。パックの色は筒が黒く、底だけ金色。底の金具は長さの後ろ約3割（+Z 側） */
+function paintShellHull(mesh, brass, scene) {
+  const pos = mesh.getVerticesData('position');
+  const indices = mesh.getIndices();
+  if (!pos || !indices) return;
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 2; i < pos.length; i += 3) {
+    min = Math.min(min, pos[i]);
+    max = Math.max(max, pos[i]);
+  }
+  const rim = min + (max - min) * 0.71;
+  const hull = [];
+  const base = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const tri = [indices[i], indices[i + 1], indices[i + 2]];
+    const z = (pos[tri[0] * 3 + 2] + pos[tri[1] * 3 + 2] + pos[tri[2] * 3 + 2]) / 3;
+    (z < rim ? hull : base).push(...tri);
+  }
+  const red = new StandardMaterial(`${brass.name}_hull`, scene);
+  red.diffuseColor = Color3.FromHexString(SHELL_HULL_COLOR).scale(0.5); // 灯りが強いので、そのままだとピンクに飛ぶ
+  red.specularColor = new Color3(0.2, 0.2, 0.2);
+  const both = new BABYLON.MultiMaterial(`${brass.name}_shell`, scene);
+  both.subMaterials = [red, brass];
+  const count = mesh.getTotalVertices();
+  mesh.setIndices([...hull, ...base]);
+  mesh.subMeshes = [];
+  new BABYLON.SubMesh(0, 0, count, 0, hull.length, mesh);
+  new BABYLON.SubMesh(1, 0, count, hull.length, base.length, mesh);
+  mesh.material = both;
+}
+
 /**
  * アタッチメント・マズルフラッシュ・弾のモデル（パックの物）。1つずつ初めて使うときに読み込む。
  * kind: 'att' | 'flash' | 'ammo'
@@ -536,6 +571,7 @@ export class ArsenalPartLibrary {
           if ((src.alpha ?? 1) < 1 || /glass|lens/i.test(src.name)) mat.alpha = Math.min(0.6, src.alpha ?? 0.6);
           mat.specularColor = new Color3(0.2, 0.2, 0.2);
           mesh.material = mat;
+          if (kind === 'ammo' && id.startsWith('ammo_12_gauge')) paintShellHull(mesh, mat, this.scene);
         }
         this.entries.set(key, container);
         this.version += 1;

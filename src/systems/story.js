@@ -139,9 +139,8 @@ export class StorySystem {
   }
 
   hubCenter() {
-    const hub = this.game.hubBuilding;
-    const def = this.game.data.buildings.get('hub');
-    if (hub) return { x: hub.x + def.size.width / 2, z: hub.z + def.size.depth / 2 };
+    const center = this.game.hubCenter;
+    if (center) return center;
     const spawn = this.game.layout.spawn;
     return { x: spawn.x, z: spawn.z };
   }

@@ -139,9 +139,20 @@ export function buildingCells(def, building) {
     }
     return [{ x: building.x, y, z: building.z }];
   }
+  if (def.core) {
+    // 巨大Hub（giantHub.js）: 本体の体はロケット発射台だけ。ほかの施設は部品として別に置く
+    const cells = [];
+    for (let dx = 0; dx < def.core.width; dx += 1) {
+      for (let dz = 0; dz < def.core.depth; dz += 1) {
+        const cell = localToWorldCell(def, building, def.core.x + dx, def.core.z + dz);
+        for (let level = y; level < y + (def.size.height ?? 1); level += 1) cells.push({ x: cell.x, y: level, z: cell.z });
+      }
+    }
+    return cells;
+  }
   if (def.area) {
     // エリア一体のチャレンジ端末（2026-12-22 仕様）: ふさぐのは端末の1マスだけ。床の上にはベルトなどを置ける（重なりは factory.challengeAreas で見る）
-    const terminal = localToWorldCell(def, building, 0, 0);
+    const terminal = terminalCellOf(def, building);
     return Array.from({ length: Math.ceil(def.size.height ?? 1) }, (_, level) => ({ x: terminal.x, y: y + level, z: terminal.z }));
   }
   const height = def.size.height ?? 1;
@@ -159,12 +170,18 @@ export function groundCells(def, building) {
 
 /** 床で覆う地面のセル（草花の非表示用）。エリア一体の設備はエリア全体 */
 export function coveredCells(def, building) {
-  return def.area ? footprintCells(building.x, building.z, def.size, building.rotation) : groundCells(def, building);
+  return def.area || def.core ? footprintCells(building.x, building.z, def.size, building.rotation) : groundCells(def, building);
+}
+
+/** エリア一体のチャレンジ端末の、端末のマス（ふつうはエリアの角。巨大Hubではエリアの西隣 = def.terminalCell） */
+export function terminalCellOf(def, building) {
+  return localToWorldCell(def, building, def.terminalCell?.x ?? 0, def.terminalCell?.z ?? 0);
 }
 
 /** 近づいて操作する所の長方形（ワールドの南西角と大きさ）。エリア一体の設備は端末のマス、ほかは占有範囲 */
 export function interactionRect(def, building) {
-  if (def.area) return { ...localToWorldCell(def, building, 0, 0), width: 1, depth: 1 };
+  if (def.area) return { ...terminalCellOf(def, building), width: 1, depth: 1 };
+  if (def.core) return { ...localToWorldCell(def, building, def.core.x, def.core.z), width: def.core.width, depth: def.core.depth };
   return { x: building.x, z: building.z, ...rotatedSize(def.size, building.rotation) };
 }
 

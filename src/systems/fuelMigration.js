@@ -33,6 +33,29 @@ export function migrateGasRecipes(saved) {
   }
 }
 
+const OLD_ASSEMBLER_AMMO = new Set(['ammo_rifle', 'ammo_smg', 'ammo_handgun', 'ammo_shotgun', 'ammo_sniper', 'ammo_lmg']);
+
+/**
+ * 作り方が変わった設備を直す（弾の材料とニッケルの作り直し）。
+ * - 無煙火薬の弾の組立機: 弾は製造機で作るようになったので、レシピなしで止める（2026-12-24 ユーザー決定「弾薬工場は作り直しする」）。
+ *   中の材料と完成品は残り、レシピを選ぶか撤去すると持ち物へ戻る。
+ * - 高炉: 置いてある高炉だけが使う古いレシピに付け替えて、動かし続ける。
+ * 同じIDの新しいレシピは別の設備の物なので、この設備に付いていれば必ず前のセーブの物。版の番号は要らない。
+ * @returns {number} 止めた弾の組立機の数
+ */
+export function migrateOldRecipes(saved) {
+  let stopped = 0;
+  for (const building of saved?.factory?.buildings ?? []) {
+    if (building.typeId === 'assembler' && OLD_ASSEMBLER_AMMO.has(building.recipeId)) {
+      building.recipeId = ''; // null だと、置き直すときに設備の初めのレシピになる
+      building.progress = 0;
+      stopped += 1;
+    }
+    if (building.typeId === 'blast_furnace' && building.recipeId === 'nickel_ingot') building.recipeId = 'nickel_ingot_blast';
+  }
+  return stopped;
+}
+
 /** 液体燃料 → パック燃料。'constructor' など Object の元からある名前に当たらないよう、自分のキーだけ見る（2.10.0 で修正） */
 function packagedOf(id) {
   return typeof id === 'string' && Object.hasOwn(FUEL_TO_PACKAGED, id) ? FUEL_TO_PACKAGED[id] : undefined;

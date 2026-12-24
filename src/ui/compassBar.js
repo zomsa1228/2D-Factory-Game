@@ -35,9 +35,7 @@ export class CompassBar {
     const now = performance.now();
     if (now - this.hubCheckedAt > 2000) {
       this.hubCheckedAt = now;
-      const hub = this.game.hubBuilding;
-      const def = this.game.data.buildings.get('hub');
-      this.hubPos = hub ? { x: hub.x + def.size.width / 2, z: hub.z + def.size.depth / 2 } : null;
+      this.hubPos = this.game.hubCenter;
     }
     return this.hubPos;
   }

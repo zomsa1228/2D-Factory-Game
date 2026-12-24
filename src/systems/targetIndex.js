@@ -11,6 +11,7 @@
  * - 鉱床 → その上の採掘機の対応表（minerByNode）もここで持つ。採掘機の下の鉱床は区画から外す。
  */
 import { rotatedSize } from '../world/buildGrid.js';
+import { interactionRect } from './shapes.js';
 
 /** 区画の大きさ（マス） */
 export const REGION_SIZE = 16;
@@ -83,7 +84,9 @@ export class TargetIndex {
     }
     if (!isTargetableBuilding(def)) return;
     const size = rotatedSize(def.size, building.rotation);
-    this.add(`b:${building.id}`, 'building', building, building.x, building.z, building.x + size.width, building.z + size.depth);
+    // 端末がエリアの外にある物（巨大Hubのチャレンジ）は、端末のマスまで広げる
+    const at = interactionRect(def, building);
+    this.add(`b:${building.id}`, 'building', building, Math.min(building.x, at.x), Math.min(building.z, at.z), Math.max(building.x + size.width, at.x + at.width), Math.max(building.z + size.depth, at.z + at.depth));
   }
 
   /** 建物が無くなった。採掘機なら下の鉱床（node）を候補に戻す */

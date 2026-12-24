@@ -567,15 +567,78 @@ export function buildHubModel(scene) {
   let shownGrowth = null; // 今見せている育ち具合（null=まだ決めていない）
   const pops = new Map(); // 区画 → 出てくる動きの経過秒
 
+  const pad = { x: -1.3, y: 0.505, z: -0.75 }; // 2026-12-17: 発射台から 11cm 浮いていた → 噴射口が台に乗る高さ
+  const launch = buildLaunchSite(scene, root, pad, { x: -1.3, y: 0.32, z: -2.05 });
+  const { shuttle, emitSmokeAt } = launch;
+
+  let time = 0;
+  return {
+    root,
+    shuttle,
+    /**
+     * シャトル演出。launchStage: 打ち上げの段（alarm〜liftoff）。shuttleProgress: 0〜1 の往復（null=発射台）。
+     * 往路は轟音でゆっくり上昇しつつ加速、復路は最後の数秒でスラスターを噴かしながら静かに降りて着陸する。
+     */
+    animate(deltaSeconds, state) {
+      time += deltaSeconds;
+      radar.rotation.y += deltaSeconds * 0.8;
+      const stage = state.launchStage;
+      const alarming = stage && ['alarm', 'close', 'convey', 'lock', 'liftoff'].includes(stage.id);
+      beacon.emissiveColor.set(Math.sin(time * (alarming ? 14 : 3)) > 0 ? 1 : 0.25, 0.2, 0.15);
+      burner.animate(deltaSeconds, { generating: state.generating ?? 0 });
+
+      // 育ち具合（仕様5.2）: 増えた区画は、煙を出しながら少し弾んで出てくる。最初の1回（読み込み）はそのまま出す
+      const growth = state.growth ?? 3;
+      if (growth !== shownGrowth) {
+        for (const [name, node] of Object.entries(sections)) {
+          const show = growth >= sectionNeed[name];
+          const wasShown = shownGrowth !== null && shownGrowth >= sectionNeed[name];
+          node.setEnabled(show);
+          if (show && !wasShown && shownGrowth !== null) {
+            pops.set(name, 0);
+            for (let i = 0; i < 6; i += 1) emitSmokeAt(node.position.x, node.position.y, node.position.z, 0.9);
+          }
+          if (!show) pops.delete(name);
+        }
+        shownGrowth = growth;
+      }
+      for (const [name, elapsed] of pops) {
+        const t = elapsed + deltaSeconds;
+        const node = sections[name];
+        if (t >= 0.7) {
+          node.scaling.setAll(1);
+          pops.delete(name);
+          continue;
+        }
+        pops.set(name, t);
+        // 0→1.12→1 に弾む（縦は少し遅れて伸びる）
+        const k = t / 0.7;
+        const spring = 1 + Math.sin(k * Math.PI * 1.5) * (1 - k) * 0.35;
+        const grow = Math.min(1, k * 2.2);
+        node.scaling.set(grow * spring, Math.min(1, k * 1.8) * spring, grow * spring);
+      }
+
+      launch.animate(deltaSeconds, state);
+    },
+  };
+}
+
+/**
+ * シャトルと、その横の納品コンテナ（ロケットへ運ぶ短いベルト付き）。root の下に作り、打ち上げ・往復・着陸を動かす。
+ * 小さい Hub と巨大Hub の両方で使う。
+ * @param {{x:number, y:number, z:number}} pad シャトルの噴射口が乗る所
+ * @param {{x:number, y:number, z:number, turn?:number}} depotAt コンテナの台の位置。turn = 台の向き（0 でロケットが +Z 側）
+ */
+export function buildLaunchSite(scene, root, pad, depotAt) {
   const shuttle = buildShuttleModel(scene);
   shuttle.root.parent = root;
-  const pad = { x: -1.3, y: 0.505, z: -0.75 }; // 2026-12-17: 発射台から 11cm 浮いていた → 噴射口が台に乗る高さ
   shuttle.root.position.set(pad.x, pad.y, pad.z);
 
   // ロケットの横の倉庫（納品物の入るコンテナ）と、ロケットへ運ぶ短いベルト（1.0.0 仕様 5.4・5.5）
   const depot = new TransformNode('hub_depot', scene);
   depot.parent = root;
-  depot.position.set(-1.3, 0.32, -2.05);
+  depot.position.set(depotAt.x, depotAt.y, depotAt.z);
+  depot.rotation.y = depotAt.turn ?? 0;
   const depotKit = new ModelKit(scene, 'hub_depot_mesh');
   depotKit.box(PALETTE.frame, 0.9, 0.08, 0.7, 0, 0, 0);
   depotKit.box(PALETTE.rubber, 0.16, 0.05, 1.0, 0, 0.08, 0.55); // ベルト
@@ -638,52 +701,13 @@ export function buildHubModel(scene) {
   let smokeTimer = 0;
   const landing = { flying: false, age: 9 };
   return {
-    root,
     shuttle,
-    /**
-     * シャトル演出。launchStage: 打ち上げの段（alarm〜liftoff）。shuttleProgress: 0〜1 の往復（null=発射台）。
-     * 往路は轟音でゆっくり上昇しつつ加速、復路は最後の数秒でスラスターを噴かしながら静かに降りて着陸する。
-     */
+    emitSmokeAt,
+    /** state: { launchStage, shuttleProgress, roundTripSeconds, ready, filled } */
     animate(deltaSeconds, state) {
       time += deltaSeconds;
-      radar.rotation.y += deltaSeconds * 0.8;
       const stage = state.launchStage;
-      const alarming = stage && ['alarm', 'close', 'convey', 'lock', 'liftoff'].includes(stage.id);
-      beacon.emissiveColor.set(Math.sin(time * (alarming ? 14 : 3)) > 0 ? 1 : 0.25, 0.2, 0.15);
-      burner.animate(deltaSeconds, { generating: state.generating ?? 0 });
       readyLamp.emissiveColor.set(state.ready ? 0.3 : 0.1, state.ready ? 1 : 0.35, state.ready ? 0.7 : 0.3);
-
-      // 育ち具合（仕様5.2）: 増えた区画は、煙を出しながら少し弾んで出てくる。最初の1回（読み込み）はそのまま出す
-      const growth = state.growth ?? 3;
-      if (growth !== shownGrowth) {
-        for (const [name, node] of Object.entries(sections)) {
-          const show = growth >= sectionNeed[name];
-          const wasShown = shownGrowth !== null && shownGrowth >= sectionNeed[name];
-          node.setEnabled(show);
-          if (show && !wasShown && shownGrowth !== null) {
-            pops.set(name, 0);
-            for (let i = 0; i < 6; i += 1) emitSmokeAt(node.position.x, node.position.y, node.position.z, 0.9);
-          }
-          if (!show) pops.delete(name);
-        }
-        shownGrowth = growth;
-      }
-      for (const [name, elapsed] of pops) {
-        const t = elapsed + deltaSeconds;
-        const node = sections[name];
-        if (t >= 0.7) {
-          node.scaling.setAll(1);
-          pops.delete(name);
-          continue;
-        }
-        pops.set(name, t);
-        // 0→1.12→1 に弾む（縦は少し遅れて伸びる）
-        const k = t / 0.7;
-        const spring = 1 + Math.sin(k * Math.PI * 1.5) * (1 - k) * 0.35;
-        const grow = Math.min(1, k * 2.2);
-        node.scaling.set(grow * spring, Math.min(1, k * 1.8) * spring, grow * spring);
-      }
-
       // 倉庫のコンテナ: 待機中は開いている。閉じる→ベルトでロケットへ→消える。シャトルが戻るまで空
       let lidAngle = -1.1;
       let crateZ = 0;
@@ -823,6 +847,8 @@ const ORE_COLORS = {
   sulfur: ['#c9b232', '#f0dc5a'],
   bauxite: ['#a4533a', '#cf7c5a'],
   nickel_ore: ['#8c7f45', '#cdbd72', '#4d5247'],
+  lead_ore: ['#4f5670', '#8b95b8', '#2f3340'],
+  zinc_ore: ['#7d4f3c', '#b9c6c2', '#6d6a62'],
 };
 
 export function buildOreNodeModel(scene, purity, random, resource = 'iron_ore') {

@@ -30,6 +30,8 @@ import { slopeHeight } from './slopeShape.js';
 
 export const CHUNK = 64;
 const CHUNK_MASK = CHUNK - 1;
+/** 生成5から、スタートの周りで平らにする半径（28×22の巨大Hubの対角の半分 17.8 に余裕を足した広さ） */
+const GIANT_SITE_RADIUS = 22;
 const NODE_CELL = 32; // 鉱床の区画の大きさ
 
 const PURITY_TABLE = [
@@ -131,6 +133,8 @@ export class ChunkedWorld {
     this.clearRadius = Math.max(hubSize.width, hubSize.depth) / 2 + (worldConfig.startClearRadius ?? 7);
     /** スタート地点の周りの平らな範囲（ここから外へ向かって起伏が出てくる） */
     this.flatRadius = this.params.startFlatRadius ?? 40;
+    /** スタートの周りで必ず平らにする広さ。生成5からは、巨大Hub（28×22）が入る広さ */
+    this.siteRadius = (worldConfig.generator ?? 1) >= 5 ? GIANT_SITE_RADIUS : this.clearRadius + 2;
 
     const s = this.seed;
     this.noise = {
@@ -361,7 +365,7 @@ export class ChunkedWorld {
     const cx = x + 0.5;
     const cz = z + 0.5;
     const startDistance = Math.hypot(cx - this.hubCenter.x, cz - this.hubCenter.z);
-    const startFade = smoothstep(this.clearRadius + 2, this.flatRadius + this.clearRadius, startDistance);
+    const startFade = smoothstep(this.siteRadius, this.flatRadius + this.siteRadius, startDistance);
     const nearStart = 1 - smoothstep(this.clearRadius + 30, this.clearRadius + 90, startDistance);
 
     const biomeScale = p.biomeScale ?? 1 / 650;
@@ -439,7 +443,7 @@ export class ChunkedWorld {
     else if (mountains > 3.5 && this.mountainsIndex >= 0) biome = this.mountainsIndex;
     else if (plateauT > 0.5 && this.plateauIndex >= 0) biome = this.plateauIndex;
     else if (isGeyser && this.geyserIndex >= 0) biome = this.geyserIndex;
-    if (startDistance < this.clearRadius + 4) biome = this.plainsIndex;
+    if (startDistance < this.siteRadius + 2) biome = this.plainsIndex;
 
     out.deep = 0;
     let lake = 0;
@@ -449,7 +453,8 @@ export class ChunkedWorld {
       if ((isSea && isOpenSea) || (isBigRiver && bigDistance < bigHalf - 1.5)) out.deep = 1;
     } else {
       const lakeThreshold = this.biomes[biome].lakes;
-      if (lakeThreshold && level === 0 && height < 0.7) {
+      const onSite = this.generator >= 5 && startDistance < this.siteRadius + 2;
+      if (lakeThreshold && !onSite && level === 0 && height < 0.7) {
         const lakeScale = p.lakeScale ?? 1 / 38;
         if (n.lake(cx * lakeScale, cz * lakeScale) > lakeThreshold - 0.08) lake = 1;
       }
@@ -743,7 +748,8 @@ export class ChunkedWorld {
         const dx = x + 0.5 - this.hubCenter.x;
         const dz = z + 0.5 - this.hubCenter.z;
         const distance = Math.hypot(dx, dz);
-        if (distance < this.clearRadius + 9 && distance > this.clearRadius + 2 && Math.abs(Math.atan2(dz, dx) - Math.PI * 0.75) < 0.6) treeChance = 0.3;
+        const grove = this.generator >= 5 ? { from: this.siteRadius, to: this.siteRadius + 8 } : { from: this.clearRadius + 2, to: this.clearRadius + 9 };
+        if (distance < grove.to && distance > grove.from && Math.abs(Math.atan2(dz, dx) - Math.PI * 0.75) < 0.6) treeChance = 0.3;
         let kind = null;
         if (roll < treeChance) kind = 'tree';
         else if (roll > 1 - (biome.rocks ?? 0)) kind = 'rock';
@@ -841,7 +847,8 @@ export class ChunkedWorld {
     (this.config.starterNodes ?? ['iron_ore']).forEach((resource, order) => {
       for (let tries = 0; tries < 200; tries += 1) {
         const angle = (order / 4) * Math.PI * 2 - Math.PI / 4 + (random() - 0.5) * 0.8;
-        const distance = this.clearRadius + 1 + random() * 5 + order;
+        // 生成5: 最初の4つの鉱床は、巨大Hubの敷地の外の20〜28マスに置く
+        const distance = this.generator >= 5 ? 20.5 + random() * 7 : this.clearRadius + 1 + random() * 5 + order;
         const x = Math.floor(this.hubCenter.x + Math.cos(angle) * distance) - 1;
         const z = Math.floor(this.hubCenter.z + Math.sin(angle) * distance) - 1;
         if (place(resource, order === 0 ? 'normal' : pickPurity(random()), x, z)) break;

@@ -102,9 +102,7 @@ export class SoundHooks {
     // プレイヤーがダメージを受けた
     events.on('player:damaged', ({ reason }) => {
       audio.play(reason === 'fall' ? 'hurtFall' : 'hurt');
-      this.damageVoice();
     });
-    this.setupVoice();
 
     // 建築: 建築モードでプレイヤーが置いた・壊したときだけ（ロードや自動配置では鳴らさない）
     events.on('building:placed', (building) => {
@@ -162,10 +160,7 @@ export class SoundHooks {
       if (detail?.crafted) audio.play('craft');
     });
     // 打ち上げの演出（1.0.0 仕様 5.5）: ボタン→警告音、コンテナが閉まる、ベルトでガシャン、ロック、扉（警告音は止まる）、カウントダウン、再び警告音とロケット
-    const hubAt = () => {
-      const hub = game.hubBuilding;
-      return hub ? { x: hub.x + 2.5, z: hub.z + 2.5 } : null;
-    };
+    const hubAt = () => game.launchPad;
     events.on('hub:launchPressed', () => audio.play('hubAlarm'));
     events.on('hub:launchStage', (stage) => {
       const at = hubAt();
@@ -236,96 +231,6 @@ export class SoundHooks {
     }, true);
   }
 
-  /*
-   * 主人公の声（効果音ラボ「僧侶見習いの女の子」）。うるさくならないように:
-   * - 声どうしは重ねない（audio.js の VOICE_GAP）。同じ声にも間隔（minGap）がある
-   * - 攻撃の声は毎回ではなく確率で（剣・ピストル 35%、連射のライフル 6%）
-   * - 採掘・設置・手作りなど繰り返す作業には声を付けない（合うセリフがなく、くり返しで耳につくため）
-   */
-  setupVoice() {
-    const { game } = this;
-    const audio = game.audio;
-    const { events } = game;
-    this.lowHealthSaid = false;
-    // 攻撃: 「えいっ！」「そこです！」「当たって！」
-    events.on('combat:attack', ({ equip }) => {
-      const chance = equip.type === 'auto' ? 0.06 : ['melee', 'thrust', 'single', 'shotgun'].includes(equip.type) ? 0.35 : 0;
-      if (Math.random() < chance) audio.play('voiceAttack');
-    });
-    // 標的を倒した: 「やりました！」（ときどき）
-    events.on('combat:hit', ({ killed, target }) => {
-      if (killed && !target?.animal && Math.random() < 0.5) setTimeout(() => audio.play('voiceWin'), 350);
-    });
-    // Hub の課題・シャトル: 「やりました！」
-    events.on('hub:taskCompleted', () => setTimeout(() => audio.play('voiceWin'), 500));
-    events.on('hub:shuttleLaunched', () => setTimeout(() => audio.play('voiceWin'), 900));
-    // 武器に持ち替えた: 「心の準備をしないと…！」「強そう…大丈夫かな…。」（ときどき、40秒に1回まで）
-    events.on('hotbar:changed', () => {
-      const entry = game.hotbar?.slots?.[game.hotbar.selected];
-      const equip = entry && game.hotbar.equipOf?.(entry);
-      const weapon = equip && ['melee', 'thrust', 'single', 'shotgun', 'auto'].includes(equip.type);
-      if (weapon && entry.item !== this.lastWeaponItem && Math.random() < 0.4) audio.play('voiceReady');
-      this.lastWeaponItem = weapon ? entry.item : null;
-    });
-    // 食べて回復: 「癒しの力よ！」
-    const player = game.player;
-    const heal = player.heal.bind(player);
-    player.heal = (amount, ...rest) => {
-      const before = player.health;
-      const result = heal(amount, ...rest);
-      if (player.health > before) {
-        audio.play('voiceHeal');
-        if (player.health / player.maxHealth >= 0.5) {
-          this.lowHealthSaid = false;
-          this.halfHealthSaid = false;
-        }
-      }
-      return result;
-    };
-    // 起爆: 「神の裁きを！」、近くで爆発したら「怖いです…」「お手柔らかに…」
-    // （起爆装置はこのクラスより後に作られるので、最初の update で付ける）
-  }
-
-  wrapDetonator() {
-    const detonator = this.game.detonator;
-    if (!detonator?.detonate) return;
-    this.detonatorWrapped = true;
-    const detonate = detonator.detonate.bind(detonator);
-    detonator.detonate = (...args) => {
-      const result = detonate(...args);
-      if (result?.ok) this.game.audio.play('voiceBlast');
-      return result;
-    };
-  }
-
-  /** ダメージの声: 「いたっ！」「きゃあ！」。体力が少ないと「目が回りますぅ～…」、倒れたら「もう…だめ…」 */
-  damageVoice() {
-    const { game } = this;
-    const audio = game.audio;
-    const player = game.player;
-    if (player.health <= 0) {
-      audio.play('voiceDeath', { force: true });
-      // Hub の前で起き上がったら
-      setTimeout(() => audio.play(Math.random() < 0.5 ? 'voiceLose' : 'voiceRevive', { force: true }), 2600);
-      this.lowHealthSaid = false;
-      this.halfHealthSaid = false;
-      return;
-    }
-    if (!this.lowHealthSaid && player.health / player.maxHealth < 0.25) {
-      this.lowHealthSaid = true;
-      audio.play('voiceFaint', { force: true });
-      return;
-    }
-    // 体力が半分を切った最初の1回は「怖いです…」「お手柔らかに…」
-    if (!this.halfHealthSaid && player.health / player.maxHealth < 0.5) {
-      this.halfHealthSaid = true;
-      audio.play('voiceDamage', { force: true });
-      setTimeout(() => audio.play('voiceScared'), 1100);
-      return;
-    }
-    audio.play('voiceDamage', { force: true });
-  }
-
   buildState() {
     const build = this.game.buildMode;
     return { active: Boolean(build?.active), rotation: build?.rotation, remove: Boolean(build?.removeMode), type: build?.selectedTypeId, level: build?.level };
@@ -382,14 +287,8 @@ export class SoundHooks {
     this.updateListener();
     // ジャンプの瞬間は鳴らさない（プラットフォーマーではないので、着地音だけにする）
 
-    if (!this.detonatorWrapped) this.wrapDetonator();
     this.vehicleFx.update(deltaSeconds);
     this.updateChainsaw(deltaSeconds);
-    // 音が使えるようになった最初の1回だけ「よ、よろしくお願いします」
-    if (!this.greeted && audio.ctx?.state === 'running' && audio.ready('voice-greeting1')) {
-      this.greeted = true;
-      setTimeout(() => audio.play('voiceGreeting'), 1200);
-    }
     this.scanTimer -= deltaSeconds;
     if (this.scanTimer > 0) return;
     this.scanTimer = 0.5;

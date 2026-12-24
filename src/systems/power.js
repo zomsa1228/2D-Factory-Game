@@ -12,7 +12,7 @@
  *   電力不足になったら、そのネットワークの設備はすべて止まる。優先順位はない。別のネットワークには影響しない。
  *   判定は毎Tick行う。動いていた電力網が電力不足で落ちたら、発電が足りても自動では再開せず、画面の「再開する」で動かす（#672、restart）。
  *   まだ一度も電力が届いていない電力網（つないだばかりで燃料が無いなど）は「落ちた」とは数えず、発電が始まればそのまま動く。
- * - 蓄電池は余剰を貯め、不足時に放電する。空になって不足したらネットワーク全体が止まる（15-4）。
+ * - 蓄電所は余剰を貯め、不足時に放電する。空になって不足したらネットワーク全体が止まる（15-4）。
  * - 発電機の燃料は自動供給（ベルトの搬入口）。手で入れることもできる（15-5）。
  *   発電機は負荷に応じて燃料を燃やす（消費電力が少なければ燃料も少なく済む）。
  * - Hub の発電所（バイオマス発電機と同じ性能）も、Hub の接続口に電線をつなげば通常のネットワークにつながる（15-5）。
@@ -415,7 +415,7 @@ export class PowerSystem {
         if (!def.geothermal) this.burn(building, def, output * dt);
         building.generating = output;
       }
-      // 蓄電池は残量に比例して充放電
+      // 蓄電所は残量に比例して充放電
       for (const { building, def } of batteries) {
         const charge = building.charge ?? 0;
         if (batteryFlow > 0 && batteryRoom > 0) {
@@ -430,7 +430,7 @@ export class PowerSystem {
       for (const building of consumers) {
         building.powered = powered;
         building.powerState = powered ? 'on' : 'shortage';
-        // 実際に電力が届いているか（発電機も蓄電池も空なら、使う設備が無くて powered でも届いていない）
+        // 実際に電力が届いているか（発電機も蓄電所も空なら、使う設備が無くて powered でも届いていない）
         if (!powered) building.energized = false;
         else if (capacity + batteryAvailable > 0) building.energized = true;
       }
