@@ -83,7 +83,7 @@ import { migrateLegacyPipes } from './systems/pipeLinks.js';
 import { migrateFluidFuels, migrateGasRecipes } from './systems/fuelMigration.js';
 import { FarmWorld, CROPS, PLANTABLE, FERTILIZERS, TRANSFORMER_MODES, repeaterDelayText } from './systems/farmWorld.js';
 import { ANIMALS } from './systems/animals.js';
-import { wallBox } from './systems/walls.js';
+import { edgeKeyBetween, wallBox } from './systems/walls.js';
 import { AreaSystem } from './systems/areas.js';
 import { BgmSystem } from './systems/bgm.js';
 // 調べる対象の優先順位（1.0.0 仕様 7.3）: 施設 > 駅 > 乗り物 > 資源 > 電線などのオブジェクト。小さいほど先
@@ -393,6 +393,9 @@ class Game {
     this.renderer.surfaceAt = (x, z) => this.factory.surfaceHeight(x, z);
     // カメラの地形よけ（2026-12-04: カメラが山・崖の裏や地面の中に入る不具合の修正）
     this.cameraRig.heightAt = (x, z) => this.factory.surfaceHeight(x, z);
+    // 主人公に寄ったときは、背中側の設備・土台・壁の手前でカメラを止める（2026-12-23）
+    this.cameraRig.terrainAt = (x, z) => this.factory.terrainSurface(x, z);
+    this.cameraRig.solidBetween = (a, b) => this.solidBetween(a, b);
     // マップの目印のうち「光の柱」をフィールドに立てる（1.0.0）
     // アタッチメントを付け替えて弾数が減ったら、はみ出た弾を持ち物へ戻す
     this.events.on('gunsmith:changed', () => {
@@ -1978,7 +1981,9 @@ class Game {
     this.player.facingAngle = Math.atan2(-(node.x + half - this.player.position.x), -(node.z + half - this.player.position.z));
     this.miningDialog.show(node);
     this.zoomBeforeMining = this.cameraRig.targetZoom;
-    this.cameraRig.setZoom(this.cameraRig.targetZoom * 0.62); // 採掘開始の短いズーム演出
+    // 採掘開始の短いズーム演出。既定の距離より近くへは、プレイヤーが自分で寄っているときだけ
+    const nearest = Math.min(this.zoomBeforeMining, this.cameraRig.config.zoomDefault);
+    this.cameraRig.setZoom(Math.max(nearest, this.zoomBeforeMining * 0.62));
     document.body.classList.add('is-mining');
   }
 
@@ -3250,7 +3255,7 @@ class Game {
     // しゃがみ（#739）は押している間。Ctrl は、しゃがんで前へ歩くとブラウザの Ctrl+W（タブを閉じる）になるので使わない
     this.player.crouchHeld = input.isHeld('slide', { ignoreControl: true });
 
-    // ホイールはカメラ距離（2026-12-03 ユーザー指示。ホットバーは1〜9）。初期距離より近づけないのは cameraRig 側
+    // ホイールはカメラ距離（2026-12-03 ユーザー指示。ホットバーは1〜9）。近づける限界は cameraRig 側
     const wheel = input.consumeWheel();
     if (wheel) rig.zoomBy(wheel * 1.5);
     const digit = input.consumeDigit();
@@ -3285,6 +3290,20 @@ class Game {
   /* ------------------------------------------------------------ */
   /* メインループ                                                    */
   /* ------------------------------------------------------------ */
+  /** すぐ隣の点 a から b へ進むとき、設備・土台・壁に当たるか（寄りの視点のカメラ用。ベルトや開いた扉は通す） */
+  solidBetween(a, b) {
+    const x0 = Math.floor(a.x);
+    const z0 = Math.floor(a.z);
+    const x1 = Math.floor(b.x);
+    const z1 = Math.floor(b.z);
+    const low = b.y - 0.15;
+    const high = b.y + 0.15;
+    const walls = this.factory.walls;
+    if (x0 !== x1 && walls.segmentBlocks(edgeKeyBetween(x0, z0, x1, z0), low, high)) return true;
+    if (z0 !== z1 && walls.segmentBlocks(edgeKeyBetween(x1, z0, x1, z1), low, high)) return true;
+    return this.factory.solidInSpan(x1, z1, low, high);
+  }
+
   /**
    * 起動時: 見ている所の周りの地形を作り終えるまで、少しずつ進めて進み具合を返す（読み込みバー用）
    * @param {(ratio:number, message:string)=>void} onProgress ratio は 0〜1
@@ -3426,6 +3445,7 @@ class Game {
       this.cameraLead.z += (wantZ - this.cameraLead.z) * rate;
       this.cameraRig.follow(new BABYLON.Vector3(player.position.x + this.cameraLead.x, this.playerFloor(), player.position.z + this.cameraLead.z));
     }
+    this.cameraRig.closeUpAllowed = !landingTarget && !riddenTrain && !driven;
     this.fpAim.update(deltaSeconds); // 構え（一人称）: カメラの目の位置・手前の武器・照準
     this.cameraRig.update(deltaSeconds);
 

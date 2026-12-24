@@ -71,6 +71,16 @@ export class CameraRig {
     this.heightAt = null;
     this.avoidPitch = 0;
 
+    // 寄りの視点（2026-12-23 ユーザー「キャラもっと近くで見ても悪くないのでカメラ近づけれるようにしよう」）。
+    // 既定の距離より近づくほど closeness が 0 → 1 になり、見る点を足元から胸へ上げ（closeLift）、見下ろし角を浅くする。
+    this.closeness = 0;
+    this.closeLift = 0;
+    this.closeRadius = Infinity; // 設備・壁の手前で止めたカメラの距離
+    this.closeUpAllowed = true; // 乗り物・着陸の間は false（車体の中に入らないよう、既定の距離までにする）
+    // main.js が渡す。terrainAt(x, z) は土台を含まない地形の高さ、solidBetween は隣の点との間に設備・土台・壁があるか
+    this.terrainAt = null;
+    this.solidBetween = null;
+
     // 一人称（構え、2026-12-09）。firstPersonAim.js が毎フレーム入れる。
     // fpBlend 0 = 三人称のまま、1 = 目の位置（fpEye）から fpPitch（上が +、ラジアン）の向きを見る。fpZoom は覗いた倍率
     this.fpBlend = 0;
@@ -83,7 +93,51 @@ export class CameraRig {
 
   /** 実際に使う見下ろし角（度）。地形よけで上げた分を含む */
   effectivePitch() {
-    return Math.max(this.pitchDegrees, this.avoidPitch ?? 0);
+    return Math.max(this.basePitch(), this.avoidPitch ?? 0);
+  }
+
+  /** プレイヤーの決めた見下ろし角。近づいているときは、顔が見えるよう浅くする */
+  basePitch() {
+    const drop = (this.config.closePitchDrop ?? 0) * (this.closeness ?? 0);
+    return drop ? Math.max(this.config.closePitchMin ?? 5, this.pitchDegrees - drop) : this.pitchDegrees;
+  }
+
+  /** 設備や壁を避けるほど近いか。離れているときは、今までどおり設備の上から見下ろす */
+  get isCloseUp() {
+    return this.mode === 'play' && this.closeness > 0.6 && Boolean(this.solidBetween);
+  }
+
+  /** 見ている点から、見下ろし角 pitch（度）でカメラの方へ、設備や壁に当たらず下がれる距離（最大 reach） */
+  clearDistance(pitch, reach) {
+    const target = this.camera.target;
+    const back = this.groundForward().scale(-1);
+    const angle = (pitch * Math.PI) / 180;
+    const flat = Math.cos(angle);
+    const up = Math.sin(angle);
+    const step = 0.2;
+    let from = target;
+    for (let d = step; d <= reach + step; d += step) {
+      const to = new Vector3(target.x + back.x * flat * d, target.y + up * d, target.z + back.z * flat * d);
+      if (this.solidBetween(from, to)) return Math.max(0, d - step);
+      from = to;
+    }
+    return reach;
+  }
+
+  /** 寄りの視点で、背中側が設備や壁でふさがっているとき: 主人公が収まる距離を取れる、いちばん浅い見下ろし角 */
+  closeUpPitch(pitch, reach) {
+    const enough = Math.min(reach, this.config.closeClearDistance ?? 2.6);
+    let best = pitch;
+    let bestDistance = -1;
+    for (let p = pitch; p <= 80; p += 6) {
+      const distance = this.clearDistance(p, reach);
+      if (distance >= enough) return p;
+      if (distance > bestDistance + 0.2) {
+        best = p;
+        bestDistance = distance;
+      }
+    }
+    return best;
   }
 
   /**
@@ -92,7 +146,7 @@ export class CameraRig {
    * 画面の左右の幅も少し見る（near面が崖の角に入らないように）。
    */
   requiredPitch(radius, pitchDegrees) {
-    const heightAt = this.heightAt;
+    const heightAt = this.isCloseUp ? this.terrainAt : this.heightAt;
     if (!heightAt) return 0;
     const target = this.camera.target;
     const back = this.groundForward().scale(-1); // カメラのいる方向（水平）
@@ -116,7 +170,7 @@ export class CameraRig {
         }
         // 視線の起点はキャラの胸の高さ（足元だと1段の段差でも反応しすぎる）。余白はカメラに近いほど大きく
         const clearance = 0.3 + margin * Math.min(1, h / reach);
-        const rise = ground + clearance - (target.y + 0.9);
+        const rise = ground + clearance - (target.y - this.closeLift + 0.9);
         if (rise <= 0) continue;
         need = Math.max(need, (Math.atan2(rise, h) * 180) / Math.PI);
       }
@@ -213,24 +267,31 @@ export class CameraRig {
     this.targetZoom = mode === 'build' ? this.config.buildZoom : this.playZoom ?? this.config.zoomDefault;
   }
 
-  /** ズーム（mining 演出などで一時的に変える場合も使う） */
+  /** ズーム（着陸・採掘の演出などで一時的に変える場合も使う） */
   setZoom(value) {
-    this.targetZoom = Math.min(this.config.zoomMax, Math.max(this.zoomMinNow(), value)); // 演出でも既定より近づけない（2026-12-03）
+    this.targetZoom = Math.min(this.config.zoomMax, Math.max(this.zoomMinNow(), value));
   }
 
   /** 近づける限界。建築モードはかなり寄れる（1.0.0、キャラは隠れている） */
   zoomMinNow() {
-    return this.mode === 'build' ? (this.config.buildZoomMin ?? 8) : this.config.zoomMin;
+    if (this.mode === 'build') return this.config.buildZoomMin ?? 8;
+    return this.closeUpAllowed ? this.config.zoomMin : this.config.zoomDefault;
   }
 
+  /** カメラ距離を段階で変える。近いほど1段を細かくする（寄ったときに一気に動きすぎないように） */
   zoomBy(delta) {
-    this.targetZoom = Math.min(this.config.zoomMax, Math.max(this.zoomMinNow(), this.targetZoom + delta));
+    const fine = this.mode === 'build' ? 1 : Math.min(1, Math.max(0.35, this.targetZoom / this.config.zoomDefault));
+    this.applyZoom(this.targetZoom + delta * fine);
+  }
+
+  applyZoom(value) {
+    this.setZoom(value);
     if (this.mode !== 'build') this.playZoom = this.targetZoom;
   }
 
   /** カメラ距離を倍率で変える（Ctrl+ホイール・ピンチ）。1より大きいと遠ざかる */
   zoomScale(scale) {
-    this.zoomBy(this.targetZoom * scale - this.targetZoom);
+    this.applyZoom(this.targetZoom * scale);
   }
 
   /** 地面上での「画面の上方向」ベクトル（移動入力の変換に使う） */
@@ -294,7 +355,10 @@ export class CameraRig {
       this.avoidPitch = 0;
       return;
     }
-    const want = this.requiredPitch(this.expectedRadius(), this.pitchDegrees);
+    const radius = this.expectedRadius();
+    const base = this.basePitch();
+    let want = this.requiredPitch(radius, base);
+    if (this.isCloseUp) want = Math.max(want, this.closeUpPitch(Math.max(base, want), radius));
     const rate = want > this.avoidPitch ? 14 : 2.5;
     this.avoidPitch += (want - this.avoidPitch) * (1 - Math.exp(-deltaSeconds * rate));
     // 急に高い崖の陰へ入ったときは補間を待たずに必要な角度まで上げる（1フレームでも地面の中を映さない）
@@ -307,7 +371,7 @@ export class CameraRig {
    * カメラを見ている点の側へ寄せて地面の上に出す。建築モードの真上視点でも、山頂より下にならないようにする。
    */
   clampRadiusAboveGround() {
-    const heightAt = this.heightAt;
+    const heightAt = this.isCloseUp ? this.terrainAt : this.heightAt;
     if (!heightAt) return;
     const camera = this.camera;
     const margin = (this.config.terrainMargin ?? 1.2) * 0.6;
@@ -327,6 +391,21 @@ export class CameraRig {
       if (radius < 2) break;
     }
     camera.radius = radius;
+  }
+
+  /** 寄りの視点: 設備や壁の手前でカメラを止める。近づくときはすぐ、離れるときはゆっくり戻す */
+  clampRadiusBeforeSolids(deltaSeconds) {
+    const camera = this.camera;
+    if (!this.isCloseUp) {
+      this.closeRadius = Infinity;
+      return;
+    }
+    const pitch = 90 - (camera.beta * 180) / Math.PI;
+    const clear = this.clearDistance(pitch, camera.radius);
+    const limit = clear < camera.radius ? Math.max(this.config.closeRadiusMin ?? 1.4, clear - 0.35) : camera.radius;
+    if (limit <= this.closeRadius) this.closeRadius = limit;
+    else this.closeRadius += (limit - this.closeRadius) * (1 - Math.exp(-deltaSeconds * 5));
+    camera.radius = Math.min(camera.radius, this.closeRadius);
   }
 
   /**
@@ -386,6 +465,19 @@ export class CameraRig {
     });
   }
 
+  /** 寄りの度合い（0 = 既定の距離から先、1 = いちばん近い）と、見る点を上げる高さ */
+  updateCloseness(deltaSeconds) {
+    const { zoomDefault, zoomMin, closeFocusHeight = 1 } = this.config;
+    const want = this.mode === 'play' && zoomDefault > zoomMin
+      ? Math.min(1, Math.max(0, (zoomDefault - this.zoom) / (zoomDefault - zoomMin)))
+      : 0;
+    this.closeness += (want - this.closeness) * (1 - Math.exp(-deltaSeconds * 10));
+    if (this.closeness < 1e-3 && want === 0) this.closeness = 0;
+    const lift = closeFocusHeight * this.closeness;
+    this.camera.target.y += lift - this.closeLift;
+    this.closeLift = lift;
+  }
+
   /** 毎フレーム呼ぶ（描画側の処理） */
   update(deltaSeconds) {
     const camera = this.camera;
@@ -409,12 +501,18 @@ export class CameraRig {
     const followRate = 1 - Math.exp(-deltaSeconds * 9);
     const heightRate = 1 - Math.exp(-deltaSeconds * 5);
     // 一人称の間は camera.target を目の前の点に書き換えるので、三人称の見ている点は tpTarget で持つ
-    if (!this.fpBlend || !this.tpTarget) this.tpTarget = camera.target.clone();
+    // tpTarget は足元の点。寄りの視点で上げた分（closeLift）は含めない
+    if (!this.fpBlend || !this.tpTarget) {
+      this.tpTarget = camera.target.clone();
+      this.tpTarget.y -= this.closeLift;
+      camera.target.y = this.tpTarget.y;
+    }
     else camera.target.copyFrom(this.tpTarget);
     camera.target.x += (this.followTarget.x - camera.target.x) * followRate;
     camera.target.y += (this.followTarget.y - camera.target.y) * heightRate;
     camera.target.z += (this.followTarget.z - camera.target.z) * followRate;
     this.tpTarget.copyFrom(camera.target);
+    camera.target.y += this.closeLift;
 
     // 画面の揺れ（画面上のずらしで行い、追従の位置には影響させない）
     if (this.shakeState) {
@@ -433,7 +531,9 @@ export class CameraRig {
     }
 
     // ズーム
-    this.zoom += (this.targetZoom - this.zoom) * (1 - Math.exp(-deltaSeconds * 8));
+    const wantedZoom = this.mode === 'play' ? Math.max(this.targetZoom, this.zoomMinNow()) : this.targetZoom;
+    this.zoom += (wantedZoom - this.zoom) * (1 - Math.exp(-deltaSeconds * 8));
+    this.updateCloseness(deltaSeconds);
     // 構え（1.0.0 銃のサイト）: 倍率ぶん寄せて遠くを大きく見る
     this.ads = (this.ads ?? 1) + ((this.adsTarget ?? 1) - (this.ads ?? 1)) * (1 - Math.exp(-deltaSeconds * 10));
     this.updateTerrainAvoidance(deltaSeconds);
@@ -448,6 +548,7 @@ export class CameraRig {
       camera.radius = halfHeight / Math.tan(this.baseFov / 2);
       camera.fov = 2 * Math.atan(Math.tan(this.baseFov / 2) / this.ads);
       this.clampRadiusAboveGround();
+      this.clampRadiusBeforeSolids(deltaSeconds);
       this.applyFirstPerson(aspect);
     } else {
       camera.orthoTop = halfHeight;
