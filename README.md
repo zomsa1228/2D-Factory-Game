@@ -377,7 +377,7 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 | sn-strap / sn-attach | VelcroRip29（InMotionAudio / Velcro）、Climbing Gear Carabiner（344 Audio / Climbing Gear Foley） | 装備を付け外し、銃のアタッチメント |
 | sn-water-drop / sn-water-deep | Water Liquid Impact Bubble（344 Audio / Elemental Palette）、Impact Water Deep Submerge（Epic Stock Media / Elemental Mutation） | 浮きが落ちる・魚が掛かる、深い水 |
 | sn-loop-production / sn-loop-generator / sn-loop-electric / sn-loop-fire | Factory Loop Heavy Machinery（Epic Stock Media / Strange Game Ambient Loops 3）、Rhythmic Electric Fridge Hum（Jake Fielding / Fridge Hums Vol.2）、Buzz27（InMotionAudio / Arc）、Loop Elements Fire Crackling（Epic Stock Media / Synthesized Nature） | 動いている製作機など、発電機、間欠泉発電所、製錬炉・鋳造炉・調理機・燃やす発電機 |
-| sn-loop-truck / sn-loop-wind | Diesel Engine Boat Idle（Epic Stock Media / Public Spaces - Transportation）、Loop Weather Wind Whipping（Epic Stock Media / Synthesized Nature） | 走っているトラック、山岳の風 |
+| sn-loop-truck / sn-loop-wind | Diesel Engine Boat Idle（Epic Stock Media / Public Spaces - Transportation）、Loop Weather Wind Whipping（Epic Stock Media / Synthesized Nature） | 走っているトラック、山岳の風と Hub を建てる前の風 |
 
 #### 効果音ラボ
 
@@ -399,6 +399,7 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 | truck-start / truck-loop / truck-stop | エンジン始動（car-engine1）、車内（car-interior1）、エンジン停止（car-engine-stop2） | 車両の始動・運転中の走行音・停止 |
 | train-horn / train-brake / train-door / train-start / train-loop / train-steam | 電車の警笛2、ブレーキ、ドア、発車・外から、走行、プシューッ | 列車 |
 | loop-miner / loop-fluid / loop-belt / loop-waves | 洗濯機の運転（低めに再生）、水中、エスカレーター、海岸1をループに加工 | 採掘機、揚水機・油井・ポンプ、ベルト、沖の波 |
+| loop-birds | 軽井沢の野鳥たち2（karuizawa-birds-2）の一部をループに加工 | Hub を建てる前の鳥の声（昼） |
 | tree-fall / refuel | 木材が落ちる破壊音（wall-destruction1）、水の流れ（water-flow1） | 木を取り尽くした、給油 |
 | sword-gesture3 / knife-slash-1 | 剣の素振り3、ナイフで切る | 短剣を振る・当たる |
 | sniperrifle-boltaction1 / machinegun-magazine-remove1 / machinegun-magazine-set1 / machinegun-slide1 / handgun-out-bullets1 | 狙撃銃のボルトアクション、サブマシンガンの弾倉を外す・セット・ボルトリリース、拳銃の弾切れ | 銃（銃ごとの操作音が無いときの代わり） |
@@ -410,7 +411,7 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 
 ### BGM
 
-BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可・クレジット任意。2026年4月以前のアーカイブ曲）。
+BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可・クレジット任意。2026年4月以前のアーカイブ曲）。Hub を建てるまでは流れず、風と鳥の音だけになります。
 
 | 曲名 | 流れる場所 |
 |---|---|

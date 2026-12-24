@@ -7,6 +7,7 @@
  *   町はエリア判定（systems/areas.js）のまま、BGM だけ1曲（My Hometown）に統合。昼夜で曲は分けない。
  * - 山岳・沖にも曲を付けた（Destiny / Waffle）。風・波の環境音はそのまま重ねる。
  * - 場所が変わっても、約4秒そこに留まってから約3秒かけてクロスフェードする（境目を行き来しても曲がばたばた変わらない）。
+ * - Hub を建てるまでは曲を流さず、風と鳥の音だけにする。建てたら待たずに曲が始まる（2.53.0、2026-12-24 ユーザー）。
  * - 曲のファイルは music/zs/<id>.b64.txt。規約で音源そのままの二次配布が禁止なので、ゲームの中でだけ戻せる形にしてある
  *   （tools/pack-bgm.py で作る。戻すのは unpackBgm）。ファイルが無いとき（公開リポジトリなど）は、前の PeriTune の曲で鳴らす。
  * - 曲は <audio> で鳴らす（スマホのメモリを使いすぎないよう、圧縮したまま再生する）。ファイルは鳴らすときに読む。
@@ -28,7 +29,7 @@ const TRACKS = {
   workshop: { name: 'Workshop', fallback: 'resort' },
 };
 
-/** バイオーム → 曲。ambient は一緒に鳴らす環境音 */
+/** バイオーム → 曲。ambient は一緒に鳴らす環境音 { 音の名前: 大きさ } */
 const BIOME_MUSIC = {
   plains: { track: 'overflow' },
   hills: { track: 'overflow' },
@@ -40,9 +41,13 @@ const BIOME_MUSIC = {
   wetland: { track: 'call_me_again' },
   sea_shallow: { track: 'take_care' },
   seaside: { track: 'access' },
-  mountains: { track: 'destiny', ambient: 'wind' },
-  sea_open: { track: 'waffle', ambient: 'waves' },
+  mountains: { track: 'destiny', ambient: { wind: 1 } },
+  sea_open: { track: 'waffle', ambient: { waves: 1 } },
 };
+/** Hub を建てる前の環境音。鳥は昼だけで、鳥のいない所（砂漠・間欠泉・海）と、もとから風や波だけの所（山岳・沖）では鳴らさない。大きさは仮値 */
+const QUIET_WIND = 0.35;
+const QUIET_BIRDS = 0.9;
+const NO_BIRDS = new Set(['desert', 'geyser', 'sea_shallow', 'mountains', 'sea_open']);
 const TOWN_TRACK = 'my_hometown';
 const HUB_AROUND_TRACK = 'make_it';
 const HUB_INSIDE_TRACK = 'workshop';
@@ -81,7 +86,10 @@ export class BgmSystem {
     this.sceneKey = null;
     this.pendingKey = null;
     this.pendingTime = 0;
-    this.ambient = null;
+    /** 鳴らしている環境音の名前 */
+    this.ambient = new Set();
+    /** このワールドを開いてから Hub があったことがあるか（置き直しで撤去しても曲を止めない） */
+    this.hubSeen = false;
     /** 再生機（2つを交互に使う）: [{ id, audio, gain, live, fading }] */
     this.decks = [];
     this.urls = new Map();
@@ -122,6 +130,8 @@ export class BgmSystem {
     const biome = story?.currentBiome?.() ?? 'plains';
     const position = story?.playerPosition?.() ?? game.player.position;
     const entry = BIOME_MUSIC[biome] ?? BIOME_MUSIC.plains;
+    if (!this.hubSeen && !game.hubBuilding) return { key: 'before_hub', track: null, ambient: this.quietAmbient(biome, entry) };
+    this.hubSeen = true;
     const ambient = entry.ambient ?? null;
     const hub = this.hubZone(position.x, position.z);
     if (hub === 'inside') return { key: 'hub_inside', track: HUB_INSIDE_TRACK, ambient };
@@ -129,6 +139,13 @@ export class BgmSystem {
     if (game.areas?.townAt?.(position.x, position.z)) return { key: 'town', track: TOWN_TRACK, ambient };
     // 同じ曲を使うバイオーム同士は同じ場面にする（草原→丘陵で曲を最初からにしない）
     return { key: `b_${entry.track}`, track: entry.track, ambient };
+  }
+
+  /** Hub を建てる前の環境音（風と鳥） */
+  quietAmbient(biome, entry) {
+    if (entry.ambient) return entry.ambient;
+    const birds = !NO_BIRDS.has(biome) && !this.game.dayClock?.isNight;
+    return birds ? { wind: QUIET_WIND, birds: QUIET_BIRDS } : { wind: QUIET_WIND };
   }
 
   update(dt) {
@@ -148,8 +165,8 @@ export class BgmSystem {
     }
     if (scene.key !== this.pendingKey) {
       this.pendingKey = scene.key;
-      // 最初の1曲（ゲーム開始直後）は待たずに流す
-      this.pendingTime = this.sceneKey === null ? DWELL_SECONDS : 0;
+      // 最初の1曲（ゲーム開始直後・Hub を建てた直後）は待たずに流す
+      this.pendingTime = this.sceneKey === null || this.sceneKey === 'before_hub' ? DWELL_SECONDS : 0;
     }
     this.pendingTime += step;
     if (this.pendingTime < DWELL_SECONDS) return;
@@ -160,10 +177,10 @@ export class BgmSystem {
   }
 
   keepAmbient(scene) {
-    const want = scene.ambient ?? null;
-    if (this.ambient && this.ambient !== want) this.audio.setLoop(this.ambient, 0);
-    if (want) this.audio.setLoop(want, 1);
-    this.ambient = want;
+    const want = scene.ambient ?? {};
+    for (const name of this.ambient) if (!want[name]) this.audio.setLoop(name, 0);
+    for (const [name, level] of Object.entries(want)) this.audio.setLoop(name, level);
+    this.ambient = new Set(Object.keys(want));
   }
 
   /** 曲のファイルを読んで、使える URL を返す（Blob にしておくので、ループのたびにネットへ行かない）。無ければ PeriTune の曲 */
@@ -283,8 +300,8 @@ export class BgmSystem {
     const ctx = this.audio?.ctx;
     this.switchToken = (this.switchToken ?? 0) + 1;
     if (ctx) for (const deck of this.decks) if (deck.live) this.fadeOut(deck, ctx.currentTime);
-    if (this.ambient) this.audio.setLoop(this.ambient, 0);
-    this.ambient = null;
+    for (const name of this.ambient) this.audio.setLoop(name, 0);
+    this.ambient.clear();
     this.sceneKey = null;
   }
 }

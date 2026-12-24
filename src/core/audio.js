@@ -4,7 +4,7 @@
  * 素材: 効果音ラボ（https://soundeffect-lab.info/）と Sonniss #GameAudioGDC 2026（sn- で始まるファイル）。sounds/ に短く切り出して入れている。
  * 出典と利用規約のメモは README の「効果音のクレジット」を参照。
  *
- * - 系統（バス）: master → sfx（採掘・建築・足音など）/ ui（ボタン・パネル）/ machine（機械・車両のループ）/ ambient（風・波のループ）
+ * - 系統（バス）: master → sfx（採掘・建築・足音など）/ ui（ボタン・パネル）/ machine（機械・車両のループ）/ ambient（風・波・鳥のループ）
  * - 音量とミュートはブラウザに保存する（localStorage が使えないときは保存せずに動く）
  * - ブラウザの決まりで、最初のクリックかキー入力までは音を鳴らせない。そのときに準備する
  *   （タイトルが出たら起動の音を1回鳴らす。止められた端末では最初の操作の中で鳴らす＝playStartup。2026-12-17）
@@ -169,6 +169,8 @@ const SOUNDS = {
   // 1.0.0 段階7c: 山岳の風・沖の波（BGMの代わりに鳴る環境音。systems/bgm.js）
   wind: { files: ['sn-loop-wind'], bus: 'ambient', volume: 0.55, loop: true, loopPad: 0.1, fade: 1.2 },
   waves: { files: ['loop-waves'], bus: 'ambient', volume: 0.55, loop: true, loopPad: 0.1, fade: 1.2 },
+  // Hub を建てる前に、曲の代わりに鳴らす鳥の声（風と一緒に鳴る。systems/bgm.js）
+  birds: { files: ['loop-birds'], bus: 'ambient', volume: 0.5, loop: true, loopPad: 0.1, fade: 1.2 },
 };
 
 const DEFAULTS = { master: 0.8, music: 0.5, sfx: 0.9, ui: 0.8, machine: 0.6, ambient: 0.6, voice: 0.85, muted: false, mutedBuses: {} };
