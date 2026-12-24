@@ -278,7 +278,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "西駅",
+        "stationName": "\u897f\u99c5",
         "stationMode": "unload",
         "fuelFluid": null,
         "cargoIn": {},
@@ -556,7 +556,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "東駅",
+        "stationName": "\u6771\u99c5",
         "stationMode": "unload",
         "fuelFluid": null,
         "cargoIn": {},
@@ -600,7 +600,7 @@
         "amount": 100
       },
       "fuelEnergy": 0,
-      "name": "止まっている列車A",
+      "name": "\u6b62\u307e\u3063\u3066\u3044\u308b\u5217\u8ecaA",
       "trail": [
         {
           "x": 1286,
@@ -723,7 +723,7 @@
         "amount": 100
       },
       "fuelEnergy": 0,
-      "name": "走る列車B",
+      "name": "\u8d70\u308b\u5217\u8ecaB",
       "trail": [
         {
           "x": 1276,

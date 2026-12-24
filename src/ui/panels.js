@@ -17,7 +17,7 @@ import { StackTransfer, inventorySlot, boxStacks, boxSlot, bufferSlot } from './
 import { GATE_ROLES, formatTime } from '../systems/timing.js';
 import { isFluidItem } from '../systems/fluids.js';
 import { TRANSFORMER_MODES, REPEATER_DELAYS, repeaterDelayText } from '../systems/farmWorld.js';
-import { AUTOSAVE_CHOICES, CompatibilityError, describeCompatibility, saveHeadline, formatSaveDate } from '../systems/saveSystem.js';
+import { AUTOSAVE_CHOICES, CompatibilityError, describeCompatibility, saveHeadline, formatSaveDate, toAsciiJson } from '../systems/saveSystem.js';
 import { qrTransferSection } from './qrTransfer.js';
 import { saveStore } from '../core/saveStore.js';
 import { showEndlessWorldDialog } from './endlessWorldDialog.js';
@@ -3617,7 +3617,7 @@ export class Panels {
       this.testSaveSection(tryLoad, setStatus),
       // 端末間の転送（路線図メーカーと同じQR方式）。圧縮が効くよう整形なしのJSONを送る
       qrTransferSection({
-        getText: () => JSON.stringify(saveSystem.serialize()),
+        getText: () => toAsciiJson(saveSystem.serialize()),
         onReceive: (text) => tryLoad((options) => saveSystem.loadFromText(text, options), 'QRコードで受け取ったセーブを読み込みました'),
       }),
       this.newWorldSection(setStatus),
