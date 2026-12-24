@@ -332,7 +332,8 @@ class Game {
         start: blurStart,
         end: blurEnd,
         pixels: blurPixels,
-        magnification: () => Math.max(rig.ads ?? 1, rig.fpBlend ? rig.fpZoom ?? 1 : 1),
+        // 洞窟を切って見る間は、深さの測り方が変わるのでぼかさない
+        magnification: () => (this.renderer.caves?.view ? 2 : Math.max(rig.ads ?? 1, rig.fpBlend ? rig.fpZoom ?? 1 : 1)),
         shift: () => rig.distanceShift,
       });
     }
@@ -419,6 +420,7 @@ class Game {
     });
     this.renderer.isFloorCell = (x, z) => this.factory.foundationAt.has(`${x},${z}`) || this.factory.giantHub.contains(x, z);
     this.renderer.groundLevelAt = (x, z) => this.factory.groundLevel(x, z);
+    this.renderer.isUnderground = (x, z, y) => this.factory.isUnderground(x, z, y);
     this.renderer.hubPartList = () => this.factory.giantHub.standingParts();
     this.renderer.terrainTopAt = (x, z) => this.factory.terrainTop(x, z);
     this.renderer.surfaceAt = (x, z) => this.factory.surfaceHeight(x, z);
@@ -1651,7 +1653,6 @@ class Game {
     if (this.mining.active) return;
     this.panels.close();
     if (this.buildMode.active) this.buildMode.exit();
-    else if (this.caveExplorer.cave) this.hud.toast('洞窟の中では建築できません', 'warn');
     else this.buildMode.enter();
   }
 

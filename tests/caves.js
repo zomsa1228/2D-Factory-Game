@@ -76,7 +76,7 @@ const SHOTS = process.env.SHOTS;
     }
     return { ticks, y: player.position.y, minY, health: player.health, steps: path.length };
   }, to);
-  const inCave = (page) => page.evaluate(() => ({ cave: window.game.caveExplorer.cave?.id ?? null, clip: Boolean(window.game.renderer.scene.clipPlane), light: window.game.renderer.caves.light }));
+  const inCave = (page) => page.evaluate(() => ({ cave: window.game.caveExplorer.cave?.id ?? null, clip: window.game.renderer.caves.cutView.y !== null, light: window.game.renderer.caves.light }));
 
   const page = await open({ settings: { size: 'huge', seed: 12345, tutorial: false } });
   const info = await goToEntrance(page);
@@ -100,11 +100,16 @@ const SHOTS = process.env.SHOTS;
   });
   console.log(`     ソナーを始める処理 ${Math.round(sonar.ms)}ms`);
   check('地上のソナーに、洞窟の中の鉱石が映る', sonar.all && sonar.surface && !sonar.twice && sonar.only, sonar);
+  const shaderCount = () => page.evaluate(() => Object.keys(window.game.engine._compiledEffects).length);
+  const shaders = await shaderCount();
   const way = await walk(page, 'in');
   check('奥の空間まで歩ける（落下ダメージなし）', !way.stuck && way.y === info.floorY && way.health === 100, way);
   // 光はなめらかに変わるので、変わり終わるまで待つ（遅い機械でも同じ結果になるように）
   await page.waitForFunction(() => window.game.renderer.caves.light === 1, null, { timeout: 15000 }).catch(() => {});
   const inside = await inCave(page);
+  // 切り始めにシェーダーを作り直すと、入った瞬間に画面が固まる
+  const added = await shaderCount() - shaders;
+  check('入った瞬間に、シェーダーを作り直さない', added <= 2, added);
   check('離れたカメラでは、上の山を隠す', inside.cave === info.id && inside.clip && inside.light === 1, inside);
   await shot(page, '2-deep-room');
 
@@ -165,16 +170,18 @@ const SHOTS = process.env.SHOTS;
     game.player.loadFrom({ x: node.x - 0.6, y: cave.floorY, z: node.z + 1, health: 100 });
     game.caveExplorer.update();
     game.toggleBuildMode();
-    return { near: near.includes(node.id), mined, fromAbove, building: game.buildMode.active };
+    const building = game.buildMode.active;
+    game.buildMode.exit();
+    return { near: near.includes(node.id), mined, fromAbove, building };
   });
   check('中の鉱石を手で掘れる', mining.near && mining.mined >= 1, mining);
   check('上の山からは掘れない', !mining.fromAbove, mining);
-  check('中では建築モードにならない', !mining.building, mining);
+  check('中でも建築モードになる', mining.building, mining);
   await shot(page, '3-ore');
 
   await page.evaluate(() => window.game.fpAim.toggleView?.());
   await page.waitForTimeout(1200);
-  const eye = await page.evaluate(() => ({ eye: window.game.fpAim.eyeMode, clip: Boolean(window.game.renderer.scene.clipPlane) }));
+  const eye = await page.evaluate(() => ({ eye: window.game.fpAim.eyeMode, clip: window.game.renderer.caves.cutView.y !== null }));
   check('一人称では天井を隠さない', eye.eye && !eye.clip, eye);
   await shot(page, '4-first-person');
   await page.evaluate(() => window.game.fpAim.toggleView?.());
@@ -234,6 +241,7 @@ const SHOTS = process.env.SHOTS;
   // 入口の場所に建物のある古いセーブ（2.56.0 まで。入口の記録が無い）
   const old = JSON.parse(saved);
   delete old.world.foundCaves;
+  delete old.world.cavesSettled;
   old.world.generator = 5;
   old.factory.buildings = old.factory.buildings.filter((building) => building.typeId !== 'death_crate');
   const { x, y, z } = info.entrance;

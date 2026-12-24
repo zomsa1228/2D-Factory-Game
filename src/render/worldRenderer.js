@@ -121,6 +121,8 @@ export class WorldRenderer {
     this.isFloorCell = () => false;
     /** セルの地面の高さ（地形＋土台）。main から設定 */
     this.groundLevelAt = () => 0;
+    /** マス (x, z) の高さ y が洞窟の中か（main.js が factory.isUnderground を渡す） */
+    this.isUnderground = () => false;
     /** 点の地面の表面の高さ（坂では小数）。main から設定 */
     this.surfaceAt = (x, z) => this.groundLevelAt(Math.floor(x), Math.floor(z));
     /** 木のID → インスタンス */
@@ -819,6 +821,7 @@ export class WorldRenderer {
   /** 設備の置かれたセルの草花を隠す／戻す */
   setGroundCoverHidden(cells, hidden) {
     for (const cell of cells) {
+      if (cell.y !== undefined && this.isUnderground(cell.x, cell.z, cell.y)) continue; // 洞窟の中の物の真上の草は、そのまま
       for (const entry of this.groundCoverByCell.get(BuildGrid.key(cell.x, cell.z)) ?? []) {
         this.culledDecorations?.get(entry.mesh)?.setHidden(entry.index, hidden);
       }
@@ -849,7 +852,7 @@ export class WorldRenderer {
    * @param {((x: number, z: number) => number)|null} groundAt 地面の高さの代わりに使う高さ（撤去の高さ切り替えは土台を除いた地形から数える）
    */
   updateGridPatch(centerX, centerZ, offset = 0, groundAt = null) {
-    const key = `${centerX},${centerZ},${offset},${groundAt ? 'custom' : 'ground'}`;
+    const key = `${centerX},${centerZ},${offset},${(groundAt ?? this.groundLevelAt)(centerX, centerZ)}`;
     if (this.gridKey === key && this.gridLines) return;
     this.gridKey = key;
     this.gridLines?.dispose();
@@ -927,9 +930,6 @@ export class WorldRenderer {
     if (!this.caves) return;
     const cut = cave && cutY !== null;
     this.caves.setView(cut ? cave : null, cutY ?? 0);
-    if (cut) this.setSlice(cutY);
-    else if (this.caveCut) this.setSlice(null);
-    this.caveCut = Boolean(cut);
     if (!cave && this.caves.light <= 0) return;
     const hero = this.scene.getMaterialByName?.('hero_toon');
     this.caves.updateLight(Boolean(cave), deltaSeconds, { hemi: this.hemi, sun: this.sun, hero, exposure: this.heroExposure ?? 1 });
@@ -1354,7 +1354,12 @@ export class WorldRenderer {
         pole: make('wire_anchor_pole', '#7fd6ff', '#2d7fa8', 1.1),
         // 始点から電線が届かない所（2026-12-16）
         far: make('wire_anchor_far', '#e05a4f', '#6b1d1d', 1.1),
+        // 外から選ぶ、洞窟の中のつなげる所。地面に隠れずに見える（2.57.0）
+        cave: make('wire_anchor_cave', '#7fd6ff', '#2d7fa8', 1.1),
       };
+      const { cave } = this.wireAnchorArrows;
+      cave.material = cave.material.clone('wire_anchor_cave_mat');
+      cave.material.depthFunction = BABYLON.Constants.ALWAYS;
     }
     this.wireAnchorPoints = points;
     for (const [kind, mesh] of Object.entries(this.wireAnchorArrows)) {

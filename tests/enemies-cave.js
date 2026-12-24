@@ -92,14 +92,28 @@ const SHOTS = process.env.SHOTS;
       out.wall = e.state;
     }
 
-    // 銃の音: 別の部屋から通路をたどって来る。帰り道もたどる
-    const from = byDepth.at(-1);
+    // 銃の音: 歩いて16マスまでの敵だけが、通路をたどって来る。帰り道もたどる
     const to = byDepth.at(-2);
-    e = only(from.x + 0.5, from.z + 0.5);
-    put(to.x + 0.5, to.z + 0.5);
-    player.position.y = cave.floorY;
+    const sound = { x: to.x + 0.5, z: to.z + 0.5 };
+    const walkFrom = caves.distancesTo(cave, to.x, to.z);
+    const spotAt = (min, max) => {
+      for (const [x, z] of cave.cells.keys().map((key) => [Math.round(key / 67108864), key - Math.round(key / 67108864) * 67108864])) {
+        const around = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => walkFrom(x + dx, z + dz));
+        if (around[0] >= min && around[0] <= max && around.every(Number.isFinite)) return { x, z };
+      }
+      return null;
+    };
+    const farSpot = spotAt(17.5, 19);
+    e = only(farSpot.x + 0.5, farSpot.z + 0.5);
+    put(sound.x, sound.z);
     game.factory.creative = false;
-    enemies.hearShot({ x: to.x + 0.5, z: to.z + 0.5 }, 400);
+    enemies.hearShot(sound, 400);
+    out.tooFar = e.state;
+    const from = spotAt(14, 15.9);
+    e = only(from.x + 0.5, from.z + 0.5);
+    enemies.hearShot(sound, 10);
+    out.quiet = e.state;
+    enemies.hearShot(sound, 400);
     out.heard = e.state;
     let near = Infinity;
     seconds(60, () => { player.health = 100; near = Math.min(near, Math.hypot(e.x - to.x, e.z - to.z)); });
@@ -153,6 +167,7 @@ const SHOTS = process.env.SHOTS;
   check('真上の地上にいる主人公には気づかず、攻撃も届かない', result.roof === 'idle' && !result.hitFromAbove, [result.roof, result.hitFromAbove]);
   check('岩の壁ごしには気づかない', result.wall === undefined || result.wall === 'idle', result.wall);
   check('銃の音の場所へ、通路をたどって来る', result.heard === 'investigate' && result.near < 9 && result.inCave, [result.heard, result.near, result.inCave]);
+  check('歩いて16マスより遠い敵と、サプレッサーの届く距離の外の敵には、銃の音が聞こえない', result.tooFar === 'idle' && result.quiet === 'idle', [result.tooFar, result.quiet]);
   check('主人公が外へ出ると、元の場所へ帰る', result.back[0], result.back);
   check('倒すと苔むした岩核を洞窟の床に落とし、5分待つ', result.drop[0].length === 1 && result.drop[0][0][0] === result.drop[1] && result.drop[0][0][1] === result.drop[2] && Math.abs(result.wait - 300) < 1, [result.drop, result.wait]);
   check('離れて消えた敵は、待たずに戻る', result.freed);

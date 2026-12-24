@@ -10,7 +10,7 @@ import { CaveField } from '../world/caves.js';
 import { MeshBuilderData } from './terrain.js';
 import { cornerHeights } from '../world/slopeShape.js';
 
-const { Color3, Color4, StandardMaterial } = BABYLON;
+const { Color3, Color4, Matrix, Plane, StandardMaterial, Vector3 } = BABYLON;
 
 /** 面の色（光を当てず、この色のまま描く） */
 const FLOOR = [0.36, 0.335, 0.31];
@@ -32,6 +32,61 @@ const SIDES = [
 ];
 const RAMP_NORMALS = [[0, Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, Math.SQRT1_2, 0], [0, Math.SQRT1_2, -Math.SQRT1_2], [-Math.SQRT1_2, Math.SQRT1_2, 0]];
 
+/** 切り口の板の穴を、カメラの側へ広げる最大の長さ（マス） */
+const HOLE_REACH = 8;
+/** カメラが切り口よりこれだけ上にあるときだけ切る（下からは、天井がそのまま見える） */
+const CUT_MARGIN = 0.4;
+
+/**
+ * 高さ y より上を描かない切り方。カメラの「手前の端」を水平な面にそろえて、それより手前（上）を描く範囲から外す。
+ * scene.clipPlane は、切り始めと切り終わりに全部の材質のシェーダーを作り直し、入った瞬間に画面が固まるので使わない。
+ * 影響は scene.render() の間だけ。クリック位置の計算などは、いつもの投影のまま。
+ */
+export class CutView {
+  constructor(scene) {
+    this.scene = scene;
+    /** 切る高さ（null = 切らない） */
+    this.y = null;
+    this.original = null;
+    this.projection = new Matrix();
+    scene.onBeforeRenderObservable.add(() => this.begin());
+    scene.onAfterRenderObservable.add(() => this.end());
+  }
+
+  begin() {
+    const camera = this.scene.activeCamera;
+    if (this.y === null || !camera || camera.globalPosition.y < this.y + CUT_MARGIN) return;
+    const original = camera.getProjectionMatrix();
+    if (!this.cut(camera.getViewMatrix(), original)) return;
+    this.original = original;
+    camera.freezeProjectionMatrix(this.projection);
+  }
+
+  end() {
+    if (!this.original) return;
+    const camera = this.scene.activeCamera;
+    camera.freezeProjectionMatrix(this.original);
+    camera.unfreezeProjectionMatrix();
+    this.original = null;
+    this.scene.updateTransformMatrix();
+  }
+
+  /** 手前の端を、高さ y の水平な面（見えるのは下側）に置きかえた投影を作る */
+  cut(view, original) {
+    const plane = new Plane(0, -1, 0, this.y).transform(view);
+    // 奥の端は、元の見える範囲の隅をちょうど含む所まで。隅がすべて面の上なら、映る物が無い
+    const corner = Vector3.TransformCoordinates(new Vector3(Math.sign(plane.normal.x), Math.sign(plane.normal.y), 1), Matrix.Invert(original));
+    const depth = plane.dotCoordinate(corner);
+    if (depth <= 0) return false;
+    const w = original.m[11] * corner.z + original.m[15];
+    const scale = (2 * w) / depth;
+    const values = original.asArray().slice();
+    [plane.normal.x, plane.normal.y, plane.normal.z, plane.d].forEach((value, row) => { values[row * 4 + 2] = value * scale - values[row * 4 + 3]; });
+    Matrix.FromArrayToRef(values, 0, this.projection);
+    return true;
+  }
+}
+
 export class CaveRenderer {
   /**
    * @param {BABYLON.Scene} scene
@@ -52,6 +107,7 @@ export class CaveRenderer {
     this.shown = new Map();
     this.cap = null;
     this.view = null;
+    this.cutView = new CutView(scene);
     /** 洞窟の光の強さ（0=外、1=中） */
     this.light = 0;
   }
@@ -75,7 +131,9 @@ export class CaveRenderer {
       this.shown.delete(id);
     }
     const next = caves.find((cave) => !this.shown.has(cave.id)); // 1回に1つずつ作る
-    if (next) this.shown.set(next.id, { cave: next, meshes: this.build(next) });
+    if (!next) return;
+    this.shown.set(next.id, { cave: next, ...this.build(next) });
+    if (this.view?.id === next.id) this.hideLooseWalls();
   }
 
   /** 入口がずれたので、次の update で作り直す */
@@ -88,6 +146,7 @@ export class CaveRenderer {
   build(cave) {
     const inside = new MeshBuilderData();
     const outside = new MeshBuilderData();
+    const walls = []; // 岩に接した壁 { x, z: 裏の岩のマス, from, to: inside の三角形の番号の範囲 }
     const upper = new MeshBuilderData(); // 天井から地面までの壁。上を切って見るときだけ出す（ふだんは地面の継ぎ目から透ける）
     const cells = CaveField.cellList(cave);
     const { caves } = this.world;
@@ -116,7 +175,9 @@ export class CaveRenderer {
         const { dx, dz } = SIDES[side];
         const top = cell.open ? height(x + dx, z + dz) : cell.ceil;
         if (!other) {
+          const from = inside.indices.length;
           wall(side, cell.floor, top);
+          if (!cell.open) walls.push({ x: x + dx, z: z + dz, from, to: inside.indices.length });
           if (!cell.open) wall(side, cell.ceil, height(x, z), upper);
         } else if (cell.open && other.open) return;
         else if (cell.open) wall(side, other.ceil, top); // 穴から見た、坂の天井の切り口
@@ -127,7 +188,7 @@ export class CaveRenderer {
     upperMesh?.setEnabled(this.view?.id === cave.id);
     const meshes = [inside.toMesh(`${cave.id}_inside`, this.scene, this.material), outside.toMesh(`${cave.id}_opening`, this.scene, this.terrainMaterial), upperMesh].filter(Boolean);
     if (meshes[0]) meshes[0].receiveShadows = false;
-    return meshes;
+    return { meshes, walls };
   }
 
   /** 1マスごとに区切った壁（下ほど明るく、岩の層が見えるように） */
@@ -160,19 +221,63 @@ export class CaveRenderer {
     if (this.view && this.view.id !== cave?.id) {
       this.cap?.dispose();
       this.cap = null;
+      this.holes = null;
+      this.hideLooseWalls();
     }
     if (this.view?.id !== cave?.id) {
       for (const { meshes } of this.shown.values()) for (const mesh of meshes) if (mesh.name.endsWith('_upper')) mesh.setEnabled(mesh.name === `${cave?.id}_upper`);
     }
     this.view = cave;
+    this.cutView.y = cave ? y : null;
     if (!cave) return;
-    this.cap ??= this.buildCap(cave);
-    this.cap.position.y = y - 0.01;
+    // 板に隠れて手前の床や主人公が見えなくならないよう、カメラの向きに合わせて穴を広げる
+    const [ox, oz] = this.holeOffset(y - cave.floorY);
+    if (this.cap && (this.capOffset[0] !== ox || this.capOffset[1] !== oz)) {
+      this.cap.dispose();
+      this.cap = null;
+    }
+    this.capOffset = [ox, oz];
+    if (!this.cap) {
+      this.cap = this.buildCap(cave, ox, oz);
+      this.hideLooseWalls();
+    }
+    this.cap.position.y = y - 0.02;
   }
 
-  /** 切り口の板。洞窟のマスだけ穴をあける */
-  buildCap(cave) {
-    const { x0, z0, x1, z1 } = cave.bounds;
+  /** 床から切り口までの高さ height の分、カメラから見て床が板に隠れるずれ [x, z]（1マス単位） */
+  holeOffset(height) {
+    const direction = this.scene.activeCamera.getForwardRay().direction;
+    const flat = Math.hypot(direction.x, direction.z);
+    const down = Math.max(1e-3, -direction.y);
+    if (flat < 1e-3) return [0, 0];
+    const length = Math.min(HOLE_REACH, (height * flat) / down);
+    return [Math.round((-direction.x / flat) * length), Math.round((-direction.z / flat) * length)];
+  }
+
+  /** 裏の岩が板の穴に入った壁は、1枚だけ宙に立って見え、奥の設備も隠すので出さない。holes が無ければ全部もどす */
+  hideLooseWalls() {
+    const entry = this.shown.get(this.view?.id);
+    const mesh = entry?.meshes.find(({ name }) => name === `${this.view.id}_inside`);
+    if (!mesh) return;
+    entry.indices ??= mesh.getIndices().slice();
+    const indices = entry.indices.slice();
+    if (this.holes) for (const { x, z, from, to } of entry.walls) if (this.holes.has(x, z)) indices.fill(0, from, to); // 面積の無い三角形にする
+    mesh.setIndices(indices, null, true);
+  }
+
+  /** 切り口の板。洞窟のマスと、そこから (ox, oz) までの間に穴をあける */
+  buildCap(cave, ox, oz) {
+    const x0 = cave.bounds.x0 - HOLE_REACH;
+    const z0 = cave.bounds.z0 - HOLE_REACH;
+    const x1 = cave.bounds.x1 + HOLE_REACH;
+    const z1 = cave.bounds.z1 + HOLE_REACH;
+    const width = x1 - x0;
+    const holes = new Uint8Array(width * (z1 - z0));
+    const steps = Math.max(1, Math.abs(ox), Math.abs(oz));
+    for (const [x, z] of CaveField.cellList(cave)) {
+      for (let i = 0; i <= steps; i += 1) holes[(z + Math.round((oz * i) / steps) - z0) * width + x + Math.round((ox * i) / steps) - x0] = 1;
+    }
+    this.holes = { has: (x, z) => Boolean(holes[(z - z0) * width + x - x0]) };
     const builder = new MeshBuilderData();
     const white = new Array(12).fill(1);
     const rect = (ax, az, bx, bz) => builder.quad([ax, 0, az, ax, 0, bz, bx, 0, bz, bx, 0, az], [0, 1, 0], white, new Array(8).fill(0));
@@ -184,7 +289,7 @@ export class CaveRenderer {
     for (let z = z0; z < z1; z += 1) {
       let start = null;
       for (let x = x0; x <= x1; x += 1) {
-        const solid = x < x1 && !this.world.caves.cell(x, z);
+        const solid = x < x1 && !holes[(z - z0) * width + x - x0];
         if (solid && start === null) start = x;
         if (!solid && start !== null) {
           rect(start, z, x, z + 1);

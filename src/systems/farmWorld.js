@@ -121,7 +121,8 @@ export class FarmWorld {
   /* ------------------------------------------------------------ */
   /** そのマスの平らな床（土台・畑土台）。斜面や地面だけなら null */
   floorAt(x, z) {
-    const foundation = this.factory.foundationAtCell(x, z);
+    // 地上に土台が無ければ、洞窟の中の土台を見る
+    const foundation = this.factory.inLayer(false, () => this.factory.foundationAtCell(x, z)) ?? this.factory.inLayer(true, () => this.factory.foundationAtCell(x, z));
     if (!foundation) return null;
     const def = this.data.buildings.get(foundation.typeId);
     if (def?.ramp) return null;
@@ -310,7 +311,7 @@ export class FarmWorld {
       const cz = z + dz;
       const key = cellKey(cx, cz);
       const pile = this.piles.get(key);
-      if (pile && pile.item !== item) continue;
+      if (pile && (pile.item !== item || Math.abs(pile.y - baseY) > 2)) continue; // 真上・真下（地上と洞窟）の山には足さない
       if (!pile && (dx || dz) && !this.passable(cx, cz, Math.floor(baseY))) continue;
       const room = stack - (pile?.count ?? 0);
       if (room <= 0) continue;
