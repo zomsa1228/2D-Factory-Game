@@ -4,6 +4,7 @@
  *
  * - モデルは 3D Builds 製の GLB（assets/enemies/enemyGlbData.js、データURL）。最初に敵が湧いたときに読み込む。
  *   部品は節（body・head・arm_l など）に分かれていて、歩く・溜める・突進・倒れる動きは節を回して作る。色は頂点の色。
+ * - 洞窟の敵は、溜めの間に丸まって（節 ball と入れ替わる）、転がって突進する。
  * - 突進の溜めの間、通る範囲の床をマスごとに橙に光らせる（ChargeFloor、仕様 #775）。
  */
 import { EnemyState } from '../systems/enemies.js';
@@ -15,6 +16,8 @@ const FALL_SECONDS = 0.9;
 /** 湧いたとき、この秒数で地面から大きくなる */
 const RISE_SECONDS = 0.5;
 const FLOOR_LIFT = 0.04;
+/** 丸まる途中で、体と球が入れ替わる所（0〜1） */
+const SWAP_AT = 0.6;
 
 /** 突進の範囲の床。マスごとの四角を、斜面にも沿うように四隅の高さで作る */
 class ChargeFloor {
@@ -151,8 +154,8 @@ export class EnemyRenderer {
         }
       }
     }
-    const rest = Object.fromEntries(Object.entries(parts).map(([name, node]) => [name, node.position.y]));
-    return { root, pose, parts, rest, type: enemy.type, x: enemy.x, y: enemy.y, z: enemy.z, heading: enemy.heading, phase: Math.random() * 6, life: Math.random() * 20, walk: 0, wind: 0, rush: 0, drink: 0, puffTimer: 0 };
+    const rest = Object.fromEntries(Object.entries(parts).map(([name, node]) => [name, node.position.clone()]));
+    return { root, pose, parts, rest, type: enemy.type, x: enemy.x, y: enemy.y, z: enemy.z, heading: enemy.heading, phase: Math.random() * 6, life: Math.random() * 20, walk: 0, wind: 0, rush: 0, drink: 0, tuck: 0, roll: 0, puffTimer: 0 };
   }
 
   fall(enemy) {
@@ -222,6 +225,7 @@ export class EnemyRenderer {
     pose.rotation.z = now - enemy.hitAt < 0.2 ? 0.16 : 0;
     if (enemies.types[enemy.type].group === 'water') this.poseBeast(node);
     else this.poseRock(node);
+    if (node.parts.ball) this.poseBall(node, enemy, dt);
 
     node.puffTimer -= dt;
     if (node.puffTimer > 0) return;
@@ -245,7 +249,7 @@ export class EnemyRenderer {
     pose.position.y = Math.abs(Math.cos(phase)) * 0.07 * walk - 0.12 * wind;
     pose.position.z = -0.22 * wind;
     pose.rotation.x = -0.24 * wind + 0.32 * rush + 0.06 * walk;
-    parts.body.position.y = rest.body + breathe * 0.012;
+    parts.body.position.y = rest.body.y + breathe * 0.012;
     parts.body.rotation.y = swing * 0.14;
     parts.head.rotation.x = 0.2 * wind - 0.2 * rush;
     parts.head.rotation.y = (1 - walk) * (1 - wind) * Math.sin(life * 0.6) * 0.25 - swing * 0.1;
@@ -254,6 +258,35 @@ export class EnemyRenderer {
     parts.leg_r.rotation.x = -swing * legs - 0.35 * wind;
     parts.arm_l.rotation.x = -swing * 0.6 + 0.9 * wind + 0.5 * rush + breathe * 0.03;
     parts.arm_r.rotation.x = swing * 0.6 + 0.9 * wind + 0.5 * rush - breathe * 0.03;
+  }
+
+  /** 洞窟の敵: 溜めの間に丸まり、突進では転がる。終わると元の姿に戻る */
+  poseBall(node, enemy, dt) {
+    const { parts, rest, pose } = node;
+    const rolling = enemy.state === EnemyState.CHARGE;
+    const target = rolling || enemy.state === EnemyState.WINDUP ? 1 : 0;
+    node.tuck += Math.sign(target - node.tuck) * Math.min(Math.abs(target - node.tuck), dt * 3);
+    const { tuck } = node;
+    const isBall = tuck > SWAP_AT;
+    parts.ball.setEnabled(isBall);
+    for (const name of ['body', 'leg_l', 'leg_r']) {
+      const part = parts[name];
+      part.setEnabled(!isBall);
+      // 手足を球の真ん中へ引き寄せて縮む
+      part.scaling.setAll(1 - tuck * 0.45);
+      part.position.x = rest[name].x * (1 - tuck * 0.6);
+      part.position.y = rest[name].y + (rest.ball.y - rest[name].y) * tuck * 0.6;
+    }
+    if (!isBall) {
+      node.roll = 0;
+      return;
+    }
+    // 溜めの間は後ろへ少し回って力をため、突進では進んだ距離だけ転がる
+    node.roll += rolling ? (enemy.speed * dt) / rest.ball.y : -dt * 1.2;
+    parts.ball.rotation.x = node.roll;
+    parts.ball.scaling.setAll(0.85 + 0.15 * Math.min(1, (tuck - SWAP_AT) / (1 - SWAP_AT)));
+    pose.rotation.x = 0;
+    pose.position.y = 0;
   }
 
   /** 水辺の獣: 4本脚。水を飲むときは首を下げ、溜めでは頭を低く構える */
@@ -269,7 +302,7 @@ export class EnemyRenderer {
     parts.leg_fr.rotation.x = -swing * legs - 0.25 * wind;
     parts.leg_bl.rotation.x = -swing * legs + 0.2 * wind;
     const sip = drink * Math.sin(life * 5) * 0.04;
-    parts.head.rotation.x = drink * 0.85 + sip + wind * 0.5 + rush * 0.4 + Math.sin(phase * 2.4) * 0.05 * walk;
+    parts.head.rotation.x = drink * 1.25 + sip + wind * 0.5 + rush * 0.4 + Math.sin(phase * 2.4) * 0.05 * walk;
     parts.head.rotation.y = (1 - drink) * (1 - walk) * (1 - wind) * Math.sin(life * 0.7) * 0.3;
     parts.tail.rotation.y = Math.sin(life * (walk > 0.5 ? 7 : 2.5)) * 0.3;
   }

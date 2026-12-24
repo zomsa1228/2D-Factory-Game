@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = '08e9ff3e39ef';
+const VERSION = '533ccb742b30';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -227,6 +227,7 @@ const PRECACHE = [
   "src/render/deathCrateModel.js",
   "src/render/distanceBlur.js",
   "src/render/effects.js",
+  "src/render/enemyRenderer.js",
   "src/render/farmModels.js",
   "src/render/farmRenderer.js",
   "src/render/fluidModels.js",
@@ -281,9 +282,11 @@ const PRECACHE = [
   "src/systems/conveyor.js",
   "src/systems/dayClock.js",
   "src/systems/deathCrate.js",
+  "src/systems/enemies.js",
   "src/systems/equipmentTools.js",
   "src/systems/factory.js",
   "src/systems/factoryOverview.js",
+  "src/systems/factoryZone.js",
   "src/systems/farmWorld.js",
   "src/systems/firstPersonAim.js",
   "src/systems/fishing.js",
