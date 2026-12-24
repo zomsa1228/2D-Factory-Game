@@ -104,11 +104,7 @@ const SHOTS = process.env.SHOTS;
   const shaders = await shaderCount();
   const way = await walk(page, 'in');
   check('奥の空間まで歩ける（落下ダメージなし）', !way.stuck && way.y === info.floorY && way.health === 100, way);
-<<<<<<< HEAD
-  // 描画が遅いと切り替わりに時間がかかるので、終わるまで待つ
-=======
   // 光はなめらかに変わるので、変わり終わるまで待つ（遅い機械でも同じ結果になるように）
->>>>>>> origin/claude/project-thread-4esinb
   await page.waitForFunction(() => window.game.renderer.caves.light === 1, null, { timeout: 15000 }).catch(() => {});
   const inside = await inCave(page);
   // 切り始めにシェーダーを作り直すと、入った瞬間に画面が固まる
