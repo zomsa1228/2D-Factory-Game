@@ -63,8 +63,32 @@ const OUT = process.env.OUT_DIR;
   };
   const run = (fn, arg = base) => page.evaluate(fn, arg);
 
+  /* ---------- 初めて透かすとき ---------- */
+  // 半透明用の用意ができるまでは元のまま描く。ここで使う種類の用意を済ませるので、後の確認は待たずに進められる
+  let r = await run(async ({ x, y, z }) => {
+    const { factory, renderer } = game;
+    const out = {};
+    for (const [id, dy, dz] of [['coal_generator', 0, 4.7], ['foundation', 3, 1.8], ['pipe_mk1', 1, 1.8], ['belt_mk1', 1, 1.8]]) {
+      const before = new Set(factory.buildings.keys());
+      if (id === 'coal_generator') window.put(id, 0, 0);
+      else for (let i = 0; i < 5; i += 1) factory.place(id, x + i, z, 1, null, { free: true, y: y + dy });
+      const added = [...factory.buildings.keys()].filter((key) => !before.has(key));
+      let gap = false;
+      for (let i = 0; i < 200 && !window.kinds().includes(id); i += 1) {
+        window.go(x + (id === 'coal_generator' ? 1.5 : 2.5), y, z + dz);
+        for (const { mesh } of game.seeThrough.batch.groups.values()) if (mesh.isVisible && !mesh.isReady(true)) gap = true;
+        await new Promise((resolve) => { setTimeout(resolve, 30); });
+      }
+      out[id] = { shown: window.kinds().includes(id), gap };
+      for (const key of added) factory.remove(key, { force: true });
+      window.step();
+    }
+    return { out, hidden: renderer.transportBatch.hidden.size };
+  });
+  check('初めて透かすときも、用意ができてから切り替わる', Object.values(r.out).every(({ shown, gap }) => shown && !gap) && r.hidden === 0, r);
+
   /* ---------- 設備 ---------- */
-  let r = await run(({ x, y, z }) => {
+  r = await run(({ x, y, z }) => {
     const id = window.put('coal_generator', 0, 0);
     window.step();
     const batch = game.renderer.transportBatch;
@@ -122,7 +146,7 @@ const OUT = process.env.OUT_DIR;
   });
   check('家の裏では、間の壁と屋根が透ける', r.outside.includes('wall') && r.outside.includes('roof'), r);
   check('まとめ描きを作り直しても、透けたまま', r.kept, r);
-  check('家の中では、隠した屋根を出さない', !r.inside.includes('roof'), r);
+  check('家の中では、屋根は切り取る処理に任せ、ほかの物も透かさない', r.inside.length === 0, r);
   check('離れると元に戻る', r.hidden === 0, r);
 
   r = await run(({ x, y, z }) => {
@@ -163,13 +187,16 @@ const OUT = process.env.OUT_DIR;
   check('間にある物を探す時間が短い（中央値 1ms 未満）', r.scanMs < 1, r);
 
   /* ---------- 地形 ---------- */
-  r = await run(() => {
+  r = await run(async () => {
     const { factory, seeThrough, cameraRig } = game;
     // シード 12345 の、北側が高さ7以上の崖になっている所
     const spot = { x: 2560.5, y: factory.terrainSurface(2560.5, 2772.5), z: 2772.5, dir: 2 };
     if (factory.terrainSurface(spot.x, spot.z + 6) < spot.y + 5) throw new Error('崖の場所が変わった');
     window.go(spot.x, spot.y, spot.z, spot);
-    for (let i = 0; i < 40; i += 1) window.step(1); // 周りの地形を作り終える
+    for (let i = 0; i < 200 && (i < 40 || seeThrough.cut.strength < 1); i += 1) { // 周りの地形と、半透明用の用意が済むまで
+      window.step(1);
+      await new Promise((resolve) => { setTimeout(resolve, 20); });
+    }
     const behind = { strength: seeThrough.cut.strength, copies: seeThrough.terrainGhosts.size, pitch: 90 - (cameraRig.camera.beta * 180) / Math.PI };
     return { spot, behind, want: cameraRig.basePitch() };
   });

@@ -341,6 +341,7 @@ export class SeeThrough {
       const y1 = from.y + d.y * leave;
       this.addBlocker(factory.space.get(cell.x, cell.y, cell.z));
       for (const roof of factory.roofs.at(cell.x, cell.z)) {
+        if (this.renderer.roofs.isHidden(roof.y)) continue; // 屋根の下にいる間に切り取っている屋根は、もう隠していない
         if (roof.y >= Math.min(y0, y1) && roof.y <= Math.max(y0, y1)) this.addBlocker(roof.id);
       }
       if (this.checksTerrain && !this.terrainBlocked) {
