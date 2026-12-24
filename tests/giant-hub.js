@@ -49,10 +49,13 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
       list.push(has());
     }
     tabs.push(game.panels.hubTabs().map(([id]) => id).join());
+    hub.completeTask('f2_gunsmith'); // ガンスミス台は産業時代の 2-7（2.61.0）
+    game.syncGiantHub();
+    list.push(has());
     return { list, tabs };
   });
   check('最初は4つの施設だけ', r.list[0] === 'craft,storage,delivery,notice', r);
-  check('課題を終えるごとに増える', r.list[1].endsWith('burner') && !r.list[2].includes('bed') && r.list[3].endsWith('terminal') && r.list[4].endsWith('equipment') && r.list[5].endsWith('dummy') && r.list[7].endsWith('gunsmith,shop,ammo,challenge,target_7'), r);
+  check('課題を終えるごとに増える', r.list[1].endsWith('burner') && !r.list[2].includes('bed') && r.list[3].endsWith('terminal') && r.list[4].endsWith('equipment') && r.list[5].endsWith('dummy') && r.list[7].endsWith('dummy,shop,ammo,challenge,target_7') && r.list[8].endsWith('gunsmith,shop,ammo,challenge,target_7'), r);
   check('まだ無い施設のタブは出ない', r.tabs[0] === 'deliver,unlocks,cloud,workbench' && r.tabs[1] === 'deliver,overview,unlocks,cloud,workbench,power,shop', r);
 
   r = await page.evaluate(() => {
@@ -167,7 +170,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     return out;
   });
   check('重なる設備だけが赤く残り、どかすまで今のHubのまま', r.complex > 40 && r.active && r.blockers.join() === 'smelter' && r.disabled && r.still === 'hub', r);
-  check('どかすと建て替えられ、前の複合施設は片付く', r.ready && r.type === 'hub_giant' && r.others.join() === 'hub_giant' && r.parts === 101 && r.kit === 0, r);
+  check('どかすと建て替えられ、前の複合施設は片付く', r.ready && r.type === 'hub_giant' && r.others.join() === 'hub_giant' && r.parts === 100 && r.kit === 0, r);
 
   check('ページの例外が出ていない', errors.length === 0, errors);
   await browser.close();

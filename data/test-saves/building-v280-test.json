@@ -1,6 +1,6 @@
 {
   "format": "factory-prototype-world",
-  "version": 1,
+  "version": 2,
   "savedAt": "2026-12-16T10:54:14.071Z",
   "world": {
     "seed": 12345,
@@ -1527,14 +1527,13 @@
   "trains": [],
   "timing": {},
   "hub": {
-    "version": 2,
+    "version": 4,
     "selectedId": "phase0_1",
     "delivered": {},
     "sinkProgress": 0,
     "launch": null,
     "shuttle": null,
     "history": [],
-    "started": [],
     "tutorialSkipped": true,
     "tickets": 0,
     "ticketsEarned": 0,

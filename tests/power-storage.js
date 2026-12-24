@@ -20,17 +20,17 @@ const check = (name, ok, detail = '') => {
   await page.waitForFunction(() => window.game?.farm, null, { timeout: 90000 });
   await page.waitForTimeout(1000);
 
-  // 1. 解放の時期: チュートリアルを終えても建てられず、4-2 を終えると建てられる
+  // 1. 解放の時期: チュートリアルを終えても建てられず、6-4 を終えると建てられる
   const unlock = await page.evaluate(() => {
     const { hub, factory, data } = game;
     const saved = JSON.parse(game.saveSystem.exportText());
     hub.skipTutorial();
     const afterTutorial = factory.isUnlocked('battery');
-    hub.completeTask('pg_cylinder');
+    hub.completeTask('f6_ammonia');
     return { afterTutorial, afterGas: factory.isUnlocked('battery'), isNew: factory.newUnlocks.has('battery'), name: data.buildings.get('battery').name, saved: Boolean(saved) };
   });
   check('チュートリアルの後はまだ建てられない', !unlock.afterTutorial, unlock);
-  check('4-2 を終えると、新しく建てられる', unlock.afterGas && unlock.isNew && unlock.name === '蓄電所 Mk.1', unlock);
+  check('6-4 を終えると、新しく建てられる', unlock.afterGas && unlock.isNew && unlock.name === '蓄電所 Mk.1', unlock);
 
   // 2. 新しく建てて撤去: 新しい材料を使い、同じ材料が返る
   const fresh = await page.evaluate(() => {
@@ -72,9 +72,9 @@ const check = (name, ok, detail = '') => {
       return items.map((item, index) => game.inventory.count(item) - before[index]);
     };
     const kept = refund(load(JSON.parse(text)));
-    // 2.51 までのセーブ: 解放済み・4-2 は未完了・記録（costVersion）なし・電気が貯まっている
+    // 前の材料で建てた蓄電所: 解放済み・6-4 は未完了・記録（costVersion）なし・電気が貯まっている
     const saved = JSON.parse(text);
-    saved.hub.history = saved.hub.history.filter((id) => id !== 'pg_cylinder');
+    saved.hub.history = saved.hub.history.filter((id) => id !== 'f6_ammonia');
     const row = saved.factory.buildings.find((entry) => entry.typeId === 'battery');
     delete row.costVersion;
     row.charge = 36000;
@@ -83,23 +83,12 @@ const check = (name, ok, detail = '') => {
     const unlocked = game.factory.isUnlocked('battery');
     const again = load(JSON.parse(game.saveSystem.exportText()));
     const back = refund(again);
-    // 2.7 までのセーブ（version 2）: 蓄電所が解放済みでも 4-2 は終わった扱いにならない
-    const v2 = JSON.parse(text);
-    v2.hub = { ...v2.hub, version: 2, history: ['phase0_6', 'step_1_1'], started: [] };
-    v2.factory.unlocked = ['battery'];
-    const step = game.hub.taskById('pg_cylinder');
-    const unlocks = step.unlocks;
-    step.unlocks = ['battery']; // 報酬が蓄電所だけになっても
-    load(v2);
-    const falseDone = game.hub.isDone('pg_cylinder');
-    step.unlocks = unlocks;
-    return { kept, charge, unlocked, back, falseDone };
+    return { kept, charge, unlocked, back };
   }, fresh);
   check('新しい材料で建てた分は、読み込み後も新しい材料が返る', String(old.kept) === '10,10,0,0', old.kept);
   check('前のセーブの蓄電所と電気が残る', old.charge === 36000, old.charge);
   check('前のセーブで解放済みなら、そのまま建てられる', old.unlocked);
   check('前の材料で建てた分は、保存し直しても鉄板20とロッド10が返る', String(old.back) === '0,0,20,10', old.back);
-  check('2.7 までのセーブで、4-2 が勝手に完了しない', !old.falseDone);
   check('エラーなし', errors.length === 0, errors);
   await browser.close();
   console.log(failed ? `${failed} 件失敗` : 'すべて成功');

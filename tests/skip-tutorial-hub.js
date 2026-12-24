@@ -35,7 +35,7 @@ const WORLDS = [['huge', 12345], ['huge', 7], ['endless', 12345], ['endless', 99
       core: core && { x: core.x - game.layout.hub.x, z: core.z - game.layout.hub.z },
       parts: giantHub.parts.size,
       due: giantHub.duePartList().length,
-      keys: ['burner', 'bed', 'terminal', 'equipment', 'dummy', 'gunsmith', 'shop', 'ammo', 'challenge', 'target_7'].filter((key) => !giantHub.parts.has(key)),
+      keys: ['burner', 'bed', 'terminal', 'equipment', 'dummy', 'shop', 'ammo', 'challenge', 'target_7'].filter((key) => !giantHub.parts.has(key)),
       pod: Boolean(game.escapePod),
       hubParts: game.inventory.count('hub_parts'),
       landing: Boolean(game.landing),
@@ -57,7 +57,7 @@ const WORLDS = [['huge', 12345], ['huge', 7], ['endless', 12345], ['endless', 99
     if (index === 0) page = opened;
     const s = await state(opened);
     const at = `${s.size}・シード ${s.seed}`;
-    check(`${at}: ポッドの予定地に Hub が建ち、施設が全部ある`, s.core?.x === -11 && s.core.z === -8 && s.parts === s.due && !s.keys.length, s);
+    check(`${at}: ポッドの予定地に Hub が建ち、ガンスミス台のほかの施設がある`, s.core?.x === -11 && s.core.z === -8 && s.parts === s.due && !s.keys.length, s);
     check(`${at}: 着陸シーン・ポッド・部品一式・Logi の着陸の会話が無い`, !s.landing && !s.pod && s.hubParts === 0 && !s.said.some((text) => text.includes('ポッド')), s);
     check(`${at}: 南の出入口の前に、Hub を向いて立つ`, s.from && s.from.x > 4 && s.from.x < 10 && s.from.z < 0 && s.from.z > -5 && Math.abs(s.facingAngle - Math.PI) < 0.01 && !s.stuck, s);
     check(`${at}: 範囲の制限が無く、曲が流れる`, s.area === null && Boolean(s.track), s);

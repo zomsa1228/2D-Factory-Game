@@ -235,7 +235,7 @@
   },
   "save": {
     "autosaveMinutes": 5,
-    "storageKey": "factory-proto-world"
+    "storageKey": "factory-proto-world-2"
   },
   "conveyor": {
     "_comment": "仮値。ベルト上のアイテムの最小間隔（ブロック）。流れる速さ = 毎分の搬送量/60 × 間隔（Mk.1 = 0.5ブロック/秒、Mk.5 = 6.5ブロック/秒）。速度段階の数値は 60/120/270/480/780。",

@@ -2,11 +2,11 @@
  * hub.js
  * Hubへの納品と技術解放（1.0.0 仕様書 第3章・第5章、2026-12-09 作り替え）。
  *
- * - 最初はチュートリアル＝フェーズ0（一本道の6段階 0-1〜0-6。data/hub/deliveries.json）。解放は段階を終えたとき。
+ * - フェーズ＝時代（2026-12-25、仕様 #781）。最初はチュートリアル＝フェーズ0「黎明時代」（一本道の7段階 0-1〜0-7。data/hub/deliveries.json）。解放は段階を終えたとき。
  * - フェーズ1からは選択式（data/phases/phases.json）。各フェーズに複数のステップがあり、好きな順に選んで進める。
  *   納品→解放（2026-12-16）: ステップの納品物を送ってシャトルが戻ったとき、そのステップの解放（unlocks・features）が使えるようになる。
  *   requires のあるステップ（前のステップで解放された設備を使う納品）は、そのステップを終えるまで選べない。
- *   前のフェーズのステップを全部終えると次のフェーズが選べる。農業（independent）はチュートリアル後いつでも選べる。
+ *   前のフェーズのステップを全部終えると次のフェーズが選べる（農業時代も必須）。Mod のフェーズは independent を付けると、チュートリアル後いつでも選べる。
  * - 納品先はロケットの横の倉庫（this.delivered）。持ち物から手で入れる（Hub へのベルトの自動納品はしない。2026-12-09 ユーザー）。
  *   揃うと「打ち上げ」ボタンが出て、プレイヤーが押すと打ち上げの演出（launchSeconds）→シャトル往復（shuttleRoundTipSeconds）。
  * - シャトルが飛んでいる間に次のステップを選んで倉庫へ入れておける（打ち上げはシャトルが戻ってから）。
@@ -38,9 +38,6 @@ export const LAUNCH_STAGES = [
 ];
 export const LAUNCH_SECONDS = LAUNCH_STAGES.reduce((sum, stage) => sum + stage.seconds, 0);
 
-/** 古いセーブ（0.8 までの固定課題 phase_N_M）の完了を、新しいフェーズの完了に読み替える */
-const OLD_PHASE_MAP = { phase_1: ['phase_1', 'farm'], phase_2: ['phase_2'], phase_3: ['phase_3', 'phase_4'], phase_4: ['phase_5'], phase_5: ['phase_6'] };
-
 export class HubSystem {
   constructor(gameData, inventory, factory, events, seed = 1) {
     this.data = gameData;
@@ -48,6 +45,8 @@ export class HubSystem {
     this.factory = factory;
     this.events = events;
     this.seed = seed;
+    /** チュートリアルの呼び名（フェーズ0の時代の名前） */
+    this.tutorialName = `フェーズ0「${gameData.deliveries.name}」`;
     this.tutorial = (gameData.deliveries.tutorial ?? []).map((task) => ({ ...task, tutorial: true }));
     this.phases = this.buildPhases(gameData.phases?.phases ?? []);
     this.tps = gameData.config.simulation.ticksPerSecond;
@@ -97,7 +96,6 @@ export class HubSystem {
     this.launch = null; // { taskId, ticks } 打ち上げの演出中
     this.shuttle = null; // { taskId, ticks } シャトル往復中（帰還で完了）
     this.history = []; // 完了した課題ID
-    this.started = []; // 選んだことのあるステップ（古いセーブ用。今は選んでも解放しない）
     this.tutorialSkipped = false;
     this.ending = null; // エンディング（src/ui/ending.js）: { record: 最終納品の時点の記録, seen: 見たか }
     this.guide = { hidden: false, seen: {} }; // チュートリアルの案内（tutorialGuide.js）: 閉じたか・一度見せた説明
@@ -149,12 +147,12 @@ export class HubSystem {
     return this.history.includes(id);
   }
 
-  /** 最終納品を終えたか（phases.json で final の付いたステップ）。農業など残りの納品があってもクリア済み */
+  /** 最終納品を終えたか（phases.json で final の付いたステップ）。残りの納品があってもクリア済み */
   get cleared() {
     return this.phases.some((phase) => phase.steps.some((step) => step.final && this.isDone(step.id)));
   }
 
-  /** フェーズが選べるか（前のフェーズを全部終えている。農業はチュートリアル後いつでも） */
+  /** フェーズが選べるか（前のフェーズを全部終えている。independent の付いた Mod のフェーズはチュートリアル後いつでも） */
   phaseOpen(phase) {
     if (!this.tutorialDone) return false;
     if (phase.independent) return true;
@@ -165,13 +163,11 @@ export class HubSystem {
   }
 
   /**
-   * フェーズ番号（1〜6）まで進んだか（そのフェーズが選べるようになった）。ガンスミス台の銃・アタッチメントの解放に使う（2026-12-10）
+   * フェーズ番号（1〜9）まで進んだか（そのフェーズが選べるようになった）。ガンスミス台の銃・アタッチメントの解放に使う（2026-12-10）
    */
   phaseReached(number) {
     if (!number || number < 1) return true;
-    // 銃などの phase は気体フェーズ（2026-12-16、フェーズ3の後）を入れる前の番号なので、id（phase_1〜phase_6）で探す
-    const main = this.phases.filter((entry) => !entry.independent);
-    const phase = this.phases.find((entry) => entry.id === `phase_${number}`) ?? main[number - 1];
+    const phase = this.phases.filter((entry) => !entry.independent)[number - 1];
     return phase ? this.phaseOpen(phase) : this.tutorialDone;
   }
 
@@ -199,12 +195,12 @@ export class HubSystem {
     const percent = total ? Math.floor((done / total) * 100) : 0;
     let text;
     if (this.allDone) text = 'すべてのフェーズを完了';
-    else if (this.cleared) text = '最終納品を完了';
     else if (!this.tutorialDone && !this.tutorialSkipped) text = `チュートリアル ${Math.min(this.tutorialIndex + 1, this.tutorial.length)}/${this.tutorial.length}`;
     else {
       const main = this.phases.filter((phase) => !phase.independent);
-      const phase = main.find((entry) => this.phaseOpen(entry) && entry.steps.some((step) => !this.isDone(step.id))) ?? main[main.length - 1];
-      text = phase ? `フェーズ${phase.number}「${phase.name}」 ${phase.steps.filter((step) => this.isDone(step.id)).length}/${phase.steps.length}` : '';
+      const phase = main.find((entry) => this.phaseOpen(entry) && entry.steps.some((step) => !this.isDone(step.id)));
+      if (phase) text = `フェーズ${phase.number}「${phase.name}」 ${phase.steps.filter((step) => this.isDone(step.id)).length}/${phase.steps.length}`;
+      else text = this.cleared ? '最終納品を完了' : '';
     }
     return { text, done, total, percent };
   }
@@ -221,7 +217,7 @@ export class HubSystem {
       ...(task.features ?? []).map((id) => ({ id, feature: true, done: this.factory.features.has(id), stage: task.stage })),
     ]).filter((entry) => !seen.has(entry.id) && seen.add(entry.id));
     const groups = [
-      { name: 'チュートリアル', open: true, entries: entriesOf(this.tutorial) },
+      { name: this.tutorialName, open: true, entries: entriesOf(this.tutorial) },
       ...this.phases.map((phase) => ({ name: phase.independent ? phase.name : `フェーズ${phase.number}「${phase.name}」`, open: this.phaseOpen(phase), entries: entriesOf(phase.steps) })),
     ].filter((group) => group.entries.length);
     const all = groups.flatMap((group) => group.entries);
@@ -540,13 +536,12 @@ export class HubSystem {
 
   toJSON() {
     return {
-      version: 3,
+      version: 4,
       selectedId: this.selectedId,
       delivered: this.delivered,
       launch: this.launch,
       shuttle: this.shuttle,
       history: this.history,
-      started: this.started,
       tutorialSkipped: this.tutorialSkipped,
       ending: this.ending,
       guide: this.guide,
@@ -574,17 +569,11 @@ export class HubSystem {
     this.guide = { hidden: Boolean(saved.guide?.hidden), seen: { ...saved.guide?.seen } };
     this.tickets = saved.tickets ?? 0;
     this.ticketsEarned = saved.ticketsEarned ?? this.tickets;
-    if (saved.version === 2 || saved.version === 3) {
-      this.history = (saved.history ?? []).filter((id) => this.taskById(id));
-      this.started = saved.started ?? [];
-      this.selectedId = saved.selectedId ?? null;
-      this.delivered = saved.delivered ?? {};
-      this.launch = saved.launch ?? null;
-      this.shuttle = saved.shuttle ?? null;
-      if (saved.version === 2) this.migrateV2(saved);
-    } else if (saved.history || saved.taskIndex !== undefined) {
-      this.migrateOld(saved);
-    }
+    this.history = (saved.history ?? []).filter((id) => this.taskById(id));
+    if (saved.selectedId) this.selectedId = saved.selectedId;
+    this.delivered = saved.delivered ?? {};
+    this.launch = saved.launch ?? null;
+    this.shuttle = saved.shuttle ?? null;
     // チュートリアルの最後の段を終えていれば、後から足した段（0-6 料理など）も完了扱い
     const lastTutorial = this.tutorial[this.tutorial.length - 1];
     if (lastTutorial && this.history.includes(lastTutorial.id)) for (const task of this.tutorial) if (!this.history.includes(task.id)) this.history.push(task.id);
@@ -597,57 +586,6 @@ export class HubSystem {
     this.events.emit('hub:changed', null);
   }
 
-  /**
-   * 2.7 までのセーブ（version 2、ステップID step_N_M・選んだ時点で解放）を納品→解放のステップ（p1_assembler など）へ読み替える（2026-12-16）。
-   * - 古いフェーズのステップを全部終えていたら、新しいそのフェーズも全部完了。
-   * - それ以外は、解放する設備がすでに全部解放済み（選んで解放されていた分も含む）の新しいステップを完了扱いにする。
-   * - 途中まで入れていた倉庫の中身と打ち上げ中・往復中の課題は、ID が変わったので持ち物へ戻す。
-   */
-  migrateV2(saved) {
-    const oldIds = (saved.history ?? []).filter((id) => /^step_\d/.test(id));
-    if (!oldIds.length && !(saved.started ?? []).some((id) => /^step_\d/.test(id))) return;
-    const unlocked = this.factory.unlocked;
-    for (const phase of this.phases) {
-      if (phase.independent) continue;
-      // 古いフェーズは id（phase_1〜phase_6）で対応させる（番号は後からフェーズを差し込むとずれるため）
-      const oldNumber = Number(/^phase_(\d)$/.exec(phase.id)?.[1] ?? 0);
-      const oldCount = { 1: 6, 2: 6, 3: 4, 4: 4, 5: 3, 6: 4 }[oldNumber] ?? 0;
-      const doneOld = oldNumber ? oldIds.filter((id) => id.startsWith(`step_${oldNumber}_`)).length : 0;
-      for (const step of phase.steps) {
-        const allPhase = oldCount > 0 && doneOld >= oldCount;
-        // 蓄電所は、このころはチュートリアルで解放されていた。解放済みでも、このステップを終えた印にはならない
-        const unlocks = (step.unlocks ?? []).filter((id) => id !== 'battery');
-        const byUnlocks = (unlocks.length > 0 || (step.features ?? []).length > 0) && unlocks.every((id) => unlocked.has(id)) && (step.features ?? []).every((f) => this.factory.features.has(f));
-        if ((allPhase || byUnlocks) && !this.history.includes(step.id)) this.history.push(step.id);
-      }
-    }
-    if (this.selectedId && !this.taskById(this.selectedId)) {
-      this.selectedId = null;
-      if (Object.keys(this.delivered).length) this.returnDelivered();
-    }
-    for (const key of ['launch', 'shuttle']) if (this[key] && !this.taskById(this[key].taskId)) this[key] = null;
-    this.started = [];
-  }
-
-  /**
-   * 0.8 までのセーブ: チュートリアルは同じ id の段階を完了扱い、フェーズは終えたフェーズを新しいフェーズの完了に読み替える。
-   * 途中まで納品していた分は持ち物へ戻す。
-   */
-  migrateOld(saved) {
-    const oldHistory = saved.history ?? [];
-    for (const task of this.tutorial) if (oldHistory.includes(task.id)) this.history.push(task.id);
-    // 古いチュートリアルを全部終えていれば新しいチュートリアルも完了
-    if (oldHistory.includes('phase0_6') || saved.tutorialSkipped) for (const task of this.tutorial) if (!this.history.includes(task.id)) this.history.push(task.id);
-    const oldPhases = this.data.phases?.oldPhaseTaskCounts ?? { phase_1: 3, phase_2: 3, phase_3: 3, phase_4: 3, phase_5: 5 };
-    for (const [oldId, count] of Object.entries(oldPhases)) {
-      if (!oldHistory.includes(`${oldId}_${count}`)) continue;
-      for (const newId of OLD_PHASE_MAP[oldId] ?? []) {
-        const phase = this.phases.find((entry) => entry.id === newId);
-        for (const step of phase?.steps ?? []) if (!this.history.includes(step.id)) this.history.push(step.id);
-      }
-    }
-    if (saved.delivered && Object.keys(saved.delivered).length) this.giveItems(saved.delivered);
-  }
 }
 
 // ==== Hub 複合施設（旧 hubComplex.js）====

@@ -15,10 +15,15 @@
  *
  * 読み込みは「どちらか新しい方」（セーブの savedAt で比べる）。起動時に init() で一度だけ両方を読む。
  * 書き込みは write()：この端末へはすぐ、クラウドへは順番に（書いている間に来た分は最後の1回だけ送る）。
+ *
+ * 時代の組み直し（2.61.0、仕様 #781）より前のセーブは引き継がない（ユーザー決定）。置き場所の名前を変えて、前のセーブは消さずに残す。
  */
-const DEFAULT_KEY = 'factory-proto-world';
+const DEFAULT_KEY = 'factory-proto-world-2';
+/** 2.60 までのセーブの置き場所（あることだけ調べる。読み込みも書き込みもしない） */
+const OLD_KEY = 'factory-proto-world';
+const OLD_CLOUD_META = 'save-world';
 const ICON_CACHE_KEY = 'factory-proto-item-icons';
-const CLOUD_META = 'save-world';
+const CLOUD_META = 'save-world-2';
 const CLOUD_FORMAT = 'logistories-save-chunks';
 const CHUNK_CHARS = 180000;
 const CLOUD_TIMEOUT_MS = 9000;
@@ -69,6 +74,8 @@ export class SaveStore {
     this.pendingText = null;
     this.listeners = new Set();
     this.ready = null;
+    /** 引き継げない前の版のセーブ（2.60 まで）が残っているか */
+    this.hasOldSave = false;
   }
 
   /** 状態が変わったら呼ぶ（セーブ画面の表示用）。戻り値で解除 */
@@ -153,6 +160,7 @@ export class SaveStore {
   readLocal() {
     try {
       const text = window.localStorage.getItem(this.key);
+      if (window.localStorage.getItem(OLD_KEY)) this.hasOldSave = true;
       this.localWorks = true;
       return text;
     } catch {
@@ -189,7 +197,11 @@ export class SaveStore {
     if (!this.cloud) return null;
     const { db, base } = this.cloud;
     const meta = await db.doc(`${base}/${CLOUD_META}`).get();
-    if (!meta.exists) return null;
+    if (!meta.exists) {
+      const old = await db.doc(`${base}/${OLD_CLOUD_META}`).get().catch(() => null);
+      if (old?.exists) this.hasOldSave = true;
+      return null;
+    }
     const info = meta.data();
     if (info?.format !== CLOUD_FORMAT || !(info.chunks > 0)) return null;
     const parts = await Promise.all(Array.from({ length: info.chunks }, (_, index) => db.doc(`${base}/${CLOUD_META}-${info.gen}-${index}`).get()));

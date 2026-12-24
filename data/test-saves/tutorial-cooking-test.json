@@ -1,6 +1,6 @@
 {
   "format": "factory-prototype-world",
-  "version": 1,
+  "version": 2,
   "savedAt": "2026-12-16T01:12:46.008Z",
   "world": {
     "seed": 12345,
@@ -142,7 +142,7 @@
   "trains": [],
   "timing": {},
   "hub": {
-    "version": 3,
+    "version": 4,
     "selectedId": "phase0_cook",
     "delivered": {},
     "launch": null,
@@ -154,7 +154,6 @@
       "phase0_4",
       "phase0_5"
     ],
-    "started": [],
     "tutorialSkipped": false,
     "tickets": 0,
     "ticketsEarned": 0,

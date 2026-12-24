@@ -15,7 +15,9 @@ import { migrateGunIds } from './gunMigration.js';
 import { saveStore } from '../core/saveStore.js';
 
 export const SAVE_FORMAT = 'factory-prototype-world';
-export const SAVE_VERSION = 1;
+/** 2: 時代の組み直し（2.61.0、仕様 #781）。それより前のセーブは引き継がない（2026-12-25 ユーザー決定） */
+export const SAVE_VERSION = 2;
+export const OLD_SAVE_MESSAGE = '時代の組み直し（2.61.0）より前のセーブは引き継げません。新しいワールドから始めてください。';
 const SETTINGS_KEY = 'factory-proto-settings';
 /** 自動保存の間隔の候補（分・仕様21-2） */
 export const AUTOSAVE_CHOICES = [1, 5, 10, 20, 30];
@@ -200,6 +202,7 @@ export class SaveSystem {
       throw new Error('JSONとして読み込めませんでした。ファイルの中身を確認してください。');
     }
     if (saved?.format !== SAVE_FORMAT) throw new Error('このゲームのセーブデータではありません。');
+    if (!(saved.version >= SAVE_VERSION)) throw new Error(OLD_SAVE_MESSAGE);
     if (saved.version > SAVE_VERSION) throw new Error('新しい版のセーブデータのため読み込めません。');
     return migrateGunIds(saved);
   }
