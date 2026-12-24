@@ -7,8 +7,8 @@
  *   近接武器（短剣・剣）は押した瞬間に振る（仕様は近接の操作を定めていないので仮）。
  * - 射撃の命中は「画面上で当たって見えるか」を優先する（仕様8-6）。判定そのものは描画側の
  *   screenHitTest（弾の線分と標的を画面に投影して比べる）に任せ、ここではダメージと再出現を扱う。
- * - 仕様に敵がまだないため、攻撃できる相手は「練習用の標的」（設備 kind: target）だけ。
- *   ダメージを受ける側は { id, center, radius, damage() } の形にそろえ、敵を足すときも同じ形にする。
+ * - 攻撃できる相手は、練習用の標的（設備 kind: target）・家畜（animals.js）・敵（enemies.js）。
+ *   どれも { id, center, radius } の形にそろえ、building / animal / enemy で見分ける。
  * - 攻撃間隔などの時間はシミュレーションのTickで数える。
  */
 export class Combat {
@@ -32,7 +32,7 @@ export class Combat {
     this.readyTick = tick + Math.max(1, Math.round((equip.cooldownSeconds ?? 0.3) * this.tps));
   }
 
-  /** 攻撃できる相手の一覧（いまは練習用の標的だけ） */
+  /** 攻撃できる相手の一覧 */
   targets() {
     const list = [];
     for (const building of this.factory.buildings.values()) {
@@ -48,6 +48,12 @@ export class Combat {
         list.push({ id: `a:${animal.id}`, animal, center: { x: animal.x, y: (animal.y ?? 0) + 0.6 * size, z: animal.z }, radius: 0.45 * size + 0.1 });
       }
     }
+    if (this.enemies) {
+      for (const enemy of this.enemies.list.values()) {
+        const { height } = this.enemies.types[enemy.type];
+        list.push({ id: `e:${enemy.id}`, enemy, center: { x: enemy.x, y: enemy.y + height * 0.5, z: enemy.z }, radius: height * 0.42 });
+      }
+    }
     return list;
   }
 
@@ -58,6 +64,11 @@ export class Combat {
   damage(target, amount, tick) {
     if (target.animal) {
       const killed = this.farm.animals.damage(target.animal, amount, this.player.position);
+      this.events.emit('combat:hit', { target, amount, killed });
+      return killed;
+    }
+    if (target.enemy) {
+      const killed = this.enemies.damage(target.enemy, amount);
       this.events.emit('combat:hit', { target, amount, killed });
       return killed;
     }

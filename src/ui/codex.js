@@ -93,6 +93,11 @@ function detailLines(game, kind, entry) {
   }
   if (kind === 'creatures') {
     if (entry.id === 'fish') return ['海・海辺・川で、釣り竿を使って釣れます。'];
+    const enemy = data.config.enemies.types[entry.id];
+    if (enemy) {
+      const manner = enemy.group === 'water' ? '近づくと逃げます。攻撃すると突進で反撃してきます。' : '近づくと突進してきます。床が橙に光った所から離れるとよけられます。';
+      return [manner, `落とす物: ${enemy.drops.map(({ item }) => data.itemName(item)).join('・')}`];
+    }
     return [
       `食べ物: ${entry.food.map((item) => data.itemName(item)).join('・')}`,
       `落とす物: ${entry.drops.map(([item]) => data.itemName(item)).join('・')}${entry.eggs ? '（生きている間は卵を産む）' : ''}`,

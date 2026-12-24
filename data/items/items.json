@@ -5243,6 +5243,30 @@
       "note": "鶏を倒すと落とす。矢の素材"
     },
     {
+      "id": "dry_core",
+      "name": "乾いた岩核",
+      "category": "farm",
+      "color": "#a9794f",
+      "stackSize": 64,
+      "note": "荒地の敵を倒すと落とす。研究で使う素材"
+    },
+    {
+      "id": "crystal_core",
+      "name": "黄色い結晶核",
+      "category": "farm",
+      "color": "#f2c230",
+      "stackSize": 64,
+      "note": "間欠泉の敵を倒すと落とす。研究で使う素材"
+    },
+    {
+      "id": "blue_mane",
+      "name": "青いたてがみ",
+      "category": "farm",
+      "color": "#7f9ccb",
+      "stackSize": 64,
+      "note": "水辺の獣を倒すと落とす。研究で使う素材"
+    },
+    {
       "id": "cloth",
       "name": "布",
       "category": "basic_part",

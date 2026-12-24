@@ -95,7 +95,7 @@ export class SoundHooks {
     // 標的に当たった音（銃弾の着弾）。倒したときは重い金属音
     events.on('combat:hit', ({ target, killed }) => {
       const at = target.center ?? null;
-      if (target.animal) return; // 家畜は斬る・刺す・撃つ音だけ（金属の標的音は鳴らさない）
+      if (target.animal || target.enemy) return; // 家畜・敵は斬る・刺す・撃つ音だけ（金属の標的音は鳴らさない）
       if (killed) audio.play('targetDown', { at });
       else audio.play('hit', { at, volume: 0.8 });
     });

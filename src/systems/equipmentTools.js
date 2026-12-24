@@ -87,7 +87,7 @@ export class ObjectScanner {
         if (pose) list.push({ x: pose.x, y: (pose.y ?? 0) + 2, z: pose.z, name: train.name ?? '列車' });
       }
     } else if (kind === 'target') {
-      for (const target of this.game.combat.targets()) list.push({ x: target.center.x, y: target.center.y + 0.6, z: target.center.z, name: '練習用の標的' });
+      for (const target of this.game.combat.targets()) if (target.building) list.push({ x: target.center.x, y: target.center.y + 0.6, z: target.center.z, name: '練習用の標的' });
     }
     return list;
   }
