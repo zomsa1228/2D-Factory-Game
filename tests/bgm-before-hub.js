@@ -1,4 +1,4 @@
-// Hub を建てるまで BGM を流さない（2.53.0）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/bgm-before-hub.js
+// Hub を建てるまで BGM を流さない（2.52.0）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/bgm-before-hub.js
 // Playwright が必要です（npm i playwright）。1つでも失敗したら終了コード 1
 const { chromium } = require('playwright');
 
