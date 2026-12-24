@@ -67,22 +67,15 @@ export class CameraRig {
 
     this.followTarget = new Vector3(0, 0, 0);
 
-    // 地形よけ（2026-12-04 ユーザー指摘「カメラが地形の裏に回る」）。
     // heightAt(x, z) は地面の表面の高さ（main.js が factory.surfaceHeight を渡す）。
-    // 見ている点からカメラまでの間に地形があると、見下ろし角を自動で上げて山・崖の上から見る。
-    // 上げた分は avoidPitch（度）で、プレイヤーの決めた pitchDegrees は変えない（離れれば元の角度に戻る）
+    // 探索中のカメラは建物や地形をよけない。間に入った物は半透明にする（seeThrough.js）
     this.heightAt = null;
-    this.avoidPitch = 0;
 
     // 寄りの視点（2026-12-23 ユーザー「キャラもっと近くで見ても悪くないのでカメラ近づけれるようにしよう」）。
     // 既定の距離より近づくほど closeness が 0 → 1 になり、見る点を足元から胸へ上げ（closeLift）、見下ろし角を浅くする。
     this.closeness = 0;
     this.closeLift = 0;
-    this.closeRadius = Infinity; // 設備・壁の手前で止めたカメラの距離
     this.closeUpAllowed = true; // 乗り物・着陸の間は false（車体の中に入らないよう、既定の距離までにする）
-    // main.js が渡す。terrainAt(x, z) は土台を含まない地形の高さ、solidBetween は隣の点との間に設備・土台・壁があるか
-    this.terrainAt = null;
-    this.solidBetween = null;
 
     // 一人称（構え、2026-12-09）。firstPersonAim.js が毎フレーム入れる。
     // fpBlend 0 = 三人称のまま、1 = 目の位置（fpEye）から fpPitch（上が +、ラジアン）の向きを見る。fpZoom は覗いた倍率
@@ -97,98 +90,15 @@ export class CameraRig {
     this.tpTarget = null; // 三人称の見ている点（一人称の間もこちらで追従を続ける）
   }
 
-  /** 実際に使う見下ろし角（度）。地形よけで上げた分を含む */
-  effectivePitch() {
-    return Math.max(this.basePitch(), this.avoidPitch ?? 0);
-  }
-
   /** プレイヤーの決めた見下ろし角。近づいているときは、顔が見えるよう浅くする */
   basePitch() {
     const drop = (this.config.closePitchDrop ?? 0) * (this.closeness ?? 0);
     return drop ? Math.max(this.config.closePitchMin ?? 5, this.pitchDegrees - drop) : this.pitchDegrees;
   }
 
-  /** 設備や壁を避けるほど近いか。離れているときは、今までどおり設備の上から見下ろす */
-  get isCloseUp() {
-    return this.mode === 'play' && this.closeness > 0.6 && Boolean(this.solidBetween);
-  }
-
-  /** 見ている点から、見下ろし角 pitch（度）でカメラの方へ、設備や壁に当たらず下がれる距離（最大 reach） */
-  clearDistance(pitch, reach) {
-    const target = this.camera.target;
-    const back = this.groundForward().scale(-1);
-    const angle = (pitch * Math.PI) / 180;
-    const flat = Math.cos(angle);
-    const up = Math.sin(angle);
-    const step = 0.2;
-    let from = target;
-    for (let d = step; d <= reach + step; d += step) {
-      const to = new Vector3(target.x + back.x * flat * d, target.y + up * d, target.z + back.z * flat * d);
-      if (this.solidBetween(from, to)) return Math.max(0, d - step);
-      from = to;
-    }
-    return reach;
-  }
-
-  /** 寄りの視点で、背中側が設備や壁でふさがっているとき: 主人公が収まる距離を取れる、いちばん浅い見下ろし角 */
-  closeUpPitch(pitch, reach) {
-    const enough = Math.min(reach, this.config.closeClearDistance ?? 2.6);
-    let best = pitch;
-    let bestDistance = -1;
-    for (let p = pitch; p <= 80; p += 6) {
-      const distance = this.clearDistance(p, reach);
-      if (distance >= enough) return p;
-      if (distance > bestDistance + 0.2) {
-        best = p;
-        bestDistance = distance;
-      }
-    }
-    return best;
-  }
-
-  /**
-   * 地形に隠れない最小の見下ろし角（度）を求める。
-   * 見ている点から後ろ（カメラ側）へ向かって地面の高さを調べ、視線がどの点でも地面＋余白より上を通る角度にする。
-   * 画面の左右の幅も少し見る（near面が崖の角に入らないように）。
-   */
-  requiredPitch(radius, pitchDegrees) {
-    const heightAt = this.isCloseUp ? this.terrainAt : this.heightAt;
-    if (!heightAt) return 0;
-    const target = this.camera.target;
-    const back = this.groundForward().scale(-1); // カメラのいる方向（水平）
-    const side = new Vector3(back.z, 0, -back.x);
-    const margin = this.config.terrainMargin ?? 1.2;
-    const sideOffsets = [-0.7, 0, 0.7];
-    let need = 0;
-    // 2回まわす: 角度が上がるとカメラが手前に寄り、調べる範囲が短くなる
-    let pitch = pitchDegrees;
-    for (let pass = 0; pass < 2; pass++) {
-      const reach = radius * Math.cos((pitch * Math.PI) / 180) + 1;
-      const step = Math.max(0.5, reach / 48);
-      need = 0;
-      for (let h = 0.6; h <= reach; h += step) {
-        let ground = -Infinity;
-        for (const offset of sideOffsets) {
-          const x = target.x + back.x * h + side.x * offset;
-          const z = target.z + back.z * h + side.z * offset;
-          const y = heightAt(x, z);
-          if (Number.isFinite(y) && y > ground) ground = y;
-        }
-        // 視線の起点はキャラの胸の高さ（足元だと1段の段差でも反応しすぎる）。余白はカメラに近いほど大きく
-        const clearance = 0.3 + margin * Math.min(1, h / reach);
-        const rise = ground + clearance - (target.y - this.closeLift + 0.9);
-        if (rise <= 0) continue;
-        need = Math.max(need, (Math.atan2(rise, h) * 180) / Math.PI);
-      }
-      if (need <= pitch) break;
-      pitch = need;
-    }
-    return Math.min(this.config.avoidPitchMax ?? 84, need);
-  }
-
   playBeta() {
     // pitchDegrees は「水平からの見下ろし角」。ArcRotateCamera の beta は真上からの角度
-    return ((90 - this.effectivePitch()) * Math.PI) / 180;
+    return ((90 - this.basePitch()) * Math.PI) / 180;
   }
 
   /** 現在の水平角（ラジアン、カメラの向き。0=北、時計回りに増える） */
@@ -397,41 +307,9 @@ export class CameraRig {
     this.directionIndex = Math.round(this.yaw / (Math.PI / 2));
   }
 
-  /** 半径（透視投影のカメラ距離）の見込み。地形よけの計算に使う */
-  expectedRadius() {
-    if (!this.perspective) return this.config.orthoRadius ?? 60;
-    const aspect = this.engine.getRenderWidth() / Math.max(1, this.engine.getRenderHeight());
-    let halfHeight = this.zoom / 2;
-    if (aspect < 1) halfHeight = (this.zoom * 0.8) / 2 / aspect;
-    return halfHeight / Math.tan(this.baseFov / 2);
-  }
-
-  /**
-   * 地形よけの見下ろし角を毎フレーム更新する。上げるときは速く（すぐ隠れなくする）、戻すときはゆっくり（ガタつかない）。
-   * 建築モード（真上から）と、見下ろし角の切り替えアニメーション中は角度に手を出さない。
-   */
-  updateTerrainAvoidance(deltaSeconds) {
-    if (this.mode !== 'play' || !this.heightAt) {
-      this.avoidPitch = 0;
-      return;
-    }
-    const radius = this.expectedRadius();
-    const base = this.basePitch();
-    let want = this.requiredPitch(radius, base);
-    if (this.isCloseUp) want = Math.max(want, this.closeUpPitch(Math.max(base, want), radius));
-    const rate = want > this.avoidPitch ? 14 : 2.5;
-    this.avoidPitch += (want - this.avoidPitch) * (1 - Math.exp(-deltaSeconds * rate));
-    // 急に高い崖の陰へ入ったときは補間を待たずに必要な角度まで上げる（1フレームでも地面の中を映さない）
-    if (want > this.avoidPitch + 12) this.avoidPitch = want - 12;
-    if (!this.betaTransition) this.camera.beta = this.playBeta();
-  }
-
-  /**
-   * 最後の安全装置: 角度を上げきってもカメラ位置が地面より下になるとき（足元が高い壁のすぐ横など）は、
-   * カメラを見ている点の側へ寄せて地面の上に出す。建築モードの真上視点でも、山頂より下にならないようにする。
-   */
+  /** 建築モードと見渡しで、カメラが山頂などより下に来るときは、見ている点の側へ寄せて地面の上に出す */
   clampRadiusAboveGround() {
-    const heightAt = this.isCloseUp ? this.terrainAt : this.heightAt;
+    const { heightAt } = this;
     if (!heightAt) return;
     const camera = this.camera;
     const margin = (this.config.terrainMargin ?? 1.2) * 0.6;
@@ -451,21 +329,6 @@ export class CameraRig {
       if (radius < 2) break;
     }
     camera.radius = radius;
-  }
-
-  /** 寄りの視点: 設備や壁の手前でカメラを止める。近づくときはすぐ、離れるときはゆっくり戻す */
-  clampRadiusBeforeSolids(deltaSeconds) {
-    const camera = this.camera;
-    if (!this.isCloseUp) {
-      this.closeRadius = Infinity;
-      return;
-    }
-    const pitch = 90 - (camera.beta * 180) / Math.PI;
-    const clear = this.clearDistance(pitch, camera.radius);
-    const limit = clear < camera.radius ? Math.max(this.config.closeRadiusMin ?? 1.4, clear - 0.35) : camera.radius;
-    if (limit <= this.closeRadius) this.closeRadius = limit;
-    else this.closeRadius += (limit - this.closeRadius) * (1 - Math.exp(-deltaSeconds * 5));
-    camera.radius = Math.min(camera.radius, this.closeRadius);
   }
 
   /**
@@ -596,7 +459,7 @@ export class CameraRig {
     this.updateCloseness(deltaSeconds);
     // 構え（1.0.0 銃のサイト）: 倍率ぶん寄せて遠くを大きく見る
     this.ads = (this.ads ?? 1) + ((this.adsTarget ?? 1) - (this.ads ?? 1)) * (1 - Math.exp(-deltaSeconds * 10));
-    this.updateTerrainAvoidance(deltaSeconds);
+    if (this.mode === 'play' && !this.betaTransition) camera.beta = this.playBeta();
     const aspect = this.engine.getRenderWidth() / Math.max(1, this.engine.getRenderHeight());
     // 横長画面: 縦方向に zoom ブロック分を映す。縦長画面（スマホ）: 横方向に zoom×0.8 ブロック分を映す
     let halfHeight = this.zoom / 2;
@@ -606,8 +469,7 @@ export class CameraRig {
       // 構えは画角を狭めて寄せる（カメラの位置は変えないので、建物の中に入らない）
       camera.radius = halfHeight / Math.tan(this.baseFov / 2);
       camera.fov = 2 * Math.atan(Math.tan(this.baseFov / 2) / this.ads);
-      this.clampRadiusAboveGround();
-      this.clampRadiusBeforeSolids(deltaSeconds);
+      if (this.mode !== 'play') this.clampRadiusAboveGround();
       this.applyFirstPerson(aspect);
       this.updateDistanceShift(deltaSeconds);
     } else {

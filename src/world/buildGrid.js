@@ -60,6 +60,10 @@ export class BuildGrid {
      * (x, z) => { type, refId } | null。cells に値があればそちらが優先
      */
     this.staticSource = null;
+    /** 洞窟の床の占有（2.57.0）。上の地面とは別に持ち、cave が true の間は get・set・clear がこちらを見る（factory.inLayer） */
+    this.caveCells = new Map();
+    this.caveSource = null;
+    this.cave = false;
   }
 
   static key(x, z) {
@@ -72,17 +76,18 @@ export class BuildGrid {
   }
 
   get(x, z) {
-    const cell = this.cells.get(BuildGrid.key(x, z));
+    const cell = (this.cave ? this.caveCells : this.cells).get(BuildGrid.key(x, z));
     if (cell) return cell;
-    return this.staticSource ? this.staticSource(x, z) : null;
+    const source = this.cave ? this.caveSource : this.staticSource;
+    return source ? source(x, z) : null;
   }
 
   set(x, z, type, refId) {
-    this.cells.set(BuildGrid.key(x, z), { type, refId });
+    (this.cave ? this.caveCells : this.cells).set(BuildGrid.key(x, z), { type, refId });
   }
 
   clear(x, z) {
-    this.cells.delete(BuildGrid.key(x, z));
+    (this.cave ? this.caveCells : this.cells).delete(BuildGrid.key(x, z));
   }
 
   /** 全セルが空いているか */

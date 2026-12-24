@@ -805,7 +805,7 @@ export class Hud {
       hintText = '{place}車両を置きます。{rotate} で向きを回します。置いたら近づいて {vehicle} で運転。';
     } else if (def?.placement === 'lift') {
       hintText = buildMode.lineStart
-        ? `上の高さ（出口）を選んで決定（今は 地面+${buildMode.level}。底は 地面+${buildMode.lineStart.y - game.factory.groundTop(buildMode.lineStart.x, buildMode.lineStart.z)}）。底より低くすると下りのリフトになります。<kb>右クリック／</kb>{cancel} で取り消し。`
+        ? `上の高さ（出口）を選んで決定（今は 地面+${buildMode.level}。底は 地面+${buildMode.lineStart.y - buildMode.inLayer(() => game.factory.groundTop(buildMode.lineStart.x, buildMode.lineStart.z))}）。底より低くすると下りのリフトになります。<kb>右クリック／</kb>{cancel} で取り消し。`
         : `底の高さ（入口、地面+N。今は+${buildMode.level}）を選んで置く場所を決定し、次に上の高さを選んでもう一度決定します。背面から入り正面から出ます（{rotate} で向き）。ベルトを垂直式で引いても、上下の部分はこのリフトになります。`;
     } else if (def?.placement === 'vertex') {
       hintText = 'セルの角（頂点）に{place}電柱を立てます。';

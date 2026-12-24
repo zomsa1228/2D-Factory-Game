@@ -12,6 +12,7 @@
 import { collectPipeNetwork, linkTarget, UP, DOWN } from '../systems/pipeLinks.js';
 import { groundLevelAt } from '../systems/shapes.js';
 import { DIRS } from '../world/directions.js';
+import { SlotIndex } from './thinBatch.js';
 
 const { MeshBuilder, Mesh, StandardMaterial, Color3, Matrix, Quaternion, Vector3, VertexBuffer } = BABYLON;
 
@@ -90,7 +91,7 @@ function prepareThin(mesh, pickable) {
   return mesh;
 }
 
-function fill(mesh, entries) {
+function fill(mesh, entries, slots) {
   const buffer = new Float32Array(Math.max(1, entries.length) * 16);
   entries.forEach((entry, index) => entry.matrix.copyToArray(buffer, index * 16));
   mesh.thinInstanceSetBuffer('matrix', buffer, 16, false);
@@ -98,6 +99,7 @@ function fill(mesh, entries) {
   mesh.isVisible = entries.length > 0;
   mesh.metadata.instanceIds = entries.map((entry) => entry.id);
   if (entries.length) mesh.thinInstanceRefreshBoundingInfo(false);
+  slots.record(mesh, buffer, entries);
 }
 
 /** パイプをまとめて描く */
@@ -107,6 +109,7 @@ export class PipeRenderer {
     this.data = data;
     this.dirty = true;
     this.meshes = new Map(); // key -> mesh
+    this.slots = new SlotIndex();
     this.material = new StandardMaterial('pipe_mat', scene);
     this.material.diffuseColor = Color3.White();
     this.material.specularColor = new Color3(0.28, 0.28, 0.26);
@@ -319,7 +322,7 @@ export class PipeRenderer {
       if (hasBelow) continue;
       const needs = ((cell.x + cell.z) & 1) === 0 || !opposite || targets.some((target) => target !== 'pipe');
       if (!needs || vertical) continue;
-      const ground = groundLevelAt(cell.x, cell.z);
+      const ground = groundLevelAt(cell.x, cell.z, cell.y);
       if (cell.y <= ground) {
         add(this.standMesh(tier), at(none, new Vector3(center.x, cell.y, center.z)), id);
       } else {
@@ -328,6 +331,7 @@ export class PipeRenderer {
         add(this.postFootMesh(), at(none, new Vector3(center.x, ground, center.z)), id);
       }
     }
-    for (const mesh of this.meshes.values()) fill(mesh, lists.get(mesh) ?? []);
+    this.slots.clear();
+    for (const mesh of this.meshes.values()) fill(mesh, lists.get(mesh) ?? [], this.slots);
   }
 }

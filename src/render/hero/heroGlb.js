@@ -651,7 +651,7 @@ export function buildHeroModel(scene, options = {}) {
   const showTools = () => {
     const wrench = !st.toolName && !st.weapons?.inHand;
     for (const [key, pair] of Object.entries(st.tools)) {
-      const on = !st.toolHidden && (key === 'wrench' ? wrench : key === st.toolName);
+      const on = !st.toolHidden && (key === 'wrench' ? wrench : key === st.toolName && !st.weapons?.id);
       for (const m of pair) if (m.isEnabled(false) !== on) m.setEnabled(on);
     }
   };
@@ -666,12 +666,16 @@ export function buildHeroModel(scene, options = {}) {
       st.weapons.set(id, mesh);
       if (st.weapons.id) api.setTool(null);
     },
+    /** 武器・道具を手に持っているか（背負っている間は false） */
+    get weaponInHand() { return Boolean(st.weapons?.inHand); },
     get weaponId() { return st.weapons?.id ?? st.pendingWeapon?.[0] ?? null; },
     /** 武器を振る。当たる瞬間までの秒数を返す */
     slash() { return st.weapons?.slash() ?? 0; },
     currentSlash() { return st.weapons?.currentSlash?.() ?? null; },
     /** 銃を構える（押している間 true） */
-    setAiming(on) { st.weapons?.setAiming(on); },
+    setAiming(on, charge) { st.weapons?.setAiming(on, charge); },
+    /** 釣り竿を使っているか */
+    setUsing(on) { st.weapons?.setUsing(on); },
     /** チェーンソーを構える（押している間）・回す */
     setSawing(held, running) { st.weapons?.setSawing(held, running); },
     get aimWeight() { return st.weapons ? st.weapons.aimWeight : 1; },
@@ -685,7 +689,10 @@ export function buildHeroModel(scene, options = {}) {
     muzzle() { return st.weapons?.muzzle() ?? null; },
     setTool(name) {
       st.toolName = name === 'pickaxe' || name === 'axe' ? name : null;
-      if (st.toolName && st.weapons?.id) st.weapons.set(null, null);
+      // 背中のピッケル・斧は手まで動かしてから、手の道具に替える
+      if (!st.toolName) st.weapons?.stayOnBack();
+      else if (st.weapons?.id === st.toolName) st.weapons.leaveBack();
+      else if (st.weapons?.id) st.weapons.set(null, null);
       showTools();
       st.swingAge = 10;
     },

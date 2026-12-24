@@ -377,6 +377,29 @@ export class EffectsRenderer {
     return charge;
   }
 
+  /** 小さな砂ぼこり（steam なら湯気）を、広がりながら立ちのぼらせる */
+  puffs(x, y, z, { count = 3, spread = 1, rise = 0.4, seconds = 0.6, steam = false } = {}) {
+    this.puffMaterials ??= Object.fromEntries([['dust', '#cdbf9f', 0.6], ['steam', '#e8e6e4', 0.4]].map(([name, color, alpha]) => {
+      const material = new StandardMaterial(`puff_${name}_mat`, this.scene);
+      material.diffuseColor = Color3.FromHexString(color);
+      material.specularColor = Color3.Black();
+      material.alpha = alpha;
+      return [name, material];
+    }));
+    for (let index = 0; index < count; index += 1) {
+      const puff = MeshBuilder.CreateIcoSphere('puff', { radius: 0.13, subdivisions: 1 }, this.scene);
+      puff.material = this.puffMaterials[steam ? 'steam' : 'dust'];
+      const angle = Math.random() * Math.PI * 2;
+      const out = spread * (0.3 + Math.random() * 0.7);
+      this.addTransient(puff, seconds * (0.8 + Math.random() * 0.4), (m, t) => {
+        const ease = 1 - (1 - t) ** 2;
+        m.position.set(x + Math.cos(angle) * out * ease * 0.6, y + rise * t, z + Math.sin(angle) * out * ease * 0.6);
+        m.scaling.setAll(0.7 + t * 1.6);
+        m.visibility = 1 - t;
+      });
+    }
+  }
+
   /** 爆発: 広がる光の輪と、飛び散る破片 */
   explosion(x, y, z, radius) {
     this.blastMaterial ??= glowMaterial(this.scene, 'blast_mat', '#ffb04a', 0.9);

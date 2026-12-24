@@ -14,13 +14,13 @@
 import { footprintCenter, footprintCells, rotatedSize } from '../world/buildGrid.js';
 import { DIRS, SIDE_OFFSET, opposite, rotateVector, step, turn } from '../world/directions.js';
 
-/** セルの地面の高さ（地形の段・土台の上面）。factory から設定する */
+/** セルの地面の高さ（地形の段・土台の上面）。y は見ている物の高さで、洞窟の中の物なら洞窟の床になる。factory から設定する */
 let groundLevelFn = () => 0;
 export function setGroundLevelFunction(fn) {
   groundLevelFn = fn;
 }
-export function groundLevelAt(x, z) {
-  return groundLevelFn(x, z);
+export function groundLevelAt(x, z, y) {
+  return groundLevelFn(x, z, y);
 }
 
 /** 回転0のローカルセル → ワールドのセル */
@@ -165,7 +165,7 @@ export function buildingCells(def, building) {
 
 /** 地面に触れるセル（2次元グリッドの占有・草花の非表示用）。地面の高さは地形の段・土台で変わる */
 export function groundCells(def, building) {
-  return buildingCells(def, building).filter((cell) => cell.y === groundLevelFn(cell.x, cell.z));
+  return buildingCells(def, building).filter((cell) => cell.y === groundLevelFn(cell.x, cell.z, cell.y));
 }
 
 /** 床で覆う地面のセル（草花の非表示用）。エリア一体の設備はエリア全体 */

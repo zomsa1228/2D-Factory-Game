@@ -69,6 +69,7 @@ export class CodexSystem {
       buildings: [...data.buildings.values()].filter(isCodexBuilding),
       creatures: [
         ...Object.entries(ANIMALS).map(([id, def]) => ({ id, ...def })),
+        ...Object.entries(data.config.enemies.types).map(([id, def]) => ({ id, name: def.name })),
         ...(data.items.has('fish') ? [{ id: 'fish', name: data.itemName('fish') }] : []),
       ],
       // 新しい作り方のワールドにしか出ない土地は、古いワールドでは数えない
@@ -178,7 +179,7 @@ export class CodexSystem {
     const land = game.story.currentBiome();
     if (land) this.find('lands', land);
     const { x, z } = game.story.playerPosition();
-    for (const animal of game.farm.animals.list.values()) {
+    for (const animal of [...game.farm.animals.list.values(), ...game.enemies.list.values()]) {
       if (!this.found.creatures.has(animal.type) && Math.hypot(animal.x - x, animal.z - z) <= SIGHT_RANGE) this.find('creatures', animal.type);
     }
   }

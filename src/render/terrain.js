@@ -120,7 +120,7 @@ class Buffer {
   }
 }
 
-class MeshBuilderData {
+export class MeshBuilderData {
   constructor() {
     this.positions = new Buffer(Float32Array, 4096 * 12);
     this.normals = new Buffer(Float32Array, 4096 * 12);
@@ -517,6 +517,7 @@ export class TerrainStreamer {
         tops[index] = outer ? source.fastTopAt(x, z) : topAt(x, z);
         biomes[index] = outer ? source.fastBiomeAt(x, z) : biomeAt(x, z);
         if (!outer && skip?.(i, j)) holes[index] = 1;
+        if (fine && source.isCaveOpening?.(x, z)) holes[index] = 2; // 洞窟の入口の穴。穴の中の壁は caveRenderer が描く
         if (withSlopes) slopes[index] = outer ? source.fastSlopeAt(x, z) : source.slopeAt(x, z);
       }
     }
@@ -530,7 +531,8 @@ export class TerrainStreamer {
     const pos = new Array(12);
     const waterColors = new Array(12);
     const topOf = (i, j) => tops[(j + 1) * pad + (i + 1)];
-    const isHole = (i, j) => holes[(j + 1) * pad + (i + 1)] === 1;
+    const isHole = (i, j) => holes[(j + 1) * pad + (i + 1)] > 0;
+    const isCaveOpening = (i, j) => holes[(j + 1) * pad + (i + 1)] === 2;
     const slopeOf = (i, j) => slopes[(j + 1) * pad + (i + 1)];
     const s = step;
     const border = source.border;
@@ -635,20 +637,22 @@ export class TerrainStreamer {
           else if (dir === 2) { ni = i - 1; ax = x; az = z; bx = x; bz = z + s; }
           else { ni = i + 1; ax = x + s; az = z + s; bx = x + s; bz = z; }
           const outer = ni < 0 || nj < 0 || ni >= count || nj >= count;
+          if (isCaveOpening(ni, nj)) continue;
           if (isHole(ni, nj)) {
             this.cliffColor(top, top - 1, biome, inside, cliffTop);
             c00.copyFrom(cliffTop).scaleToRef(0.72, c00);
-            this.pushWall(builder, ax, az, bx, bz, Math.min(top, -1.5), top, dir, c00, cliffTop, colors, uv, pos);
+            this.pushWall(builder, ax, az, bx, bz, Math.min(top, this.skirtBottom(x, z, s)), top, dir, c00, cliffTop, colors, uv, pos);
             continue;
           }
           const low = topOf(ni, nj);
           // 近くのチャンクの外周: 隣が遠景（粗い地形）になっても隙間が見えないよう、下まで壁を垂らす
           if (outer && fine) {
             const from = Math.min(top, low);
-            if (from > -1.5) {
+            const bottom = this.skirtBottom(x, z, s);
+            if (from > bottom) {
               this.cliffColor(from, from - 1, biome, inside, cliffTop);
               c00.copyFrom(cliffTop).scaleToRef(0.72, c00);
-              this.pushWall(builder, ax, az, bx, bz, -1.5, from, dir, c00, cliffTop, colors, uv, pos);
+              this.pushWall(builder, ax, az, bx, bz, bottom, from, dir, c00, cliffTop, colors, uv, pos);
             }
           }
           if (low >= top - 0.001) continue;
@@ -723,8 +727,8 @@ export class TerrainStreamer {
       const ya = top + slopeAlong(dir, ax - x, az - z);
       const yb = top + slopeAlong(dir, bx - x, bz - z);
       const outer = ni < 0 || nj < 0 || ni >= count || nj >= count;
-      let low = isHole(ni, nj) ? Math.min(top, -1.5) : topOf(ni, nj);
-      if (outer && fine) low = Math.min(low, -1.5);
+      let low = isHole(ni, nj) ? Math.min(top, this.skirtBottom(x, z, 1)) : topOf(ni, nj);
+      if (outer && fine) low = Math.min(low, this.skirtBottom(x, z, 1));
       if (low >= Math.max(ya, yb) - 0.001) continue;
       // 隣も坂（角の坂のとなりなど）で、この辺で面がつながっていれば壁はいらない
       const neighborSlope = !outer && !isHole(ni, nj) && slopeOf ? slopeOf(ni, nj) : -1;
@@ -852,6 +856,21 @@ export class TerrainStreamer {
     if (waterMesh) waterMesh.receiveShadows = true;
     this.near.set(key, { mesh, water: waterMesh, cx, cz });
     this.updateShadowCasters();
+  }
+
+  /** 区画の縁の壁を垂らす深さ */
+  skirtBottom(x, z, size) {
+    return this.source.skirtBottom?.(x, z, size) ?? -1.5;
+  }
+
+  /** 近くの地形を作り直す（洞窟の入口がずれたとき） */
+  rebuildNear() {
+    for (const entry of this.near.values()) {
+      entry.mesh?.dispose();
+      entry.water?.dispose();
+    }
+    this.near.clear();
+    this.lastCenterChunk = null;
   }
 
   buildFar(tx, tz, nearKeys) {

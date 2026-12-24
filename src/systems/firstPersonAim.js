@@ -523,8 +523,10 @@ export class FirstPersonAim {
   hitScan(dir, range, targets) {
     const origin = this.eye();
     let maxT = range;
+    const { cave, field } = this.game.caveExplorer;
     const heightAt = this.game.cameraRig.heightAt;
-    if (heightAt) {
+    if (cave) maxT = field.clearDistance(origin, dir, range); // 洞窟の中は、壁・天井・床で止まる
+    else if (heightAt) {
       for (let t = 0.6; t <= range; t += 0.5) {
         const x = origin.x + dir.x * t;
         const z = origin.z + dir.z * t;

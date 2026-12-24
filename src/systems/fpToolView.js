@@ -98,7 +98,7 @@ function modelFor(game, itemId) {
   let hold = 'small';
   let grip = [0, 0, 0];
   let scale = 1;
-  if (spec) {
+  if (spec && itemId !== 'fishing_rod') {
     scale = spec.scale ?? 1;
     grip = spec.grip ?? grip;
     if (itemId === 'spear') hold = 'spear';

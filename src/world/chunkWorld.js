@@ -27,8 +27,11 @@ import { createFbm, createRidged, createValueNoise, hash2, stretch } from '../co
 import { grassAt } from './worldGenerator.js';
 import { CellType } from './buildGrid.js';
 import { slopeHeight } from './slopeShape.js';
+import { CaveField } from './caves.js';
 
 export const CHUNK = 64;
+/** 洞窟の入口の穴のマス（statics の refId） */
+export const CAVE_OPENING = 'cave';
 const CHUNK_MASK = CHUNK - 1;
 /** 生成5から、スタートの周りで平らにする半径（28×22の巨大Hubの対角の半分 17.8 に余裕を足した広さ） */
 const GIANT_SITE_RADIUS = 22;
@@ -197,6 +200,8 @@ export class ChunkedWorld {
     this.placeFixedNodes();
     /** 後から足した資源の鉱床（2.43.0 のニッケル鉱石） */
     this.extraNodes = this.planExtraNodes();
+    /** 山岳の洞窟（2.57.0） */
+    this.caves = new CaveField(this);
   }
 
   /* ---------------- 地形（セルごとの純粋な関数） ---------------- */
@@ -655,6 +660,16 @@ export class ChunkedWorld {
     }
   }
 
+  /** マスのあるチャンクを捨てる（洞窟の入口がずれて、作り直すとき） */
+  dropChunksAt(cells) {
+    for (const key of new Set(cells.map(({ x, z }) => this.chunkKey(Math.floor(x / CHUNK), Math.floor(z / CHUNK))))) {
+      const chunk = this.chunks.get(key);
+      if (!chunk) continue;
+      this.chunks.delete(key);
+      this.onChunkUnloaded?.(chunk);
+    }
+  }
+
   generateChunk(cx, cz) {
     const x0 = cx * CHUNK;
     const z0 = cz * CHUNK;
@@ -719,7 +734,13 @@ export class ChunkedWorld {
         }
       }
     }
-    const chunk = { cx, cz, x0, z0, levels, biome, lake, deep, slope, statics, nodes, decorations: [], trees: [], grasses: [], lastUse: 0 };
+    // 洞窟の入口の穴。建物を置けないように障害物として登録する（人は歩いて入れる。factory.walkBlocked）
+    for (const cave of this.caves.cavesNear(x0 + CHUNK / 2, z0 + CHUNK / 2, CHUNK)) {
+      for (const [x, z] of this.caves.openingCells(cave)) {
+        if (x >= x0 && z >= z0 && x < x0 + CHUNK && z < z0 + CHUNK) statics.set((z - z0) * CHUNK + (x - x0), { type: CellType.OBSTACLE, refId: CAVE_OPENING });
+      }
+    }
+    const chunk = { cx, cz, x0, z0, levels, biome, lake, deep, slope, statics, nodes, caveNodes: this.caves.nodesIn(x0, z0, CHUNK), decorations: [], trees: [], grasses: [], lastUse: 0 };
     this.generateDecorations(chunk);
     this.generateGrasses(chunk);
     return chunk;
@@ -739,7 +760,7 @@ export class ChunkedWorld {
         const z = z0 + lz;
         const index = lz * CHUNK + lx;
         if (!this.inside(x, z) || chunk.statics.has(index) || chunk.slope[index] >= 0) continue;
-        if (this.isNearStart(x, z, 6) || nearNode(x, z)) continue;
+        if (this.isNearStart(x, z, 6) || nearNode(x, z) || this.caves.isEntranceArea(x, z)) continue;
         const biome = this.biomes[chunk.biome[index]];
         const roll = hash2(seed, x, z);
         const clump = this.noise.clump(x * 0.18, z * 0.18) * 2;
@@ -787,6 +808,7 @@ export class ChunkedWorld {
         const z = chunk.z0 + lz;
         const index = lz * CHUNK + lx;
         if (!this.inside(x, z) || chunk.statics.has(index) || chunk.slope[index] >= 0) continue;
+        if (this.caves.isEntranceArea(x, z)) continue;
         const grass = grassAt(this.seed, x, z, this.biomes[chunk.biome[index]], chunk.levels[index]);
         if (grass) chunk.grasses.push(grass);
       }
@@ -1106,6 +1128,10 @@ export class ChunkedWorld {
 export function generateChunkedWorld(worldConfig, grid, hubSize, biomes) {
   const world = new ChunkedWorld(worldConfig, biomes, hubSize);
   grid.staticSource = (x, z) => world.staticAt(x, z);
+  grid.caveSource = (x, z) => {
+    const node = world.caves.nodeAt(x, z);
+    return node ? { type: CellType.NODE, refId: node.id } : null;
+  };
   // スタート地点の周りは先に作っておく
   const hc = { x: Math.floor(world.hubCenter.x / CHUNK), z: Math.floor(world.hubCenter.z / CHUNK) };
   for (let cx = hc.x - 1; cx <= hc.x + 1; cx += 1) for (let cz = hc.z - 1; cz <= hc.z + 1; cz += 1) world.chunk(cx, cz);

@@ -26,6 +26,8 @@ export class ThinBatch {
     /** 設備ID → [{ group, local }]（どの束に何個入れたか） */
     this.byBuilding = new Map();
     this.scratch = new Matrix();
+    /** 一時的に描かない設備ID（seeThrough.js が代わりに半透明で描いている） */
+    this.hidden = new Set();
   }
 
   groupOf(proto) {
@@ -103,7 +105,8 @@ export class ThinBatch {
     const world = root.computeWorldMatrix(true);
     for (const { group, local, slot } of parts) {
       local.multiplyToRef(world, this.scratch);
-      this.scratch.copyToArray(group.matrices, slot * 16);
+      if (this.hidden.has(buildingId)) group.matrices.fill(0, slot * 16, slot * 16 + 16);
+      else this.scratch.copyToArray(group.matrices, slot * 16);
       group.dirty = true;
     }
   }
@@ -138,12 +141,20 @@ export class ThinBatch {
     return this.byBuilding.has(buildingId);
   }
 
-  /** 撤去の赤い重ね表示用: その設備の部品（形と行列） */
+  /** この設備だけ、まとめ描きから抜く・戻す */
+  setHidden(buildingId, hidden) {
+    if (hidden) this.hidden.add(buildingId);
+    else this.hidden.delete(buildingId);
+    const entry = this.byBuilding.get(buildingId);
+    if (entry && !entry.root.isDisposed()) this.sync(buildingId, entry.root);
+  }
+
+  /** その設備の部品（形と行列）。撤去の赤い重ね表示と、半透明の表示に使う */
   partsOf(buildingId) {
-    const parts = this.byBuilding.get(buildingId)?.parts ?? [];
-    const out = [];
-    for (const { group, slot } of parts) out.push({ source: group.mesh, matrix: Matrix.FromArray(group.matrices, slot * 16) });
-    return out;
+    const entry = this.byBuilding.get(buildingId);
+    if (!entry) return [];
+    const world = entry.root.computeWorldMatrix(true);
+    return entry.parts.map(({ group, local }) => ({ source: group.mesh, matrix: local.multiply(world) }));
   }
 
   /** 毎フレーム: 変わった束だけバッファを送る */
@@ -160,5 +171,57 @@ export class ThinBatch {
         group.mesh.thinInstanceRefreshBoundingInfo(false);
       }
     }
+  }
+}
+
+/**
+ * 一覧から作り直すまとめ描き（土台・屋根・パイプ）で、どの設備が何番目に入っているかの控え。
+ * 設備1つだけを一時的に抜くとき（seeThrough.js）に使う。
+ */
+export class SlotIndex {
+  constructor() {
+    /** 設備ID → [{ mesh, buffer, slot, matrix }] */
+    this.byId = new Map();
+    /** 抜いている設備ID。まとめ描きを作り直しても、抜いたままにする */
+    this.hidden = new Set();
+  }
+
+  /** 作り直す前に呼ぶ */
+  clear() {
+    this.byId.clear();
+  }
+
+  /** entries（{ id, matrix }）を順に入れた buffer を覚える */
+  record(mesh, buffer, entries) {
+    let changed = false;
+    entries.forEach(({ id, matrix }, slot) => {
+      const part = { mesh, buffer, slot, matrix };
+      const list = this.byId.get(id);
+      if (list) list.push(part);
+      else this.byId.set(id, [part]);
+      if (this.hidden.has(id)) {
+        SlotIndex.write(part, true);
+        changed = true;
+      }
+    });
+    if (changed) mesh.thinInstanceBufferUpdated('matrix');
+  }
+
+  static write({ buffer, slot, matrix }, hidden) {
+    if (hidden) buffer.fill(0, slot * 16, slot * 16 + 16);
+    else matrix.copyToArray(buffer, slot * 16);
+  }
+
+  setHidden(id, hidden) {
+    if (hidden) this.hidden.add(id);
+    else this.hidden.delete(id);
+    const parts = this.byId.get(id) ?? [];
+    for (const part of parts) SlotIndex.write(part, hidden);
+    for (const mesh of new Set(parts.map((part) => part.mesh))) mesh.thinInstanceBufferUpdated('matrix');
+  }
+
+  /** @returns {{ source: BABYLON.Mesh, matrix: BABYLON.Matrix }[]} */
+  partsOf(id) {
+    return (this.byId.get(id) ?? []).map(({ mesh, matrix }) => ({ source: mesh, matrix }));
   }
 }
