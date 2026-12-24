@@ -182,7 +182,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "貨物駅（積む）",
+        "stationName": "\u8ca8\u7269\u99c5\uff08\u7a4d\u3080\uff09",
         "stationMode": "load",
         "fuelFluid": null,
         "cargoIn": {
@@ -270,7 +270,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "コンテナターミナル（載せ替え）",
+        "stationName": "\u30b3\u30f3\u30c6\u30ca\u30bf\u30fc\u30df\u30ca\u30eb\uff08\u8f09\u305b\u66ff\u3048\uff09",
         "slots": [
           null,
           null,
@@ -397,7 +397,7 @@
           "amount": 64
         },
         "fuelEnergy": 0,
-        "stationName": "ターミナルB（降ろす）",
+        "stationName": "\u30bf\u30fc\u30df\u30ca\u30ebB\uff08\u964d\u308d\u3059\uff09",
         "cargoStore": {},
         "platformMode": "unload",
         "nodeId": null,
@@ -485,7 +485,7 @@
           "amount": 62
         },
         "fuelEnergy": 0,
-        "stationName": "ターミナルA（積む）",
+        "stationName": "\u30bf\u30fc\u30df\u30ca\u30ebA\uff08\u7a4d\u3080\uff09",
         "cargoStore": {
           "copper_ingot": 640,
           "iron_rod": 320
@@ -585,7 +585,7 @@
     {
       "id": "l1",
       "kind": "truck",
-      "name": "コンテナ便（載せ替え→B）",
+      "name": "\u30b3\u30f3\u30c6\u30ca\u4fbf\uff08\u8f09\u305b\u66ff\u3048\u2192B\uff09",
       "stops": [
         "b11",
         "b18"
@@ -594,7 +594,7 @@
     {
       "id": "l2",
       "kind": "truck",
-      "name": "荷台便（A→B）",
+      "name": "\u8377\u53f0\u4fbf\uff08A\u2192B\uff09",
       "stops": [
         "b23",
         "b18"
@@ -605,7 +605,7 @@
     {
       "id": "v1",
       "typeId": "container_truck",
-      "name": "コンテナトラック",
+      "name": "\u30b3\u30f3\u30c6\u30ca\u30c8\u30e9\u30c3\u30af",
       "x": 2299,
       "z": 2263,
       "heading": 3.141592653589793,
@@ -623,7 +623,7 @@
     {
       "id": "v2",
       "typeId": "truck",
-      "name": "自動トラック",
+      "name": "\u81ea\u52d5\u30c8\u30e9\u30c3\u30af",
       "x": 2299,
       "z": 2281,
       "heading": 4.521126288113255e-06,
@@ -642,7 +642,7 @@
     {
       "id": "v3",
       "typeId": "truck",
-      "name": "手動トラック",
+      "name": "\u624b\u52d5\u30c8\u30e9\u30c3\u30af",
       "x": 2293,
       "z": 2287,
       "heading": -1.5707963267948966,
@@ -674,7 +674,7 @@
         "amount": 128
       },
       "fuelEnergy": 0,
-      "name": "貨物列車 1",
+      "name": "\u8ca8\u7269\u5217\u8eca 1",
       "trail": [
         {
           "x": 1147,

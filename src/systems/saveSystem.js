@@ -12,7 +12,7 @@
  */
 import { GAS_VERSION } from './fuelMigration.js';
 import { migrateGunIds } from './gunMigration.js';
-import { saveStore } from '../core/saveStore.js';
+import { asciiText, saveStore } from '../core/saveStore.js';
 
 export const SAVE_FORMAT = 'factory-prototype-world';
 /** 2: 時代の組み直し（2.61.0、仕様 #781）。それより前のセーブは引き継がない（2026-12-25 ユーザー決定） */
@@ -21,6 +21,14 @@ export const OLD_SAVE_MESSAGE = '時代の組み直し（2.61.0）より前の�
 const SETTINGS_KEY = 'factory-proto-settings';
 /** 自動保存の間隔の候補（分・仕様21-2） */
 export const AUTOSAVE_CHOICES = [1, 5, 10, 20, 30];
+
+/**
+ * セーブ用のJSON文字列。日本語などASCII以外の文字は \uXXXX で書く（2026-12-24 ユーザー「JSONセーブデータは全部ASCIIで管理したい」）。
+ * JSON.parse で元の文字に戻るので、読み込み側は変えなくてよい。
+ */
+export function toAsciiJson(value, space) {
+  return asciiText(JSON.stringify(value, null, space));
+}
 
 /** セーブと今のゲーム（Mod）の食い違い。読み込む前に確認してもらう */
 export class CompatibilityError extends Error {
@@ -126,7 +134,7 @@ export class SaveSystem {
     }
     if (!force) throw new CompatibilityError(report, saved);
     const cleaned = this.sanitize(saved);
-    this.game.applySave(cleaned, JSON.stringify(cleaned));
+    this.game.applySave(cleaned, toAsciiJson(cleaned));
     return report;
   }
 
@@ -137,8 +145,8 @@ export class SaveSystem {
       format: SAVE_FORMAT,
       version: SAVE_VERSION,
       savedAt: new Date().toISOString(),
-      // 進行度（2026-12-16。セーブ画面・タイトルの表示用。読み込みには使わない。先頭近くに置いて全体を読まずに取り出せるようにする）
-      progress: game.hub?.progressSummary?.() ?? null,
+      // 進行度（2026-12-16。フェーズは番号だけで持つ。セーブ画面・タイトルの表示用。読み込みには使わない。先頭近くに置いて全体を読まずに取り出せるようにする）
+      progress: game.hub?.progressNumbers?.() ?? null,
       world: {
         seed: game.worldConfig.seed,
         size: game.worldConfig.size,
@@ -216,7 +224,7 @@ export class SaveSystem {
     if (this.game.benchmarkMode) return false; // ベンチマーク中は今のセーブを上書きしない
     let text;
     try {
-      text = JSON.stringify(this.serialize());
+      text = toAsciiJson(this.serialize());
     } catch (error) {
       console.warn('[save] セーブデータを作れませんでした', error);
       this.lastWrite = { local: false, cloud: false, done: Promise.resolve() };
@@ -240,7 +248,7 @@ export class SaveSystem {
 
   /* ---------- ファイル ---------- */
   exportText() {
-    return JSON.stringify(this.serialize(), null, 2);
+    return toAsciiJson(this.serialize(), 2);
   }
 
   /** ダウンロードを試みる（埋め込み表示などでは無効になることがある） */
@@ -310,11 +318,11 @@ export class SaveSystem {
 
 /**
  * セーブの文字列の先頭から、保存日時と進行度だけを取り出す（全体を JSON.parse しない。2026-12-16）
- * @returns {{ savedAt: Date|null, progress: {text:string, percent:number}|null }}
+ * @returns {{ savedAt: Date|null, progress: {phaseId:number, percent:number}|null }}
  */
 export function saveHeadline(text) {
   if (!text) return { savedAt: null, progress: null };
-  const head = text.slice(0, 600);
+  const head = text.slice(0, 1200); // 日本語は1文字が \uXXXX の6文字になる
   const at = /"savedAt"\s*:\s*"([^"]+)"/.exec(head)?.[1];
   const savedAt = at ? new Date(at) : null;
   let progress = null;

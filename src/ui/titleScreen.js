@@ -27,6 +27,7 @@ import { setViewScaleSetting } from './viewScale.js';
 import { AudioSystem } from '../core/audio.js';
 import { readPad, PAD } from '../input/gamepad.js';
 import { saveStore } from '../core/saveStore.js';
+import { progressText } from '../systems/hub.js';
 import { OLD_SAVE_MESSAGE, SAVE_FORMAT, SAVE_VERSION } from '../systems/saveSystem.js';
 
 export const GAME_TITLE = 'Logistories';
@@ -69,7 +70,13 @@ export class TitleScreen {
     // タイトルが出た瞬間に起動の音を1回（自動再生が止められた端末では最初のタップ・クリック・キーで鳴る。2026-12-17）
     this.audio.playStartup('welcome');
     this.config = null;
-    this.configReady = fetch('data/systems/config.json').then((response) => response.json()).then((config) => { this.config = config; }).catch(() => {});
+    /** フェーズの名前（セーブには番号だけが入っている） */
+    this.phases = [];
+    const loadJson = (path) => fetch(path).then((response) => response.json());
+    this.configReady = Promise.all([
+      loadJson('data/systems/config.json').then((config) => { this.config = config; }).catch(() => {}),
+      loadJson('data/phases/phases.json').then((file) => { this.phases = file.phases ?? []; }).catch(() => {}),
+    ]);
 
     const item = (index, label, onclick) => el('button', { class: 'title-menu__item', type: 'button', onclick: () => {
       this.click();
@@ -398,13 +405,14 @@ export class TitleScreen {
     const when = saved?.savedAt ? new Date(saved.savedAt) : null;
     // 2026-12-16: 日時は年まで、進行度（課題の進み具合）も出す（ユーザー「セーブ画面に日時と進行度を出す」）
     const whenText = when && !Number.isNaN(when.getTime()) ? when.toLocaleString('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-    const progressText = saved?.progress?.text ? `${saved.progress.text}（全体 ${saved.progress.percent ?? 0}%）` : '';
+    const progressLabel = progressText(saved?.progress, this.phases);
+    const progressDetail = progressLabel ? `${progressLabel}（全体 ${saved.progress.percent ?? 0}%）` : '';
     const continueButton = el('button', { class: 'title-load__item title-load__item--main', type: 'button', disabled: !saved, onclick: () => {
       this.click();
       this.start({ kind: 'continue' });
     } }, [
       el('span', { class: 'title-load__name', text: '前回の続きから' }),
-      el('span', { class: 'title-load__detail', text: saved ? `${whenText ? `${whenText}・` : ''}${progressText ? `${progressText}・` : ''}${saveStore.cloudState === 'on' ? 'クラウド' : 'ブラウザ内'}のセーブ・${this.sizeName(saved.world)}・シード ${saved.world.seed}` : saveStore.hasOldSave ? OLD_SAVE_MESSAGE : 'ブラウザ内のセーブはまだありません' }),
+      el('span', { class: 'title-load__detail', text: saved ? `${whenText ? `${whenText}・` : ''}${progressDetail ? `${progressDetail}・` : ''}${saveStore.cloudState === 'on' ? 'クラウド' : 'ブラウザ内'}のセーブ・${this.sizeName(saved.world)}・シード ${saved.world.seed}` : saveStore.hasOldSave ? OLD_SAVE_MESSAGE : 'ブラウザ内のセーブはまだありません' }),
     ]);
 
     const fileInput = el('input', { type: 'file', accept: 'application/json,.json', class: 'visually-hidden', tabindex: '-1', onchange: async (event) => {

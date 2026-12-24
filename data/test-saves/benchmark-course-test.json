@@ -1240,7 +1240,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "貨物駅 1",
+        "stationName": "\u8ca8\u7269\u99c5 1",
         "stationMode": "unload",
         "fuelFluid": null,
         "cargoIn": {},
@@ -1262,7 +1262,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "貨物駅 2",
+        "stationName": "\u8ca8\u7269\u99c5 2",
         "stationMode": "unload",
         "fuelFluid": null,
         "cargoIn": {},
@@ -1652,7 +1652,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "貨物駅 3",
+        "stationName": "\u8ca8\u7269\u99c5 3",
         "stationMode": "unload",
         "fuelFluid": null,
         "cargoIn": {},
@@ -1674,7 +1674,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "貨物駅 4",
+        "stationName": "\u8ca8\u7269\u99c5 4",
         "stationMode": "unload",
         "fuelFluid": null,
         "cargoIn": {},
@@ -2064,7 +2064,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "貨物駅 5",
+        "stationName": "\u8ca8\u7269\u99c5 5",
         "stationMode": "unload",
         "fuelFluid": null,
         "cargoIn": {},
@@ -2086,7 +2086,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "貨物駅 6",
+        "stationName": "\u8ca8\u7269\u99c5 6",
         "stationMode": "unload",
         "fuelFluid": null,
         "cargoIn": {},
@@ -2476,7 +2476,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "貨物駅 7",
+        "stationName": "\u8ca8\u7269\u99c5 7",
         "stationMode": "unload",
         "fuelFluid": null,
         "cargoIn": {},
@@ -2498,7 +2498,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "貨物駅 8",
+        "stationName": "\u8ca8\u7269\u99c5 8",
         "stationMode": "unload",
         "fuelFluid": null,
         "cargoIn": {},
@@ -4072,7 +4072,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "ターミナル 1",
+        "stationName": "\u30bf\u30fc\u30df\u30ca\u30eb 1",
         "cargoStore": {},
         "platformMode": "unload",
         "nodeId": null,
@@ -4093,7 +4093,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "ターミナル 2",
+        "stationName": "\u30bf\u30fc\u30df\u30ca\u30eb 2",
         "cargoStore": {},
         "platformMode": "unload",
         "nodeId": null,
@@ -4270,7 +4270,7 @@
     {
       "id": "l1",
       "kind": "truck",
-      "name": "ベンチマーク",
+      "name": "\u30d9\u30f3\u30c1\u30de\u30fc\u30af",
       "stops": [
         "b237",
         "b238"
@@ -4281,7 +4281,7 @@
     {
       "id": "v1",
       "typeId": "truck",
-      "name": "トラック 1",
+      "name": "\u30c8\u30e9\u30c3\u30af 1",
       "x": 2533,
       "z": 2467,
       "heading": -3.1415800645813845,
@@ -4300,7 +4300,7 @@
     {
       "id": "v2",
       "typeId": "truck",
-      "name": "トラック 2",
+      "name": "\u30c8\u30e9\u30c3\u30af 2",
       "x": 2565.3333333333157,
       "z": 2459,
       "heading": 1.5707963267948966,
@@ -4319,7 +4319,7 @@
     {
       "id": "v3",
       "typeId": "truck",
-      "name": "トラック 3",
+      "name": "\u30c8\u30e9\u30c3\u30af 3",
       "x": 2533,
       "z": 2467,
       "heading": -3.1415669063274954,
@@ -4338,7 +4338,7 @@
     {
       "id": "v4",
       "typeId": "truck",
-      "name": "トラック 4",
+      "name": "\u30c8\u30e9\u30c3\u30af 4",
       "x": 2570.3333333333157,
       "z": 2459,
       "heading": 1.5707963267948966,
@@ -4357,7 +4357,7 @@
     {
       "id": "v5",
       "typeId": "truck",
-      "name": "トラック 5",
+      "name": "\u30c8\u30e9\u30c3\u30af 5",
       "x": 2533,
       "z": 2467,
       "heading": -3.141562945210219,
@@ -4376,7 +4376,7 @@
     {
       "id": "v6",
       "typeId": "truck",
-      "name": "トラック 6",
+      "name": "\u30c8\u30e9\u30c3\u30af 6",
       "x": 2575.3333333333157,
       "z": 2459,
       "heading": 1.5707963267948966,
@@ -4395,7 +4395,7 @@
     {
       "id": "v7",
       "typeId": "truck",
-      "name": "トラック 7",
+      "name": "\u30c8\u30e9\u30c3\u30af 7",
       "x": 2533,
       "z": 2467.399742438629,
       "heading": -3.1414993147887227,
@@ -4414,7 +4414,7 @@
     {
       "id": "v8",
       "typeId": "truck",
-      "name": "トラック 8",
+      "name": "\u30c8\u30e9\u30c3\u30af 8",
       "x": 2580.3333333333157,
       "z": 2459,
       "heading": 1.5707963267948966,
@@ -4433,7 +4433,7 @@
     {
       "id": "v9",
       "typeId": "truck",
-      "name": "トラック 9",
+      "name": "\u30c8\u30e9\u30c3\u30af 9",
       "x": 2533,
       "z": 2470.7217896703396,
       "heading": -3.125471843528292,
@@ -4452,7 +4452,7 @@
     {
       "id": "v10",
       "typeId": "truck",
-      "name": "トラック 10",
+      "name": "\u30c8\u30e9\u30c3\u30af 10",
       "x": 2585.3333333333157,
       "z": 2459,
       "heading": 1.5707963267948966,
@@ -4471,7 +4471,7 @@
     {
       "id": "v11",
       "typeId": "truck",
-      "name": "トラック 11",
+      "name": "\u30c8\u30e9\u30c3\u30af 11",
       "x": 2533.6666666666843,
       "z": 2475,
       "heading": -1.5707963267948966,
@@ -4490,7 +4490,7 @@
     {
       "id": "v12",
       "typeId": "truck",
-      "name": "トラック 12",
+      "name": "\u30c8\u30e9\u30c3\u30af 12",
       "x": 2590.3333333333157,
       "z": 2459,
       "heading": 1.5707963267948966,
@@ -4509,7 +4509,7 @@
     {
       "id": "v13",
       "typeId": "truck",
-      "name": "トラック 13",
+      "name": "\u30c8\u30e9\u30c3\u30af 13",
       "x": 2538.6666666666843,
       "z": 2475,
       "heading": -1.5707963267948966,
@@ -4528,7 +4528,7 @@
     {
       "id": "v14",
       "typeId": "truck",
-      "name": "トラック 14",
+      "name": "\u30c8\u30e9\u30c3\u30af 14",
       "x": 2595.3333333333157,
       "z": 2459,
       "heading": 1.5707963267948966,
@@ -4547,7 +4547,7 @@
     {
       "id": "v15",
       "typeId": "truck",
-      "name": "トラック 15",
+      "name": "\u30c8\u30e9\u30c3\u30af 15",
       "x": 2543.6666666666843,
       "z": 2475,
       "heading": -1.5707963267948966,
@@ -4566,7 +4566,7 @@
     {
       "id": "v16",
       "typeId": "truck",
-      "name": "トラック 16",
+      "name": "\u30c8\u30e9\u30c3\u30af 16",
       "x": 2600.3333333333157,
       "z": 2459,
       "heading": 1.5707963267948966,
@@ -4585,7 +4585,7 @@
     {
       "id": "v17",
       "typeId": "truck",
-      "name": "トラック 17",
+      "name": "\u30c8\u30e9\u30c3\u30af 17",
       "x": 2548.6666666666843,
       "z": 2475,
       "heading": -1.5707963267948966,
@@ -4604,7 +4604,7 @@
     {
       "id": "v18",
       "typeId": "truck",
-      "name": "トラック 18",
+      "name": "\u30c8\u30e9\u30c3\u30af 18",
       "x": 2605,
       "z": 2459.3333333333157,
       "heading": 1.1798425743481666,
@@ -4623,7 +4623,7 @@
     {
       "id": "v19",
       "typeId": "truck",
-      "name": "トラック 19",
+      "name": "\u30c8\u30e9\u30c3\u30af 19",
       "x": 2553.6666666666843,
       "z": 2475,
       "heading": -1.5707963267948966,
@@ -4642,7 +4642,7 @@
     {
       "id": "v20",
       "typeId": "truck",
-      "name": "トラック 20",
+      "name": "\u30c8\u30e9\u30c3\u30af 20",
       "x": 2605,
       "z": 2463.552890965268,
       "heading": 0.005920406323608876,
@@ -4661,7 +4661,7 @@
     {
       "id": "v21",
       "typeId": "truck",
-      "name": "トラック 21",
+      "name": "\u30c8\u30e9\u30c3\u30af 21",
       "x": 2558.6666666666843,
       "z": 2475,
       "heading": -1.5707963267948966,
@@ -4680,7 +4680,7 @@
     {
       "id": "v22",
       "typeId": "truck",
-      "name": "トラック 22",
+      "name": "\u30c8\u30e9\u30c3\u30af 22",
       "x": 2605,
       "z": 2465,
       "heading": 0.0002541543605600546,
@@ -4699,7 +4699,7 @@
     {
       "id": "v23",
       "typeId": "truck",
-      "name": "トラック 23",
+      "name": "\u30c8\u30e9\u30c3\u30af 23",
       "x": 2563.6666666666843,
       "z": 2475,
       "heading": -1.5707963267948966,
@@ -4718,7 +4718,7 @@
     {
       "id": "v24",
       "typeId": "truck",
-      "name": "トラック 24",
+      "name": "\u30c8\u30e9\u30c3\u30af 24",
       "x": 2605,
       "z": 2465,
       "heading": 0.00022026711248538067,
@@ -4747,7 +4747,7 @@
         "amount": 126
       },
       "fuelEnergy": 192,
-      "name": "貨物列車 1",
+      "name": "\u8ca8\u7269\u5217\u8eca 1",
       "trail": [
         {
           "x": 1278,
@@ -4887,7 +4887,7 @@
         "amount": 126
       },
       "fuelEnergy": 192,
-      "name": "貨物列車 2",
+      "name": "\u8ca8\u7269\u5217\u8eca 2",
       "trail": [
         {
           "x": 1278,
@@ -5027,7 +5027,7 @@
         "amount": 126
       },
       "fuelEnergy": 192,
-      "name": "貨物列車 3",
+      "name": "\u8ca8\u7269\u5217\u8eca 3",
       "trail": [
         {
           "x": 1278,
@@ -5167,7 +5167,7 @@
         "amount": 126
       },
       "fuelEnergy": 192,
-      "name": "貨物列車 4",
+      "name": "\u8ca8\u7269\u5217\u8eca 4",
       "trail": [
         {
           "x": 1278,

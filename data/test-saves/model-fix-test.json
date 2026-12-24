@@ -3,7 +3,7 @@
   "version": 2,
   "savedAt": "2026-12-16T21:02:02.915Z",
   "progress": {
-    "text": "チュートリアル 1/7",
+    "text": "\u30c1\u30e5\u30fc\u30c8\u30ea\u30a2\u30eb 1/7",
     "done": 0,
     "total": 44,
     "percent": 0
@@ -296,7 +296,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "液体ターミナル 1",
+        "stationName": "\u6db2\u4f53\u30bf\u30fc\u30df\u30ca\u30eb 1",
         "platformMode": "unload",
         "nodeId": null,
         "recipeId": null,
@@ -314,7 +314,7 @@
         "z": 2570,
         "rotation": 0,
         "shape": null,
-        "stationName": "駅 1",
+        "stationName": "\u99c5 1",
         "nodeId": null,
         "recipeId": null,
         "input": null,
@@ -333,7 +333,7 @@
         "shape": null,
         "fuel": null,
         "fuelEnergy": 0,
-        "stationName": "ターミナル 1",
+        "stationName": "\u30bf\u30fc\u30df\u30ca\u30eb 1",
         "cargoStore": {},
         "platformMode": "unload",
         "nodeId": null,
@@ -437,7 +437,7 @@
     {
       "id": "v1",
       "typeId": "truck",
-      "name": "トラック 1",
+      "name": "\u30c8\u30e9\u30c3\u30af 1",
       "x": 2566,
       "z": 2558,
       "heading": -1.5707963267948966,
@@ -453,7 +453,7 @@
     {
       "id": "v2",
       "typeId": "tanker_truck",
-      "name": "液体輸送トラック 2",
+      "name": "\u6db2\u4f53\u8f38\u9001\u30c8\u30e9\u30c3\u30af 2",
       "x": 2569.5,
       "z": 2558,
       "heading": -1.5707963267948966,

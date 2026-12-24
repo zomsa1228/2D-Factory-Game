@@ -17,6 +17,33 @@ import { RandomTaskSystem, ChallengeSystem } from './ticketSources.js';
 import { gainWood } from './equipmentTools.js';
 import { createSeededRandom } from '../core/random.js';
 
+/**
+ * フェーズの管理番号（id が phase_4 なら 4）。セーブと銃の解放はこの番号で見る。
+ * 画面に出す番号（phase.number、並び順）とは別で、一度付けたら変えず、使い回さない。途中にフェーズを足すときは、
+ * 空いている次の番号の id（phase_10 など）を付けて、number だけを振り直す（2026-12-25 ユーザー「連番で管理すると後でフェーズ増えたときにおかしくなる」）。
+ * Mod のフェーズなど、形の違う id はそのまま使う
+ */
+export function phaseKey(phase) {
+  const match = /^phase_(\d+)$/.exec(phase?.id ?? '');
+  return match ? Number(match[1]) : phase?.id ?? null;
+}
+
+/**
+ * 番号の進行度（progressNumbers）を画面に出す文にする。フェーズの名前は今の phases.json から取るので、後で名前を変えても前のセーブに新しい名前が出る
+ * @param {object|null} progress セーブの progress。2.64.0 までのセーブは文 text が入っているのでそのまま使う
+ * @param {Array<{id:string, number:number, name:string}>} phases
+ */
+export function progressText(progress, phases = []) {
+  if (!progress) return '';
+  if (progress.text) return progress.text;
+  const { phaseId, step, steps, done, total } = progress;
+  if (total > 0 && done >= total) return 'すべてのフェーズを完了';
+  if (phaseId === 0) return `チュートリアル ${Math.min(step + 1, steps)}/${steps}`;
+  if (step >= steps) return '最終納品を完了';
+  const phase = phases.find((entry) => phaseKey(entry) === phaseId);
+  return `${phase ? `フェーズ${phase.number}「${phase.name}」` : 'フェーズ'} ${step}/${steps}`;
+}
+
 export const HubState = {
   ACTIVE: 'active', // 課題を選んで納品受付中
   READY: 'ready', // 納品が揃った（打ち上げボタン待ち）
@@ -164,11 +191,11 @@ export class HubSystem {
   }
 
   /**
-   * フェーズ番号（1〜9）まで進んだか（そのフェーズが選べるようになった）。ガンスミス台の銃・アタッチメントの解放に使う（2026-12-10）
+   * フェーズ（管理番号 phaseKey）まで進んだか（そのフェーズが選べるようになった）。ガンスミス台の銃・アタッチメントの解放に使う（2026-12-10）
    */
   phaseReached(number) {
     if (!number || number < 1) return true;
-    const phase = this.phases.filter((entry) => !entry.independent)[number - 1];
+    const phase = this.phases.find((entry) => phaseKey(entry) === number);
     return phase ? this.phaseOpen(phase) : this.tutorialDone;
   }
 
@@ -186,24 +213,28 @@ export class HubSystem {
   }
 
   /**
-   * 進行度の要約（2026-12-15 ユーザー「セーブ画面に日時と進行度を出す」）。セーブにも入れてタイトル・セーブ画面で出す
-   * @returns {{ text: string, done: number, total: number, percent: number }}
+   * 進行度の要約（2026-12-15 ユーザー「セーブ画面に日時と進行度を出す」）。画面に出す文 text は progressText が番号から作る
+   * @returns {{ text: string, phaseId: number, step: number, steps: number, done: number, total: number, percent: number }}
    */
   progressSummary() {
+    const progress = this.progressNumbers();
+    return { text: progressText(progress, this.phases), ...progress };
+  }
+
+  /**
+   * セーブに入れる進行度。フェーズは番号だけで持つ（2026-12-25 ユーザー「フェーズの管理は番号で良くない？」）。
+   * 続きから遊ぶときに使うのは history（課題の id）で、これは画面に出すためのもの。
+   * phaseId: 今のフェーズの管理番号 phaseKey（0 = チュートリアル。全部終えたら最後のフェーズで step = steps）、step / steps: その中で終えた数と全部の数、done / total / percent: 全体
+   */
+  progressNumbers() {
     const tasks = this.tasks;
     const done = tasks.filter((task) => this.isDone(task.id)).length;
     const total = tasks.length;
     const percent = total ? Math.floor((done / total) * 100) : 0;
-    let text;
-    if (this.allDone) text = 'すべてのフェーズを完了';
-    else if (!this.tutorialDone && !this.tutorialSkipped) text = `チュートリアル ${Math.min(this.tutorialIndex + 1, this.tutorial.length)}/${this.tutorial.length}`;
-    else {
-      const main = this.phases.filter((phase) => !phase.independent);
-      const phase = main.find((entry) => this.phaseOpen(entry) && entry.steps.some((step) => !this.isDone(step.id)));
-      if (phase) text = `フェーズ${phase.number}「${phase.name}」 ${phase.steps.filter((step) => this.isDone(step.id)).length}/${phase.steps.length}`;
-      else text = this.cleared ? '最終納品を完了' : '';
-    }
-    return { text, done, total, percent };
+    if (!this.allDone && !this.tutorialDone && !this.tutorialSkipped) return { phaseId: 0, step: this.tutorialIndex, steps: this.tutorial.length, done, total, percent };
+    const main = this.phases.filter((entry) => !entry.independent);
+    const phase = main.find((entry) => entry.steps.some((step) => !this.isDone(step.id))) ?? main[main.length - 1];
+    return { phaseId: phaseKey(phase), step: phase.steps.filter((step) => this.isDone(step.id)).length, steps: phase.steps.length, done, total, percent };
   }
 
   /**

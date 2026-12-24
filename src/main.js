@@ -52,7 +52,7 @@ import { DIRS, rotateVector } from './world/directions.js';
 import { Handcraft, EQUIPMENT_STATION, GUN_STATION } from './systems/handcraft.js';
 import { Gunsmith } from './systems/gunsmith.js';
 import { Fishing } from './systems/fishing.js';
-import { SaveSystem } from './systems/saveSystem.js';
+import { SaveSystem, toAsciiJson } from './systems/saveSystem.js';
 import { storageOf } from './systems/storage.js';
 import { VehicleSystem } from './systems/vehicles.js';
 import { TimingSystem } from './systems/timing.js';
@@ -1043,7 +1043,7 @@ class Game {
     const regrow = !this.layout.chunked && [...this.cutTrees].some((id) => !cut.has(id));
     if ((!sameWorld || regrow) && !this.pendingWorld?.saveText) {
       // 地形・木を作り直すため、そのワールドで開き直してから読み込む
-      this.switchWorld({ size: world.size ?? sizeNameOf(this.data.config.world, world.sizeX), seed: world.seed, generator: world.generator ?? 1 }, text ?? JSON.stringify(saved));
+      this.switchWorld({ size: world.size ?? sizeNameOf(this.data.config.world, world.sizeX), seed: world.seed, generator: world.generator ?? 1 }, text ?? toAsciiJson(saved));
       return;
     }
     this.stopMining();
