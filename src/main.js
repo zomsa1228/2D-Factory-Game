@@ -528,7 +528,10 @@ class Game {
     } else if (this.pendingWorld?.settings) {
       // 新しいワールド。前のワールドのブラウザ内セーブを上書きしておく
       // 「チュートリアルなし」（#745）: 案内を出さず、フェーズ0を終えた状態から始める
-      if (this.pendingWorld.settings.tutorial === false) this.hub.skipTutorial();
+      if (this.pendingWorld.settings.tutorial === false) {
+        this.hub.skipTutorial();
+        this.startWithHub();
+      }
       this.saveSystem.saveToBrowser();
       const sizeName = this.worldConfig.sizes?.[this.worldConfig.size]?.name ?? '';
       this.hud.toast(`新しいワールドを作りました（${sizeName}・シード ${this.worldConfig.seed}）`, 'good');
@@ -1515,6 +1518,30 @@ class Game {
       z: hub.z + Math.floor((hubDef.size.depth - podDef.size.depth) / 2),
       rotation: 0,
     };
+  }
+
+  /**
+   * チュートリアルなし（仕様 #768）: 脱出ポッドが降りるはずだった所に、施設のそろった Hub を建てておき、
+   * 着陸シーンも脱出ポッドも Logi の最初の会話も無しで、南の出入口の前から始める。
+   * 建てられなければ false（着陸シーンから始まり、自分で Hub を建てる）
+   */
+  startWithHub() {
+    const { hub } = this.layout;
+    const { size } = this.data.buildings.get(this.hubTypeId);
+    const small = this.data.buildings.get('hub').size;
+    const x = hub.x - Math.floor((size.width - small.width) / 2);
+    const z = hub.z - Math.floor((size.depth - small.depth) / 2);
+    if (!this.factory.place(this.hubTypeId, x, z, 0, null, { free: true }).ok) return false;
+    this.syncGiantHub(); // HQ のベッドを復活地点にする
+    // 南の出入口（x 4〜9）の真ん中の前に、Hub を向いて立つ
+    const front = { x: x + 7, z: z - 2.5 };
+    front.y = this.factory.surfaceHeight(front.x, front.z);
+    Object.assign(front, this.freeSpotNear(front));
+    this.player.loadFrom({ x: front.x, y: this.factory.surfaceHeight(front.x, front.z), z: front.z, facingAngle: Math.PI });
+    this.cameraRig.camera.target.set(this.player.position.x, 0, this.player.position.z);
+    this.story.introDone = true;
+    this.story.prime();
+    return true;
   }
 
   /** Hub を建てるまで出られない円（脱出ポッドの真ん中から、Hub の周りと同じ広さ）。一度でも Hub を建てたら・クリエイティブでは null */
