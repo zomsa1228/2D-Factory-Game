@@ -600,7 +600,7 @@ export class Panels {
     if (def.kind === 'foundation') return [this.header(def.name, def.description), el('p', { class: 'panel__subtitle', text: building.paint ? `塗装: ${this.game.data.buildings.get(`paint_${building.paint.pattern}`)?.name ?? building.paint.pattern}` : '塗装なし' })];
 
     if (def.kind === 'miner') {
-      const node = factory.resourceNodes.get(building.nodeId);
+      const node = factory.nodeOf(building.nodeId);
       content.push(
         this.header(def.name, `${data.itemName(node.resource)}の鉱床・${PURITY_NAMES[node.purity]}`),
         el('div', { class: 'machine-flow' }, [

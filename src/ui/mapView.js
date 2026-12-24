@@ -248,6 +248,7 @@ export class MapView {
     this.drawTerrain(view);
     this.drawBuildings(view);
     this.drawHub(view);
+    this.drawCaves(view);
     this.drawPoints(view);
     this.drawPending(view);
     this.drawPlayer(view);
@@ -315,6 +316,24 @@ export class MapView {
       ctx.lineTo(hx - 7, hy + 8);
       ctx.lineTo(hx - 7, hy - 2);
       ctx.lineTo(hx - 10, hy - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  /** 見つけた洞窟の入口（中の道は載せない） */
+  drawCaves({ ctx, toPx }) {
+    for (const { x, z } of this.game.caveExplorer.foundEntrances()) {
+      const [px, py] = toPx(x + 0.5, z + 0.5);
+      ctx.fillStyle = '#17120f';
+      ctx.strokeStyle = '#e9dcc4';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(px - 9, py + 7);
+      ctx.lineTo(px - 9, py - 1);
+      ctx.arc(px, py - 1, 9, Math.PI, 0);
+      ctx.lineTo(px + 9, py + 7);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();

@@ -6,6 +6,7 @@
  */
 import { ModelKit } from './modelKit.js';
 import { PALETTE } from './models.js';
+import { wireSag } from '../systems/power.js';
 
 const { TransformNode, MeshBuilder, StandardMaterial, Color3 } = BABYLON;
 
@@ -54,7 +55,7 @@ export function buildPowerPoleModel(scene) {
 /** 電線の中間点（たるみ付き）。a, b はワールド座標 {x,y,z} */
 export function wireCurve(a, b, segments = 12) {
   const length = Math.hypot(b.x - a.x, b.z - a.z);
-  const sag = Math.min(1.2, 0.05 + length * 0.035);
+  const sag = wireSag(length);
   const points = [];
   for (let i = 0; i <= segments; i += 1) {
     const t = i / segments;

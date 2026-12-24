@@ -9,19 +9,21 @@
  * 電力はプロトタイプ範囲外のため、全設備が電力なしで稼働する（仮）。
  * ベルトもプロトタイプ範囲外のため、設備への投入・取り出しはプレイヤーが手で行う。
  */
-import { ROOF_THICKNESS, RoofSystem, WallSystem, wallSegments } from './walls.js';
+import { ROOF_THICKNESS, RoofSystem, WallSystem, sideCells, wallSegments } from './walls.js';
 import { CellType, footprintCells } from '../world/buildGrid.js';
 import { Space3D } from '../world/space3d.js';
 import { buildingCells, worldPorts, portOutsideCell, groundCells, setGroundLevelFunction, terminalTrack, terminalRoad } from './shapes.js';
 export { terminalTrack };
 import { ConveyorSystem } from './conveyor.js';
 import { GIANT_HUB_ID, GiantHub } from './giantHub.js';
-import { PowerSystem, vertexKey, connectorPoint, isWireAnchorDef, isPowerDef, wireLength, legacyWireLinks } from './power.js';
+import { PowerSystem, vertexKey, connectorPoint, isWireAnchorDef, isPowerDef, wireLength, wireSag, legacyWireLinks } from './power.js';
 import { StorageBox, isStorageDef, storageOf, storageCanAccept, storageNextOutput } from './storage.js';
 import { FluidSystem, isFluidItem } from './fluids.js';
 import { pipeFrom } from './pipeLinks.js';
 import { slopeAlong as shapeAlong, slopeHeight, foundationSlopeCode } from '../world/slopeShape.js';
 import { TargetIndex } from './targetIndex.js';
+import { CaveField } from '../world/caves.js';
+import { CAVE_OPENING } from '../world/chunkWorld.js';
 
 /** 輸送設備（地面に置いても上を歩ける） */
 /** 2×2単位の設備（土台など）が覆うマス */
@@ -35,6 +37,8 @@ function tileCells(def, x, z) {
 const TRANSPORT_KINDS = new Set(['belt', 'splitter', 'merger', 'pipe', 'pump', 'pipe_junction', 'pole', 'gate', 'rail', 'truck_route']);
 /** コンテナ置き場を持つ設備（置き場のコンテナにベルトで詰める・出す） */
 const SLOT_KINDS = new Set(['cargo_platform']); // トラックターミナルは 2026-12-05 からコンテナ置き場ではなく荷物置き場（cargoStore）
+/** 洞窟の中に置けない設備（2.57.0 ユーザー決定）: Hub、軌道エレベーター、拠点端末、線路と駅、トラックの道と車 */
+const CAVE_FORBIDDEN = new Set(['hub', 'space_elevator', 'base_terminal', 'rail', 'rail_signal', 'station', 'train', 'vehicle', 'gate', 'truck_route', 'truck_terminal', 'cargo_platform']);
 /** コンテナ置き場を持つ設備（貨物ターミナルは kind station だが containerSlots を持つ） */
 const hasSlots = (def) => SLOT_KINDS.has(def.kind) || Boolean(def.containerSlots);
 
@@ -79,17 +83,15 @@ export class Factory {
     this.roofs = new RoofSystem(this);
     /** 巨大Hub（1つの設備として、施設をまとめて建てる・壊す） */
     this.giantHub = new GiantHub(this);
-    /** 頂点 → 電柱ID */
-    this.poleAt = new Map();
-    /** セル "x,z" → 一番上の土台ID（地面の高さ・塗装・撤去に使う） */
-    this.foundationAt = new Map();
     /**
-     * セル "x,z" → その列の土台ID（下から順）。2026-12-03 ユーザー指定: 土台は1×1のブロックのように、
-     * 宙に浮かせて置け、土台の上に土台を積め、設備や鉱床の上にも浮かせて置ける
+     * マス (x, z) ごとの対応表。洞窟（2.57.0）は同じ (x, z) の地面の下にあるので、地上と洞窟で分けて持つ。
+     * 今どちらを見ているかは inLayer で切り替える（ふだんは地上）。下の get poleAt などは、見ている側の表を返す
      */
-    this.foundationStacks = new Map();
-    /** セル "x,z" → そこを床にしているチャレンジ端末（エリア一体）のID */
-    this.challengeAreas = new Map();
+    this.layers = [false, true].map(() => ({ poleAt: new Map(), foundationAt: new Map(), foundationStacks: new Map(), challengeAreas: new Map() }));
+    /** 洞窟の床を見ているか */
+    this.cave = false;
+    /** 地上を見ていても、入口の穴は底の坂を床とみなすか（ベルト・パイプを坂に敷くとき） */
+    this.pit = false;
     /** セル "x,z" → 線路ID */
     this.railAt = new Map();
     /** 幅2の線路（2026-12-05）: 粗い格子 "X,Z"（世界座標 / 2）→ 線路・駅の id */
@@ -120,7 +122,7 @@ export class Factory {
     };
     /** 地形の高さ（TerrainMap）。main から設定 */
     this.terrain = null;
-    setGroundLevelFunction((x, z) => this.groundLevel(x, z));
+    setGroundLevelFunction((x, z, y) => (y === undefined ? this.groundLevel(x, z) : this.inLayer(this.isUnderground(x, z, y), () => this.groundLevel(x, z))));
     /** 回収して持ち運び中のコンテナ（中身ごと）: [{ storage }] */
     this.carriedContainers = [];
     /** 直前の撤去が失敗した理由（UI表示用） */
@@ -154,8 +156,96 @@ export class Factory {
     Object.assign(this.cloudCounts, counts);
   }
 
-  /** 地形の段の高さ（土台を除く） */
+  /* ---------------- 地上と洞窟の層（2.57.0） ---------------- */
+
+  /** 頂点 → 電柱ID */
+  get poleAt() {
+    return this.layers[Number(this.cave)].poleAt;
+  }
+
+  /** セル "x,z" → 一番上の土台ID（地面の高さ・塗装・撤去に使う） */
+  get foundationAt() {
+    return this.layers[Number(this.cave)].foundationAt;
+  }
+
+  /**
+   * セル "x,z" → その列の土台ID（下から順）。2026-12-03 ユーザー指定: 土台は1×1のブロックのように、
+   * 宙に浮かせて置け、土台の上に土台を積め、設備や鉱床の上にも浮かせて置ける
+   */
+  get foundationStacks() {
+    return this.layers[Number(this.cave)].foundationStacks;
+  }
+
+  /** セル "x,z" → そこを床にしているチャレンジ端末（エリア一体）のID */
+  get challengeAreas() {
+    return this.layers[Number(this.cave)].challengeAreas;
+  }
+
+  /** 洞窟の床（cave = true）か地上（false）を見ている状態で fn を行う。pit は、地上から入口の坂に敷くとき */
+  inLayer(cave, fn, pit = false) {
+    const before = { cave: this.cave, pit: this.pit };
+    if (before.cave === cave && before.pit === pit) return fn();
+    this.cave = cave;
+    this.pit = pit;
+    this.grid.cave = cave;
+    try {
+      return fn();
+    } finally {
+      this.cave = before.cave;
+      this.pit = before.pit;
+      this.grid.cave = before.cave;
+    }
+  }
+
+  /** マス (x, z) の高さ y が、洞窟（天井のある所か、入口の穴の坂）の中か */
+  isUnderground(x, z, y) {
+    const cave = this.caveCell(x, z);
+    if (!cave) return false;
+    return cave.open ? y <= this.terrain.level(x, z) : y < cave.ceil;
+  }
+
+  /** 設備が覆うマス（壁は両側、電柱は周りの4マス） */
+  columnsOf(def, x, z, rotation) {
+    if (def.kind === 'pole') return [[x - 1, z - 1], [x, z - 1], [x - 1, z], [x, z]].map(([cx, cz]) => ({ x: cx, z: cz }));
+    if (def.placement === 'edge') return wallSegments(def, { x, z, rotation }).flatMap((segment) => sideCells(segment)).map(([cx, cz]) => ({ x: cx, z: cz }));
+    if (def.kind === 'roof' || def.kind === 'foundation' || def.groupOf) return tileCells(def, x, z);
+    return def.size ? footprintCells(x, z, def.size, rotation ?? 0) : [{ x, z }];
+  }
+
+  /** 設備を置く所は洞窟の中か。高さ y を指定しなければ、今見ている側 */
+  layerFor(def, x, z, rotation, y) {
+    if (!def || def.kind === 'wire') return false;
+    if (y === undefined || y === null) return this.cave;
+    const child = def.groupOf ? this.data.buildings.get(def.groupOf) : def;
+    const level = child?.kind === 'foundation' ? this.foundationCellY(child, y) : y;
+    return this.columnsOf(def, x, z, rotation).some((cell) => this.isUnderground(cell.x, cell.z, level));
+  }
+
+  /** 洞窟の中に置けない理由（置けるなら null）。cells は占めるマス */
+  caveProblem(def, cells) {
+    if (CAVE_FORBIDDEN.has(def.kind)) return `${def.name}は洞窟の中には置けません`;
+    const onRamp = def.kind === 'belt' || (def.kind === 'pipe' && !def.junction);
+    for (const { x, y, z } of cells) {
+      const cave = this.caveCell(x, z);
+      if (!cave || y < cave.floor) return '岩の壁や床と重なっています';
+      if ((cave.open || cave.slope >= 0) && !onRamp) return '入口の坂には、ベルト・パイプ・電線だけ置けます';
+      if (cave.open ? y > this.terrain.level(x, z) : y >= cave.ceil) return cave.open ? '洞窟の入口には置けません' : '洞窟の天井に当たります';
+    }
+    return null;
+  }
+
+  /** 鉱床（地上の物も、洞窟の中の物も）。無ければ null */
+  nodeOf(id) {
+    return this.resourceNodes.get(id) ?? this.terrain?.caves?.nodeById(id) ?? null;
+  }
+
+  /** 地形の段の高さ（土台を除く）。洞窟の層では洞窟の床。岩の中は、いちばん深い床の高さとして扱う（置く判定は caveProblem で止める） */
   terrainLevel(x, z) {
+    if (this.cave || this.pit) {
+      const cave = this.caveCell(x, z);
+      if (cave && (this.cave || cave.open)) return cave.floor;
+      if (this.cave) return this.terrain?.caves?.regionCave(x, z)?.floorY ?? this.terrain?.level(x, z) ?? 0;
+    }
     return this.terrain?.level(x, z) ?? 0;
   }
 
@@ -168,6 +258,11 @@ export class Factory {
 
   /** 地形の斜面の形（slopeShape.js のコード。0〜3 はまっすぐな坂の上る向き、4〜11 は角の坂）。坂でなければ -1（小さいワールドには斜面はない） */
   terrainSlope(x, z) {
+    if (this.cave || this.pit) {
+      const cave = this.caveCell(x, z);
+      if (cave && (this.cave || cave.open)) return cave.slope;
+      if (this.cave) return -1;
+    }
     return this.terrain?.slopeAt?.(x, z) ?? -1;
   }
 
@@ -181,6 +276,14 @@ export class Factory {
   foundationsAt(x, z) {
     const ids = this.foundationStacks.get(`${x},${z}`);
     return ids ? ids.map((id) => this.buildings.get(id)).filter(Boolean) : [];
+  }
+
+  /** 列 (x, z) の土台。地上と洞窟の両方 */
+  allFoundationsAt(x, z) {
+    const key = `${x},${z}`;
+    const list = [];
+    for (const { foundationStacks } of this.layers) for (const id of foundationStacks.get(key) ?? []) if (this.buildings.has(id)) list.push(this.buildings.get(id));
+    return list;
   }
 
   /**
@@ -201,7 +304,7 @@ export class Factory {
 
   /** 立方体 (x, y, z) にある斜めブロック・斜面（無ければ null） */
   rampAt(x, y, z) {
-    return this.foundationsAt(x, z).find((building) => (building.y ?? 0) === y && this.data.buildings.get(building.typeId)?.ramp) ?? null;
+    return this.allFoundationsAt(x, z).find((building) => (building.y ?? 0) === y && this.data.buildings.get(building.typeId)?.ramp) ?? null;
   }
 
   /** 立方体のマスがほかの物で埋まっているか。坂に沿う物（線路・道・坂ベルト）は、斜めブロック・斜面と同じマスに乗る */
@@ -257,10 +360,22 @@ export class Factory {
     return y + slopeHeight(foundationSlopeCode(def, building.rotation ?? 0), u, v);
   }
 
-  /** 地形だけの表面の高さ（坂の上では小数） */
+  /** マス (x, z) の洞窟の形（world/caves.js）。洞窟の無い所・小さいワールドは null */
+  caveCell(x, z) {
+    return this.terrain?.caves?.cell(x, z) ?? null;
+  }
+
+  /** 点が天井のある洞窟の中なら、そのマス。地上なら null */
+  caveUnder(x, y, z) {
+    return this.terrain?.caves?.cellUnder(x, y, z) ?? null;
+  }
+
+  /** 地形だけの表面の高さ（坂の上では小数）。洞窟の入口の穴では、穴の底の坂 */
   terrainSurface(x, z) {
     const cx = Math.floor(x);
     const cz = Math.floor(z);
+    const cave = this.caveCell(cx, cz);
+    if (cave?.open) return CaveField.floorAt(cave, x, z);
     const level = this.terrainLevel(cx, cz);
     const code = this.terrainSlope(cx, cz);
     return code < 0 ? level : level + slopeHeight(code, x - cx, z - cz);
@@ -297,8 +412,10 @@ export class Factory {
   floorBelow(x, z, ref) {
     const cx = Math.floor(x);
     const cz = Math.floor(z);
-    let best = this.terrainSurface(x, z);
-    for (const building of this.foundationsAt(cx, cz)) {
+    // 天井より低い所から見れば、洞窟の床（体の高さから見ることもあるので、天井の少し上まで）
+    const cave = this.caveCell(cx, cz);
+    let best = cave && ref < cave.ceil + 0.5 ? CaveField.floorAt(cave, x, z) : this.terrainSurface(x, z);
+    for (const building of this.allFoundationsAt(cx, cz)) {
       const top = this.foundationSurface(building, x, z);
       if (top <= ref + 1e-6 && top > best) best = top;
     }
@@ -319,8 +436,13 @@ export class Factory {
   /** 列 (cx, cz) で、高さ a〜b の間に人がぶつかる物（土台・設備・屋根）があるか。roofs: false なら屋根は数えない */
   solidInSpan(cx, cz, a, b, { roofs = true } = {}) {
     if (roofs && this.roofs.inSpan(cx, cz, a, b)) return true;
+    // 洞窟の天井（地面までの岩）
+    if (roofs) {
+      const cave = this.caveCell(cx, cz);
+      if (cave && !cave.open && b > cave.ceil && a < this.terrainLevel(cx, cz)) return true;
+    }
     // 斜めブロック・斜面は、下から当たるときだけふさぐ（上は表面の高さで歩く）
-    for (const building of this.foundationsAt(cx, cz)) {
+    for (const building of this.allFoundationsAt(cx, cz)) {
       const y = building.y ?? 0;
       if (y > a && y < b && this.data.buildings.get(building.typeId)?.ramp) return true;
     }
@@ -336,7 +458,9 @@ export class Factory {
   walkBlocked(cx, cz, feet, step, height) {
     if (!this.grid.isInside(cx, cz)) return true;
     const info = this.grid.get(cx, cz);
-    if (info?.type === CellType.OBSTACLE) {
+    const cave = this.caveCell(cx, cz);
+    // 洞窟の中では、上の地面の木・岩は関係ない
+    if (info?.type === CellType.OBSTACLE && !(cave && (cave.open || feet < cave.ceil))) {
       if (info.refId === 'border') return true;
       // 湖・川・海は泳いで渡れる（2026-12-05 ユーザー。泳ぐ間は半分の速さ）
       if (info.refId === 'lake') return this.solidInSpan(cx, cz, feet + step + 0.1, feet + height);
@@ -389,6 +513,7 @@ export class Factory {
     const cx = Math.floor(x);
     const cz = Math.floor(z);
     const foundationId = this.foundationAt.get(`${cx},${cz}`);
+    if (!foundationId && this.caveCell(cx, cz)?.open) return this.terrainSurface(x, z);
     if (foundationId) {
       const building = this.buildings.get(foundationId);
       const y = building?.y ?? 0;
@@ -434,7 +559,7 @@ export class Factory {
 
   /** 設備を置く高さ（占有範囲の地面の一番高い所。低い所は浮かせて置く） */
   baseLevelFor(def, x, z, rotation) {
-    let level = 0;
+    let level = this.cave ? -Infinity : 0; // 洞窟の床は 0 より低いことがある
     for (const cell of footprintCells(x, z, def.size, rotation)) level = Math.max(level, this.groundTop(cell.x, cell.z));
     return level;
   }
@@ -569,7 +694,12 @@ export class Factory {
     return { ok: true, cells: buildingCells(def, { x: target.x, y: target.y ?? 0, z: target.z, rotation }), replace: target.id, rotation, y: target.y ?? 0 };
   }
 
-  checkPlacement(typeId, x, z, rotation, { ignoreCost = false, y = 0, shape = null, path = null, ends = null, restoring = false, unlockedBy = null, hubKey = null } = {}) {
+  checkPlacement(typeId, x, z, rotation, options = {}) {
+    const layer = this.layerFor(this.data.buildings.get(typeId), x, z, rotation, options.y);
+    return this.inLayer(layer, () => this.checkInLayer(typeId, x, z, rotation, options));
+  }
+
+  checkInLayer(typeId, x, z, rotation, { ignoreCost = false, y = 0, shape = null, path = null, ends = null, restoring = false, unlockedBy = null, hubKey = null } = {}) {
     const def = this.data.buildings.get(typeId);
     if (!def) return { ok: false, reason: '未定義の設備です' };
     // 巨大Hubの部品: 場所は本体を建てるときに調べてある
@@ -604,10 +734,15 @@ export class Factory {
       for (const other of this.buildings.values()) if (other.typeId === typeId) return { ok: false, reason: `${def.name}はワールドに1つだけです` };
     }
     const cells = buildingCells(def, { x, y, z, rotation, shape });
+    if (def.deathCrate && this.fitsInCave(cells)) return { ok: true, nodeId: null, cells };
     const hubArea = def.kind === 'hub' && !restoring ? this.hubArea?.() : null;
+    if (this.cave) {
+      const reason = this.caveProblem(def, cells);
+      if (reason) return { ok: false, reason };
+    }
     if (hubArea && cells.some((cell) => Math.hypot(cell.x + 0.5 - hubArea.x, cell.z + 0.5 - hubArea.z) > hubArea.radius)) return { ok: false, reason: '最初のHubは、脱出ポッドの近くに建ててください' };
     if (!cells.every((cell) => this.grid.isInside(cell.x, cell.z))) return { ok: false, reason: 'ワールドの外です' };
-    if (cells.some((cell) => cell.y < 0)) return { ok: false, reason: '地面より下には置けません' };
+    if (!this.cave && cells.some((cell) => cell.y < 0)) return { ok: false, reason: '地面より下には置けません' };
     if (this.roofs.cutsThrough(cells)) return { ok: false, reason: '屋根と重なっています' };
     // 高さの上限は、その場所の床（地形・ブロック類の上面）からの高さ。谷に渡した土台の上にも置ける（#740）
     if (cells.length) {
@@ -641,7 +776,7 @@ export class Factory {
         return info?.type === CellType.NODE && info.refId === first.refId;
       });
       if (!allSameNode) return { ok: false, reason: def.nodeResources ? '水源・原油源の上に置いてください' : '資源鉱床の上に置いてください' };
-      const resource = this.resourceNodes.get(first.refId)?.resource;
+      const resource = this.nodeOf(first.refId)?.resource;
       if (def.nodeResources ? !def.nodeResources.includes(resource) : isFluidItem(this.data, resource)) {
         return { ok: false, reason: def.nodeResources ? `${def.nodeResources.map((item) => this.data.itemName(item)).join('・')}の源の上に置いてください` : '液体の源には抽出機を置いてください' };
       }
@@ -656,7 +791,7 @@ export class Factory {
     } else if (def.kind === 'vehicle' ? ground.some((cell) => this.grid.get(cell.x, cell.z) && this.grid.get(cell.x, cell.z).type !== CellType.TRANSPORT) : ground.some((cell) => this.grid.get(cell.x, cell.z) && cell.y <= this.terrainTop(cell.x, cell.z))) {
       // 地面の高さでは2次元の占有で重なりを見る。浮かせた土台の上は、下の物とは space（3次元）で見る
       // 車両は道やベルトの上にも置ける
-      return { ok: false, reason: 'ほかの物と重なっています' };
+      return { ok: false, reason: cells.some((cell) => this.caveCell(cell.x, cell.z)?.open) ? '洞窟の入口には置けません' : 'ほかの物と重なっています' };
     }
     // 木・岩の上空は obstacleHeight より上なら通せる。外周の丘は不可
     for (const cell of cells) {
@@ -665,7 +800,7 @@ export class Factory {
       const info = this.grid.get(cell.x, cell.z);
       const lowObstacle = info?.refId !== 'lake' && cell.y - groundY < this.buildConfig.obstacleHeight;
       if (info?.type === CellType.OBSTACLE && (info.refId === 'border' || lowObstacle)) {
-        return { ok: false, reason: '木や岩、丘と重なっています' };
+        return { ok: false, reason: info.refId === CAVE_OPENING ? '洞窟の入口には置けません' : '木や岩、丘と重なっています' };
       }
     }
     if (cells.some((cell) => this.cellTaken(cell, followsSlope))) return { ok: false, reason: 'ほかの物と重なっています' };
@@ -683,6 +818,14 @@ export class Factory {
       return { ok: false, reason: `素材が足りません（${text}）` };
     }
     return { ok: true, nodeId, cells };
+  }
+
+  /** 落とし物ボックスだけは洞窟の床にも置ける（ほかの建築は、まだ洞窟の中に置けない） */
+  fitsInCave(cells) {
+    return cells.every((cell) => {
+      const cave = this.caveCell(cell.x, cell.z);
+      return cave && !cave.open && cave.slope < 0 && cell.y >= cave.floor && cell.y < cave.ceil && !this.space.get(cell.x, cell.y, cell.z);
+    }) && cells.some((cell) => cell.y === this.caveCell(cell.x, cell.z).floor);
   }
 
   /** Hub（どちらの大きさでも）が建っているか */
@@ -778,12 +921,17 @@ export class Factory {
     const terrainY = this.terrainTop(x, z);
     const onGround = level <= terrainY;
     const cell = { x, y: this.foundationCellY(def, level), z };
+    if (this.cave) {
+      // 床と同じ高さに敷く畑は、床の1段下のマスにあるものとして数えている
+      const reason = this.caveProblem(def, [{ x, y: Math.max(cell.y, terrainY), z }]);
+      if (reason) return { ok: false, reason };
+    }
     const flush = !def.ramp && level === terrainY && (def.surface === 'farm' || restoring);
     if (cell.y < terrainY && !flush) return { ok: false, reason: '地面と重なっています。高さを上げてください', buried: true };
     const top = this.buildConfig.blockTop ?? 64;
     if (cell.y + 1 > top) return { ok: false, reason: `高さ${top}より上には置けません` };
     if (info?.type === CellType.OBSTACLE && info.refId !== 'lake' && cell.y < this.terrainLevel(x, z) + (this.buildConfig.obstacleHeight ?? 2)) {
-      return { ok: false, reason: '木や岩と重なっています。高さを上げてください' };
+      return { ok: false, reason: info.refId === CAVE_OPENING ? '洞窟の入口には置けません' : '木や岩と重なっています。高さを上げてください' };
     }
     if (info?.type === CellType.NODE && onGround) return { ok: false, reason: '鉱床と重なっています。高さを上げてください' };
     const sameCell = this.foundationsAt(x, z).some((other) => this.foundationCellY(this.data.buildings.get(other.typeId), other.y ?? 0) === cell.y);
@@ -812,6 +960,10 @@ export class Factory {
    * 土台は上面の1つ下のブロックの段、壁・電柱は立っている範囲、電線は両端の間の高さで見る
    */
   isAtLevel(building, level) {
+    return this.inLayer(Boolean(building.inCave), () => this.isAtLayerLevel(building, level));
+  }
+
+  isAtLayerLevel(building, level) {
     const def = this.data.buildings.get(building.typeId);
     const y = building.y ?? 0;
     // 地形の斜面では、坂に沿う物（下の端）と上に乗る物（上の端）のどちらも 0 段目
@@ -857,6 +1009,10 @@ export class Factory {
     {
       if (!inside(x, z)) return { ok: false, reason: 'ワールドの外です' };
       if (this.poleAt.has(vertexKey(x, z))) return { ok: false, reason: 'すでに電柱があります' };
+      if (this.cave) {
+        const reason = this.caveProblem(def, this.columnsOf(def, x, z).map((cell) => ({ ...cell, y: this.groundTop(cell.x, cell.z) })));
+        if (reason) return { ok: false, reason };
+      }
       const around = [ownerAt(x - 1, z - 1), ownerAt(x, z - 1), ownerAt(x - 1, z), ownerAt(x, z)];
       if (around[0] && around.every((id) => id === around[0])) return { ok: false, reason: '設備の内部には置けません' };
     }
@@ -890,12 +1046,32 @@ export class Factory {
     const max = this.data.config.power?.wireMaxLength ?? 100;
     // ロード時（ignoreCost）は長さで弾かない（古いセーブの置き換えで長くなることがある）
     if (!ignoreCost && length > max) return { ok: false, reason: `電線が長すぎます（${Math.round(length)} / 最大 ${max} ブロック）` };
+    if (!ignoreCost && (a.inCave || b.inCave) && this.wireHitsRock(connectorPoint(defA, a), connectorPoint(defB, b))) {
+      return { ok: false, reason: '電線が岩に当たります。通路や入口の坂を通るように、電柱を立ててつないでください' };
+    }
     const cost = this.placementCost(def, {});
     if (!ignoreCost && !this.creative && !this.materials.hasAll(cost)) {
       const text = cost.map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、');
       return { ok: false, reason: `素材が足りません（${text}）` };
     }
     return { ok: true, cells: [], length };
+  }
+
+  /** 2点を結ぶ電線が、洞窟のまわりの岩（壁・床・天井・地面の下）を通るか */
+  wireHitsRock(a, b) {
+    const length = wireLength([a, b]);
+    const steps = Math.ceil(length * 4);
+    const sag = wireSag(Math.hypot(b.x - a.x, b.z - a.z));
+    for (let i = 1; i < steps; i += 1) {
+      const t = i / steps;
+      const x = a.x + (b.x - a.x) * t;
+      const y = a.y + (b.y - a.y) * t - sag * 4 * t * (1 - t);
+      const z = a.z + (b.z - a.z) * t;
+      const cave = this.caveCell(Math.floor(x), Math.floor(z));
+      const inside = cave && y >= CaveField.floorAt(cave, x, z) && (cave.open || y < cave.ceil);
+      if (!inside && y < this.inLayer(false, () => this.terrainSurface(x, z))) return true;
+    }
+    return false;
   }
 
   /** 電線の両端の接続位置（ワールド座標） */
@@ -950,6 +1126,11 @@ export class Factory {
    * @param {object} [restore] ロード時に復元する状態（このときはコストを消費しない）
    */
   place(typeId, x, z, rotation, restore = null, options = {}) {
+    const layer = this.layerFor(this.data.buildings.get(typeId), x, z, rotation, restore?.y ?? options.y);
+    return this.inLayer(layer, () => this.placeInLayer(typeId, x, z, rotation, restore, options));
+  }
+
+  placeInLayer(typeId, x, z, rotation, restore, options) {
     // ベルトの垂直式の部分は、同じ段階のコンベアリフトとして置く（古いセーブのリフト付きベルトも読み込み時にリフトへ）
     const liftDef = (restore?.shape ?? options.shape)?.lift ? this.liftDefFor(this.data.buildings.get(typeId)) : null;
     if (liftDef) typeId = liftDef.id;
@@ -1018,6 +1199,7 @@ export class Factory {
       startupTicks: restore?.startupTicks ?? Math.round((def.startupSeconds ?? 0) * this.tps),
       running: false,
     };
+    if (this.cave) building.inCave = true; // 洞窟の中にある（高さから分かるので、セーブには書かない）
     // 巨大Hubの部品（hubId = 本体の設備ID、hubKey = どの部品か）
     if (restore?.hubKey ?? options.hubKey) {
       building.hubId = restore?.hubId ?? options.hubId;
@@ -1220,12 +1402,20 @@ export class Factory {
    * @returns {Array<{ port: object, what: string }>}
    */
   blockedPorts(building) {
+    return this.inLayer(Boolean(building.inCave), () => this.blockedPortsInLayer(building));
+  }
+
+  blockedPortsInLayer(building) {
     const def = this.data.buildings.get(building.typeId);
     const list = [];
     if (!def?.ports || this.conveyor.isTransport(def) || def.kind === 'pipe' || def.kind === 'pump') return list;
     for (const port of worldPorts(def, building)) {
       if (port.kind !== 'item' && port.kind !== 'fluid') continue;
       const cell = portOutsideCell(port);
+      if (this.cave && !this.isUnderground(cell.x, cell.z, port.y)) {
+        list.push({ port, what: '岩' });
+        continue;
+      }
       if (port.y < this.groundTop(cell.x, cell.z)) {
         list.push({ port, what: '崖' });
         continue;
@@ -1264,7 +1454,11 @@ export class Factory {
    * @param {{ replaced?: boolean, force?: boolean, into?: Record<string, number> | null }} [options]
    * replaced = 上書き設置で置き換えた（演出・音を出さない）、into = 中身と素材を持ち物ではなくこの箱（アイテムごとの個数）へ入れる
    */
-  remove(buildingId, { replaced = false, force = false, into = null } = {}) {
+  remove(buildingId, options = {}) {
+    return this.inLayer(Boolean(this.buildings.get(buildingId)?.inCave), () => this.removeInLayer(buildingId, options));
+  }
+
+  removeInLayer(buildingId, { replaced = false, force = false, into = null } = {}) {
     const building = this.buildings.get(buildingId);
     if (!building || (!force && !this.canRemove(building))) return false;
     const def = this.data.buildings.get(building.typeId);
@@ -1372,7 +1566,7 @@ export class Factory {
   /** 設備一覧と、調べる対象の区画から外す（占有の解除・お知らせは呼ぶ側） */
   dropBuilding(building) {
     this.buildings.delete(building.id);
-    this.targetIndex.removeBuilding(building, building.nodeId ? this.resourceNodes.get(building.nodeId) : null);
+    this.targetIndex.removeBuilding(building, building.nodeId ? this.nodeOf(building.nodeId) : null);
   }
 
   /** コンテナを車両・貨車に積むため、中身ごと設備一覧から外す（返却も持ち運びもしない） */
@@ -1396,6 +1590,10 @@ export class Factory {
 
   /** 占有を解除。採掘機の下にあった鉱床は元に戻す */
   releaseCells(def, building) {
+    this.inLayer(Boolean(building.inCave), () => this.releaseInLayer(def, building));
+  }
+
+  releaseInLayer(def, building) {
     if (def?.kind === 'wall') this.walls.remove(def, building);
     if (def?.kind === 'roof') this.roofs.remove(def, building);
     for (const cell of building.gridCells ?? groundCells(def, building)) {
@@ -1708,7 +1906,7 @@ export class Factory {
   /** 採掘機の毎分採掘量 = 純度倍率 × クロック速度 × 基本速度 */
   minerItemsPerMinute(building) {
     const def = this.data.buildings.get(building.typeId);
-    const node = this.resourceNodes.get(building.nodeId);
+    const node = this.nodeOf(building.nodeId);
     const purityMultiplier = def.purityMultiplier[node?.purity ?? 'normal'] ?? 1;
     return purityMultiplier * building.clockSpeed * def.baseItemsPerMinute;
   }
@@ -1722,7 +1920,7 @@ export class Factory {
   }
 
   tickMiner(building, def, steps = 1) {
-    const node = this.resourceNodes.get(building.nodeId);
+    const node = this.nodeOf(building.nodeId);
     if (!node) return;
     const capacity = this.data.stackSize(node.resource) * (def.outputSlots ?? 1);
     const currentAmount = building.output?.amount ?? 0;
@@ -1758,7 +1956,7 @@ export class Factory {
   /** 抽出機がくみ上げる源（資源の源、または揚水ポンプの水面 = 決まった液体・純度） */
   extractorSource(building, def = this.data.buildings.get(building.typeId)) {
     if (def?.fixedResource) return { resource: def.fixedResource, purity: def.fixedPurity ?? 'normal' };
-    return this.resourceNodes.get(building.nodeId) ?? null;
+    return this.nodeOf(building.nodeId);
   }
 
   tickFluidExtractor(building, def, steps = 1) {

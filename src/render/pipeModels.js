@@ -319,7 +319,7 @@ export class PipeRenderer {
       if (hasBelow) continue;
       const needs = ((cell.x + cell.z) & 1) === 0 || !opposite || targets.some((target) => target !== 'pipe');
       if (!needs || vertical) continue;
-      const ground = groundLevelAt(cell.x, cell.z);
+      const ground = groundLevelAt(cell.x, cell.z, cell.y);
       if (cell.y <= ground) {
         add(this.standMesh(tier), at(none, new Vector3(center.x, cell.y, center.z)), id);
       } else {

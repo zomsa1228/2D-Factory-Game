@@ -38,6 +38,7 @@ import { GAS_MODEL_FACTORIES } from './gasModels.js';
 import { PipeRenderer } from './pipeModels.js';
 import { PRODUCTION_MODEL_FACTORIES } from './productionModels.js';
 import { separateCoplanarFaces } from './coplanarFix.js';
+import { CaveRenderer } from './caveRenderer.js';
 import { shapeKind, worldPorts, groundCells, coveredCells, buildingCells, portOutsideCell, itemEnds } from '../systems/shapes.js';
 import { DIRS } from '../world/directions.js';
 import { StatusLamps, StopMarkings } from './statusLamps.js';
@@ -120,6 +121,8 @@ export class WorldRenderer {
     this.isFloorCell = () => false;
     /** セルの地面の高さ（地形＋土台）。main から設定 */
     this.groundLevelAt = () => 0;
+    /** マス (x, z) の高さ y が洞窟の中か（main.js が factory.isUnderground を渡す） */
+    this.isUnderground = () => false;
     /** 点の地面の表面の高さ（坂では小数）。main から設定 */
     this.surfaceAt = (x, z) => this.groundLevelAt(Math.floor(x), Math.floor(z));
     /** 木のID → インスタンス */
@@ -225,6 +228,7 @@ export class WorldRenderer {
       shadowGenerator: this.shadowGenerator,
       shadowDistance: rendering.terrainShadowDistance,
     });
+    this.caves = this.chunkedWorld ? new CaveRenderer(scene, this.chunkedWorld, this.terrainStreamer.material) : null;
     this.decorationDistance = rendering.decorationDistance;
     this.groundCoverDistance = rendering.groundCoverDistance;
     this.setupFog(rendering);
@@ -328,6 +332,8 @@ export class WorldRenderer {
       slopeAt: world ? (x, z) => (inner(x, z) ? world.slopeAt(x, z) : -1) : null,
       isDeep: world ? (x, z) => inner(x, z) && world.isDeep(x, z) : null, // 泳げない深い水（水面を暗く塗る）
       fastSlopeAt: world ? (x, z) => (inner(x, z) ? world.slopeDirAt(x, z) : -1) : null,
+      isCaveOpening: world ? (x, z) => world.caves.isOpening(x, z) : null,
+      skirtBottom: world ? (x, z, size) => world.caves.skirtBottom(x, z, size) : null,
       patch: (x, z) => patchNoise(x * 0.09, z * 0.09),
     };
   }
@@ -374,7 +380,8 @@ export class WorldRenderer {
     this.shadowGenerator?.setDarkness(sunUp ? 0.35 + (1 - day) * 0.3 : 0.7);
     // 主人公のトゥーン材質は独自の光なので、明るさだけ合わせる
     const toon = this.scene.getMaterialByName?.('hero_toon');
-    if (toon?.setFloat) toon.setFloat('uExposure', 1.04 * (0.5 + 0.5 * light));
+    this.heroExposure = 1.04 * (0.5 + 0.5 * light);
+    if (toon?.setFloat) toon.setFloat('uExposure', this.heroExposure);
   }
 
   /** 遠景を霧で溶かす（遠さが分かり、短くした描画距離の端も見えない） */
@@ -421,6 +428,7 @@ export class WorldRenderer {
       this.decorationTimer = 0.3;
       this.terrainStreamer.updateShadowCasters();
       this.refreshDecorations(false);
+      this.caves?.update(cx, cz, this.decorationDistance);
     }
     this.cullDecorations();
     // 影は見ている所の周りだけ（広いワールドでも影の細かさを保つ）
@@ -615,7 +623,7 @@ export class WorldRenderer {
   chunkContent(cx, cz) {
     if (this.chunkedWorld) {
       const chunk = this.chunkedWorld.chunk(cx, cz);
-      return { decorations: chunk?.decorations ?? [], nodes: chunk?.nodes ?? [], grasses: chunk?.grasses ?? [] };
+      return { decorations: chunk?.decorations ?? [], nodes: chunk ? [...chunk.nodes, ...chunk.caveNodes] : [], grasses: chunk?.grasses ?? [] };
     }
     return this.legacyBuckets.get(TerrainStreamer.key(cx, cz)) ?? { decorations: [], nodes: [], grasses: [] };
   }
@@ -683,7 +691,7 @@ export class WorldRenderer {
       if (shownNodes.has(id)) {
         model.root.setEnabled(true);
         const p = model.root.position;
-        this.shownNodeEntries.push({ model, proto: this.nodeProto(model.resource), x: p.x, y: p.y, z: p.z, far: false });
+        this.shownNodeEntries.push({ model, proto: id.startsWith('cave_') ? -1 : this.nodeProto(model.resource), x: p.x, y: p.y, z: p.z, far: false });
       }
       else if (pruneHidden) {
         model.root.dispose(false, false); // 材質は他の鉱床と共有なので残す
@@ -717,7 +725,7 @@ export class WorldRenderer {
           if (cellX < border || cellZ < border || cellX >= this.gridSize.x - border || cellZ >= this.gridSize.z - border) continue;
           if (this.isCoverBlocked(cellX, cellZ)) continue;
           if (Math.hypot(x - this.hubCenter.x, z - this.hubCenter.z) < 5) continue;
-          if (this.terrainMap?.isLake(cellX, cellZ)) continue;
+          if (this.terrainMap?.isLake(cellX, cellZ) || this.chunkedWorld?.caves.isOpening(cellX, cellZ)) continue;
           let groundY = this.terrainMap?.level(cellX, cellZ) ?? 0;
           // 坂の上の草は坂の面に沿わせる
           const slope = this.terrainMap?.slopeAt?.(cellX, cellZ) ?? -1;
@@ -813,6 +821,7 @@ export class WorldRenderer {
   /** 設備の置かれたセルの草花を隠す／戻す */
   setGroundCoverHidden(cells, hidden) {
     for (const cell of cells) {
+      if (cell.y !== undefined && this.isUnderground(cell.x, cell.z, cell.y)) continue; // 洞窟の中の物の真上の草は、そのまま
       for (const entry of this.groundCoverByCell.get(BuildGrid.key(cell.x, cell.z)) ?? []) {
         this.culledDecorations?.get(entry.mesh)?.setHidden(entry.index, hidden);
       }
@@ -843,7 +852,7 @@ export class WorldRenderer {
    * @param {((x: number, z: number) => number)|null} groundAt 地面の高さの代わりに使う高さ（撤去の高さ切り替えは土台を除いた地形から数える）
    */
   updateGridPatch(centerX, centerZ, offset = 0, groundAt = null) {
-    const key = `${centerX},${centerZ},${offset},${groundAt ? 'custom' : 'ground'}`;
+    const key = `${centerX},${centerZ},${offset},${(groundAt ?? this.groundLevelAt)(centerX, centerZ)}`;
     if (this.gridKey === key && this.gridLines) return;
     this.gridKey = key;
     this.gridLines?.dispose();
@@ -911,6 +920,20 @@ export class WorldRenderer {
   setSlice(y) {
     this.sliceY = y;
     this.scene.clipPlane = y === null || y === undefined ? null : new BABYLON.Plane(0, 1, 0, -y);
+  }
+
+  /**
+   * 洞窟の中を見る（2.57.0）。cave=主人公のいる洞窟（外なら null）、cutY=離れたカメラで切る高さ（一人称なら null）。
+   * 昼夜の光（applyDaylight）を決めたあとに、毎フレーム呼ぶ
+   */
+  updateCave(cave, cutY, deltaSeconds) {
+    if (!this.caves) return;
+    const cut = cave && cutY !== null;
+    this.caves.setView(cut ? cave : null, cutY ?? 0);
+    if (!cave && this.caves.light <= 0) return;
+    const hero = this.scene.getMaterialByName?.('hero_toon');
+    this.caves.updateLight(Boolean(cave), deltaSeconds, { hemi: this.hemi, sun: this.sun, hero, exposure: this.heroExposure ?? 1 });
+    this.lastDaylight = undefined; // 次のフレームで、昼夜の光から決め直す
   }
 
   /** 屋根の一覧 [{ id, y }] のうち、今見えているいちばん上の物（無ければ null） */
@@ -1331,7 +1354,12 @@ export class WorldRenderer {
         pole: make('wire_anchor_pole', '#7fd6ff', '#2d7fa8', 1.1),
         // 始点から電線が届かない所（2026-12-16）
         far: make('wire_anchor_far', '#e05a4f', '#6b1d1d', 1.1),
+        // 外から選ぶ、洞窟の中のつなげる所。地面に隠れずに見える（2.57.0）
+        cave: make('wire_anchor_cave', '#7fd6ff', '#2d7fa8', 1.1),
       };
+      const { cave } = this.wireAnchorArrows;
+      cave.material = cave.material.clone('wire_anchor_cave_mat');
+      cave.material.depthFunction = BABYLON.Constants.ALWAYS;
     }
     this.wireAnchorPoints = points;
     for (const [kind, mesh] of Object.entries(this.wireAnchorArrows)) {

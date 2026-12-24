@@ -106,6 +106,11 @@ export function wireLength(path) {
   return Math.hypot(b.x - a.x, (b.y ?? 0) - (a.y ?? 0), b.z - a.z);
 }
 
+/** 電線の中央のたるみ（length = 水平の長さ） */
+export function wireSag(length) {
+  return Math.min(1.2, 0.05 + length * 0.035);
+}
+
 /**
  * 古い電線（2026-12-02 まで: セルの境界線に沿って引き、設備の外周に触れるとつながる）を、
  * 新しい電線（電柱→電柱・電柱→設備）の組に置き換える。
@@ -459,7 +464,7 @@ export class PowerSystem {
   /** 発電機の最大出力（間欠泉発電所は下の間欠泉の純度で変わる） */
   generatorCapacity(building, def) {
     if (!def.geothermal) return def.generatorMW;
-    const node = building.nodeId ? this.factory.resourceNodes?.get(building.nodeId) : null;
+    const node = building.nodeId ? this.factory.nodeOf(building.nodeId) : null;
     return def.generatorMW * (def.geothermal[node?.purity ?? building.purity ?? 'normal'] ?? 1);
   }
 

@@ -6,7 +6,7 @@
  * - 遠い資源ほど調査に時間がかかる: 見つかるまでの秒数 = 基本秒 + 距離 × 秒/ブロック（仮値）。
  *   近いものから順に結果に加わる。調査中も移動・採取・建築はふつうにできる。
  * - 結果は調査完了から5分間表示する。位置を恒久的にマップへ記録する機能は持たない。
- * - 検出対象は鉱床・水源・原油源。湖・池（地表水）と木は対象外。
+ * - 検出対象は鉱床・水源・原油源と、山岳の洞窟の中の鉱床（地上からでも映る。2026-12-24 ユーザー決定）。湖・池（地表水）と木は対象外。
  * - 時間はシミュレーションのTickで数える。
  */
 export class Sonar {
@@ -66,7 +66,8 @@ export class Sonar {
     const world = this.factory.terrain;
     const maxRange = world?.ensureNodesAround ? this.config.maxRange ?? 400 : Infinity;
     if (world?.ensureNodesAround) world.ensureNodesAround(position.x, position.z, maxRange);
-    for (const node of this.factory.resourceNodes.values()) {
+    const caveNodes = Number.isFinite(maxRange) ? (world.caves?.cavesNear(position.x, position.z, maxRange) ?? []).flatMap((cave) => cave.nodes) : [];
+    for (const node of [...this.factory.resourceNodes.values(), ...caveNodes]) {
       if (node.tree) continue;
       if (resource && node.resource !== resource) continue;
       const x = node.x + 1;
