@@ -202,7 +202,7 @@ export function generateWorld(worldConfig, grid, hubSize, biomes) {
   const addDecoration = (kind, x, z) => {
     const id = `${kind}_${decorations.length}`;
     grid.set(x, z, CellType.OBSTACLE, id);
-    const decoration = { id, kind, x, z, y: terrain.level(x, z), scale: 0.8 + random() * 0.5, angle: random() * Math.PI * 2 };
+    const decoration = { id, kind, biome: terrain.biomeAt(x, z).id, x, z, y: terrain.level(x, z), scale: 0.8 + random() * 0.5, angle: random() * Math.PI * 2 };
     if (kind === 'tree') {
       decoration.wood = randomInt(random, treeWood.min, treeWood.max);
       decoration.initialWood = decoration.wood;
