@@ -28,6 +28,7 @@ import { reloadPose, cyclePose } from './fpGunAnim.js';
 import { buildOptic } from '../render/fpOptics.js';
 import { FpArm, HAND_SHAPES, clipFingers, gripAround } from '../render/fpArms.js';
 import { inputMode } from '../ui/inputGuide.js';
+import { FirstPersonMotion } from './fpCameraMotion.js';
 import { FP_TOOL_KINDS, buildToolView, updateToolView, playToolAnim } from './fpToolView.js';
 
 const { Vector3, Quaternion, TransformNode, MeshBuilder, StandardMaterial, Color3, Matrix } = BABYLON;
@@ -35,7 +36,6 @@ const { Vector3, Quaternion, TransformNode, MeshBuilder, StandardMaterial, Color
 /** 一人称で構えられる武器の種類 */
 export const FP_WEAPON_TYPES = new Set(['single', 'auto', 'shotgun', 'bow']);
 
-const CROUCH_SINK = 0.75; // しゃがんだとき目が下がる量（#739。高さ1マスの隙間に入る。仮値）
 const EYE_HEIGHT = 1.55; // 目の高さ（足元から。キャラの身長に合わせた仮値）
 const VIEW_GROUP = 2; // ビューモデルの描画グループ（深さを消してから描く）
 const MOUSE_RAD_PER_PX = 0.0022; // マウス 1px あたりの回転（ラジアン、感度1・倍率1）
@@ -127,6 +127,7 @@ export class FirstPersonAim {
     this.sway = { x: 0, y: 0 }; // 視点を回したときの武器の遅れ
     this.kickAmount = 0; // 撃った反動（0〜1）
     this.bobTime = 0;
+    this.motion = new FirstPersonMotion(game); // ダッシュ・しゃがみ・スライディングのカメラの動き
     this.hitFlash = 0;
     this.view = null; // { root, weaponId, muzzle, arrow }
     this.ads = 0; // 覗く度合い（0〜1）
@@ -446,8 +447,8 @@ export class FirstPersonAim {
       return new Vector3(seat.x + fx * seat.forward, seat.y + seat.height, seat.z + fz * seat.forward);
     }
     const position = game.player.position;
-    const sink = this.game.player.swimming ? 1.05 : CROUCH_SINK * (this.game.player.crouchAmount ?? 0);
-    return new Vector3(position.x, position.y + EYE_HEIGHT - sink, position.z);
+    const sink = game.player.swimming ? 1.05 : this.motion.sink;
+    return new Vector3(position.x, position.y + EYE_HEIGHT - sink + this.motion.bob(this.bobTime), position.z);
   }
 
   /**
@@ -463,8 +464,13 @@ export class FirstPersonAim {
     const aspect = w / h;
     const tanV = rig.fpHalfHeight(aspect);
     const forward = this.direction();
-    const right = Vector3.Cross(Vector3.Up(), forward).normalize();
-    const up = Vector3.Cross(forward, right).normalize();
+    const levelRight = Vector3.Cross(Vector3.Up(), forward).normalize();
+    const levelUp = Vector3.Cross(forward, levelRight).normalize();
+    // スライディングで傾いている間は、画面の右と上も同じだけ傾ける
+    const cos = Math.cos(rig.roll);
+    const sin = Math.sin(rig.roll);
+    const right = levelRight.scale(cos).subtract(levelUp.scale(sin));
+    const up = levelUp.scale(cos).add(levelRight.scale(sin));
     const nx = (x / w) * 2 - 1;
     const ny = 1 - (y / h) * 2;
     const dir = forward.add(right.scale(nx * tanV * aspect)).add(up.scale(ny * tanV)).normalize();
@@ -642,6 +648,10 @@ export class FirstPersonAim {
     this.blend = eye ? Math.min(1, this.blend + speed) : Math.max(0, this.blend - speed);
     const rig = game.cameraRig;
     rig.fpBlend = this.blend;
+    if (game.player.horizontalSpeed > 0.3 && game.player.onGround) this.bobTime += deltaSeconds * 9; // 足どり（手とカメラで同じ拍を使う）
+    this.motion.update(deltaSeconds, this.active || Boolean(this.seatPose()));
+    rig.fpFovExtra = this.motion.fovExtra;
+    rig.fpRoll = this.motion.roll;
     if (this.blend > 0) {
       rig.fpEye = this.eye();
       rig.fpPitch = this.pitch;
@@ -1206,7 +1216,6 @@ export class FirstPersonAim {
       const tv = this.view;
       const tt = Math.min(1, (this.blend - 0.5) / 0.5);
       const moving = game.player.horizontalSpeed > 0.3 && game.player.onGround;
-      this.bobTime += deltaSeconds * (moving ? 9 : 0);
       this.sway.x *= Math.exp(-deltaSeconds * 10);
       this.sway.y *= Math.exp(-deltaSeconds * 10);
       const fovT = game.cameraRig.camera.fov;
@@ -1223,7 +1232,6 @@ export class FirstPersonAim {
     const ease = t * t * (3 - 2 * t);
     // 歩くと少し揺れる
     const moving = game.player.horizontalSpeed > 0.3 && game.player.onGround;
-    this.bobTime += deltaSeconds * (moving ? 9 : 0);
     const bob = moving ? 1 : 0;
     this.kickAmount *= Math.exp(-deltaSeconds * 14);
     this.sway.x *= Math.exp(-deltaSeconds * 10);

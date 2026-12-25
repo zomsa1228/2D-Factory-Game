@@ -20,6 +20,7 @@ const { ArcRotateCamera, Camera, Vector3, Matrix } = BABYLON;
  * 手前の腕と武器（描画グループ 2、深さを消してから描く）だけを別の近い範囲（0.02〜20）で描く。
  */
 const FP_WORLD_NEAR = 0.2;
+const FP_FOV_MAX = 120; // 走って広がるときも、この角度は超えない（設定の最大と同じ）
 const FP_FOV_DEFAULT = 72; // 一人称の横の画角の初期値（設定 fpFov で変えられる）
 
 const VIEW_GROUP = 2;
@@ -58,6 +59,7 @@ export class CameraRig {
     this.camera.maxZ = cameraConfig.maxZ ?? (this.perspective ? 900 : 250);
     this.viewDistance = this.camera.maxZ;
     this.setupViewModelDepth(scene);
+    this.setupRoll();
 
     this.zoom = cameraConfig.zoomDefault; // 画面の縦方向に映るワールド単位数
     this.targetZoom = this.zoom;
@@ -85,6 +87,9 @@ export class CameraRig {
     this.fpEye = null;
     this.fpPitch = 0;
     this.fpZoom = 1;
+    this.fpFovExtra = 0; // ダッシュ・スライディングで広げる分（度）
+    this.fpRoll = 0; // 一人称の傾き（ラジアン、頭を右へ倒すと +）
+    this.roll = 0; // いま実際に掛かっている傾き
     this.fpFovDegrees = FP_FOV_DEFAULT; // 一人称の横の画角。main.js が設定 fpFov を入れる
     // 見渡し: カメラの距離と、引いたぶん遠ざける霧・ぼかし・描画の端（地面までの見え方を変えないため）
     this.overviewRadius = 0;
@@ -339,9 +344,10 @@ export class CameraRig {
    * 上限も設定に合わせて動かすので、縦長の画面でも設定が効く。
    */
   fpHalfHeight(aspect) {
-    const maxVertical = 95 + ((this.fpFovDegrees - FP_FOV_DEFAULT) * 25) / 48;
-    const tan = (degrees) => Math.tan((degrees * Math.PI) / 360);
-    return Math.min(tan(this.fpFovDegrees) / Math.max(0.3, aspect), tan(maxVertical)) / Math.max(1, this.fpZoom ?? 1);
+    const degrees = Math.max(this.fpFovDegrees, Math.min(FP_FOV_MAX, this.fpFovDegrees + this.fpFovExtra));
+    const maxVertical = 95 + ((degrees - FP_FOV_DEFAULT) * 25) / 48;
+    const tan = (angle) => Math.tan((angle * Math.PI) / 360);
+    return Math.min(tan(degrees) / Math.max(0.3, aspect), tan(maxVertical)) / Math.max(1, this.fpZoom ?? 1);
   }
 
   /**
@@ -352,6 +358,7 @@ export class CameraRig {
     const b = this.fpBlend;
     const camera = this.camera;
     if (!b || !this.fpEye) {
+      this.setRoll(0);
       camera.minZ = 0.3;
       return;
     }
@@ -367,6 +374,26 @@ export class CameraRig {
     camera.fov += (fpFov - camera.fov) * k;
     camera.minZ = 0.3 + (FP_WORLD_NEAR - 0.3) * k;
     camera.targetScreenOffset.set(0, 0);
+    this.setRoll(this.fpRoll * k);
+  }
+
+  /** 見ている向きを軸にした傾き。ArcRotateCamera には無いので、できた視点の行列に足す */
+  setupRoll() {
+    const { camera } = this;
+    const base = camera._getViewMatrix.bind(camera);
+    const rotation = new Matrix();
+    camera._getViewMatrix = () => {
+      const view = base();
+      if (!this.roll) return view;
+      Matrix.RotationZToRef(this.roll, rotation);
+      return view.multiplyToRef(rotation, view);
+    };
+  }
+
+  setRoll(roll) {
+    if (roll === this.roll) return;
+    this.roll = roll;
+    this.camera.getViewMatrix(true); // 傾きだけ変わったときも計算し直す
   }
 
   /**

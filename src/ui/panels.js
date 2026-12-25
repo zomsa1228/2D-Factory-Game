@@ -3108,6 +3108,7 @@ export class Panels {
         check('invertY', '上下を反転する'),
         check('firstPersonView', `一人称視点で遊ぶ（${guideText('<kb>{view} キー・右上の目のボタン</kb><touch>{view} ボタン</touch><pad>一番近いときに[DPAD_UP]、戻るときは[DPAD_DOWN]</pad>')}でも切り替え）`, (on) => game.fpAim?.toggleView(on)),
         slider('fpFov', '一人称の視野角', FP_FOV_RANGE.min, FP_FOV_RANGE.max, 1, (value) => `${value}°`),
+        slider('fpMotion', '一人称の揺れと傾き', 0, 100, 10, (value) => `${value}%`),
         check('driveCameraFollow', '運転中はカメラを車の後ろに回す'),
         el('div', { class: 'panel__actions' }, [el('button', { class: 'btn', type: 'button', onclick: () => {
           settings.resetCamera();
