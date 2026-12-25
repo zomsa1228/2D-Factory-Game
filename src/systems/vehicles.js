@@ -349,6 +349,7 @@ export class VehicleSystem {
     if (radius > 0) {
       game.renderer?.effects?.explosion(at.x, at.y, at.z, radius);
       game.audio?.play('explosion', { at, range: 80 });
+      game.enemies?.hearExplosion(at);
     }
     const player = game.player;
     const distance = player ? Math.hypot(player.position.x - at.x, player.position.z - at.z) : Infinity;
