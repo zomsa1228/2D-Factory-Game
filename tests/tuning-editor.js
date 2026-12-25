@@ -1,4 +1,4 @@
-// 数値エディタ（2.68.0）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/tuning-editor.js
+// 数値エディタ（2.68.0、入口は 2.69.2 からオプションの Mod）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/tuning-editor.js
 // PART=screens（画面だけ）・PART=game（ゲームへの反映だけ）で分けて試せる
 // Playwright が必要です（npm i playwright）。1つでも失敗したら終了コード 1
 const { chromium, devices } = require('playwright');
@@ -21,6 +21,10 @@ const SCREENS = [
   const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('factory-proto.tuning.v1') ?? '{}'));
   const field = (page, label) => page.getByLabel(label, { exact: true });
 
+  const openMods = async (page) => {
+    await page.locator('.title-menu__item', { hasText: 'オプション' }).click();
+    await page.getByRole('tab', { name: 'Mod', exact: true }).click();
+  };
   const finish = async () => {
     check('エラーが出ない', errors.length === 0, errors.join('\n'));
     await browser.close();
@@ -33,12 +37,13 @@ const SCREENS = [
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${BASE}index.html`);
-    const menu = page.locator('.title-menu__item', { hasText: '数値エディタ' });
-    await menu.waitFor();
-    const fits = await page.evaluate(() => [...document.querySelectorAll('.title-menu__item')].every((node) => { const r = node.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; }));
-    check(`${name}: タイトルのメニューが全部見える`, fits);
-    if (OUT) await page.screenshot({ path: `${OUT}/${name}-title.png` });
-    await menu.click();
+    await openMods(page);
+    check(`${name}: タイトルのメニューには無い`, await page.locator('.title-menu__item', { hasText: '数値エディタ' }).count() === 0);
+    await page.waitForTimeout(300);
+    const tabs = await page.evaluate(() => [...document.querySelectorAll('.options-tabs .tab, .tuning-entry .btn')].every((node) => { const r = node.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }));
+    check(`${name}: オプションのタブと入口が横にはみ出さない`, tabs);
+    if (OUT) await page.screenshot({ path: `${OUT}/${name}-mods.png` });
+    await page.getByRole('button', { name: '数値エディタを開く' }).click();
     await page.locator('.tuning__row').first().waitFor();
     for (const tab of ['敵', '自然', '主人公']) {
       await page.getByRole('tab', { name: tab, exact: true }).click();
@@ -61,7 +66,8 @@ const SCREENS = [
   page.on('pageerror', (error) => errors.push(error.message));
   const openEditor = async () => {
     await page.goto(`${BASE}index.html`);
-    await page.locator('.title-menu__item', { hasText: '数値エディタ' }).click();
+    await openMods(page);
+    await page.getByRole('button', { name: '数値エディタを開く' }).click();
     await page.locator('.tuning__row').first().waitFor();
   };
   await openEditor();
@@ -91,7 +97,7 @@ const SCREENS = [
   }
   await page.locator('.tuning .ui-close-x').click();
   check('打ちかけの値も、閉じると保存される', (await saved(page))['player.walkSpeed'] === 6, JSON.stringify(await saved(page)));
-  check('タイトルに変えた件数が出る', (await page.locator('.title-menu__detail').textContent()) === '5件変更中');
+  check('Modタブに変えた件数が出る', (await page.locator('.tuning-entry').textContent()).includes('5件'));
 
   const play = async (query = '') => {
     await page.goto(`${BASE}index.html?title=0&creative=1&seed=12345${query}`);
@@ -129,9 +135,25 @@ const SCREENS = [
   await page.locator('.guard-dialog').getByRole('button', { name: '標準に戻す' }).click();
   check('全部標準に戻せる', Object.keys(await saved(page)).length === 0);
   await page.keyboard.press('Escape');
-  check('Esc で閉じる', await page.locator('.tuning').count() === 0);
+  check('Esc はエディタだけを閉じる', await page.locator('.tuning').count() === 0 && await page.locator('.tuning-entry').isVisible());
   const plain = await play();
   check('戻すと標準の値で始まる', plain.notice === 12 && plain.walk === 4.5 && plain.kinds['plains:rock'] > 0, JSON.stringify(plain));
+  // ゲーム中のオプションからも開ける。変えるまでは「再読み込みして反映」を出さない
+  const entry = page.locator('.tuning-entry');
+  await page.evaluate(() => { game.panels.optionsTab = 'mods'; game.panels.open('options'); });
+  check('変えていなければ再読み込みを出さない', await entry.getByRole('button', { name: '再読み込みして反映' }).count() === 0);
+  await entry.getByRole('button', { name: '数値エディタを開く' }).click();
+  await field(page, '気づく距離 気づく距離').fill('8');
+  if (OUT) await page.screenshot({ path: `${OUT}/in-game.png` });
+  await page.keyboard.press('Escape');
+  check('ゲーム中: 1回目の Esc は欄を確定する', await page.locator('.tuning').count() === 1 && (await saved(page))['enemies.noticeRange'] === 8);
+  await page.keyboard.press('Escape');
+  check('ゲーム中: 2回目の Esc でオプションに戻る', await page.locator('.tuning').count() === 0 && await page.evaluate(() => game.panels.isOpen));
+  if (OUT) await page.screenshot({ path: `${OUT}/in-game-mods.png` });
+  await Promise.all([page.waitForNavigation(), entry.getByRole('button', { name: '再読み込みして反映' }).click()]);
+  await page.waitForFunction(() => window.game?.hud && window.game.loop?.tickCount > 2);
+  check('再読み込みで値が入る', await page.evaluate(() => game.enemies.config.noticeRange) === 8);
+
   // 使えない値が残っていても、その値を無視して始まる
   await page.evaluate(() => localStorage.setItem('factory-proto.tuning.v1', JSON.stringify({ 'enemies.noticeRange': 'x', 'player.walkSpeed': 9999, 'none.path': 1 })));
   const broken = await play();
