@@ -533,6 +533,8 @@ export class Panels {
         ? `回復 ${equip.heal}`
         : equip.type === 'chainsaw'
         ? `伐採・半径 ${equip.radius}m・燃料 ${data.itemName(equip.fuel)}`
+        : equip.type === 'rock_bomb' || equip.type === 'detonator'
+        ? `足元に置く・爆発の半径 ${equip.radius}マス${equip.damage ? `・威力 ${equip.damage}` : ''}`
         : `${TYPE_NAMES[equip.type]}・威力 ${equip.damage}・射程 ${equip.range}m${equip.type === 'auto' ? `・毎秒${Math.round(1 / equip.cooldownSeconds)}発` : ''}`;
       return el('li', { class: 'equip-row' }, [
         itemIcon(data, itemId),

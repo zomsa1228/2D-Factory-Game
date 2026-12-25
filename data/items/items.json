@@ -5200,7 +5200,6 @@
         "type": "detonator",
         "damage": 70,
         "radius": 3.5,
-        "range": 12,
         "maxCharges": 3,
         "holdSeconds": 0.45,
         "cooldownSeconds": 0.3
@@ -5218,7 +5217,7 @@
         "fuseSeconds": 3,
         "stonePerRock": 2
       },
-      "note": "使うと目の前に置き、3秒後に爆発して半径5マスの岩をどける（使い切り）。設備は壊さない"
+      "note": "使うと足元に置き、3秒後に爆発して半径5マスの岩をどける（使い切り）。設備は壊さない"
     },
     {
       "id": "chainsaw",

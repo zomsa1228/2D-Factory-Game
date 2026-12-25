@@ -2454,6 +2454,10 @@ class Game {
         this.useSelectedTool();
         return;
       }
+      if (equip.type === 'rock_bomb') {
+        this.useItemDown();
+        return;
+      }
       this.action = { pointerId: event.pointerId, point, equip, isTouch, startedAt: performance.now() };
       try { this.canvas.setPointerCapture?.(event.pointerId); } catch { /* カーソル固定中（一人称）は捕まえられない */ }
       if (equip.type === 'melee' || equip.type === 'thrust') this.attack(equip, point);
@@ -2470,8 +2474,7 @@ class Game {
       }
       if (action.equip.type === 'single' || (action.equip.type === 'shotgun' && !firesWhileHeld(action.equip))) this.attack(action.equip, point ?? action.point);
       if (action.equip.type === 'detonator' && !action.fired) {
-        const aim = this.aimPointFrom(point ?? action.point);
-        if (aim) this.placeCharge(action.equip, aim);
+        this.placeCharge(action.equip);
       }
     };
     this.input.onPointer('up', release);
@@ -2674,14 +2677,12 @@ class Game {
       return;
     }
     if (equip.type === 'rock_bomb') {
-      // 石除去爆弾: 目の前（3マス先）に置いて、数秒後に爆発（使い切り）
+      // 石除去爆弾: 足元に置いて、数秒後に爆発（使い切り。2026-12-25 ユーザー「足元に設置したい」）
       if (!this.creative && this.inventory.count(entry.item) <= 0) return;
-      const angle = this.player.facingAngle;
-      const position = this.player.position;
       if (!this.creative) this.inventory.remove(entry.item, 1);
-      this.rockBombs.place(equip, { x: position.x - Math.sin(angle) * 3, z: position.z - Math.cos(angle) * 3 });
+      this.rockBombs.place(equip);
       this.fpAim?.playTool('throw');
-      this.hud.toast(`石除去爆弾を置きました。${equip.fuseSeconds ?? 3}秒後に爆発します。離れてください`, 'warn');
+      this.hud.toast(`石除去爆弾を足元に置きました。${equip.fuseSeconds ?? 3}秒後に爆発します。離れてください`, 'warn');
       this.hud.renderHotbar();
       return;
     }
@@ -2738,12 +2739,8 @@ class Game {
         this.attackAt(hold.equip, { x: position.x + dir.x * hold.equip.range, z: position.z + dir.z * hold.equip.range });
       }
     }
-    // 起爆装置: 短く押したら目の前に爆薬を置く（長押しは updateActions で起爆済み）
-    if (this.useHeld?.type === 'detonator' && !this.useHeldFired) {
-      const angle = this.player.facingAngle;
-      const position = this.player.position;
-      this.placeCharge(this.useHeld, { x: position.x - Math.sin(angle) * 3, z: position.z - Math.cos(angle) * 3 });
-    }
+    // 起爆装置: 短く押したら足元に爆薬を置く（長押しは updateActions で起爆済み）
+    if (this.useHeld?.type === 'detonator' && !this.useHeldFired) this.placeCharge(this.useHeld);
     if (this.useHeld?.type === 'chainsaw') this.chainsaw.stop();
     this.useHeld = null;
     this.useHeldAction = null;
@@ -2788,10 +2785,10 @@ class Game {
     this.hud.renderHotbar();
   }
 
-  placeCharge(equip, aim) {
-    const result = this.detonator.place(aim, equip);
+  placeCharge(equip) {
+    const result = this.detonator.place(equip);
     if (!result.ok) this.hud.toast(result.reason, 'warn');
-    else if (result.count === 1) this.hud.toast(guideText('爆薬を置きました。{attack} の長押しで起爆します'), 'good');
+    else if (result.count === 1) this.hud.toast(guideText('爆薬を足元に置きました。{attack} の長押しで起爆します'), 'good');
   }
 
   detonateCharges(equip) {
@@ -3307,6 +3304,11 @@ class Game {
     if (!weapon) {
       // チェーンソーは押している間（action）を updateChainsaw が使う
       if (this.action?.equip.type !== 'chainsaw' || this.action.equip !== equip) this.action = null;
+      this.renderer.effects.showAim(null);
+      return;
+    }
+    // 起爆装置は足元に置くので、狙いの線は出さない
+    if (weapon.type === 'detonator') {
       this.renderer.effects.showAim(null);
       return;
     }
