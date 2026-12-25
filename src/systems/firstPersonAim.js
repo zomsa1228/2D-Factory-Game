@@ -62,6 +62,11 @@ const BOW_TURN = 0.24; // 引いたとき、矢の後ろの端が右下（ほお
 const BOW_PULL = 0.2; // 引ききったときに弦の手が下がる量
 /** 弓の握りの太さ（半径、モデルの座標 m）と、握りの中心から矢までの高さ（m） */
 const BOW_GRIP_RADIUS = 0.013;
+// 弓を構える腕（手前の座標: 右 +X・上 +Y・前 +Z。2026-12-25 ユーザーの参考写真）: 左腕は肩からまっすぐ伸ばして弓を押し、右ひじは矢の後ろへ引く
+const BOW_LEFT_SHOULDER = new Vector3(-0.2, -0.2, 0);
+// 弦の手からひじへの向き: 引き始めは下から、引ききると矢の後ろ（始めから上げると、腕が画面をふさぐ）
+const BOW_RIGHT_FOREARM = [new Vector3(0.45, -0.7, -0.6).normalize(), new Vector3(0.5, 0, -0.85).normalize()];
+const BOW_RIGHT_UPPER = new Vector3(0.75, -0.65, -0.1).normalize(); // ひじから肩への向き
 const ARROW_REST = 0.042;
 
 /**
@@ -1173,7 +1178,7 @@ export class FirstPersonAim {
     right.blendShape(isBow ? HAND_SHAPES.draw : HAND_SHAPES.pistolGrip, 0, 0);
     left.blendShape(isBow ? HAND_SHAPES.fist : HAND_SHAPES.foreGrip, 0, 0);
     right.shoulder = rightHand.add(new Vector3(0.16 * a, -0.52 * a, -0.08 * a));
-    left.shoulder = leftHand.add(new Vector3(-0.15 * a, -0.52 * a, -0.16 * a));
+    left.shoulder = leftHand.add(new Vector3(-0.15 * a, -0.52 * a, -0.16 * a)); // 弓では BOW_LEFT_SHOULDER を使う
     const rightArm = { position: new Vector3() }; // 弦を引いた分のずれ
     this.finishView(root);
     this.view = { root, holder, weaponId, muzzle, flash, arrow, rightArm, right, left, rightHand, leftHand, bowUp, bowGrip, isBow, isGun: false, topY: bounds.max.y, backZ: bounds.min.z };
@@ -1304,13 +1309,23 @@ export class FirstPersonAim {
       const atString = view.rightHand.add(view.rightArm.position);
       const rest = new Vector3(0.15, -0.2, -0.16);
       right.blendShape(reach > 0.5 ? (clip?.R ?? HAND_SHAPES.draw) : HAND_SHAPES.relaxed, deltaSeconds);
-      // 右手は甲を右上に向け、人差し・中・薬指を弦に掛ける（指先の少し手前を矢筈に合わせる）
-      right.place({ shoulder: right.shoulder, contact: Vector3.Lerp(rest, atString, reach), along: new Vector3(-0.35, 0.1, 1), back: new Vector3(0.75, 0.65, 0.1), grip: new Vector3(0.0, -0.025, 0.105), pole: new Vector3(1, -0.6, -0.5) });
+      // 右手は甲を右上に向け、人差し・中・薬指を弦に掛ける（曲げた指の内側を矢筈に合わせる）
+      // 肩は弓の傾きに付いて回らないよう、手前の座標で決めて弓の座標へ直す
+      const toHolder = Matrix.Invert(view.holder.computeWorldMatrix(true).multiply(Matrix.Invert(view.root.computeWorldMatrix(true))));
+      const contact = Vector3.Lerp(rest, atString, reach);
+      const forearm = Vector3.TransformNormal(Vector3.Lerp(...BOW_RIGHT_FOREARM, view.charge ?? 0).normalize(), toHolder);
+      const elbow = atString.add(forearm.scale((right.foreLength + 0.08) * right.scale));
+      const drawn = elbow.add(Vector3.TransformNormal(BOW_RIGHT_UPPER, toHolder).scale(right.upperLength * right.scale));
+      const shoulder = Vector3.Lerp(right.shoulder, drawn, reach);
+      const along = Vector3.Lerp(new Vector3(-0.35, 0.1, 1), forearm.scale(-1), reach);
+      const pole = Vector3.Lerp(new Vector3(1, -0.6, -0.5), elbow.subtract(Vector3.Center(shoulder, contact)).normalize(), reach);
+      right.place({ shoulder, contact, along, back: new Vector3(0.9, 0.4, 0.3), grip: new Vector3(0, -0.034, 0.118), pole });
       left.blendShape(view.bowGrip.shape, deltaSeconds);
-      // 左手はこぶしを斜めにして握る（親指が上、指は弓の向こう側を巻く）
-      const back = new Vector3(-0.7, 0, -0.7);
-      const flat = back.subtract(view.bowUp.scale(Vector3.Dot(back, view.bowUp))).normalize();
-      left.place({ shoulder: left.shoulder, contact: view.leftHand, along: Vector3.Cross(view.bowUp, flat), back: flat, grip: view.bowGrip.grip, pole: new Vector3(-1, -1, -0.2) });
+      // 左手は前腕と同じ向きに伸ばし、手首を曲げずに握りを押す（親指が上、指は弓の向こう側を巻く）
+      const leftShoulder = Vector3.TransformCoordinates(BOW_LEFT_SHOULDER, toHolder);
+      const push = view.leftHand.subtract(leftShoulder);
+      const palm = push.subtract(view.bowUp.scale(Vector3.Dot(push, view.bowUp))).normalize();
+      left.place({ shoulder: leftShoulder, contact: view.leftHand, along: palm, back: Vector3.Cross(palm, view.bowUp), grip: view.bowGrip.grip, pole: new Vector3(-1, -0.6, 0) });
     } else {
       right.blendShape(HAND_SHAPES.pistolGrip, deltaSeconds);
       right.place({ shoulder: right.shoulder, contact: view.rightHand.add(view.rightArm.position), along: new Vector3(0, 0.25, 1), back: new Vector3(1, 0.12, 0) });
