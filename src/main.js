@@ -3931,7 +3931,7 @@ async function boot(start = null, audio = null) {
   try {
     if (typeof BABYLON === 'undefined') throw new Error('Babylon.js を読み込めませんでした。ネットワーク接続を確認してください。');
     setProgress(0.02, 'データを読み込んでいます…');
-    const data = await loadGameData();
+    const data = await loadGameData({ tuned: start?.kind !== 'benchmark' });
     setProgress(0.08, 'セーブデータを確認しています…');
     await saveStore.init();
     setProgress(0.1, 'アイテムを準備しています…');
