@@ -35,6 +35,8 @@ export class ConveyorSystem {
     this.inLinks = new Map();
     /** 設備ID → 出口slotごとの、ベルトをたどった先（routeOf が作る。つなぎ直したら捨てる） */
     this.routes = new Map();
+    /** ベルトID → そのベルトを含む一区間（runOf が作る。つなぎ直したら捨てる） */
+    this.runs = new Map();
     /** 毎Tickの処理順（下流から） */
     this.order = [];
   }
@@ -74,6 +76,7 @@ export class ConveyorSystem {
     this.outLinks.clear();
     this.inLinks.clear();
     this.routes.clear();
+    this.runs.clear();
     let directBlocked = 0;
     for (const building of buildings.values()) {
       const def = this.data.buildings.get(building.typeId);
@@ -195,6 +198,37 @@ export class ConveyorSystem {
     }
     routes[slot] = { belts, target: link && !seen.has(link.building.id) ? link.building : null, slot: link?.slot ?? 0 };
     return routes[slot];
+  }
+
+  /** 品物が実際に流れ込む次のベルト。分岐機・合流機・施設・横から突き当てたベルト・行き止まりなら null */
+  nextBelt(belt) {
+    const link = (this.outLinks.get(belt.id) ?? [])[0];
+    if (!link || this.data.buildings.get(link.building.typeId).kind !== 'belt') return null;
+    return link.slot > 0 && link.building.sideLocked !== false ? null : link.building;
+  }
+
+  /** 品物が実際に流れ込んでくる手前のベルト。無ければ null */
+  previousBelt(belt) {
+    return (this.inLinks.get(belt.id) ?? []).find((source) => source && this.data.buildings.get(source.typeId).kind === 'belt' && this.nextBelt(source) === belt) ?? null;
+  }
+
+  /**
+   * ベルトの一区間（仕様 #720 と同じ区切り）。分岐機・合流機・施設で途切れるまでのひと続きで、角・坂・リフトは含む。
+   * 同じ区間のどのベルトから呼んでも、同じ物を返す。
+   * @returns {{ belts: object[] }} belts = 上流から順。輪になったベルトは一周分
+   */
+  runOf(belt) {
+    if (this.dirty) this.rebuild();
+    const known = this.runs.get(belt.id);
+    if (known) return known;
+    let first = belt;
+    for (let previous = this.previousBelt(first); previous && previous !== belt; previous = this.previousBelt(first)) first = previous;
+    const run = { belts: [] };
+    for (let current = first; current && !this.runs.has(current.id); current = this.nextBelt(current)) {
+      run.belts.push(current);
+      this.runs.set(current.id, run);
+    }
+    return run;
   }
 
   /**
