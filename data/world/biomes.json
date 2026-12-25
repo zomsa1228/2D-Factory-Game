@@ -25,6 +25,8 @@
       },
       "trees": 0.025,
       "rocks": 0.07,
+      "treeModels": ["tree_pine_b", "tree_scots_pine"],
+      "rockModels": ["rock_mountain_a", "rock_mountain_b"],
       "grass": 0.004,
       "resources": {
         "iron_ore": 4,
@@ -60,6 +62,8 @@
       },
       "trees": 0.004,
       "rocks": 0.035,
+      "treeModels": ["tree_saguaro", "tree_joshua"],
+      "rockModels": ["rock_desert_a", "rock_desert_b"],
       "grass": 0.0015,
       "resources": {
         "bauxite": 3,
@@ -99,6 +103,8 @@
       },
       "trees": 0.035,
       "rocks": 0.008,
+      "treeModels": ["tree_willow"],
+      "rockModels": ["rock_river"],
       "grass": 0.012,
       "resources": {
         "water": 5,
@@ -127,6 +133,8 @@
       },
       "trees": 0.11,
       "rocks": 0.012,
+      "treeModels": ["tree_pine_a", "tree_pine_b", "tree_round_b"],
+      "rockModels": ["rock_b"],
       "grass": 0.012,
       "resources": {
         "coal": 3,
@@ -191,6 +199,8 @@
       },
       "trees": 0.004,
       "rocks": 0.01,
+      "treeModels": ["tree_palm"],
+      "rockModels": ["rock_coast"],
       "grass": 0.003,
       "resources": {
         "crude_oil": 4,
@@ -217,6 +227,8 @@
       },
       "trees": 0.015,
       "rocks": 0.02,
+      "treeModels": ["tree_cypress", "tree_oak"],
+      "rockModels": ["rock_layered"],
       "grass": 0.01,
       "resources": {
         "iron_ore": 3,
@@ -244,6 +256,8 @@
       },
       "trees": 0,
       "rocks": 0.03,
+      "treeModels": [],
+      "rockModels": ["rock_volcanic"],
       "resources": {
         "sulfur": 3,
         "geyser": 2
@@ -276,6 +290,8 @@
       },
       "trees": 0.012,
       "rocks": 0.03,
+      "treeModels": ["tree_scots_pine", "tree_round_b"],
+      "rockModels": ["rock_c"],
       "grass": 0.012,
       "resources": {
         "iron_ore": 3,
@@ -306,6 +322,8 @@
       },
       "trees": 0.05,
       "rocks": 0.012,
+      "treeModels": ["tree_round_a", "tree_maple"],
+      "rockModels": ["rock_b", "rock_c"],
       "grass": 0.014,
       "resources": {
         "coal": 3,
@@ -329,7 +347,10 @@
         ]
       },
       "trees": 0.018,
-      "rocks": 0.012,
+      "rocks": 0.004,
+      "rocksLegacy": 0.012,
+      "treeModels": ["tree_round_a", "tree_oak"],
+      "rockModels": ["rock_a"],
       "grass": 0.014,
       "resources": {
         "iron_ore": 4,
@@ -342,5 +363,6 @@
   ],
   "_comment07": "0.7.0（2026-12-05）: 海(sea)・海辺(seaside)は special（気温・湿度では選ばず、新しい生成で海岸線から決める）。原油は海辺と荒地、石英は海辺・山岳・荒地に出る。",
   "_comment223": "2.23.0（仕様 #409・#26 硫黄は間欠泉専用）: 荒地の resources から硫黄を外した。resourcesBefore4 は生成3までのセーブ用（鉱床の抽選が変わると、置いてある採掘機の下の鉱床が変わるため、古いワールドは元の表のまま）。grass はマスごとに摘める草が生える割合（仮値）。",
-  "_comment100": "1.0.0（2026-12-08 仕様2.6）: 海を浅瀬(sea_shallow)と沖(sea_open、深くて泳げずダメージ)に分割。台地・間欠泉（特別、生成3で高さ・ノイズから決める）、丘陵・疎林（草原の受け皿を分ける）を追加。minGenerator 3 のバイオームは生成3（1.0.0の新しいワールド）だけに出る（古いセーブの地形・鉱床を変えないため）。生成2までは旧 sea の代わりに sea_shallow を使う。"
+  "_comment100": "1.0.0（2026-12-08 仕様2.6）: 海を浅瀬(sea_shallow)と沖(sea_open、深くて泳げずダメージ)に分割。台地・間欠泉（特別、生成3で高さ・ノイズから決める）、丘陵・疎林（草原の受け皿を分ける）を追加。minGenerator 3 のバイオームは生成3（1.0.0の新しいワールド）だけに出る（古いセーブの地形・鉱床を変えないため）。生成2までは旧 sea の代わりに sea_shallow を使う。",
+  "_comment2660": "2.66.0: treeModels / rockModels はそのバイオームの木・岩の形（assets/site/natureModelData.js の名前）。複数あればマスごとに選ぶ。草原の岩は 0.012 から 0.004 に減らした。rocksLegacy は小さい固定ワールド（生成のたびに乱数を順に使う作り）用で、割合を変えると木の番号がずれて古いセーブの切った木が変わるため、元の値のまま。"
 }

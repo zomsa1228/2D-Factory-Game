@@ -512,8 +512,8 @@ BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可�
 
 | ゲーム内 | 素材（キットの中の使った部品） |
 |---|---|
-| 木（針葉樹2種・広葉樹2種） | [nature-tree-conifer-kit](https://3d.freegameui.net/models/nature-tree-conifer-kit)（CSP・CFI）、[nature-tree-broadleaf-kit](https://3d.freegameui.net/models/nature-tree-broadleaf-kit)（TBI・TBE） |
-| 岩（3種） | [nature-giant-boulder-kit](https://3d.freegameui.net/models/nature-giant-boulder-kit)（Erratic・Split・TorRidge） |
+| 木（12種。バイオームごとに使い分け） | [nature-tree-conifer-kit](https://3d.freegameui.net/models/nature-tree-conifer-kit)（CSP・CFI・CPS）、[nature-tree-broadleaf-kit](https://3d.freegameui.net/models/nature-tree-broadleaf-kit)（TBI・TBE・TOK）、[nature-tree-seasonal-kit](https://3d.freegameui.net/models/nature-tree-seasonal-kit)（TMA・TWI）、[nature-tree-mediterranean-conifer-kit](https://3d.freegameui.net/models/nature-tree-mediterranean-conifer-kit)（TCY）、[nature-palm-kit](https://3d.freegameui.net/models/nature-palm-kit)（PCO）、[nature-desert-plants-kit](https://3d.freegameui.net/models/nature-desert-plants-kit)（SAG・JOS） |
+| 岩（11種。バイオームごとに使い分け） | [nature-giant-boulder-kit](https://3d.freegameui.net/models/nature-giant-boulder-kit)（Erratic・Split・TorRidge）、[nature-boulder-rounded-kit](https://3d.freegameui.net/models/nature-boulder-rounded-kit)（MountainBlock・MountainTalus・DesertHoodoo・DesertYardang・RiverCobbles・CoastalWaveCut・LayeredLedge・VolcanicClinker） |
 | 草（2種） | [nature-terrain-grass-detail-kit](https://3d.freegameui.net/models/nature-terrain-grass-detail-kit)（Weed・SeedGrass） |
 | 摘める草 | [nature-grass-reed-kit](https://3d.freegameui.net/models/nature-grass-reed-kit)（Tussock） |
 | 花（3種） | [nature-flower-kit](https://3d.freegameui.net/models/nature-flower-kit)（Daisy・Tulip・Coneflower） |

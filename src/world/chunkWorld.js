@@ -780,6 +780,7 @@ export class ChunkedWorld {
         const decoration = {
           id,
           kind,
+          biome: biome.id,
           x,
           z,
           y: chunk.levels[index],
