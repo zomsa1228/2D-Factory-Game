@@ -724,6 +724,7 @@ export class Factory {
       const reason = this.giantHub.reservedProblem(def, { x, y: y ?? this.giantHub.core?.y ?? 0, z, rotation, shape });
       if (reason) return { ok: false, reason };
     }
+    if (!restoring && this.isOnFarm(def, { x, y, z, rotation, shape })) return { ok: false, reason: '畑の上には建てられません' };
     if (def.kind === 'pole') return this.checkVertexPlacement(def, x, z, path, ignoreCost);
     if (def.groupOf) return this.checkGroupPlacement(def, x, z, rotation, { ignoreCost, y });
     if (def.kind === 'foundation') return this.checkFoundationPlacement(def, x, z, ignoreCost, y, restoring);
@@ -987,6 +988,35 @@ export class Factory {
       return (building.path ?? []).some((point) => matches(Math.floor(point.x), Math.floor(point.z), from, Math.max(...heights) + 1e-3));
     }
     return buildingCells(def, building).some((cell) => matches(cell.x, cell.z, cell.y, cell.y + 1));
+  }
+
+  /** マス (x, z) の、上面が高さ y の畑（無ければ null） */
+  farmAt(x, z, y) {
+    return this.foundationsAt(x, z).find((building) => (building.y ?? 0) === y && this.data.buildings.get(building.typeId)?.surface === 'farm') ?? null;
+  }
+
+  /**
+   * 畑の上に建てようとしているか（2.75.0）。畑は1つの物として扱い、耕す前でも上には建てられない。
+   * 畑より高い所を通す物・屋根と、畑のまわりに立てる柵や電柱は建てられる
+   */
+  isOnFarm(def, placement) {
+    const { x, z } = placement;
+    const y = placement.y ?? 0;
+    if (def.kind === 'vehicle' || def.kind === 'roof' || def.kind === 'wire' || def.deathCrate) return false;
+    if (def.kind === 'foundation') return tileCells(def, x, z).some((cell) => this.farmAt(cell.x, cell.z, this.foundationCellY(def, y)));
+    // 縁や角に立つ物は、同じ畑の内側に立つときだけ
+    const sameField = (cells, floorOf) => {
+      const fields = cells.map((cell) => {
+        const farm = this.farmAt(cell.x, cell.z, floorOf(cell));
+        return farm ? `${farm.plot?.x ?? farm.id},${farm.plot?.z ?? ''}` : null;
+      });
+      return Boolean(fields[0]) && fields.every((field) => field === fields[0]);
+    };
+    if (def.kind === 'pole') return sameField([{ x: x - 1, z: z - 1 }, { x, z: z - 1 }, { x: x - 1, z }, { x, z }], (cell) => this.groundTop(cell.x, cell.z));
+    if (def.placement === 'edge') {
+      return wallSegments(def, { ...placement, y }).some((segment) => sameField(sideCells(segment).map(([cx, cz]) => ({ x: cx, z: cz })), () => y));
+    }
+    return buildingCells(def, { ...placement, y }).some((cell) => this.farmAt(cell.x, cell.z, cell.y));
   }
 
   foundationAtCell(x, z) {
@@ -2054,6 +2084,22 @@ export class Factory {
       building.progress -= 1;
       this.finishCraft(building, recipe, inputs);
     }
+  }
+
+  /** 満杯で止まっている排出口の品物（「出口が満杯」の表示用） */
+  fullOutputs(building) {
+    const def = this.data.buildings.get(building.typeId);
+    const recipe = this.data.recipes.get(building.recipeId);
+    if (!recipe) return building.output ? [building.output.item] : [];
+    const full = new Set();
+    for (const output of recipe.outputs) {
+      const fluid = isFluidItem(this.data, output.item);
+      if (fluid && this.ventsGas(building, output.item)) continue;
+      const buffer = fluid ? building[this.fluidOutKey(recipe, output.item)] : building.output;
+      const capacity = fluid ? def.fluidCapacity ?? 50 : this.data.stackSize(output.item) * (def.outputSlots ?? 1);
+      if (buffer && (buffer.item !== output.item || buffer.amount + output.amount > capacity + 1e-6)) full.add(buffer.item);
+    }
+    return [...full];
   }
 
   /** 1回分の完成（材料を減らし、完成品を置き場へ） */

@@ -605,6 +605,15 @@ body.is-touch .hud-menu :is(.btn--power, .btn--pause) { display: none; }
   padding: calc(12px + var(--safe-top)) 12px calc(12px + var(--safe-bottom));
 }
 
+/* 中身の高さがタブで変わる画面は、上をそろえてタブの位置を動かさない */
+.panel-overlay.is-top { align-items: start; }
+.panel-overlay.is-top > .panel { scrollbar-gutter: stable; }
+
+/* 説明の行数がタブで変わっても、下の位置がずれないように重ねて高さを取る */
+.panel__subtitles { display: grid; }
+.panel__subtitles > * { grid-area: 1 / 1; }
+.panel__subtitles > [aria-hidden="true"] { visibility: hidden; }
+
 .panel {
   width: min(480px, 100%);
   max-height: 100%;
@@ -3949,6 +3958,11 @@ body.is-touch .xfer-ghost { margin-top: -64px; width: 52px; height: 52px; }
 .hud-ammo__group .item-icon { width: 20px; height: 20px; }
 .hud-ammo__group.is-empty .hud-ammo__num { color: var(--warn, #e2694f); }
 .slot-grid--storage { align-content: start; }
+/* 倉庫・クラウド倉庫: アイコンの下にいつも品名を出す（2.75.0） */
+.slot-grid--named { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); max-height: 236px; }
+.slot-grid--named .slot { aspect-ratio: auto; min-height: 64px; padding: 3px 2px 2px; grid-template-rows: auto 1fr; justify-items: center; align-items: start; }
+.slot-grid--named .slot__count { top: 20px; bottom: auto; }
+.slot__name { max-width: 100%; font: 10px/1.2 var(--font-body); text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; pointer-events: none; }
 /* 縦画面は左にはみ出すので、弾の表示と体力ゲージを横に並べて中央にそろえる */
 @media (orientation: portrait) and (max-width: 600px) {
   .hud-vitals { gap: 8px; align-items: center; }

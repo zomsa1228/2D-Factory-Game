@@ -28,6 +28,7 @@ import { rotatedSize } from '../world/buildGrid.js';
 import { GIANT_HUB_ID } from './giantHub.js';
 import { slopeHeight, foundationSlopeCode } from '../world/slopeShape.js';
 import { DIRS, dirBetween, opposite, turn } from '../world/directions.js';
+import { levelGapText } from './conveyor.js';
 import { itemEnds, exitTargetCell, localToWorldCell, portOutsideCell, worldPorts, buildingCells } from './shapes.js';
 import { connectorPoint, isWireAnchorDef, isPowerDef, wireLength } from './power.js';
 import { collectPipeNetwork, findEndConnection, continueFromPipe } from './pipeLinks.js';
@@ -726,9 +727,10 @@ export class BuildMode {
 
   /**
    * 始点から終点までの部品の並びを作る。
+   * otherWay: L字の曲がり方を逆にする（先に進む軸を入れ替える）
    * @returns {{ pieces: Array<{x,y,z,rotation,shape}>, error?: string }}
    */
-  planLine(start, end) {
+  planLine(start, end, { otherWay = false } = {}) {
     const pieces = [];
     const y0 = start.y;
     const y1 = end.y;
@@ -740,6 +742,7 @@ export class BuildMode {
     const dz = end.z - start.z;
     let firstAxisX = Math.abs(dx) >= Math.abs(dz);
     if (start.dir !== undefined && start.dir !== null) firstAxisX = DIRS[start.dir].x !== 0 ? dx !== 0 || dz === 0 : dz === 0;
+    if (otherWay) firstAxisX = !firstAxisX;
     const tile = this.selectedDef?.tile ?? 1;
     const walk = (axisX) => {
       const last = cells[cells.length - 1];
@@ -863,11 +866,33 @@ export class BuildMode {
     const start = this.lineStart ?? this.cursor;
     const end = this.lineStart ? this.cursor : this.cursor;
     if ((def.kind === 'rail' || def.kind === 'truck_route') && start.y !== end.y) return { pieces: [], ok: false, reason: `${def.kind === 'rail' ? '線路' : 'トラック用の道'}は高さの違う所をつなげません（土台で高さをそろえてください）` };
-    const { pieces, error } = this.planLine(start, end);
+    const plan = this.checkedLine(def, start, end);
+    // パイプは口からすぐ曲げてもつながる。まっすぐ出ると別の設備に重なるときは、先に曲がる道筋で引く（2.75.0）
+    if (!plan.ok && def.kind === 'pipe' && start.x !== end.x && start.z !== end.z) {
+      const other = this.checkedLine(def, start, end, { otherWay: true });
+      if (other.ok) return other;
+    }
+    return plan;
+  }
+
+  checkedLine(def, start, end, options) {
+    const { pieces, error } = this.planLine(start, end, options);
     if (error) return { pieces: [], ok: false, reason: error };
     this.markCorners(def, pieces);
     const rewires = this.assignPipeLinks(def, pieces);
     return { ...this.checkPieces(def, pieces), rewires };
+  }
+
+  /** 部品を順に置いて、置いた設備を返す */
+  placePieces(def, pieces) {
+    return pieces.map((piece) => this.game.factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape }).building).filter(Boolean);
+  }
+
+  /** 置いた物の搬出入口が、段違いでベルトとつながっていなければ知らせる（2.75.0） */
+  warnLevelGaps(buildings) {
+    const { conveyor } = this.game.factory;
+    const texts = new Set(buildings.flatMap((building) => conveyor.levelGapsOf(building)).map((gap) => levelGapText(gap, this.game.data.buildings.get(gap.machine.typeId).name)));
+    for (const text of texts) this.game.hud.toast(text, 'warn');
   }
 
   /**
@@ -1131,10 +1156,11 @@ export class BuildMode {
       return true;
     }
     const factory = this.game.factory;
-    for (const piece of plan.pieces) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
+    const placed = this.placePieces(def, plan.pieces);
     this.applyPipeRewires(plan.rewires);
     this.rememberTail(def, trace.cells);
     this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました${this.lineTail ? `（${guideText(EXTEND_HINT)}）` : ''}`, 'good');
+    this.warnLevelGaps(placed);
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
     return true;
@@ -1287,8 +1313,9 @@ export class BuildMode {
       factory.events.emit('building:placed', tailBuilding);
       factory.conveyor.markDirty?.();
     }
-    for (const piece of plan.fresh) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
+    const placed = this.placePieces(def, plan.fresh);
     this.rememberTail(def, cells.slice(-2));
+    this.warnLevelGaps(placed);
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
     return true;
@@ -1444,6 +1471,7 @@ export class BuildMode {
         const names = [...new Set(blocked.map(({ port, what }) => `${port.kind === 'fluid' ? '液体口' : port.io === 'out' ? '搬出口' : '搬入口'}の前が${what}`))];
         this.game.hud.toast(`${def.name}を設置しました。${names.join('、')}でふさがっています`, 'warn');
       } else this.game.hud.toast(`${def.name}を設置しました`, 'good');
+      if (result.building) this.warnLevelGaps([result.building]);
       if (def.id === GIANT_HUB_ID) this.reportHubRestore();
     }
     this.refreshPreview();
@@ -1786,8 +1814,9 @@ export class BuildMode {
         this.game.hud.toast(plan?.reason ?? '置けません', 'warn');
         return;
       }
-      for (const piece of plan.pieces) this.game.factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
+      const placed = this.placePieces(def, plan.pieces);
       this.game.hud.toast(`${def.name}（カーブ）を設置しました`, 'good');
+      this.warnLevelGaps(placed);
       this.refreshPreview();
       this.game.events.emit('build:changed', null);
       return;
@@ -1803,10 +1832,10 @@ export class BuildMode {
       this.game.hud.toast(plan.reason ?? '置けません', 'warn');
       return;
     }
-    const factory = this.game.factory;
-    for (const piece of plan.pieces) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
+    const placed = this.placePieces(def, plan.pieces);
     this.applyPipeRewires(plan.rewires);
     this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました`, 'good');
+    this.warnLevelGaps(placed);
     if (plan.pieces.length >= 2) this.rememberTail(def, plan.pieces.map((piece) => ({ x: piece.x, z: piece.z, y: piece.y })));
     this.lineStart = null;
     this.refreshPreview();

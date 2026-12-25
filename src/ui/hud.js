@@ -5,6 +5,7 @@
  * UIはシミュレーションの状態を読むだけで、ゲームのルールは持たない。
  */
 import { formatTime } from '../systems/timing.js';
+import { powerShortText } from '../systems/power.js';
 import { el, itemIcon, toolIcon, formatNumber } from './dom.js';
 import { icon } from './icons.js';
 import { CompassBar } from './compassBar.js';
@@ -364,7 +365,7 @@ export class Hud {
 
   restartPower(network) {
     if (this.game.factory.power.restart(network)) this.toast('電力網を再開しました', 'good', { quiet: true });
-    else this.toast('電力が足りないため、再開できません', 'warn');
+    else this.toast(`再開できません。${powerShortText(network.stats)}`, 'warn');
   }
 
   /* ---------------- 課題カード ---------------- */

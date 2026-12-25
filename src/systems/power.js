@@ -99,6 +99,15 @@ export function connectorPoint(def, building) {
   return { x: center.x + back.x * (half + 0.12), y: baseY + height, z: center.z + back.z * (half + 0.12), side: turn(building.rotation, 2) };
 }
 
+/** 電力網を再開できない理由（何MW足りないか）。足りていれば空文字 */
+export function powerShortText(stats) {
+  const short = stats.demand - stats.available;
+  if (short <= 0) return '';
+  const mw = (value) => value.toFixed(1);
+  const battery = stats.available - stats.capacity;
+  return `あと${mw(Math.max(0.1, short))} MW足りません（消費 ${mw(stats.demand)} / 発電 ${mw(stats.capacity)}${battery > 0 ? ` + 蓄電 ${mw(battery)}` : ''} MW）`;
+}
+
 /** 電線の長さ（両端の接続位置の距離） */
 export function wireLength(path) {
   if (!path || path.length < 2) return 0;
