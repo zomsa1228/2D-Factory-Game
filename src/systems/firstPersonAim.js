@@ -50,9 +50,6 @@ const ADS_SECONDS = {
   pistol: 0.14, revolver: 0.16, mp: 0.15, smg: 0.17, carbine: 0.19, ar: 0.21, bullpup: 0.22, heavy_ar: 0.25, br: 0.23,
   shotgun: 0.24, lever: 0.24, rifle: 0.27, bolt: 0.3, dmr: 0.28, sniper: 0.34, lmg: 0.38,
 };
-const RECOIL_RECOVER = 0.2; // 反動で上がった視点が戻る速さ（ラジアン/秒、回復力の倍率を掛ける）
-const RECOIL_RETURN = 0.65; // 上がった分のうち戻る割合
-const RECOIL_HOLD_SECONDS = 0.14; // 撃っている間は戻さない（連射すると反動の分だけ照準が上がっていく）。最後に撃ってからこの秒数で戻り始める
 const AIM_WALK_SCALE = 0.6; // 構えている間の歩く速さ
 const VIEW_FOV = (58 * Math.PI) / 180; // 手前の武器を作った基準の縦の画角
 const VIEW_SCALE = 0.72; // 手前の武器・腕の大きさ（キャラが持つときより小さくして、画面をふさがない）
@@ -131,8 +128,6 @@ export class FirstPersonAim {
     this.hitFlash = 0;
     this.view = null; // { root, weaponId, muzzle, arrow }
     this.ads = 0; // 覗く度合い（0〜1）
-    this.recoverPitch = 0; // 反動で上がって、これから戻る分（ラジアン）
-    this.recoveryRate = 1;
     this.cycle = null; // 撃つたびの操作（ボルト・ポンプ・スライド）{ equip, start }
     this.sightShown = false;
     this.viewFirst = Boolean(game.settings?.get('firstPersonView')); // 普段の視点が一人称か（2026-12-10）
@@ -572,16 +567,13 @@ export class FirstPersonAim {
     return { x: p.x, y: p.y, z: p.z };
   }
 
-  /** 撃ったとき: 反動（視点が上がって左右にぶれる。回復力の分だけ戻る）と銃口の光、撃つたびの操作 */
+  /** 撃ったとき: 反動（視点が上がって左右にぶれる。自動では戻さず、自分で照準を下げて抑える）と銃口の光、撃つたびの操作 */
   kick(equip) {
     const deg = Math.PI / 180;
     const vertical = equip?.recoil?.vertical ?? (equip?.type === 'bow' ? 0.3 : 1);
     const horizontal = equip?.recoil?.horizontal ?? 10; // 縦の何％ぶん横へぶれるか
     const up = vertical * deg;
     this.pitch = Math.min(PITCH_LIMIT, this.pitch + up);
-    this.recoverPitch = Math.min(0.5, this.recoverPitch + up * RECOIL_RETURN);
-    this.lastKickAt = performance.now();
-    this.recoveryRate = equip?.recoilRecovery ?? 1;
     this.game.cameraRig.camera.alpha -= (Math.random() * 2 - 1) * up * (horizontal / 100);
     this.kickAmount = Math.min(1, this.kickAmount + Math.min(1, 0.25 + vertical * 0.18));
     if (equip?.gunClass) this.cycle = { equip, start: performance.now() };
@@ -670,12 +662,6 @@ export class FirstPersonAim {
     if (hideBody && !game.driving && !game.riding && game.playerModel.root.isEnabled()) game.playerModel.root.setEnabled(false);
     if (eye) this.updateFullPlay(deltaSeconds);
 
-    // 反動で上がった視点を戻す
-    if (this.recoverPitch > 0 && performance.now() - (this.lastKickAt ?? 0) > RECOIL_HOLD_SECONDS * 1000) {
-      const back = Math.min(this.recoverPitch, deltaSeconds * RECOIL_RECOVER * this.recoveryRate);
-      this.recoverPitch -= back;
-      if (this.active) this.pitch = Math.max(-PITCH_LIMIT, this.pitch - back);
-    }
     if (!this.active) this.ads = 0;
     if (this.active) {
       // 構えている間の歩く速さ（アンダーバレルの「ADS中の移動速度」を掛ける）

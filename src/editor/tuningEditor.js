@@ -1,7 +1,8 @@
 /**
  * tuningEditor.js
  * 数値エディタ: 敵・自然・主人公の細かい数値を、ゲームとは別の画面で変えるツール（2026-12-25 ユーザー決定
- * 「別画面のエディタ」「エディタ別ツールとして内蔵してね」）。タイトルのメニューから開く。
+ * 「別画面のエディタ」「エディタ別ツールとして内蔵してね」「アクセスをオプションのModから」）。
+ * オプションの Mod タブから開く（タイトルでもゲーム中でも同じ）。
  * 変えた値はその場でこの端末に保存され、次にワールドを始めたときから効く（値の一覧と当て方は core/tuning.js）。
  */
 import { el } from '../ui/dom.js';
@@ -44,6 +45,18 @@ export class TuningEditor {
       this.body,
       el('footer', { class: 'tuning__foot' }, [this.status, this.copyText, el('div', { class: 'tuning__actions' }, [this.resetButton, this.copyButton])]),
     ]);
+    // 後ろのオプション画面・ゲームにキーを渡さない。Esc は、打っている欄 → 確認 → エディタの順に閉じる
+    this.root.addEventListener('keydown', (event) => event.stopPropagation());
+    this.onKey = (event) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const confirm = this.root.querySelector('.guard-backdrop .ui-close-x');
+      if (document.activeElement?.matches('.tuning__input')) document.activeElement.blur();
+      else if (confirm) confirm.click();
+      else this.close();
+    };
+    window.addEventListener('keydown', this.onKey, true);
     root.append(this.root);
     this.ready = this.load();
   }
@@ -67,6 +80,7 @@ export class TuningEditor {
   close() {
     // 打ちかけの値は、欄から離れたときに確定する
     if (this.root.contains(document.activeElement)) document.activeElement.blur();
+    window.removeEventListener('keydown', this.onKey, true);
     this.root.remove();
     this.onClose();
   }

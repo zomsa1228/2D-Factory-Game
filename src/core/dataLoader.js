@@ -19,7 +19,7 @@ const DATA_FILES = {
 };
 
 import { readInstalledMods, resolveMods, applyMods } from './modLoader.js';
-import { applyTuning } from './tuning.js';
+import { applyTuning, readTuning } from './tuning.js';
 
 async function fetchJson(path) {
   const response = await fetch(path);
@@ -59,7 +59,8 @@ export async function loadGameData({ tuned = true } = {}) {
     fetchJson(DATA_FILES.logi).catch(() => ({ intro: [], lines: [] })), // 1.0.0 段階7b: AI Logi の通信
   ]);
 
-  if (tuned) applyTuning({ config, biomes: biomesFile.biomes });
+  const tuning = tuned ? readTuning() : {};
+  applyTuning({ config, biomes: biomesFile.biomes }, tuning);
 
   // Mod（仕様22-5）: ベースのファイルは書き換えず、読み込んだ配列に足す
   const installedMods = readInstalledMods();
@@ -93,6 +94,8 @@ export async function loadGameData({ tuned = true } = {}) {
     phases: phasesFile,
     shop,
     story: { logi },
+    /** 読み込んだときに重ねた、数値エディタの値 */
+    tuning,
     mods: {
       installed: installedMods,
       active: modOrder.map((mod) => ({ id: mod.id, name: mod.name, version: mod.version })),

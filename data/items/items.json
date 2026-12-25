@@ -4545,13 +4545,12 @@
       "attachment": {
         "slot": "muzzle",
         "noticeRange": 25,
-        "recoil": -0.05,
-        "recoilRecovery": 0.25,
+        "recoil": -0.1,
         "hipSpread": 0.15,
         "suppressed": true,
         "model": "muz_suppressor_pistol_osprey"
       },
-      "note": "マズル。見つかりにくさ大・反動の増え方減少・反動の戻り向上・腰撃ち精度低下。発砲に気づかれる距離25マス"
+      "note": "マズル。見つかりにくさ大・反動の増え方減少・腰撃ち精度低下。発砲に気づかれる距離25マス"
     },
     {
       "id": "muzzle_long",
@@ -4562,14 +4561,13 @@
       "attachment": {
         "slot": "muzzle",
         "noticeRange": 20,
-        "recoil": -0.05,
-        "recoilRecovery": 0.25,
+        "recoil": -0.1,
         "hipSpread": 0.15,
         "adsSpread": 0.1,
         "suppressed": true,
         "model": "muz_suppressor_rifle_qd"
       },
-      "note": "マズル。見つかりにくさ大・反動の増え方減少・反動の戻り向上・腰撃ち精度低下・構え時のブレ増加。発砲に気づかれる距離20マス"
+      "note": "マズル。見つかりにくさ大・反動の増え方減少・腰撃ち精度低下・構え時のブレ増加。発砲に気づかれる距離20マス"
     },
     {
       "id": "muzzle_composite",
@@ -4580,13 +4578,12 @@
       "attachment": {
         "slot": "muzzle",
         "noticeRange": 15,
-        "recoil": -0.15,
-        "recoilRecovery": 0.25,
+        "recoil": -0.2,
         "hipSpread": 0.1,
         "suppressed": true,
         "model": "muz_suppressor_rifle_qd"
       },
-      "note": "マズル。見つかりにくさ大・反動減少・反動の増え方減少・反動の戻り向上・腰撃ち精度低下。発砲に気づかれる距離15マス"
+      "note": "マズル。見つかりにくさ大・反動減少・反動の増え方減少・腰撃ち精度低下。発砲に気づかれる距離15マス"
     },
     {
       "id": "muzzle_brake",
@@ -4625,11 +4622,10 @@
       "stackSize": 1,
       "attachment": {
         "slot": "muzzle",
-        "recoil": -0.1,
-        "recoilRecovery": 0.15,
+        "recoil": -0.15,
         "model": "muz_comp_pistol"
       },
-      "note": "マズル。反動軽減小（10％）・反動の戻り向上"
+      "note": "マズル。反動軽減（15％）"
     },
     {
       "id": "muzzle_choke",

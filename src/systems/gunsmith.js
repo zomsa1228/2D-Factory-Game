@@ -138,14 +138,14 @@ export class Gunsmith {
 
   /** 付けた部品の効果の合計 */
   modifiers(loadout) {
-    const mod = { recoil: 0, recoilRecovery: 0, hipSpread: 0, adsSpread: 0, adsMoveSpread: 0, adsMoveSpeed: 0, aimSpeed: 0, raiseSpeed: 0,
+    const mod = { recoil: 0, hipSpread: 0, adsSpread: 0, adsMoveSpread: 0, adsMoveSpeed: 0, aimSpeed: 0, raiseSpeed: 0,
       range: 0, reloadSpeed: 0, magazine: 0, pelletSpread: 0,
       noticeRange: BASE_NOTICE_RANGE, flash: 1, sight: null, suppressed: false, scopeFire: false, light: false };
     for (const [slot, ids] of Object.entries(loadout)) {
       for (const id of ids) {
         const att = this.data.items.get(id)?.attachment;
         if (!att) continue;
-        for (const key of ['recoil', 'recoilRecovery', 'hipSpread', 'adsSpread', 'adsMoveSpread', 'adsMoveSpeed', 'aimSpeed', 'raiseSpeed', 'range', 'reloadSpeed', 'magazine', 'pelletSpread']) mod[key] += att[key] ?? 0;
+        for (const key of ['recoil', 'hipSpread', 'adsSpread', 'adsMoveSpread', 'adsMoveSpeed', 'aimSpeed', 'raiseSpeed', 'range', 'reloadSpeed', 'magazine', 'pelletSpread']) mod[key] += att[key] ?? 0;
         for (const key of ['suppressed', 'scopeFire', 'light']) if (att[key]) mod[key] = true;
         if (att.noticeRange != null) mod.noticeRange = Math.min(mod.noticeRange, att.noticeRange);
         if (att.flash != null) mod.flash = Math.min(mod.flash, att.flash);
@@ -165,7 +165,6 @@ export class Gunsmith {
     const out = { ...equip, base: equip };
     const recoilScale = Math.max(0.2, 1 + m.recoil);
     out.recoil = { vertical: (equip.recoil?.vertical ?? 1) * recoilScale, horizontal: (equip.recoil?.horizontal ?? 10) * recoilScale };
-    out.recoilRecovery = 1 + m.recoilRecovery;
     out.spreadHip = Math.max(0, (equip.spreadHip ?? equip.spreadDegrees ?? 0) * (1 + m.hipSpread));
     out.spreadAds = Math.max(0, (equip.spreadAds ?? 0) * (1 + m.adsSpread));
     out.spreadDegrees = out.spreadHip;
