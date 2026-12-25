@@ -8,6 +8,7 @@
   inset: 0;
   z-index: 40;
   overflow: hidden;
+  overflow: clip; /* hidden だと、中のボタンを選んだときに画面全体がずれることがある（背景が少し大きいため） */
   background: #0d1114;
   color: var(--ink);
   font-family: var(--font-body);
