@@ -840,6 +840,33 @@ export class ChunkedWorld {
     return true;
   }
 
+  /** 2つ並べて置く資源か（生成6から。config の pairedNodes。仕様 #831） */
+  isPaired(resource) {
+    return this.generator >= 6 && (this.config.pairedNodes?.resources ?? []).includes(resource);
+  }
+
+  /**
+   * (x, z) の鉱床の隣に、すき間を空けて2つ目を置ける場所を探す。2つとすき間は同じ段にそろえる。
+   * @param {number} roll 0〜1。4方向のどれから試すか
+   * @param {(x: number, z: number) => boolean} allowed 呼ぶ側の条件（ほかの鉱床との距離など）
+   * @returns {{x: number, z: number} | null}
+   */
+  pairSpot(x, z, roll, allowed) {
+    const gap = this.config.pairedNodes?.gap ?? 2;
+    const { level } = this.computeCell(x, z);
+    const start = Math.floor(roll * 4);
+    const flat = (px, pz) => this.nodeSpotOk(px, pz) && this.computeCell(px, pz).level === level;
+    for (let i = 0; i < 4; i += 1) {
+      const [dx, dz] = [[1, 0], [0, 1], [-1, 0], [0, -1]][(start + i) % 4];
+      const spot = { x: x + dx * (2 + gap), z: z + dz * (2 + gap) };
+      if (!allowed(spot.x, spot.z) || !flat(spot.x, spot.z)) continue;
+      let between = true;
+      for (let step = 1; step < 2 + gap && between; step += 1) between = flat(x + dx * step, z + dz * step);
+      if (between) return spot;
+    }
+    return null;
+  }
+
   /** 距離帯をワールドの大きさに合わせる（小さいワールドでは外周の内側に縮める） */
   computeBands(bands) {
     const limit = this.endless ? Infinity : Math.min(this.sizeX, this.sizeZ) / 2 - 12;
@@ -874,7 +901,17 @@ export class ChunkedWorld {
         const distance = this.generator >= 5 ? 20.5 + random() * 7 : this.clearRadius + 1 + random() * 5 + order;
         const x = Math.floor(this.hubCenter.x + Math.cos(angle) * distance) - 1;
         const z = Math.floor(this.hubCenter.z + Math.sin(angle) * distance) - 1;
-        if (place(resource, order === 0 ? 'normal' : pickPurity(random()), x, z)) break;
+        const purity = order === 0 ? 'normal' : pickPurity(random());
+        // 生成6: 2つ目も同じ純度で並べる。並べられない所は選び直す（最後の50回は1つでも置く）
+        const paired = this.isPaired(resource);
+        const second = paired && this.nodeSpotOk(x, z)
+          ? this.pairSpot(x, z, random(), (px, pz) => Math.hypot(px + 1 - this.hubCenter.x, pz + 1 - this.hubCenter.z) >= 20.5
+            && !this.fixedNodes.some((node) => Math.hypot(node.x - px, node.z - pz) < 6))
+          : null;
+        if (paired && !second && tries < 150) continue;
+        if (!place(resource, purity, x, z)) continue;
+        if (second) this.fixedNodes.push({ id: `node_${second.x}_${second.z}`, resource, purity, x: second.x, z: second.z, y: this.computeCell(second.x, second.z).level, fixed: true });
+        break;
       }
     });
     // 液体の源は少し離れた所（歩いて行ける距離）に1つずつ（距離帯のある資源＝原油などは距離帯の方で置く）
@@ -1009,6 +1046,27 @@ export class ChunkedWorld {
     for (let radius = band.min - step; radius > this.clearRadius + 14 && placed < 1; radius -= step) ring(radius);
   }
 
+  /**
+   * 鉱床の区画（ox, oz から NODE_CELL 四方）の中で、2つ並べて置ける場所を探す。
+   * 元の場所 (x, z) に並べられなければ、同じ区画の中で場所を変えて試す。
+   * @returns {Array<{x: number, z: number}> | null} 並べられる所が無ければ null（1つだけ置く）
+   */
+  findPairInCell(ox, oz, x, z, resource) {
+    const seed = this.seed + 6060;
+    // 隣の区画の鉱床とくっつかないよう、区画の端は空ける。Hub の近くと固定の鉱床の近くも避ける
+    const allowed = (px, pz) => px >= ox + 2 && pz >= oz + 2 && px <= ox + NODE_CELL - 4 && pz <= oz + NODE_CELL - 4
+      && Math.hypot(px - this.hubCenter.x, pz - this.hubCenter.z) >= this.clearRadius + 14
+      && !this.fixedNodes.some((node) => Math.hypot(node.x - px, node.z - pz) < 8);
+    for (let tries = 0; tries < 24; tries += 1) {
+      const fx = tries === 0 ? x : ox + 3 + Math.floor(hash2(seed + tries * 2, ox, oz) * (NODE_CELL - 8));
+      const fz = tries === 0 ? z : oz + 3 + Math.floor(hash2(seed + tries * 2 + 1, ox, oz) * (NODE_CELL - 8));
+      if (tries > 0 && (!allowed(fx, fz) || !this.nodeSpotOk(fx, fz) || !this.resourcesOf(this.biomes[this.computeCell(fx, fz).biome])?.[resource])) continue;
+      const second = this.pairSpot(fx, fz, hash2(seed + 100 + tries, ox, oz), allowed);
+      if (second) return [{ x: fx, z: fz }, second];
+    }
+    return null;
+  }
+
   /** チャンクの鉱床（作って Factory 用の Map に登録する。地形のチャンクを作らずに求められる） */
   nodesOfChunk(cx, cz) {
     if (!this.chunkInWorld(cx, cz)) return [];
@@ -1041,7 +1099,11 @@ export class ChunkedWorld {
         // 距離帯の内側には出さない（遠いから鉄道が要る、が成り立つように）
         const band = this.resourceBands[resource];
         if (band && Math.hypot(x - this.hubCenter.x, z - this.hubCenter.z) < band.min) continue;
-        nodes.push({ id: `node_${x}_${z}`, resource, purity: pickPurity(hash2(seed + 4, ox, oz)), x, z, y: out.level });
+        const purity = pickPurity(hash2(seed + 4, ox, oz));
+        const add = (nx, nz) => nodes.push({ id: `node_${nx}_${nz}`, resource, purity, x: nx, z: nz, y: this.computeCell(nx, nz).level });
+        const pair = this.isPaired(resource) ? this.findPairInCell(ox, oz, x, z, resource) : null;
+        if (pair) pair.forEach((spot) => add(spot.x, spot.z));
+        else add(x, z);
       }
     }
     for (const node of this.extraNodes ?? []) if (node.x >= x0 && node.x < x0 + CHUNK && node.z >= z0 && node.z < z0 + CHUNK) nodes.push(node);
