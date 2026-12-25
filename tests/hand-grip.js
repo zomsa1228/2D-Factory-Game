@@ -34,6 +34,33 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     window.modelPoint = (p) => { window.carried.computeWorldMatrix(true); return BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(...p), window.carried.getWorldMatrix()); };
   });
 
+  // 一人称の腕: 面が裏返っていない（法線と三角形の表が、普通の形と同じ関係）。左腕は鏡に映しても同じ
+  const arms = await page.evaluate(async () => {
+    const { FpArm } = await import('./src/render/fpArms.js');
+    const outward = (mesh) => {
+      const [p, n, ix] = [mesh.getVerticesData('position'), mesh.getVerticesData('normal'), mesh.getIndices()];
+      const v = (a, i) => new BABYLON.Vector3(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]);
+      let same = 0;
+      for (let i = 0; i < ix.length; i += 3) {
+        const o = v(p, ix[i]);
+        const face = BABYLON.Vector3.Cross(v(p, ix[i + 1]).subtract(o), v(p, ix[i + 2]).subtract(o));
+        if (BABYLON.Vector3.Dot(face, v(n, ix[i])) > 0) same += 1;
+      }
+      return same / (ix.length / 3);
+    };
+    const ball = BABYLON.MeshBuilder.CreateSphere('ball', {}, game.scene);
+    const want = outward(ball);
+    ball.dispose();
+    const root = new BABYLON.TransformNode('arm_test', game.scene);
+    return [1, -1].map((side) => {
+      const arm = new FpArm(game.scene, 'arm_test', side, root, 1);
+      const out = { off: Math.abs(outward(arm.mesh) - want), triangles: arm.mesh.getTotalIndices() / 3 };
+      arm.dispose();
+      return out;
+    });
+  });
+  check('一人称の腕の面が裏返っていない', arms.every((a) => a.off < 0.05 && a.triangles > 15000), arms);
+
   // 三人称: 手首（hand の骨）からこぶしの中心までは約 8.5cm。柄・取っ手がその近くにあるか
   const near = (d) => d > 0.05 && d < 0.115;
   for (const id of ['sword', 'dagger', 'spear', 'hoe', 'sickle']) {
@@ -122,6 +149,27 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     }, { item: id, time: hitAt, side: edge });
     check(`一人称 ${id}: 刃から先に当たり、当たる所が見える`, r.lead > 0.5 && Math.abs(r.x) < 0.35 && Math.abs(r.y) < 0.35, r);
   }
+  // 弓: 左腕をまっすぐ伸ばして押し、引いた右手の手首も曲がらない
+  const bow = await page.evaluate(() => {
+    hold('bow');
+    game.inventory.add('arrow', 5);
+    step(40);
+    const view = () => game.fpAim.view;
+    const bend = (arm, a, b) => {
+      const axis = (name) => BABYLON.Vector3.TransformNormal(BABYLON.Vector3.Forward(), arm.bones[arm.index[name]].getAbsoluteMatrix()).normalize();
+      return Math.round(BABYLON.Tools.ToDegrees(Math.acos(Math.min(1, BABYLON.Vector3.Dot(axis(a), axis(b))))));
+    };
+    const left = () => [bend(view().left, 'Forearm', 'Wrist'), bend(view().left, 'UpperArm', 'Forearm')];
+    const out = { idle: left() };
+    view().charge = 1;
+    view().reach = 1;
+    game.fpAim.placeBowArms(view(), 0);
+    out.drawn = left();
+    out.right = bend(view().right, 'Forearm', 'Wrist');
+    return out;
+  });
+  check('一人称の弓: 左腕がまっすぐ伸び、手首が曲がらない', [...bow.idle, ...bow.drawn, bow.right].every((d) => d < 25), bow);
+
   // 斧はモデルの中心と柄の位置がずれている。手の位置に本当に柄があるか、三角形の断面で確かめる
   for (const id of ['axe', 'pickaxe', 'hoe', 'sickle', 'spear', 'fishing_rod', 'bow']) {
     const off = await page.evaluate(async (item) => {

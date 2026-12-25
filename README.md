@@ -536,6 +536,7 @@ BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可�
 成果物に権利表記の義務はありませんが、記録として載せます。
 
 - Blender（主人公のモデル・骨格・動き）
+- Claude 3D Builds（一人称の腕のモデル）
 - Adobe Leonardo（UI の配色をコントラスト比から決める）
 - Playwright（画面の動作確認）
 

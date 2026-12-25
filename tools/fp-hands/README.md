@@ -2,12 +2,18 @@
 
 ## 腕と手のモデルを作り直す
 
-`assets/fpArmsData.js`（手袋と袖がつながった右腕、指の骨入り）を Blender で作る。左腕はゲーム側で左右反転して使う。
+`assets/fpArmsData.js`（手袋・腕当て・そでの右腕、指の骨入り、約2万三角形）を、3D Builds の部品から作る。左腕はゲーム側で左右反転して使う。
+
+1. `python arm_shape.py <フォルダ> --rest` で、指を伸ばした腕の部品（Partdown）を書き出す。`--rest` を付けないと、見せる用（開いた手と握った手）になる
+2. 3D Builds のコマンドで `<フォルダ> --built built.json` を実行し、三角形にする
+3. 軽くして骨の重みを付ける
 
 ```
-pip install bpy            # Python 3.13
-python build_arms.py ../../assets/fpArmsData.js
+pip install numpy scipy fast-simplification trimesh embreex
+python pack_arms.py built.json ../../assets/fpArmsData.js
 ```
+
+骨の位置を変えるときは、arm_shape.py の指（FING）と pack_arms.py の FINGERS・THUMB を同じ値にする。手の厚みを変えたら、src/render/fpArms.js の HAND も合わせる。
 
 ## 撮った手の動きを取り込む（RGB MoCap）
 
