@@ -120,6 +120,24 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     input.pressTouchAction = (action) => { seen.push(action); original(action); };
     const actions = (fn) => { seen.length = 0; fn(); step(2); if (game.panels.isOpen) game.panels.close(); step(2); return [...new Set(seen)]; };
     const padTap = (name) => () => { press(name, true); step(1); press(name, false); step(1); };
+    // 一人称の単発: スマホの「射撃」は離したときに撃つ、PC・コントローラーは押した瞬間、連射は押している間
+    const shots = (item, down, between = () => {}) => {
+      hold(item); if (!fpAim.viewOn) fpAim.toggleView(true); step(60);
+      const log = []; const { attackAt } = game;
+      game.attackAt = () => log.push(1);
+      down(); step(6); const pressed = log.length;
+      between(); game.useButtonUp(); step(6);
+      game.attackAt = attackAt;
+      return [pressed, log.length];
+    };
+    out.release = {
+      touch: shots('gun_desert_eagle', () => game.touchUseDown()),
+      pump: shots('gun_m37a1', () => game.touchUseDown()),
+      pad: shots('gun_desert_eagle', () => game.actionButtonDown()),
+      auto: shots('gun_m4a1', () => game.touchUseDown()),
+      swapped: shots('gun_desert_eagle', () => game.touchUseDown(), () => { hold('gun_m37a1'); }),
+    };
+    fpAim.toggleView(false); step(40);
     // 専用の台座の銃は決まった1つを付けるか外すかだけ、レールの銃は自由に選べる
     out.fixed = {
       other: gunsmith.check('gun_vss', 'sight_reddot_dot'),
@@ -176,6 +194,9 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
   check('専用の台座: 決まったサイトだけ付け外しできる', !r.fixed.other.ok && r.fixed.other.reason.includes('だけ') && r.fixed.attach && r.fixed.zoom === 4 && r.fixed.detach && r.fixed.bad.length === 0 && r.fixed.list === 7, r.fixed);
   check('レールの銃はサイトを選べる、SCR-17 は単発・連射', r.fixed.rail && r.fixed.scr17 === 'single,auto', r.fixed);
   check('前のセーブ: 付かなくなったサイトは持ち物へ、無くなった撃ち方は初めへ', r.fixed.returned.join() === '0,1,single', r.fixed.returned);
+  check('スマホの一人称の単発は離したときに1回撃つ', r.release.touch.join() === '0,1' && r.release.pump.join() === '0,1', r.release);
+  check('PC・コントローラーは押した瞬間、連射は押している間', r.release.pad.join() === '1,1' && r.release.auto[0] > 0, r.release);
+  check('押している間に武器を替えたら撃たない', r.release.swapped.join() === '0,0', r.release);
   check('どの銃も、初めの射撃モードを選べる', r.badModes.length === 0, r.badModes);
   check('前のセーブ: レーザーはサイドへ、照準の部品は鉄板へ', r.migrated.version === 4 && r.migrated.loadout.side?.join() === 'under_laser' && r.migrated.loadout.underbarrel?.join() === 'grip_alloy_vertical' && !r.migrated.loadout.sight && r.migrated.returned.join() === 'iron_plate' && r.migrated.item.item === 'iron_plate', r.migrated);
   check('前のキー設定: ソナーは N、V は殴る、B は射撃モード', r.keys.sonar.join() === 'KeyN' && r.keys.melee.join() === 'KeyV' && r.keys.fireMode.join() === 'KeyB', r.keys);

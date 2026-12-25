@@ -1410,7 +1410,7 @@ class Game {
   }
 
   /** 構えている間の引き金（左クリック・パッドの RT・スマホの攻撃ボタン）。撃つ向きは画面の中央 */
-  fpTriggerDown() {
+  fpTriggerDown(touch = false) {
     const entry = this.hotbar.selectedEntry;
     const equip = entry ? this.hotbar.equipOf(entry) : null;
     if (!equip || !this.fpAim?.firing || !this.canUseButtons()) return;
@@ -1418,9 +1418,14 @@ class Game {
       this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`, 'warn');
       return;
     }
-    // 単発・ショットガンは押した瞬間に撃つ。弓は押している間引き絞って離すと射る。ライフルは押している間撃ち続ける
+    // 弓は押している間引き絞って離すと射る。連射の銃は押している間撃ち続ける。ほかの銃は、PC・コントローラーは押した瞬間、
+    // スマホは三人称と同じで、押したまま指をずらして狙い、離したときに撃つ（2026-12-25 ユーザー「一人称視点でも実装」）
     this.action = { pointerId: 'fp', point: null, equip, isTouch: false, startedAt: performance.now() };
-    if (equip.type === 'single' || equip.type === 'shotgun') {
+    if ((equip.type === 'single' || equip.type === 'shotgun') && !firesWhileHeld(equip)) {
+      if (touch) {
+        this.action.onRelease = entry.item;
+        return;
+      }
       this.attack(equip, null);
       this.action.fired = true;
     }
@@ -1434,6 +1439,8 @@ class Game {
       this.bowCharge = this.chargeOf(action.equip, action.startedAt);
       this.attack(action.equip, null);
     }
+    // 押している間に画面を開いた・武器を替えたときは撃たない
+    if (action.onRelease && this.fpAim?.firing && this.canUseButtons() && this.hotbar.selectedEntry?.item === action.onRelease) this.attack(this.hotbar.equipOf(this.hotbar.selectedEntry), null);
   }
 
   distanceToHub() {
@@ -2530,9 +2537,9 @@ class Game {
   }
 
   /** 攻撃・使うボタン（スマホの大きいボタン・パッドの RT）: 武器なら攻撃、それ以外は使う（2026-12-05 ユーザー「使うと攻撃は統合」） */
-  actionButtonDown() {
+  actionButtonDown(touch = false) {
     const equip = this.hotbar.selectedEntry ? this.hotbar.equipOf(this.hotbar.selectedEntry) : null;
-    if (equip && WEAPON_TYPES.has(equip.type)) this.attackButtonDown();
+    if (equip && WEAPON_TYPES.has(equip.type)) this.attackButtonDown(touch);
     else this.useItemDown();
   }
 
@@ -2568,7 +2575,7 @@ class Game {
   touchUseDown() {
     const target = this.canUseButtons() ? this.buttonTarget() : null;
     if (!target) {
-      this.actionButtonDown();
+      this.actionButtonDown(true);
       return;
     }
     this.interact(target);
@@ -2576,7 +2583,7 @@ class Game {
   }
 
   /** 攻撃ボタン（スマホの「攻撃」・パッドの RT）: 持っている武器で攻撃。武器は近くの標的へ自動で狙う */
-  attackButtonDown() {
+  attackButtonDown(touch = false) {
     if (!this.canUseButtons()) return;
     const entry = this.hotbar.selectedEntry;
     const equip = entry ? this.hotbar.equipOf(entry) : null;
@@ -2585,7 +2592,7 @@ class Game {
       this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`, 'warn');
       return;
     }
-    if (this.fpAim?.firing && FP_TYPES.has(equip.type)) this.fpTriggerDown();
+    if (this.fpAim?.firing && FP_TYPES.has(equip.type)) this.fpTriggerDown(touch);
     else if (firesWhileHeld(equip)) this.useHeld = equip;
     else if (equip.type === 'single' || equip.type === 'shotgun' || equip.type === 'bow') this.aimHold = { equip, item: entry.item, dir: null, startedAt: performance.now() };
     else this.attackAt(equip, this.fpAim?.eyeMode ? this.fpAim.groundAim(equip.range) : this.autoAimPoint(equip)); // 一人称視点は向いている方へ

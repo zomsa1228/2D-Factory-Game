@@ -273,7 +273,7 @@ export class Hud {
     // 銃・弓は構える（一人称）と狙いやすい（2026-12-09）。構えている間は画面の中央へ撃つ
     const fpType = equip && ['single', 'shotgun', 'auto', 'bow'].includes(equip.type);
     if (fpType && this.game.aiming) {
-      hint = `${equip.type === 'bow' ? '長く押して引き絞り、離して放つ' : firesWhileHeld(equip) ? '押している間、照準へ連射' : '押すと照準へ発射'}（<kb>マウスで視点</kb><touch>画面をなぞって視点</touch><pad>[RS]で視点</pad>）`;
+      hint = `${equip.type === 'bow' ? '長く押して引き絞り、離して放つ' : firesWhileHeld(equip) ? '押している間、照準へ連射' : '<kb>押すと照準へ発射</kb><touch>「射撃」を押したまま指をずらして狙い、離すと発射</touch><pad>押すと照準へ発射</pad>'}（<kb>マウスで視点</kb><touch>画面をなぞって視点</touch><pad>[RS]で視点</pad>）`;
     } else if (fpType) hint += '。<kb>右クリック長押しで構える</kb><touch>「構える」で一人称</touch><pad>{aim}長押しで構える</pad>';
     this.game.touch?.setButtonLabels(this.buttonLabels());
     // 弾倉のある銃は残り弾数（リロード中はその表示）
