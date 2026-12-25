@@ -4144,7 +4144,6 @@ function attachmentText(att) {
   if (att.zoom) parts.push(`倍率×${att.zoom}`);
   if (att.noticeRange != null) parts.push(`気づかれる距離${att.noticeRange}マス`);
   if (att.recoil) parts.push(`反動${pct(att.recoil)}${att.recoil < 0 ? '軽減' : '増加'}`);
-  if (att.recoilRecovery) parts.push('反動の戻り向上');
   if (att.aimSpeed) parts.push(`構え${pct(att.aimSpeed)}速く`);
   if (att.raiseSpeed) parts.push('構え速度上昇');
   if (att.flash != null) parts.push('マズルフラッシュ減少');

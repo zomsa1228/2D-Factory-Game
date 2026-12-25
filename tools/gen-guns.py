@@ -448,12 +448,12 @@ MUZZLES = [
     ('muzzle_flash_3prong', '3叉フラッシュハイダー', {'noticeRange': 45, 'flash': 0.3, 'recoil': -0.03}, '見つかりにくさ小・マズルフラッシュ大きく減少', 'muz_flash_3prong', [('iron_plate', 3), ('screw', 8)]),
     ('muzzle_standard', '標準サプレッサー', {'noticeRange': 30, 'hipSpread': 0.15, 'suppressed': True}, '見つかりにくさ中・腰撃ち精度低下', 'muz_suppressor_rifle_qd', [('steel_pipe', 2), ('screw', 10)]),
     ('muzzle_cqb', '近接戦用サプレッサー', {'noticeRange': 30, 'suppressed': True}, '見つかりにくさ中', 'muz_suppressor_pistol_osprey', [('steel_pipe', 2), ('aluminum_casing', 2)]),
-    ('muzzle_light', '軽量サプレッサー', {'noticeRange': 25, 'recoil': -0.05, 'recoilRecovery': 0.25, 'hipSpread': 0.15, 'suppressed': True}, '見つかりにくさ大・反動の増え方減少・反動の戻り向上・腰撃ち精度低下', 'muz_suppressor_pistol_osprey', [('aluminum_casing', 3), ('steel_pipe', 1)]),
-    ('muzzle_long', 'ロングサプレッサー', {'noticeRange': 20, 'recoil': -0.05, 'recoilRecovery': 0.25, 'hipSpread': 0.15, 'adsSpread': 0.1, 'suppressed': True}, '見つかりにくさ大・反動の増え方減少・反動の戻り向上・腰撃ち精度低下・構え時のブレ増加', 'muz_suppressor_rifle_qd', [('steel_pipe', 4), ('aluminum_casing', 3), ('rubber', 2)]),
-    ('muzzle_composite', '複合サプレッサー', {'noticeRange': 15, 'recoil': -0.15, 'recoilRecovery': 0.25, 'hipSpread': 0.1, 'suppressed': True}, '見つかりにくさ大・反動減少・反動の増え方減少・反動の戻り向上・腰撃ち精度低下', 'muz_suppressor_rifle_qd', [('steel_pipe', 4), ('aluminum_casing', 4), ('heat_sink', 1)]),
+    ('muzzle_light', '軽量サプレッサー', {'noticeRange': 25, 'recoil': -0.1, 'hipSpread': 0.15, 'suppressed': True}, '見つかりにくさ大・反動の増え方減少・腰撃ち精度低下', 'muz_suppressor_pistol_osprey', [('aluminum_casing', 3), ('steel_pipe', 1)]),
+    ('muzzle_long', 'ロングサプレッサー', {'noticeRange': 20, 'recoil': -0.1, 'hipSpread': 0.15, 'adsSpread': 0.1, 'suppressed': True}, '見つかりにくさ大・反動の増え方減少・腰撃ち精度低下・構え時のブレ増加', 'muz_suppressor_rifle_qd', [('steel_pipe', 4), ('aluminum_casing', 3), ('rubber', 2)]),
+    ('muzzle_composite', '複合サプレッサー', {'noticeRange': 15, 'recoil': -0.2, 'hipSpread': 0.1, 'suppressed': True}, '見つかりにくさ大・反動減少・反動の増え方減少・腰撃ち精度低下', 'muz_suppressor_rifle_qd', [('steel_pipe', 4), ('aluminum_casing', 4), ('heat_sink', 1)]),
     ('muzzle_brake', 'マズルブレーキ', {'recoil': -0.1, 'flash': 1.3}, '反動軽減小（10％）・マズルフラッシュ増加', 'muz_brake_2port', [('steel_pipe', 1), ('screw', 6)]),
     ('muzzle_heavy_brake', '大型マズルブレーキ', {'recoil': -0.2, 'flash': 1.6, 'noticeRange': 70}, '反動軽減中（20％）・マズルフラッシュ増加・発砲音が遠くまで届く', 'muz_brake_tank_50cal', [('steel_pipe', 2), ('steel_beam', 2), ('screw', 8)]),
-    ('muzzle_compensator', 'コンペンセイター', {'recoil': -0.1, 'recoilRecovery': 0.15}, '反動軽減小（10％）・反動の戻り向上', 'muz_comp_pistol', [('iron_plate', 2), ('screw', 6)]),
+    ('muzzle_compensator', 'コンペンセイター', {'recoil': -0.15}, '反動軽減（15％）', 'muz_comp_pistol', [('iron_plate', 2), ('screw', 6)]),
     ('muzzle_choke', 'チョーク', {'pelletSpread': -0.25, 'fits': {'classes': ['shotgun']}}, '散弾の広がり減少（25％）', 'muz_choke_breacher', [('steel_pipe', 1), ('iron_rod', 2)]),
 ]
 

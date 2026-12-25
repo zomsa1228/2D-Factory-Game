@@ -93,7 +93,6 @@ export class PauseMenu {
     shift(game.pendingStrike, ['due']);
     shift(game.pendingShot, ['until']);
     shift(game.fishing?.state, ['until', 'biteUntil'], ms / 1000);
-    shift(game.fpAim, ['lastKickAt']);
     shift(game.fpAim?.cycle, ['start']);
     shift(game.fpAim?.view, ['fireAt']);
   }
