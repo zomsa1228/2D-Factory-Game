@@ -28,7 +28,7 @@ export function inputMode() {
 
 /**
  * 操作ごとの、スマホの画面のボタン名と、コントローラーのボタン。
- * pad が '@操作名' ならオプションで変えられる割り当て（gameSettings.js の PAD_ACTIONS）、それ以外は固定のボタン（gamepad.js）。
+ * pad が '@操作名' ならオプションで変えられる割り当て（gameSettings.js の PAD_ACTIONS）、それ以外は固定のボタン（gamepad.js）。組み合わせは [LB] の書式で文にする。
  * key は、キーボードの操作名が違うときだけ書く
  */
 const ACTIONS = {
@@ -39,12 +39,14 @@ const ACTIONS = {
   handbrake: { key: 'jump', touch: '「ブレーキ」', pad: 'A' },
   jump: { touch: '「ジャンプ」', pad: '@jump' },
   dash: { touch: '「ダッシュ」', pad: '@dash' },
-  slide: { touch: '「スライド」', pad: '@slide' },
+  slide: { touch: '「スライド」', pad: '@dash' },
   reload: { touch: '「リロード」', pad: '@reload' },
   attack: { mouse: '左クリック', touch: '右下の大きいボタン', pad: '@attack' },
   aim: { touch: '「構える」', pad: 'LT' },
-  view: { touch: '「視点」', pad: 'DPAD_UD' },
-  sonar: { touch: '「ソナー」', pad: '@sonar' },
+  fireMode: { touch: '「モード」', pad: 'DPAD_RIGHT' },
+  view: { touch: '「視点」', pad: '[LB]を押しながら[RS]の上下' },
+  melee: { touch: '「殴る」「銃剣」', pad: '@melee' },
+  sonar: { touch: '「ソナー」', pad: 'DPAD_DOWN' },
   hotbarNext: { touch: '画面の下の枠', pad: '@hotbarNext' },
   inventory: { touch: '「持ち物」', pad: '@inventory' },
   map: { touch: '「マップ」' },
@@ -58,13 +60,13 @@ const ACTIONS = {
   levelDown: { touch: '「低くする」', pad: 'LT' },
   liftMode: { touch: '「上下」', pad: 'L3' },
   curve: { key: 'slide', touch: '「カーブ」', pad: 'R3' },
-  targetNearest: { touch: '十字キーの ↑' },
+  targetNearest: { touch: '十字キーの ↑', pad: '@targetNearest' },
   targetLeft: { touch: '十字キーの ←', pad: 'DPAD_LEFT' },
   targetRight: { touch: '十字キーの →', pad: 'DPAD_RIGHT' },
   hotbarPrev: { touch: 'ホットバー', pad: '@hotbarPrev' },
   hotbarNext: { touch: 'ホットバー', pad: '@hotbarNext' },
-  zoomIn: { touch: '2本指で開く', pad: 'DPAD_UP' },
-  zoomOut: { touch: '2本指で閉じる', pad: 'DPAD_DOWN' },
+  zoomIn: { touch: '2本指で開く', pad: '[LB]を押しながら[RS]の上' },
+  zoomOut: { touch: '2本指で閉じる', pad: '[LB]を押しながら[RS]の下' },
   moveUp: { touch: 'スティックの上', pad: 'LS' },
   moveDown: { touch: 'スティックの下', pad: 'LS' },
   moveLeft: { touch: 'スティックの左', pad: 'LS' },
@@ -84,6 +86,7 @@ function expandAction(name, all, mode) {
   if (mode === 'touch') return action.touch;
   if (mode === 'pad') {
     const button = action.pad?.startsWith('@') ? padButtonFor(action.pad.slice(1)) : action.pad;
+    if (button?.includes('[')) return button; // いくつかのボタンの組み合わせ
     return button ? `[${button}]` : '（ボタン未設定）';
   }
   if (action.mouse) return action.mouse;

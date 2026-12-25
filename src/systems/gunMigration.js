@@ -8,6 +8,9 @@
  *
  * gunsVersion 3（2026-12-16 銃の全面入替）: 弾を7種にまとめた。銃のIDはそのまま（モデルだけ替わった）。
  * - アサルトライフル弾・バトルライフル弾 → ライフル弾、DMR弾 → スナイパー弾、拳銃弾・リボルバー弾 → ハンドガン弾
+ *
+ * gunsVersion 4（2026-12-25）: アイアンサイトの部品をなくした（サイトの枠が空なら銃の照準で狙う）。持っていた物は鉄板になる。
+ * - レーザー・ライトはアンダーバレルの枠からサイドの枠へ移した
  */
 export const GUN_ID_MAP = {
   pistol: 'gun_sv96',
@@ -34,6 +37,10 @@ export const AMMO_ID_MAP = {
   ammo_revolver: 'ammo_handgun',
 };
 
+/** なくなったアイアンサイトの部品（gunsVersion 4） */
+const IRON_SIGHT_MAP = { sight_iron_aperture: 'iron_plate', sight_iron_notch: 'iron_plate', sight_iron_pistol: 'iron_plate' };
+const isIronSight = (id) => Object.hasOwn(IRON_SIGHT_MAP, id);
+
 /** 文字列・オブジェクトのキーで旧IDに一致する物を書き換えた写しを返す */
 function rewrite(value, map = GUN_ID_MAP) {
   if (typeof value === 'string') return (Object.hasOwn(map, value) ? map[value] : value);
@@ -54,10 +61,32 @@ function rewrite(value, map = GUN_ID_MAP) {
 
 /** セーブ（JSON を読んだ物）を書き換える。新しいセーブ（gunsVersion あり）はそのまま */
 export function migrateGunIds(saved) {
-  if (!saved) return saved;
-  if (saved.gunsVersion >= 3) return saved;
-  if (saved.gunsVersion === 2) return { ...rewrite(saved, AMMO_ID_MAP), gunsVersion: 3 };
-  return migrateFromV1(saved);
+  if (!saved || saved.gunsVersion >= 4) return saved;
+  if (saved.gunsVersion === 3) return migrateFromV3(saved);
+  if (saved.gunsVersion === 2) return migrateFromV3(rewrite(saved, AMMO_ID_MAP));
+  return migrateFromV3(migrateFromV1(saved));
+}
+
+function migrateFromV3(saved) {
+  const returned = [...(saved.gunMigrationReturned ?? [])];
+  const loadouts = {};
+  for (const [gun, slots] of Object.entries(saved.gunsmith?.loadouts ?? {})) {
+    const next = {};
+    for (const [slot, value] of Object.entries(slots ?? {})) {
+      for (const id of [value].flat()) {
+        if (isIronSight(id)) returned.push(IRON_SIGHT_MAP[id]);
+        else {
+          const to = slot === 'underbarrel' && /^under_/.test(id) ? 'side' : slot;
+          (next[to] ??= []).push(id);
+        }
+      }
+    }
+    loadouts[gun] = next;
+  }
+  const out = rewrite(saved, IRON_SIGHT_MAP);
+  if (saved.gunsmith) out.gunsmith = { ...out.gunsmith, loadouts };
+  if (returned.length) out.gunMigrationReturned = returned.map((id) => (isIronSight(id) ? IRON_SIGHT_MAP[id] : id));
+  return { ...out, gunsVersion: 4 };
 }
 
 function migrateFromV1(saved) {
@@ -69,5 +98,5 @@ function migrateFromV1(saved) {
   const out = rewrite(rest);
   out.gunsmith = { version: 2, loadouts: {} };
   out.gunMigrationReturned = returned; // 読み込み後に持ち物へ戻す（main.applySave）
-  return { ...rewrite(out, AMMO_ID_MAP), gunsVersion: 3 };
+  return rewrite(out, AMMO_ID_MAP);
 }

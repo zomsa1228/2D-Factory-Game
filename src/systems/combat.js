@@ -102,6 +102,14 @@ export class Combat {
 
   /** 槍: 向いた方向へ一直線に突き、最初に当たった1体だけ（2026-12-05 ユーザー「槍は単体」） */
   thrust(origin, angle, equip, tick) {
+    const target = this.thrustTarget(origin, angle, equip);
+    this.setCooldown(tick, equip);
+    if (target) this.damage(target, equip.damage, tick);
+    return target;
+  }
+
+  /** 向いた方向の一直線（range まで、左右 width）で、最初に当たる1体 */
+  thrustTarget(origin, angle, equip) {
     const dirX = Math.sin(angle);
     const dirZ = Math.cos(angle);
     let best = null;
@@ -114,8 +122,6 @@ export class Combat {
       if (side > (equip.width ?? 0.4) + target.radius) continue;
       if (!best || along < best.along) best = { target, along };
     }
-    this.setCooldown(tick, equip);
-    if (best) this.damage(best.target, equip.damage, tick);
     return best?.target ?? null;
   }
 

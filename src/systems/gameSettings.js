@@ -11,7 +11,7 @@ import { isTextScale, isUiScale } from '../ui/viewScale.js';
 const STORAGE_KEY = 'factory-proto.settings.v1';
 /** キーボードの初期割り当ての版。上がったら保存済みのキー割り当てを初期値に戻す（2026-12-03 ユーザー指示で Q 建築 / E 乗り降り / R リロードに変更） */
 const KEYS_VERSION = 2;
-const PAD_VERSION = 2; // 2: 調べる A・攻撃/使う RT・ジャンプ X・リロード R3（2026-12-05）
+const PAD_VERSION = 3; // 2: 調べる A・攻撃/使う RT・ジャンプ X・リロード R3（2026-12-05）。3: ジャンプ A・調べる/リロード X・ダッシュ/スライディング L3・一番近い物 B・殴る R3（2026-12-25）
 
 /** キーボードで変えられる操作（Esc は「戻る・オプション」、1〜9 はホットバーに固定） */
 export const KEY_ACTIONS = [
@@ -26,7 +26,8 @@ export const KEY_ACTIONS = [
   { id: 'vehicle', label: '乗り降り', group: '行動' },
   { id: 'sonar', label: 'ソナー（探す資源を選んで調査）', group: '行動' },
   { id: 'reload', label: 'リロード（銃）', group: '行動' },
-  { id: 'aim', label: '構える（銃・弓。押すたびに切り替え。右クリックは押している間）', group: '行動' },
+  { id: 'fireMode', label: '射撃モードの切り替え（単発・バースト・連射）', group: '行動' },
+  { id: 'melee', label: '銃で殴る・銃剣で突く（銃剣付きは長押しで突撃）', group: '行動' },
   { id: 'view', label: '一人称視点 ⇔ 三人称視点', group: 'カメラ' },
   { id: 'inventory', label: '持ち物', group: '行動' },
   { id: 'targetLeft', label: '調べる対象（↓）を左の隣へ（マウスは合わせる・クリックでも選べる）', group: '行動' },
@@ -54,11 +55,12 @@ export const DEFAULT_KEYS = {
   slide: ['KeyC', 'ControlLeft'],
   interact: ['KeyF'],
   vehicle: ['KeyE'],
-  // ソナーはアイテムではなく、いつでも使える常備機能（2026-12-03 ユーザー指示「Vキーで常時使えるように」）。
+  // ソナーはアイテムではなく、いつでも使える常備機能（2026-12-03 ユーザー指示）。V は 2026-12-25 に銃剣へ譲った
+  sonar: ['KeyN'],
   // V は建築中の「上下の方式」と同じだが、場面が違うので両方に効く
-  sonar: ['KeyV'],
+  melee: ['KeyV'],
   reload: ['KeyR'],
-  aim: ['KeyB'],
+  fireMode: ['KeyB'], // 2026-12-25 ユーザー「構えボタンはキーボードにいらない」: 構えるのは右クリックだけ
   view: ['KeyH'], // 一人称視点の切り替え（2026-12-10）
   // 調べる対象の左右切り替え（2026-12-05 ユーザー: パッドと同じ左右を全端末に）。X は建築中の撤去と同じだが場面が違う
   targetLeft: ['KeyZ'],
@@ -87,13 +89,13 @@ export function isReservedKey(code) {
 /** コントローラーで変えられる操作（探索中）。建築・画面の操作とメニュー（≡）は固定 */
 export const PAD_ACTIONS = [
   { id: 'jump', label: 'ジャンプ' },
-  { id: 'slide', label: 'スライディング・しゃがむ' },
   { id: 'interact', label: '調べる・採掘・乗る' },
   { id: 'reload', label: 'リロード（銃）' },
+  { id: 'melee', label: '銃で殴る・銃剣で突く（銃剣付きは長押しで突撃）' },
   { id: 'build', label: '建築モード' },
-  { id: 'dash', label: 'ダッシュ' },
+  { id: 'dash', label: 'ダッシュ（ダッシュ中にもう一度でスライディング・止まって長押しでしゃがむ）' },
+  { id: 'targetNearest', label: '一番近い物を選ぶ（調べる対象）' },
   { id: 'attack', label: '攻撃・使う（ホットバーで選んでいる物で変わる。武器=攻撃、食べ物=食べる、種=蒔く）' },
-  { id: 'sonar', label: 'ソナー' },
   { id: 'inventory', label: '持ち物' },
   { id: 'hotbarPrev', label: 'ホットバー 前' },
   { id: 'hotbarNext', label: 'ホットバー 次' },
@@ -102,14 +104,15 @@ export const PAD_ACTIONS = [
 /** ボタン名（padGlyphs の名前と同じ） → standard 配置のボタン番号は gamepad.js の PAD */
 export const DEFAULT_PAD = {
   // 2026-12-05 ユーザー「コントローラー 調べる A、攻撃/使う RT」: ジャンプは X、リロードは右スティック押し込みへ
-  jump: ['X'],
-  slide: ['B'],
-  interact: ['A'],
-  reload: ['R3'],
+  // 2026-12-25 ユーザー決定: ジャンプは A、調べるは X。銃を持っている間の X は短押しでリロード・長押しで調べる
+  jump: ['A'],
+  targetNearest: ['B'],
+  interact: ['X'],
+  reload: ['X'],
+  melee: ['R3'],
   build: ['Y'],
-  dash: ['LT'],
+  dash: ['L3', 'LT'], // LT は、銃・弓を持っている間は構える（ソナーは十字↓で固定。2026-12-25 ユーザー決定）
   attack: ['RT'],
-  sonar: ['L3'],
   inventory: ['VIEW'],
   hotbarPrev: ['LB'],
   hotbarNext: ['RB'],
@@ -232,8 +235,10 @@ export class GameSettings {
     for (const [action, list] of Object.entries(stored.pad ?? {})) {
       if (this.pad[action] && Array.isArray(list)) this.pad[action] = list.filter((name) => PAD_BINDABLE.includes(name)).slice(0, 2);
     }
-    // 2026-12-03: ダッシュの初期値が LT・L3 だった頃の保存は、L3 をソナーへ譲る（ソナーを割り当てたことがない場合だけ）
-    if (stored.pad && !stored.pad.sonar && this.pad.dash.join() === 'LT,L3') this.pad.dash = ['LT'];
+    // 2026-12-25: ソナーの初期値が V だった頃の保存は、V を銃剣へ譲って N にする（N を別の操作に使っていれば空ける）
+    if (stored.keys && !stored.keys.melee && this.keys.sonar.join() === 'KeyV') {
+      this.keys.sonar = Object.values(this.keys).some((list) => list.includes('KeyN')) ? [] : ['KeyN'];
+    }
     // 後から増えた操作（保存した割り当てに無いもの）は、ほかの操作で使っているキー・ボタンを初期値から外す
     for (const [map, stored_] of [[this.keys, stored.keys], [this.pad, stored.pad]]) {
       if (!stored_) continue;

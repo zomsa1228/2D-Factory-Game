@@ -545,6 +545,11 @@ export function createWeaponRig(scene, ctx) {
     currentSlash() { return st.slash ?? null; },
     /** 構えているか（押している間など）。true の間は構え続ける。charge = 弓の引き絞り（0〜1） */
     setAiming(on, charge = 0) { st.aiming = Boolean(on); st.charge = clamp(charge, 0, 1); },
+    /** 銃で殴る・銃剣で突く（量は systems/gunMelee.js: thrust = 突き出す -1〜1、bash = 横に倒す 0〜1、charging = 突撃中）。その間は銃を手に取る */
+    setThrust({ thrust, bash, busy, charging }) {
+      st.thrust = thrust; st.bash = bash; st.charging = charging;
+      if (busy && st.spec?.kind === 'gun') { st.aimHold = Math.max(st.aimHold, 0.35); st.aimW = Math.max(st.aimW, 0.6); }
+    },
     /** 釣り竿を使っているか（浮きを投げてから引くまで） */
     setUsing(on) { st.using = Boolean(on); },
     /** 背中のピッケル・斧を手へ動かし、着いたら消す（その後は GLB の道具を見せる） */
@@ -771,10 +776,13 @@ export function createWeaponRig(scene, ctx) {
       twistBody(tw);
       faceFront(tw);
     }
+    const thrust = st.thrust ?? 0;
+    if (thrust) ctx.addRot('spine', Vector3.Right(), 0.22 * thrust * LEAN_SIGN); // 銃剣: 前のめりに突く
     ctx.addRot('upper_chest', Vector3.Right(), -0.06 * recoil * LEAN_SIGN);
     ctx.updateChain(nodes['hand.R']); ctx.updateChain(nodes['hand.L']);
     const shR = nodes['upper_arm.R'].getAbsolutePosition().clone();
-    const back = fwd.scale(-0.05 * recoil).add(upW.scale(0.02 * recoil));
+    // 銃剣は床尾を肩から離し、少し低い所から前へ突き出す
+    const back = fwd.scale(-0.05 * recoil + 0.34 * thrust).add(upW.scale(0.02 * recoil - (st.charging ? 0.2 : 0.1) * Math.abs(thrust)));
 
     // ライフル: 低く構えた姿勢（ready）と肩付け（aim）を混ぜる。どちらも両手
     const ready = poses.ready; const aim = poses.aim;
@@ -810,6 +818,8 @@ export function createWeaponRig(scene, ctx) {
     // リロード中は胸の前で銃口を少し上げ、弾倉を見せる
     const tilt = reloading ? (spec.clipReload ? 0.7 : Math.sin(Math.PI * clamp(ru / RELOAD.base, 0, 1))) : 0;
     if (tilt > 0) dir = Vector3.Lerp(dir, Vector3.Lerp(readyDir, upW, 0.45).normalize(), tilt * 0.6).normalize();
+    // 殴る: 銃を横に倒して、銃の横腹で押す
+    if (st.bash) dir = Vector3.Lerp(dir, toWorldN(new Vector3(-0.75, 0.55, -0.35)), st.bash * 0.8).normalize();
     const up = upW;
     // 肩付けのときの手首: 床尾を肩に当てた銃の握りの位置から逆算
     const readyWrist = shR.add(Vector3.TransformNormal(v3(ready.wrist), rm));

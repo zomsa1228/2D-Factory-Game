@@ -858,10 +858,11 @@
         "reloadStyle": "lever",
         "year": 1855,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -904,10 +905,11 @@
         "reloadStyle": "clip",
         "year": 1896,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -946,10 +948,11 @@
         "reloadStyle": "mag",
         "year": 1908,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -988,10 +991,11 @@
         "reloadStyle": "mag",
         "year": 1924,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1030,10 +1034,11 @@
         "reloadStyle": "mag",
         "year": 1925,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1072,10 +1077,11 @@
         "reloadStyle": "mag",
         "year": 1982,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1117,7 +1123,8 @@
           "sight": 1,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1156,10 +1163,11 @@
         "reloadStyle": "mag",
         "year": 1984,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1198,10 +1206,11 @@
         "reloadStyle": "mag",
         "year": 1985,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1240,10 +1249,11 @@
         "reloadStyle": "mag",
         "year": 1993,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1282,10 +1292,11 @@
         "reloadStyle": "mag",
         "year": 1998,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1324,10 +1335,11 @@
         "reloadStyle": "gate",
         "year": 1847,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1369,10 +1381,11 @@
         "reloadStyle": "gate",
         "year": 1858,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1414,10 +1427,11 @@
         "reloadStyle": "gate",
         "year": 1876,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1459,10 +1473,11 @@
         "reloadStyle": "cylinder",
         "year": 1955,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1503,10 +1518,11 @@
         "reloadStyle": "cylinder",
         "year": 1955,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1547,10 +1563,11 @@
         "reloadStyle": "cylinder",
         "year": 1973,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1591,10 +1608,11 @@
         "reloadStyle": "cylinder",
         "year": 2003,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -1635,19 +1653,24 @@
         "reloadStyle": "mag",
         "year": 1961,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
         "family": "pistol",
         "country": "その他",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "handgun": true,
         "reloadSeconds": 1.6
       },
-      "note": "マシンピストル（1961年）。フルオート・マガジン交換。ダメージ20・レート850・マガジン20"
+      "note": "マシンピストル（1961年）。単発・フルオート切り替え・マガジン交換。ダメージ20・レート850・マガジン20"
     },
     {
       "id": "gun_micro_uzi",
@@ -1677,19 +1700,24 @@
         "reloadStyle": "mag",
         "year": 1986,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
         "family": "pistol",
         "country": "その他",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "handgun": true,
         "reloadSeconds": 1.6
       },
-      "note": "マシンピストル（1986年）。フルオート・マガジン交換。ダメージ25・レート1250・マガジン32"
+      "note": "マシンピストル（1986年）。単発・フルオート切り替え・マガジン交換。ダメージ25・レート1250・マガジン32"
     },
     {
       "id": "gun_glock18c",
@@ -1719,19 +1747,24 @@
         "reloadStyle": "mag",
         "year": 1996,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 2,
         "family": "pistol",
         "country": "その他",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "handgun": true,
         "reloadSeconds": 1.6
       },
-      "note": "マシンピストル（1996年）。フルオート・マガジン交換。ダメージ25・レート1200・マガジン33"
+      "note": "マシンピストル（1996年）。単発・フルオート切り替え・マガジン交換。ダメージ25・レート1200・マガジン33"
     },
     {
       "id": "gun_thompson",
@@ -1761,18 +1794,23 @@
         "reloadStyle": "mag",
         "year": 1928,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "smg",
         "country": "アメリカ",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.0
       },
-      "note": "SMG（1928年）。フルオート・マガジン交換。ダメージ28・レート700・マガジン50"
+      "note": "SMG（1928年）。単発・フルオート切り替え・マガジン交換。ダメージ28・レート700・マガジン50"
     },
     {
       "id": "gun_mp40",
@@ -1802,10 +1840,11 @@
         "reloadStyle": "mag",
         "year": 1940,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -1843,18 +1882,23 @@
         "reloadStyle": "mag",
         "year": 1941,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "smg",
         "country": "ソ連・ロシア",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.0
       },
-      "note": "SMG（1941年）。フルオート・マガジン交換。ダメージ22・レート900・マガジン71"
+      "note": "SMG（1941年）。単発・フルオート切り替え・マガジン交換。ダメージ22・レート900・マガジン71"
     },
     {
       "id": "gun_uzi",
@@ -1884,18 +1928,23 @@
         "reloadStyle": "mag",
         "year": 1954,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "smg",
         "country": "その他",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.0
       },
-      "note": "SMG（1954年）。フルオート・マガジン交換。ダメージ25・レート600・マガジン32"
+      "note": "SMG（1954年）。単発・フルオート切り替え・マガジン交換。ダメージ25・レート600・マガジン32"
     },
     {
       "id": "gun_mp5a3",
@@ -1928,15 +1977,21 @@
           "sight": 1,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "smg",
         "country": "ドイツ",
+        "fixedSight": "sight_reddot_circle",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.0
       },
-      "note": "SMG（1966年）。フルオート・マガジン交換。ダメージ26・レート800・マガジン30"
+      "note": "SMG（1966年）。単発・フルオート切り替え・マガジン交換。ダメージ26・レート800・マガジン30"
     },
     {
       "id": "gun_p90",
@@ -1969,15 +2024,20 @@
           "sight": 1,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "smg",
         "country": "その他",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.0
       },
-      "note": "SMG（1990年）。フルオート・マガジン交換。ダメージ22・レート900・マガジン50"
+      "note": "SMG（1990年）。単発・フルオート切り替え・マガジン交換。ダメージ22・レート900・マガジン50"
     },
     {
       "id": "gun_mp7a1",
@@ -2010,15 +2070,20 @@
           "sight": 1,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "smg",
         "country": "ドイツ",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.0
       },
-      "note": "SMG（2001年）。フルオート・マガジン交換。ダメージ22・レート950・マガジン40"
+      "note": "SMG（2001年）。単発・フルオート切り替え・マガジン交換。ダメージ22・レート950・マガジン40"
     },
     {
       "id": "gun_vector",
@@ -2052,14 +2117,22 @@
           "muzzle": 1,
           "barrel": 1,
           "underbarrel": 1,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "smg",
         "country": "アメリカ",
+        "fireModes": [
+          "single",
+          "burst",
+          "auto"
+        ],
+        "burst": 2,
+        "burstGapSeconds": 0.35,
         "reloadSeconds": 2.0
       },
-      "note": "SMG（2009年）。フルオート・マガジン交換。ダメージ28・レート1200・マガジン33"
+      "note": "SMG（2009年）。単発・バースト・フルオート切り替え・マガジン交換。ダメージ28・レート1200・マガジン33"
     },
     {
       "id": "gun_evo3",
@@ -2093,14 +2166,22 @@
           "muzzle": 1,
           "barrel": 1,
           "underbarrel": 1,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "smg",
         "country": "その他",
+        "fireModes": [
+          "single",
+          "burst",
+          "auto"
+        ],
+        "burst": 3,
+        "burstGapSeconds": 0.35,
         "reloadSeconds": 2.0
       },
-      "note": "SMG（2009年）。フルオート・マガジン交換。ダメージ25・レート1150・マガジン30"
+      "note": "SMG（2009年）。単発・バースト・フルオート切り替え・マガジン交換。ダメージ25・レート1150・マガジン30"
     },
     {
       "id": "gun_mp46",
@@ -2134,14 +2215,19 @@
           "muzzle": 1,
           "barrel": 1,
           "underbarrel": 1,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "smg",
         "country": "アメリカ",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 1.5
       },
-      "note": "SMG（2013年）。フルオート・マガジン交換。ダメージ26・レート830・マガジン30"
+      "note": "SMG（2013年）。単発・フルオート切り替え・マガジン交換。ダメージ26・レート830・マガジン30"
     },
     {
       "id": "gun_m1_carbine",
@@ -2171,10 +2257,11 @@
         "reloadStyle": "mag",
         "year": 1942,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -2216,14 +2303,19 @@
           "muzzle": 1,
           "barrel": 1,
           "underbarrel": 1,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "rifle",
         "country": "アメリカ",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.0
       },
-      "note": "カービン（1994年）。フルオート・マガジン交換。ダメージ25・レート900・マガジン30"
+      "note": "カービン（1994年）。単発・フルオート切り替え・マガジン交換。ダメージ25・レート900・マガジン30"
     },
     {
       "id": "gun_ak6d",
@@ -2253,18 +2345,23 @@
         "reloadStyle": "mag_ak",
         "year": 1959,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "rifle",
         "country": "ソ連・ロシア",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.3
       },
-      "note": "アサルトライフル（1959年）。フルオート・マガジン交換（AK式）。ダメージ35・レート600・マガジン30"
+      "note": "アサルトライフル（1959年）。単発・フルオート切り替え・マガジン交換（AK式）。ダメージ35・レート600・マガジン30"
     },
     {
       "id": "gun_vss",
@@ -2297,17 +2394,23 @@
           "sight": 1,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "sniper",
         "country": "ソ連・ロシア",
+        "fixedSight": "scope_4x_cross",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "quiet": true,
         "noticeRange": 25,
         "reloadSeconds": 2.2
       },
-      "note": "アサルトライフル（1987年）。フルオート・マガジン交換（AK式）。ダメージ30・レート700・マガジン20"
+      "note": "アサルトライフル（1987年）。単発・フルオート切り替え・マガジン交換（AK式）。ダメージ30・レート700・マガジン20"
     },
     {
       "id": "gun_sg550",
@@ -2340,15 +2443,24 @@
           "sight": 1,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "rifle",
         "country": "その他",
+        "fixedSight": "scope_4x_cross",
+        "fireModes": [
+          "single",
+          "burst",
+          "auto"
+        ],
+        "burst": 3,
+        "burstGapSeconds": 0.35,
         "reloadSeconds": 2.2
       },
-      "note": "アサルトライフル（1990年）。フルオート・マガジン交換（AK式）。ダメージ24・レート700・マガジン30"
+      "note": "アサルトライフル（1990年）。単発・バースト・フルオート切り替え・マガジン交換（AK式）。ダメージ24・レート700・マガジン30"
     },
     {
       "id": "gun_ak214",
@@ -2381,19 +2493,25 @@
           "sight": 1,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "rifle",
         "country": "ソ連・ロシア",
+        "fixedSight": "scope_4x_cross",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.2
       },
-      "note": "アサルトライフル（1991年）。フルオート・マガジン交換（AK式）。ダメージ20・レート650・マガジン30"
+      "note": "アサルトライフル（1991年）。単発・フルオート切り替え・マガジン交換（AK式）。ダメージ20・レート650・マガジン30"
     },
     {
       "id": "gun_mk22",
-      "name": "Mk 22 EBR",
+      "name": "Mk 14 EBR",
       "category": "equipment",
       "color": "#3c4248",
       "stackSize": 1,
@@ -2419,19 +2537,24 @@
         "reloadStyle": "mag_ak",
         "year": 2004,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
           "underbarrel": 1,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "sniper",
         "country": "アメリカ",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "builtInScope": 4,
         "reloadSeconds": 2.6
       },
-      "note": "アサルトライフル（2004年）。単発・マガジン交換（AK式）。ダメージ41・レート257・マガジン20"
+      "note": "アサルトライフル（2004年）。単発・フルオート切り替え・マガジン交換（AK式）。ダメージ41・レート257・マガジン20"
     },
     {
       "id": "gun_m38",
@@ -2465,14 +2588,19 @@
           "muzzle": 1,
           "barrel": 1,
           "underbarrel": 1,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "rifle",
         "country": "ドイツ",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.0
       },
-      "note": "アサルトライフル（2005年）。フルオート・マガジン交換。ダメージ26・レート830・マガジン30"
+      "note": "アサルトライフル（2005年）。単発・フルオート切り替え・マガジン交換。ダメージ26・レート830・マガジン30"
     },
     {
       "id": "gun_scar_l",
@@ -2506,14 +2634,19 @@
           "muzzle": 1,
           "barrel": 1,
           "underbarrel": 1,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "rifle",
         "country": "その他",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.0
       },
-      "note": "アサルトライフル（2009年）。フルオート・マガジン交換。ダメージ24・レート625・マガジン30"
+      "note": "アサルトライフル（2009年）。単発・フルオート切り替え・マガジン交換。ダメージ24・レート625・マガジン30"
     },
     {
       "id": "gun_aug",
@@ -2546,15 +2679,20 @@
           "sight": 1,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "rifle",
         "country": "その他",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.0
       },
-      "note": "ブルパップ（1977年）。フルオート・マガジン交換。ダメージ24・レート680・マガジン30"
+      "note": "ブルパップ（1977年）。単発・フルオート切り替え・マガジン交換。ダメージ24・レート680・マガジン30"
     },
     {
       "id": "gun_famas",
@@ -2584,18 +2722,26 @@
         "reloadStyle": "mag",
         "year": 1978,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "rifle",
         "country": "その他",
+        "fireModes": [
+          "single",
+          "burst",
+          "auto"
+        ],
+        "burst": 3,
+        "burstGapSeconds": 0.35,
         "reloadSeconds": 2.0
       },
-      "note": "ブルパップ（1978年）。フルオート・マガジン交換。ダメージ24・レート1000・マガジン25"
+      "note": "ブルパップ（1978年）。単発・バースト・フルオート切り替え・マガジン交換。ダメージ24・レート1000・マガジン25"
     },
     {
       "id": "gun_l85a2",
@@ -2625,19 +2771,24 @@
         "reloadStyle": "mag",
         "year": 1985,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
           "underbarrel": 1,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "rifle",
         "country": "その他",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "builtInScope": 4,
         "reloadSeconds": 2.0
       },
-      "note": "ブルパップ（1985年）。フルオート・マガジン交換。ダメージ24・レート610・マガジン30"
+      "note": "ブルパップ（1985年）。単発・フルオート切り替え・マガジン交換。ダメージ24・レート610・マガジン30"
     },
     {
       "id": "gun_qbz95",
@@ -2670,15 +2821,21 @@
           "sight": 1,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "rifle",
         "country": "その他",
+        "fixedSight": "scope_3x_cross",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.2
       },
-      "note": "ブルパップ（1995年）。フルオート・マガジン交換（AK式）。ダメージ24・レート650・マガジン30"
+      "note": "ブルパップ（1995年）。単発・フルオート切り替え・マガジン交換（AK式）。ダメージ24・レート650・マガジン30"
     },
     {
       "id": "gun_tavor",
@@ -2712,14 +2869,19 @@
           "muzzle": 1,
           "barrel": 1,
           "underbarrel": 1,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "rifle",
         "country": "その他",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.0
       },
-      "note": "ブルパップ（2009年）。フルオート・マガジン交換。ダメージ24・レート900・マガジン30"
+      "note": "ブルパップ（2009年）。単発・フルオート切り替え・マガジン交換。ダメージ24・レート900・マガジン30"
     },
     {
       "id": "gun_fal",
@@ -2749,18 +2911,23 @@
         "reloadStyle": "mag",
         "year": 1953,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "rifle",
         "country": "その他",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.0
       },
-      "note": "重AR（1953年）。フルオート・マガジン交換。ダメージ35・レート650・マガジン20"
+      "note": "重AR（1953年）。単発・フルオート切り替え・マガジン交換。ダメージ35・レート650・マガジン20"
     },
     {
       "id": "gun_g3a3",
@@ -2793,15 +2960,21 @@
           "sight": 1,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "rifle",
         "country": "ドイツ",
+        "fixedSight": "scope_4x_cross",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.0
       },
-      "note": "重AR（1959年）。フルオート・マガジン交換。ダメージ35・レート600・マガジン20"
+      "note": "重AR（1959年）。単発・フルオート切り替え・マガジン交換。ダメージ35・レート600・マガジン20"
     },
     {
       "id": "gun_scr17",
@@ -2814,7 +2987,7 @@
         "gunClass": "heavy_ar",
         "classLabel": "重AR",
         "model": "gun_dmr_scar_h_mk17",
-        "fireMode": "burst",
+        "fireMode": "single",
         "damage": 35,
         "rpm": 720,
         "cooldownSeconds": 0.0833,
@@ -2835,16 +3008,19 @@
           "muzzle": 1,
           "barrel": 1,
           "underbarrel": 1,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "rifle",
         "country": "その他",
-        "burst": 3,
-        "burstGapSeconds": 0.35,
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.5
       },
-      "note": "重AR（2009年）。バースト（3発）・マガジン交換。ダメージ35・レート720・マガジン20"
+      "note": "重AR（2009年）。単発・フルオート切り替え・マガジン交換。ダメージ35・レート720・マガジン20"
     },
     {
       "id": "gun_m1_garand",
@@ -2874,10 +3050,11 @@
         "reloadStyle": "clip",
         "year": 1936,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -2915,10 +3092,11 @@
         "reloadStyle": "mag_ak",
         "year": 1963,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -2957,10 +3135,11 @@
         "reloadStyle": "bolt_mag",
         "year": 1988,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -3000,10 +3179,11 @@
         "reloadStyle": "mag",
         "year": 1989,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -3042,10 +3222,11 @@
         "reloadStyle": "bolt_mag",
         "year": 1996,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -3085,10 +3266,11 @@
         "reloadStyle": "bolt_mag",
         "year": 2009,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
           "underbarrel": 1,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -3128,10 +3310,11 @@
         "reloadStyle": "clip",
         "year": 1930,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -3171,10 +3354,11 @@
         "reloadStyle": "clip",
         "year": 1935,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -3213,10 +3397,11 @@
         "reloadStyle": "clip",
         "year": 1939,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -3255,10 +3440,11 @@
         "reloadStyle": "break",
         "year": 1900,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -3302,7 +3488,8 @@
           "sight": 1,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -3343,10 +3530,11 @@
         "reloadStyle": "tube_semi",
         "year": 1979,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -3389,10 +3577,11 @@
         "reloadStyle": "tube_pump",
         "year": 1987,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -3439,12 +3628,14 @@
           "sight": 1,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
         "family": "shotgun",
         "country": "ソ連・ロシア",
+        "fixedSight": "sight_reddot_circle",
         "pellets": 8,
         "pelletSpread": 10,
         "falloffRange": 7,
@@ -3483,7 +3674,8 @@
           "sight": 1,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -3526,10 +3718,11 @@
         "reloadStyle": "belt",
         "year": 1942,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -3567,10 +3760,11 @@
         "reloadStyle": "belt",
         "year": 1969,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -3608,18 +3802,23 @@
         "reloadStyle": "mag_ak",
         "year": 1974,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 3,
         "family": "lmg",
         "country": "ソ連・ロシア",
+        "fireModes": [
+          "single",
+          "auto"
+        ],
         "reloadSeconds": 2.2
       },
-      "note": "LMG（1974年）。フルオート・マガジン交換（AK式）。ダメージ20・レート600・マガジン45"
+      "note": "LMG（1974年）。単発・フルオート切り替え・マガジン交換（AK式）。ダメージ20・レート600・マガジン45"
     },
     {
       "id": "gun_m249",
@@ -3653,6 +3852,7 @@
           "muzzle": 1,
           "barrel": 1,
           "underbarrel": 1,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -3693,7 +3893,8 @@
           "sight": 1,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 1,
           "mod": 1
         },
         "attachmentLimit": 3,
@@ -3731,10 +3932,11 @@
         "reloadStyle": "lever",
         "year": 1860,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -3776,10 +3978,11 @@
         "reloadStyle": "lever",
         "year": 1860,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -3821,10 +4024,11 @@
         "reloadStyle": "lever",
         "year": 1873,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -3866,10 +4070,11 @@
         "reloadStyle": "single",
         "year": 1874,
         "slots": {
-          "sight": 1,
+          "sight": 0,
           "muzzle": 1,
           "barrel": 1,
-          "underbarrel": 1,
+          "underbarrel": 0,
+          "side": 0,
           "mod": 1
         },
         "attachmentLimit": 2,
@@ -3898,7 +4103,7 @@
       "color": "#d6b04a",
       "stackSize": 100,
       "iconModel": "ammo_556x45mm_nato",
-      "note": "無煙火薬の弾。M1 Carbine・M4A1 SOPMOD・Ak 6D・VSS Vintorez・SIG SG 550・AK-214・Mk 22 EBR・M38・FN SCAR-L・Steyr AUG A3・FAMAS F1・SA80 L85A2・QBZ-95・Tavor X95・FN FAL・H&K G3A3・SCR-17で使う。1発で1個使う"
+      "note": "無煙火薬の弾。M1 Carbine・M4A1 SOPMOD・Ak 6D・VSS Vintorez・SIG SG 550・AK-214・Mk 14 EBR・M38・FN SCAR-L・Steyr AUG A3・FAMAS F1・SA80 L85A2・QBZ-95・Tavor X95・FN FAL・H&K G3A3・SCR-17で使う。1発で1個使う"
     },
     {
       "id": "ammo_smg",
@@ -3952,51 +4157,6 @@
       "color": "#c9c2a8",
       "stackSize": 100,
       "note": "黒色火薬の次の火薬。混合機で硝酸と綿から作る（手作りはできない）。黒色火薬弾以外の弾の材料"
-    },
-    {
-      "id": "sight_iron_aperture",
-      "name": "アイアンサイト（アパーチャー）",
-      "category": "attachment",
-      "color": "#2a2f35",
-      "stackSize": 1,
-      "attachment": {
-        "slot": "sight",
-        "zoom": 1,
-        "sightType": "iron",
-        "reticle": "sights/iron-1-aperture.svg",
-        "model": "opt_backup_iron_flip"
-      },
-      "note": "サイト。倍率1倍"
-    },
-    {
-      "id": "sight_iron_notch",
-      "name": "アイアンサイト（ノッチ）",
-      "category": "attachment",
-      "color": "#2a2f35",
-      "stackSize": 1,
-      "attachment": {
-        "slot": "sight",
-        "zoom": 1,
-        "sightType": "iron",
-        "reticle": "sights/iron-2-notch.svg",
-        "model": "opt_backup_iron_flip"
-      },
-      "note": "サイト。倍率1倍"
-    },
-    {
-      "id": "sight_iron_pistol",
-      "name": "アイアンサイト（ピストル型）",
-      "category": "attachment",
-      "color": "#2a2f35",
-      "stackSize": 1,
-      "attachment": {
-        "slot": "sight",
-        "zoom": 1,
-        "sightType": "iron",
-        "reticle": "sights/iron-3-pistol.svg",
-        "model": "opt_backup_iron_flip"
-      },
-      "note": "サイト。倍率1倍"
     },
     {
       "id": "sight_reddot_dot",
@@ -4687,7 +4847,7 @@
         },
         "model": "ext_bayonet_m9"
       },
-      "note": "バレル。腰撃ちが安定する・照準時間増加"
+      "note": "バレル。銃剣の突き（長押しで銃剣突撃）が使える・腰撃ちが安定する・照準時間増加"
     },
     {
       "id": "grip_folding_vertical",
@@ -4898,16 +5058,29 @@
     },
     {
       "id": "under_laser",
-      "name": "レーザーサイト",
+      "name": "レーザーサイト（赤）",
       "category": "attachment",
       "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
-        "slot": "underbarrel",
-        "hipSpread": -0.2,
+        "slot": "side",
+        "laser": "#ff2a1f",
         "model": "rail_peq15_laser"
       },
-      "note": "アンダーバレル。腰撃ち精度向上（20％）"
+      "note": "サイド。構えていなくても、レーザーの当たっている所へ弾が飛ぶ"
+    },
+    {
+      "id": "under_laser_green",
+      "name": "レーザーサイト（緑）",
+      "category": "attachment",
+      "color": "#3a3f45",
+      "stackSize": 1,
+      "attachment": {
+        "slot": "side",
+        "laser": "#2bff4a",
+        "model": "rail_peq15_laser"
+      },
+      "note": "サイド。構えていなくても、レーザーの当たっている所へ弾が飛ぶ"
     },
     {
       "id": "under_flashlight",
@@ -4916,12 +5089,12 @@
       "color": "#3a3f45",
       "stackSize": 1,
       "attachment": {
-        "slot": "underbarrel",
+        "slot": "side",
         "adsMoveSpread": -0.15,
         "light": true,
         "model": "rail_flashlight_wml"
       },
-      "note": "アンダーバレル。移動中のADS精度向上・前を照らす"
+      "note": "サイド。移動中のADS精度向上・前を照らす"
     },
     {
       "id": "mod_quick_mag",

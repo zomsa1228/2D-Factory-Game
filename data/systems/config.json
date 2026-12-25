@@ -840,7 +840,14 @@
     "hitTolerancePx": 14,
     "aimHeight": 1.0,
     "targetRespawnSeconds": 5,
-    "facingHoldSeconds": 0.5
+    "facingHoldSeconds": 0.5,
+    "gunMelee": {
+      "_comment": "bash = 銃剣の無い銃で殴る、stab・charge = 銃剣（2026-12-25 ユーザー決定: 殴る10・突き28・突撃56、殴るのが届く距離は短剣と同じ、突きの届く距離と間隔は槍と同じ、突撃はダッシュの1.2倍・最大3秒・次まで3秒）。holdSeconds = 突きと長押しの境目",
+      "holdSeconds": 0.25,
+      "bash": { "damage": 10, "range": 1.9, "width": 0.4, "cooldownSeconds": 0.7 },
+      "stab": { "damage": 28, "range": 3.5, "width": 0.4, "cooldownSeconds": 0.7 },
+      "charge": { "damage": 56, "range": 1.6, "width": 0.4, "speedScale": 1.2, "maxSeconds": 3, "restSeconds": 3 }
+    }
   },
   "enemies": {
     "_comment": "仕様 #774〜#777（2026-12-24 ユーザー決定）。長さはマス、時間は秒。group は湧く数の上限（spawn.limits）の分け方。charge.windupRange は溜めを始める距離、retreatRange は突進のあと離れる距離。dazeSeconds は突進のあと動けない時間。hostile は近づくと襲い、water は逃げて、攻撃されたときだけ反撃する。",
@@ -869,7 +876,7 @@
     }
   },
   "hotbar": {
-    "_comment": "仕様8-5。2026-12-03 ユーザー指示でソナーは V キーの常備機能、2026-12-23 ユーザー指示でピッケル・斧も装備枠からここへ移した。固定スロットは無い。装備は手に入れると空きスロットへ自動で入る。",
+    "_comment": "仕様8-5。2026-12-03 ユーザー指示でソナーはキー1つで使う常備機能、2026-12-23 ユーザー指示でピッケル・斧も装備枠からここへ移した。固定スロットは無い。装備は手に入れると空きスロットへ自動で入る。",
     "fixed": []
   },
   "loadGuard": {

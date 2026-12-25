@@ -9,7 +9,7 @@ import { renderEnding } from './ending.js';
 import { el, itemIcon, formatNumber } from './dom.js';
 import { PowerView } from './powerView.js';
 import { MapView } from './mapView.js';
-import { ATTACHMENT_SLOTS } from '../systems/gunsmith.js';
+import { ATTACHMENT_SLOTS, FIRE_MODE_NAMES } from '../systems/gunsmith.js';
 import { HubState, progressText } from '../systems/hub.js';
 import { storageOf, isStorageDef, StorageBox, sortCounts } from '../systems/storage.js';
 import { itemSortCompare } from '../systems/inventory.js';
@@ -51,12 +51,12 @@ function roundBuffer(buffer) {
 function padHelpRows(settings) {
   const b = (action) => (settings?.pad[action] ?? []).map((name) => PAD_WORDS[name] ?? name).join('・') || '（なし）';
   return [
-    ['探索', `左スティック 移動 / 右スティック カメラ / ${b('jump')} ジャンプ / ${b('slide')} スライド / ${b('interact')} 調べる・採掘・乗る / ${b('build')} 建築`],
-    ['探索', `${b('attack')} 攻撃・使う（ホットバーで選んでいる物で変わる。武器=攻撃、食べ物=食べる、種=蒔く、道具=近くの物に使う、素手=選んだ施設を開く）/ ${b('sonar')} ソナー / ${b('reload')} リロード（銃）/ ${b('dash')} ダッシュ / 銃・弓を持っている間は LT 長押しで構える（一人称・右スティックで狙う）/ ${b('hotbarPrev')}・${b('hotbarNext')} ホットバー / 十字←→ 調べる対象の左右切り替え / 十字↑↓ ズーム（一番近いときにもう一度↑で一人称視点、一人称視点の↓で三人称）/ メニュー(≡) オプション`],
-    ['調べる対象', `↓ の付いた設備などを ${b('interact')} で調べる / 十字←→ 左右の隣の対象に切り替え`],
+    ['探索', `左スティック 移動 / 右スティック カメラ / ${b('jump')} ジャンプ / ${b('targetNearest')} 一番近い物を選ぶ / ${b('interact')} 調べる・採掘・乗る / ${b('build')} 建築`],
+    ['探索', `${b('attack')} 攻撃・使う（ホットバーで選んでいる物で変わる。武器=攻撃、食べ物=食べる、種=蒔く、道具=近くの物に使う、素手=選んだ施設を開く）/ 十字↓ ソナー / ${b('reload')} リロード（銃を持っている間。「調べる」と同じボタンなら、短く押すとリロード・長く押すと調べる）/ ${b('melee')} 銃で殴る（銃剣付きは突く・長押しで突撃）/ LT を押しながら十字→ 射撃モード / ${b('dash')} ダッシュ（ダッシュ中にもう一度でスライディング、止まって長押しでしゃがむ）/ 銃・弓を持っている間は LT 長押しで構える（一人称・右スティックで狙う）/ ${b('hotbarPrev')}・${b('hotbarNext')} ホットバー / 十字←→ 調べる対象の左右切り替え / LB＋右スティック上下 カメラの距離（一番近いときにもう一度上で一人称視点、一人称視点の下で三人称。十字↑でも近づく）/ メニュー(≡) オプション`],
+    ['調べる対象', `↓ の付いた設備などを ${b('interact')} で調べる / ${b('targetNearest')} 一番近い物 / 十字←→ 左右の隣の対象に切り替え`],
     ['手に持つ道具', '選ばずに、近くの物へ使う。ピッケル=鉱石 / 斧=木 / クワ=畑（耕す・収穫・肥料）/ 鎌=周りの草 / 素手（ホットバーの端の先）=設備・乗り物を選ぶ'],
     ['メニュー', `${b('inventory')} 持ち物 / メニュー(≡) オプション（設定・操作設定・Mod。セーブ・マップ・クリエイティブもここから）`],
-    ['運転', `RT アクセル / LT ブレーキ（止まると後退）/ 左スティック ハンドル / A 強ブレーキ / B 降りる / ${b('inventory')} 積み荷（積み荷の無い乗り物は持ち物）/ 右スティック カメラ / 十字↑↓ ズーム`],
+    ['運転', `RT アクセル / LT ブレーキ（止まると後退）/ 左スティック ハンドル / A 強ブレーキ / B 降りる / ${b('inventory')} 積み荷（積み荷の無い乗り物は持ち物）/ 右スティック カメラ / LB＋右スティック上下 カメラの距離 / 十字↓ ソナー`],
     ...PAD_HELP,
   ];
 }
@@ -1860,7 +1860,7 @@ export class Panels {
     const partCells = ATTACHMENT_SLOTS.map((slot) => {
       const id = gunId ? gunsmith.installed(gunId, slot.id)[0] : null;
       const off = Boolean(gunId) && gunsmith.slotCount(gunId, slot.id) <= 0;
-      return cell(`gunsmith:${slot.id}`, this.attachmentEndpoint(building, slot), slot.name, id ? data.itemName(id) : off ? '元からスコープ' : slot.effect, { off });
+      return cell(`gunsmith:${slot.id}`, this.attachmentEndpoint(building, slot), slot.name, id ? data.itemName(id) : off ? (slot.id !== 'sight' ? 'この銃には付かない' : data.items.get(gunId).equip.builtInScope ? '元からスコープ' : 'アイアンサイトだけ') : slot.id === 'sight' && gunId ? (gunsmith.fixedSight(gunId) ? `付くのは${data.itemName(gunsmith.fixedSight(gunId))}だけ` : '空＝アイアンサイト') : slot.effect, { off });
     });
     const effects = gunId ? Object.values(gunsmith.loadout(gunId)).flat().map((id) => {
       const text = attachmentText(data.items.get(id).attachment) || data.items.get(id).note;
@@ -1975,8 +1975,8 @@ export class Panels {
       ]);
     };
     const text = (label, value) => el('div', { class: 'gunsmith__stat' }, [el('span', { class: 'gunsmith__stat-label', text: label }), el('span', { class: 'gunsmith__stat-value', text: value })]);
-    // 射撃モードはローマ数字（総合仕様）: Ⅰ 単発・Ⅱ バースト・Ⅲ フルオート
-    const MODE = { auto: 'Ⅲ フルオート', burst: `Ⅱ バースト（${base.burst ?? 3}発）`, single: 'Ⅰ 単発' };
+    // 射撃モードはローマ数字（総合仕様）: Ⅰ 単発・Ⅱ バースト・Ⅲ 連射
+    const modes = gunsmith.fireModes(gunId).map((mode) => `${FIRE_MODE_NAMES[mode].mark} ${FIRE_MODE_NAMES[mode].name}${mode === 'burst' ? `（${base.burst ?? 3}発）` : ''}`).join('・');
     const STYLE = {
       mag: 'マガジン交換', mag_ak: 'マガジン交換（AK式）', bolt_mag: 'ボルト＋マガジン', tube_pump: 'ポンプ＋1発ずつ', tube_semi: '1発ずつ', break: '中折れ（2発）',
       cylinder: 'スイングアウト（1発ずつ）', gate: 'ローディングゲート（1発ずつ）', clip: 'クリップ装填', belt: 'ベルト給弾', lever: 'レバーアクション（1発ずつ）', single: '単発装填',
@@ -1985,7 +1985,7 @@ export class Panels {
     return el('div', { class: 'gunsmith__stats' }, [
       el('h3', { class: 'panel__section', text: '性能' }),
       text('年式', base.year ? `${base.year}年${base.blackPowder ? '・黒色火薬' : ''}` : '—'),
-      text('射撃モード', MODE[base.fireMode] ?? 'Ⅰ 単発'),
+      text('射撃モード', modes),
       row(`ダメージ${base.pellets ? `×${base.pellets}` : ''}`, base.damage, now.damage),
       row('レート', base.rpm ?? 60 / base.cooldownSeconds, now.rpm ?? 60 / now.cooldownSeconds, '発/分'),
       row('反動（縦）', plain.recoil.vertical, now.recoil.vertical, '', 'down', 2),
@@ -1999,7 +1999,7 @@ export class Panels {
       text('装填', STYLE[base.reloadStyle] ?? ''),
       row('装填時間（空から）', reloadTime(plain), reloadTime(now), '秒', 'down', 1),
       text('弾', data.itemName(base.ammo)),
-      text('覗く', now.zoom ? `${data.itemName(now.sightId)}（×${now.zoom}）` : base.builtInScope ? `元から付いたスコープ（×${base.builtInScope}）` : 'サイトなし（銃の照準・×1.25）'),
+      text('覗く', now.zoom ? `${data.itemName(now.sightId)}（×${now.zoom}）` : base.builtInScope ? `元から付いたスコープ（×${base.builtInScope}）` : 'アイアンサイト（×1.2）'),
       base.gunClass === 'sniper' ? text('覗いたまま撃つ', now.scopeFire ? 'できる' : 'できない（エルゴノミクスの部品で可）') : null,
     ]);
   }
@@ -3106,7 +3106,7 @@ export class Panels {
         slider('padCameraSensitivity', 'コントローラーの感度', 0.2, 3, 0.1),
         check('invertX', '左右を反転する'),
         check('invertY', '上下を反転する'),
-        check('firstPersonView', `一人称視点で遊ぶ（${guideText('<kb>{view} キー・右上の目のボタン</kb><touch>{view} ボタン</touch><pad>一番近いときに[DPAD_UP]、戻るときは[DPAD_DOWN]</pad>')}でも切り替え）`, (on) => game.fpAim?.toggleView(on)),
+        check('firstPersonView', `一人称視点で遊ぶ（${guideText('<kb>{view} キー・右上の目のボタン</kb><touch>{view} ボタン</touch><pad>{view}</pad>')}でも切り替え）`, (on) => game.fpAim?.toggleView(on)),
         slider('fpFov', '一人称の視野角', FP_FOV_RANGE.min, FP_FOV_RANGE.max, 1, (value) => `${value}°`),
         slider('fpMotion', '一人称の揺れと傾き', 0, 100, 10, (value) => `${value}%`),
         check('driveCameraFollow', '運転中はカメラを車の後ろに回す'),
@@ -3945,7 +3945,9 @@ export class Panels {
       ['調べる・採掘・実行', `${k('interact')} / 対象をクリック`, '右下の大きい「使う」ボタン / 対象をタップ'],
       ['乗り降り', k('vehicle'), '乗り物を選んで「使う」ボタンで乗る / 「降りる」ボタン'],
       ['リロード（銃）', k('reload'), 'リロードボタン'],
-      ['構える（銃・弓、一人称）', `右クリック長押し（${k('aim')} で切り替え）。構えている間はマウスで視点・左クリックで画面の中央へ撃つ`, '「構える」ボタンで切り替え。画面をなぞって視点・攻撃ボタンで画面の中央へ撃つ'],
+      ['射撃モードの切り替え（単発・バースト・連射）', k('fireMode'), '「単発」「バースト」「連射」のボタン（切り替えられる銃だけ）'],
+      ['銃で殴る（銃剣付きは突く）', `${k('melee')}。銃剣付きは長押しで突撃`, '「殴る」ボタン。銃剣付きは「銃剣」ボタンで突く・長押しで突撃（銃を持っている間だけ）'],
+      ['構える（銃・弓、一人称）', `右クリック長押し。構えている間はマウスで視点・左クリックで画面の中央へ撃つ`, '「構える」ボタンで切り替え。画面をなぞって視点・攻撃ボタンで画面の中央へ撃つ'],
       ['一人称視点 ⇔ 三人称視点', `${k('view')} / 右上の目のボタン。一人称の間はマウスで視点（カーソルが外れたら画面をクリック）・画面の中央の「+」が調べる・攻撃する向き。銃・弓は構えずに撃つと腰だめ`, '「視点」ボタンで切り替え。画面をなぞって視点・画面の中央の「+」の先を調べる・攻撃する'],
       ['調べる対象（↓）', `マウスカーソルを合わせる（クリックでそのまま実行）/ ${k('targetLeft')} 左の隣 / ${k('targetRight')} 右の隣（名前の横の ‹ ⇄ › でも。最初は画面の左端・右端から）`, '十字キー（←→ 左右の隣。最初は左端・右端から・↑ 一番近いもの・↓ やめる）/ 対象をタップでそのまま実行'],
       ['カメラ回転（90°）', '右上の回転ボタン', '右上の回転ボタン'],
@@ -4144,12 +4146,14 @@ function attachmentText(att) {
   if (att.zoom) parts.push(`倍率×${att.zoom}`);
   if (att.noticeRange != null) parts.push(`気づかれる距離${att.noticeRange}マス`);
   if (att.recoil) parts.push(`反動${pct(att.recoil)}${att.recoil < 0 ? '軽減' : '増加'}`);
-  if (att.aimSpeed) parts.push(`構え${pct(att.aimSpeed)}速く`);
+  if (att.aimSpeed) parts.push(`構え${pct(att.aimSpeed)}${att.aimSpeed > 0 ? '速く' : '遅く'}`);
   if (att.raiseSpeed) parts.push('構え速度上昇');
-  if (att.flash != null) parts.push('マズルフラッシュ減少');
-  if (att.hipSpread) parts.push('腰撃ち精度低下');
-  if (att.adsSpread) parts.push('構え時のブレ増加');
-  if (att.adsMoveSpread) parts.push('移動中のADS精度低下');
+  if (att.flash != null) parts.push(`マズルフラッシュ${att.flash < 1 ? '減少' : '増加'}`);
+  if (att.hipSpread) parts.push(`腰撃ち精度${att.hipSpread < 0 ? '向上' : '低下'}`);
+  if (att.adsSpread) parts.push(`構え時のブレ${att.adsSpread < 0 ? '減少' : '増加'}`);
+  if (att.adsMoveSpread) parts.push(`移動中のADS精度${att.adsMoveSpread < 0 ? '向上' : '低下'}`);
+  if (att.laser) parts.push('構えなくてもレーザーの所へ弾が飛ぶ');
+  if (att.light) parts.push('前を照らす');
   if (att.adsMoveSpeed) parts.push('ADS中の移動速度低下');
   return parts.join('・');
 }

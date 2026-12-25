@@ -45,6 +45,7 @@ import { HOTBAR_SIZE, TOOLS } from '../systems/hotbar.js';
 import { itemIconUrl } from './itemIcons.js';
 import { toUiRect, uiWidth } from './viewScale.js';
 import { TOOL_TARGETS, heldToolTarget, targetVerb } from '../systems/handTools.js';
+import { FIRE_MODE_NAMES, firesWhileHeld } from '../systems/gunsmith.js';
 
 /** 通知の色に添えるアイコン（色だけに頼らない。DESIGN.md） */
 const TOAST_ICONS = { good: 'circle-check', warn: 'triangle-alert' };
@@ -272,13 +273,17 @@ export class Hud {
     // 銃・弓は構える（一人称）と狙いやすい（2026-12-09）。構えている間は画面の中央へ撃つ
     const fpType = equip && ['single', 'shotgun', 'auto', 'bow'].includes(equip.type);
     if (fpType && this.game.aiming) {
-      hint = `${equip.type === 'bow' ? '長く押して引き絞り、離して放つ' : equip.type === 'auto' ? '押している間、照準へ連射' : '押すと照準へ発射'}（<kb>マウスで視点</kb><touch>画面をなぞって視点</touch><pad>[RS]で視点</pad>）`;
+      hint = `${equip.type === 'bow' ? '長く押して引き絞り、離して放つ' : firesWhileHeld(equip) ? '押している間、照準へ連射' : '押すと照準へ発射'}（<kb>マウスで視点</kb><touch>画面をなぞって視点</touch><pad>[RS]で視点</pad>）`;
     } else if (fpType) hint += '。<kb>右クリック長押しで構える</kb><touch>「構える」で一人称</touch><pad>{aim}長押しで構える</pad>';
     this.game.touch?.setButtonLabels(this.buttonLabels());
     // 弾倉のある銃は残り弾数（リロード中はその表示）
     const ammo = this.game.ammoText?.(selected) ?? '';
     const labelText = selected && selected.tool !== 'hand_tool' ? `${hotbar.nameOf(selected)}${ammo ? `［${ammo}］` : ''}${hint ? `：${hint}` : ''}` : '';
     this.game.touch?.setReloadVisible?.(Boolean(this.game.canReload?.()));
+    const selective = this.game.selectiveGun?.();
+    this.game.touch?.setFireMode?.(selective ? FIRE_MODE_NAMES[this.game.gunsmith.fireMode(selective)] : null);
+    const gun = this.game.gunMelee?.gun();
+    this.game.touch?.setMelee?.(gun ? (gun.bayonet ? '銃剣' : '殴る') : null);
     this.game.touch?.setAimVisible?.(Boolean(this.game.fpAim?.weapon()), Boolean(this.game.aiming)); // 銃・弓を持っている間（2026-12-09）
     this.hotbarLabel.hidden = !labelText;
     setGuide(this.hotbarLabel, labelText);
@@ -960,7 +965,8 @@ export class Hud {
     const spare = game.inventory.count(equip.ammo);
     // クリエイティブは弾を使わないが、持っている数はそのまま見せる（持っていなければ ∞）
     const spareText = game.creative && spare <= 0 ? '∞' : `${spare}(${Math.floor(spare / equip.magazine)})`;
-    const signature = `${entry.item}|${loaded}|${spareText}|${reloading}`;
+    const mode = FIRE_MODE_NAMES[equip.fireMode] ?? FIRE_MODE_NAMES.single;
+    const signature = `${entry.item}|${loaded}|${spareText}|${reloading}|${mode.name}`;
     if (signature === this.ammoSignature) return;
     this.ammoSignature = signature;
     const data = game.data;
@@ -969,6 +975,7 @@ export class Hud {
     this.ammoBox.replaceChildren(
       el('span', { class: `hud-ammo__group${spare <= 0 && !game.creative ? ' is-empty' : ''}` }, [itemIcon(data, equip.ammo, 'sm'), el('span', { class: 'hud-ammo__num', text: spareText })]),
       el('span', { class: `hud-ammo__group${loaded <= 0 ? ' is-empty' : ''}` }, [itemIcon(data, entry.item, 'sm'), el('span', { class: 'hud-ammo__num', text: reloading ? `装填中 ${loaded}/${equip.magazine}` : `${loaded}/${equip.magazine}` })]),
+      el('span', { class: 'hud-ammo__mode', text: `${mode.mark} ${mode.name}` }),
     );
   }
 
@@ -1006,16 +1013,18 @@ export class Hud {
       const usingPad = Boolean(game.gamepad?.usingPad);
       const touch = game.touch.enabled && !usingPad;
       const actionButton = padButtonFor('interact') ?? 'X';
+      const hold = usingPad && game.gamepad.interactNeedsHold(); // 銃を持っている間は長押し
       const switchButton = 'DPAD_LR';
       // 車両は乗り降りのキー（E）、それ以外は調べるキー（F）
       const key = touch ? '' : (game.settings?.keyName(['vehicle', 'train', 'trainDrive'].includes(target.kind) ? 'vehicle' : 'interact') ?? 'F');
       const switchKey = `${game.settings?.keyName('targetLeft') ?? 'Z'}/${game.settings?.keyName('targetRight') ?? 'X'}`;
-      const text = `${usingPad}|${touch}|${target.label}|${many}|${actionButton}|${switchButton}|${key}|${switchKey}`;
+      const text = `${usingPad}|${touch}|${target.label}|${many}|${actionButton}|${switchButton}|${key}|${switchKey}|${hold}`;
       if (this.promptText !== text) {
         this.promptText = text;
         const parts = [];
         if (usingPad) parts.push(padGlyph(actionButton));
-        else if (key) parts.push(el('span', { class: 'hud-prompt__key', text: key }));
+        if (hold) parts.push(el('span', { text: '長押し' }));
+        else if (key && !usingPad) parts.push(el('span', { class: 'hud-prompt__key', text: key }));
         parts.push(el('span', { class: 'hud-prompt__name', text: target.label }));
         if (many) {
           if (usingPad && switchButton) parts.push(el('span', { class: 'hud-prompt__switch' }, [padGlyph(switchButton), el('span', { text: '切替' })]));

@@ -15,18 +15,35 @@
  * - 付けられる合計の数は銃ごと（equip.attachmentLimit: ライフル系・SMG・狙撃銃 3、ショットガン・拳銃・リボルバー 2）。
  * - 元からスコープの載っている銃はサイトを付けられない。アタッチメントの fits（種類・装填方式・拳銃）で付く銃を絞る。
  * - 効果を追加: range（射程）・reloadSpeed（装填の速さ）・magazine（装弾数の倍率）・pelletSpread（散弾の広がり）・
- *   suppressed（消音）・scopeFire（狙撃銃で覗いたまま撃てる）・light（ライト）。
+ *   suppressed（消音）・scopeFire（狙撃銃で覗いたまま撃てる）・light（ライト）・
+ *   laser（レーザーの色。弾がレーザーどおりに飛ぶ）。
+ * - 枠は銃ごと（equip.slots。0 = その枠が無い。2026-12-25 に実物を調べて tools/gen-guns.py で決めた）。サイドはレーザー・ライト。
+ * - 専用の台座の銃（equip.fixedSight）は、決まった1つのサイトを付けるか外すかだけ。ほかのサイトは選べない（2026-12-25）。
+ * - 射撃モード: 切り替えられる銃は equip.fireModes を持ち、選んだモードは銃の種類ごとに覚える（modes）。
+ * - アイアンサイトは部品にしない。サイト枠が空のとき、銃の照門・照星で狙う（2026-12-25）。
  */
 export const ATTACHMENT_SLOTS = [
   { id: 'muzzle', name: 'マズル', effect: '見つかりにくさ・反動' },
   { id: 'barrel', name: 'バレル', effect: '射程・腰撃ち' },
   { id: 'underbarrel', name: 'アンダーバレル', effect: '反動軽減・構えの速さ' },
+  { id: 'side', name: 'サイド', effect: 'レーザー・ライト' },
   { id: 'sight', name: 'サイト', effect: '覗いたときの倍率と見た目' },
   { id: 'mod', name: 'エルゴノミクス', effect: 'マガジン・装填・覗いたまま撃つ' },
 ];
 const SLOT_IDS = new Set(ATTACHMENT_SLOTS.map((slot) => slot.id));
 /** 何も付けないときに発砲で気づかれる距離（マス） */
 export const BASE_NOTICE_RANGE = 60;
+/** 射撃モードの名前（ローマ数字は総合仕様） */
+export const FIRE_MODE_NAMES = {
+  single: { mark: 'Ⅰ', name: '単発' },
+  burst: { mark: 'Ⅱ', name: 'バースト' },
+  auto: { mark: 'Ⅲ', name: '連射' },
+};
+
+/** 押している間撃ち続ける武器か（連射の銃と、フルオートのショットガン） */
+export function firesWhileHeld(equip) {
+  return equip?.type === 'auto' || (equip?.type === 'shotgun' && equip.fireMode === 'auto');
+}
 
 export class Gunsmith {
   constructor(data, inventory, events) {
@@ -34,6 +51,7 @@ export class Gunsmith {
     this.inventory = inventory;
     this.events = events;
     this.loadouts = {}; // { gunId: { slot: [attachmentId, ...] } }
+    this.modes = {}; // { gunId: 'single' | 'burst' | 'auto' }（最初のモードから変えた銃だけ）
     this.cache = new Map();
     this.creative = false;
   }
@@ -48,6 +66,28 @@ export class Gunsmith {
     return [...this.data.items.values()].filter((item) => this.isGun(item.id));
   }
 
+  /** その銃で選べる射撃モード（切り替えられない銃は1つ） */
+  fireModes(gunId) {
+    const equip = this.data.items.get(gunId)?.equip;
+    return equip?.fireModes ?? [equip?.fireMode ?? 'single'];
+  }
+
+  /** 今の射撃モード */
+  fireMode(gunId) {
+    const modes = this.fireModes(gunId);
+    const chosen = this.modes[gunId];
+    return modes.includes(chosen) ? chosen : this.data.items.get(gunId)?.equip?.fireMode ?? modes[0];
+  }
+
+  /** 次の射撃モードへ切り替える。切り替えられない銃は null */
+  cycleFireMode(gunId) {
+    const modes = this.fireModes(gunId);
+    if (modes.length < 2) return null;
+    const next = modes[(modes.indexOf(this.fireMode(gunId)) + 1) % modes.length];
+    this.modes[gunId] = next;
+    return next;
+  }
+
   attachmentsFor(slot) {
     return [...this.data.items.values()].filter((item) => item.attachment?.slot === slot);
   }
@@ -57,6 +97,18 @@ export class Gunsmith {
     const equip = this.data.items.get(gunId)?.equip;
     if (slot === 'sight' && equip?.builtInScope) return 0;
     return equip?.slots?.[slot] ?? 1;
+  }
+
+  /** 専用の台座の銃に付くただ1つのサイト（自由に選べる銃・付かない銃は null） */
+  fixedSight(gunId) {
+    return this.data.items.get(gunId)?.equip?.fixedSight ?? null;
+  }
+
+  /** 枠が無い理由（枠のある部位は空） */
+  slotNote(gunId, slot) {
+    if (this.slotCount(gunId, slot) > 0) return '';
+    if (slot !== 'sight') return 'この銃には付きません';
+    return this.data.items.get(gunId)?.equip?.builtInScope ? '元からスコープが付いています' : 'アイアンサイトだけの銃です';
   }
 
   /** 付けられる合計の数 */
@@ -74,7 +126,9 @@ export class Gunsmith {
     const att = this.data.items.get(attachmentId)?.attachment;
     const equip = this.data.items.get(gunId)?.equip;
     if (!att || !equip) return { ok: false, reason: '付けられません' };
-    if (this.slotCount(gunId, att.slot) <= 0) return { ok: false, reason: att.slot === 'sight' ? '元からスコープが付いています' : 'この銃には付きません' };
+    if (this.slotCount(gunId, att.slot) <= 0) return { ok: false, reason: this.slotNote(gunId, att.slot) };
+    const only = att.slot === 'sight' ? this.fixedSight(gunId) : null;
+    if (only && only !== attachmentId) return { ok: false, reason: `専用の台座なので、付くのは「${this.data.itemName(only)}」だけです` };
     const f = att.fits;
     if (f?.classes && !f.classes.includes(equip.gunClass)) return { ok: false, reason: 'この種類の銃には付きません' };
     if (f?.styles && !f.styles.includes(equip.reloadStyle)) return { ok: false, reason: 'この銃のマガジンには合いません' };
@@ -140,13 +194,14 @@ export class Gunsmith {
   modifiers(loadout) {
     const mod = { recoil: 0, hipSpread: 0, adsSpread: 0, adsMoveSpread: 0, adsMoveSpeed: 0, aimSpeed: 0, raiseSpeed: 0,
       range: 0, reloadSpeed: 0, magazine: 0, pelletSpread: 0,
-      noticeRange: BASE_NOTICE_RANGE, flash: 1, sight: null, suppressed: false, scopeFire: false, light: false };
+      noticeRange: BASE_NOTICE_RANGE, flash: 1, sight: null, suppressed: false, scopeFire: false, light: false, laser: null };
     for (const [slot, ids] of Object.entries(loadout)) {
       for (const id of ids) {
         const att = this.data.items.get(id)?.attachment;
         if (!att) continue;
         for (const key of ['recoil', 'hipSpread', 'adsSpread', 'adsMoveSpread', 'adsMoveSpeed', 'aimSpeed', 'raiseSpeed', 'range', 'reloadSpeed', 'magazine', 'pelletSpread']) mod[key] += att[key] ?? 0;
         for (const key of ['suppressed', 'scopeFire', 'light']) if (att[key]) mod[key] = true;
+        if (att.laser) mod.laser = att.laser;
         if (att.noticeRange != null) mod.noticeRange = Math.min(mod.noticeRange, att.noticeRange);
         if (att.flash != null) mod.flash = Math.min(mod.flash, att.flash);
         if (slot === 'sight' && !mod.sight) mod.sight = { id, ...att };
@@ -159,14 +214,19 @@ export class Gunsmith {
   apply(gunId, equip, loadout = null) {
     if (!equip || !this.isGun(gunId)) return equip;
     const current = loadout ?? this.loadout(gunId);
-    const key = `${gunId}|${JSON.stringify(current)}`;
+    const mode = this.fireMode(gunId);
+    const key = `${gunId}|${mode}|${JSON.stringify(current)}`;
     if (!loadout && this.cache.has(key) && this.cache.get(key).base === equip) return this.cache.get(key);
     const m = this.modifiers(current);
-    const out = { ...equip, base: equip };
+    const out = { ...equip, base: equip, fireMode: mode };
+    if (equip.type !== 'shotgun') out.type = mode === 'auto' ? 'auto' : 'single';
     const recoilScale = Math.max(0.2, 1 + m.recoil);
     out.recoil = { vertical: (equip.recoil?.vertical ?? 1) * recoilScale, horizontal: (equip.recoil?.horizontal ?? 10) * recoilScale };
     out.spreadHip = Math.max(0, (equip.spreadHip ?? equip.spreadDegrees ?? 0) * (1 + m.hipSpread));
     out.spreadAds = Math.max(0, (equip.spreadAds ?? 0) * (1 + m.adsSpread));
+    // レーザーサイト: 構えていなくても、弾はレーザーの当たっている所へまっすぐ飛ぶ（2026-12-25）
+    out.laser = m.laser;
+    if (m.laser) out.spreadHip = out.spreadAds = 0;
     out.spreadDegrees = out.spreadHip;
     out.adsMoveSpread = m.adsMoveSpread;
     out.adsMoveSpeed = Math.max(0.3, 1 + m.adsMoveSpeed);
@@ -202,11 +262,13 @@ export class Gunsmith {
   }
 
   toJSON() {
-    return { version: 3, loadouts: this.loadouts };
+    return { version: 3, loadouts: this.loadouts, modes: this.modes };
   }
 
   loadFrom(saved) {
     this.loadouts = {};
+    this.modes = {};
+    for (const [gun, mode] of Object.entries(saved?.modes ?? {})) if (this.isGun(gun) && this.fireModes(gun).includes(mode)) this.modes[gun] = mode;
     for (const [gun, slots] of Object.entries(saved?.loadouts ?? {})) {
       if (!this.isGun(gun) || typeof slots !== 'object' || !slots) continue;
       const clean = {};

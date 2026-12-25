@@ -7,9 +7,9 @@ import { toUi } from '../ui/viewScale.js';
  * - Safari（iOS / Mac）は Xbox コントローラーを standard 配置で返す。どのブラウザもボタンを一度押すまで見えない
  *
  * 割り当て（場面ごと）:
- *   探索   左スティック 移動 / 右スティック カメラ / X ジャンプ / B スライド / A 調べる・乗る / Y 建築（初期設定。gameSettings.js の DEFAULT_PAD）
- *          RT 使う（選択中の道具・武器）/ LT ダッシュ（銃・弓を持っている間は LT 長押しで構える）/ 左スティック押し込み ソナー / 右スティック押し込み リロード / LB・RB ホットバー
- *          十字 ←→ 調べる対象（↓）の切り替え・↑↓ ズーム（一人称視点の出入り）/ ビュー 持ち物 / メニュー オプション
+ *   探索   左スティック 移動 / 右スティック カメラ / A ジャンプ / B 一番近い物を選ぶ / X 調べる・乗る（銃を持っている間は短押しでリロード、長押しで調べる）/ Y 建築（初期設定。gameSettings.js の DEFAULT_PAD）
+ *          RT 使う（選択中の道具・武器）/ 左スティック押し込み・LT ダッシュ（ダッシュ中にもう一度でスライディング、止まって長押しでしゃがむ。銃・弓を持っている間の LT は長押しで構える）/ 右スティック押し込み 銃で殴る・銃剣 / LB・RB ホットバー
+ *          十字 ←→ 調べる対象（↓）の切り替え・↑ 近づける / 十字 ↓ ソナー / LB＋右スティック上下 カメラの距離（一人称視点の出入り）/ ビュー 持ち物 / メニュー オプション
  *          （操作説明の表は panels.js の padHelpRows / PAD_HELP。ここを変えたらそちらも直す）
  *          （探索のボタンはオプション画面で変えられる。2026-12-03 ユーザー指示。gameSettings.js の PAD_ACTIONS）
  *   建築   画面中央の照準に置く。左スティック 視点移動 / 右スティック 回転 / A 設置（押したまま動かすとなぞって敷く）
@@ -33,6 +33,10 @@ const TRIGGER_ON = 0.35; // 仮値: トリガーを「押した」とみなす�
 const TRIGGER_DEADZONE = 0.06; // 仮値: 運転のアクセル・ブレーキの遊び
 const NAV_DELAY = 0.38; // 仮値: 画面の選択を押しっぱなしで連続して動かすまでの秒数
 const NAV_REPEAT = 0.11;
+const INTERACT_HOLD = 0.35; // リロードと調べるが同じボタンのとき、調べるになるまで押す秒数（銃を持っている間）
+const CROUCH_HOLD = 0.3; // 止まったままダッシュのボタンをこの秒数押したら、しゃがむ
+const ZOOM_TILT = 0.3; // LB＋右スティックで、カメラの距離を変え始める倒し具合
+const ZOOM_SPEED = 16; // その速さ（1秒あたり。zoomBy の単位）
 const CAMERA_YAW_SPEED = 2.6; // 仮値: ラジアン/秒
 const CAMERA_PITCH_SPEED = 75; // 仮値: 度/秒
 /** ボタン名 → standard 配置の番号の逆引き */
@@ -351,6 +355,77 @@ export class GamepadControls {
     return this.boundButtons(action).some((button) => this.state.down[button]);
   }
 
+  /**
+   * ダッシュ・スライディング・しゃがむを1つのボタンで（2026-12-25 ユーザー決定）。
+   * 押すとダッシュ、ダッシュ中にもう一度でスライディング、止まったまま長く押すと、押している間しゃがむ。
+   * LT は、銃・弓を持っている間は構えるのに使うので、ここでは見ない
+   */
+  updateDashSlide(aimWithLT) {
+    const { game, input } = this;
+    const { down, pressed, left, deltaSeconds } = this.state;
+    const buttons = this.boundButtons('dash').filter((button) => !(aimWithLT && button === PAD.LT));
+    const moving = Boolean(left.x || left.y);
+    if (buttons.some((button) => pressed(button))) {
+      this.dashHeld = 0;
+      input.pressTouchAction(game.dashOn && moving ? 'slide' : 'dash');
+    }
+    if (!buttons.some((button) => down[button])) {
+      this.dashHeld = null;
+      return;
+    }
+    if (this.dashHeld === null) return;
+    const before = this.dashHeld;
+    if (before >= CROUCH_HOLD) {
+      input.padHeld.add('slide');
+      return;
+    }
+    if (moving) return;
+    this.dashHeld += deltaSeconds;
+    if (this.dashHeld < CROUCH_HOLD) return;
+    game.dashOn = false; // 押した瞬間に入ったダッシュは取り消す
+    input.pressTouchAction('slide');
+    input.padHeld.add('slide');
+  }
+
+  /** 「調べる」が長押しになっているか（リロードと同じボタンで、銃を持っている間） */
+  interactNeedsHold() {
+    return Boolean(this.game.canReload?.()) && this.boundButtons('interact').some((button) => this.boundButtons('reload').includes(button));
+  }
+
+  /**
+   * リロードと調べる。初期は同じボタン（X）で、銃を持っている間は短く押すとリロード、長く押すと調べる
+   * （2026-12-25 ユーザー決定）。別々のボタンに変えていれば、どちらも押した瞬間に効く
+   */
+  updateReloadInteract() {
+    const { game, input } = this;
+    const interact = () => {
+      input.pressTouchAction('interact');
+      input.pressTouchAction('vehicle');
+    };
+    const gun = Boolean(game.canReload?.());
+    if (!this.interactNeedsHold()) {
+      this.sharedPress = null;
+      if (gun && this.actionPressed('reload')) input.pressTouchAction('reload');
+      if (this.actionPressed('interact')) interact();
+      // 押している間（チェーンソーを持って木の近くで調べると、押している間だけ回す）
+      if (this.actionDown('interact')) input.padHeld.add('interact');
+      return;
+    }
+    if (this.actionPressed('interact')) this.sharedPress = { seconds: 0, done: false };
+    const press = this.sharedPress;
+    if (!press) return;
+    if (this.actionDown('interact')) {
+      press.seconds += this.state.deltaSeconds;
+      if (!press.done && press.seconds >= INTERACT_HOLD) {
+        press.done = true;
+        interact();
+      }
+      return;
+    }
+    this.sharedPress = null;
+    if (!press.done) input.pressTouchAction('reload');
+  }
+
   /* ------------------------------------------------------------ */
   /* 探索                                                          */
   /* ------------------------------------------------------------ */
@@ -365,38 +440,36 @@ export class GamepadControls {
     const fpAim = game.fpAim;
     const aimWithLT = Boolean(fpAim?.canUse());
     fpAim?.setHeld('pad', aimWithLT && Boolean(this.state.down[PAD.LT]));
-    if (fpAim?.eyeMode) fpAim.lookStick(right, deltaSeconds); // 一人称視点（構えていなくても）も右スティックは視点
+    if (this.zoomWithStick()) { /* LB を押している間の右スティックはカメラの距離 */ }
+    else if (fpAim?.eyeMode) fpAim.lookStick(right, deltaSeconds); // 一人称視点（構えていなくても）も右スティックは視点
     else if (game.aimHold) game.setAimHoldScreenDir(right.x, right.y);
     else this.orbitCamera(right, deltaSeconds);
     if (this.actionPressed('jump')) input.pressTouchAction('jump');
-    if (this.actionPressed('slide')) input.pressTouchAction('slide');
-    if (this.actionDown('slide')) input.padHeld.add('slide'); // 止まっているときは、押している間しゃがむ（#739）
-    // リロード（銃を持っている間。調べると同じボタンに割り当てたときは銃を持っている間だけリロード）
-    if (this.actionPressed('reload') && game.canReload?.()) input.pressTouchAction('reload');
-    else if (this.actionPressed('interact')) { input.pressTouchAction('interact'); input.pressTouchAction('vehicle'); }
-    // 押している間（チェーンソーを持って木の近くで調べると、押している間だけ回す）
-    if (this.actionDown('interact')) input.padHeld.add('interact');
-    // ソナー（初期は左スティック押し込み。2026-12-03 ユーザー指示: アイテムではなくいつでも使える）
-    if (this.actionPressed('sonar')) input.pressTouchAction('sonar');
+    this.updateReloadInteract();
+    // ソナー: 十字↓（2026-12-25 ユーザー決定。左スティック押し込みはダッシュへ）
+    if (pressed(PAD.DOWN)) input.pressTouchAction('sonar');
+    // 銃で殴る。銃剣付きなら短く押す=突き、長押し=突撃（2026-12-25）
+    if (this.actionPressed('melee')) input.pressTouchAction('melee');
+    if (this.actionDown('melee')) input.padHeld.add('melee');
     if (this.actionPressed('build')) input.pressTouchAction('build');
-    // LT がダッシュでも、銃・弓を持っている間は構えに使う
-    if (this.actionPressed('dash') && !(aimWithLT && this.boundButtons('dash').includes(PAD.LT))) input.pressTouchAction('dash');
+    this.updateDashSlide(aimWithLT);
+    // 一番近い物を選ぶ（スマホの十字キーの ↑ と同じ。2026-12-25 ユーザー決定）
+    if (this.actionPressed('targetNearest')) input.pressTouchAction('targetNearest');
     if (this.actionPressed('inventory')) input.pressTouchAction('inventory');
-    if (this.actionPressed('hotbarPrev')) game.hotbar.cycle(-1);
+    if (this.hotbarPrevPressed()) game.hotbar.cycle(-1);
     if (this.actionPressed('hotbarNext')) game.hotbar.cycle(1);
     // 十字キー左右 = 調べる対象の左右切り替え（2026-12-05 ユーザー: カメラの90°回転の代わり。カメラは右スティックだけ）
     if (this.repeatPressed(PAD.LEFT)) input.pressTouchAction('targetLeft');
-    if (this.repeatPressed(PAD.RIGHT)) input.pressTouchAction('targetRight');
-    // 十字↑↓ = ズーム。一番近いときにもう一度↑で一人称視点、一人称視点の↓で三人称に戻る（2026-12-10）
+    // LT で構えている間の → は、射撃モードの切り替え（2026-12-25 ユーザー決定）
+    if (aimWithLT && this.state.down[PAD.LT]) {
+      if (pressed(PAD.RIGHT)) input.pressTouchAction('fireMode');
+    } else if (this.repeatPressed(PAD.RIGHT)) input.pressTouchAction('targetRight');
+    // 十字↑ = 近づける。一番近いときにもう一度↑で一人称視点（2026-12-10）
     if (this.repeatPressed(PAD.UP)) {
       const rig = game.cameraRig;
       if (fpAim?.viewOn) { /* もう一人称 */ }
       else if (this.state.pressed(PAD.UP) && fpAim?.canView() && rig.targetZoom <= rig.zoomMinNow() + 0.01) fpAim.toggleView(true);
       else input.pressTouchAction('zoomIn');
-    }
-    if (this.repeatPressed(PAD.DOWN)) {
-      if (fpAim?.viewOn) { if (this.state.pressed(PAD.DOWN)) fpAim.toggleView(false); }
-      else input.pressTouchAction('zoomOut');
     }
     // ≡（メニュー）: オプションを開く（2026-12-03 ユーザー指示）
     if (pressed(PAD.MENU)) {
@@ -423,6 +496,36 @@ export class GamepadControls {
     const flipX = settings?.get('invertX') ? -1 : 1;
     const flipY = settings?.get('invertY') ? -1 : 1;
     this.game.cameraRig.orbit(right.x * CAMERA_YAW_SPEED * deltaSeconds * sensitivity * flipX, pitch ? right.y * CAMERA_PITCH_SPEED * deltaSeconds * sensitivity * flipY : 0);
+  }
+
+  /**
+   * カメラの距離: LB を押しながら右スティックの上下（2026-12-25 ユーザー決定）。上 = 近づける、下 = 遠ざける。
+   * 一番近いときに倒し直して上で一人称視点、一人称視点から下で三人称に戻る。LB を押している間は true（視点は回さない）
+   */
+  zoomWithStick() {
+    const { down, right, pressed, deltaSeconds } = this.state;
+    if (pressed(PAD.LB)) this.zoomUsed = false;
+    if (!down[PAD.LB]) {
+      this.zoomTilt = 0;
+      return false;
+    }
+    const tilt = Math.abs(right.y) > ZOOM_TILT ? Math.sign(right.y) : 0;
+    const tilted = tilt !== 0 && tilt !== this.zoomTilt;
+    this.zoomTilt = tilt;
+    if (!tilt) return true;
+    this.zoomUsed = true;
+    const { cameraRig: rig, fpAim } = this.game;
+    if (fpAim?.viewOn) {
+      if (tilted && tilt > 0) fpAim.toggleView(false);
+    } else if (tilted && tilt < 0 && fpAim?.canView() && rig.targetZoom <= rig.zoomMinNow() + 0.01) fpAim.toggleView(true);
+    else rig.zoomBy(right.y * ZOOM_SPEED * deltaSeconds);
+    return true;
+  }
+
+  /** ホットバーの前の枠へ。LB はカメラの距離にも使うので、離したときに（カメラを動かしていなければ）効かせる */
+  hotbarPrevPressed() {
+    const { pressed, released } = this.state;
+    return this.boundButtons('hotbarPrev').some((button) => (button === PAD.LB ? released(button) && !this.zoomUsed : pressed(button)));
   }
 
   /** 十字キーの押しっぱなしで繰り返す */
@@ -460,7 +563,7 @@ export class GamepadControls {
     if (down[PAD.A]) this.input.padHeld.add('jump');
     // 降りるのは B だけ（#693）。乗るときの「調べる」（初期は A）は強ブレーキと同じボタンなので、ブレーキで降りてしまっていた
     if (pressed(PAD.B)) this.input.pressTouchAction('vehicle');
-    if (this.actionPressed('sonar')) this.input.pressTouchAction('sonar');
+    if (pressed(PAD.DOWN)) this.input.pressTouchAction('sonar');
     // 持ち物のボタン: 積み荷のある乗り物なら「積み荷」（下に持ち物も並ぶ）、無ければ持ち物（2026-12-10）
     const cargo = this.game.hud.driveCargoButton;
     if (this.actionPressed('inventory')) {
@@ -468,9 +571,8 @@ export class GamepadControls {
       else this.input.pressTouchAction('inventory');
     }
     if (pressed(PAD.MENU)) this.game.panels.open('options');
-    this.orbitCamera(right, deltaSeconds);
+    if (!this.zoomWithStick()) this.orbitCamera(right, deltaSeconds);
     if (this.repeatPressed(PAD.UP)) this.input.pressTouchAction('zoomIn');
-    if (this.repeatPressed(PAD.DOWN)) this.input.pressTouchAction('zoomOut');
   }
 
   /* ------------------------------------------------------------ */
