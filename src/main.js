@@ -491,6 +491,7 @@ class Game {
     // スマホ縦画面のコンパクトUI（2026-12-10）
     this.portraitCompact = new PortraitCompact(this);
     // 採掘で押したとき: キャラが振り下ろし、画面を揺らして押したことを伝える（成功は強め、ずれは弱め）
+    this.events.on('mining:press', () => this.enemies.hearPlayer('work')); // 掘る・切る音で敵が来る（#817）
     this.events.on('mining:press', ({ hit }) => {
       this.playerModel.swing(hit);
       this.fpAim?.playTool('mine', { strong: hit }); // 一人称のツルハシ・斧（2026-12-16）
@@ -3006,7 +3007,7 @@ class Game {
   afterShot(equip, aim) {
     const position = this.player.position;
     this.farm?.animals?.hearShot?.(position, equip.noticeRange ?? 60);
-    this.enemies.hearShot(position, equip.noticeRange ?? 60);
+    this.enemies.hearSound(position, equip.noticeRange ?? 60);
     if (equip.fireMode !== 'burst') return;
     if (this.burst?.equip === equip) {
       this.burst.left -= 1;
@@ -3931,7 +3932,7 @@ async function boot(start = null, audio = null) {
   try {
     if (typeof BABYLON === 'undefined') throw new Error('Babylon.js を読み込めませんでした。ネットワーク接続を確認してください。');
     setProgress(0.02, 'データを読み込んでいます…');
-    const data = await loadGameData();
+    const data = await loadGameData({ tuned: start?.kind !== 'benchmark' });
     setProgress(0.08, 'セーブデータを確認しています…');
     await saveStore.init();
     setProgress(0.1, 'アイテムを準備しています…');

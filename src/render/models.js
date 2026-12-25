@@ -904,8 +904,9 @@ export function buildDecorationPrototypes(scene) {
     return mesh;
   };
   return {
-    tree: [site('tree_pine_a'), site('tree_pine_b'), site('tree_round_a'), site('tree_round_b')],
-    rock: [site('rock_a'), site('rock_b'), site('rock_c')],
+    // どのバイオームにどの木・岩を使うかは biomes.json の treeModels / rockModels
+    tree: Object.keys(NATURE_MODELS.models).filter((name) => name.startsWith('tree_')).map(site),
+    rock: Object.keys(NATURE_MODELS.models).filter((name) => name.startsWith('rock_')).map(site),
     grass: [site('grass_a'), site('grass_b')],
     pickGrass: [site('grass_pick')], // 摘める草（背の高い株。飾りの草・木と見分けられる別のモデル。2026-12-22 決定）
     flower: [site('flower_white'), site('flower_yellow'), site('flower_pink')],

@@ -657,7 +657,7 @@ export class WorldRenderer {
       for (const decoration of content.decorations) {
         if (decoration.kind === 'tree' && this.isTreeCut(decoration.id)) continue;
         if (decoration.kind !== 'tree' && this.removedRocks?.has(decoration.id)) continue; // ベンチマークの道を通すためにどけた岩
-        const variants = prototypes[decoration.kind];
+        const variants = this.decorationVariants(decoration);
         const variant = variants[(((decoration.x * 7 + decoration.z * 13) % variants.length) + variants.length) % variants.length]; // 負の座標でも 0 以上
         const index = push(variant, decoration.x + 0.5, decoration.y ?? 0, decoration.z + 0.5, decoration.scale, decoration.angle, decoration.kind === 'tree' ? decoration.id : null);
         if (decoration.kind === 'tree') this.treeInstances.set(decoration.id, { mesh: variant, index });
@@ -699,6 +699,22 @@ export class WorldRenderer {
       } else model.root.setEnabled(false);
     }
     this.refreshGroundCover();
+  }
+
+  /** その木・岩に使う形の候補。バイオームごとに biomes.json の treeModels / rockModels で決める */
+  decorationVariants({ kind, biome }) {
+    this.biomeVariants ??= new Map();
+    const key = `${kind}:${biome}`;
+    if (!this.biomeVariants.has(key)) {
+      const all = this.decorationPrototypes[kind];
+      const biomes = this.data.biomes ?? [];
+      const namesOf = (id) => biomes.find((entry) => entry.id === id)?.[kind === 'tree' ? 'treeModels' : 'rockModels'] ?? [];
+      // 木の無いバイオーム（間欠泉）に木が生えたとき（スタート地点の林など）は草原の木にする
+      const names = namesOf(biome).length ? namesOf(biome) : namesOf('plains');
+      const picked = names.map((name) => all.find((mesh) => mesh.name === name)).filter(Boolean);
+      this.biomeVariants.set(key, picked.length ? picked : all);
+    }
+    return this.biomeVariants.get(key);
   }
 
   /** 草むらと花（thin instance）。チャンクごとに同じ乱数で生やし、設備や土台のあるセルには出さない */
@@ -786,7 +802,7 @@ export class WorldRenderer {
   /** ワールド外周の丘の上にも木を生やす（見た目だけ・小さいワールドのみ） */
   createHillForest(worldConfig) {
     const random = createSeededRandom(worldConfig.seed + 55);
-    const trees = this.decorationPrototypes.tree;
+    const trees = this.decorationVariants({ kind: 'tree', biome: 'plains' });
     const extra = 18;
     const list = [];
     const target = Math.round(170 * Math.max(1, worldConfig.sizeX / 64));

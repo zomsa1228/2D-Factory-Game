@@ -159,6 +159,7 @@ export class Detonator {
       charge.visual.dispose();
       game.renderer.effects.explosion(charge.x, charge.y, charge.z, radius);
       game.audio?.play('explosion', { at: charge, range: 60 });
+      game.enemies.hearExplosion(charge);
       for (const target of game.combat.targets()) {
         const distance = Math.hypot(target.center.x - charge.x, target.center.z - charge.z);
         if (distance <= radius + target.radius) {
@@ -235,6 +236,7 @@ export class RockBombs {
     bomb.visual.dispose();
     game.renderer.effects.explosion(bomb.x, bomb.y, bomb.z, radius);
     game.audio?.play('explosion', { at: bomb, range: 60 });
+    game.enemies.hearExplosion(bomb);
     game.cameraRig.shake(1.6);
     let rocks = 0;
     let trees = 0;

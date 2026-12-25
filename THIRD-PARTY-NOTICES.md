@@ -167,7 +167,7 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 
 - 配布元: Free Game 3D Assets（https://3d.freegameui.net/ ）
 - ライセンス: CC0 1.0 Universal（パブリックドメイン）https://creativecommons.org/publicdomain/zero/1.0/
-- 使用素材: nature-tree-conifer-kit / nature-tree-broadleaf-kit / nature-giant-boulder-kit / nature-terrain-grass-detail-kit / nature-grass-reed-kit / nature-flower-kit / fantasy-sword-one-handed-kit / fantasy-dagger-kit / fantasy-axe-kit / fantasy-spear-polearm-kit / fantasy-bow-kit / fantasy-arrow-quiver-kit / food-bread-kit / food-meat-kit / food-fish-kit / food-vegetable-kit / accessory-body-bag-kit / sf-handheld-gadget-kit / sf-cargo-container-kit
+- 使用素材: nature-tree-conifer-kit / nature-tree-broadleaf-kit / nature-tree-seasonal-kit / nature-tree-mediterranean-conifer-kit / nature-palm-kit / nature-desert-plants-kit / nature-giant-boulder-kit / nature-boulder-rounded-kit / nature-terrain-grass-detail-kit / nature-grass-reed-kit / nature-flower-kit / fantasy-sword-one-handed-kit / fantasy-dagger-kit / fantasy-axe-kit / fantasy-spear-polearm-kit / fantasy-bow-kit / fantasy-arrow-quiver-kit / food-bread-kit / food-meat-kit / food-fish-kit / food-vegetable-kit / accessory-body-bag-kit / sf-handheld-gadget-kit / sf-cargo-container-kit
 - 改変: 部品を選び、テクスチャの色を頂点色に焼き込み、面を減らし、大きさ・向きを変えています（`tools/site-models/`）。クレジット表記は不要ですが、出どころを残すために記載しています。
 
 ## 効果音ラボ（効果音）

@@ -202,7 +202,7 @@ export function generateWorld(worldConfig, grid, hubSize, biomes) {
   const addDecoration = (kind, x, z) => {
     const id = `${kind}_${decorations.length}`;
     grid.set(x, z, CellType.OBSTACLE, id);
-    const decoration = { id, kind, x, z, y: terrain.level(x, z), scale: 0.8 + random() * 0.5, angle: random() * Math.PI * 2 };
+    const decoration = { id, kind, biome: terrain.biomeAt(x, z).id, x, z, y: terrain.level(x, z), scale: 0.8 + random() * 0.5, angle: random() * Math.PI * 2 };
     if (kind === 'tree') {
       decoration.wood = randomInt(random, treeWood.min, treeWood.max);
       decoration.initialWood = decoration.wood;
@@ -219,8 +219,8 @@ export function generateWorld(worldConfig, grid, hubSize, biomes) {
       const biome = terrain.biomeAt(x, z);
       const clump = clumpNoise(x * 0.18, z * 0.18) * 2;
       const roll = random();
-      if (roll < (biome.trees ?? 0) * clump) addDecoration('tree', x, z);
-      else if (roll > 1 - (biome.rocks ?? 0)) addDecoration('rock', x, z);
+      if (roll < (biome.treesLegacy ?? biome.trees ?? 0) * clump) addDecoration('tree', x, z);
+      else if (roll > 1 - (biome.rocksLegacy ?? biome.rocks ?? 0)) addDecoration('rock', x, z);
     }
   }
   // チュートリアル用に、スタート地点の近くに木を数本置く

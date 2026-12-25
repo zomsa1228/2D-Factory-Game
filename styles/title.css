@@ -611,3 +611,144 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   .title-load__paste-row .title-newgame__back { font-size: 10px; padding-inline: 8px; }
   .title-newgame .ui-close-x { top: 8px; right: 8px; width: 26px; height: 26px; min-width: 0; min-height: 0; font-size: 13px; padding: 0; }
 }
+
+/* ---------- 数値エディタ（src/editor/tuningEditor.js） ---------- */
+.title-menu__detail { font-size: 12px; color: var(--line); }
+
+.tuning {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: var(--plate-solid);
+  border-top: 2px solid var(--line);
+  font-size: 14px;
+}
+
+.tuning__head { position: relative; padding: 12px 64px 8px 16px; }
+.tuning__title { margin: 0; font-size: 18px; font-weight: 700; }
+.tuning__lead, .tuning__note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-dim); }
+.tuning__head .ui-close-x { top: 8px; right: 12px; width: 44px; height: 44px; }
+
+.tuning__tabs { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--plate-edge); }
+.tuning__tabs .tab { min-height: 44px; }
+
+.tuning__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px;
+}
+
+.tuning__groups { columns: 420px 3; column-gap: 16px; }
+.tuning__note { padding-bottom: 12px; }
+.tuning__group { break-inside: avoid; margin-bottom: 16px; }
+.tuning__group-title { margin: 0; padding-bottom: 4px; font-size: 14px; font-weight: 700; border-bottom: 1px solid var(--line-dim); }
+
+.tuning__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 0 4px 8px;
+  border-bottom: 1px solid var(--plate-raised);
+  border-left: 2px solid transparent;
+}
+
+.tuning__row.is-changed { border-left-color: var(--line); }
+.tuning__label { display: grid; }
+.tuning__name { font-size: 13px; font-weight: 500; line-height: 1.4; }
+.tuning__detail { display: flex; flex-wrap: wrap; column-gap: 8px; font-size: 12px; line-height: 1.4; color: var(--ink-faint); }
+.tuning__number { font-family: var(--font-mono); }
+.tuning__control { display: flex; align-items: center; gap: 4px; }
+.tuning .btn { min-height: 44px; justify-content: center; }
+.tuning .tuning__nudge { width: 44px; padding: 0; }
+.tuning__reset {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--line);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.tuning__reset[hidden] { display: none; }
+.tuning__reset::before { content: ''; position: absolute; inset: -22px 0 -5px -8px; } /* 指で押せる広さ（44px） */
+.tuning__reset:hover, .tuning__reset:focus-visible { text-decoration: underline; }
+
+.tuning__input {
+  width: 68px;
+  height: 44px;
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 16px; /* iOS が勝手に拡大しないよう16px */
+  text-align: center;
+  color: var(--ink);
+  background: var(--well);
+  border: 1px solid var(--plate-edge);
+  border-radius: 0;
+  appearance: textfield;
+  -moz-appearance: textfield;
+  user-select: text;
+}
+
+.tuning__input::-webkit-inner-spin-button, .tuning__input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.tuning__input:focus { outline: none; border-color: var(--line); }
+.tuning__row.is-changed .tuning__input { color: var(--line); }
+.tuning__input[aria-invalid="true"] { border-color: var(--warn); }
+.tuning__error { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--warn); }
+
+.tuning__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--plate-edge);
+}
+
+.tuning__status { margin: 0; font-size: 13px; color: var(--ink-dim); }
+.tuning__status.is-warn { color: var(--warn); }
+.tuning__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tuning__copy {
+  order: 3;
+  flex-basis: 100%;
+  padding: 8px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--well);
+  border: 1px solid var(--plate-edge);
+  user-select: text;
+}
+.tuning__copy[hidden] { display: none; }
+
+@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  .title-menu__detail { font-size: 10px; }
+  .tuning__head { padding-block: 8px 4px; }
+  .tuning__title { font-size: 16px; }
+  .tuning__body { padding-block: 8px; }
+  .tuning__groups { columns: 330px 2; }
+  .tuning__foot { padding-block: 4px; }
+}
+
+/* 背の低い画面では、数値の並ぶ所を広く取る */
+@media (orientation: landscape) and (max-height: 520px) {
+  .title-menu { gap: 3px; }
+  .title-menu__item { min-height: 32px; }
+  .tuning__lead { display: none; }
+  .tuning__head .ui-close-x { top: 4px; }
+  .tuning__tabs { margin-top: -36px; padding: 0 64px 0 140px; }
+}
+
+@media (orientation: landscape) and (max-height: 350px) {
+  .title-brand__eyebrow, .title-brand__kana { display: none; }
+}
