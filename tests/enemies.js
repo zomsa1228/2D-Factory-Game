@@ -129,7 +129,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     seconds(3);
     out.shotX = e.x - wild.x;
 
-    // しゃがみ・ダッシュ・採掘・爆発の音（#816）
+    // しゃがみ・ダッシュ・採掘・爆発の音（#817）
     const stateAt = (distance, act = () => {}) => {
       enemies.soundTimer = 0;
       e = only('wild', wild.x + 7, wild.z);

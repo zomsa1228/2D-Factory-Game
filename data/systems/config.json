@@ -844,7 +844,7 @@
   },
   "enemies": {
     "_comment": "仕様 #774〜#777（2026-12-24 ユーザー決定）。長さはマス、時間は秒。group は湧く数の上限（spawn.limits）の分け方。charge.windupRange は溜めを始める距離、retreatRange は突進のあと離れる距離。dazeSeconds は突進のあと動けない時間。hostile は近づくと襲い、water は逃げて、攻撃されたときだけ反撃する。",
-    "_soundComment": "音での検知（仕様 #816、2026-12-25 ユーザー決定）。noticeRange = 立っている・歩いている主人公に気づく距離、crouchNoticeRange = しゃがんでいるとき。sounds = その音を聞いて見に来る距離（dash はスライディングも、work は手での採掘・伐採とチェーンソー、explosion は爆弾・爆薬・車の爆発）。銃の音は銃とマズルで決まる。洞窟の中では、どの音も歩いて caveHearRange マスまで",
+    "_soundComment": "音での検知（仕様 #817、2026-12-25 ユーザー決定）。noticeRange = 立っている・歩いている主人公に気づく距離、crouchNoticeRange = しゃがんでいるとき。sounds = その音を聞いて見に来る距離（dash はスライディングも、work は手での採掘・伐採とチェーンソー、explosion は爆弾・爆薬・車の爆発）。銃の音は銃とマズルで決まる。洞窟の中では、どの音も歩いて caveHearRange マスまで",
     "noticeRange": 12, "crouchNoticeRange": 6, "caveHearRange": 16,
     "sounds": { "dash": 18, "work": 20, "explosion": 60 },
     "giveUpRange": 24,
