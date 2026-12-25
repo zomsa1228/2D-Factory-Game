@@ -63,7 +63,7 @@ import { Hotbar } from './systems/hotbar.js';
 import { Gear } from './systems/gear.js';
 import { Sonar } from './systems/sonar.js';
 import { Combat, normalizeAngle } from './systems/combat.js';
-import { TargetSelector, pickKey } from './systems/targeting.js';
+import { TargetSelector, pickKey, runKey } from './systems/targeting.js';
 import { TOOL_TARGETS, heldEquip, heldToolTarget, pickFilter, selectableGroups, targetGroup, toolGroups } from './systems/handTools.js';
 import { EffectsRenderer } from './render/effects.js';
 import { buildItemModel } from './render/itemModels.js';
@@ -101,6 +101,7 @@ function targetRank(candidate) {
     case 'hub':
       return 1;
     case 'building': {
+      if (candidate.run) return 7; // ベルトの一区間は、設備が近くに無いときだけ自動で選ぶ
       const kind = candidate.building ? candidate.def?.kind : null;
       if (STATION_KINDS.has(kind)) return 2;
       if (OBJECT_KINDS.has(kind)) return 5;
@@ -1762,6 +1763,26 @@ class Game {
       });
     }
 
+    // ベルトは一区間で1つ。いちばん近いベルトの上に ↓ を出す（2026-12-25 ユーザー決定）
+    const runs = new Set();
+    for (const { belt, distance, cell } of groups.has('facility') ? this.factory.targetIndex.beltsNear(position.x, position.z, range * 0.7) : []) {
+      const run = this.factory.conveyor.runOf(belt);
+      if (runs.has(run)) continue;
+      runs.add(run);
+      consider({
+        key: runKey(run),
+        kind: 'building',
+        building: belt,
+        run,
+        rect: { ...cell, width: 1, depth: 1 },
+        def: this.data.buildings.get(belt.typeId),
+        distance,
+        range: range * 0.7,
+        label: 'ベルトの一区間を開く',
+        markerPosition: { x: cell.x + 0.5, y: (belt.y ?? 0) + 1.5, z: cell.z + 0.5 },
+      });
+    }
+
     // 列車: 止まっているときだけ乗れる（客車）・運転できる（機関車）（2026-12-03）
     for (const train of groups.has('facility') ? this.rail.trains.values() : []) {
       if (this.riding || this.driving || (train.speed ?? 0) > 0.3) continue;
@@ -3341,7 +3362,7 @@ class Game {
   targetAtPointer(point) {
     const picked = this.renderer.pickObject(point.x, point.y, pickFilter(this)); // 今の道具で選べない物は当たらない
     const candidates = [...this.targeting.candidates, ...this.findInteractionCandidates(toolGroups(this))];
-    const key = picked ? pickKey(picked) : this.farmKeyAt(point); // 畑のマス・家畜は地面の点から探す
+    const key = picked ? pickKey(picked, this.factory) : this.farmKeyAt(point); // 畑のマス・家畜は地面の点から探す
     let target = key ? candidates.find((c) => c.key === key) : null;
     if (!target && picked) target = this.targetFromPick(picked);
     return target;
@@ -3896,7 +3917,7 @@ class Game {
     this.targeting.update();
     const busy = this.buildMode.active || this.mining.active || this.driving || this.overview.active;
     this.interactionTarget = busy ? null : this.targeting.current;
-    this.renderer.showTargetMarker(this.landing?.blocksInput ? null : this.interactionTarget?.markerPosition ?? null);
+    this.renderer.showTargetMarker(this.landing?.blocksInput ? null : this.interactionTarget?.markerPosition ?? null, 'interact', this.interactionTarget?.run ? this.interactionTarget.key : null);
 
     this.hud.updateFrame();
     this.panels.updateFrame();

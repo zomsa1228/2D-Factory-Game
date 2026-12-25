@@ -16,6 +16,10 @@
 import { itemEnds, exitTargetCell, shapeKind } from './shapes.js';
 import { DIRS } from '../world/directions.js';
 
+/** 一区間の流れる速さを測る時間（秒）と、数字を出し始めるまでの時間 */
+const FLOW_WINDOW = 60;
+const FLOW_MIN = 10;
+
 const BELT_HEIGHT = 0.42; // 描画用: ベルト面の高さ（セル底面から）。2026-12-16: ベルトを 0.12 浮かせた分（transportModels.js BELT_LIFT）上げた
 
 function endKey(x, y, z, dir) {
@@ -35,6 +39,11 @@ export class ConveyorSystem {
     this.inLinks = new Map();
     /** 設備ID → 出口slotごとの、ベルトをたどった先（routeOf が作る。つなぎ直したら捨てる） */
     this.routes = new Map();
+    /** ベルトID → そのベルトを含む一区間（つなぎ直したら作り直す） */
+    this.runs = new Map();
+    /** 一区間の最後のベルトID → { since: 測り始めたTick, ticks: 品物が出て行ったTick }（保存しない） */
+    this.flows = new Map();
+    this.now = 0;
     /** 毎Tickの処理順（下流から） */
     this.order = [];
   }
@@ -123,6 +132,8 @@ export class ConveyorSystem {
     }
     if (curveChanged.length) this.factory.events?.emit('conveyor:curveChanged', curveChanged);
 
+    this.rebuildRuns();
+
     // 下流から処理する順番（後ろのアイテムが前のアイテムの位置を正しく見られる）
     const transport = [...buildings.values()].filter((building) => this.isTransport(this.data.buildings.get(building.typeId)));
     const upstreamCount = new Map(transport.map((building) => [building.id, 0]));
@@ -197,6 +208,74 @@ export class ConveyorSystem {
     return routes[slot];
   }
 
+  /** 品物が実際に流れ込む次のベルト。分岐機・合流機・施設・横から突き当てたベルト・行き止まりなら null */
+  nextBelt(belt) {
+    const link = (this.outLinks.get(belt.id) ?? [])[0];
+    if (!link || this.data.buildings.get(link.building.typeId).kind !== 'belt') return null;
+    return link.slot > 0 && link.building.sideLocked !== false ? null : link.building;
+  }
+
+  /** 品物が実際に流れ込んでくる手前のベルト。無ければ null */
+  previousBelt(belt) {
+    return (this.inLinks.get(belt.id) ?? []).find((source) => source && this.data.buildings.get(source.typeId).kind === 'belt' && this.nextBelt(source) === belt) ?? null;
+  }
+
+  /**
+   * ベルトの一区間（仕様 #720 と同じ区切り）。分岐機・合流機・施設で途切れるまでのひと続きで、角・坂・リフトは含む。
+   * 同じ区間のどのベルトから呼んでも、同じ物を返す。
+   * @returns {{ belts: object[] }} belts = 上流から順。輪になったベルトは一周分
+   */
+  runOf(belt) {
+    if (this.dirty) this.rebuild();
+    return this.runs.get(belt.id);
+  }
+
+  /** 区間を全部作り直す。最後のベルトが変わらない区間は、流れの記録を引き継ぐ */
+  rebuildRuns() {
+    this.runs.clear();
+    const flows = new Map();
+    for (const building of this.factory.buildings.values()) {
+      if (this.runs.has(building.id) || this.data.buildings.get(building.typeId).kind !== 'belt') continue;
+      const { belts } = this.buildRun(building);
+      const { id } = belts[belts.length - 1];
+      flows.set(id, this.flows.get(id) ?? { since: this.now, ticks: [] });
+    }
+    this.flows = flows;
+  }
+
+  buildRun(belt) {
+    let first = belt;
+    for (let previous = this.previousBelt(first); previous && previous !== belt; previous = this.previousBelt(first)) first = previous;
+    const run = { belts: [] };
+    for (let current = first; current && !this.runs.has(current.id); current = this.nextBelt(current)) {
+      run.belts.push(current);
+      this.runs.set(current.id, run);
+    }
+    return run;
+  }
+
+  /** ベルトから品物が1個出て行った。区間の最後のベルトなら、流れた数として記録する */
+  countOut(belt) {
+    const flow = this.flows.get(belt.id);
+    if (!flow) return;
+    flow.ticks.push(this.now);
+    this.trimFlow(flow);
+  }
+
+  trimFlow(flow) {
+    const oldest = this.now - FLOW_WINDOW * this.tps;
+    while (flow.ticks.length && flow.ticks[0] <= oldest) flow.ticks.shift();
+  }
+
+  /** 一区間を実際に流れた数（毎分）。直近1分に区間から出て行った数で、測り始めて1分たつまでは今までの分から出す。測り始めは null */
+  flowPerMinute(run) {
+    const flow = this.flows.get(run.belts[run.belts.length - 1].id);
+    const seconds = Math.min(FLOW_WINDOW, (this.now - flow.since) / this.tps);
+    if (seconds < FLOW_MIN) return null;
+    this.trimFlow(flow);
+    return (flow.ticks.length * 60) / seconds;
+  }
+
   /**
    * 設備の搬出口から1個送り出せるか試す（factory から呼ぶ）
    * @param {(route: object) => boolean} [wanted] 出口の先（routeOf）を見て、この品物を送ってよいか決める
@@ -228,6 +307,7 @@ export class ConveyorSystem {
   /* ---------------- 1Tick ---------------- */
   tick() {
     if (this.dirty) this.rebuild();
+    this.now += 1;
     const dt = 1 / this.tps;
     for (const building of this.order) {
       // 眠っているベルト（詰まって動けず、先のベルトも変わっていない）は飛ばす。先が動いたら起こす（結果は変わらない。1.0.0 段階6）
@@ -278,12 +358,14 @@ export class ConveyorSystem {
       if (nextIsBelt) {
         if (front.pos >= length) {
           items.shift();
+          this.countOut(building);
           link.building.items.push({ item: front.item, pos: Math.max(0, front.pos - length) });
           link.building.sleeping = false;
           moved = true;
         }
       } else if (nextDef.kind !== 'merger' && this.canAccept(link.building, link.slot, front.item)) {
         items.shift();
+        this.countOut(building);
         this.accept(link.building, link.slot, front.item);
         moved = true;
       }
@@ -361,6 +443,7 @@ export class ConveyorSystem {
       const front = source.items[0];
       if (front.pos < this.lengthOf(source) - 1e-9) continue;
       source.items.shift();
+      this.countOut(source);
       building.buffer = front.item;
       building.cursor = (slot + 1) % 3;
       return;

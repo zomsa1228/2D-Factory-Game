@@ -2272,9 +2272,9 @@ export class WorldRenderer {
 
   /**
    * ターゲットの頭上の ↓（2026-12-03 ユーザー指示）。軸＋四角すいの先端を下へ向け、ゆっくり回して上下に揺らす。
-   * kind: 'attack'（攻撃する相手・赤橙）/ 'interact'（調べる対象・黄）。設備の陰でも見えるよう手前に描く
+   * kind: 'attack'（攻撃する相手・赤橙）/ 'interact'（調べる対象・黄）。targetKey: 同じ相手のまま場所が動く物（ベルトの一区間）のキー。設備の陰でも見えるよう手前に描く
    */
-  showTargetMarker(position, kind = 'interact') {
+  showTargetMarker(position, kind = 'interact', targetKey = null) {
     if (!this.targetMarker) {
       const shaft = MeshBuilder.CreateBox('target_marker_shaft', { width: 0.13, depth: 0.13, height: 0.3 }, this.scene);
       shaft.position.y = 0.3;
@@ -2304,7 +2304,7 @@ export class WorldRenderer {
     marker.isVisible = true;
     marker.material = this.targetMarkerMaterials[kind] ?? this.targetMarkerMaterials.interact;
     // 切り替えた瞬間は少し大きくして、どれに移ったか分かるようにする
-    const key = `${position.x.toFixed(2)},${position.z.toFixed(2)}`;
+    const key = targetKey ?? `${position.x.toFixed(2)},${position.z.toFixed(2)}`;
     if (key !== this.targetMarkerKey) {
       this.targetMarkerKey = key;
       this.targetMarkerPop = performance.now();

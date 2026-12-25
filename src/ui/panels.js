@@ -45,6 +45,11 @@ const PURITY_NAMES = { low: '低純度', normal: '通常純度', high: '高純�
 const FEATURE_NAMES = { cloud_storage: 'クラウド倉庫をどこからでも使える機能' };
 
 /** 液体の量（小数）を表示用に丸める */
+/** 品物 → 数 の Map の合計 */
+function sumCounts(counts) {
+  return [...counts.values()].reduce((sum, amount) => sum + amount, 0);
+}
+
 function roundBuffer(buffer) {
   return buffer ? { item: buffer.item, amount: Math.round(buffer.amount * 10) / 10 } : null;
 }
@@ -559,7 +564,7 @@ export class Panels {
     const def = data.buildings.get(building.typeId);
     const content = [];
 
-    if (def.kind === 'belt') return this.renderBelt(building, def);
+    if (def.kind === 'belt') return this.renderBelt(building);
     if (def.kind === 'generator') return [this.header(def.name, def.description), ...this.renderGenerator(building)];
     if (def.kind === 'battery') return this.renderBattery(building, def);
     if (def.kind === 'pole' || def.kind === 'wire') return this.renderPoleOrWire(building, def);
@@ -844,41 +849,91 @@ export class Panels {
   }
 
   /* ---------------- ベルト ---------------- */
-  renderBelt(building, def) {
+  /** 一区間（分岐機・合流機・施設で途切れるまで）をまとめて見る。実際の速さだけを出し、ベルトの上限は出さない（2026-12-25 ユーザー決定） */
+  renderBelt(building) {
     const { data, factory } = this.game;
-    const counts = new Map();
-    for (const entry of building.items) counts.set(entry.item, (counts.get(entry.item) ?? 0) + 1);
-    const shape = building.shape?.ramp ? `階段式（${building.shape.ramp > 0 ? '上り' : '下り'}）` : building.shape?.slope ? `坂ベルト（${building.shape.slope > 0 ? '上り' : '下り'}）` : building.shape?.lift ? `垂直式リフト（${building.shape.lift > 0 ? '+' : ''}${building.shape.lift}段）` : '水平';
-    const speed = factory.conveyor.speedOf(def);
-    const list = [...counts].map(([item, amount]) => el('li', {}, [itemIcon(data, item, 'sm'), el('span', { text: data.itemName(item) }), el('span', { class: 'num', text: amount })]));
+    const { conveyor } = factory;
+    const run = conveyor.runOf(building);
+    const counts = this.runCounts(run);
+    const names = [...new Set(run.belts.map((belt) => data.buildings.get(belt.typeId).name))];
+    const live = (block, id) => {
+      block.querySelector('.buffer__value').dataset.live = id;
+      return block;
+    };
+    const list = [...counts].map(([item, amount]) => el('li', {}, [
+      itemIcon(data, item, 'sm'),
+      el('span', { text: data.itemName(item) }),
+      el('span', { class: 'num', 'data-live': `belt-item:${item}`, text: amount }),
+      el('button', { class: 'btn', type: 'button', 'aria-label': `${data.itemName(item)}を取り出す`, onclick: (event) => this.takeRunItems(building, event.currentTarget, item), text: '取り出す' }),
+    ]));
     return [
-      this.header(def.name, `${shape}・高さ ${building.y ?? 0}`),
+      this.header('ベルトの一区間', `${names.join('・')}　${run.belts.length}本`),
       el('div', { class: 'machine-flow' }, [
-        this.statBlock('搬送量', `毎分${def.itemsPerMinute}個`),
-        this.statBlock('流れる速さ', `${formatNumber(speed, 2)} ブロック/秒`),
-        this.statBlock('載っている数', `${building.items.length} 個`),
+        live(this.statBlock('流れる速さ', this.runFlowText(run)), 'belt-flow'),
+        live(this.statBlock('載っている数', `${sumCounts(counts)} 個`), 'belt-total'),
       ]),
-      list.length ? el('ul', { class: 'item-summary' }, list) : el('p', { class: 'panel__empty', text: 'アイテムは載っていません。' }),
+      list.length ? el('ul', { class: 'item-summary belt-items' }, list) : el('p', { class: 'panel__empty', text: 'アイテムは載っていません。' }),
       el('div', { class: 'panel__actions' }, [
-        el('button', { class: 'btn', type: 'button', disabled: building.items.length === 0, onclick: (event) => this.takeBeltItems(building, event.currentTarget), text: '全部取り出す' }),
+        el('button', { class: 'btn', type: 'button', disabled: !list.length, onclick: (event) => this.takeRunItems(building, event.currentTarget), text: '全部取り出す' }),
       ]),
     ];
   }
 
-  /** ベルトに載っている品物を持ち物へ取り出す */
-  takeBeltItems(building, button) {
+  /** 一区間に載っている品物 → 数（流れても並びが変わらないよう、品物のID順） */
+  runCounts(run) {
+    const counts = new Map();
+    for (const belt of run.belts) for (const { item } of belt.items) counts.set(item, (counts.get(item) ?? 0) + 1);
+    return new Map([...counts].sort(([a], [b]) => (a < b ? -1 : 1)));
+  }
+
+  runFlowText(run) {
+    const flow = this.game.factory.conveyor.flowPerMinute(run);
+    return flow === null ? '計測中' : `毎分${Math.round(flow * 10) / 10}個`;
+  }
+
+  /** 開いている間: 数字だけを書き換え、載っている品物の種類が変わったときだけ作り直す（押している途中のボタンを消さないため） */
+  updateBelt(building) {
+    const run = this.game.factory.conveyor.runOf(building);
+    const counts = this.runCounts(run);
+    const signature = `${run.belts.length}|${run.belts[0].id}|${[...counts.keys()].join(',')}`;
+    if (this.machineSignature !== signature) {
+      this.machineSignature = signature;
+      this.render();
+      return;
+    }
+    const write = (id, text) => {
+      const node = this.panel.querySelector(`[data-live="${id}"]`);
+      if (node && node.textContent !== text) node.textContent = text;
+    };
+    write('belt-flow', this.runFlowText(run));
+    write('belt-total', `${sumCounts(counts)} 個`);
+    for (const [item, amount] of counts) write(`belt-item:${item}`, String(amount));
+  }
+
+  /** 一区間に載っている品物を持ち物へ取り出す。wanted を渡すと、その品物だけ */
+  takeRunItems(building, button, wanted = null) {
     const { factory, inventory, hud } = this.game;
     const from = this.transfer.centerOfElement(button);
     const taken = {};
-    const kept = [];
-    for (const entry of building.items) {
-      if (inventory.add(entry.item, 1) === 0) kept.push(entry);
-      else taken[entry.item] = (taken[entry.item] ?? 0) + 1;
+    let count = 0;
+    let left = 0;
+    for (const belt of factory.conveyor.runOf(building).belts) {
+      const kept = [];
+      for (const entry of belt.items) {
+        if (wanted && entry.item !== wanted) kept.push(entry);
+        else if (inventory.add(entry.item, 1) === 0) {
+          kept.push(entry);
+          left += 1;
+        } else {
+          taken[entry.item] = (taken[entry.item] ?? 0) + 1;
+          count += 1;
+        }
+      }
+      if (kept.length === belt.items.length) continue;
+      belt.items = kept;
+      factory.conveyor.wake(belt);
     }
-    const count = building.items.length - kept.length;
-    building.items = kept;
-    factory.conveyor.wake?.(building);
-    if (kept.length) hud.toast(count ? `持ち物がいっぱいで、${count}個だけ取り出しました（残り ${kept.length}個）` : '持ち物がいっぱいです', 'warn');
+    if (left) hud.toast(count ? `持ち物がいっぱいで、${count}個だけ取り出しました（残り ${left}個）` : '持ち物がいっぱいです', 'warn');
     if (count) hud.toast(`${this.itemList(taken)} を取り出しました`, 'good');
     // ベルトの画面には持ち物の枠が無いので、その場で光らせるだけにする
     this.transfer.report(Object.entries(taken).map(([item, amount]) => ({ item, amount, from, to: from, toKey: null, into: false })));
@@ -4058,6 +4113,10 @@ export class Panels {
     if (this.current.kind === 'machine') {
       const building = this.game.factory.buildings.get(this.current.context);
       if (!building) return;
+      if (this.game.data.buildings.get(building.typeId).kind === 'belt') {
+        this.updateBelt(building);
+        return;
+      }
       const signal = this.panel.querySelector('[data-live="circuit-signal"]');
       if (signal) {
         const text = building.signal > 0 ? '出しています' : '止まっています';
