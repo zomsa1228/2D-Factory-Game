@@ -122,6 +122,13 @@ function fingerRotation(finger, j, angle, side, drop = 0) {
 /** 手の型の寸法（m、手の座標）: 手のひらの厚み、柄の前の端（指の付け根の手前）、指の太さ、指先の骨の長さ */
 const HAND = { palm: 0.013, front: 0.084, finger: 0.0085, thumb: 0.0092, tip: 0.013 };
 
+/**
+ * 縦長の画面は下の方まで映るので、腕の肩側の端が見えることがある。見えるときだけ、端を後ろへ伸ばして画面の外へ出す
+ * （いつも伸ばすと、肩が手より前に来る動きで、伸ばした先が画面に入る）。
+ * end = 端とみなす長さ、extra = 伸ばす長さ、radius = 端の太さの半径（m）
+ */
+const SLEEVE = { end: 0.02, extra: 1.5, radius: 0.06 };
+
 const gripCache = new Map();
 /**
  * 太さ radius（m、手の座標）の柄を握る形。柄は曲げ軸 X と平行に、手のひらに付けて置く。
@@ -225,14 +232,22 @@ export class FpArm {
       indices = indices.slice();
       for (let i = 0; i < indices.length; i += 3) [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]];
     }
+    // 肩側の端の点は、伸ばすための骨（SleeveEnd）だけで動かす
+    const matricesIndices = ARM.matricesIndices.slice();
+    const matricesWeights = ARM.matricesWeights.slice();
+    for (let v = 0; v < positions.length / 3; v++) {
+      if (positions[v * 3 + 2] > SLEEVE.end - t.upper - t.fore) continue;
+      matricesIndices.splice(v * 4, 4, ARM.bones.length, 0, 0, 0);
+      matricesWeights.splice(v * 4, 4, 1, 0, 0, 0);
+    }
     const mesh = new Mesh(name, scene);
     const data = new VertexData();
     data.positions = positions;
     data.normals = normals;
     data.indices = indices;
     data.colors = t.colors;
-    data.matricesIndices = ARM.matricesIndices;
-    data.matricesWeights = ARM.matricesWeights;
+    data.matricesIndices = matricesIndices;
+    data.matricesWeights = matricesWeights;
     data.applyToMesh(mesh, true);
     mesh.parent = parent;
     mesh.scaling.setAll(scale);
@@ -251,6 +266,7 @@ export class FpArm {
       const parentBone = b.parent >= 0 ? this.bones[b.parent] : null;
       this.bones.push(new Bone(b.name, skeleton, parentBone, this.rest[i].clone()));
     });
+    this.sleeveEnd = new Bone('SleeveEnd', skeleton, this.bones[t.index.UpperArm], Matrix.Identity());
     mesh.skeleton = skeleton;
     mesh.numBoneInfluencers = 4;
     this.mesh = mesh;
@@ -259,6 +275,7 @@ export class FpArm {
     this.upperLength = t.upper;
     this.foreLength = t.fore;
     this.shape = cloneShape(HAND_SHAPES.relaxed);
+    this.screenEdge = null; // 画面の端（目から 1 先での縦横の半分、手前の武器の座標）。firstPersonAim が毎フレーム入れる
     this.basis = null; // 今の手の向き（なめらかに移すため）
     this.tmp = { s: new Vector3(), q: new Quaternion(), p: new Vector3() };
   }
@@ -342,7 +359,24 @@ export class FpArm {
     this.setBoneLocal('UpperArm', absUpper);
     this.setBoneLocal('Forearm', absFore.multiply(Matrix.Invert(absUpper)));
     this.setBoneLocal('Wrist', absWrist.multiply(Matrix.Invert(absFore)));
+    this.sleeveEnd.position = new Vector3(0, 0, this.sleeveShows(S, S.subtract(E).normalize()) ? -SLEEVE.extra : 0);
     this.applyFingers();
+  }
+
+  /** 腕の肩側の端が画面の中に見えるか（S = 肩、out = 肩から先へ伸ばす向き。腕の座標） */
+  sleeveShows(S, out) {
+    if (!this.screenEdge) return false;
+    const holder = this.mesh.parent;
+    const toView = holder.computeWorldMatrix(true).multiply(Matrix.Invert(holder.parent.computeWorldMatrix(true)));
+    const { x, y } = this.screenEdge;
+    const onScreen = (p, radius) => {
+      const v = Vector3.TransformCoordinates(p.scale(this.scale), toView);
+      const r = radius * this.scale;
+      return Math.abs(v.x) < x * v.z + r * Math.hypot(1, x) && Math.abs(v.y) < y * v.z + r * Math.hypot(1, y);
+    };
+    if (onScreen(S, 0)) return true;
+    // 端の縁だけが見えるとき: 伸ばした先が画面に入ってくる向きなら、伸ばさない
+    return onScreen(S, SLEEVE.radius) && ![0.15, 0.4, 0.8].some((d) => onScreen(S.add(out.scale(d)), 0));
   }
 
   applyFingers() {

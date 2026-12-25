@@ -118,6 +118,12 @@ function emissive(scene, name, hex) {
   return m;
 }
 
+/** 画面の端の位置を腕に知らせる（縦横を縮めた後の、手前の武器の座標。腕の端が見えるかを調べるため） */
+function setArmScreenEdge(view, aspect) {
+  const half = Math.tan(VIEW_FOV / 2) / Math.min(1, aspect);
+  for (const arm of [view.right, view.left]) if (arm) arm.screenEdge = { x: half * aspect, y: half };
+}
+
 export class FirstPersonAim {
   constructor(game) {
     this.game = game;
@@ -1228,6 +1234,7 @@ export class FirstPersonAim {
       const aspectT = game.engine.getRenderWidth() / Math.max(1, game.engine.getRenderHeight());
       const kT = (Math.tan(fovT / 2) * Math.min(1, aspectT)) / Math.tan(VIEW_FOV / 2);
       tv.root.scaling.set(kT, kT, 1);
+      setArmScreenEdge(tv, aspectT);
       updateToolView(this, tv, tt * tt * (3 - 2 * tt), moving ? 1 : 0, deltaSeconds);
       return;
     }
@@ -1248,6 +1255,7 @@ export class FirstPersonAim {
     const aspect = game.engine.getRenderWidth() / Math.max(1, game.engine.getRenderHeight());
     const k = (Math.tan(fov / 2) * Math.min(1, aspect)) / Math.tan(VIEW_FOV / 2);
     view.root.scaling.set(k, k, 1);
+    setArmScreenEdge(view, aspect);
     if (view.isGun) this.updateGunView(view, equip, ease, bob, deltaSeconds);
     else this.updateBowView(view, equip, ease, bob, deltaSeconds);
     if (this.flashTime > 0) {

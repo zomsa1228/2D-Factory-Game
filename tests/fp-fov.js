@@ -83,6 +83,31 @@ const SHOTS = process.env.SHOTS;
   check('縦長の画面: 初期値は今までと同じ縦 95°', close(tall[1].vertical, 95), tall);
   check('縦長の画面でも、設定を上げるほど広がる', tall.every((v, i) => i === 0 || v.horizontal > tall[i - 1].horizontal + 2), tall);
   check('縦長の画面でも、画面の点を通る線がカメラと合う', tall.every((v) => close(v.horizontal, v.ray)), tall);
+  // 腕の肩側の端が、画面の途中で切れて見えない（2.71.3）
+  await setFov(72);
+  const sleeves = [];
+  for (const item of ['gun_m4a1', 'gun_desert_eagle']) {
+    await page.evaluate((id) => { game.inventory.add(id, 1); game.hotbar.slots[0] = { item: id }; game.hotbar.select(1); step(2); game.hotbar.select(0); if (!game.fpAim.viewOn) game.fpAim.toggleView(true); step(5); }, item);
+    await page.waitForFunction((id) => { step(1); return game.fpAim.view?.isGun && game.fpAim.view.weaponId === id; }, item, { timeout: 60000 });
+    for (const aiming of [false, true]) {
+      sleeves.push(...await page.evaluate(([id, on]) => {
+        game.fpAim.toggled = on; step(50);
+        const { camera } = game.cameraRig;
+        const tan = Math.tan(camera.fov / 2);
+        const aspect = game.engine.getRenderWidth() / game.engine.getRenderHeight();
+        return ['left', 'right'].map((side) => {
+          const arm = game.fpAim.view[side];
+          const toView = arm.bones[0].getLocalMatrix().multiply(arm.mesh.computeWorldMatrix(true)).multiply(camera.getViewMatrix(true));
+          const p = BABYLON.Vector3.TransformCoordinates(arm.sleeveEnd.position, toView);
+          return { id, on, side, shown: p.z > 0 && Math.abs(p.x) < p.z * tan * aspect && Math.abs(p.y) < p.z * tan };
+        });
+      }, [item, aiming]));
+    }
+    await shot(`phone-arms-${item}`);
+  }
+  await page.evaluate(() => { game.fpAim.toggled = false; game.fpAim.toggleView(false); step(40); });
+  await setFov(120);
+  check('縦長の画面で、腕の端が画面の中に見えない', sleeves.length === 8 && sleeves.every((s) => !s.shown), sleeves.filter((s) => s.shown));
   if (SHOTS) {
     await page.evaluate(() => { game.panels.open('options'); });
     await slider.scrollIntoViewIfNeeded();
