@@ -27,7 +27,7 @@ import bpy
 from mathutils import Vector
 
 FINGERS = ('Thumb', 'Index', 'Middle', 'Ring', 'Pinky')
-# ゲームの手の型（tools/fp-hands/build_arms.py）の親指の向き（手の座標: 指の向き・親指側・甲）
+# ゲームの手の型（tools/fp-hands/pack_arms.py）の親指の向き（手の座標: 指の向き・親指側・甲）
 REST_THUMB = Vector((0.74, 0.62, -0.26)).normalized()
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

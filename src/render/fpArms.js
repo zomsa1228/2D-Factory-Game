@@ -1,8 +1,8 @@
 /**
  * fpArms.js — 一人称の腕と手袋の手（2026-12-16 ユーザー「一人称時の手のモデルがさすが変なので直して」）
  *
- * 以前は箱の手袋＋肌色の輪＋円柱の腕だった。今は Blender で作った1枚の曲面（tools/fp-hands/build_arms.py →
- * assets/fpArmsData.js）に骨を入れ、指を曲げて銃や弓を握らせる。
+ * 形は 3D Builds で作った部品（そで・腕当て・手袋など。tools/fp-hands/arm_shape.py）を軽くしたもの（pack_arms.py →
+ * assets/fpArmsData.js、片腕 約2万三角形）。骨を入れ、指を曲げて銃や弓を握らせる。
  *
  * - 骨の名前は RGB MoCap（ViDiHand2）の一人称の書き出しと同じ（UpperArm, Forearm, Wrist, Thumb1..3, Index1..3, …）。
  *   動画から撮った手の動き（tools/fp-hands/fbx_to_clip.py で変換した data/fp-hands/*.json）を、そのまま指に当てられる。
@@ -20,15 +20,15 @@ const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
 
 /**
  * 指の形（ラジアン、手のひら側へ曲げるのが +）。各指 [付け根, 中, 先]。
- * Thumb は [付け根の寄せ, 中, 先]。spread は指の開き（+ で開く）。
+ * Thumb は [付け根の寄せ, 中, 先]。spread は指の開き（+ で開く）。drop は親指の付け根を手のひら側へ倒す角度。
  */
 /** 親指の曲げ軸の傾き（付け根, 先の2関節）。0 なら4本の指と同じ曲げ軸 */
 const THUMB_AXIS = [1.4, 0.5];
 
 export const HAND_SHAPES = {
   relaxed: { Thumb: [0.25, 0.2, 0.15], Index: [0.3, 0.35, 0.25], Middle: [0.35, 0.4, 0.3], Ring: [0.4, 0.45, 0.3], Pinky: [0.45, 0.5, 0.35], spread: 0.05 },
-  // 銃の握り（右手）: 人差し指は引き金に掛けて伸ばし気味、他の指は握りを巻く
-  pistolGrip: { Thumb: [0.75, 0.45, 0.35], Index: [0.45, 0.6, 0.35], Middle: [1.35, 1.45, 0.85], Ring: [1.4, 1.45, 0.85], Pinky: [1.45, 1.35, 0.85], spread: 0 },
+  // 銃の握り（右手）: 人差し指は引き金に掛けて伸ばし気味、他の指は握りを巻く。親指は握りの後ろから反対の側へ回す
+  pistolGrip: { Thumb: [0.1, 0.5, 0.4], Index: [0.45, 0.6, 0.35], Middle: [1.35, 1.45, 0.85], Ring: [1.4, 1.45, 0.85], Pinky: [1.45, 1.35, 0.85], spread: 0, drop: 0.5 },
   // 先台を下から支える（左手）
   foreGrip: { Thumb: [0.45, 0.25, 0.2], Index: [0.7, 0.75, 0.45], Middle: [0.8, 0.8, 0.5], Ring: [0.85, 0.85, 0.5], Pinky: [0.9, 0.85, 0.55], spread: 0.04 },
   // 物をつまむ（マガジン・ボルト・1発の弾）
@@ -38,7 +38,7 @@ export const HAND_SHAPES = {
   // 手のひらで叩く（マガジンの底）
   flat: { Thumb: [0.15, 0.1, 0.1], Index: [0.12, 0.15, 0.1], Middle: [0.12, 0.15, 0.1], Ring: [0.15, 0.18, 0.12], Pinky: [0.2, 0.2, 0.15], spread: 0.05 },
   // 握りこぶし（弓の握り）
-  fist: { Thumb: [0.9, 0.55, 0.45], Index: [1.45, 1.55, 0.95], Middle: [1.5, 1.6, 1.0], Ring: [1.5, 1.6, 1.0], Pinky: [1.5, 1.5, 0.95], spread: 0 },
+  fist: { Thumb: [0, 0.9, 0.6], Index: [1.45, 1.55, 0.95], Middle: [1.5, 1.6, 1.0], Ring: [1.5, 1.6, 1.0], Pinky: [1.5, 1.5, 0.95], spread: 0 },
   // 弓の弦を引く（人差し・中指・薬指を掛ける）
   draw: { Thumb: [0.95, 0.6, 0.45], Index: [0.55, 1.05, 0.6], Middle: [0.6, 1.1, 0.65], Ring: [0.75, 1.15, 0.7], Pinky: [1.3, 1.35, 0.85], spread: 0 },
 };
@@ -90,12 +90,25 @@ function axisRow(m, row) {
   return new Vector3(a[row * 4], a[row * 4 + 1], a[row * 4 + 2]);
 }
 
+/** assets/fpArmsData.js（base64）を頂点の配列へ戻す */
+function readArm() {
+  const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+  const colors = new Float32Array(ARM.vertices * 4);
+  bytes(ARM.colors).forEach((c, i) => colors.set([...ARM.palette[c], 1], i * 4));
+  return {
+    positions: Float32Array.from(new Int16Array(bytes(ARM.positions).buffer), (v) => v * ARM.unit),
+    normals: Float32Array.from(new Int8Array(bytes(ARM.normals).buffer), (v) => v / 127),
+    colors,
+    indices: new Uint16Array(bytes(ARM.indices).buffer),
+    matricesIndices: Float32Array.from(bytes(ARM.matricesIndices)),
+    matricesWeights: Float32Array.from(bytes(ARM.matricesWeights), (v) => v / 255),
+  };
+}
+
 let template = null;
 /** 右手の型（頂点・骨）。左手は鏡に映す */
 function buildTemplate() {
   if (template) return template;
-  const colors = [];
-  for (let i = 0; i < ARM.colors.length; i += 3) colors.push(ARM.colors[i], ARM.colors[i + 1], ARM.colors[i + 2], 1);
   const names = ARM.bones.map((b) => b.name);
   const rest = ARM.bones.map((b) => Matrix.FromArray(b.matrix));
   const index = Object.fromEntries(names.map((n, i) => [n, i]));
@@ -104,7 +117,16 @@ function buildTemplate() {
     const child = ARM.bones.findIndex((b) => b.parent === index[name]);
     return child >= 0 ? rest[child].getTranslation().length() : 0.02;
   };
-  template = { colors, names, rest, index, upper: rest[index.Forearm].getTranslation().length(), fore: rest[index.Wrist].getTranslation().length(), length };
+  const vertices = readArm();
+  const upper = rest[index.Forearm].getTranslation().length();
+  const fore = rest[index.Wrist].getTranslation().length();
+  // 肩側の端の点は、伸ばすための骨（SleeveEnd）だけで動かす
+  for (let v = 0; v < ARM.vertices; v++) {
+    if (vertices.positions[v * 3 + 2] > SLEEVE.end - upper - fore) continue;
+    vertices.matricesIndices.set([ARM.bones.length, 0, 0, 0], v * 4);
+    vertices.matricesWeights.set([1, 0, 0, 0], v * 4);
+  }
+  template = { vertices, names, rest, index, upper, fore, length };
   return template;
 }
 
@@ -120,7 +142,7 @@ function fingerRotation(finger, j, angle, side, drop = 0) {
 }
 
 /** 手の型の寸法（m、手の座標）: 手のひらの厚み、柄の前の端（指の付け根の手前）、指の太さ、指先の骨の長さ */
-const HAND = { palm: 0.013, front: 0.084, finger: 0.0085, thumb: 0.0092, tip: 0.013 };
+const HAND = { palm: 0.0145, front: 0.084, finger: 0.0088, thumb: 0.0098, tip: 0.013 };
 
 /**
  * 縦長の画面は下の方まで映るので、腕の肩側の端が見えることがある。見えるときだけ、端を後ろへ伸ばして画面の外へ出す
@@ -221,33 +243,24 @@ export class FpArm {
     this.side = side;
     this.scale = scale;
     const mirror = side < 0;
-    const positions = ARM.positions.slice();
-    const normals = ARM.normals.slice();
-    let indices = ARM.indices;
+    const positions = t.vertices.positions.slice();
+    const normals = t.vertices.normals.slice();
+    const indices = t.vertices.indices.slice();
     if (mirror) {
       for (let i = 0; i < positions.length; i += 3) {
         positions[i] = -positions[i];
         normals[i] = -normals[i];
       }
-      indices = indices.slice();
       for (let i = 0; i < indices.length; i += 3) [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]];
-    }
-    // 肩側の端の点は、伸ばすための骨（SleeveEnd）だけで動かす
-    const matricesIndices = ARM.matricesIndices.slice();
-    const matricesWeights = ARM.matricesWeights.slice();
-    for (let v = 0; v < positions.length / 3; v++) {
-      if (positions[v * 3 + 2] > SLEEVE.end - t.upper - t.fore) continue;
-      matricesIndices.splice(v * 4, 4, ARM.bones.length, 0, 0, 0);
-      matricesWeights.splice(v * 4, 4, 1, 0, 0, 0);
     }
     const mesh = new Mesh(name, scene);
     const data = new VertexData();
     data.positions = positions;
     data.normals = normals;
     data.indices = indices;
-    data.colors = t.colors;
-    data.matricesIndices = matricesIndices;
-    data.matricesWeights = matricesWeights;
+    data.colors = t.vertices.colors;
+    data.matricesIndices = t.vertices.matricesIndices;
+    data.matricesWeights = t.vertices.matricesWeights;
     data.applyToMesh(mesh, true);
     mesh.parent = parent;
     mesh.scaling.setAll(scale);

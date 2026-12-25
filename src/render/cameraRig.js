@@ -25,7 +25,6 @@ const FP_FOV_DEFAULT = 72; // 一人称の横の画角の初期値（設定 fpFo
 
 const VIEW_GROUP = 2;
 const VIEW_NEAR = 0.02;
-const VIEW_FAR = 20;
 
 /** 方角の表示名。index は「カメラが向いている方角」 */
 const DIRECTION_NAMES = ['北', '東', '南', '西'];
@@ -407,12 +406,15 @@ export class CameraRig {
       const camera = this.camera;
       if (info.renderingGroupId !== VIEW_GROUP || info.camera !== camera || !this.fpBlend || !this.perspective) return;
       const near = camera.minZ;
-      const far = camera.maxZ;
       camera.minZ = VIEW_NEAR;
-      camera.maxZ = VIEW_FAR;
       viewProjection.copyFrom(camera.getProjectionMatrix(true));
+      // 遠い面を無限にして、深さの行を「距離の行＋決まった数」にそろえる。Hub から離れた所では座標の桁落ちが深さだけ大きく
+      // 広がり、重なった薄い部品（腕当てのベルトなど）の前後が入れ替わって見えるため、両方の行に同じ桁落ちをさせて打ち消す
+      const m = viewProjection.m;
+      const offset = (this.engine.isNDCHalfZRange ? -1 : -2) * VIEW_NEAR;
+      viewProjection.setRowFromFloats(2, m[8], m[9], 1, m[11]);
+      viewProjection.setRowFromFloats(3, m[12], m[13], offset, m[15]);
       camera.minZ = near;
-      camera.maxZ = far;
       camera.getProjectionMatrix(true);
       viewProjection.markAsUpdated();
       scene.setTransformMatrix(camera.getViewMatrix(), viewProjection);
