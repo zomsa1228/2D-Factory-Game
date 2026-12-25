@@ -28,3 +28,4 @@ node convert.mjs cfg/vehicles.json ../../assets/site/vehicleModelData.js
 | `simplify` / `simplifyError` / `weld` / `sloppy` | 面を減らす |
 | `cardKeep` / `foliageNormals` | 葉・草の板を間引く／法線を外向きにそろえる |
 | `gain` / `metalLift` | 頂点色の明るさ／金属の持ち上げ |
+| `tint` / `leafTint` | 材質ごとの色の調整 `{ 材質名: [r, g, b] }`／葉の色の調整 `[r, g, b]`（アトラスの色に掛ける。0〜1） |

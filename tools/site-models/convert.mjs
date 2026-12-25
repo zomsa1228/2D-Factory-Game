@@ -77,7 +77,7 @@ for (const m of cfg.models) {
         const t = uv ? uv.getElement(k, []) : [0, 0];
         let col;
         if (mask && tex) {
-          col = [1, 1, 1];
+          col = m.leafTint ?? [1, 1, 1]; // 葉の色の調整（アトラスの色に掛かる。0〜1）
           UV.push(t[0], t[1]); SLOTI.push(slotFor(tex));
         } else {
           let c = [1, 1, 1];

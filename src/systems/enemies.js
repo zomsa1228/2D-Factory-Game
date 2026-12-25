@@ -8,6 +8,7 @@
  * - 工場の範囲（factoryZone.js）には湧かず、入らない。後から設備が建って中に残った敵は外へ出ていく。
  * - 洞窟の敵（group: cave）: 開けた空間ごとに決まった数だけ湧く。奥ほど・珍しい鉱石の近くほど強い（level）。
  *   同じ洞窟の中どうしだけで気づき、岩の壁ごしには見えない。洞窟からは出ない。
+ * - 音（#816）: ダッシュ・手での採掘や伐採・爆発・銃の音を聞くと、音の場所まで見に来る（水辺の獣は逃げる）。しゃがむと気づかれにくい。
  * - 位置はセーブに残さない。水には入らない（水中に敵はいない）。
  * - 見た目は render/enemyRenderer.js。攻撃を受ける側は combat.targets() の enemy。
  */
@@ -32,6 +33,8 @@ const FIGHTING = new Set([EnemyState.APPROACH, EnemyState.WINDUP, EnemyState.CHA
 
 const SPAWN_CHECK_SECONDS = 1;
 const SPAWN_TRIES = 12;
+/** 走る・チェーンソーのように続く音を、敵に聞かせる間隔（秒） */
+const SOUND_SECONDS = 0.5;
 const DIRECTIONS = Array.from({ length: 16 }, (_, i) => ({ x: Math.sin((i * Math.PI) / 8), z: Math.cos((i * Math.PI) / 8) }));
 /** 進めないときに試す、向きのずらし方（ラジアン） */
 const DETOURS = [0, 0.5, -0.5, 1, -1, 1.6, -1.6];
@@ -69,6 +72,7 @@ export class EnemySystem {
     /** 洞窟の中の道のり（目的地のマス → 距離の関数） */
     this.routes = new Map();
     this.spawnTimer = 0;
+    this.soundTimer = 0;
     this.playerSafeUntil = 0;
     this.zone.dirty = true;
     this.caveZone.dirty = true;
@@ -200,7 +204,8 @@ export class EnemySystem {
       const distance = spawn.minDistance + Math.random() * (spawn.range - spawn.minDistance);
       const x = Math.floor(player.position.x + Math.sin(angle) * distance) + 0.5;
       const z = Math.floor(player.position.z + Math.cos(angle) * distance) + 0.5;
-      if (flat({ x, z }, player.position) < spawn.minDistance) continue;
+      const away = flat({ x, z }, player.position);
+      if (away < spawn.minDistance || away > spawn.range) continue; // 範囲の外に置くと、数の上限から漏れる
       const type = this.typeAt(Math.floor(x), Math.floor(z));
       if (!type || room[this.types[type].group] <= 0) continue;
       if (this.zone.contains(x, z) || !this.canStand(x, z)) continue;
@@ -255,8 +260,13 @@ export class EnemySystem {
     return !game.creative && !game.driving && !game.riding && !game.player.swimming && game.player.health > 0;
   }
 
+  /** 主人公に気づく距離。しゃがんでいる間は短い */
+  get noticeRange() {
+    return this.game.player.isCrouching ? this.config.crouchNoticeRange : this.config.noticeRange;
+  }
+
   /** 気づいて襲い始められるか（工場の範囲にいる主人公は狙わない） */
-  canNotice(enemy, range = this.config.noticeRange) {
+  canNotice(enemy, range = this.noticeRange) {
     const { position } = this.game.player;
     return this.playerExposed && this.sameSide(enemy) && flat(enemy, position) <= range && !this.inZone(enemy, position.x, position.z) && this.canSee(enemy, position);
   }
@@ -277,21 +287,47 @@ export class EnemySystem {
     }
   }
 
-  /** 発砲の音: 聞こえた敵は音の場所へ来る。水辺の獣は逃げる。洞窟の中では、歩いて届く近くの敵にしか聞こえない */
-  hearShot(from, range) {
+  /** 音（銃・爆発など）: 聞こえた敵は音の場所へ来る。水辺の獣は逃げる。洞窟の中では、歩いて届く近くの敵にしか聞こえない */
+  hearSound(from, range) {
     if (!from || !(range > 0) || this.game.creative) return;
     const x = Math.floor(from.x);
     const z = Math.floor(from.z);
-    const walkFrom = this.playerCave ? this.caves.distancesTo(this.caves.regionCave(x, z), x, z) : null;
+    // 音のした側（地上か、どの洞窟か）。置いた爆弾は、主人公と違う側で爆発することがある
+    const cave = from.y == null ? this.playerCave : this.caves?.caveAt(from.x, from.y, from.z)?.caveId ?? null;
+    let walkFrom = null;
     for (const enemy of this.list.values()) {
-      if (walkFrom && walkFrom(Math.floor(enemy.x), Math.floor(enemy.z)) > this.config.caveHearRange) continue;
+      if (enemy.cave !== cave) continue; // 岩をへだてた地上と洞窟の間では聞こえない
       if (flat(enemy, from) > range || FIGHTING.has(enemy.state) || enemy.state === EnemyState.LEAVE_ZONE) continue;
-      if (!this.sameSide(enemy)) continue; // 岩をへだてた地上と洞窟の間では聞こえない
+      if (cave) {
+        walkFrom ??= this.caves.distancesTo(this.caves.regionCave(x, z), x, z);
+        if (walkFrom(Math.floor(enemy.x), Math.floor(enemy.z)) > this.config.caveHearRange) continue;
+      }
       if (this.types[enemy.type].group !== 'water') {
-        this.setState(enemy, EnemyState.INVESTIGATE);
+        // 続く音では、進めない時間（stuckAt）を数え直さない
+        if (enemy.state !== EnemyState.INVESTIGATE) this.setState(enemy, EnemyState.INVESTIGATE);
         enemy.sound = { x: from.x, z: from.z };
-      } else this.startFlee(enemy);
+      } else if (enemy.state !== EnemyState.FLEE) this.startFlee(enemy);
     }
+  }
+
+  /** 主人公が動いて出す音（kind = config の sounds の名前）。工場の範囲の中では、敵は聞きつけない */
+  hearPlayer(kind) {
+    if (!this.playerExposed) return;
+    const { position } = this.game.player;
+    if ((this.playerCave ? this.caveZone : this.zone).contains(position.x, position.z)) return;
+    this.hearSound(position, this.config.sounds[kind]);
+  }
+
+  /** 爆発の音。工場の範囲の中でも聞こえる */
+  hearExplosion(at) {
+    this.hearSound(at, this.config.sounds.explosion);
+  }
+
+  /** 続く音: チェーンソーと、ダッシュ・スライディングの足音 */
+  playerSoundStep() {
+    const { player, chainsaw } = this.game;
+    if (chainsaw?.running) this.hearPlayer('work');
+    else if (player.isSliding || (player.wantsDash && player.horizontalSpeed > player.config.walkSpeed + 0.5)) this.hearPlayer('dash');
   }
 
   /** ダメージ。倒れたら品物を落とす。戻り値 = 倒したか */
@@ -401,7 +437,7 @@ export class EnemySystem {
     return false;
   }
 
-  /** 突進で通るマス。向き angle へ、幅2・長さ8。壁・設備・水・工場の範囲の手前まで */
+  /** 突進で通るマス。向き angle へ、幅 width・長さ length。壁・設備・水・工場の範囲の手前まで */
   chargePath(enemy, angle) {
     const { width, length } = this.config.charge;
     const dirX = Math.sin(angle);
@@ -550,9 +586,9 @@ export class EnemySystem {
         this.wander(enemy, dt);
         break;
       case EnemyState.APPROACH: {
-        // 突進が届く所まで来たら溜める
+        // すぐ近くまで来たら溜める
         const distance = flat(enemy, position);
-        if (distance <= config.charge.length - 1 && Math.abs(position.y - enemy.y) < 1.4 && this.canSee(enemy, position)) {
+        if (distance <= config.charge.windupRange && Math.abs(position.y - enemy.y) < 1.4 && this.canSee(enemy, position)) {
           this.startWindup(enemy);
           break;
         }
@@ -579,8 +615,8 @@ export class EnemySystem {
           break;
         }
         const away = Math.atan2(enemy.x - position.x, enemy.z - position.z);
-        // 突進が届く距離より遠くへは離れず、主人公の方を向いて待つ
-        if (flat(enemy, position) < config.charge.length - 1.5) this.walk(enemy, away, config.approachSpeed, dt);
+        // 決まった距離より遠くへは離れず、主人公の方を向いて待つ
+        if (flat(enemy, position) < config.charge.retreatRange) this.walk(enemy, away, config.approachSpeed, dt);
         else enemy.heading = away + Math.PI;
         break;
       }
@@ -646,7 +682,7 @@ export class EnemySystem {
       this.startFight(enemy);
       return true;
     }
-    if (!this.playerExposed || !this.sameSide(enemy) || flat(enemy, this.game.player.position) > this.config.noticeRange) return false;
+    if (!this.playerExposed || !this.sameSide(enemy) || flat(enemy, this.game.player.position) > this.noticeRange) return false;
     this.startFlee(enemy);
     return true;
   }
@@ -719,6 +755,11 @@ export class EnemySystem {
     if (this.spawnTimer <= 0) {
       this.spawnTimer = SPAWN_CHECK_SECONDS;
       this.spawnStep();
+    }
+    this.soundTimer -= dt;
+    if (this.soundTimer <= 0) {
+      this.soundTimer = SOUND_SECONDS;
+      this.playerSoundStep();
     }
     for (const enemy of this.list.values()) this.updateEnemy(enemy, dt);
     this.separate(dt);

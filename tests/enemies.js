@@ -55,7 +55,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     const wildSpawn = enemies.spawnStep;
 
     // 湧き方
-    const wild = flatSpot('wild', 8, 3);
+    const wild = flatSpot('wild', 12, 3);
     out.wild = wild;
     put(wild.x, wild.z);
     for (let i = 0; i < 40; i += 1) enemies.spawnStep();
@@ -71,7 +71,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     const states = [];
     let cells = null;
     let hitAt = null;
-    seconds(4, () => {
+    seconds(5.5, () => {
       if (states.at(-1) !== e.state) states.push(e.state);
       if (e.state === 'windup') cells ??= e.charge.cells;
       if (player.health < 100 && hitAt === null) hitAt = player.position.x;
@@ -85,9 +85,12 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     e = only('wild', wild.x + 6.5, wild.z);
     put(wild.x, wild.z);
     let dazed = 0;
+    const chargeFrom = {};
     const spots = new Set();
-    seconds(4, () => {
+    seconds(5, () => {
+      if (e.state === 'windup') chargeFrom.x = e.x;
       if (e.state !== 'daze') return;
+      out.rolled = Math.abs(e.x - chargeFrom.x);
       dazed += dt;
       spots.add(`${e.x},${e.z}`);
     });
@@ -121,10 +124,48 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     // 銃の音
     e = only('wild', wild.x + 7, wild.z);
     put(wild.x - 30, wild.z);
-    enemies.hearShot({ x: wild.x - 6, z: wild.z }, 60);
+    enemies.hearSound({ x: wild.x - 6, z: wild.z }, 60);
     out.shot = e.state;
     seconds(3);
     out.shotX = e.x - wild.x;
+
+    // しゃがみ・ダッシュ・採掘・爆発の音（#816）
+    const stateAt = (distance, act = () => {}) => {
+      enemies.soundTimer = 0;
+      e = only('wild', wild.x + 7, wild.z);
+      put(wild.x + 7 - distance, wild.z);
+      act();
+      enemies.tick(dt);
+      const { state } = e;
+      player.moveState = 'normal';
+      player.wantsDash = false;
+      player.velocity.x = 0;
+      game.chainsaw.running = false;
+      return state;
+    };
+    const crouch = () => { player.moveState = 'crouching'; };
+    const run = (speed) => () => { player.wantsDash = true; player.velocity.x = speed; };
+    const swing = () => game.events.emit('mining:press', { hit: true });
+    const saw = () => { game.chainsaw.running = true; };
+    out.sounds = {
+      crouch: [stateAt(5.5, crouch), stateAt(6.5, crouch), stateAt(11.5)],
+      dash: [stateAt(17.5, run(7.5)), stateAt(18.5, run(7.5)), stateAt(17.5, run(4.5))],
+      slide: stateAt(17.5, () => { player.moveState = 'sliding'; player.velocity.x = 8; }),
+      mine: [stateAt(19.5, swing), stateAt(20.5, swing)],
+      saw: [stateAt(19.5, saw), stateAt(20.5, saw)],
+    };
+    const blast = (distance) => {
+      e = only('wild', wild.x + 7, wild.z);
+      put(wild.x - 80, wild.z);
+      game.rockBombs.explode({ cx: 0, cz: 0, x: e.x - distance, y: player.position.y, z: e.z, equip: { radius: 0 }, visual: { dispose() {} } });
+      return e.state;
+    };
+    out.blast = [blast(59), blast(61)];
+    // 溜めを始める距離
+    e = only('wild', wild.x + 7.5, wild.z);
+    put(wild.x, wild.z);
+    seconds(4, () => { if (e.state === 'windup') out.windupAt ??= Math.hypot(e.x - player.position.x, e.z - player.position.z); });
+    player.health = 100;
 
     // 倒すと落とす・90秒の枠
     e = only('wild', wild.x, wild.z);
@@ -149,6 +190,13 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     let entered = false;
     seconds(6, () => { entered ||= enemies.zone.contains(e.x, e.z); });
     out.inside = [entered, e.state, player.health];
+    // 範囲の中の採掘の音には来ない。爆発には来る
+    e = only('wild', wild.x + 32, wild.z);
+    put(wild.x + 18, wild.z);
+    game.events.emit('mining:press', { hit: true });
+    out.zoneSound = [e.state];
+    enemies.hearExplosion({ x: wild.x + 18, y: player.position.y, z: wild.z });
+    out.zoneSound.push(e.state);
     // 2つの設備の間
     const rects = enemies.zone;
     enemies.zone.contains(0, 0);
@@ -193,12 +241,19 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
   check('12マスより遠ければ気づかない', result.far === 'idle', result.far);
   check('寄る → 溜める → 突進 → 硬直 → 離れる', result.states.join().includes('windup,charge,daze,retreat'), result.states.join());
   check('硬直は1.5秒で、その場から動かない（水辺の獣は無し）', Math.abs(result.daze[0] - 1.5) < 0.15 && result.daze[1] === 1 && result.daze[2] === null, result.daze);
-  check('光る床は幅2×長さ8マスくらい', result.cells >= 14 && result.cells <= 20, result.cells);
+  check('光る床は幅4×長さ12マスくらい', result.cells >= 44 && result.cells <= 54, result.cells);
+  check('12マス転がる', result.rolled > 11.5 && result.rolled <= 12.1, result.rolled);
   check('当たると20減る', result.health === 80, result.health);
   check('3マス突き飛ばされる', Math.abs(result.pushed - 3) < 0.15, result.pushed);
   check('光った床から出れば当たらない', result.dodged === 100, result.dodged);
   check('離れる・水・乗り物・クリエイティブで追うのをやめる', Object.values(result.quits).every((s) => /^(approach|windup)>return$/.test(s)), JSON.stringify(result.quits));
   check('銃の音の場所へ来る', result.shot === 'investigate' && result.shotX < -2, `${result.shot} ${result.shotX}`);
+  check('しゃがむと6マスまで気づかれず、立つと12マス', result.sounds.crouch.join() === 'approach,idle,approach', result.sounds.crouch);
+  check('ダッシュ・スライディングの音は18マスまで。歩く速さでは聞こえない', result.sounds.dash.join() === 'investigate,idle,idle' && result.sounds.slide === 'investigate', JSON.stringify(result.sounds));
+  check('採掘・チェーンソーの音は20マスまで', result.sounds.mine.join() === 'investigate,idle' && result.sounds.saw.join() === 'investigate,idle', JSON.stringify(result.sounds));
+  check('爆発の音は60マスまで', result.blast.join() === 'investigate,idle', result.blast);
+  check('溜めは4マスまで近づいてから', result.windupAt > 3.7 && result.windupAt <= 4, result.windupAt);
+  check('工場の範囲の中では、採掘の音には来ず、爆発には来る', result.zoneSound.join() === 'idle,investigate', result.zoneSound);
   check('攻撃できて、倒すと素材を落とし、90秒待つ', result.targets === 1 && result.killed.join() === 'false,true' && result.drop.join() === '1' && Math.abs(result.wait - 90) < 1, JSON.stringify(result));
   check('設備から24マスが工場の範囲', result.zone.join() === 'true,true,true,false', result.zone.join());
   check('範囲の中に残った敵は外へ出る', result.left[0] === false, result.left.join());

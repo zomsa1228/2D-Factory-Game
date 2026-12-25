@@ -66,10 +66,11 @@ Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）
   - **起爆装置**: 短く押すと爆薬を置き（最大3個）、長押しで起爆します。範囲の木を倒しますが、設備は壊しません
   - **チェーンソー**: 押している間、周り半径5mの木をまとめて切り倒します。燃料は固形バイオ燃料です
 - **敵**は決まった場所にだけいます。荒地・間欠泉・洞窟には岩の敵、湿地と海辺の水際には獣がいて、草原や森林にはいません
-  - 岩の敵は、12マスまで近づくと寄ってきて、1秒の溜めのあと丸まって転がってきます。溜めの間、通るマスの床が橙に光るので、そこから出ればよけられます。当たると3マス突き飛ばされます。突進のあとは丸まったまま1.5秒動けないので、反撃のチャンスです
+  - 岩の敵は、12マス（しゃがんでいれば6マス）まで近づくと寄ってきて、すぐ近くで1秒溜めたあと、丸まって幅4・長さ12マスを転がってきます。溜めの間、通るマスの床が橙に光るので、そこから出ればよけられます。当たると3マス突き飛ばされます。突進のあとは丸まったまま1.5秒動けないので、反撃のチャンスです
   - 水辺の獣は、近づくと陸の方へ逃げます。攻撃すると突進で反撃してきます
+  - 音でも気づきます。ダッシュとスライディングは18マス、手での採掘・伐採とチェーンソーは20マス、爆発は60マスまで聞こえ、岩の敵は音の場所まで見に来て、水辺の獣は逃げます。銃の音はマズルで変わります。工場の範囲の中では、足音と採掘の音には来ません
   - 24マス離れるか、水に入ると追うのをやめます。乗り物に乗っている間とクリエイティブモードでは襲ってきません
-  - 洞窟の敵は、奥ほど、珍しい鉱石の近くほど強くなります。洞窟の中では、銃の音は歩いて16マスまでの敵にだけ聞こえます
+  - 洞窟の敵は、奥ほど、珍しい鉱石の近くほど強くなります。洞窟の中では、どの音も歩いて16マスまでの敵にだけ聞こえます
   - 設備から24マス以内の「工場の範囲」には湧かず、入ってもきません。設備どうしが64マス以内なら、その間も範囲です。洞窟の中の設備は12マスです
   - 倒すと素材を落とします（乾いた岩核・黄色い結晶核・苔むした岩核・青いたてがみと生肉）。岩核・結晶核・たてがみは、これから作る研究で使う素材です
 - 戦闘の練習用に標的があり、家畜も攻撃できます。攻撃はロックオンせず、自分で狙って当てます
@@ -512,8 +513,8 @@ BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可�
 
 | ゲーム内 | 素材（キットの中の使った部品） |
 |---|---|
-| 木（針葉樹2種・広葉樹2種） | [nature-tree-conifer-kit](https://3d.freegameui.net/models/nature-tree-conifer-kit)（CSP・CFI）、[nature-tree-broadleaf-kit](https://3d.freegameui.net/models/nature-tree-broadleaf-kit)（TBI・TBE） |
-| 岩（3種） | [nature-giant-boulder-kit](https://3d.freegameui.net/models/nature-giant-boulder-kit)（Erratic・Split・TorRidge） |
+| 木（12種。バイオームごとに使い分け） | [nature-tree-conifer-kit](https://3d.freegameui.net/models/nature-tree-conifer-kit)（CSP・CFI・CPS）、[nature-tree-broadleaf-kit](https://3d.freegameui.net/models/nature-tree-broadleaf-kit)（TBI・TBE・TOK）、[nature-tree-seasonal-kit](https://3d.freegameui.net/models/nature-tree-seasonal-kit)（TMA・TWI）、[nature-tree-mediterranean-conifer-kit](https://3d.freegameui.net/models/nature-tree-mediterranean-conifer-kit)（TCY）、[nature-palm-kit](https://3d.freegameui.net/models/nature-palm-kit)（PCO）、[nature-desert-plants-kit](https://3d.freegameui.net/models/nature-desert-plants-kit)（SAG・JOS） |
+| 岩（11種。バイオームごとに使い分け） | [nature-giant-boulder-kit](https://3d.freegameui.net/models/nature-giant-boulder-kit)（Erratic・Split・TorRidge）、[nature-boulder-rounded-kit](https://3d.freegameui.net/models/nature-boulder-rounded-kit)（MountainBlock・MountainTalus・DesertHoodoo・DesertYardang・RiverCobbles・CoastalWaveCut・LayeredLedge・VolcanicClinker） |
 | 草（2種） | [nature-terrain-grass-detail-kit](https://3d.freegameui.net/models/nature-terrain-grass-detail-kit)（Weed・SeedGrass） |
 | 摘める草 | [nature-grass-reed-kit](https://3d.freegameui.net/models/nature-grass-reed-kit)（Tussock） |
 | 花（3種） | [nature-flower-kit](https://3d.freegameui.net/models/nature-flower-kit)（Daisy・Tulip・Coneflower） |
