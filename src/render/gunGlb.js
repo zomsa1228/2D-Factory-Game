@@ -52,6 +52,18 @@ function tagNames(rootNodes, prefix) {
   }
 }
 
+/** 部品の点を銃口の側へ distance（m）ずらす */
+function pushForward(meshes, toGun, distance) {
+  for (const mesh of meshes) {
+    if (!mesh.getTotalVertices()) continue;
+    const shift = Vector3.TransformNormal(new Vector3(0, 0, distance), BABYLON.Matrix.Invert(mesh.computeWorldMatrix(true).multiply(toGun)));
+    const pos = mesh.getVerticesData('position');
+    for (let i = 0; i < pos.length; i += 3) { pos[i] += shift.x; pos[i + 1] += shift.y; pos[i + 2] += shift.z; }
+    mesh.setVerticesData('position', pos);
+    mesh.refreshBoundingInfo();
+  }
+}
+
 /**
  * MP7 の照門の板の直し: 元のモデルは穴の側が面でふさがり、まわりの板の面が無い（向こうが見えず、板が浮いて見える）。
  * 穴をふさぐ面を外し、穴と板の外形の間に面を張る。値は銃の座標（m）
@@ -413,6 +425,7 @@ export class GunGlbLibrary {
     const rel = (node) => (node ? worldOf(node).subtract(G) : null);
     const meshes = all.filter((n) => n.getTotalVertices?.() > 0);
     const toGun = BABYLON.Matrix.Translation(-G.x, -G.y, -G.z);
+    if (model === 'gun_pistol_desert_eagle_50') pushForward(meshes.filter((m) => /Ammo_Visible/.test(m.name)), toGun, 0.007); // 弾の底がグリップの後ろへ突き出ている
     if (model === 'gun_smg_hk_mp7a1') openPeepHole(meshes, toGun, { y: 0.1153, z: [-0.0463, -0.0507], hole: 0.0032, plate: 0.02 });
     // 照門・照星を探す上面の形には、撃鉄・レバー・二脚など照準線に関係ない動く部品を入れない
     const partOf = (n) => { for (let p = n; p; p = p.parent) { const b = p.metadata?.gunPartName ?? ''; if (b.startsWith(`${model}_`)) return b.slice(model.length + 1); } return ''; };
