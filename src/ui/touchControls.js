@@ -92,7 +92,7 @@ export class TouchControls {
         button.classList.add('is-pressed');
         onDown();
       });
-      // 単発銃: 押したまま指をずらすと仮想スティックのように撃つ向きが決まる（2026-12-05 ユーザー）
+      // 銃・弓: 押したまま指をずらすと仮想スティックのように撃つ向きが決まる（2026-12-05 ユーザー。連射の銃は 2026-12-25 から）
       button.addEventListener('pointermove', (event) => {
         if (event.pointerId !== pointer || !from) return;
         // 構え（一人称）中: 撃つボタンを押したまま指を動かすと視点が回る＝撃ちながら照準を合わせられる（2026-12-10 ユーザー）
@@ -102,7 +102,7 @@ export class TouchControls {
           last = { x: event.clientX, y: event.clientY };
           return;
         }
-        if (!game.aimHold) return;
+        if (!game.aimHold && !game.sprayHeld) return;
         game.setAimHoldScreenDir((event.clientX - from.x) / 40, (event.clientY - from.y) / 40);
       });
       const release = (event) => {

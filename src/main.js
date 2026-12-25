@@ -2593,7 +2593,10 @@ class Game {
       return;
     }
     if (this.fpAim?.firing && FP_TYPES.has(equip.type)) this.fpTriggerDown(touch);
-    else if (firesWhileHeld(equip)) this.useHeld = equip;
+    else if (firesWhileHeld(equip)) {
+      this.useHeld = equip;
+      this.heldAimDir = null;
+    }
     else if (equip.type === 'single' || equip.type === 'shotgun' || equip.type === 'bow') this.aimHold = { equip, item: entry.item, dir: null, startedAt: performance.now() };
     else this.attackAt(equip, this.fpAim?.eyeMode ? this.fpAim.groundAim(equip.range) : this.autoAimPoint(equip)); // 一人称視点は向いている方へ
   }
@@ -2699,14 +2702,21 @@ class Game {
    * ずらさずに離したら向いている方向へ撃つ。
    */
   setAimHoldScreenDir(sx, sy) {
-    if (!this.aimHold) return;
+    if (!this.aimHold && !this.sprayHeld) return;
     if (Math.hypot(sx, sy) < 0.3) return; // ずらしが小さいときは前の向きのまま（指を戻しても向きを保つ）
     const forward = this.cameraRig.groundForward();
     const right = this.cameraRig.groundRight();
     const x = right.x * sx - forward.x * sy;
     const z = right.z * sx - forward.z * sy;
     const length = Math.hypot(x, z) || 1;
-    this.aimHold.dir = { x: x / length, z: z / length };
+    const dir = { x: x / length, z: z / length };
+    if (this.aimHold) this.aimHold.dir = dir;
+    else this.heldAimDir = dir;
+  }
+
+  /** 連射の銃を、三人称で撃ち続けている（押したまま指をずらすと heldAimDir の向きへ撃つ。2026-12-25 ユーザー） */
+  get sprayHeld() {
+    return firesWhileHeld(this.useHeld) && !this.fpAim?.eyeMode;
   }
 
   aimHoldDirection() {
@@ -3270,6 +3280,15 @@ class Game {
       const reach = weapon.type === 'bow' ? this.bowRange(weapon, this.chargeOf(weapon, this.aimHold.startedAt)) : weapon.range;
       this.renderer.effects.showAim(origin, { x: origin.x + dir.x * reach, z: origin.z + dir.z * reach }, true);
       if (this.aimHold.dir) this.player.faceTowards(normalizeAngle(Math.atan2(dir.x, dir.z) + Math.PI), this.data.config.combat.facingHoldSeconds);
+      return;
+    }
+    if (this.sprayHeld && weapon === this.useHeld && this.heldAimDir) {
+      // 連射: 指をずらしたら、その向きへ撃ち続ける（ずらすまでは近くの標的へ自動で狙う）
+      const { x, z } = this.player.position;
+      const aim = { x: x + this.heldAimDir.x * weapon.range, z: z + this.heldAimDir.z * weapon.range };
+      this.renderer.effects.showAim({ x, y: this.playerFloor() + this.data.config.combat.aimHeight, z }, aim, true);
+      this.player.faceTowards(normalizeAngle(Math.atan2(this.heldAimDir.x, this.heldAimDir.z) + Math.PI), this.data.config.combat.facingHoldSeconds);
+      this.attackAt(weapon, aim);
       return;
     }
     const holdSeconds = (equip) => (equip.holdSeconds ?? 0.45) * 1000;

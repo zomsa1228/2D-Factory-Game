@@ -254,7 +254,7 @@ export class Hud {
       thrust: melee('突く'),
       single: holdShot,
       shotgun: holdShot,
-      auto: '<kb>押している間、連射（カーソルで照準）</kb><touch>「連射」を押し続ける</touch><pad>{attack}を押し続ける</pad>',
+      auto: '<kb>押している間、連射（カーソルで照準）</kb><touch>「連射」を押し続ける（指をずらすとその向きへ撃つ）</touch><pad>{attack}を押し続ける</pad>',
       bow: '<kb>長く押すほど遠くへ飛ぶ。離して放つ（カーソルで照準）</kb><touch>「射撃」を長く押すほど遠くへ飛ぶ。指をずらして狙い、離して放つ</touch><pad>{attack}を長く押すほど遠くへ飛ぶ。離して放つ</pad>',
       fishing: '水辺で<kb>クリックして投げ、浮きが沈んだらクリック</kb><touch>「釣る」で投げ、浮きが沈んだら「釣る」</touch><pad>{attack}で投げ、浮きが沈んだら{attack}</pad>',
       food: '<kb>クリックで食べる</kb><touch>「食べる」で食べる</touch><pad>{attack}で食べる</pad>（目の前に、それを餌にする家畜がいればあげる）',
@@ -269,7 +269,7 @@ export class Hud {
       farm: '近くの畑を耕す・収穫する・肥料をまく',
       grass: '周りの草をまとめて刈る',
     };
-    let hint = equip?.type === 'tool' ? toolHints[equip.target] : equip ? hints[equip.type] ?? '' : '';
+    let hint = equip?.type === 'tool' ? toolHints[equip.target] : equip ? hints[firesWhileHeld(equip) ? 'auto' : equip.type] ?? '' : '';
     // 銃・弓は構える（一人称）と狙いやすい（2026-12-09）。構えている間は画面の中央へ撃つ
     const fpType = equip && ['single', 'shotgun', 'auto', 'bow'].includes(equip.type);
     if (fpType && this.game.aiming) {
