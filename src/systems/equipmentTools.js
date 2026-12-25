@@ -7,7 +7,7 @@
  * - ソナー（資源の調査）と違い、時間はかからない代わりに、1種類の1か所だけを指す
  *
  * 起爆装置
- * - 短く押す: 狙った所に爆薬を置く（最大 maxCharges 個。射程 range）
+ * - 短く押す: 足元に爆薬を置く（最大 maxCharges 個）
  * - 長押し（holdSeconds 以上）: 置いた爆薬をすべて起爆する
  * - 爆発の範囲（radius）の木を倒し（木材は半分だけ戻る）、標的にダメージを与える。設備は壊さない
  */
@@ -119,29 +119,23 @@ export class ObjectScanner {
   }
 }
 
+/** 爆薬・爆弾を置く足元の点。跳んでいる間は真下の床（建物の上・洞窟の床も含む） */
+function footSpot(game) {
+  const { x, z } = game.player.position;
+  return { x, y: game.playerFloor(), z };
+}
+
 export class Detonator {
   constructor(game) {
     this.game = game;
     this.charges = []; // { x, y, z, visual }
   }
 
-  /** 爆薬を置く。置けなければ理由を返す */
-  place(aim, equip) {
-    const { player, factory, renderer } = this.game;
+  /** 足元に爆薬を置く。置けなければ理由を返す */
+  place(equip) {
     if (this.charges.length >= (equip.maxCharges ?? 3)) return { ok: false, reason: `爆薬は${equip.maxCharges ?? 3}個までです。${guideText('{attack} の長押しで起爆します')}` };
-    const position = player.position;
-    let dx = aim.x - position.x;
-    let dz = aim.z - position.z;
-    const distance = Math.hypot(dx, dz);
-    const range = equip.range ?? 12;
-    if (distance > range) {
-      dx *= range / distance;
-      dz *= range / distance;
-    }
-    const x = position.x + dx;
-    const z = position.z + dz;
-    const y = factory.floorBelow(x, z, position.y + 1); // 洞窟の中では洞窟の床
-    const visual = renderer.effects.addCharge(x, y, z);
+    const { x, y, z } = footSpot(this.game);
+    const visual = this.game.renderer.effects.addCharge(x, y, z);
     this.charges.push({ x, y, z, visual });
     this.game.audio?.play('chargeSet', { at: { x, z } });
     return { ok: true, count: this.charges.length };
@@ -196,7 +190,7 @@ export class Detonator {
 /**
  * 石除去爆弾（2026-12-16 仕様「石は爆弾で除去できる」「黒色火薬で作る」「半径5マスのグリッド円形」）
  *
- * - 使い切り。使うと目の前（3マス先）に置き、fuseSeconds 秒後に爆発する
+ * - 使い切り。使うと足元に置き、fuseSeconds 秒後に爆発する
  * - 爆心のマスから半径 radius マス（マスの中心どうしの距離）の円の中の岩を消し、石灰岩を少し落とす。木も倒す（木材は半分）
  * - 設備・鉱床・地形は壊さない
  */
@@ -206,18 +200,14 @@ export class RockBombs {
     this.bombs = []; // { cx, cz, x, y, z, timer, equip, visual }
   }
 
-  /** 置く。置いたら true */
-  place(equip, aim) {
-    const { factory, renderer } = this.game;
-    const cx = Math.floor(aim.x);
-    const cz = Math.floor(aim.z);
-    const x = cx + 0.5;
-    const z = cz + 0.5;
-    const y = factory.floorBelow(x, z, this.game.player.position.y + 1); // 洞窟の中では洞窟の床
-    const visual = renderer.effects.addCharge(x, y, z);
+  /** 足元に置く。爆発の円は、立っているマスを中心にする */
+  place(equip) {
+    const { x, y, z } = footSpot(this.game);
+    const cx = Math.floor(x);
+    const cz = Math.floor(z);
+    const visual = this.game.renderer.effects.addCharge(x, y, z);
     this.bombs.push({ cx, cz, x, y, z, timer: equip.fuseSeconds ?? 3, equip, visual });
     this.game.audio?.play('chargeSet', { at: { x, z } });
-    return true;
   }
 
   /** 爆心 (cx, cz) から半径 radius マスの円の中のマス */
