@@ -11,8 +11,7 @@
  * - ニューゲーム: 大きさとシードを選ぶ（ブラウザ内セーブがあれば2回押しで上書きを確かめる）
  * - ロード: 前回の続き（ブラウザ内セーブ）・JSONファイル・貼り付け・動作テスト用セーブ。どれもワールドを作ってから読み込む
  * - オプション: ゲームと同じオプション画面（panels 'options'）を、ゲームの代わりの最小限の部品（設定・効果音）で開く。
- *   Mod はゲームのデータを読み込むときに効くのでタイトルでは出さない
- * - 数値エディタ: 敵・自然・主人公の数値を変える別画面のツール（src/editor/tuningEditor.js）
+ *   Mod の追加・削除はゲームのデータを読み込むときに効くのでタイトルでは出さず、Mod のタブには数値エディタだけを出す
  * - 操作: マウス・タッチ、キーボード（↑↓/W S で選ぶ・Enter/Space で決定・Esc で戻る）、
  *   コントローラー（十字・左スティックで選ぶ・A 決定・B 戻る・LB RB タブ。ゲームの gamepad.js はまだ無いのでここで読む）
  */
@@ -29,8 +28,6 @@ import { AudioSystem } from '../core/audio.js';
 import { readPad, PAD } from '../input/gamepad.js';
 import { saveStore } from '../core/saveStore.js';
 import { progressText } from '../systems/hub.js';
-import { TuningEditor } from '../editor/tuningEditor.js';
-import { readTuning } from '../core/tuning.js';
 import { OLD_SAVE_MESSAGE, SAVE_FORMAT, SAVE_VERSION } from '../systems/saveSystem.js';
 
 export const GAME_TITLE = 'Logistories';
@@ -81,24 +78,19 @@ export class TitleScreen {
       loadJson('data/phases/phases.json').then((file) => { this.phases = file.phases ?? []; }).catch(() => {}),
     ]);
 
-    const item = (index, label, onclick, detail) => el('button', { class: 'title-menu__item', type: 'button', onclick: () => {
+    const item = (index, label, onclick) => el('button', { class: 'title-menu__item', type: 'button', onclick: () => {
       this.click();
       onclick();
     } }, [
       el('span', { class: 'title-menu__index', text: index }),
       el('span', { class: 'title-menu__label', text: label }),
-      detail,
     ]);
-    /** 数値エディタで変えている件数 */
-    this.tuningCount = el('span', { class: 'title-menu__detail' });
     this.menu = el('nav', { class: 'title-menu', 'aria-label': 'タイトルメニュー' }, [
       item('01', 'ニューゲーム', () => this.showNewGame()),
       item('02', 'ロード', () => this.showLoad()),
       item('03', 'オプション', () => this.openOptions()),
       item('04', 'ベンチマーク', () => this.start({ kind: 'benchmark' })),
-      item('05', '数値エディタ', () => this.openTuning(), this.tuningCount),
     ]);
-    this.refreshTuningCount();
     this.sub = el('section', { class: 'title-newgame', hidden: true });
 
     this.hints = el('div', { class: 'title-hints' }, [
@@ -239,10 +231,11 @@ export class TitleScreen {
 
   /** 今キーボード・コントローラーで操作する範囲 */
   get scope() {
+    const tuning = document.querySelector('.tuning');
+    if (tuning) return tuning.querySelector('.guard-backdrop') ?? tuning;
     if (this.panels?.isOpen) return this.panels.panel;
     const endless = document.querySelector('.endless-backdrop');
     if (endless) return endless;
-    if (this.tuning) return this.tuning.root.querySelector('.guard-backdrop') ?? this.tuning.root;
     return this.view === 'menu' ? this.menu : this.sub;
   }
 
@@ -516,26 +509,6 @@ export class TitleScreen {
     this.clearPadFocus();
   }
 
-  /* ---------------- 数値エディタ ---------------- */
-  openTuning() {
-    this.tuning = new TuningEditor(this.root, {
-      onClick: () => this.click(),
-      onClose: () => {
-        this.tuning = null;
-        this.refreshTuningCount();
-        this.clearPadFocus();
-        this.focusFirst();
-      },
-    });
-    this.clearPadFocus();
-    this.tuning.ready.then(() => this.focusFirst());
-  }
-
-  refreshTuningCount() {
-    const count = Object.keys(readTuning()).length;
-    this.tuningCount.textContent = count ? `${count}件変更中` : '';
-  }
-
   /* ---------------- キーボード ---------------- */
   setPadMode(on) {
     if (this.padMode === on) return;
@@ -570,7 +543,6 @@ export class TitleScreen {
     if (key === 'Escape') {
       event.preventDefault();
       if (typing) event.target.blur();
-      else if (this.tuning) this.tuning.close();
       else this.back();
       return;
     }
@@ -654,17 +626,16 @@ export class TitleScreen {
 
     // B・≡ で戻る（選ぶ枠がまだ出ていない最初のひと押しでも効くよう、枠の処理より先に見る。2026-12-10）
     if (pressed(PAD.B) || pressed(PAD.MENU)) {
-      if (this.panels?.isOpen) {
+      if (document.querySelector('.tuning')) {
+        // 数値エディタは、確認を出していれば確認だけを閉じる
+        this.scope.querySelector('.ui-close-x').click();
+        this.clearPadFocus();
+      } else if (this.panels?.isOpen) {
         this.panels.close();
         this.clearPadFocus();
       } else if (document.querySelector('.endless-backdrop')) {
         // 無限ワールドの確認は B で閉じる（右上の✕と同じ）
         document.querySelector('.endless-backdrop .ui-close-x')?.click();
-        this.clearPadFocus();
-      } else if (this.tuning) {
-        const cancel = this.tuning.root.querySelector('.guard-backdrop .ui-close-x');
-        if (cancel) cancel.click();
-        else this.tuning.close();
         this.clearPadFocus();
       } else this.back();
     }

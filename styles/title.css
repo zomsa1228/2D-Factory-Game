@@ -8,6 +8,7 @@
   inset: 0;
   z-index: 40;
   overflow: hidden;
+  overflow: clip; /* hidden だと、中のボタンを選んだときに画面全体がずれることがある（背景が少し大きいため） */
   background: #0d1114;
   color: var(--ink);
   font-family: var(--font-body);
@@ -613,12 +614,16 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
 }
 
 /* ---------- 数値エディタ（src/editor/tuningEditor.js） ---------- */
-.title-menu__detail { font-size: 12px; color: var(--line); }
+/* 入口（オプションの Mod タブのいちばん上） */
+.tuning-entry { display: grid; gap: 8px; }
+.tuning-entry .panel__section { margin-top: 0; padding-top: 0; border-top: 0; }
+.tuning-entry .save-note { margin: 0; }
 
 .tuning {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 6;
+  z-index: 70;
+  pointer-events: auto;
   display: flex;
   flex-direction: column;
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
@@ -732,7 +737,6 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
 .tuning__copy[hidden] { display: none; }
 
 @media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
-  .title-menu__detail { font-size: 10px; }
   .tuning__head { padding-block: 8px 4px; }
   .tuning__title { font-size: 16px; }
   .tuning__body { padding-block: 8px; }
@@ -742,13 +746,7 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
 
 /* 背の低い画面では、数値の並ぶ所を広く取る */
 @media (orientation: landscape) and (max-height: 520px) {
-  .title-menu { gap: 3px; }
-  .title-menu__item { min-height: 32px; }
   .tuning__lead { display: none; }
   .tuning__head .ui-close-x { top: 4px; }
   .tuning__tabs { margin-top: -36px; padding: 0 64px 0 140px; }
-}
-
-@media (orientation: landscape) and (max-height: 350px) {
-  .title-brand__eyebrow, .title-brand__kana { display: none; }
 }

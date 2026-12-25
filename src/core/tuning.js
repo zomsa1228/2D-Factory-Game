@@ -205,8 +205,7 @@ export function usableTuning(fields, saved) {
 }
 
 /** 読み込んだ JSON の中身に、変えた値を重ねる */
-export function applyTuning(source) {
-  const saved = readTuning();
+export function applyTuning(source, saved) {
   if (!Object.keys(saved).length) return;
   const fields = fieldsByPath(tuningGroups(source));
   for (const [path, value] of Object.entries(usableTuning(fields, saved))) {
