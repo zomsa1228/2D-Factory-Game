@@ -1,4 +1,4 @@
-// 数値エディタ（2.67.0）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/tuning-editor.js
+// 数値エディタ（2.68.0）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/tuning-editor.js
 // PART=screens（画面だけ）・PART=game（ゲームへの反映だけ）で分けて試せる
 // Playwright が必要です（npm i playwright）。1つでも失敗したら終了コード 1
 const { chromium, devices } = require('playwright');
@@ -70,7 +70,7 @@ const SCREENS = [
   await field(page, '気づく距離 気づく距離').fill('50');
   await field(page, '気づく距離 気づく距離').press('Enter');
   check('大小が逆になる値は保存しない', (await saved(page))['enemies.noticeRange'] === 11 && await page.locator('.tuning__error:visible').count() === 1);
-  await field(page, '気づく距離 気づく距離').fill('5');
+  await field(page, '気づく距離 気づく距離').fill('7');
   await field(page, '気づく距離 気づく距離').press('Enter');
   await page.getByLabel('近づく速さを増やす', { exact: true }).click();
   await page.getByLabel('近づく速さを標準の 3.5 に戻す', { exact: true }).click();
@@ -107,7 +107,7 @@ const SCREENS = [
     });
   };
   const tuned = await play();
-  check('敵・主人公・自然の値がゲームに入る', tuned.notice === 5 && tuned.walk === 6 && tuned.plains === 0, JSON.stringify(tuned));
+  check('敵・主人公・自然の値がゲームに入る', tuned.notice === 7 && tuned.walk === 6 && tuned.plains === 0, JSON.stringify(tuned));
   check('草原の石が無くなる', !tuned.kinds['plains:rock'], JSON.stringify(tuned.kinds));
 
   // 小さい固定ワールドは木と石の番号が変わらない

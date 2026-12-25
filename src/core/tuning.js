@@ -29,19 +29,27 @@ const strength = (path) => [
 const FIELD_GROUPS = [
   { tab: 'enemies', title: '気づく距離', fields: [
     cells('気づく距離', 'enemies.noticeRange', 1, 60),
+    cells('しゃがんでいるとき気づく距離', 'enemies.crouchNoticeRange', 0, 60),
     cells('追うのをやめる距離', 'enemies.giveUpRange', 2, 120),
-    cells('洞窟で銃の音が届く距離', 'enemies.caveHearRange', 0, 100, '歩いた道のりで数える'),
+  ] },
+  { tab: 'enemies', title: '音が届く距離', fields: [
+    cells('ダッシュとスライディングの音', 'enemies.sounds.dash', 0, 200),
+    cells('手での採掘と伐採の音', 'enemies.sounds.work', 0, 200),
+    cells('爆発の音', 'enemies.sounds.explosion', 0, 200),
+    cells('洞窟の中で音が届く距離', 'enemies.caveHearRange', 0, 100, '歩いた道のりで数える'),
   ] },
   { tab: 'enemies', title: '動く速さ', fields: [
     speed('近づく速さ', 'enemies.approachSpeed', 0.5, 15),
     speed('うろつく速さ', 'enemies.wanderSpeed', 0.5, 10),
   ] },
   { tab: 'enemies', title: '突進', fields: [
+    cells('溜めを始める距離', 'enemies.charge.windupRange', 1, 30),
     seconds('突進の前に溜める時間', 'enemies.charge.windupSeconds', 0.1, 10, 0.1),
     cells('突進の長さ', 'enemies.charge.length', 3, 30),
     cells('突進の幅', 'enemies.charge.width', 1, 6),
     speed('突進の速さ', 'enemies.charge.speed', 1, 30),
     cells('当たったとき飛ばされる距離', 'enemies.charge.knockback', 0, 10),
+    cells('突進のあと離れる距離', 'enemies.charge.retreatRange', 0, 30),
     seconds('突進のあと離れる時間', 'enemies.charge.retreatSeconds', 0, 20),
     seconds('当たったあとの無敵の時間', 'enemies.charge.safeSeconds', 0, 10),
   ] },
@@ -100,7 +108,9 @@ const FIELD_GROUPS = [
 
 /** [小さい方, 大きい方]。逆になる値は保存しない */
 const ORDERED = [
+  ['enemies.crouchNoticeRange', 'enemies.noticeRange'],
   ['enemies.noticeRange', 'enemies.giveUpRange'],
+  ['enemies.charge.windupRange', 'enemies.charge.length'],
   ['enemies.spawn.minDistance', 'enemies.spawn.range'],
   ['enemies.spawn.range', 'enemies.spawn.despawn'],
   ['enemies.types.cave.perRoom.min', 'enemies.types.cave.perRoom.max'],
