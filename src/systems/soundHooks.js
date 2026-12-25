@@ -265,9 +265,22 @@ export class SoundHooks {
   /** 足音: 土台の上は金属、地面は土 */
   footstep(run) {
     const { player, factory } = this.game;
+    if (player.isSliding) return; // 滑っている間は足を運ばない
     const key = `${Math.floor(player.position.x)},${Math.floor(player.position.z)}`;
     const metal = factory.foundationAt.has(key);
     this.game.audio.play(metal ? 'stepMetal' : 'stepSoil', { volume: run > 0.5 ? 1.15 : 0.8, rate: run > 0.5 ? 1.05 : 1 });
+  }
+
+  /** スライディング: 滑り始めに鳴らし、ジャンプや壁で早く終わったらそこで止める（2026-12-25 ユーザー「スライディングに効果音もつけて」） */
+  updateSliding() {
+    const { player, audio } = this.game;
+    if (player.isSliding === this.wasSliding) return;
+    this.wasSliding = player.isSliding;
+    if (this.wasSliding) this.slidingSound = audio.play('sliding');
+    else {
+      audio.fadeOut(this.slidingSound);
+      this.slidingSound = null;
+    }
   }
 
   land(strength) {
@@ -301,6 +314,7 @@ export class SoundHooks {
 
     this.vehicleFx.update(deltaSeconds);
     this.updateChainsaw(deltaSeconds);
+    this.updateSliding();
     this.scanTimer -= deltaSeconds;
     if (this.scanTimer > 0) return;
     this.scanTimer = 0.5;

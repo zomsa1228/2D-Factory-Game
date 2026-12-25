@@ -399,6 +399,7 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 | swing | 剣の素振り2（sword-gesture2） | 採掘を外したとき |
 | place1 / place2 | レンガ（brick1）、レバー（lever1） | 建てる |
 | step-soil1〜4 / step-metal1〜4 | 土の上を歩く（walk-soil1）、アスファルトの上を歩く（walk-asphalt1）から1歩ずつ切り出し | 足音（地面／土台） |
+| sliding | スライディング1（sliding1）の頭の1.1秒 | スライディング |
 | jump1 / jump2 / land | 衣擦れ（rubbing-clothes-kick2, rubbing-clothes-punch2）に鎧の金具の音（armor-work-1）を小さく重ね、高音を落としたもの。着地（landing1） | ジャンプ・着地 |
 | ui-hover | cursor4 | カーソル |
 | sonar / sonar-done | ソナー（finder1）、ホログラム表示（data-display4） | ソナー調査・完了 |
