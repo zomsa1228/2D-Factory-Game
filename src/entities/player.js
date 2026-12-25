@@ -65,8 +65,6 @@ export class Player {
     this.parachuteOpen = false;
     /** しゃがむ操作を押しているか（main が毎フレーム設定） */
     this.crouchHeld = false;
-    /** しゃがみの深さ 0〜1（見た目と一人称の目の高さをなめらかに変える） */
-    this.crouchAmount = 0;
     /** このTickの移動入力（長さ0〜1） */
     this.moveInput = { x: 0, z: 0 };
     /** 出られない円 { x, z, radius } を返す（Hub を建てるまで。main が設定）。制限が無ければ null */
@@ -115,13 +113,12 @@ export class Player {
   }
 
   /** 止まっているときに押したらしゃがむ。離したら立つ（立てない所ではしゃがんだまま） */
-  updateCrouch(dt, inputLength) {
+  updateCrouch(inputLength) {
     if (this.queuedSlide && this.crouchHeld && this.onGround && !this.swimming && this.moveState === PlayerMoveState.NORMAL && inputLength <= 0.1) {
       this.moveState = PlayerMoveState.CROUCHING;
     } else if (this.isCrouching && (!this.crouchHeld || this.swimming) && !this.lowCeiling) {
       this.moveState = PlayerMoveState.NORMAL;
     }
-    this.crouchAmount += ((this.isCrouching ? 1 : 0) - this.crouchAmount) * Math.min(1, dt * 14);
   }
 
   /**
@@ -141,7 +138,7 @@ export class Player {
     }
     const inputLength = Math.hypot(moveDirection.x, moveDirection.z);
     this.moveInput = moveDirection;
-    this.updateCrouch(dt, inputLength);
+    this.updateCrouch(inputLength);
 
     // --- スライディング開始 ---
     if (this.queuedSlide && this.onGround && this.moveState === PlayerMoveState.NORMAL && inputLength > 0.1) {

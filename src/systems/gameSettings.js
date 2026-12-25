@@ -136,6 +136,7 @@ const DEFAULTS = {
   fpsLimit: 240, // 60 / 120 / 240（frameScheduler.FPS_LIMITS）
   firstPersonView: false, // 普段の視点を一人称にする（2026-12-10。H キー・目のボタンで切り替え）
   fpFov: 72, // 一人称の視野角（横、度。2026-12-24 ユーザー「設定でFPS視点時の視野角を変更できるように」）
+  fpMotion: 100, // 一人称のダッシュ・スライディングの揺れ・傾き・視野の広がり（%、0 で止める。2026-12-25 ユーザー「酔わない範囲で」）
   compactPortrait: true, // スマホ縦画面はコンパクトUI（2026-12-10。src/ui/portraitCompact.js）
   // 整理ボタンの並べ方（2026-12-15 ユーザー: 種類順と名前順の両方を実装し設定で切り替え）。'kind' / 'name'
   sortMode: 'kind',
@@ -218,6 +219,7 @@ export class GameSettings {
     if (!isUiScale(this.values.uiScale)) this.values.uiScale = DEFAULTS.uiScale;
     if (!isTextScale(this.values.textScale)) this.values.textScale = DEFAULTS.textScale;
     this.values.fpFov = Math.min(FP_FOV_RANGE.max, Math.max(FP_FOV_RANGE.min, this.values.fpFov));
+    this.values.fpMotion = Math.min(100, Math.max(0, this.values.fpMotion));
     // 負荷表示の既定がオンだった頃の保存（showPerfVersion なし）は、一度だけオフに戻す（2026-12-17）
     if (stored.showPerfVersion !== SHOW_PERF_VERSION) this.values.showPerf = false;
     this.keys = cloneBindings(DEFAULT_KEYS);
@@ -347,7 +349,7 @@ export class GameSettings {
   }
 
   resetCamera() {
-    for (const key of ['cameraSensitivity', 'padCameraSensitivity', 'invertX', 'invertY', 'driveCameraFollow', 'fpFov']) this.values[key] = DEFAULTS[key];
+    for (const key of ['cameraSensitivity', 'padCameraSensitivity', 'invertX', 'invertY', 'driveCameraFollow', 'fpFov', 'fpMotion']) this.values[key] = DEFAULTS[key];
     this.changed();
   }
 }
