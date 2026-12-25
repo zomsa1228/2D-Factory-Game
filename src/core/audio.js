@@ -27,6 +27,7 @@ const SOUNDS = {
   stepSoil: { files: ['step-soil1', 'step-soil2', 'step-soil3', 'step-soil4'], bus: 'sfx', volume: 0.35, pitch: 0.1, minGap: 0.12 },
   stepMetal: { files: ['step-metal1', 'step-metal2', 'step-metal3', 'step-metal4'], bus: 'sfx', volume: 0.45, pitch: 0.1, minGap: 0.12 },
   jump: { files: ['jump1', 'jump2'], bus: 'sfx', volume: 0.35, pitch: 0.05 },
+  sliding: { files: ['sliding'], bus: 'sfx', volume: 0.5, pitch: 0.05 },
   land: { files: ['land'], bus: 'sfx', volume: 0.5, pitch: 0.08 },
   // 道具・車両
   sonar: { files: ['sonar'], bus: 'sfx', volume: 0.5 },
@@ -474,6 +475,15 @@ export class AudioSystem {
     if (panner) gain.connect(panner).connect(bus);
     else gain.connect(bus);
     source.start();
+    return { source, gain };
+  }
+
+  /** play() で鳴らした音を、途中でなめらかに止める */
+  fadeOut(playing, seconds = 0.12) {
+    if (!playing) return;
+    const now = this.ctx.currentTime;
+    playing.gain.gain.setTargetAtTime(0, now, seconds / 3);
+    playing.source.stop(now + seconds * 2);
   }
 
   /** 左右の振り分け（-1 = 左、1 = 右）。StereoPanner がない古いブラウザでは使わない */
