@@ -15,6 +15,8 @@
  *   無ければ + のすぐ近くの施設を選ぶ。横や後ろの物は選ばない。
  * - ターゲットにできるのは施設だけ（2026-12-23）。道具・餌は選ばずに近くの物へ使うので、↓ を出さずに
  *   toolTarget へ入れる（カーソル・+ の先の物を優先し、無ければ一番近い物。一人称は + に近い物）。
+ * - ベルトは一区間（分岐機・合流機・施設で途切れるまで）で1つの対象。設備が近くに無いときだけ自動で選び、
+ *   切り替えでは設備と並べて選べる（2026-12-25 ユーザー決定）。
  * - 切り替えたときは小さなカチッという音（ui-click）。
  */
 import { pickFilter, selectableGroups, toolGroups } from './handTools.js';
@@ -69,7 +71,7 @@ export class TargetSelector {
     if (eye) {
       if (pointed && this.lockKey !== pointed.key) this.lockKey = null;
       const locked = this.lockKey ? list.find((c) => c.key === this.lockKey && this.offCenter(c) < IN_FRONT) : null;
-      current = pointed ?? locked ?? this.closestToCenter(list, NEAR_CENTER);
+      current = pointed ?? locked ?? this.closestToCenter(list.filter((c) => !c.run), NEAR_CENTER) ?? this.closestToCenter(list.filter((c) => c.run), NEAR_CENTER);
     } else {
       current = pointed ?? (this.lockKey && list.find((c) => c.key === this.lockKey)) ?? null;
       if (!current && !touch) current = list[0] ?? null;
@@ -120,7 +122,7 @@ export class TargetSelector {
     this.hoverAt = now;
     const picked = game.renderer.pickObject(point.x, point.y, pickFilter(game));
     // 畑のマス・家畜は当たり判定の形が無いので、地面の点から探す
-    this.hoverKey = picked ? pickKey(picked) : game.farmKeyAt(point);
+    this.hoverKey = picked ? pickKey(picked, game.factory) : game.farmKeyAt(point);
     return this.hoverKey;
   }
 
@@ -180,9 +182,18 @@ export class TargetSelector {
   }
 }
 
-/** pickObject の結果 → 候補のキー */
-export function pickKey(picked) {
-  if (picked.pickType === 'building') return `b:${picked.buildingId}`;
+/** ベルトの一区間のキー */
+export function runKey(run) {
+  return `r:${run.belts[0].id}`;
+}
+
+/** pickObject の結果 → 候補のキー。ベルトは、どこを指しても一区間のキー */
+export function pickKey(picked, factory) {
+  if (picked.pickType === 'building') {
+    const building = factory.buildings.get(picked.buildingId);
+    const run = building && factory.conveyor.runOf(building);
+    return run ? runKey(run) : `b:${picked.buildingId}`;
+  }
   if (picked.pickType === 'node') return `n:${picked.nodeId}`;
   if (picked.pickType === 'tree') return `n:${picked.treeId}`;
   if (picked.pickType === 'grass') return `g:${picked.grassId}`;
