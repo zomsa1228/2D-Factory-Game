@@ -2106,7 +2106,7 @@
     },
     {
       "id": "craft_gun_mk22",
-      "name": "Mk 22 EBR",
+      "name": "Mk 14 EBR",
       "building": "gun_workbench",
       "seconds": 5,
       "inputs": [
@@ -3569,75 +3569,6 @@
         }
       ],
       "handcraftHammers": 4
-    },
-    {
-      "id": "craft_sight_iron_aperture",
-      "name": "アイアンサイト（アパーチャー）",
-      "building": "gun_workbench",
-      "seconds": 3,
-      "inputs": [
-        {
-          "item": "iron_plate",
-          "amount": 2
-        },
-        {
-          "item": "screw",
-          "amount": 4
-        }
-      ],
-      "outputs": [
-        {
-          "item": "sight_iron_aperture",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 6
-    },
-    {
-      "id": "craft_sight_iron_notch",
-      "name": "アイアンサイト（ノッチ）",
-      "building": "gun_workbench",
-      "seconds": 3,
-      "inputs": [
-        {
-          "item": "iron_plate",
-          "amount": 2
-        },
-        {
-          "item": "screw",
-          "amount": 4
-        }
-      ],
-      "outputs": [
-        {
-          "item": "sight_iron_notch",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 6
-    },
-    {
-      "id": "craft_sight_iron_pistol",
-      "name": "アイアンサイト（ピストル型）",
-      "building": "gun_workbench",
-      "seconds": 3,
-      "inputs": [
-        {
-          "item": "iron_plate",
-          "amount": 2
-        },
-        {
-          "item": "screw",
-          "amount": 4
-        }
-      ],
-      "outputs": [
-        {
-          "item": "sight_iron_pistol",
-          "amount": 1
-        }
-      ],
-      "handcraftHammers": 6
     },
     {
       "id": "craft_sight_reddot_dot",
@@ -5262,7 +5193,7 @@
     },
     {
       "id": "craft_under_laser",
-      "name": "レーザーサイト",
+      "name": "レーザーサイト（赤）",
       "building": "gun_workbench",
       "seconds": 3,
       "inputs": [
@@ -5282,6 +5213,33 @@
       "outputs": [
         {
           "item": "under_laser",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 10
+    },
+    {
+      "id": "craft_under_laser_green",
+      "name": "レーザーサイト（緑）",
+      "building": "gun_workbench",
+      "seconds": 3,
+      "inputs": [
+        {
+          "item": "wire",
+          "amount": 4
+        },
+        {
+          "item": "quartz",
+          "amount": 2
+        },
+        {
+          "item": "circuit_board",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "under_laser_green",
           "amount": 1
         }
       ],

@@ -3943,6 +3943,7 @@ body.is-touch .xfer-ghost { margin-top: -64px; width: 52px; height: 52px; }
   font: 700 12px/1 var(--font-mono);
   text-shadow: 0 1px 0 #000, 0 0 3px #000;
 }
+.hud-ammo__mode { padding: 2px 5px; font: 700 11px/1 var(--font-body); color: var(--ink); background: rgba(21, 27, 32, 0.62); border-radius: 3px; text-shadow: none; }
 .hud-ammo[hidden] { display: none; }
 .hud-ammo__group { display: inline-flex; align-items: center; gap: 4px; }
 .hud-ammo__group .item-icon { width: 20px; height: 20px; }

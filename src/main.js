@@ -29,7 +29,7 @@ import { DistanceBlur } from './render/distanceBlur.js';
 import { GamepadControls } from './input/gamepad.js';
 import { applyUiInsets, GameSettings } from './systems/gameSettings.js';
 import { setBindingResolvers, refreshBindingHints } from './ui/padGlyphs.js';
-import { guideText, refreshGuides, watchInputMode } from './ui/inputGuide.js';
+import { guideText, inputMode, refreshGuides, watchInputMode } from './ui/inputGuide.js';
 import { Player } from './entities/player.js';
 import { Inventory } from './systems/inventory.js';
 import { Factory } from './systems/factory.js';
@@ -50,7 +50,7 @@ import { LogiComms } from './ui/logiComms.js';
 import { DayClock } from './systems/dayClock.js';
 import { DIRS, rotateVector } from './world/directions.js';
 import { Handcraft, EQUIPMENT_STATION, GUN_STATION } from './systems/handcraft.js';
-import { Gunsmith } from './systems/gunsmith.js';
+import { Gunsmith, firesWhileHeld } from './systems/gunsmith.js';
 import { Fishing } from './systems/fishing.js';
 import { SaveSystem, toAsciiJson } from './systems/saveSystem.js';
 import { storageOf } from './systems/storage.js';
@@ -68,6 +68,8 @@ import { TOOL_TARGETS, heldEquip, heldToolTarget, pickFilter, selectableGroups, 
 import { EffectsRenderer } from './render/effects.js';
 import { buildItemModel } from './render/itemModels.js';
 import { FirstPersonAim } from './systems/firstPersonAim.js';
+import { LaserSight } from './systems/laserSight.js';
+import { GunMelee } from './systems/gunMelee.js';
 import { buildWeaponModel, isHeldWeapon, PER_ROUND, weaponModelKey } from './render/weaponModels.js';
 import { WorldOverlay } from './ui/worldOverlay.js';
 import { LoadGuard } from './systems/loadGuard.js';
@@ -443,6 +445,7 @@ class Game {
         if (base.ammo && !this.creative) this.inventory.add(base.ammo, loaded - equip.magazine);
         this.ammo.set(item, equip.magazine);
       }
+      this.hud?.renderHotbar(); // 弾数と、「モード」「殴る / 銃剣」のボタンの文字も変わる
     });
     this.events.on('mapPoints:changed', (points) => this.renderer.effects?.setBeacons(points, (x, z) => this.factory.surfaceHeight(x, z)));
     this.renderer.floorAt = (x, z, ref) => this.factory.floorBelow(x, z, ref);
@@ -533,6 +536,8 @@ class Game {
     this.pause = new PauseMenu(this, uiRoot); // 一時停止（#734）
     this.gamepad = new GamepadControls(this, uiRoot); // Xbox 系コントローラー（2026-12-02）
     this.fpAim = new FirstPersonAim(this); // 構え＝一人称視点（2026-12-09）
+    this.laserSight = new LaserSight(this);
+    this.gunMelee = new GunMelee(this);
     this.renderer.screenRay = (x, y) => this.fpAim.screenRay(x, y); // 一人称の間の地面・物の選択は目からの線で（2026-12-16）
 
     this.startNewWorld();
@@ -1405,7 +1410,7 @@ class Game {
   }
 
   /** 構えている間の引き金（左クリック・パッドの RT・スマホの攻撃ボタン）。撃つ向きは画面の中央 */
-  fpTriggerDown() {
+  fpTriggerDown(touch = false) {
     const entry = this.hotbar.selectedEntry;
     const equip = entry ? this.hotbar.equipOf(entry) : null;
     if (!equip || !this.fpAim?.firing || !this.canUseButtons()) return;
@@ -1413,9 +1418,14 @@ class Game {
       this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`, 'warn');
       return;
     }
-    // 単発・ショットガンは押した瞬間に撃つ。弓は押している間引き絞って離すと射る。ライフルは押している間撃ち続ける
+    // 弓は押している間引き絞って離すと射る。連射の銃は押している間撃ち続ける。ほかの銃は、PC・コントローラーは押した瞬間、
+    // スマホは三人称と同じで、押したまま指をずらして狙い、離したときに撃つ（2026-12-25 ユーザー「一人称視点でも実装」）
     this.action = { pointerId: 'fp', point: null, equip, isTouch: false, startedAt: performance.now() };
-    if (equip.type === 'single' || equip.type === 'shotgun') {
+    if ((equip.type === 'single' || equip.type === 'shotgun') && !firesWhileHeld(equip)) {
+      if (touch) {
+        this.action.onRelease = entry.item;
+        return;
+      }
       this.attack(equip, null);
       this.action.fired = true;
     }
@@ -1429,6 +1439,8 @@ class Game {
       this.bowCharge = this.chargeOf(action.equip, action.startedAt);
       this.attack(action.equip, null);
     }
+    // 押している間に画面を開いた・武器を替えたときは撃たない
+    if (action.onRelease && this.fpAim?.firing && this.canUseButtons() && this.hotbar.selectedEntry?.item === action.onRelease) this.attack(this.hotbar.equipOf(this.hotbar.selectedEntry), null);
   }
 
   distanceToHub() {
@@ -2456,7 +2468,7 @@ class Game {
         this.bowCharge = this.chargeOf(action.equip, action.startedAt);
         this.attack(action.equip, point ?? action.point);
       }
-      if (action.equip.type === 'single' || action.equip.type === 'shotgun') this.attack(action.equip, point ?? action.point);
+      if (action.equip.type === 'single' || (action.equip.type === 'shotgun' && !firesWhileHeld(action.equip))) this.attack(action.equip, point ?? action.point);
       if (action.equip.type === 'detonator' && !action.fired) {
         const aim = this.aimPointFrom(point ?? action.point);
         if (aim) this.placeCharge(action.equip, aim);
@@ -2525,9 +2537,9 @@ class Game {
   }
 
   /** 攻撃・使うボタン（スマホの大きいボタン・パッドの RT）: 武器なら攻撃、それ以外は使う（2026-12-05 ユーザー「使うと攻撃は統合」） */
-  actionButtonDown() {
+  actionButtonDown(touch = false) {
     const equip = this.hotbar.selectedEntry ? this.hotbar.equipOf(this.hotbar.selectedEntry) : null;
-    if (equip && WEAPON_TYPES.has(equip.type)) this.attackButtonDown();
+    if (equip && WEAPON_TYPES.has(equip.type)) this.attackButtonDown(touch);
     else this.useItemDown();
   }
 
@@ -2563,7 +2575,7 @@ class Game {
   touchUseDown() {
     const target = this.canUseButtons() ? this.buttonTarget() : null;
     if (!target) {
-      this.actionButtonDown();
+      this.actionButtonDown(true);
       return;
     }
     this.interact(target);
@@ -2571,7 +2583,7 @@ class Game {
   }
 
   /** 攻撃ボタン（スマホの「攻撃」・パッドの RT）: 持っている武器で攻撃。武器は近くの標的へ自動で狙う */
-  attackButtonDown() {
+  attackButtonDown(touch = false) {
     if (!this.canUseButtons()) return;
     const entry = this.hotbar.selectedEntry;
     const equip = entry ? this.hotbar.equipOf(entry) : null;
@@ -2580,8 +2592,11 @@ class Game {
       this.hud.toast(`${this.hotbar.nameOf(entry)}を持っていません`, 'warn');
       return;
     }
-    if (this.fpAim?.firing && FP_TYPES.has(equip.type)) this.fpTriggerDown();
-    else if (equip.type === 'auto') this.useHeld = equip;
+    if (this.fpAim?.firing && FP_TYPES.has(equip.type)) this.fpTriggerDown(touch);
+    else if (firesWhileHeld(equip)) {
+      this.useHeld = equip;
+      this.heldAimDir = null;
+    }
     else if (equip.type === 'single' || equip.type === 'shotgun' || equip.type === 'bow') this.aimHold = { equip, item: entry.item, dir: null, startedAt: performance.now() };
     else this.attackAt(equip, this.fpAim?.eyeMode ? this.fpAim.groundAim(equip.range) : this.autoAimPoint(equip)); // 一人称視点は向いている方へ
   }
@@ -2687,14 +2702,21 @@ class Game {
    * ずらさずに離したら向いている方向へ撃つ。
    */
   setAimHoldScreenDir(sx, sy) {
-    if (!this.aimHold) return;
+    if (!this.aimHold && !this.sprayHeld) return;
     if (Math.hypot(sx, sy) < 0.3) return; // ずらしが小さいときは前の向きのまま（指を戻しても向きを保つ）
     const forward = this.cameraRig.groundForward();
     const right = this.cameraRig.groundRight();
     const x = right.x * sx - forward.x * sy;
     const z = right.z * sx - forward.z * sy;
     const length = Math.hypot(x, z) || 1;
-    this.aimHold.dir = { x: x / length, z: z / length };
+    const dir = { x: x / length, z: z / length };
+    if (this.aimHold) this.aimHold.dir = dir;
+    else this.heldAimDir = dir;
+  }
+
+  /** 連射の銃を、三人称で撃ち続けている（押したまま指をずらすと heldAimDir の向きへ撃つ。2026-12-25 ユーザー） */
+  get sprayHeld() {
+    return firesWhileHeld(this.useHeld) && !this.fpAim?.eyeMode;
   }
 
   aimHoldDirection() {
@@ -2875,6 +2897,26 @@ class Game {
       return;
     }
     this.fireShot(equip, aim);
+  }
+
+  /** 近接攻撃の始まる点（キャラの胸の高さ） */
+  combatOrigin() {
+    const { x, z } = this.player.position;
+    return { x, y: this.playerFloor() + this.data.config.combat.aimHeight, z };
+  }
+
+  /** 銃で殴る・銃剣で突く: 狙っている方を向き、delay 秒後に当てる */
+  startThrust(equip, delay) {
+    const aim = this.fpAim.eyeMode ? this.fpAim.groundAim(equip.range)
+      : (inputMode() === 'kb' && this.aimPointFrom(this.mousePoint)) || this.autoAimPoint(equip);
+    const { x, z } = this.player.position;
+    const angle = Math.atan2(aim.x - x, aim.z - z);
+    this.useHeld = null;
+    this.aimHold = null;
+    this.pendingShot = null;
+    this.player.faceTowards(normalizeAngle(angle + Math.PI), this.data.config.combat.facingHoldSeconds);
+    this.combat.setCooldown(this.loop.tickCount, equip);
+    this.pendingStrike = { equip, angle, due: performance.now() + delay * 1000 };
   }
 
   /** 振り・射撃の予約を、キャラの動きのタイミングで実行する（毎フレーム） */
@@ -3112,11 +3154,33 @@ class Game {
     return Boolean(equip?.magazine);
   }
 
+  /** 持っている銃（射撃モードを切り替えられる物だけ。無ければ null） */
+  selectiveGun() {
+    if (!this.panels || !this.hotbar) return null; // 起動中（画面の組み立て中）
+    const entry = this.actionEntry();
+    return entry && this.hotbar.isAvailable(entry) && this.gunsmith.isGun(entry.item) && this.gunsmith.fireModes(entry.item).length > 1 ? entry.item : null;
+  }
+
+  /** 射撃モードを切り替える（B・構えている間の十字キー→・スマホの「モード」ボタン。2026-12-25） */
+  switchFireMode() {
+    const item = this.selectiveGun();
+    if (!item) return;
+    this.gunsmith.cycleFireMode(item);
+    // 押したままでも、前のモードの続きは撃たない
+    this.burst = null;
+    this.useHeld = null;
+    this.aimHold = null;
+    this.action = null;
+    this.pendingShot = null;
+    this.gunAudio?.cue(this.hotbar.equipOf(this.hotbar.selectedEntry), 'hammer');
+    this.hud.renderHotbar();
+  }
+
   /** リロード（R・コントローラーの X・スマホのリロードボタン） */
   reloadWeapon() {
     const entry = this.actionEntry();
     const equip = entry && this.hotbar.isAvailable(entry) ? this.hotbar.equipOf(entry) : null;
-    if (!equip?.magazine || this.reloadState) return;
+    if (!equip?.magazine || this.reloadState || this.gunMelee.busy) return;
     if (this.ammoLeft(entry.item, equip) >= equip.magazine) return;
     // 弾は作る（2026-12-05 ユーザー）。手持ちに弾がなければ込められない
     if (!this.hasSpareAmmo(equip)) {
@@ -3218,6 +3282,15 @@ class Game {
       if (this.aimHold.dir) this.player.faceTowards(normalizeAngle(Math.atan2(dir.x, dir.z) + Math.PI), this.data.config.combat.facingHoldSeconds);
       return;
     }
+    if (this.sprayHeld && weapon === this.useHeld && this.heldAimDir) {
+      // 連射: 指をずらしたら、その向きへ撃ち続ける（ずらすまでは近くの標的へ自動で狙う）
+      const { x, z } = this.player.position;
+      const aim = { x: x + this.heldAimDir.x * weapon.range, z: z + this.heldAimDir.z * weapon.range };
+      this.renderer.effects.showAim({ x, y: this.playerFloor() + this.data.config.combat.aimHeight, z }, aim, true);
+      this.player.faceTowards(normalizeAngle(Math.atan2(this.heldAimDir.x, this.heldAimDir.z) + Math.PI), this.data.config.combat.facingHoldSeconds);
+      this.attackAt(weapon, aim);
+      return;
+    }
     const holdSeconds = (equip) => (equip.holdSeconds ?? 0.45) * 1000;
     if (this.useHeld && weapon === this.useHeld && weapon.type === 'detonator') {
       if (!this.useHeldFired && performance.now() - this.useHeldSince >= holdSeconds(weapon)) {
@@ -3241,7 +3314,7 @@ class Game {
     // 一人称視点で銃・弓以外（剣など）を持っているときも、地面の狙いの輪は出さない（向いている方へ振る）
     if (this.fpAim?.eyeMode) {
       this.renderer.effects.showAim(null);
-      if (this.fpAim.firing && this.action?.pointerId === 'fp' && weapon.type === 'auto') this.attack(weapon, null);
+      if (this.fpAim.firing && this.action?.pointerId === 'fp' && firesWhileHeld(weapon)) this.attack(weapon, null);
       return;
     }
     const screenPoint = this.action?.point ?? (this.touch.enabled ? null : this.mousePoint);
@@ -3261,7 +3334,7 @@ class Game {
     this.renderer.effects.showAim(origin, { x: origin.x + (dx / length) * reach, z: origin.z + (dz / length) * reach }, Boolean(this.action));
     // 銃を構えている間は狙う方向を向く
     if (this.action && gun) this.player.faceTowards(normalizeAngle(Math.atan2(dx, dz) + Math.PI), this.data.config.combat.facingHoldSeconds);
-    if (this.action && weapon.type === 'auto') this.attack(weapon, this.action.point);
+    if (this.action && firesWhileHeld(weapon)) this.attack(weapon, this.action.point);
   }
 
   /** 画面の point にある操作の対象（設備・鉱床・畑のマス・家畜など。なければ null） */
@@ -3399,7 +3472,6 @@ class Game {
       this.moveDirection = { x: 0, z: 0 };
       return;
     }
-    if (input.wasPressed('aim')) this.toggleAim();
     if (input.wasPressed('view')) this.fpAim?.toggleView(); // 一人称視点 ⇔ 三人称視点（2026-12-10）
     if (input.wasPressed('cameraLeft')) rig.rotate(-1); // 画面右上の回転ボタン（十字キーからは外した。2026-12-05）
     if (input.wasPressed('cameraRight')) rig.rotate(1);
@@ -3531,7 +3603,7 @@ class Game {
       return;
     }
     if (input.wasPressed('inventory')) this.panels.toggle('inventory');
-    // ソナー: アイテムではなく、いつでも使える常備機能（2026-12-03 ユーザー指示。V・コントローラー・スマホのソナーボタン）
+    // ソナー: アイテムではなく、いつでも使える常備機能（2026-12-03 ユーザー指示。N・コントローラー・スマホのソナーボタン）
     if (input.wasPressed('sonar')) {
       this.panels.open('sonar');
       return;
@@ -3547,6 +3619,7 @@ class Game {
       else this.interactButton();
     }
     if (input.wasPressed('reload')) this.reloadWeapon();
+    if (input.wasPressed('fireMode')) this.switchFireMode();
     // ターゲットの切り替え（キー・コントローラーの切り替えボタン・スマホの切替ボタン。←→ は画面の左右の隣へ）
     if (input.wasPressed('targetNearest')) this.targeting.selectNearest();
     if (input.wasPressed('targetClear')) this.targeting.clear();
@@ -3585,7 +3658,9 @@ class Game {
     }
     if (this.dashOn && this.dashHasMoved && now - this.dashMovedAt > 350) this.dashOn = false;
     if (this.fpAim?.active) this.dashOn = false; // 構えている間はダッシュしない
-    this.wantsDash = Boolean(this.dashOn);
+    const charge = this.gunMelee.steer(forward, this.moveDirection); // 銃剣突撃の間は勝手に走る
+    if (charge) this.moveDirection = charge;
+    this.wantsDash = Boolean(this.dashOn || charge);
     this.touch?.setDashActive?.(this.wantsDash);
   }
 
@@ -3804,7 +3879,9 @@ class Game {
       this.updateVehicleDockArrows();
     }
     this.renderer.vehicleDockArrows.animate();
+    this.gunMelee.update(deltaSeconds, this.input.isHeld('melee'), this.input.wasPressed('melee'));
     this.updateActions();
+    this.laserSight.update();
     this.fishing.update();
     this.playerModel.setUsing?.(Boolean(this.fishing.state));
     this.dayClock.update(deltaSeconds);

@@ -274,7 +274,7 @@ export function buildOptic(o) {
  * 実物の見え方: 照星（前の柱）の上端と照門（後ろ）の上端を同じ高さ・左右のすき間（光）を同じにして重ねる。
  * ピープ（輪）は目のすぐ前（約5〜8cm）にあってぼやけた大きな輪に見え（ゴーストリング）、目は自然に輪の中心へ柱の先を置く。
  * AK などの U 字の切り欠きは目から約30cm 先、拳銃は腕を伸ばして約45〜60cm 先。
- * 銃のモデルは実物の大きさ（m）なので、元から付いている照門・照星（gunGlb の GUN_IRONS）をそのまま重ねて覗く。
+ * 銃のモデルは実物の大きさ（m）なので、元から付いている照門・照星（ironSights.js）をそのまま重ねて覗く。
  * モデルに無い・銃に隠れる物だけ、その位置に実物の寸法で作る。照準線が前上がりなら、銃をその分前へ傾けて線を目の向きにそろえる。
  * 寸法の目安（mm）: AR の照星の柱 約1.8（.052〜.073in）、ピープの穴 約5（近距離用）、AK の照星 約2・切り欠き 約2.6、
  * 拳銃の照星 約3.2（.093〜.140in）・切り欠き 約3.6（.120〜.150in）。
@@ -305,7 +305,7 @@ function ghostRingTexture(scene, holeFrac) {
 }
 
 function buildIron(o, { root, box, optic }) {
-  const { scene, equip, points, handgun } = o;
+  const { scene, points, handgun } = o;
   const s = o.scale ?? 1;
   const irons = o.irons ?? fallbackIrons(o);
   const [rz, ry0, rearKind, rearDefault] = irons.rear;
@@ -314,16 +314,16 @@ function buildIron(o, { root, box, optic }) {
     const y = o.profile?.top(z - 0.006, z + 0.006);
     return Number.isFinite(y) ? y : points.rail.y;
   };
-  // 付けたアイアンサイトの形（付けていなければ表の形。拳銃は四角い切り欠き）
-  const style = /pistol/.test(equip.reticle ?? '') ? 'pistol' : /notch/.test(equip.reticle ?? '') ? 'notch' : /aperture/.test(equip.reticle ?? '') ? 'aperture' : handgun ? 'pistol' : rearDefault ?? 'aperture';
+  // 照門の形（拳銃は四角い切り欠き）
+  const style = handgun ? 'pistol' : rearDefault ?? 'aperture';
   const light = mat(scene, 'fp_iron_dot_mat', '#e9eee6', { emissive: true });
   // 目の位置（z）: 照門から実物どおりの距離
   //   ピープ（輪）は目の約7.5cm 前、切り欠き・帯のライフルは頬付けで目が握りの約13cm 後ろ（照門まで 20cm 以上）、拳銃は腕を伸ばして約50cm
   const rearStyle = rearKind === 'build' ? style : rearDefault ?? 'notch';
   const eyeZ = handgun ? rz - 0.5 : rearStyle === 'aperture' ? rz - 0.11 : Math.min(-0.13, rz - 0.2);
-  // 照準線が目と照星の間で銃に隠れないよう、照門の高さだけ上げる（照星の先は動かさない）
+  // 測っていない銃: 照準線が目と照星の間で銃に隠れないよう、照門の高さだけ上げる（照星の先は動かさない）
   let ry = ry0;
-  if (o.profile && fz > rz) {
+  if (!irons.measured && o.profile && fz > rz) {
     // 照門・照星そのもの（とその台・耳）の前後は調べない
     for (let z = Math.max(eyeZ + 0.03, rz - 0.25); z < fz - 0.03; z += 0.005) {
       if (Math.abs(z - rz) < 0.015) continue;
@@ -333,9 +333,8 @@ function buildIron(o, { root, box, optic }) {
       if (need > ry) ry = need;
     }
   }
-  // 照準線の左右の位置: モデルの照星（無ければ照門）の真上。モデルの中心が左右にずれている銃があるため
-  const xAt = (z) => o.profile?.topX(z - 0.004, z + 0.004) ?? 0;
-  const cx = frontKind === 'model' ? xAt(fz) : rearKind === 'model' ? xAt(rz) : (o.profile ? o.profile.topX(rz - 0.03, fz + 0.03) : 0);
+  // 照準線の左右の位置: 銃口の真上（一番高い所は照星の耳などで、中心からずれることがある）
+  const cx = points.muzzle.x;
 
   if (rearKind === 'build') {
     const base = groundAt(rz);
@@ -377,6 +376,11 @@ function buildIron(o, { root, box, optic }) {
         }
       }
     }
+  }
+  if (rearKind === 'foot') {
+    const base = groundAt(rz) - 1 * MM;
+    const h = Math.max(0.002, ry - 14 * MM - base);
+    box('fp_iron_rear_foot', 13 * MM, h, 9 * MM, cx, base + h / 2, rz);
   }
   if (frontKind === 'build') {
     // 後付けの照星: 台の上に柱と左右の耳（守り）

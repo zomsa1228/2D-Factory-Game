@@ -11,6 +11,7 @@
  * - アタッチメント（サイト・マズル・グリップなど）とマズルフラッシュ・弾もパックのモデル（AttachmentLibrary）。
  */
 import { paletteColor } from './animalGlb.js';
+import { ironSightsOf } from './ironSights.js';
 
 const { TransformNode, StandardMaterial, Color3, Vector3 } = BABYLON;
 
@@ -48,6 +49,64 @@ function tagNames(rootNodes, prefix) {
     for (const child of [node, ...node.getDescendants(false)]) {
       child.metadata = { ...(child.metadata ?? {}), gunPartName: child.name.startsWith(prefix) ? child.name.slice(prefix.length) : child.name };
     }
+  }
+}
+
+/**
+ * MP7 の照門の板の直し: 元のモデルは穴の側が面でふさがり、まわりの板の面が無い（向こうが見えず、板が浮いて見える）。
+ * 穴をふさぐ面を外し、穴と板の外形の間に面を張る。値は銃の座標（m）
+ */
+function openPeepHole(meshes, toGun, { y, z, hole, plate }) {
+  for (const mesh of meshes) {
+    const pos = mesh.getTotalVertices() ? mesh.getVerticesData('position') : null;
+    const index = pos && mesh.getIndices();
+    if (!index) continue;
+    const M = mesh.computeWorldMatrix(true).multiply(toGun);
+    const at = [];
+    for (let i = 0; i < pos.length; i += 3) at.push(Vector3.TransformCoordinates(new Vector3(pos[i], pos[i + 1], pos[i + 2]), M));
+    const plane = (i) => z.findIndex((d) => Math.abs(at[i].z - d) < 2e-4);
+    const radius = (i) => Math.hypot(at[i].x, at[i].y - y);
+    const data = Object.fromEntries(['position', 'normal', 'uv'].map((kind) => [kind, Array.from(mesh.getVerticesData(kind) ?? [])]));
+    const keep = [];
+    const caps = [null, null]; // 面ごとの、ふさいでいた三角形の1つ（向きと法線を借りる）
+    const inner = [new Map(), new Map()];
+    for (let i = 0; i < index.length; i += 3) {
+      const tri = [index[i], index[i + 1], index[i + 2]];
+      const side = plane(tri[0]);
+      if (side >= 0 && tri.every((v) => plane(v) === side && radius(v) < hole)) {
+        caps[side] ??= tri;
+        for (const v of tri) inner[side].set(`${at[v].x.toFixed(4)},${at[v].y.toFixed(4)}`, v);
+      } else keep.push(...tri);
+    }
+    if (!caps[0] || !caps[1]) continue;
+    const turn = (v) => Math.atan2(at[v].y - y, at[v].x);
+    const cross = (a, b, c) => (at[b].x - at[a].x) * (at[c].y - at[a].y) - (at[b].y - at[a].y) * (at[c].x - at[a].x);
+    for (const side of [0, 1]) {
+      const outer = new Map();
+      for (let v = 0; v < at.length; v += 1) if (plane(v) === side && radius(v) > hole && radius(v) < plate && Math.abs(at[v].x) > 0.0045 && !(Math.abs(at[v].x) < 0.0067 && Math.abs(at[v].y - y) < 0.002)) outer.set(`${at[v].x.toFixed(4)},${at[v].y.toFixed(4)}`, v);
+      const add = (v) => {
+        for (const [kind, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+          const from = kind === 'position' ? v : caps[side][0]; // 色も1か所から取る（絵が引き伸ばされないように）
+          for (let k = 0; k < size; k += 1) if (data[kind].length) data[kind].push(data[kind][from * size + k]);
+        }
+        at.push(at[v]);
+        return at.length - 1;
+      };
+      const loop = (map) => [...map.values()].sort((a, b) => turn(a) - turn(b)).map(add);
+      const [a, b] = [loop(inner[side]), loop(outer)];
+      const front = cross(...caps[side]) > 0;
+      const push = (p, q, r) => keep.push(...(cross(p, q, r) > 0 === front ? [p, q, r] : [p, r, q]));
+      // 2つの輪を角度の順にたどって帯を張る
+      const angle = (ring, i) => turn(ring[i % ring.length]) + (i >= ring.length ? Math.PI * 2 : 0);
+      for (let i = 0, j = 0; i < a.length || j < b.length;) {
+        const p = a[i % a.length];
+        const q = b[j % b.length];
+        if (j >= b.length || (i < a.length && angle(a, i + 1) <= angle(b, j + 1))) push(p, q, a[(i += 1) % a.length]);
+        else push(p, q, b[(j += 1) % b.length]);
+      }
+    }
+    for (const kind of Object.keys(data)) if (data[kind].length) mesh.setVerticesData(kind, data[kind]);
+    mesh.setIndices(keep, at.length);
   }
 }
 
@@ -129,8 +188,9 @@ function measureProfile(meshes, toGun) {
       Vector3.TransformCoordinatesFromFloatsToRef(pos[i], pos[i + 1], pos[i + 2], M, v);
       const k = Math.round(v.z / PROFILE_STEP);
       const b = bins.get(k);
-      if (!b) bins.set(k, { y: v.y, x: v.x, low: v.y });
+      if (!b) bins.set(k, { y: v.y, x: v.x, low: v.y, side: v.x });
       else {
+        if (v.x > b.side) b.side = v.x;
         if (v.y > b.y) { b.y = v.y; b.x = v.x; }
         if (v.y < b.low) b.low = v.y;
       }
@@ -155,11 +215,11 @@ function measureProfile(meshes, toGun) {
       range(z0, z1, (b) => { if (b.low < best) best = b.low; });
       return best;
     },
-    /** z0〜z1 の一番高い所の左右の位置 */
-    topX(z0, z1) {
-      let best = null;
-      range(z0, z1, (b) => { if (!best || b.y > best.y) best = b; });
-      return best ? best.x : 0;
+    /** z0〜z1 の間で一番右（+X）の所 */
+    right(z0, z1) {
+      let best = -Infinity;
+      range(z0, z1, (b) => { if (b.side > best) best = b.side; });
+      return best;
     },
     /** z0〜z1 の一番高い所の z */
     peakZ(z0, z1) {
@@ -172,7 +232,7 @@ function measureProfile(meshes, toGun) {
 }
 
 /**
- * 元から付いている照門・照星を上面の形から探す（パックの銃は72丁あるので1丁ずつ測らず自動で決める）。
+ * 元から付いている照門・照星を上面の形から探す（ironSights.js の表に無い銃＝元からスコープの載った銃だけ）。
  * 照星 = 銃口の近くで一番高い所、照門 = 握りの上から前寄りで一番高い所。2つの高さが大きく違えば（照門が無い・
  * キャリングハンドルなど）低い方をその高さまで作る（fpOptics の 'build'）。
  * 戻り値は fpOptics が使う形: { rear: [z, y, 'model'|'build', 形], front: [z, y, 'model'|'build'], scope? }
@@ -353,6 +413,7 @@ export class GunGlbLibrary {
     const rel = (node) => (node ? worldOf(node).subtract(G) : null);
     const meshes = all.filter((n) => n.getTotalVertices?.() > 0);
     const toGun = BABYLON.Matrix.Translation(-G.x, -G.y, -G.z);
+    if (model === 'gun_smg_hk_mp7a1') openPeepHole(meshes, toGun, { y: 0.1153, z: [-0.0463, -0.0507], hole: 0.0032, plate: 0.02 });
     // 照門・照星を探す上面の形には、撃鉄・レバー・二脚など照準線に関係ない動く部品を入れない
     const partOf = (n) => { for (let p = n; p; p = p.parent) { const b = p.metadata?.gunPartName ?? ''; if (b.startsWith(`${model}_`)) return b.slice(model.length + 1); } return ''; };
     const SKIP = /^(Hammer|Lever|Trigger|Bipod|Selector|Ammo_Visible|Top_Lever|Charging_Handle|Stripper_Clip|EnBloc_Clip)$/;
@@ -415,7 +476,7 @@ export class GunGlbLibrary {
     const bLow = profile.bottom(buttZ, buttZ + 0.04);
     points.butt = new Vector3(0, Number.isFinite(bTop) ? (bTop + bLow) / 2 : 0, buttZ);
     // 元の照門・照星と、元から載っているスコープ
-    const irons = findIrons(profile, points, handgun, info.reload) ?? null;
+    const irons = ironSightsOf(model) ?? findIrons(profile, points, handgun, info.reload);
     const glassBox = partBox(partNames.glass);
     const scopeZoom = BUILT_IN_SCOPE[model];
     if (irons && glassBox && scopeZoom) irons.scope = { zoom: scopeZoom, reticle: SCOPE_RETICLE[scopeZoom] ?? SCOPE_RETICLE[4] };

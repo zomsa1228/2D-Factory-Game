@@ -1097,12 +1097,11 @@ function builderFor(item) {
   const att = item.attachment;
   if (!att) return null;
   if (att.slot === 'sight') {
-    if (att.sightType === 'iron') return ironSightModel;
     if (att.sightType === 'window') return item.id.startsWith('sight_holo') ? holoSightModel : BUILDERS.att_red_dot;
     return scopeModel(att.zoom);
   }
   if (att.slot === 'muzzle') return item.id === 'muzzle_flash_hider' ? flashHiderModel : suppressorModel(item.id);
-  if (att.slot === 'underbarrel') return gripModel(att.family, item.id);
+  if (att.slot === 'underbarrel' || att.slot === 'side') return gripModel(att.family, item.id);
   // 2026-12-16 全面入替で増えた部位（バレル・エルゴノミクス）: 読み込み前の代わりは近い形
   if (att.slot === 'barrel') return item.id === 'barrel_short' ? BUILDERS.att_short_barrel : BUILDERS.att_long_barrel;
   if (att.slot === 'mod') return item.id === 'mod_quick_mag' ? BUILDERS.att_quick_mag : BUILDERS.att_ext_mag;
@@ -1115,12 +1114,6 @@ function handgunModel(k, c) {
   k.box(DARK, 0.028, 0.1, 0.04, 0, 0.0, -0.03, { rx: -0.25 });
   k.box(DARK, 0.006, 0.025, 0.04, 0, 0.045, 0.02);
   k.box(GUNMETAL, 0.02, 0.012, 0.012, 0, 0.095, 0.12);
-}
-
-function ironSightModel(k) {
-  k.box(DARK, 0.03, 0.012, 0.05, 0, 0, 0);
-  k.box(DARK, 0.03, 0.04, 0.008, 0, 0.02, -0.02);
-  k.ring(GUNMETAL, 0.022, 0.006, 0, 0.04, -0.02, { rx: Math.PI / 2 });
 }
 
 function holoSightModel(k, c) {

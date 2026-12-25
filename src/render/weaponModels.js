@@ -108,6 +108,9 @@ export function partLibrary(game) {
   return game.gunParts;
 }
 
+/** 銃剣の後ろの端から、銃身の下に重ねる長さ（m） */
+const BAYONET_OVERLAP = 0.1;
+
 /**
  * 付けたアタッチメントを銃に載せる（パックのモデル。読み込むまでは手作りの物）。マズルを付けたら銃口が伸びる分（m）を返す
  * - サイト: Socket_Optic（無い銃は機関部の上に載せ、照門・照星と重ならない所へ動かす）。拳銃のドットサイトは小さい物
@@ -163,22 +166,24 @@ function attachParts(game, root, gun, eff, equip, itemId) {
   const barrel = ids.barrel?.[0];
   if (barrel && modelOf(barrel)) {
     const y = gun.profile?.bottom(points.muzzle.z - 0.06, points.muzzle.z);
-    place(barrel, new Vector3(0, Number.isFinite(y) ? y : points.muzzle.y - 0.02, points.muzzle.z - 0.12));
+    const node = place(barrel, new Vector3(points.muzzle.x, Number.isFinite(y) ? y : points.muzzle.y - 0.02, points.muzzle.z - 0.12));
+    // 柄だけを銃身の下に重ね、刃は銃口より前へ出す
+    const b = box(node);
+    node.position.z += points.muzzle.z + (b.max.z - b.min.z) - BAYONET_OVERLAP - b.max.z;
   }
   const under = ids.underbarrel?.[0];
   if (under) {
     const z = points.fore.z;
     const low = gun.profile?.bottom(z - 0.02, z + 0.02);
-    const y = Number.isFinite(low) ? low : points.fore.y - 0.02;
-    if (/^under_/.test(under)) {
-      // レーザー・ライトは先台の右横
-      const half = (gun.size?.x ?? 0.05) / 2;
-      place(under, new Vector3(half * 0.8, points.fore.y, z + 0.04));
-    } else {
-      const stubby = game.data.items.get(under)?.attachment?.family === 'stubby';
-      const node = place(under, new Vector3(0, y, z), { scale: 1 });
-      if (stubby) node.scaling.y *= 0.6;
-    }
+    const stubby = game.data.items.get(under)?.attachment?.family === 'stubby';
+    const node = place(under, new Vector3(0, Number.isFinite(low) ? low : points.fore.y - 0.02, z), { scale: 1 });
+    if (stubby) node.scaling.y *= 0.6;
+  }
+  const side = ids.side?.[0];
+  if (side) {
+    const node = place(side, points.fore);
+    fitSidePart(node, box, points, gun, handgun);
+    node.metadata = { ...(node.metadata ?? {}), sidePart: true }; // レーザーの光の出る所（一人称）を探す目印
   }
   const mod = ids.mod?.[0];
   if (mod && !handgun) {
@@ -202,6 +207,29 @@ function attachParts(game, root, gun, eff, equip, itemId) {
     }
   }
   return muzzleExtra;
+}
+
+/**
+ * レーザー・ライトの置き場所。長い銃は先台の右横、拳銃はフレームの下のレール（銃口の少し後ろ）。
+ * 部品の箱を測って、銃の面にちょうど付ける
+ */
+function fitSidePart(node, box, points, gun, handgun) {
+  const b = box(node);
+  const length = b.max.z - b.min.z;
+  const { profile } = gun;
+  if (handgun) {
+    const front = points.muzzle.z - 0.012; // 部品の前の端
+    const low = profile?.bottom(front - length * 0.6, front);
+    node.position.z += front - b.max.z;
+    node.position.x += points.muzzle.x - (b.min.x + b.max.x) / 2;
+    node.position.y += (Number.isFinite(low) ? low : points.muzzle.y - 0.02) - b.max.y;
+    return;
+  }
+  const z = points.fore.z + 0.04;
+  const face = profile?.right(z - length / 2, z + length / 2);
+  node.position.z += z - (b.min.z + b.max.z) / 2;
+  node.position.x += (Number.isFinite(face) ? face : ((gun.size?.x ?? 0.05) / 2) * 0.8) - b.min.x;
+  node.position.y += points.fore.y - (b.min.y + b.max.y) / 2;
 }
 
 /**
@@ -238,10 +266,9 @@ function fitSightOnGun(root, sight, points) {
     sight.position.z += z0 - b.min.z;
     b = box();
   }
-  // 左右: 銃の中心線（照星の真上。モデルの中心が左右にずれている銃があるため）
-  if (irons && profile.topX) {
-    const fz = irons.front[0];
-    sight.position.x += profile.topX(fz - 0.004, fz + 0.004) - (b.min.x + b.max.x) / 2;
+  // 左右: 銃の中心線（銃口の真上。モデルの中心が左右にずれている銃があるため）
+  if (irons) {
+    sight.position.x += points.muzzle.x - (b.min.x + b.max.x) / 2;
     b = box();
   }
   const top = profile.top(b.min.z, b.max.z);

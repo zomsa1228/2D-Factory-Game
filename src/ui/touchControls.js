@@ -92,7 +92,7 @@ export class TouchControls {
         button.classList.add('is-pressed');
         onDown();
       });
-      // 単発銃: 押したまま指をずらすと仮想スティックのように撃つ向きが決まる（2026-12-05 ユーザー）
+      // 銃・弓: 押したまま指をずらすと仮想スティックのように撃つ向きが決まる（2026-12-05 ユーザー。連射の銃は 2026-12-25 から）
       button.addEventListener('pointermove', (event) => {
         if (event.pointerId !== pointer || !from) return;
         // 構え（一人称）中: 撃つボタンを押したまま指を動かすと視点が回る＝撃ちながら照準を合わせられる（2026-12-10 ユーザー）
@@ -102,7 +102,7 @@ export class TouchControls {
           last = { x: event.clientX, y: event.clientY };
           return;
         }
-        if (!game.aimHold) return;
+        if (!game.aimHold && !game.sprayHeld) return;
         game.setAimHoldScreenDir((event.clientX - from.x) / 40, (event.clientY - from.y) / 40);
       });
       const release = (event) => {
@@ -175,6 +175,26 @@ export class TouchControls {
       this.flash(this.reloadButton);
     });
     this.reloadButton.style.display = 'none';
+    // 射撃モードの切り替え（単発・バースト・連射を選べる銃を持っている間だけ。2026-12-25）。アイコンの所に今のモードを出す
+    this.fireModeButton = fpsButton('fireMode', 'crosshair', 'モード', 'fps-btn--firemode');
+    this.fireModeButton.addEventListener('pointerdown', (event) => {
+      if (this.editing) return;
+      event.preventDefault();
+      game.switchFireMode();
+      this.flash(this.fireModeButton);
+    });
+    this.fireModeButton.style.display = 'none';
+    // 銃で殴る（銃を持っている間。2026-12-25）。銃剣付きなら、短く押すと突き、押し続けると突撃
+    this.meleeButton = fpsButton('melee', 'sword', '殴る', 'fps-btn--melee');
+    this.meleeButton.addEventListener('pointerdown', (event) => {
+      if (this.editing) return;
+      event.preventDefault();
+      this.input.pressTouchAction('melee');
+      this.input.setTouchHeld('melee', true);
+      this.flash(this.meleeButton);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) this.meleeButton.addEventListener(type, () => this.input.setTouchHeld('melee', false));
+    this.meleeButton.style.display = 'none';
     // 構える（銃・弓を持っている間。押すたびに一人称の構えを切り替え。2026-12-09）
     this.aimButton = fpsButton('aim', 'eye', '構える', 'fps-btn--aim');
     this.aimButton.addEventListener('pointerdown', (event) => {
@@ -192,11 +212,11 @@ export class TouchControls {
       game.fpAim?.toggleView();
       this.flash(this.viewButton);
     });
-    // ソナー（2026-12-03 ユーザー指示: アイテムではなくいつでも使える。PC の V にあたる）
+    // ソナー（2026-12-03 ユーザー指示: アイテムではなくいつでも使える。PC の N にあたる）
     this.sonarButton = press(fpsButton('sonar', 'radar', 'ソナー', 'fps-btn--sonar'), 'sonar');
     // マップ（1.0.0 仕様 6.6: スマホは調べる対象の十字キーの上）
     this.mapButton = press(fpsButton('map', 'map', 'マップ', 'fps-btn--map'), 'map');
-    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.attackButton, this.targetButton, this.reloadButton, this.aimButton, this.viewButton, this.sonarButton, this.mapButton]);
+    this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.attackButton, this.targetButton, this.reloadButton, this.fireModeButton, this.meleeButton, this.aimButton, this.viewButton, this.sonarButton, this.mapButton]);
     this.blockGhostClicks();
 
     /* ---------- 運転用の操作（押している間だけ効く）。値は main.js の運転処理が drive から読む ---------- */
@@ -286,6 +306,30 @@ export class TouchControls {
     if (!this.reloadButton) return;
     const want = visible || this.editing ? '' : 'none';
     if (this.reloadButton.style.display !== want) this.reloadButton.style.display = want;
+  }
+
+  /** 射撃モードのボタン（切り替えられる銃を持っている間）。mode = { mark, name }、無ければ null */
+  setFireMode(mode) {
+    if (!this.fireModeButton) return;
+    const want = mode || this.editing ? '' : 'none';
+    if (this.fireModeButton.style.display !== want) this.fireModeButton.style.display = want;
+    if (!mode) return;
+    this.fireModeButton.querySelector('.fps-btn__icon').textContent = mode.mark;
+    this.fireModeButton.querySelector('.fps-btn__label').textContent = mode.name;
+    this.fireModeButton.setAttribute('aria-label', `射撃モード: ${mode.name}`);
+  }
+
+  /** 殴る・銃剣のボタン（銃を持っている間）。label = ボタンの文字、出さないときは null */
+  setMelee(label) {
+    if (!this.meleeButton) return;
+    if (label) {
+      this.meleeButton.querySelector('.fps-btn__label').textContent = label;
+      this.meleeButton.setAttribute('aria-label', label);
+    }
+    const want = label || this.editing ? '' : 'none';
+    if (this.meleeButton.style.display === want) return;
+    this.meleeButton.style.display = want;
+    if (want) this.input.setTouchHeld('melee', false); // 押したまま隠れると、指を離したことが届かない
   }
 
   /** 構えるボタン（銃・弓を持っている間）。構えている間は点灯 */

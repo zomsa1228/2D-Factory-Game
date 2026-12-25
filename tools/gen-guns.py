@@ -63,7 +63,7 @@ STYLE_NAME = {'mag': 'マガジン交換', 'mag_ak': 'マガジン交換（AK式
               'tube_pump': 'ポンプ＋1発ずつ', 'tube_semi': '1発ずつ（セミオート）', 'break': '中折れ（2発）',
               'cylinder': 'シリンダー（1発ずつ）', 'gate': 'ゲート（1発ずつ）', 'belt': 'ベルト', 'lever': 'レバー＋1発ずつ',
               'single': '1発ずつ'}
-MODE_NAME = {'auto': 'フルオート', 'burst': 'バースト（3発）', 'single': '単発'}
+MODE_NAME = {'auto': 'フルオート', 'burst': 'バースト', 'single': '単発'}
 
 # ---- 銃72丁 ----
 # (アイテムID, 名前, 種類, パックのモデル, 射撃モード, ダメージ, レート, マガジン, 装填方式, 登場年, 黒色火薬か, 個別の値)
@@ -107,13 +107,13 @@ G = [
     # カービン
     ('gun_m4a1', 'M4A1 SOPMOD', 'carbine', 'gun_rifle_m4a1_sopmod', 'auto', 25, 900, 30, 'mag', 1994, False, {}),
     ('gun_m1_carbine', 'M1 Carbine', 'carbine', 'gun_ww2_m1_carbine', 'single', 28, 350, 15, 'mag', 1942, False, {}),
-    # アサルトライフル（旧DMRの Mk 22 EBR・VSS もここ）
+    # アサルトライフル（旧DMRの Mk 14 EBR・VSS もここ）
     ('gun_ak6d', 'Ak 6D', 'ar', 'gun_rifle_ak47_akm', 'auto', 35, 600, 30, 'mag_ak', 1959, False, {'rv': 0.85, 'rh': 20, 'hip': 40, 'ads': 25, 'reload': 2.3}),
     ('gun_ak214', 'AK-214', 'ar', 'gun_rifle_ak74m', 'auto', 20, 650, 30, 'mag_ak', 1991, False, {'rv': 0.51, 'rh': 7.4, 'hip': 47, 'ads': 88}),
     ('gun_m38', 'M38', 'ar', 'gun_rifle_hk416d', 'auto', 26, 830, 30, 'mag', 2005, False, {'rv': 0.79, 'rh': 41.4, 'hip': 40, 'ads': 20}),
     ('gun_scar_l', 'FN SCAR-L', 'ar', 'gun_rifle_scar_l_mk16', 'auto', 24, 625, 30, 'mag', 2009, False, {}),
     ('gun_sg550', 'SIG SG 550', 'ar', 'gun_rifle_sig_sg550', 'auto', 24, 700, 30, 'mag_ak', 1990, False, {}),
-    ('gun_mk22', 'Mk 22 EBR', 'ar', 'gun_dmr_mk14_ebr', 'single', 41, 257, 20, 'mag_ak', 2004, False, {'rv': 1.75, 'rh': 8, 'hip': 34, 'ads': 65, 'reload': 2.6}),
+    ('gun_mk22', 'Mk 14 EBR', 'ar', 'gun_dmr_mk14_ebr', 'single', 41, 257, 20, 'mag_ak', 2004, False, {'rv': 1.75, 'rh': 8, 'hip': 34, 'ads': 65, 'reload': 2.6}),
     ('gun_vss', 'VSS Vintorez', 'ar', 'gun_dmr_vss_vintorez', 'auto', 30, 700, 20, 'mag_ak', 1987, False, {'quiet': True}),
     # ブルパップ
     ('gun_famas', 'FAMAS F1', 'bullpup', 'gun_bullpup_famas_f1', 'auto', 24, 1000, 25, 'mag', 1978, False, {}),
@@ -122,7 +122,7 @@ G = [
     ('gun_qbz95', 'QBZ-95', 'bullpup', 'gun_bullpup_qbz95', 'auto', 24, 650, 30, 'mag_ak', 1995, False, {}),
     ('gun_l85a2', 'SA80 L85A2', 'bullpup', 'gun_bullpup_sa80_l85a2', 'auto', 24, 610, 30, 'mag', 1985, False, {}),
     # 重AR
-    ('gun_scr17', 'SCR-17', 'heavy_ar', 'gun_dmr_scar_h_mk17', 'burst', 35, 720, 20, 'mag', 2009, False, {'rv': 1.16, 'rh': 40.8, 'hip': 40, 'ads': 17, 'reload': 2.5}),
+    ('gun_scr17', 'SCR-17', 'heavy_ar', 'gun_dmr_scar_h_mk17', 'single', 35, 720, 20, 'mag', 2009, False, {'rv': 1.16, 'rh': 40.8, 'hip': 40, 'ads': 17, 'reload': 2.5}),
     ('gun_fal', 'FN FAL', 'heavy_ar', 'gun_dmr_fn_fal', 'auto', 35, 650, 20, 'mag', 1953, False, {}),
     ('gun_g3a3', 'H&K G3A3', 'heavy_ar', 'gun_dmr_hk_g3a3', 'auto', 35, 600, 20, 'mag', 1959, False, {}),
     # スナイパー（旧DMRの SVD-T・M1 Garand もここ）
@@ -311,6 +311,34 @@ BUILT_IN_SCOPE = {
 }
 
 
+# ---- 銃ごとの枠（2026-12-25。実物に付けられるかを調べ、銃のモデルのレールも見て決めた） ----
+# マズル・バレル・エルゴノミクスはどの銃にもある（付く物は fits で絞る）
+# 照準器を載せられる銃（レール・専用の台座がある）。ほかはアイアンサイトだけ。元からスコープの載った銃も付け替えられない
+OPTIC_GUNS = set('''desert_eagle mp5a3 p90 mp7a1 vector evo3 mp46 m4a1 vss sg550 ak214 m38 scar_l aug qbz95 tavor
+    g3a3 scr17 saiga12k aa12 m1018 m249 m60e4'''.split())
+# 専用の台座の銃: 決まった1つを付けるか外すかだけ（レールが無いので、ほかのサイトは選べない）
+FIXED_SIGHT = {
+    **{gid: 'scope_4x_cross' for gid in 'vss g3a3 sg550 ak214'.split()},
+    'qbz95': 'scope_3x_cross',
+    **{gid: 'sight_reddot_circle' for gid in 'mp5a3 saiga12k'.split()},
+}
+# 下にグリップを付けられる銃（前の持ち手が元から付いている銃は入れない）
+GRIP_GUNS = set('vector evo3 mp46 m4a1 mk22 m38 scar_l l85a2 tavor scr17 m2018 m249'.split())
+# 横（拳銃はフレームの下のレール）にレーザー・ライトを付けられる銃
+SIDE_GUNS = GRIP_GUNS | set('p16 desert_eagle p226 usp45 five_seven glock18c p90 mp7a1 aug m60e4'.split())
+# 射撃モードを切り替えられる銃（先頭から順に切り替わる。最初に選ばれているのは G の射撃モード）。ほかは1つだけ
+FIRE_MODES = {gid: ['single', 'auto'] for gid in '''skorpion micro_uzi glock18c thompson ppsh41 uzi mp5a3 p90 mp7a1 mp46 m4a1 ak6d
+    vss ak214 mk22 m38 scar_l aug l85a2 qbz95 tavor fal g3a3 scr17 rpk74'''.split()}
+FIRE_MODES.update({gid: ['single', 'burst', 'auto'] for gid in 'vector evo3 sg550 famas'.split()})
+BURST = {'vector': 2}  # バーストの発数（書いていない銃は3発）
+
+
+def gun_slots(gid, model):
+    key = gid[4:]
+    return {'sight': int(key in OPTIC_GUNS and model not in BUILT_IN_SCOPE), 'muzzle': 1, 'barrel': 1,
+            'underbarrel': int(key in GRIP_GUNS), 'side': int(key in SIDE_GUNS), 'mod': 1}
+
+
 def gun_recipe_inputs(gid):
     out = []
     for entry in GUN_PARTS[gid].split():
@@ -363,14 +391,20 @@ def gun_item(row):
         'magazine': mag,
         'reloadStyle': style,
         'year': year,
-        'slots': {'sight': 1, 'muzzle': 1, 'barrel': 1, 'underbarrel': 1, 'mod': 1},
+        'slots': gun_slots(gid, model),
         'attachmentLimit': limit,
     }
     equip['family'], equip['country'] = GUN_FAMILY[gid]
     if black:
         equip['blackPowder'] = True
-    if mode == 'burst':
-        equip['burst'] = 3
+    if gid[4:] in FIXED_SIGHT:
+        equip['fixedSight'] = FIXED_SIGHT[gid[4:]]
+    modes = FIRE_MODES.get(gid[4:], [mode])
+    assert mode in modes, gid
+    if len(modes) > 1:
+        equip['fireModes'] = modes
+    if 'burst' in modes:
+        equip['burst'] = BURST.get(gid[4:], 3)
         equip['burstGapSeconds'] = 0.35
     if shotgun:
         equip['pellets'] = 8
@@ -396,7 +430,7 @@ def gun_item(row):
         equip['openSeconds'], equip['perRoundSeconds'], equip['closeSeconds'] = o, r, c
     else:
         equip['reloadSeconds'] = extra.get('reload', HANDGUN_RELOAD if handgun else RELOAD[style])
-    note = f"{cname}（{year}年）。{MODE_NAME[mode]}・{STYLE_NAME[style]}。ダメージ{dmg}・レート{rpm}・マガジン{mag}"
+    note = f"{cname}（{year}年）。{'・'.join(MODE_NAME[m] for m in modes)}{'切り替え' if len(modes) > 1 else ''}・{STYLE_NAME[style]}。ダメージ{dmg}・レート{rpm}・マガジン{mag}"
     return {'id': gid, 'name': name, 'category': 'equipment', 'color': color, 'stackSize': 1, 'equip': equip, 'note': note}
 
 
@@ -413,11 +447,9 @@ def recipe(rid, name, building, seconds, inputs, outputs, hammers=None, phase=No
 
 # ---- アタッチメント ----
 # 見た目はパックの28種のうち26種（バイポッドとハンドストップは仕様で無し）。'model' がパックのアタッチメントのID。
-# サイト（38種。レティクルは sights/*.svg）: 倍率ごとにパックの光学サイトの見た目を割り当てる
+# アイアンサイトは部品にしない（サイト枠が空のとき、銃の照門・照星で狙う。2026-12-25）。
+# サイト（35種。レティクルは sights/*.svg）: 倍率ごとにパックの光学サイトの見た目を割り当てる
 SIGHTS = []
-for key, label in (('aperture', 'アパーチャー'), ('notch', 'ノッチ'), ('pistol', 'ピストル型')):
-    n = {'aperture': 1, 'notch': 2, 'pistol': 3}[key]
-    SIGHTS.append((f'sight_iron_{key}', f'アイアンサイト（{label}）', 1, 'iron', f'sights/iron-{n}-{key}.svg', 'opt_backup_iron_flip', [('iron_plate', 2), ('screw', 4)]))
 for key, label, n, model in (('dot', '点', 1, 'opt_reflex_open_rds'), ('circle', '点＋円', 2, 'opt_tube_red_dot'), ('cross', '十字', 3, 'opt_pistol_micro_rds')):
     SIGHTS.append((f'sight_reddot_{key}', f'レッドドット（{label}）', 1, 'window', f'sights/reddot-{n}-{key}.svg', model,
                    [('iron_plate', 2), ('wire', 4), ('quartz', 2)]))
@@ -461,7 +493,7 @@ MUZZLES = [
 BARRELS = [
     ('barrel_long', 'ロングバレル', {'range': 0.25, 'aimSpeed': -0.1}, '射程25％延長・照準時間増加', None, [('steel_pipe', 2), ('steel_beam', 1)]),
     ('barrel_short', 'ショートバレル', {'range': -0.2, 'hipSpread': -0.15, 'aimSpeed': 0.05}, '腰撃ち精度向上・照準時間短縮・射程20％短縮', None, [('steel_pipe', 1), ('screw', 6)]),
-    ('barrel_bayonet', '銃剣', {'hipSpread': -0.1, 'aimSpeed': -0.05, 'fits': {'handgun': False}}, '腰撃ちが安定する・照準時間増加', 'ext_bayonet_m9', [('steel_beam', 1), ('iron_rod', 1), ('wood', 1)]),
+    ('barrel_bayonet', '銃剣', {'hipSpread': -0.1, 'aimSpeed': -0.05, 'fits': {'handgun': False}}, '銃剣の突き（長押しで銃剣突撃）が使える・腰撃ちが安定する・照準時間増加', 'ext_bayonet_m9', [('steel_beam', 1), ('iron_rod', 1), ('wood', 1)]),
 ]
 
 # アンダーバレル（反動軽減別）
@@ -492,8 +524,10 @@ GRIPS = [
 ]
 FAMILY_NAME = {'vertical': 'バーティカル', 'stubby': 'スタビー', 'angled': 'アングルド'}
 FAMILY_MODEL = {'vertical': 'rail_vfg_tactical', 'stubby': 'rail_vfg_tactical', 'angled': 'rail_afg_angled'}
-UNDER_EXTRA = [
-    ('under_laser', 'レーザーサイト', {'hipSpread': -0.2}, '腰撃ち精度向上（20％）', 'rail_peq15_laser', [('wire', 4), ('quartz', 2), ('circuit_board', 1)]),
+# サイド（銃の横。拳銃はフレームの下のレール）。IDはアンダーバレルの枠だったころのまま（セーブ互換）
+SIDE_PARTS = [
+    ('under_laser', 'レーザーサイト（赤）', {'laser': '#ff2a1f'}, '構えていなくても、レーザーの当たっている所へ弾が飛ぶ', 'rail_peq15_laser', [('wire', 4), ('quartz', 2), ('circuit_board', 1)]),
+    ('under_laser_green', 'レーザーサイト（緑）', {'laser': '#2bff4a'}, '構えていなくても、レーザーの当たっている所へ弾が飛ぶ', 'rail_peq15_laser', [('wire', 4), ('quartz', 2), ('circuit_board', 1)]),
     ('under_flashlight', 'フラッシュライト', {'adsMoveSpread': -0.15, 'light': True}, '移動中のADS精度向上・前を照らす', 'rail_flashlight_wml', [('wire', 4), ('quartz', 2), ('iron_plate', 2)]),
 ]
 
@@ -543,8 +577,8 @@ def attachment_items_and_recipes():
             notes.append('移動中のADS精度低下')
         hammers = 6 + list(RECOIL_CUT).index(tier) * 2
         add(gid, name, 'underbarrel', effect, f'アンダーバレル（{FAMILY_NAME[family]}）。' + '・'.join(notes), FAMILY_MODEL[family], TIER_MATS[tier], hammers)
-    for uid, name, effect, note, model, mats in UNDER_EXTRA:
-        add(uid, name, 'underbarrel', effect, f'アンダーバレル。{note}', model, mats, 10)
+    for uid, name, effect, note, model, mats in SIDE_PARTS:
+        add(uid, name, 'side', effect, f'サイド。{note}', model, mats, 10)
     for i, (mid, name, effect, note, model, mats) in enumerate(MODS):
         add(mid, name, 'mod', effect, f'エルゴノミクス（Mod）。{note}', model, mats, 8 + i * 2)
     return items, recipes

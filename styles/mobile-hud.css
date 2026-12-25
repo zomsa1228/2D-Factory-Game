@@ -449,6 +449,8 @@ body.is-editing-hud:not([data-layout-group='buttons']) .touch-controls * {
 }
 /* 銃を持っているときだけ出るボタンも、調整中は出して動かせるようにする */
 body.is-editing-hud[data-layout-group='buttons'] .touch-controls .fps-btn--reload,
+body.is-editing-hud[data-layout-group='buttons'] .touch-controls .fps-btn--firemode,
+body.is-editing-hud[data-layout-group='buttons'] .touch-controls .fps-btn--melee,
 body.is-editing-hud[data-layout-group='buttons'] .touch-controls .fps-btn--aim {
   display: grid !important;
 }
@@ -699,4 +701,21 @@ body.is-touch .touch-controls .fps-btn--use.is-idle::after { opacity: 0.4; }
     font-size: 11px;
     white-space: nowrap;
   }
+}
+
+/* ---------- 射撃モード・殴る（銃剣）（2026-12-25）。使える銃を持っている間だけ。リロードと構えるの上の段 ---------- */
+.touch-controls .fps-btn--firemode { right: calc(214px + var(--safe-right)); bottom: calc(256px + var(--safe-bottom)); }
+.touch-controls .fps-btn--melee { right: calc(272px + var(--safe-right)); bottom: calc(256px + var(--safe-bottom)); }
+body.is-touch .touch-controls .fps-btn--firemode,
+body.is-touch .touch-controls .fps-btn--melee { --d: 48px; }
+.touch-controls .fps-btn--firemode .fps-btn__icon { font: 700 18px/22px var(--font-body); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch-controls .fps-btn--firemode { right: calc(226px + var(--safe-right)); bottom: calc(222px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--melee { right: calc(280px + var(--safe-right)); bottom: calc(222px + var(--safe-bottom)); }
+  body.is-touch .touch-controls .fps-btn--firemode,
+  body.is-touch .touch-controls .fps-btn--melee { --d: 44px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  body.is-touch .touch-controls .fps-btn--firemode,
+  body.is-touch .touch-controls .fps-btn--melee { --d: 44px; }
 }

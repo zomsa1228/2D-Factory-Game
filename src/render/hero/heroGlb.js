@@ -808,6 +808,8 @@ export function buildHeroModel(scene, options = {}) {
     /** 武器を振る。当たる瞬間までの秒数を返す */
     slash() { return st.weapons?.slash() ?? 0; },
     currentSlash() { return st.weapons?.currentSlash?.() ?? null; },
+    /** 銃で殴る・銃剣で突く動き（gunMelee.js） */
+    setThrust(motion) { st.weapons?.setThrust(motion); },
     /** 銃を構える（押している間 true） */
     setAiming(on, charge) { st.weapons?.setAiming(on, charge); },
     /** 釣り竿を使っているか */

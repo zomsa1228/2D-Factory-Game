@@ -43,8 +43,8 @@ const TOUCH_RAD_PER_PX = 0.0048; // スマホのなぞり 1px あたり
 const PAD_YAW_SPEED = 2.4; // 右スティックいっぱいでの回転（ラジアン/秒）
 const PAD_PITCH_SPEED = 1.7;
 const PITCH_LIMIT = (82 * Math.PI) / 180;
-const NO_SIGHT_ZOOM = 1.1; // サイトなしの寄り（仮値）
-const OPEN_SIGHT_ZOOM = 1.2; // アイアンサイト・ドット・ホロの最低の寄り（仮値）
+const OPEN_SIGHT_ZOOM = 1.2; // アイアンサイト（サイト枠が空のとき）・ドット・ホロの寄り（仮値）
+const NO_SIGHT_ZOOM = 1.1; // 銃以外（弓）の寄り（仮値）
 /** 覗くまでの秒数（種類ごとの仮値。アタッチメントのエイム速度で速くなる） */
 const ADS_SECONDS = {
   pistol: 0.14, revolver: 0.16, mp: 0.15, smg: 0.17, carbine: 0.19, ar: 0.21, bullpup: 0.22, heavy_ar: 0.25, br: 0.23,
@@ -55,6 +55,11 @@ const VIEW_FOV = (58 * Math.PI) / 180; // 手前の武器を作った基準の�
 const VIEW_SCALE = 0.72; // 手前の武器・腕の大きさ（キャラが持つときより小さくして、画面をふさがない）
 /** 一人称の弓の傾き（上が右へ倒れる。左手で斜めに構える） */
 const BOW_TILT = -0.42;
+// 弓を持つ所（左手の握り）。体の近くに持ち、引くと右手が右のほおの横へ来る（2026-12-25 ユーザー「弓ももっと体に近づけて打つ感じで」）
+const BOW_HOLD = new Vector3(-0.02, -0.075, 0.38);
+const BOW_DRAWN = new Vector3(-0.015, -0.05, 0.42);
+const BOW_TURN = 0.24; // 引いたとき、矢の後ろの端が右下（ほおの横）へ来るように傾ける角度（ラジアン）
+const BOW_PULL = 0.2; // 引ききったときに弦の手が下がる量
 /** 弓の握りの太さ（半径、モデルの座標 m）と、握りの中心から矢までの高さ（m） */
 const BOW_GRIP_RADIUS = 0.013;
 const ARROW_REST = 0.042;
@@ -244,7 +249,8 @@ export class FirstPersonAim {
   zoom() {
     const equip = this.weapon();
     if (!equip) return 1;
-    if (!equip.zoom) return NO_SIGHT_ZOOM;
+    if (!equip.gunClass) return NO_SIGHT_ZOOM;
+    if (!equip.zoom) return OPEN_SIGHT_ZOOM; // サイト枠が空＝アイアンサイト
     if (equip.sightType === 'scope') return Math.max(1, equip.zoom);
     return Math.max(OPEN_SIGHT_ZOOM, equip.zoom);
   }
@@ -665,7 +671,7 @@ export class FirstPersonAim {
     if (!this.active) this.ads = 0;
     if (this.active) {
       // 構えている間の歩く速さ（アンダーバレルの「ADS中の移動速度」を掛ける）
-      game.player.speedScale = AIM_WALK_SCALE * (this.weapon()?.adsMoveSpeed ?? 1);
+      game.player.speedScale = game.gunMelee.charge ? 1 : AIM_WALK_SCALE * (this.weapon()?.adsMoveSpeed ?? 1);
       // キャラはカメラの向きを向く。照準はマウスの代わりに画面の中央
       game.player.faceTowards(rig.yaw + Math.PI, 0.3);
       if (!game.touch?.enabled) game.mousePoint = { x: game.canvas.clientWidth / 2, y: game.canvas.clientHeight / 2 };
@@ -800,11 +806,20 @@ export class FirstPersonAim {
     }
     // 銃そのもの（付けたサイトを除く）の一番高い所。サイトの照準線は銃の上を通す（銃の部品で隠れないように）
     let gunTop = -Infinity;
+    // レーザーサイトの光が出る所（部品の前の端の中心、銃の座標）
+    const laserNode = equip?.laser ? [model, ...model.getDescendants(false)].find((n) => n.metadata?.sidePart) : null;
+    let laserAt = null;
+    if (laserNode) {
+      const b = laserNode.getHierarchyBoundingVectors(true);
+      laserAt = new Vector3((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, b.max.z);
+    }
     const sightMeshes = new Set(sightNode ? [sightNode, ...sightNode.getDescendants(false)] : []);
     for (const mesh of model.getChildMeshes(false)) {
       if (sightMeshes.has(mesh) || !mesh.isEnabled() || !mesh.getTotalVertices?.()) continue;
       mesh.computeWorldMatrix(true);
       gunTop = Math.max(gunTop, mesh.getBoundingInfo().boundingBox.maximumWorld.y);
+      // ベルト給弾の銃: 機関部の真上に出ている弾は、覗いたときに照準の前をふさぐので隠す（横から入るベルトは残す）
+      if (equip?.reloadStyle === 'belt' && /Ammo_Visible/.test(mesh.name) && Math.abs(mesh.getBoundingInfo().boundingBox.centerWorld.x) < 0.02) mesh.isVisible = false;
     }
     const P = (a, fallback) => {
       const v = a ?? fallback;
@@ -859,6 +874,11 @@ export class FirstPersonAim {
     };
     if (parts.mag) pivotFor('mag', parts.mag, P(spec.mag, [0, -0.04, 0.06]));
     for (const key of ['bolt', 'slide', 'pump', 'barrel', 'hammer', 'trigger']) if (parts[key]) pivotFor(key, parts[key], key === 'barrel' && glb?.points?.hinge ? glb.points.hinge : gunPos(parts[key]));
+    // レバーアクションの撃鉄は、部品の原点が真ん中にある。根元で回さないと、起こしたとき前の角が照準の前に出る
+    if (parts.hammer && equip?.leverAction) {
+      const b = gunBox(parts.hammer);
+      if (b) pivotFor('hammer', parts.hammer, new Vector3(gunPos(parts.hammer).x, b.min.y + 0.002, (b.min.z + b.max.z) / 2));
+    }
     for (const key of ['lever', 'cover']) {
       const box = parts[key] && gunBox(parts[key]);
       if (box) pivotFor(key, parts[key], new Vector3((box.min.x + box.max.x) / 2, key === 'lever' ? box.max.y : (box.min.y + box.max.y) / 2, box.max.z));
@@ -1079,7 +1099,7 @@ export class FirstPersonAim {
       firesBolt: /_Bolt$/.test(parts.bolt?.metadata?.gunPartName ?? '') || /^tube_semi$/.test(equip?.reloadStyle ?? '') || (handgun && !parts.slide),
       casingLife: 0, casingVel: new Vector3(), lastEject: false,
       flashTextures, flashSeconds, spin, fireAt: -1e9, magDir: info?.reload === 'p90_top_mag' ? -1 : 1,
-      scopeFire: Boolean(equip?.scopeFire), light,
+      scopeFire: Boolean(equip?.scopeFire), light, laserAt: laserAt ?? (equip?.laser ? points.muzzle.clone() : null), raised: false,
     };
     game.gunAudio?.prepare(equip);
   }
@@ -1239,7 +1259,7 @@ export class FirstPersonAim {
   updateBowView(view, equip, ease, bob, deltaSeconds) {
     const game = this.game;
     const zBase = Math.max(0.22, -view.backZ + 0.08);
-    const aimPos = view.isBow ? new Vector3(-0.1, -0.07, 0.46) : new Vector3(0.085, -view.topY - 0.06, zBase + 0.03);
+    const aimPos = view.isBow ? Vector3.Lerp(BOW_HOLD, BOW_DRAWN, view.charge ?? 0) : new Vector3(0.085, -view.topY - 0.06, zBase + 0.03);
     const lowPos = new Vector3(0.22, -0.34, 0.24);
     const reloading = game.reloadState ? 1 : 0;
     this.reloadLower = (this.reloadLower ?? 0) + (reloading - (this.reloadLower ?? 0)) * (1 - Math.exp(-deltaSeconds * 10));
@@ -1248,14 +1268,15 @@ export class FirstPersonAim {
     pos.y += this.sway.y + Math.abs(Math.cos(this.bobTime)) * 0.006 * bob - this.reloadLower * 0.12;
     pos.z -= this.kickAmount * 0.06;
     view.holder.position.copyFrom(pos);
-    view.holder.rotation.set(-this.kickAmount * 0.12 + this.reloadLower * 0.5, (1 - ease) * -0.25, (1 - ease) * 0.35 + this.reloadLower * -0.4);
+    const turn = (view.charge ?? 0) * BOW_TURN;
+    view.holder.rotation.set(-this.kickAmount * 0.12 + this.reloadLower * 0.5 - turn, (1 - ease) * -0.25 - turn, (1 - ease) * 0.35 + this.reloadLower * -0.4);
     if (view.arrow) {
       const action = game.action;
       const charge = action?.pointerId === 'fp' && action.equip?.type === 'bow' ? game.chargeOf(action.equip, action.startedAt) : 0;
       const hasArrow = game.creative || game.inventory.count(equip.ammo ?? 'arrow') > 0;
       view.arrow.setEnabled(hasArrow);
-      view.arrow.position.z = -charge * 0.16;
-      view.rightArm.position.set(0, view.arrow.position.y, -charge * 0.16); // 矢の端（矢筈）についていく
+      view.arrow.position.z = -charge * BOW_PULL;
+      view.rightArm.position.set(0, view.arrow.position.y, -charge * BOW_PULL); // 矢の端（矢筈）についていく
       view.charge = charge;
     }
     this.placeBowArms(view, deltaSeconds);
@@ -1327,7 +1348,8 @@ export class FirstPersonAim {
     if (pose && this.cycle && equip?.scopeFire) pose.lower = 0;
     const lower = pose?.lower ?? 0;
     // 覗く度合い: 装填中は覗くのをやめる
-    const wantAds = this.active && !(state && state.item === view.weaponId) && lower < 0.2 && !scopeOut ? 1 : 0;
+    const wantAds = this.active && !(state && state.item === view.weaponId) && lower < 0.2 && !scopeOut && !game.gunMelee.busy ? 1 : 0;
+    view.raised = lower < 0.15 && !game.gunMelee.busy && ease >= 0.99; // 銃を上げている（レーザーを出してよい）か
     const adsStep = deltaSeconds / this.adsSeconds(equip);
     this.ads = wantAds ? Math.min(1, this.ads + adsStep) : Math.max(0, this.ads - adsStep * 1.5);
     const adsEase = this.ads * this.ads * (3 - 2 * this.ads);
@@ -1355,11 +1377,20 @@ export class FirstPersonAim {
     pos.x += this.sway.x * steady + Math.sin(this.bobTime) * 0.006 * bob * steady;
     pos.y += this.sway.y * steady + Math.abs(Math.cos(this.bobTime)) * 0.006 * bob * steady;
     pos.z -= this.kickAmount * (handgun ? 0.03 : 0.05);
+    // 銃剣（と殴る動き）: 画面の真ん中へ寄せながら、まっすぐ突き出す
+    const { thrust, bash } = game.gunMelee;
+    pos.x -= Math.max(0, thrust) * (bash ? 0.02 : 0);
+    pos.y -= Math.max(0, thrust) * (bash ? -0.03 : 0.09);
+    pos.z += thrust * 0.24;
     view.holder.position.copyFrom(pos);
     view.holder.rotation.set(0, (1 - ease) * -0.25, (1 - ease) * 0.35);
     // 銃そのものの傾き（握りを中心に）。反動は銃口が上へ跳ねる
     const g = view.gunNode;
     g.rotation.set(-(pose?.pitch ?? 0) - this.kickAmount * (handgun ? 0.25 : 0.1) - lower * 0.1 + (view.optic?.pitch ?? 0) * adsEase, (pose?.yaw ?? 0) - lower * 0.28, -(pose?.roll ?? 0) - lower * 0.15);
+    // 突く: 刃先が画面の真ん中へ来るように少し向ける。殴る: 銃口を左上へ倒して、銃の横腹で押す
+    g.rotation.x -= Math.max(0, thrust) * (bash ? 0 : 0.2);
+    g.rotation.y -= bash * 0.95 + (bash ? 0 : Math.max(0, thrust) * 0.3);
+    g.rotation.z += bash * 0.5;
     this.lastDelta = deltaSeconds;
     this.applyGunParts(view, pose, equip);
     this.updateArms(view, pose, deltaSeconds);
@@ -1404,8 +1435,8 @@ export class FirstPersonAim {
     set('trigger', 0, 0, -0.003 * trigger, -0.3 * trigger);
     const hammerFire = fireAge < 0.18 ? Math.sin((Math.PI * fireAge) / 0.18) : 0;
     // シングルアクション（黒色火薬の回転式・単発）はふだん撃鉄が起きていて、撃つと落ちる。単発は次の弾を込めて起こすまで落ちたまま
-    const cocked = equip?.reloadStyle === 'gate' || (equip?.reloadStyle === 'single' && this.game.ammoLeft(view.weaponId, equip) > 0);
-    set('hammer', 0, 0, 0, -0.65 * (pose?.hammer ?? (cocked ? 1 : hammerFire)));
+    const cocked = equip?.reloadStyle === 'gate' || equip?.leverAction || (equip?.reloadStyle === 'single' && this.game.ammoLeft(view.weaponId, equip) > 0);
+    set('hammer', 0, 0, 0, (equip?.leverAction ? -0.43 : -0.65) * (pose?.hammer ?? (cocked ? 1 : hammerFire)));
     set('lever', 0, 0, 0, -0.95 * (pose?.lever ?? 0));
     set('cover', 0, 0, 0, 1.15 * (pose?.cover ?? 0));
     // 挿弾子・クリップ: 込める間だけ上から見せる（ふだんは隠す）

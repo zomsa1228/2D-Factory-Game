@@ -191,7 +191,7 @@ export class Player {
     }
 
     if (this.moveState !== PlayerMoveState.SLIDING) {
-      const targetSpeed = (this.isCrouching ? config.crouchSpeed ?? 1.5 : wantsDash ? config.dashSpeed : config.walkSpeed) * (this.swimming ? 0.5 : 1) * (this.speedScale ?? 1); // speedScale: 構えている間は遅く（2026-12-09） // 泳ぐ間は半分の速さ（2026-12-05）
+      const targetSpeed = (this.isCrouching ? config.crouchSpeed ?? 1.5 : wantsDash ? config.dashSpeed : config.walkSpeed) * (this.swimming ? 0.5 : 1) * (this.speedScale ?? 1) * (this.chargeScale ?? 1); // chargeScale: 銃剣突撃の間は速く。 speedScale: 構えている間は遅く（2026-12-09） // 泳ぐ間は半分の速さ（2026-12-05）
       const targetX = moveDirection.x * targetSpeed;
       const targetZ = moveDirection.z * targetSpeed;
 
