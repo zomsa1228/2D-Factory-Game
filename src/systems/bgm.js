@@ -2,6 +2,7 @@
  * bgm.js
  * BGM（仕様 13.6）。2.17.0 で曲を zukisuzuki（https://zukisuzukibgm.com/）に入れ替えた（BGM仕様書 2026-12-17）。
  *
+ * 2.77.0 で草原だけ Grassland 2（Suno で作成、2026-12-29 ユーザー）にした。丘陵は Overflow のまま。
  * - いる場所で曲を決める。優先順: Hub 内部 > Hub 周辺 > 町 > バイオーム。
  *   Hub 内部 = 複合施設の敷地（15×15、建つ前は Hub 本体の 5×5）。Hub 周辺 = 敷地の真ん中から HUB_AROUND_RADIUS 以内。
  *   町はエリア判定（systems/areas.js）のまま、BGM だけ1曲（My Hometown）に統合。昼夜で曲は分けない。
@@ -14,8 +15,9 @@
  * - 曲は <audio> で鳴らす（スマホのメモリを使いすぎないよう、圧縮したまま再生する）。ファイルは鳴らすときに読む。
  *   音量は AudioSystem の music バス（設定の「BGM」）に通す。
  */
-/** 曲 ID → { name: 曲名, fallback: ファイルが無いときに鳴らす PeriTune の曲（music/<fallback>.mp3） } */
+/** 曲 ID → { name: 曲名, fallback: ファイルが無いときに鳴らす PeriTune の曲（music/<fallback>.mp3）, by: 'suno'（無ければ zukisuzuki） } */
 const TRACKS = {
+  grassland_2: { name: 'Grassland 2', fallback: 'prairie', by: 'suno' },
   overflow: { name: 'Overflow', fallback: 'prairie' },
   reaction: { name: 'Reaction', fallback: 'prairie' },
   investment: { name: 'Investment', fallback: 'desert2' },
@@ -32,7 +34,7 @@ const TRACKS = {
 
 /** バイオーム → 曲 */
 const BIOME_MUSIC = {
-  plains: { track: 'overflow' },
+  plains: { track: 'grassland_2' },
   hills: { track: 'overflow' },
   plateau: { track: 'reaction' },
   desert: { track: 'investment' },
@@ -160,7 +162,7 @@ export class BgmSystem {
     if (hub === 'inside') return { key: 'hub_inside', track: HUB_INSIDE_TRACK, ambient };
     if (hub === 'around') return { key: 'hub_around', track: HUB_AROUND_TRACK, ambient };
     if (game.areas?.townAt?.(position.x, position.z)) return { key: 'town', track: TOWN_TRACK, ambient };
-    // 同じ曲を使うバイオーム同士は同じ場面にする（草原→丘陵で曲を最初からにしない）
+    // 同じ曲を使うバイオーム同士は同じ場面にする（森林→疎林で曲を最初からにしない）
     return { key: `b_${entry.track}`, track: entry.track, ambient };
   }
 
@@ -330,4 +332,4 @@ export class BgmSystem {
   }
 }
 
-export const BGM_CREDITS = Object.values(TRACKS).map((track) => track.name);
+export const BGM_CREDITS = Object.values(TRACKS).filter((track) => track.by !== 'suno').map((track) => track.name);
