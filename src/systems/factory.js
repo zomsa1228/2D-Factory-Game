@@ -1002,6 +1002,8 @@ export class Factory {
   isOnFarm(def, placement) {
     const { x, z } = placement;
     const y = placement.y ?? 0;
+    // パイプは、スプリンクラーの入力を離して置けるようになるまでの間だけ通せる（今は畑の上を通さないと、真ん中のスプリンクラーに水を引けない）
+    if (def.kind === 'pipe') return false;
     if (def.kind === 'vehicle' || def.kind === 'roof' || def.kind === 'wire' || def.deathCrate) return false;
     if (def.kind === 'foundation') return tileCells(def, x, z).some((cell) => this.farmAt(cell.x, cell.z, this.foundationCellY(def, y)));
     // 縁や角に立つ物は、同じ畑の内側に立つときだけ

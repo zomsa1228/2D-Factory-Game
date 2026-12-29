@@ -95,6 +95,8 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
       poleCorner: can('power_pole', x, z, a.y),
       beside: can('smelter', x + 2, z, a.y),
       wallAround: can('wall_half', x, z, a.y),
+      pipe: can('pipe_mk1', x, z, a.y),
+      sprinkler: can('sprinkler_mk1', x, z, a.y),
       nextFarm: can('farmland_2x2', x, z + 2, a.y),
     };
     out.restore = f.checkPlacement('smelter', x, z, 0, { ignoreCost: true, y: a.y, restoring: true }).ok; // 前から畑の上にある設備は残る
@@ -103,8 +105,8 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     return out;
   });
   const NG = '畑の上には建てられません';
-  for (const key of ['smelter', 'smelterEdge', 'belt', 'block', 'poleInside', 'wallInside']) check(`畑の上: ${key} は建てられない`, farm[key] === NG, farm[key]);
-  for (const key of ['beltAbove', 'poleCorner', 'beside', 'wallAround', 'nextFarm']) check(`畑のまわり・上空: ${key} は建てられる`, farm[key] === 'ok', farm[key]);
+  for (const key of ['smelter', 'smelterEdge', 'sprinkler', 'belt', 'block', 'poleInside', 'wallInside']) check(`畑の上: ${key} は建てられない`, farm[key] === NG, farm[key]);
+  for (const key of ['beltAbove', 'poleCorner', 'beside', 'wallAround', 'pipe', 'nextFarm']) check(`畑のまわり・上空: ${key} は建てられる`, farm[key] === 'ok', farm[key]);
   check('前から畑の上にある設備は、読み込みで残る', farm.restore === true);
 
   // 電力を再開できない理由
@@ -209,6 +211,27 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
   });
   check('倉庫の枠に品名が出る', names.n > 0 && names.names.every(Boolean) && !names.over, JSON.stringify(names));
   await shot('storage');
+
+  // 品物のポップアップ: カーソルを合わせると品名・分類・説明、離すと消える
+  const popup = () => page.evaluate(() => {
+    const node = document.querySelector('.item-popup');
+    const rect = node.getBoundingClientRect();
+    return { shown: !node.hidden, text: node.innerText, inside: rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight };
+  });
+  const slotOf = (item) => page.locator(`.slot-grid--storage [data-item="${item}"]`).first().locator('xpath=ancestor::button');
+  await slotOf('limestone').hover();
+  let tip = await popup();
+  check('ポップアップ: 説明の無い品は品名と分類', tip.shown && tip.inside && /^石灰岩/.test(tip.text), JSON.stringify(tip));
+  await slotOf('smokeless_powder').hover();
+  tip = await popup();
+  check('ポップアップ: 品名・分類・説明', tip.shown && tip.inside && /^無煙火薬[\s\S]+\n[\s\S]+/.test(tip.text), JSON.stringify(tip));
+  await shot('popup');
+  await page.mouse.move(5, 400);
+  check('ポップアップ: 離すと消える', !(await popup()).shown);
+  await slotOf('smokeless_powder').click();
+  check('ポップアップ: 押して選ぶと出る', (await popup()).shown);
+  await page.evaluate(() => game.panels.close());
+  check('ポップアップ: 画面を閉じると消える', !(await popup()).shown);
 
   // 木の間隔: 生成の版 6 では、木の隣（斜めも）に木も岩も無い。残る木の位置と岩は、版 5 と同じ
   const trees = await page.evaluate(async () => {

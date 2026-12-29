@@ -3961,6 +3961,22 @@ body.is-touch .xfer-ghost { margin-top: -64px; width: 52px; height: 52px; }
 .hud-ammo__group .item-icon { width: 20px; height: 20px; }
 .hud-ammo__group.is-empty .hud-ammo__num { color: var(--warn, #e2694f); }
 .slot-grid--storage { align-content: start; }
+/* 品物のポップアップ: 品名・分類・説明（2.75.0） */
+.item-popup {
+  position: absolute;
+  z-index: 6;
+  max-width: min(280px, calc(100% - 12px));
+  padding: 7px 10px;
+  background: var(--plate-solid);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.item-popup[hidden] { display: none; }
+.item-popup__name { font-size: 13px; font-weight: normal; }
+.item-popup__category { margin-left: 8px; font-size: 11px; color: var(--ink-dim); }
+.item-popup__note { margin: 4px 0 0; font: 12px/1.5 var(--font-body); }
 /* 倉庫・クラウド倉庫: アイコンの下にいつも品名を出す（2.75.0） */
 .slot-grid--named { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); max-height: 236px; }
 .slot-grid--named .slot { aspect-ratio: auto; min-height: 64px; padding: 3px 2px 2px; grid-template-rows: auto 1fr; justify-items: center; align-items: start; }

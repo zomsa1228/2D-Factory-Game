@@ -786,6 +786,7 @@ export class GamepadControls {
       element.focus({ preventScroll: true });
     } catch { /* 何もしない */ }
     element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    this.game.panels?.itemPopup.show(element);
   }
 
   handleUi(scope) {

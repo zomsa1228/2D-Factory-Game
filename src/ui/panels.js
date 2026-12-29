@@ -29,7 +29,7 @@ import { insertWagon, canRunBothWays } from '../systems/rail.js';
 import { AUDIO_BUSES } from '../core/audio.js';
 import { BGM_CREDITS } from '../systems/bgm.js';
 import { icon } from './icons.js';
-import { renderCodex, renderUnlocks, taskProgress } from './codex.js';
+import { ItemPopup, renderCodex, renderUnlocks, taskProgress } from './codex.js';
 import { overviewSignature, renderHubRecord, renderHubUpgrade, renderOverview } from './giantHubUi.js';
 import { padHint, padGlyph, PAD_WORDS } from './padGlyphs.js';
 import { guide, guideText, inputMode } from './inputGuide.js';
@@ -90,6 +90,7 @@ export class Panels {
     } });
     this.panel = el('section', { class: 'panel', role: 'dialog', 'aria-modal': 'true' });
     this.overlay.append(this.panel);
+    this.itemPopup = new ItemPopup(game, this.panel, this.overlay);
     root.append(this.overlay);
 
     game.inventory.onChange(() => this.refresh());
@@ -160,6 +161,7 @@ export class Panels {
     if (!this.current) return;
     this.stopBindingCapture();
     this.current = null;
+    this.itemPopup.hide();
     this.benchCraft?.setHolding(false);
     this.benchCraft = null;
     this.benchPointer = null;
@@ -259,6 +261,7 @@ export class Panels {
       previousBench.setHolding(false);
       this.benchPointer = null;
     }
+    this.itemPopup.onRendered();
     this.game.tutorialGuide?.onPanelRendered(); // チュートリアルの案内を画面の中へ（タイトルのオプションには無い）
   }
 
