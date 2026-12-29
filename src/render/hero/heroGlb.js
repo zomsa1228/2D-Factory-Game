@@ -682,22 +682,38 @@ export function buildHeroModel(scene, options = {}) {
     addRotFresh('hips', X, -pitch - breast * w * 0.12 * Math.sin(2 * Math.PI * (p - 0.2)));
     st.swimPitch = pitch;
   };
+  /** 足首の低い方を地面の高さへそろえる（骨の座標は Z が上） */
+  const plant = (ankle = 0.1) => {
+    const feet = ['L', 'R'].map((side) => { updateChain(st.nodes[`foot.${side}`]); return st.nodes[`foot.${side}`].getAbsolutePosition().y; });
+    st.nodes.hips.position.z -= Math.min(...feet) - root.getAbsolutePosition().y - ankle;
+  };
+  /** 立ち: ひざの曲がりを休みの姿勢へ寄せて、まっすぐ立つ */
+  const straighten = (w) => {
+    if (w < 0.01) return;
+    for (const side of ['L', 'R']) for (const b of ['thigh', 'shin', 'foot']) {
+      const node = st.nodes[`${b}.${side}`];
+      Quaternion.SlerpToRef(node.rotationQuaternion, st.rest[`${b}.${side}`].q, 0.8 * w, node.rotationQuaternion);
+    }
+    plant(0.092);
+  };
   /** しゃがみ（#739）: 腰を落としてひざを曲げ、高さ1マスの隙間に収まるよう背を丸めて前を見る。歩きの足運びはそのまま重ねる */
   const applyCrouch = (w) => {
-    const hips = st.nodes.hips;
-    const bend = 1.2 * w;
-    for (const side of ['L', 'R']) {
-      addRotFresh(`thigh.${side}`, X, bend);
-      addRotFresh(`shin.${side}`, X, -2 * bend);
-      addRotFresh(`foot.${side}`, X, bend);
-    }
-    // ひざを曲げて浮いた分だけ腰を下げ、低い方の足首を地面の高さにそろえる（骨の座標は Z が上）
-    const ankle = 0.1;
-    const feet = ['L', 'R'].map((side) => st.nodes[`foot.${side}`].getAbsolutePosition().y);
-    hips.position.z -= Math.max(0, Math.min(...feet) - root.getAbsolutePosition().y - ankle);
-    addRotFresh('spine', X, -0.85 * w);
+    // 足の裏を地面に着けたまま深くしゃがむ（ひざは前の上、すねは少し前へ）
+    const legs = { L: [2.05, -2.55, 0.5], R: [1.7, -2.5, 0.8] };
+    for (const side of ['L', 'R']) ['thigh', 'shin', 'foot'].forEach((b, i) => addRotFresh(`${b}.${side}`, X, legs[side][i] * w));
+    plant(0.1);
+    addRotFresh('spine', X, -0.95 * w);
     addRotFresh('neck', X, 0.35 * w);
-    addRotFresh('head', X, 0.3 * w);
+    addRotFresh('head', X, 0.35 * w);
+    for (const side of ['L', 'R']) addRotFresh(`upper_arm.${side}`, X, 0.75 * w);
+  };
+  /** スライディング: 前の脚は伸ばし、後ろの脚は体の下へ折る。体は前へ */
+  const applySlide = () => {
+    for (const b of ['thigh', 'shin', 'foot']) for (const s of ['L', 'R']) st.nodes[`${b}.${s}`].rotationQuaternion.copyFrom(st.rest[`${b}.${s}`].q);
+    const legs = { L: [1.42, -0.1, 0.1], R: [1.75, -2.5, 0.2] };
+    for (const side of ['L', 'R']) ['thigh', 'shin', 'foot'].forEach((b, i) => addRotFresh(`${b}.${side}`, X, legs[side][i]));
+    plant(0.1);
+    addRotFresh('spine', X, -0.45);
   };
   const handPrev = new Vector3(); const handVel = new Vector3(0, -1, 0);
   /** 手首を回して道具を向ける: 振りの間は柄 = 肩の中点→手（腕の延長）、刃 = 手の動く向き。持ち歩きは柄を斜め下へ */
@@ -960,6 +976,10 @@ export function buildHeroModel(scene, options = {}) {
       addRot('neck', new Vector3(0, 1, 0), st.headLead * 0.4);
       addRot('head', new Vector3(0, 1, 0), st.headLead * 0.6);
       if (swimW > 0) applySwim(dt, swimW, move);
+      // 振っている間と着地の沈み込みは、元の足の動きを残す
+      const landing = st.landAge < landDur ? 1 - smooth(clamp((st.landAge - landDur * 0.6) / (landDur * 0.4), 0, 1)) : 0;
+      straighten(ground * (1 - move) * (1 - st.swingW) * (1 - landing) * (1 - (st.crouch ?? 0)));
+      if (slide) applySlide();
       st.crouch = (st.crouch ?? 0) + ((state.isCrouching ? 1 : 0) - (st.crouch ?? 0)) * (1 - Math.exp(-14 * dt));
       if (st.crouch > 0.01) applyCrouch(st.crouch);
       // 泳ぐ間は手の道具（つるはし・斧）をしまう
@@ -1017,6 +1037,9 @@ export function buildHeroModel(scene, options = {}) {
       };
       sway('hair_back', back); sway('hair.L', side); sway('hair.R', side); sway('bangs', bangs);
       sway('cloth.1', cloth, 0.6); sway('cloth.2', cloth, 0.5);
+      // 腰が低いときは、布を後ろへ流して地面に入れない
+      const low = Math.max(st.crouch, slide);
+      if (low > 0.01) { addRot('cloth.1', right, 1.15 * low); addRot('cloth.2', right, 0.25 * low); }
 
       // まばたき（3〜5秒おき、0.12秒）
       if (st.eyes?.morphTargetManager) {
