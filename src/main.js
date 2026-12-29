@@ -64,7 +64,7 @@ import { Gear } from './systems/gear.js';
 import { Sonar } from './systems/sonar.js';
 import { Combat, normalizeAngle } from './systems/combat.js';
 import { TargetSelector, pickKey } from './systems/targeting.js';
-import { TOOL_TARGETS, heldEquip, heldToolTarget, pickFilter, selectableGroups, targetGroup, toolGroups } from './systems/handTools.js';
+import { heldEquip, heldToolTarget, pickFilter, selectableGroups, targetGroup, toolGroups } from './systems/handTools.js';
 import { EffectsRenderer } from './render/effects.js';
 import { buildItemModel } from './render/itemModels.js';
 import { FirstPersonAim } from './systems/firstPersonAim.js';
@@ -1973,6 +1973,15 @@ class Game {
     return best;
   }
 
+  /** 足元の周り2マスに畑（耕していない畑も含む）があるか */
+  farmPlotNearby() {
+    const { position } = this.player;
+    for (let x = Math.floor(position.x) - 2; x <= Math.floor(position.x) + 2; x += 1) {
+      for (let z = Math.floor(position.z) - 2; z <= Math.floor(position.z) + 2; z += 1) if (this.farm.plotKey(x, z)) return true;
+    }
+    return false;
+  }
+
   /**
    * 手に持った食べ物（人参・ジャガイモ）を、食べずに植えるとき true。食べる操作とぶつからないように、
    * クリックは押したマスが耕した空きの畑のとき、ボタンは足元か目の前がその畑のときだけにする
@@ -1992,7 +2001,8 @@ class Game {
   sowSeed(item, point = null) {
     const spot = this.seedSpot(point);
     if (!spot) {
-      this.hud.toast('近くに耕した空きの畑がありません。クワで畑土台を耕してから蒔いてください', 'warn');
+      // 畑はあるのに蒔けないときだけ理由を出す。近くに畑が無ければ何も出さない（仕様 #833）
+      if (this.farmPlotNearby()) this.hud.toast('近くに耕した空きの畑がありません。クワで畑土台を耕してから蒔いてください', 'warn');
       return;
     }
     const planted = this.farm.plant(spot.x, spot.z, item, this.creative ? Infinity : this.inventory.count(item));
@@ -2554,11 +2564,9 @@ class Game {
       this.interact(target);
       return;
     }
-    const noun = TOOL_TARGETS[heldToolTarget(this)]?.noun;
+    // 周りに対象が無いときは何も出さない（仕様 #833）。対象はあるのに使えないときだけ理由を出す
     if (this.targeting.candidates.length) this.hud.toast('右下の十字キーで使う施設を選んでください', 'warn');
-    else if (noun === '草') this.hud.toast('近くに刈れる草がないか、持ち物がいっぱいです', 'warn');
-    else if (noun === '畑') this.hud.toast('近くに、耕す・収穫する畑がありません', 'warn');
-    else this.hud.toast(noun ? `近くに${noun}がありません` : '近くに調べられる施設がありません', 'warn');
+    else if (heldToolTarget(this) === 'grass' && grassInRange(this, heldEquip(this), true).length) this.hud.toast('持ち物がいっぱいです', 'warn');
   }
 
   /**
@@ -2643,7 +2651,6 @@ class Game {
     // 餌（小麦）: 近くの家畜にあげる
     if (equip.type === 'feed') {
       if (this.feedTarget()) this.interact(this.feedTarget());
-      else this.hud.toast('近くに、今これを食べる家畜がいません', 'warn');
       return;
     }
     // 種: 足元・目の前の耕した畑に蒔く。畑が無く、近くに種を食べる家畜がいれば、あげる
@@ -2752,7 +2759,7 @@ class Game {
   /** チェーンソーを動かし始める（押している間だけ回る） */
   startChainsaw(equip) {
     const result = this.chainsaw.start(equip);
-    if (!result.ok) this.hud.toast(result.reason, 'warn');
+    if (result.reason) this.hud.toast(result.reason, 'warn');
     this.hud.renderHotbar();
   }
 

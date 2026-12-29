@@ -364,7 +364,9 @@ export function buildFluidSourceModel(scene, resource, purity, random) {
   }
   const sheen = glow(scene, `fluid_sheen_${resource}`, isWater ? '#7fd6ff' : isGeyser ? '#d8f4f6' : '#4b2f4d');
   sheen.alpha = 0.35;
-  const plate = MeshBuilder.CreateGround('fluid_sheen', { width: 1.1, height: 1.1 }, scene);
+  // 水面のつやは、下の丸い水面（上の直径1.4）からはみ出さない円にする（仕様 #846）
+  const plate = MeshBuilder.CreateDisc('fluid_sheen', { radius: 0.65, tessellation: 32 }, scene);
+  plate.rotation.x = Math.PI / 2;
   plate.material = sheen;
   plate.parent = root;
   plate.position.y = 0.07;

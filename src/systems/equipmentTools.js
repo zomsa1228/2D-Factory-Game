@@ -260,9 +260,10 @@ export class RockBombs {
     const drop = bomb.equip.stonePerRock ?? 2;
     let stone = 0;
     if (rocks && drop > 0) stone = game.inventory.add('limestone', rocks * drop);
-    const parts = [rocks ? `岩を${rocks}個どけました${stone ? `（石灰岩+${stone}）` : ''}` : '近くに岩はありませんでした'];
+    const parts = [];
+    if (rocks) parts.push(`岩を${rocks}個どけました${stone ? `（石灰岩+${stone}）` : ''}`);
     if (trees) parts.push(`木を${trees}本倒しました（木材+${wood}）`);
-    game.hud.toast(parts.join('。'), rocks || trees ? 'good' : 'warn');
+    if (parts.length) game.hud.toast(parts.join('。'), 'good'); // 何も壊していなければ何も出さない（仕様 #833）
   }
 
   update(deltaSeconds) {
@@ -281,8 +282,8 @@ export class RockBombs {
   }
 }
 
-/** 自分の周り（半径 equip.radius）の刈れる草。持ち物に入らないときは対象にしない（チェーンソーと鎌で共通） */
-export function grassInRange(game, equip) {
+/** 自分の周り（半径 equip.radius）の刈れる草。持ち物に入らないときは対象にしない（チェーンソーと鎌で共通）。ignoreSpace なら入らない草も数える */
+export function grassInRange(game, equip, ignoreSpace = false) {
   const { x, z } = game.player.position;
   const radius = equip.radius ?? 5;
   const list = [];
@@ -290,7 +291,7 @@ export function grassInRange(game, equip) {
     for (let gz = Math.floor(z - radius); gz <= z + radius; gz += 1) {
       const grass = game.grasses.get(`grass_${gx}_${gz}`);
       if (!grass || Math.hypot(gx + 0.5 - x, gz + 0.5 - z) > radius) continue;
-      if (game.canPickGrass(grass) && game.inventory.spaceFor(game.grassItem(grass)) > 0) list.push(grass);
+      if (game.canPickGrass(grass) && (ignoreSpace || game.inventory.spaceFor(game.grassItem(grass)) > 0)) list.push(grass);
     }
   }
   return list;
@@ -375,7 +376,7 @@ export class Chainsaw {
   /** 動かし始める。動かせなければ理由を返す */
   start(equip) {
     if (this.running) return { ok: true };
-    if (!this.hasTargets(equip)) return { ok: false, reason: `近く（半径${equip.radius ?? 5}m）に木も草もありません` };
+    if (!this.hasTargets(equip)) return { ok: false }; // 理由も返さない（何も出さない。仕様 #833）
     if (this.game.inventory.spaceFor('wood') <= 0 && !this.grassInRange(equip).length) return { ok: false, reason: '持ち物がいっぱいで木材が入りません' };
     if (this.fuelMJ <= 0 && !this.refuel(equip, 0.001)) {
       return { ok: false, reason: `${this.game.data.itemName(equip.fuel ?? 'solid_biofuel')}がありません（木材→バイオマス→固形バイオ燃料。製作機かクラフトテーブルで作れます）` };

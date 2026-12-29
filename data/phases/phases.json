@@ -45,7 +45,7 @@
           "requirements": [
             {
               "item": "wheat",
-              "amount": 30
+              "amount": 10
             }
           ],
           "requires": [
