@@ -519,6 +519,7 @@ export function buildHeroModel(scene, options = {}) {
       return e;
     };
     st.weapons = createWeaponRig(scene, { root, nodes: st.nodes, fists, openHand, updateChain, turnToward, addRot: (bone, axis, ang) => addRotRoot(bone, axis, ang), cue: (name) => api.onCue?.(name) });
+    if (st.alwaysHeld) st.weapons.setAlwaysHeld(true);
     if (st.pendingWeapon) { api.setWeapon(...st.pendingWeapon); st.pendingWeapon = null; }
     st.ready = true;
     if (st.toolName) api.setTool(st.toolName);
@@ -794,6 +795,8 @@ export function buildHeroModel(scene, options = {}) {
   const api = {
     root,
     get toolName() { return st.toolName; },
+    /** 頭の骨の高さ（ワールド。読み込むまでは null） */
+    get headY() { return st.nodes.head?.getAbsolutePosition().y ?? null; },
     /** 顔の向き（ラジアン。yaw = 右が正、pitch = 上が正）。インベントリーのプレビューでカーソルを目で追うのに使う */
     setLook(yaw, pitch) { st.look = { yaw: clamp(yaw, -0.9, 0.9), pitch: clamp(pitch, -0.5, 0.5) }; },
     /** 武器を持つ（id = アイテムID、mesh = そのモデル。null で手放す）。道具（つるはし・斧）とは同時に持たない */
@@ -812,6 +815,8 @@ export function buildHeroModel(scene, options = {}) {
     setThrust(motion) { st.weapons?.setThrust(motion); },
     /** 銃を構える（押している間 true） */
     setAiming(on, charge) { st.weapons?.setAiming(on, charge); },
+    /** 使っていなくても、ずっと手に持つ（持ち物画面の主人公） */
+    setAlwaysHeld(on) { st.alwaysHeld = on; st.weapons?.setAlwaysHeld(on); },
     /** 釣り竿を使っているか */
     setUsing(on) { st.weapons?.setUsing(on); },
     /** チェーンソーを構える（押している間）・回す */

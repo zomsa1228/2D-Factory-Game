@@ -1,0 +1,91 @@
+// 顔まで寄れるカメラと、持ち物画面の主人公の3D表示。使い方: python3 -m http.server 8765 を起動してから node tests/hero-close-up.js
+// Playwright が必要です。1つでも失敗したら終了コード 1
+const { chromium } = require('playwright');
+const BASE = process.env.BASE_URL || 'http://localhost:8765/';
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  let fails = 0;
+  const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${ok ? '' : JSON.stringify(extra)}`); if (!ok) fails += 1; };
+  const errors = [];
+  const page = await (await browser.newContext({ viewport: { width: 900, height: 600 }, serviceWorkers: 'block' })).newPage();
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('https://fonts.**', (route) => route.abort());
+  await page.goto(`${BASE}index.html?title=0&seed=12345&creative=1&tutorial=0`);
+  await page.waitForFunction(() => window.game?.hud && window.game.playerModel?.headY && window.game.frameScheduler, null, { timeout: 90000 });
+
+  const cam = await page.evaluate(() => {
+    const { game } = window;
+    const { cameraRig: rig, player } = game;
+    game.loadGuard.config.sustainSeconds = 1e9;
+    game.frameScheduler.stop();
+    game.engine.getDeltaTime = () => 50;
+    game.scene.render = () => {};
+    const step = (n) => { for (let i = 0; i < n; i += 1) game.frame(); };
+    const out = {};
+    const at = (zoom) => { rig.setZoom(zoom); step(60); return { zoom: rig.zoom, lift: rig.closeLift, face: rig.faceness }; };
+    out.start = rig.targetZoom === rig.config.zoomDefault;
+    out.body = at(rig.config.closeZoom);
+    out.near = at(0);
+    out.steps = 0;
+    rig.setZoom(rig.config.closeZoom);
+    while (rig.targetZoom > rig.zoomMinNow() + 0.01 && out.steps < 99) { rig.zoomBy(-1.5); out.steps += 1; }
+    step(60);
+    Object.defineProperty(player, 'isCrouching', { configurable: true, get: () => true });
+    step(60);
+    out.crouch = { look: rig.camera.target.y, head: game.playerModel.headY };
+    delete player.isCrouching;
+    rig.closeUpAllowed = false;
+    out.riding = rig.zoomMinNow() === rig.config.zoomDefault;
+    rig.closeUpAllowed = true;
+    // 走っても画面の中にいる
+    const { update } = player;
+    player.update = function run(...args) { update.apply(this, args); this.velocity.x = 7.5; this.position.x += 7.5 * 0.05; };
+    step(40);
+    out.run = Math.hypot(rig.camera.target.x - player.position.x, rig.camera.target.z - player.position.z);
+    player.update = update;
+    return out;
+  });
+  check('最初の距離は変わらない', cam.start);
+  check('全身が映る距離の見え方は前と同じ', Math.abs(cam.body.lift - 1) < 0.01 && cam.body.face < 0.01, cam.body);
+  check('顔と胸まで寄れる', Math.abs(cam.near.zoom - 0.8) < 0.01 && Math.abs(cam.near.lift - 1.52) < 0.06, cam.near);
+  check('ホイールで少しずつ寄る', cam.steps >= 4 && cam.steps < 30, cam.steps);
+  check('しゃがんでも顔を見る', Math.abs(cam.crouch.look - cam.crouch.head) < 0.15, cam.crouch);
+  check('乗り物では今までの距離まで', cam.riding);
+  check('走っても画面から外れない', cam.run < 0.5, cam.run);
+
+  await page.evaluate(() => game.panels.open('inventory'));
+  await page.waitForFunction(() => game.panels.heroPreview?.hero?.headY, null, { timeout: 30000 });
+  const held = await page.evaluate(async () => {
+    const preview = game.panels.heroPreview;
+    const { hotbar } = game;
+    const frames = (n) => new Promise((resolve) => { const next = () => (n-- > 0 ? requestAnimationFrame(next) : resolve()); next(); });
+    hotbar.isAvailable = (entry) => Boolean(entry);
+    const out = {};
+    const gun = [...game.data.items.values()].find((item) => item.equip?.gunClass).id;
+    for (const id of ['pickaxe', 'axe', 'sword', 'hoe', 'spear', 'bow', 'fishing_rod', 'chainsaw', gun, null]) {
+      Object.defineProperty(hotbar, 'selectedEntry', { configurable: true, get: () => (id ? { item: id } : null) });
+      await frames(4);
+      out[id] = [preview.hero.toolName ?? preview.hero.weaponId, preview.hero.weaponInHand || Boolean(preview.hero.toolName)];
+    }
+    delete hotbar.selectedEntry;
+    return { out, scene: BABYLON.EngineStore.LastCreatedScene === game.scene };
+  });
+  for (const [id, [shown, inHand]] of Object.entries(held.out)) check(`手に持つ: ${id}`, id === 'null' ? !shown && !inHand : shown === id && inHand, [shown, inHand]);
+  check('シーンを省いた呼び出しは、ゲームのシーンのまま', held.scene);
+
+  const box = await page.locator('.gear-window__figure').boundingBox();
+  const middle = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(...middle);
+  await page.mouse.down();
+  await page.mouse.move(middle[0] + 60, middle[1], { steps: 4 });
+  await page.mouse.up();
+  const turn = await page.evaluate(() => [game.panels.heroPreview.turn, game.panels.heroPreview.lookAngles()[0]]);
+  check('横になぞると回る', Math.abs(turn[0]) > 0.5, turn);
+  check('顔がカーソルを追う', turn[1] > 0.1, turn);
+  const same = await page.evaluate(() => { const { canvas } = game.panels.heroPreview; game.panels.close(); game.panels.open('inventory'); return canvas.isConnected && document.querySelectorAll('.gear-window__figure').length === 1; });
+  check('開き直しても同じ表示を使う', same);
+  check('エラーなし', errors.length === 0, errors);
+  await browser.close();
+  process.exit(fails ? 1 : 0);
+})();

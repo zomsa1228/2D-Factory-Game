@@ -78,6 +78,9 @@ export class CameraRig {
     // 既定の距離より近づくほど closeness が 0 → 1 になり、見る点を足元から胸へ上げ（closeLift）、見下ろし角を浅くする。
     this.closeness = 0;
     this.closeLift = 0;
+    // 全身が映る距離（closeZoom）からさらに顔まで寄る度合い（0 → 1）と、足元から頭の骨までの高さ（main.js が毎フレーム入れる）
+    this.faceness = 0;
+    this.headHeight = 1.45;
     this.closeUpAllowed = true; // 乗り物・着陸の間は false（車体の中に入らないよう、既定の距離までにする）
 
     // 一人称（構え、2026-12-09）。firstPersonAim.js が毎フレーム入れる。
@@ -256,7 +259,9 @@ export class CameraRig {
 
   /** カメラ距離を段階で変える。近いほど1段を細かくする（寄ったときに一気に動きすぎないように） */
   zoomBy(delta) {
-    const fine = this.mode === 'build' ? 1 : Math.min(1, Math.max(0.35, this.targetZoom / this.config.zoomDefault));
+    const { zoomDefault, closeZoom } = this.config;
+    const near = 0.35 * Math.min(1, this.targetZoom / closeZoom); // 顔まで寄るときは、近さに合わせてさらに細かく
+    const fine = this.mode === 'build' ? 1 : Math.min(1, Math.max(near, this.targetZoom / zoomDefault));
     this.applyZoom(this.targetZoom + delta * fine);
   }
 
@@ -427,15 +432,21 @@ export class CameraRig {
     });
   }
 
-  /** 寄りの度合い（0 = 既定の距離から先、1 = いちばん近い）と、見る点を上げる高さ */
+  /** 寄りの度合い（closeness: 既定の距離 → 全身、faceness: 全身 → 顔）と、見る点を上げる高さ */
   updateCloseness(deltaSeconds) {
-    const { zoomDefault, zoomMin, closeFocusHeight = 1 } = this.config;
-    const want = this.mode === 'play' && zoomDefault > zoomMin
-      ? Math.min(1, Math.max(0, (zoomDefault - this.zoom) / (zoomDefault - zoomMin)))
-      : 0;
-    this.closeness += (want - this.closeness) * (1 - Math.exp(-deltaSeconds * 10));
-    if (this.closeness < 1e-3 && want === 0) this.closeness = 0;
-    const lift = closeFocusHeight * this.closeness;
+    const { zoomDefault, closeZoom, zoomMin, closeFocusHeight, faceAboveNeck } = this.config;
+    const rate = 1 - Math.exp(-deltaSeconds * 10);
+    const ease = (now, from, to) => {
+      const want = this.mode === 'play' ? Math.min(1, Math.max(0, (from - this.zoom) / (from - to))) : 0;
+      const next = now + (want - now) * rate;
+      return next < 1e-3 && want === 0 ? 0 : next;
+    };
+    this.closeness = ease(this.closeness, zoomDefault, closeZoom);
+    this.faceness = ease(this.faceness, closeZoom, zoomMin);
+    const close = closeFocusHeight * this.closeness;
+    const wantLift = close + (this.headHeight + faceAboveNeck - close) * this.faceness;
+    // 顔の近くでしゃがんだときなどに、見る点が一度に跳ばないようにする
+    const lift = this.faceness ? this.closeLift + (wantLift - this.closeLift) * (1 - Math.exp(-deltaSeconds * 10)) : wantLift;
     this.camera.target.y += lift - this.closeLift;
     this.closeLift = lift;
   }
@@ -460,7 +471,8 @@ export class CameraRig {
 
     // 追従（少し遅れて付いていく）
     // 水平はきびきび、高さ（段差・土台）はゆっくり追って、段を上り下りしても画面が跳ねないようにする
-    const followRate = 1 - Math.exp(-deltaSeconds * 9);
+    // 顔まで寄ったときは、少しの遅れでも画面から外れるので、すぐ付いていく
+    const followRate = 1 - Math.exp(-deltaSeconds * (9 + 31 * this.faceness));
     const heightRate = 1 - Math.exp(-deltaSeconds * 5);
     // 一人称の間は camera.target を目の前の点に書き換えるので、三人称の見ている点は tpTarget で持つ
     // tpTarget は足元の点。寄りの視点で上げた分（closeLift）は含めない

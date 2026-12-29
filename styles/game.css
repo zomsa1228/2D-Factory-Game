@@ -2999,13 +2999,13 @@ body.is-touch .btn__key { display: none; }
 }
 .gear-window__figure {
   position: absolute;
-  left: 50%;
-  bottom: 14px;
-  height: calc(100% - 22px);
-  transform: translateX(-50%);
-  user-select: none;
-  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;
 }
+.gear-window__figure:active { cursor: grabbing; }
 .gear-slot {
   position: absolute;
   display: grid;
@@ -3253,21 +3253,6 @@ body.is-touch.is-driving .hud-bottom {
 .drive-bar.is-empty .drive-bar__info {
   color: var(--warn);
 }
-
-/* 持ち物画面のキャラ（3D）: 装備ウィンドウいっぱいのキャンバス。横ドラッグで向きを回す */
-.gear-window__figure--3d {
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: 100%;
-  height: 100%;
-  transform: none;
-  pointer-events: auto;
-  cursor: grab;
-  touch-action: pan-y;
-}
-.gear-window__figure--3d:active { cursor: grabbing; }
 
 /* ---------- 読み込みバー（2026-11-30）: 線と目盛りの無骨なバー ---------- */
 .loading__box {

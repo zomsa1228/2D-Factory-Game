@@ -12,6 +12,7 @@ import { MapView } from './mapView.js';
 import { ATTACHMENT_SLOTS, FIRE_MODE_NAMES } from '../systems/gunsmith.js';
 import { HubState, progressText } from '../systems/hub.js';
 import { storageOf, isStorageDef, StorageBox, sortCounts } from '../systems/storage.js';
+import { HeroPreview } from '../render/hero/heroPreview.js';
 import { itemSortCompare } from '../systems/inventory.js';
 import { StackTransfer, inventorySlot, boxStacks, boxSlot, bufferSlot } from './stackTransfer.js';
 import { GATE_ROLES, formatTime } from '../systems/timing.js';
@@ -486,9 +487,10 @@ export class Panels {
         el('span', { class: 'gear-slot__label', text: '手' }),
       ]);
     };
-    // 2026-12-03 ユーザー指示: 持ち物画面のキャラは3Dではなくキャラの全身画像にする（参考画像を切り抜いたもの）
+    // 2026-12-30 ユーザー決定: 全身の絵から、操作キャラと同じ3Dモデルに戻す（回す・顔が追う・手の道具）
+    this.heroPreview ??= new HeroPreview(this.game);
     const section = el('section', { class: 'gear-window', 'aria-label': '装備' }, [
-      el('img', { class: 'gear-window__figure', src: 'images/character-fullbody-v2.webp', alt: 'キャラクターの全身', draggable: 'false' }),
+      this.heroPreview.show(),
       slot('head', '頭', 'hard-hat'),
       slot('body', '胴', 'shirt'),
       handSlot(),
