@@ -729,6 +729,9 @@ body.is-touch .hud-menu :is(.btn--power, .btn--pause) { display: none; }
   align-items: center;
 }
 
+/* ベルトの一区間: 品物ごとに「取り出す」が付く */
+.belt-items li { grid-template-columns: auto 1fr auto auto; }
+
 .req-list li {
   display: grid;
   grid-template-columns: auto 1fr auto;
