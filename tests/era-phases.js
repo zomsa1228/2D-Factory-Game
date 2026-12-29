@@ -132,7 +132,7 @@ const OLD_SAVE = JSON.stringify({ format: 'factory-prototype-world', version: 1,
   });
   check('何も変わらない間は、エレベーターの画面を作り直し続けない', renders < 3, renders);
 
-  // ネジの手作りは製作機1台と同じ速さ。納品の個数を減らす前に多く納めたセーブも打ち上げられる（2.78.0）
+  // ネジの手作りは製作機1台と同じ速さ。納品の個数を減らす前に多く納めたセーブも打ち上げられる（2.79.0）
   const tuned = await page.evaluate(() => {
     const { hub, handcraft, data, inventory } = game;
     const screw = data.recipes.get('screw');
