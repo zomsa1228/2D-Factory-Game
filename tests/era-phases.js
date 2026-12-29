@@ -132,6 +132,31 @@ const OLD_SAVE = JSON.stringify({ format: 'factory-prototype-world', version: 1,
   });
   check('何も変わらない間は、エレベーターの画面を作り直し続けない', renders < 3, renders);
 
+  // ネジの手作りは製作機1台と同じ速さ。納品の個数を減らす前に多く納めたセーブも打ち上げられる（2.78.0）
+  const tuned = await page.evaluate(() => {
+    const { hub, handcraft, data, inventory } = game;
+    const screw = data.recipes.get('screw');
+    const state = handcraft.toJSON();
+    inventory.add('iron_rod', 50);
+    handcraft.select('screw');
+    handcraft.setHolding(true);
+    const before = inventory.count('screw');
+    for (let i = 0; i < 60 * data.config.simulation.ticksPerSecond; i += 1) handcraft.tick(true);
+    const made = inventory.count('screw') - before;
+    handcraft.loadFrom(state);
+    const saved = JSON.parse(game.saveSystem.exportText());
+    saved.hub.history = saved.hub.history.filter((entry) => (entry.id ?? entry) !== 'f8_motor');
+    game.saveSystem.loadFromText(JSON.stringify(saved));
+    hub.select('f8_motor');
+    hub.setDelivered('motor', 60);
+    hub.setDelivered('rotor', 200);
+    hub.pressLaunch();
+    for (let i = 0; i < 20000 && !hub.isDone('f8_motor'); i += 1) hub.tick();
+    return { made, machine: (screw.outputs[0].amount * 60) / screw.seconds, done: hub.isDone('f8_motor') };
+  });
+  check('ネジの手作りは製作機1台と同じ速さ', tuned.made === 40 && tuned.machine === 40, tuned);
+  check('前の個数まで納めたセーブも、減らした後に打ち上げられる', tuned.done, tuned);
+
   // 5. 同梱のテスト用セーブ: 農業時代の終わりから産業時代へ
   await page.goto(URL);
   const saveText = await page.evaluate(() => fetch('data/test-saves/phase-unlock-test.json').then((response) => response.text()));

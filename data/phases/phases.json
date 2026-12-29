@@ -815,11 +815,11 @@
           "requirements": [
             {
               "item": "steel_beam",
-              "amount": 60
+              "amount": 30
             },
             {
               "item": "plastic",
-              "amount": 200
+              "amount": 100
             }
           ]
         },
@@ -859,11 +859,11 @@
           "requirements": [
             {
               "item": "reinforced_iron_plate",
-              "amount": 60
+              "amount": 30
             },
             {
               "item": "motor",
-              "amount": 20
+              "amount": 10
             }
           ],
           "requires": [
@@ -884,11 +884,11 @@
           "requirements": [
             {
               "item": "steel_beam",
-              "amount": 60
+              "amount": 30
             },
             {
               "item": "plastic",
-              "amount": 100
+              "amount": 50
             }
           ],
           "requires": [
@@ -906,7 +906,7 @@
           "requirements": [
             {
               "item": "modular_frame",
-              "amount": 50
+              "amount": 20
             }
           ]
         },
@@ -921,7 +921,7 @@
           "requirements": [
             {
               "item": "computer",
-              "amount": 30
+              "amount": 15
             }
           ]
         },
@@ -936,11 +936,11 @@
           "requirements": [
             {
               "item": "motor",
-              "amount": 60
+              "amount": 20
             },
             {
               "item": "rotor",
-              "amount": 200
+              "amount": 60
             }
           ]
         },
@@ -956,19 +956,19 @@
           "requirements": [
             {
               "item": "computer",
-              "amount": 20
+              "amount": 10
             },
             {
               "item": "motor",
-              "amount": 50
+              "amount": 20
             },
             {
               "item": "heat_sink",
-              "amount": 50
+              "amount": 20
             },
             {
               "item": "gpu",
-              "amount": 10
+              "amount": 5
             }
           ],
           "requires": [
