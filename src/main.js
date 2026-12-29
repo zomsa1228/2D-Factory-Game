@@ -63,7 +63,7 @@ import { Hotbar } from './systems/hotbar.js';
 import { Gear } from './systems/gear.js';
 import { Sonar } from './systems/sonar.js';
 import { Combat, normalizeAngle } from './systems/combat.js';
-import { TargetSelector, pickKey } from './systems/targeting.js';
+import { TargetSelector, pickKey, runKey } from './systems/targeting.js';
 import { TOOL_TARGETS, heldEquip, heldToolTarget, pickFilter, selectableGroups, targetGroup, toolGroups } from './systems/handTools.js';
 import { EffectsRenderer } from './render/effects.js';
 import { buildItemModel } from './render/itemModels.js';
@@ -101,6 +101,7 @@ function targetRank(candidate) {
     case 'hub':
       return 1;
     case 'building': {
+      if (candidate.run) return 7; // ベルトの一区間は、設備が近くに無いときだけ自動で選ぶ
       const kind = candidate.building ? candidate.def?.kind : null;
       if (STATION_KINDS.has(kind)) return 2;
       if (OBJECT_KINDS.has(kind)) return 5;
@@ -1204,6 +1205,7 @@ class Game {
     else this.cameraRig.setDirection(saved.cameraDirection ?? 0);
     this.cameraRig.camera.target.set(this.player.position.x, 0, this.player.position.z);
     this.loop.tickCount = saved.tick ?? 0;
+    this.clearHubFloor();
     this.hud.renderTask();
   }
 
@@ -1311,6 +1313,15 @@ class Game {
     // 中に立っていたら外へ出す
     const spot = this.freeSpotNear(this.player.position);
     if (spot) Object.assign(this.player.position, spot);
+  }
+
+  /** 前のセーブで Hub の床にあった、今は置けない設備を片付ける（仕様 #831） */
+  clearHubFloor() {
+    this.syncGiantHub();
+    const { count, chest, fluids } = this.factory.giantHub.clearFloor();
+    if (!count) return;
+    const lost = this.panels.lossText(fluids);
+    this.hud.toast(`Hubの床に置けなくなった設備${count}台を片付けました。${chest ? '素材と中身は、Hubの出入口の前のチェストに入っています' : ''}${lost ? `（${lost}は消えました）` : ''}`, 'warn');
   }
 
   /** 体が設備に埋まっているとき、いちばん近い空いたマスの真ん中。埋まっていなければ null */
@@ -1759,6 +1770,26 @@ class Game {
         range: def.kind === 'hub' ? range : range * 0.7,
         label: def.kind === 'space_elevator' ? '軌道エレベーターの情報端末を開く' : def.kind === 'hub' ? (def.core ? 'ロケット発射台を開く（納品・打ち上げ）' : 'Hubを開く（納品・クラフトテーブル）') : def.rangeSupply ? '弾薬補給を使う' : `${def.name}を開く`,
         markerPosition: { x: center.x, y: (building.y ?? 0) + (def.terminalHeight ?? def.size.height ?? 1) + 0.9, z: center.z },
+      });
+    }
+
+    // ベルトは一区間で1つ。いちばん近いベルトの上に ↓ を出す（2026-12-25 ユーザー決定）
+    const runs = new Set();
+    for (const { belt, distance, cell } of groups.has('facility') ? this.factory.targetIndex.beltsNear(position.x, position.z, range * 0.7) : []) {
+      const run = this.factory.conveyor.runOf(belt);
+      if (runs.has(run)) continue;
+      runs.add(run);
+      consider({
+        key: runKey(run),
+        kind: 'building',
+        building: belt,
+        run,
+        rect: { ...cell, width: 1, depth: 1 },
+        def: this.data.buildings.get(belt.typeId),
+        distance,
+        range: range * 0.7,
+        label: 'ベルトの一区間を開く',
+        markerPosition: { x: cell.x + 0.5, y: (belt.y ?? 0) + 1.5, z: cell.z + 0.5 },
       });
     }
 
@@ -2454,6 +2485,10 @@ class Game {
         this.useSelectedTool();
         return;
       }
+      if (equip.type === 'rock_bomb') {
+        this.useItemDown();
+        return;
+      }
       this.action = { pointerId: event.pointerId, point, equip, isTouch, startedAt: performance.now() };
       try { this.canvas.setPointerCapture?.(event.pointerId); } catch { /* カーソル固定中（一人称）は捕まえられない */ }
       if (equip.type === 'melee' || equip.type === 'thrust') this.attack(equip, point);
@@ -2470,8 +2505,7 @@ class Game {
       }
       if (action.equip.type === 'single' || (action.equip.type === 'shotgun' && !firesWhileHeld(action.equip))) this.attack(action.equip, point ?? action.point);
       if (action.equip.type === 'detonator' && !action.fired) {
-        const aim = this.aimPointFrom(point ?? action.point);
-        if (aim) this.placeCharge(action.equip, aim);
+        this.placeCharge(action.equip);
       }
     };
     this.input.onPointer('up', release);
@@ -2674,14 +2708,12 @@ class Game {
       return;
     }
     if (equip.type === 'rock_bomb') {
-      // 石除去爆弾: 目の前（3マス先）に置いて、数秒後に爆発（使い切り）
+      // 石除去爆弾: 足元に置いて、数秒後に爆発（使い切り。2026-12-25 ユーザー「足元に設置したい」）
       if (!this.creative && this.inventory.count(entry.item) <= 0) return;
-      const angle = this.player.facingAngle;
-      const position = this.player.position;
       if (!this.creative) this.inventory.remove(entry.item, 1);
-      this.rockBombs.place(equip, { x: position.x - Math.sin(angle) * 3, z: position.z - Math.cos(angle) * 3 });
+      this.rockBombs.place(equip);
       this.fpAim?.playTool('throw');
-      this.hud.toast(`石除去爆弾を置きました。${equip.fuseSeconds ?? 3}秒後に爆発します。離れてください`, 'warn');
+      this.hud.toast(`石除去爆弾を足元に置きました。${equip.fuseSeconds ?? 3}秒後に爆発します。離れてください`, 'warn');
       this.hud.renderHotbar();
       return;
     }
@@ -2738,12 +2770,8 @@ class Game {
         this.attackAt(hold.equip, { x: position.x + dir.x * hold.equip.range, z: position.z + dir.z * hold.equip.range });
       }
     }
-    // 起爆装置: 短く押したら目の前に爆薬を置く（長押しは updateActions で起爆済み）
-    if (this.useHeld?.type === 'detonator' && !this.useHeldFired) {
-      const angle = this.player.facingAngle;
-      const position = this.player.position;
-      this.placeCharge(this.useHeld, { x: position.x - Math.sin(angle) * 3, z: position.z - Math.cos(angle) * 3 });
-    }
+    // 起爆装置: 短く押したら足元に爆薬を置く（長押しは updateActions で起爆済み）
+    if (this.useHeld?.type === 'detonator' && !this.useHeldFired) this.placeCharge(this.useHeld);
     if (this.useHeld?.type === 'chainsaw') this.chainsaw.stop();
     this.useHeld = null;
     this.useHeldAction = null;
@@ -2788,10 +2816,10 @@ class Game {
     this.hud.renderHotbar();
   }
 
-  placeCharge(equip, aim) {
-    const result = this.detonator.place(aim, equip);
+  placeCharge(equip) {
+    const result = this.detonator.place(equip);
     if (!result.ok) this.hud.toast(result.reason, 'warn');
-    else if (result.count === 1) this.hud.toast(guideText('爆薬を置きました。{attack} の長押しで起爆します'), 'good');
+    else if (result.count === 1) this.hud.toast(guideText('爆薬を足元に置きました。{attack} の長押しで起爆します'), 'good');
   }
 
   detonateCharges(equip) {
@@ -3310,6 +3338,11 @@ class Game {
       this.renderer.effects.showAim(null);
       return;
     }
+    // 起爆装置は足元に置くので、狙いの線は出さない
+    if (weapon.type === 'detonator') {
+      this.renderer.effects.showAim(null);
+      return;
+    }
     // 構えている（一人称）間: 狙いの線は出さない（照準は画面の中央）。ライフルは押している間撃ち続ける
     // 一人称視点で銃・弓以外（剣など）を持っているときも、地面の狙いの輪は出さない（向いている方へ振る）
     if (this.fpAim?.eyeMode) {
@@ -3341,7 +3374,7 @@ class Game {
   targetAtPointer(point) {
     const picked = this.renderer.pickObject(point.x, point.y, pickFilter(this)); // 今の道具で選べない物は当たらない
     const candidates = [...this.targeting.candidates, ...this.findInteractionCandidates(toolGroups(this))];
-    const key = picked ? pickKey(picked) : this.farmKeyAt(point); // 畑のマス・家畜は地面の点から探す
+    const key = picked ? pickKey(picked, this.factory) : this.farmKeyAt(point); // 畑のマス・家畜は地面の点から探す
     let target = key ? candidates.find((c) => c.key === key) : null;
     if (!target && picked) target = this.targetFromPick(picked);
     return target;
@@ -3896,7 +3929,7 @@ class Game {
     this.targeting.update();
     const busy = this.buildMode.active || this.mining.active || this.driving || this.overview.active;
     this.interactionTarget = busy ? null : this.targeting.current;
-    this.renderer.showTargetMarker(this.landing?.blocksInput ? null : this.interactionTarget?.markerPosition ?? null);
+    this.renderer.showTargetMarker(this.landing?.blocksInput ? null : this.interactionTarget?.markerPosition ?? null, 'interact', this.interactionTarget?.run ? this.interactionTarget.key : null);
 
     this.hud.updateFrame();
     this.panels.updateFrame();
