@@ -1,4 +1,4 @@
-// 序盤の鉱石が2つ1組で並ぶことと、遠い資源の距離（2.76.0、仕様 #850）の確認。使い方: node tests/paired-nodes.mjs
+// 序盤の鉱石が2つ1組で並ぶことと、遠い資源の距離（2.76.0、仕様 #851）の確認。使い方: node tests/paired-nodes.mjs
 // ブラウザは使いません。1つでも失敗したら終了コード 1
 import { readFileSync } from 'node:fs';
 import { ChunkedWorld } from '../src/world/chunkWorld.js';

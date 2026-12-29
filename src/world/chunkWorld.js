@@ -840,7 +840,7 @@ export class ChunkedWorld {
     return true;
   }
 
-  /** 2つ並べて置く資源か（生成6から。config の pairedNodes。仕様 #850） */
+  /** 2つ並べて置く資源か（生成6から。config の pairedNodes。仕様 #851） */
   isPaired(resource) {
     return this.generator >= 6 && (this.config.pairedNodes?.resources ?? []).includes(resource);
   }
