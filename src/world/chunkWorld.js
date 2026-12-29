@@ -195,7 +195,7 @@ export class ChunkedWorld {
     this.scratch = { level: 0, biome: 0, lake: 0, height: 0 };
 
     /** 進行に要る遠くの資源の距離帯（生成3。仕様2.3「スポーンから一定の距離帯に最低1つ、内側には出ない」） */
-    this.resourceBands = this.generator >= 3 ? this.computeBands(worldConfig.resourceBands ?? {}) : {};
+    this.resourceBands = this.generator >= 3 ? this.computeBands(worldConfig.resourceBands ?? {}, this.generator >= 6 ? worldConfig.resourceBandScale ?? 1 : 1) : {};
     this.fixedNodes = [];
     this.placeFixedNodes();
     /** 後から足した資源の鉱床（2.43.0 のニッケル鉱石） */
@@ -840,7 +840,7 @@ export class ChunkedWorld {
     return true;
   }
 
-  /** 2つ並べて置く資源か（生成6から。config の pairedNodes。仕様 #831） */
+  /** 2つ並べて置く資源か（生成6から。config の pairedNodes。仕様 #850） */
   isPaired(resource) {
     return this.generator >= 6 && (this.config.pairedNodes?.resources ?? []).includes(resource);
   }
@@ -867,13 +867,13 @@ export class ChunkedWorld {
     return null;
   }
 
-  /** 距離帯をワールドの大きさに合わせる（小さいワールドでは外周の内側に縮める） */
-  computeBands(bands) {
+  /** 距離帯をワールドの大きさに合わせる（小さいワールドでは外周の内側に縮める）。scale=距離に掛ける割合 */
+  computeBands(bands, scale = 1) {
     const limit = this.endless ? Infinity : Math.min(this.sizeX, this.sizeZ) / 2 - 12;
     const result = {};
     for (const [resource, band] of Object.entries(bands)) {
       if (!Array.isArray(band) || band.length < 2) continue;
-      let [min, max] = band;
+      let [min, max] = band.map((distance) => distance * scale);
       if (max > limit) {
         const k = Math.max(0.2, limit / max) * 0.95;
         min *= k;

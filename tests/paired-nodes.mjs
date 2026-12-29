@@ -1,4 +1,4 @@
-// 序盤の鉱石が2つ1組で並ぶこと（2.76.0、仕様 #831）の確認。使い方: node tests/paired-nodes.mjs
+// 序盤の鉱石が2つ1組で並ぶことと、遠い資源の距離（2.76.0、仕様 #850）の確認。使い方: node tests/paired-nodes.mjs
 // ブラウザは使いません。1つでも失敗したら終了コード 1
 import { readFileSync } from 'node:fs';
 import { ChunkedWorld } from '../src/world/chunkWorld.js';
@@ -53,6 +53,17 @@ for (const size of Object.keys(base.sizes)) {
     const old = nodesOf(make(size, seed, 5)).filter((node) => EARLY.includes(node.resource));
     // 狭いワールドは数が少なく、1か所の違いで割合が大きく動くので、50か所以上あるときだけ見る
     if (old.length >= 50) check(`${label}: 増え方`, early.length > old.length * 1.7 && early.length < old.length * 2.2, `${old.length} → ${early.length}`);
+  }
+}
+// 遠い資源は、前の生成の4分の3の距離から出る
+for (const seed of [1, 12345, 777777]) {
+  const now = make('huge', seed);
+  const before = make('huge', seed, 5);
+  for (const [resource, band] of Object.entries(now.resourceBands)) {
+    const old = before.resourceBands[resource];
+    check(`距離帯 ${resource}/${seed}`, Math.abs(band.min / old.min - 0.75) < 0.001 && Math.abs(band.max / old.max - 0.75) < 0.001, `${old.min}〜${old.max} → ${band.min}〜${band.max}`);
+    const distances = nodesOf(now).filter((node) => node.resource === resource).map((node) => Math.hypot(node.x - now.hubCenter.x, node.z - now.hubCenter.z));
+    check(`いちばん近い ${resource}/${seed}`, distances.length > 0 && (resource === 'sulfur' || Math.min(...distances) >= band.min - 2), `${Math.round(Math.min(...distances))} マス`);
   }
 }
 // 見る順番を変えても同じ鉱床になる
