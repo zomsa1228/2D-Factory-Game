@@ -54,6 +54,8 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
         ピッケル: use(first((e) => e.type === 'tool' && e.target === 'ore')),
         クワ: use(first((e) => e.type === 'tool' && e.target === 'farm')),
         鎌: use(first((e) => e.type === 'tool' && e.target === 'grass')),
+        空き容器: use('empty_canister'),
+        水パック: use('packaged_water'),
         種: use('seeds'),
         餌: use(first((e) => e.type === 'feed')),
         釣り竿: use(first((e) => e.type === 'fishing')),
@@ -77,6 +79,9 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
       game.inventory.spaceFor = () => 0;
       out.spoken.満杯で刈れない = use(first((e) => e.type === 'tool' && e.target === 'grass'));
       game.inventory.spaceFor = spaceFor;
+      const source = [...game.data.buildings.values()].find((def) => def.kind === 'water_trough');
+      game.farm.waterSources = () => [{ id: 'test', typeId: source.id, x: at.x + 1, z: at.z, y: 0, fluidStore: { item: 'water', amount: source.fluidCapacity } }];
+      out.spoken.満タンの水源 = use('packaged_water');
       game.farm.plotKey = () => 'c:0,0';
       game.farm.canPlant = () => false;
       out.spoken.耕していない畑 = use('seeds');

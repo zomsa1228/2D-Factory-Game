@@ -346,8 +346,8 @@ export class FluidSystem {
       if (building.fluidIn && building.fluidIn.item !== fluid) return 0;
       return Math.max(0, (def.fluidCapacity ?? 1200) - (building.fluidIn?.amount ?? 0));
     }
-    // 水槽土台（2026-12-05）: 水だけを入れる。減らない
-    if (def.kind === 'water_trough') return fluid === 'water' ? Math.max(0, (def.fluidCapacity ?? 50) - (building.fluidStore?.amount ?? 0)) : 0;
+    // 給水口（仕様 #852）: 水だけを入れる。減らない
+    if (def.kind === 'water_inlet') return fluid === 'water' ? Math.max(0, (def.fluidCapacity ?? 50) - (building.fluidStore?.amount ?? 0)) : 0;
     if (def.generatorMW && def.coolant) {
       if (fluid !== def.coolant.item) return 0;
       return Math.max(0, (def.fluidCapacity ?? 50) - (building.fluidIn?.item === fluid ? building.fluidIn.amount : 0));
@@ -371,7 +371,7 @@ export class FluidSystem {
       building.fuelFluid = { item: fluid, amount: (building.fuelFluid?.item === fluid ? building.fuelFluid.amount : 0) + amount };
       return;
     }
-    if (def.kind === 'water_trough') {
+    if (def.kind === 'water_inlet') {
       building.fluidStore = { item: fluid, amount: (building.fluidStore?.amount ?? 0) + amount };
       return;
     }

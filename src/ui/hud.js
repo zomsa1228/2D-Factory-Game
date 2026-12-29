@@ -5,6 +5,7 @@
  * UIはシミュレーションの状態を読むだけで、ゲームのルールは持たない。
  */
 import { formatTime } from '../systems/timing.js';
+import { powerShortText } from '../systems/power.js';
 import { el, itemIcon, toolIcon, formatNumber } from './dom.js';
 import { icon } from './icons.js';
 import { CompassBar } from './compassBar.js';
@@ -268,6 +269,8 @@ export class Hud {
       tree: '近くの木を伐採する',
       farm: '近くの畑を耕す・収穫する・肥料をまく',
       grass: '周りの草をまとめて刈る',
+      lake: '池・川・海の水をくんで水パックにする',
+      trough: '近くの水源に水を入れる（空き容器は手元に戻る）',
     };
     let hint = equip?.type === 'tool' ? toolHints[equip.target] : equip ? hints[firesWhileHeld(equip) ? 'auto' : equip.type] ?? '' : '';
     // 銃・弓は構える（一人称）と狙いやすい（2026-12-09）。構えている間は画面の中央へ撃つ
@@ -364,7 +367,7 @@ export class Hud {
 
   restartPower(network) {
     if (this.game.factory.power.restart(network)) this.toast('電力網を再開しました', 'good', { quiet: true });
-    else this.toast('電力が足りないため、再開できません', 'warn');
+    else this.toast(`再開できません。${powerShortText(network.stats)}`, 'warn');
   }
 
   /* ---------------- 課題カード ---------------- */
@@ -700,7 +703,7 @@ export class Hud {
           : '素材なし';
       let size = `${def.size.width}×${def.size.depth}`;
       if (def.placement === 'line' || def.placement === 'lift') size = def.itemsPerMinute ? `毎分${def.itemsPerMinute}` : '1区間';
-      if (def.placement === 'wire') size = '電柱間';
+      if (def.placement === 'wire') size = def.hose ? `最大${def.maxLength}マス` : '電柱間';
       if (def.placement === 'vertex') size = '頂点';
       if (def.placement === 'area') size = '範囲';
       if (def.placement === 'paint') size = '塗装';
@@ -797,6 +800,10 @@ export class Hud {
         ? '撤去する設備を<kb>クリック</kb><touch>タップ</touch><pad>照準に合わせて[A]</pad>。素材と中身は持ち物に戻ります。高さを選ぶと、上の物に隠れた設備も撤去できます。'
         : `地面+${buildMode.removeLevel} の高さにある設備だけを撤去します。上の物に隠れていても選べます。いちばん下より低くすると自動に戻ります。`)
         + '<pad>[LT][RT]で撤去する高さ。[Y]で設置に戻る。</pad>';
+    } else if (def?.hose) {
+      hintText = buildMode.lineStart
+        ? `つなぐ先（矢印）を{place}選びます。給水ホースは最大${def.maxLength}マスで、届く範囲を緑の輪、届かない所を赤い矢印で示します。`
+        : `給水口（青い矢印）かスプリンクラー（黄色の矢印）を{place}選びます。給水口1つにスプリンクラー${def.maxLinks}台まで。畑の上も通せます。`;
     } else if (def?.placement === 'wire') {
       hintText = buildMode.lineStart
         ? `つなぐ先の電柱か設備の接続口（矢印）を{place}選びます。電線は最大${game.data.config.power?.wireMaxLength ?? 100}mで、届く範囲を緑の輪、届かない接続口を赤い矢印で示します。1本つなぐと終わるので、次の電線はもう一度始点から選びます。設備どうしは直接つなげません。`

@@ -3,10 +3,11 @@
  * 農場・牧場と信号回路（2026-12-05）。ほかの設備と違い、マス単位の状態を持つ。
  *
  * - 作物: 畑土台（foundation の surface: 'farm'）をクワで耕してから植える。植えた後は「育った秒数」だけ持ち、1秒ごとに進める。
- *   近く（4マス以内）に水の入った水槽土台か水の流れがないと、育つ速さが半分。
+ *   近く（4マス以内）に水の入った水源か水の流れがないと、育つ速さが半分。
  * - 畑の1マス（2026-12-16）: 畑土台（2×2）から置いた4枚は plot（左下の角）を持ち、2×2 をまとめて植える・刈る・肥料をまく。
  *   スプリンクラー（kind water_trough、def.sprinkler）は2×2で、自分を真ん中にした3×3の畑のうち Mk.1（cross）は上下左右の4マス、
- *   Mk.2（ring）は周りの8マスに水をまく。ハーフ（1×1）の畑は古いセーブの物だけで、1マスずつ扱う。
+ *   Mk.2（ring）は周りの8マスに水をまく。水は、給水ホースでつないだ給水口（パイプで水が入っている）から来る（仕様 #852）。
+ * - 水源（仕様 #853）: 水パックで水を入れる。周りで作物が育っている間だけ減る。ハーフ（1×1）の畑は古いセーブの物だけで、1マスずつ扱う。
  * - 落とし物の山: 1マス1種類、最大1スタック。10分で消える。上限 500 マス（古い順に消す。2026-12-23 からPCもスマホと同じ）。
  * - 水の流れ: 水パック入りの投入機に信号が入っている間、正面へ平らな土台の上をまっすぐ最大8マス。
  *   壁・柵・設備で止まる。流れの上の山は1秒に1マス流れ、育ちきった作物は刈られて山になる。
@@ -56,6 +57,8 @@ export class FarmWorld {
     this.config = {
       growSeconds: 300,
       waterRange: 4,
+      packWater: 50, // 水パック1個で水源に入る量。4個で満タン（仕様 #853）
+      packSeconds: 150, // 水パック1個ぶんが、作物が育っている間にもつ秒数。満タンで約10分
       waterLength: 8,
       pileLifeSeconds: 600,
       pileCap: 500,
@@ -270,12 +273,53 @@ export class FarmWorld {
     return out;
   }
 
-  /** 近くに水（水の入った水槽土台・水の流れ）があるか */
-  hydrated(x, z) {
-    const range = this.config.waterRange;
+  /** 水源・スプリンクラーに水があるか。スプリンクラーは、つないだ給水口に水が入っていれば届く */
+  hasWater(building) {
+    if (!this.data.buildings.get(building.typeId).sprinkler) return building.fluidStore?.amount > 0;
+    if (this.partsVersion !== this.version) this.indexParts();
+    return this.inletOf.get(building.id)?.fluidStore?.amount > 0;
+  }
+
+  /** 置いてある水源（水パックで水を入れる物） */
+  waterSources() {
+    if (this.partsVersion !== this.version) this.indexParts();
+    return this.troughs.filter((building) => !this.data.buildings.get(building.typeId).sprinkler);
+  }
+
+  /** 水源の水を減らす。周りで作物が育っている間だけ（水パック1個ぶんで packSeconds 秒） */
+  drinkStep(seconds) {
+    const { waterRange: range, packWater, packSeconds } = this.config;
     for (const building of this.troughs ?? []) {
       if (!(building.fluidStore?.amount > 0)) continue;
+      const { width, depth } = this.data.buildings.get(building.typeId).size;
+      let used = false;
+      for (let x = building.x - range; x < building.x + width + range && !used; x += 1) {
+        for (let z = building.z - range; z < building.z + depth + range && !used; z += 1) {
+          const crop = this.crops.get(cellKey(x, z));
+          used = Boolean(crop) && !this.isMature(crop);
+        }
+      }
+      if (used) building.fluidStore.amount = Math.max(0, building.fluidStore.amount - (packWater * seconds) / packSeconds);
+    }
+  }
+
+  /** 水パック1個を水源に入れる。入れられたら true */
+  pourWater(building) {
+    const capacity = this.data.buildings.get(building.typeId).fluidCapacity;
+    const amount = building.fluidStore?.amount ?? 0;
+    if (amount >= capacity) return false;
+    building.fluidStore = { item: 'water', amount: Math.min(capacity, amount + this.config.packWater) };
+    for (const entry of this.crops.values()) entry.wetCheck = undefined; // すぐに速く育ち始める
+    return true;
+  }
+
+  /** 近くに水（水の入った水源・スプリンクラー・水の流れ）があるか */
+  hydrated(x, z) {
+    if (this.partsVersion !== this.version) this.indexParts();
+    const range = this.config.waterRange;
+    for (const building of this.troughs ?? []) {
       const def = this.data.buildings.get(building.typeId);
+      if (!this.hasWater(building)) continue;
       if (def.sprinkler) {
         // スプリンクラー: 自分（2×2）を真ん中にした3×3の畑のマス。Mk.1 は上下左右、Mk.2 は周り8つ
         const bx = Math.floor((x - building.x) / 2);
@@ -450,6 +494,8 @@ export class FarmWorld {
     const dispensers = [];
     const collectors = [];
     const troughs = [];
+    /** スプリンクラーのID → 給水ホースでつないだ給水口 */
+    this.inletOf = new Map();
     for (const building of this.factory.buildings.values()) {
       const def = this.data.buildings.get(building.typeId);
       switch (def?.kind) {
@@ -459,6 +505,14 @@ export class FarmWorld {
         case 'dispenser': dispensers.push(building); break;
         case 'collector': collectors.push(building); break;
         case 'water_trough': troughs.push(building); break;
+        case 'wire': {
+          if (!def.hose) break;
+          const ends = building.ends.map((id) => this.factory.buildings.get(id));
+          const inlet = ends.find((end) => this.data.buildings.get(end?.typeId)?.kind === 'water_inlet');
+          const sprinkler = ends.find((end) => end !== inlet);
+          if (inlet && sprinkler) this.inletOf.set(sprinkler.id, inlet);
+          break;
+        }
         default: break;
       }
     }
@@ -646,6 +700,7 @@ export class FarmWorld {
     if (this.tickCounter % this.tps !== 0) return;
     // 1秒ごと
     this.growStep(1);
+    if (this.tickCounter % (this.tps * 10) === 0) this.drinkStep(10);
     this.flowStep();
     const now = this.game.loop.tickCount;
     const life = this.config.pileLifeSeconds * this.tps;

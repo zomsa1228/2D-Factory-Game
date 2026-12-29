@@ -84,6 +84,21 @@ export function isWireAnchorDef(def) {
   return def?.kind === 'pole' || isPowerDef(def);
 }
 
+/** 給水ホースの端にできるもの（給水口・スプリンクラー） */
+export function isHoseAnchorDef(def) {
+  return def?.kind === 'water_inlet' || Boolean(def?.sprinkler);
+}
+
+/** 線（電線・給水ホース）lineDef をつなげる設備か */
+export function isLineAnchorDef(lineDef, def) {
+  return lineDef?.hose ? isHoseAnchorDef(def) : isWireAnchorDef(def);
+}
+
+/** 線1本の最大の長さ */
+export function lineMaxLength(lineDef, config) {
+  return lineDef?.maxLength ?? config.power?.wireMaxLength ?? 100;
+}
+
 /**
  * 電線をかける位置（ワールド座標）。電柱は碍子、設備は背面の壁から少し出た接続口。
  * 設備の接続口の高さは設備の高さの 0.7 倍（0.6〜2.2）。def.powerPort = { y } で個別に変えられる。
@@ -92,11 +107,22 @@ export function connectorPoint(def, building) {
   const baseY = building.y ?? 0;
   if (def.kind === 'pole') return { x: building.x, y: baseY + POLE_WIRE_HEIGHT, z: building.z };
   const center = footprintCenter(building.x, building.z, def.size, building.rotation);
+  // 給水ホースは、給水口・スプリンクラーの真ん中の柱につなぐ
+  if (isHoseAnchorDef(def)) return { x: center.x, y: baseY + (def.hoseHeight ?? 0.6), z: center.z };
   const size = rotatedSize(def.size, building.rotation);
   const back = DIRS[turn(building.rotation, 2)];
   const half = back.x !== 0 ? size.width / 2 : size.depth / 2;
   const height = def.powerPort?.y ?? Math.min(2.2, Math.max(0.6, (def.size.height ?? 1) * 0.7));
   return { x: center.x + back.x * (half + 0.12), y: baseY + height, z: center.z + back.z * (half + 0.12), side: turn(building.rotation, 2) };
+}
+
+/** 電力網を再開できない理由（何MW足りないか）。足りていれば空文字 */
+export function powerShortText(stats) {
+  const short = stats.demand - stats.available;
+  if (short <= 0) return '';
+  const mw = (value) => value.toFixed(1);
+  const battery = stats.available - stats.capacity;
+  return `あと${mw(Math.max(0.1, short))} MW足りません（消費 ${mw(stats.demand)} / 発電 ${mw(stats.capacity)}${battery > 0 ? ` + 蓄電 ${mw(battery)}` : ''} MW）`;
 }
 
 /** 電線の長さ（両端の接続位置の距離） */
@@ -106,8 +132,9 @@ export function wireLength(path) {
   return Math.hypot(b.x - a.x, (b.y ?? 0) - (a.y ?? 0), b.z - a.z);
 }
 
-/** 電線の中央のたるみ（length = 水平の長さ） */
-export function wireSag(length) {
+/** 電線の中央のたるみ（length = 水平の長さ）。給水ホースは低い所を通るので、地面に沈まないようほとんどたるませない */
+export function wireSag(length, hose = false) {
+  if (hose) return Math.min(0.15, length * 0.02);
   return Math.min(1.2, 0.05 + length * 0.035);
 }
 
@@ -247,7 +274,7 @@ export class PowerSystem {
     for (const building of buildings.values()) {
       const def = this.data.buildings.get(building.typeId);
       if (def.kind === 'pole') uf.find(building.id);
-      if (def.kind !== 'wire' || !building.ends) continue;
+      if (def.kind !== 'wire' || def.hose || !building.ends) continue;
       const [a, b] = building.ends;
       if (!buildings.has(a) || !buildings.has(b)) continue;
       linked.add(a);

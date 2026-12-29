@@ -53,9 +53,9 @@ export function buildPowerPoleModel(scene) {
 }
 
 /** 電線の中間点（たるみ付き）。a, b はワールド座標 {x,y,z} */
-export function wireCurve(a, b, segments = 12) {
+export function wireCurve(a, b, hose = false, segments = 12) {
   const length = Math.hypot(b.x - a.x, b.z - a.z);
-  const sag = wireSag(length);
+  const sag = wireSag(length, hose);
   const points = [];
   for (let i = 0; i <= segments; i += 1) {
     const t = i / segments;
@@ -64,11 +64,12 @@ export function wireCurve(a, b, segments = 12) {
   return points;
 }
 
-function wireMaterial(scene) {
-  let material = scene.getMaterialByName('power_wire_mat');
+function wireMaterial(scene, hose) {
+  const name = hose ? 'water_hose_mat' : 'power_wire_mat';
+  let material = scene.getMaterialByName(name);
   if (!material) {
-    material = new StandardMaterial('power_wire_mat', scene);
-    material.diffuseColor = Color3.FromHexString('#1f2124');
+    material = new StandardMaterial(name, scene);
+    material.diffuseColor = Color3.FromHexString(hose ? '#2f79ad' : '#1f2124');
     material.specularColor = new Color3(0.25, 0.2, 0.15);
   }
   return material;
@@ -77,14 +78,15 @@ function wireMaterial(scene) {
 /**
  * 電線（電柱→電柱・電柱→設備の接続口を結ぶ、少したるんだケーブル）
  * @param {Array<{x,y,z}>} path 両端の接続位置（ワールド座標）
+ * @param {boolean} hose 給水ホース（青く、太い）
  */
-export function buildWireModel(scene, path) {
+export function buildWireModel(scene, path, hose = false) {
   const root = new TransformNode('wire_root', scene);
   const [a, b] = path;
   if (!a || !b) return { root };
-  const points = wireCurve(a, b);
-  const cable = MeshBuilder.CreateTube('wire_cable', { path: points, radius: 0.035, tessellation: 6, cap: BABYLON.Mesh.CAP_ALL }, scene);
-  cable.material = wireMaterial(scene);
+  const points = wireCurve(a, b, hose);
+  const cable = MeshBuilder.CreateTube('wire_cable', { path: points, radius: hose ? 0.06 : 0.035, tessellation: 6, cap: BABYLON.Mesh.CAP_ALL }, scene);
+  cable.material = wireMaterial(scene, hose);
   cable.parent = root;
   // 細くて選びにくいので、撤去・調べる用に見えない太い当たり判定を付ける
   const hit = MeshBuilder.CreateTube('wire_hit', { path: points, radius: 0.22, tessellation: 4 }, scene);

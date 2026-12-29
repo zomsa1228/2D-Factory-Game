@@ -92,6 +92,7 @@ export class SpaceElevatorSystem {
     if (item?.category === 'raw') return unlocked.has('miner');
     for (const recipe of this.data.recipes.values()) {
       if (recipe.legacy || !recipe.outputs.some((out) => out.item === itemId)) continue;
+      if (recipe.unlockedWith && !unlocked.has(recipe.unlockedWith)) continue;
       if (recipe.building === 'workbench' || unlocked.has(recipe.building)) return true;
     }
     return false;

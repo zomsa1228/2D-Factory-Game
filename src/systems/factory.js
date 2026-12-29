@@ -16,7 +16,7 @@ import { buildingCells, worldPorts, portOutsideCell, groundCells, setGroundLevel
 export { terminalTrack };
 import { ConveyorSystem } from './conveyor.js';
 import { GIANT_HUB_ID, GiantHub } from './giantHub.js';
-import { PowerSystem, vertexKey, connectorPoint, isWireAnchorDef, isPowerDef, wireLength, wireSag, legacyWireLinks } from './power.js';
+import { PowerSystem, vertexKey, connectorPoint, isWireAnchorDef, isHoseAnchorDef, lineMaxLength, wireLength, wireSag, legacyWireLinks } from './power.js';
 import { StorageBox, isStorageDef, storageOf, storageCanAccept, storageNextOutput } from './storage.js';
 import { FluidSystem, isFluidItem } from './fluids.js';
 import { pipeFrom } from './pipeLinks.js';
@@ -705,6 +705,10 @@ export class Factory {
     // 巨大Hubの部品: 場所は本体を建てるときに調べてある
     if (hubKey) return !restoring && this.giantHub.partBlocked(def, { x, y, z, rotation }) ? { ok: false, reason: 'ほかの物と重なっています' } : { ok: true, nodeId: null, cells: [] };
     if (!this.isUnlocked(typeId) && !(unlockedBy && this.isUnlocked(unlockedBy))) return { ok: false, reason: 'まだ解放されていません' };
+    if (!restoring) {
+      const reason = this.giantHub.floorProblem(def, { x, y: y ?? 0, z, rotation, shape });
+      if (reason) return { ok: false, reason };
+    }
     if (def.lift && !shape?.lift) return { ok: false, reason: '上げる（下げる）高さを1段以上にしてください' };
     // 上書き設置（ロード時は置き換えない）
     if (!restoring && this.overlayKindOf(def)) {
@@ -724,6 +728,7 @@ export class Factory {
       const reason = this.giantHub.reservedProblem(def, { x, y: y ?? this.giantHub.core?.y ?? 0, z, rotation, shape });
       if (reason) return { ok: false, reason };
     }
+    if (!restoring && this.isOnFarm(def, { x, y, z, rotation, shape })) return { ok: false, reason: '畑の上には建てられません' };
     if (def.kind === 'pole') return this.checkVertexPlacement(def, x, z, path, ignoreCost);
     if (def.groupOf) return this.checkGroupPlacement(def, x, z, rotation, { ignoreCost, y });
     if (def.kind === 'foundation') return this.checkFoundationPlacement(def, x, z, ignoreCost, y, restoring);
@@ -775,7 +780,7 @@ export class Factory {
         const info = this.grid.get(cell.x, cell.z);
         return info?.type === CellType.NODE && info.refId === first.refId;
       });
-      if (!allSameNode) return { ok: false, reason: def.nodeResources ? '水源・原油源の上に置いてください' : '資源鉱床の上に置いてください' };
+      if (!allSameNode) return { ok: false, reason: def.nodeResources ? '地下水源・原油源の上に置いてください' : '資源鉱床の上に置いてください' };
       const resource = this.nodeOf(first.refId)?.resource;
       if (def.nodeResources ? !def.nodeResources.includes(resource) : isFluidItem(this.data, resource)) {
         return { ok: false, reason: def.nodeResources ? `${def.nodeResources.map((item) => this.data.itemName(item)).join('・')}の源の上に置いてください` : '液体の源には抽出機を置いてください' };
@@ -989,6 +994,35 @@ export class Factory {
     return buildingCells(def, building).some((cell) => matches(cell.x, cell.z, cell.y, cell.y + 1));
   }
 
+  /** マス (x, z) の、上面が高さ y の畑（無ければ null） */
+  farmAt(x, z, y) {
+    return this.foundationsAt(x, z).find((building) => (building.y ?? 0) === y && this.data.buildings.get(building.typeId)?.surface === 'farm') ?? null;
+  }
+
+  /**
+   * 畑の上に建てようとしているか（2.75.0）。畑は1つの物として扱い、耕す前でも上には建てられない。
+   * 畑より高い所を通す物・屋根と、畑のまわりに立てる柵や電柱は建てられる
+   */
+  isOnFarm(def, placement) {
+    const { x, z } = placement;
+    const y = placement.y ?? 0;
+    if (def.kind === 'vehicle' || def.kind === 'roof' || def.kind === 'wire' || def.deathCrate) return false;
+    if (def.kind === 'foundation') return tileCells(def, x, z).some((cell) => this.farmAt(cell.x, cell.z, this.foundationCellY(def, y)));
+    // 縁や角に立つ物は、同じ畑の内側に立つときだけ
+    const sameField = (cells, floorOf) => {
+      const fields = cells.map((cell) => {
+        const farm = this.farmAt(cell.x, cell.z, floorOf(cell));
+        return farm ? `${farm.plot?.x ?? farm.id},${farm.plot?.z ?? ''}` : null;
+      });
+      return Boolean(fields[0]) && fields.every((field) => field === fields[0]);
+    };
+    if (def.kind === 'pole') return sameField([{ x: x - 1, z: z - 1 }, { x, z: z - 1 }, { x: x - 1, z }, { x, z }], (cell) => this.groundTop(cell.x, cell.z));
+    if (def.placement === 'edge') {
+      return wallSegments(def, { ...placement, y }).some((segment) => sameField(sideCells(segment).map(([cx, cz]) => ({ x: cx, z: cz })), () => y));
+    }
+    return buildingCells(def, { ...placement, y }).some((cell) => this.farmAt(cell.x, cell.z, cell.y));
+  }
+
   foundationAtCell(x, z) {
     const id = this.foundationAt.get(`${x},${z}`);
     return id ? this.buildings.get(id) ?? null : null;
@@ -1030,6 +1064,7 @@ export class Factory {
    * @param {[string,string]} ends 両端の設備ID
    */
   checkWireLink(def, ends, ignoreCost) {
+    if (def.hose) return this.checkHoseLink(def, ends, ignoreCost);
     if (!ends || !ends[0]) return { ok: false, reason: '電柱か設備の接続口（矢印）から引いてください' };
     if (!ends[1]) return { ok: false, reason: '電線は電柱か設備の接続口（矢印）につないでください（地面には置けません）' };
     const [a, b] = ends.map((id) => this.buildings.get(id));
@@ -1043,12 +1078,16 @@ export class Factory {
       if (other.ends && other.ends.includes(a.id) && other.ends.includes(b.id)) return { ok: false, reason: 'すでに電線でつながっています' };
     }
     const length = wireLength([connectorPoint(defA, a), connectorPoint(defB, b)]);
-    const max = this.data.config.power?.wireMaxLength ?? 100;
+    const max = lineMaxLength(def, this.data.config);
     // ロード時（ignoreCost）は長さで弾かない（古いセーブの置き換えで長くなることがある）
     if (!ignoreCost && length > max) return { ok: false, reason: `電線が長すぎます（${Math.round(length)} / 最大 ${max} ブロック）` };
     if (!ignoreCost && (a.inCave || b.inCave) && this.wireHitsRock(connectorPoint(defA, a), connectorPoint(defB, b))) {
       return { ok: false, reason: '電線が岩に当たります。通路や入口の坂を通るように、電柱を立ててつないでください' };
     }
+    return this.checkLineCost(def, ignoreCost, length);
+  }
+
+  checkLineCost(def, ignoreCost, length) {
     const cost = this.placementCost(def, {});
     if (!ignoreCost && !this.creative && !this.materials.hasAll(cost)) {
       const text = cost.map((entry) => `${this.data.itemName(entry.item)}×${entry.amount}`).join('、');
@@ -1057,11 +1096,39 @@ export class Factory {
     return { ok: true, cells: [], length };
   }
 
+  /** 給水ホースの設置判定（仕様 #852）。給水口とスプリンクラーを結ぶ。給水口1つに def.maxLinks 台まで、スプリンクラーは1本だけ */
+  checkHoseLink(def, ends, ignoreCost) {
+    const target = '給水口かスプリンクラー（矢印）';
+    if (!ends?.[0]) return { ok: false, reason: `${target}から引いてください` };
+    if (!ends[1]) return { ok: false, reason: `給水ホースは${target}につないでください` };
+    const [a, b] = ends.map((id) => this.buildings.get(id));
+    if (!a || !b) return { ok: false, reason: 'つなぐ先がありません' };
+    const defs = [a, b].map((building) => this.data.buildings.get(building.typeId));
+    if (!defs.every(isHoseAnchorDef)) return { ok: false, reason: '給水ホースは給水口とスプリンクラーにだけつなげます' };
+    const [inlet, sprinkler] = defs[0].kind === 'water_inlet' ? [a, b] : [b, a];
+    if (defs[0].kind === defs[1].kind) return { ok: false, reason: '給水ホースは、給水口とスプリンクラーを1台ずつ結びます' };
+    const used = this.hosesOf(sprinkler.id);
+    if (used.some((hose) => hose.ends.includes(inlet.id))) return { ok: false, reason: 'すでに給水ホースでつながっています' };
+    if (used.length) return { ok: false, reason: 'このスプリンクラーは、別の給水口につながっています' };
+    if (this.hosesOf(inlet.id).length >= def.maxLinks) return { ok: false, reason: `1つの給水口につなげるのは${def.maxLinks}台までです。給水口を増やしてください` };
+    const points = [connectorPoint(defs[0], a), connectorPoint(defs[1], b)];
+    const length = wireLength(points);
+    const max = lineMaxLength(def, this.data.config);
+    if (!ignoreCost && length > max) return { ok: false, reason: `給水ホースが長すぎます（${Math.ceil(length)} / 最大 ${max} マス）` };
+    if (!ignoreCost && (a.inCave || b.inCave) && this.wireHitsRock(...points, true)) return { ok: false, reason: '給水ホースが岩に当たります' };
+    return this.checkLineCost(def, ignoreCost, length);
+  }
+
+  /** 給水口・スプリンクラーにつながっている給水ホース */
+  hosesOf(id) {
+    return [...this.buildings.values()].filter((building) => building.ends?.includes(id) && this.data.buildings.get(building.typeId)?.hose);
+  }
+
   /** 2点を結ぶ電線が、洞窟のまわりの岩（壁・床・天井・地面の下）を通るか */
-  wireHitsRock(a, b) {
+  wireHitsRock(a, b, hose = false) {
     const length = wireLength([a, b]);
     const steps = Math.ceil(length * 4);
-    const sag = wireSag(Math.hypot(b.x - a.x, b.z - a.z));
+    const sag = wireSag(Math.hypot(b.x - a.x, b.z - a.z), hose);
     for (let i = 1; i < steps; i += 1) {
       const t = i / steps;
       const x = a.x + (b.x - a.x) * t;
@@ -1288,7 +1355,7 @@ export class Factory {
     // どの素材で建てたか。記録のない前のセーブの分は 1（変える前の素材）
     if (def.costVersion) building.costVersion = restore ? restore.costVersion ?? 1 : def.costVersion;
     if (restore?.tripped) building.tripped = true; // 電力不足で落ちたまま（power.js の restart で戻す）
-    // 2026-12-05: 柵の扉・信号回路・投入機・水槽土台の状態
+    // 2026-12-05: 柵の扉・信号回路・投入機・水源の状態
     if (def.gate) building.open = restore?.open ?? false;
     if (def.kind === 'transformer') {
       building.mode = restore?.mode ?? 'on';
@@ -1298,7 +1365,7 @@ export class Factory {
     if (def.kind === 'dispenser') building.held = restore?.held ?? null;
     // ガンスミス台: カスタマイズ中の銃（倉庫と同じで、取り出すまで台に置いたまま。2026-12-23）
     if (def.kind === 'gunsmith') building.benchGun = this.data.items.has(restore?.benchGun) ? restore.benchGun : null;
-    if (def.kind === 'water_trough') building.fluidStore = restore?.fluidStore ?? { item: null, amount: 0 };
+    if (def.kind === 'water_inlet' || (def.kind === 'water_trough' && !def.sprinkler)) building.fluidStore = restore?.fluidStore ?? { item: null, amount: 0 };
     if (isStorageDef(def)) {
       // コンテナは持ち運び中のものがあれば、その中身ごと置く
       const carried = !restore && def.kind === 'container' ? this.carriedContainers.shift() : null;
@@ -1551,8 +1618,8 @@ export class Factory {
     // クリエイティブでは建設コストを払っていないので返さない
     // 巨大Hubの部品は Hubの部品一式の一部なので、部品ごとには返さない
     if (!this.creative && !building.hubId) for (const entry of this.placementCost(def, building)) giveBack(entry.item, entry.amount);
-    // 電柱・設備を撤去したら、つながっていた電線も外す（素材は返却）
-    if (def.kind === 'pole' || isPowerDef(def)) {
+    // 電柱・設備・給水口・スプリンクラーを撤去したら、つながっていた線も外す（素材は返却）
+    if (isWireAnchorDef(def) || isHoseAnchorDef(def)) {
       for (const wire of [...this.buildings.values()]) if (wire.ends?.includes(buildingId)) this.remove(wire.id, { into });
     }
 
@@ -2054,6 +2121,22 @@ export class Factory {
       building.progress -= 1;
       this.finishCraft(building, recipe, inputs);
     }
+  }
+
+  /** 満杯で止まっている排出口の品物（「出口が満杯」の表示用） */
+  fullOutputs(building) {
+    const def = this.data.buildings.get(building.typeId);
+    const recipe = this.data.recipes.get(building.recipeId);
+    if (!recipe) return building.output ? [building.output.item] : [];
+    const full = new Set();
+    for (const output of recipe.outputs) {
+      const fluid = isFluidItem(this.data, output.item);
+      if (fluid && this.ventsGas(building, output.item)) continue;
+      const buffer = fluid ? building[this.fluidOutKey(recipe, output.item)] : building.output;
+      const capacity = fluid ? def.fluidCapacity ?? 50 : this.data.stackSize(output.item) * (def.outputSlots ?? 1);
+      if (buffer && (buffer.item !== output.item || buffer.amount + output.amount > capacity + 1e-6)) full.add(buffer.item);
+    }
+    return [...full];
   }
 
   /** 1回分の完成（材料を減らし、完成品を置き場へ） */
