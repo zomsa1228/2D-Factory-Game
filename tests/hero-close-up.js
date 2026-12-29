@@ -69,9 +69,11 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
       out[id] = [preview.hero.toolName ?? preview.hero.weaponId, preview.hero.weaponInHand || Boolean(preview.hero.toolName)];
     }
     delete hotbar.selectedEntry;
-    return { out, scene: BABYLON.EngineStore.LastCreatedScene === game.scene };
+    const light = (scene) => [...new Set(scene.materials.filter((m) => m.shaderPath?.fragment === 'heroSkinToon').map((m) => m._floats.uExposure))].join();
+    return { out, scene: BABYLON.EngineStore.LastCreatedScene === game.scene, light: [light(preview.scene), light(game.scene)] };
   });
   for (const [id, [shown, inHand]] of Object.entries(held.out)) check(`手に持つ: ${id}`, id === 'null' ? !shown && !inHand : shown === id && inHand, [shown, inHand]);
+  check('明るい塗りは持ち物画面だけ', held.light.join(' ') === '1.12 1.04', held.light);
   check('シーンを省いた呼び出しは、ゲームのシーンのまま', held.scene);
 
   const box = await page.locator('.gear-window__figure').boundingBox();

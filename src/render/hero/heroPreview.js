@@ -12,6 +12,8 @@ import { buildWeaponModel, isHeldWeapon, weaponModelKey } from '../weaponModels.
 
 const { Vector3 } = BABYLON;
 const TURN_PER_PIXEL = 0.012;
+/** 暗い画面でも見やすいよう、影を減らして明るくした塗り（2026-12-30 ユーザー決定。ゲーム中の塗りは変えない） */
+const LOOK = { uExposure: 1.12, uThreshold: -0.35, uSoftness: 0.12 };
 const FACE_AT = 0.14; // 顔の高さ（キャンバスの上から）
 
 export class HeroPreview {
@@ -58,6 +60,7 @@ export class HeroPreview {
     new BABYLON.HemisphericLight('preview_light', new Vector3(0.2, 1, -0.6), scene).intensity = 1.1;
     this.hero = buildHeroModel(scene);
     this.hero.setAlwaysHeld(true);
+    scene.onNewMaterialAddedObservable.add((material) => this.brighten(material));
     this.scene = scene;
     // 武器のモデルは、このシーン用に別に作る（銃の読み込みの控えもこちらで持つ）
     const { data, gunsmith } = this.game;
@@ -71,6 +74,15 @@ export class HeroPreview {
       this.hero.setLook(...this.lookAngles());
       this.hero.animate(Math.min(0.1, engine.getDeltaTime() / 1000), state);
       scene.render();
+    });
+  }
+
+  /** 主人公の塗りを LOOK に替える（モデルの読み込みが済むと材質が足される） */
+  brighten(material) {
+    // 材質の初期値が入ったあとに上書きする
+    queueMicrotask(() => {
+      if (material.shaderPath?.fragment !== 'heroSkinToon') return;
+      for (const [name, value] of Object.entries(LOOK)) material.setFloat(name, value);
     });
   }
 
