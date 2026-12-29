@@ -1,7 +1,7 @@
 /**
- * heroGlb.js — 主人公（Blender で作った GLB）を読み込み、トゥーン塗りと動きを付ける（2026-11-28）。
+ * heroGlb.js — 主人公（スクリプトで作った GLB）を読み込み、トゥーン塗りと動きを付ける（2026-11-28）。
  *
- * - モデル: assets/hero.glb（Blender 5.3 でスクリプト生成。骨29本・4影響・まばたきモーフ・クリップ9本）
+ * - モデル: assets/hero.glb（設定画を測った値からスクリプト生成。骨29本・4影響・まばたきモーフ・クリップ9本）
  *   作り方は character-pipeline の build_model.py → rig.py → motion2.py → bake.py → export.py。
  * - 見た目 v2（2026-12-03、参考画像＝白シャツ袖まくり・赤スカーフ＋ゴーグル・革ハーネス・オリーブのカーゴパンツ・編み上げブーツ）:
  *   胴・腕・脚・ブーツは継ぎ目のない1枚の曲面（HERO_body、色はテクスチャ）。骨・動きは以前と同じ。
@@ -53,6 +53,8 @@ const WIDE_GRIP = 0.015;
 const ARM_OPEN = 0.24;
 /** 立ち姿は元の動きのままだと顎が上がって見えるので、頭を少し引く角度（ラジアン）。走っているときは引かない */
 const HEAD_NOD = 0.2;
+// 立ち姿の角度（ラジアン）。設定画を横から測った値に合わせる
+const STAND = { thigh: 0.04, foot: 0.07, spread: 0.03, chest: 0.11, neck: 0.14 };
 /** 振り: 振り上げが終わる時刻・当たる時刻（秒）。連続で振るときは振り上げた姿勢から始める */
 /** 前かがみになる回転の向き（root の X 軸回り）。検査で決めた符号 */
 const LEAN_SIGN = 1;
@@ -132,11 +134,11 @@ void main() {
 #ifdef UV1
   if (uUseTex > 0.5) { vec4 t = texture2D(uTex, vUV); c = vec4(uTexSrgb > 0.5 ? pow(max(t.rgb, vec3(0.0)), vec3(1.0 / 2.2)) : t.rgb, uTexBias > 0.5 ? 0.5 : 0.85); }
 #endif
-  vec3 tint = vec3(0.78, 0.74, 0.84);
+  vec3 tint = vec3(0.80, 0.75, 0.77);
   float ambient = 0.24;
   float rimStrength = 0.22;
-  if (k == 1.0) { tint = vec3(0.97, 0.84, 0.83); ambient = 0.32; rimStrength = 0.2; }
-  else if (k == 2.0) { tint = vec3(0.82, 0.72, 0.72); ambient = 0.26; rimStrength = 0.28; }
+  if (k == 1.0) { tint = vec3(0.95, 0.88, 0.87); ambient = 0.32; rimStrength = 0.2; }
+  else if (k == 2.0) { tint = vec3(0.80, 0.75, 0.77); ambient = 0.26; rimStrength = 0.16; }
   else if (k == 3.0) { tint = vec3(0.62, 0.58, 0.7); ambient = 0.3; rimStrength = 0.45; }
   float ndl = dot(n, uLightDir);
   float th = uThreshold + (0.5 - c.a) * 2.2;
@@ -148,8 +150,8 @@ void main() {
   col += vec3(1.0, 0.95, 0.92) * rim * rimStrength * (0.35 + 0.65 * lit);
   if (k == 2.0) {
     float ny = dot(n, normalize(vec3(0.0, 1.0, 0.0) + v * 0.35));
-    float band = smoothstep(0.56, 0.62, ny) * (1.0 - smoothstep(0.71, 0.78, ny));
-    col += base * 0.38 * band * (0.4 + 0.6 * lit);
+    float band = smoothstep(0.62, 0.67, ny) * (1.0 - smoothstep(0.71, 0.75, ny));
+    col += base * 0.13 * band * (0.4 + 0.6 * lit);
   } else if (k == 3.0) {
     vec3 h = normalize(uLightDir + v);
     col += vec3(1.0, 0.94, 0.8) * smoothstep(0.86, 0.9, dot(n, h)) * 0.55;
@@ -694,7 +696,17 @@ export function buildHeroModel(scene, options = {}) {
       const node = st.nodes[`${b}.${side}`];
       Quaternion.SlerpToRef(node.rotationQuaternion, st.rest[`${b}.${side}`].q, 0.8 * w, node.rotationQuaternion);
     }
+    // すねの傾きの分を足首で戻し、靴底を地面に平らに着ける
+    for (const side of ['L', 'R']) { addRotFresh(`thigh.${side}`, X, STAND.thigh * w); addRotFresh(`thigh.${side}`, Z, (side === 'L' ? 1 : -1) * STAND.spread * w); addRotFresh(`foot.${side}`, Z, (side === 'L' ? -1 : 1) * STAND.spread * w); addRotFresh(`foot.${side}`, X, STAND.foot * w); }
     plant(0.092);
+  };
+  /** 立ち姿（設定画の計測値）: 肩を休みの高さへ下ろし、胸を起こして頭を体の上に載せる。w=立っている度合い、sw=肩を下ろす度合い、aw=何も持たない腕を休みの角度へ */
+  const standTall = (w, sw, aw) => {
+    const toRest = (b, k) => { if (k > 0.01) Quaternion.SlerpToRef(st.nodes[b].rotationQuaternion, st.rest[b].q, k, st.nodes[b].rotationQuaternion); };
+    for (const side of ['L', 'R']) { toRest(`shoulder.${side}`, sw); toRest(`upper_arm.${side}`, aw); toRest(`forearm.${side}`, aw); }
+    if (w < 0.01) return;
+    addRotFresh('upper_chest', X, STAND.chest * w); addRotFresh('neck', X, STAND.neck * w); addRotFresh('head', X, -(STAND.chest + STAND.neck) * w);
+    for (const side of ['L', 'R']) addRotFresh(`upper_arm.${side}`, X, -STAND.chest * w);
   };
   /** しゃがみ（#739）: 腰を落としてひざを曲げ、高さ1マスの隙間に収まるよう背を丸めて前を見る。歩きの足運びはそのまま重ねる */
   const applyCrouch = (w) => {
@@ -978,7 +990,10 @@ export function buildHeroModel(scene, options = {}) {
       if (swimW > 0) applySwim(dt, swimW, move);
       // 振っている間と着地の沈み込みは、元の足の動きを残す
       const landing = st.landAge < landDur ? 1 - smooth(clamp((st.landAge - landDur * 0.6) / (landDur * 0.4), 0, 1)) : 0;
-      straighten(ground * (1 - move) * (1 - st.swingW) * (1 - landing) * (1 - (st.crouch ?? 0)));
+      const still = ground * (1 - move) * (1 - st.swingW) * (1 - landing) * (1 - (st.crouch ?? 0));
+      straighten(still);
+      const freeArms = st.toolName || st.weapons?.inHand ? 0 : 0.85 * still;
+      standTall(still, 0.9 * (1 - slide) * (1 - swimW) * (1 - clamp(st.swingW, 0, 1)), freeArms);
       if (slide) applySlide();
       st.crouch = (st.crouch ?? 0) + ((state.isCrouching ? 1 : 0) - (st.crouch ?? 0)) * (1 - Math.exp(-14 * dt));
       if (st.crouch > 0.01) applyCrouch(st.crouch);
@@ -999,7 +1014,7 @@ export function buildHeroModel(scene, options = {}) {
       addRot('head', new Vector3(1, 0, 0), HEAD_NOD * (1 - move * 0.6) * (1 - clamp(swimW, 0, 1)));
       if (st.toolName && st.toolAxis) alignTool(dt);
       // 腰の道具入れに手が埋まらないよう、下ろした腕を少し外へ開く（道具を振る間と泳ぐ間は開かない）
-      const open = ARM_OPEN * (1 - clamp(st.swingW, 0, 1)) * (1 - clamp(swimW, 0, 1)) * (1 - slide);
+      const open = ARM_OPEN * (1 - clamp(st.swingW, 0, 1)) * (1 - clamp(swimW, 0, 1)) * (1 - slide) * (1 - freeArms * 0.75);
       addRotFresh('upper_arm.L', Z, open); addRotFresh('upper_arm.R', Z, -open);
       openHands();
       st.weapons?.update(dt, move * (1 - slide));
