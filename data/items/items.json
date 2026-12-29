@@ -403,7 +403,11 @@
       "category": "packaged",
       "color": "#9aa3ab",
       "stackSize": 64,
-      "note": "充填機で液体を詰める容器"
+      "note": "液体を詰める容器。手に持って池・川・海で使うと、水をくんで水パックになる",
+      "equip": {
+        "type": "tool",
+        "target": "lake"
+      }
     },
     {
       "id": "water",
@@ -467,7 +471,11 @@
       "category": "packaged",
       "color": "#7fb6e6",
       "stackSize": 64,
-      "note": "充填機で液体を空き容器に詰めた品。ベルト・トラック・列車で運べる"
+      "note": "水を詰めた空き容器。手に持って水源に使うと水が入り、空き容器が戻る。ベルト・トラック・列車で運べる",
+      "equip": {
+        "type": "tool",
+        "target": "trough"
+      }
     },
     {
       "id": "packaged_oil",

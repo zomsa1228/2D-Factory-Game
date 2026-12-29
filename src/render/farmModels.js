@@ -1,6 +1,6 @@
 /**
  * farmModels.js
- * 2026-12-05 追加の設備・建材のモデル: 壁・柵・柵の扉・水槽土台・信号回路の部品・調理機など。
+ * 2026-12-05 追加の設備・建材のモデル: 壁・柵・柵の扉・水源・給水口・信号回路の部品・調理機など。
  * 座標は設備の床の中心が原点、y は底。正面は -Z、後ろは +Z（ほかの設備と同じ）。
  * 壁は X 方向に伸びる形で作り、置くときに縁の向きへ回す（worldRenderer）。
  */
@@ -118,7 +118,14 @@ function troughModel(size) {
     water.position.y = 0.24;
     water.parent = root;
     water.isVisible = false;
-    return { root, animate(dt, state) { water.isVisible = Boolean(state.water); } };
+    return {
+      root,
+      animate(dt, state) {
+        // 水かさで残りが分かるように、水面の高さを変える
+        water.isVisible = state.fluidRatio > 0;
+        water.position.y = 0.12 + 0.12 * (state.fluidRatio ?? 0);
+      },
+    };
   };
 }
 
@@ -129,10 +136,11 @@ function buildSprinklerModel(scene) {
   kit.box(PALETTE.concreteDark, 1.9, 0.08, 1.9, 0, 0, 0);
   kit.box(PALETTE.frame, 0.5, 0.12, 0.5, 0, 0.08, 0);
   kit.cylinder(PALETTE.copperPipe, 0.5, 0.1, 0.1, 0, 0.2, 0);
-  kit.box(PALETTE.copperPipe, 0.14, 0.14, 0.9, 0, 0.12, 0.5);
+  kit.cylinder('#2f79ad', 0.1, 0.18, 0.18, 0, 0.5, 0); // 給水ホースの口
   kit.build(root);
   const head = new TransformNode('sprinkler_head', scene);
   head.parent = root;
+  head.metadata = { animated: true }; // 回すので、動かない設備の固定（freezeStatic）から外す
   head.position.y = 0.7; // 2026-12-17: 柱の上から 2cm 浮いていた
   const headKit = new ModelKit(scene, 'sprinkler_head');
   headKit.cylinder(PALETTE.yellow, 0.12, 0.16, 0.16, 0, 0, 0);
@@ -156,6 +164,19 @@ function buildSprinklerModel(scene) {
       if (on) head.rotation.y += dt * 3;
     },
   };
+}
+
+/** 給水口（仕様 #852）: 後ろのパイプから水を受け、上の口から給水ホースを出す */
+function buildInletModel(scene) {
+  const root = new TransformNode('water_inlet_root', scene);
+  const kit = new ModelKit(scene, 'water_inlet');
+  kit.chamferBox(PALETTE.concreteDark, 0.94, 0.1, 0.94, 0.08, 0, 0, 0);
+  kit.chamferBox(PALETTE.panel, 0.6, 0.5, 0.6, 0.08, 0, 0.1, 0);
+  kit.box(PALETTE.frame, 0.66, 0.06, 0.66, 0, 0.34, 0);
+  kit.cylinder(PALETTE.copperPipe, 0.24, 0.16, 0.16, 0, 0.6, 0);
+  kit.cylinder('#2f79ad', 0.1, 0.26, 0.26, 0, 0.8, 0);
+  kit.build(root);
+  return { root };
 }
 
 function buildTransformerModel(scene) {
@@ -277,6 +298,7 @@ export const FARM_MODEL_FACTORIES = {
   water_trough: troughModel(2),
   water_trough_half: troughModel(1),
   sprinkler: buildSprinklerModel,
+  water_inlet: buildInletModel,
   transformer: buildTransformerModel,
   repeater: buildRepeaterModel,
   collector: buildCollectorModel,

@@ -105,8 +105,8 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     return out;
   });
   const NG = '畑の上には建てられません';
-  for (const key of ['smelter', 'smelterEdge', 'sprinkler', 'belt', 'block', 'poleInside', 'wallInside']) check(`畑の上: ${key} は建てられない`, farm[key] === NG, farm[key]);
-  for (const key of ['beltAbove', 'poleCorner', 'beside', 'wallAround', 'pipe', 'nextFarm']) check(`畑のまわり・上空: ${key} は建てられる`, farm[key] === 'ok', farm[key]);
+  for (const key of ['smelter', 'smelterEdge', 'sprinkler', 'pipe', 'belt', 'block', 'poleInside', 'wallInside']) check(`畑の上: ${key} は建てられない`, farm[key] === NG, farm[key]);
+  for (const key of ['beltAbove', 'poleCorner', 'beside', 'wallAround', 'nextFarm']) check(`畑のまわり・上空: ${key} は建てられる`, farm[key] === 'ok', farm[key]);
   check('前から畑の上にある設備は、読み込みで残る', farm.restore === true);
 
   // 電力を再開できない理由

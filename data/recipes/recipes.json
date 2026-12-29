@@ -513,6 +513,26 @@
       ]
     },
     {
+      "id": "empty_canister_hand",
+      "name": "空き容器（鉄板）",
+      "building": "workbench",
+      "seconds": 1,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "empty_canister",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 3,
+      "unlockedWith": "water_trough"
+    },
+    {
       "id": "reinforced_iron_plate",
       "name": "強化鉄板",
       "building": "assembler",

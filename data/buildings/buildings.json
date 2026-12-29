@@ -4420,7 +4420,7 @@
     },
     {
       "id": "water_trough",
-      "name": "水槽土台",
+      "name": "水源",
       "kind": "water_trough",
       "category": "farm",
       "model": "water_trough",
@@ -4431,22 +4431,13 @@
       },
       "placement": "ground",
       "fluidCapacity": 200,
-      "ports": [
-        {
-          "kind": "fluid",
-          "io": "in",
-          "x": 0,
-          "z": 1,
-          "side": "back"
-        }
-      ],
       "cost": [
         {
           "item": "iron_plate",
           "amount": 8
         }
       ],
-      "description": "パイプで水を入れると水を張る（2×2）。周り4マス以内の畑の作物が普通の速さで育つ（水が無いと2倍かかる）。水は減らない。"
+      "description": "水パックで水をためる（2×2）。周り4マス以内の畑の作物が普通の速さで育つ（水が無いと2倍かかる）。水パック4個で満タンになり、作物が育っている間に約10分でなくなる。空き容器で池・川・海の水をくむと水パックになる。"
     },
     {
       "id": "sprinkler_mk1",
@@ -4461,16 +4452,6 @@
         "height": 0.6
       },
       "placement": "ground",
-      "fluidCapacity": 100,
-      "ports": [
-        {
-          "kind": "fluid",
-          "io": "in",
-          "x": 0,
-          "z": 1,
-          "side": "back"
-        }
-      ],
       "cost": [
         {
           "item": "iron_plate",
@@ -4481,7 +4462,8 @@
           "amount": 6
         }
       ],
-      "description": "畑と同じ2×2。パイプで水を入れると、上下左右に隣り合う畑4マス（2×2の畑土台4つ）に水をまく。3×3に並べた畑の真ん中に置く。水は減らない。"
+      "description": "畑と同じ2×2。水の入った給水口と給水ホースでつなぐと、上下左右に隣り合う畑4マス（2×2の畑土台4つ）に水をまく。3×3に並べた畑の真ん中に置く。",
+      "hoseHeight": 0.55
     },
     {
       "id": "sprinkler_mk2",
@@ -4496,16 +4478,6 @@
         "height": 0.6
       },
       "placement": "ground",
-      "fluidCapacity": 100,
-      "ports": [
-        {
-          "kind": "fluid",
-          "io": "in",
-          "x": 0,
-          "z": 1,
-          "side": "back"
-        }
-      ],
       "cost": [
         {
           "item": "reinforced_iron_plate",
@@ -4516,21 +4488,24 @@
           "amount": 2
         }
       ],
-      "description": "畑と同じ2×2。パイプで水を入れると、周りの畑8マス（斜めも含む2×2の畑土台8つ）全部に水をまく。3×3に並べた畑の真ん中に置く。水は減らない。"
+      "description": "畑と同じ2×2。水の入った給水口と給水ホースでつなぐと、周りの畑8マス（斜めも含む2×2の畑土台8つ）全部に水をまく。3×3に並べた畑の真ん中に置く。",
+      "hoseHeight": 0.55
     },
     {
-      "id": "water_trough_half",
-      "name": "水槽土台（ハーフ）",
-      "kind": "water_trough",
+      "id": "water_inlet",
+      "name": "給水口",
+      "kind": "water_inlet",
       "category": "farm",
-      "model": "water_trough_half",
+      "buildGroup": "trough",
+      "model": "water_inlet",
       "size": {
         "width": 1,
         "depth": 1,
-        "height": 0.3
+        "height": 0.9
       },
+      "hoseHeight": 0.85,
       "placement": "ground",
-      "fluidCapacity": 50,
+      "fluidCapacity": 100,
       "ports": [
         {
           "kind": "fluid",
@@ -4543,10 +4518,59 @@
       "cost": [
         {
           "item": "iron_plate",
+          "amount": 4
+        },
+        {
+          "item": "iron_rod",
           "amount": 2
         }
       ],
-      "description": "1×1の水槽土台。パイプで水を入れると、周り4マス以内の畑が普通の速さで育つ。",
+      "description": "スプリンクラーに水を送る口（1×1）。後ろにパイプをつないで水を入れ、給水ホースでスプリンクラーとつなぐ。1つにスプリンクラー8台まで。"
+    },
+    {
+      "id": "water_hose",
+      "name": "給水ホース",
+      "kind": "wire",
+      "hose": true,
+      "maxLength": 24,
+      "maxLinks": 8,
+      "category": "farm",
+      "buildGroup": "trough",
+      "model": "water_hose",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "wire",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 1
+        }
+      ],
+      "description": "給水口とスプリンクラーを1本の線で結ぶ。電線と同じように空中を通すので、畑の上も越えられる。1本は最大24マスで、長さに関係なく鉄板×1。"
+    },
+    {
+      "id": "water_trough_half",
+      "name": "水源（ハーフ）",
+      "kind": "water_trough",
+      "category": "farm",
+      "model": "water_trough_half",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 0.3
+      },
+      "placement": "ground",
+      "fluidCapacity": 50,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "description": "1×1の水源。水パックで水を入れると、周り4マス以内の畑が普通の速さで育つ。",
       "legacy": true
     },
     {

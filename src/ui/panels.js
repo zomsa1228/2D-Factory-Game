@@ -551,7 +551,7 @@ export class Panels {
         }),
       ]);
       const stats = equip.type === 'tool'
-        ? `手に持って使うと、${equip.target === 'grass' ? '周りの草をまとめて刈れる' : `近くの${TOOL_TARGETS[equip.target].noun}に使える`}`
+        ? `手に持って使うと、${equip.target === 'grass' ? '周りの草をまとめて刈れる' : equip.target === 'lake' ? '池・川・海の水をくんで水パックにできる' : equip.target === 'trough' ? '近くの水源に水を入れられる' : `近くの${TOOL_TARGETS[equip.target].noun}に使える`}`
         : equip.type === 'feed'
         ? '家畜の餌'
         : equip.type === 'seed'
@@ -591,6 +591,7 @@ export class Panels {
     if (def.kind === 'belt') return this.renderBelt(building);
     if (def.kind === 'generator') return [this.header(def.name, def.description), ...this.renderGenerator(building)];
     if (def.kind === 'battery') return this.renderBattery(building, def);
+    if (def.hose || def.kind === 'water_inlet' || def.kind === 'water_trough') return this.renderWatering(building, def);
     if (def.kind === 'pole' || def.kind === 'wire') return this.renderPoleOrWire(building, def);
     if (def.kind === 'splitter' || def.kind === 'merger') return this.renderSplitter(building, def);
     if (isStorageDef(def)) return this.renderStorage(building, def);
@@ -870,6 +871,31 @@ export class Panels {
       this.header(def.name, def.description),
       el('p', { class: 'panel__subtitle', text: def.kind === 'wire' ? `長さ ${length} ブロック` : `頂点 (${building.x}, ${building.z})・電線 ${wires} 本` }),
       stats ? this.powerStatsBlock(stats, building) : el('p', { class: 'panel__subtitle', text: 'まだどの設備にもつながっていません' }),
+    ];
+  }
+
+  /** 水やりの設備: 給水ホース・給水口・スプリンクラー・水源（仕様 #852・#853） */
+  renderWatering(building, def) {
+    const { factory, farm } = this.game;
+    const head = this.header(def.name, def.description);
+    if (def.hose) return [head, el('p', { class: 'panel__subtitle', text: `長さ ${formatNumber(wireLength(building.path), 1)} / 最大 ${def.maxLength} マス` })];
+    if (def.sprinkler) {
+      const linked = factory.hosesOf(building.id).length > 0;
+      const wet = farm.hasWater(building);
+      return [head, el('p', { class: `panel__subtitle${wet ? '' : ' is-warn'}`, text: wet ? '水をまいています。' : linked ? '水が来ていません。つないだ給水口に、パイプで水を入れてください。' : '水が来ていません。給水口を置いて、給水ホースでつないでください。' })];
+    }
+    const amount = building.fluidStore?.amount ?? 0;
+    const water = this.statBlock('水', `${formatNumber(amount, 0)} / ${def.fluidCapacity} m³`);
+    if (def.kind === 'water_inlet') {
+      const { maxLinks } = this.game.data.buildings.get('water_hose');
+      return [head, el('div', { class: 'machine-flow' }, [water, this.statBlock('スプリンクラー', `${factory.hosesOf(building.id).length} / ${maxLinks} 台`)]), this.fluidSummary(building)];
+    }
+    const { packWater, packSeconds } = farm.config;
+    const minutes = Math.ceil((amount / packWater) * packSeconds / 60);
+    return [
+      head,
+      el('div', { class: 'machine-flow' }, [water, this.statBlock('残り', amount > 0 ? `約${minutes}分` : '空')]),
+      el('p', { class: `panel__subtitle${amount > 0 ? '' : ' is-warn'}`, text: amount > 0 ? '近くで作物が育っている間だけ減ります。' : '水がありません。空き容器で池・川・海の水をくみ、水パックを手に持って水源に使ってください。' }),
     ];
   }
 

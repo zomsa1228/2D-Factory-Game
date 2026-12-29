@@ -1048,7 +1048,7 @@ export class WorldRenderer {
       return;
     }
     if (def.kind === 'wire') {
-      const model = buildWireModel(this.scene, building.path ?? []);
+      const model = buildWireModel(this.scene, building.path ?? [], def.hose);
       this.finishVertexModel(model, building);
       return;
     }
@@ -1258,14 +1258,14 @@ export class WorldRenderer {
    * @param {{x,y,z}|null} from 始点（電柱・接続口）
    * @param {{x,y,z}|null} to 終点（つなぐ先。つなぐ先が無ければ地面のカーソル位置）
    */
-  showWireGhost(from, to, isValid) {
+  showWireGhost(from, to, isValid, hose = false) {
     this.hideGhost();
     this.wireGhost?.dispose();
     this.wireGhost = null;
     const material = isValid ? this.materials.get('#58d68d', { emissive: '#1d6b3d', alpha: 0.8 }) : this.materials.get('#e05a4f', { emissive: '#6b1d1d', alpha: 0.8 });
     const parts = [];
     if (from && to && Math.hypot(to.x - from.x, to.z - from.z) > 0.05) {
-      parts.push(MeshBuilder.CreateTube('wire_ghost_cable', { path: wireCurve(from, to), radius: 0.06, tessellation: 6 }, this.scene));
+      parts.push(MeshBuilder.CreateTube('wire_ghost_cable', { path: wireCurve(from, to, hose), radius: 0.06, tessellation: 6 }, this.scene));
     }
     for (const point of [from, to]) {
       if (!point) continue;

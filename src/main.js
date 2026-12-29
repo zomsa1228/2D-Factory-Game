@@ -266,6 +266,7 @@ class Game {
     this.dayClock = new DayClock(data, this.events); // 昼夜（仕様 13.5）
     this.hub.dayClock = this.dayClock; // ショップの品替え（ゲーム内7日ごと）
     this.handcraft = new Handcraft(data, this.inventory, this.events);
+    this.handcraft.isUnlocked = (typeId) => this.factory.isUnlocked(typeId);
     /** 装備製作台での手作り（装備だけ。作業場の画面を開いている間だけ進む） */
     this.equipCraft = new Handcraft(data, this.inventory, this.events, EQUIPMENT_STATION);
     // ガンスミス台（1.0.0）: アタッチメントの手作りと、銃への付け替え
@@ -1848,7 +1849,7 @@ class Game {
       });
     }
 
-    // 手で掘れる鉱床（採掘機の下・水源・原油源は区画に登録されていない）
+    // 手で掘れる鉱床（採掘機の下・地下水源・原油源は区画に登録されていない）
     for (const { kind, ref: node } of nearby) {
       if (kind !== 'node' || !groups.has('ore')) continue;
       consider({
@@ -1910,6 +1911,18 @@ class Game {
         }
       }
     }
+    if (groups.has('lake')) {
+      const cell = this.nearestLakeCell(position, reach);
+      if (cell) consider({ key: 'lake', kind: 'farmAction', action: 'scoop', x: cell.x, z: cell.z, distance: cell.distance, range: reach, label: '水をくむ', markerPosition: { x: cell.x + 0.5, y: 0.6, z: cell.z + 0.5 } });
+    }
+    for (const building of groups.has('trough') ? farm.waterSources() : []) {
+      const def = this.data.buildings.get(building.typeId);
+      if (building.fluidStore.amount >= def.fluidCapacity) continue;
+      const { width, depth } = def.size;
+      const dx = Math.max(building.x - position.x, 0, position.x - (building.x + width));
+      const dz = Math.max(building.z - position.z, 0, position.z - (building.z + depth));
+      consider({ key: `b:${building.id}`, kind: 'farmAction', action: 'pour', building, distance: Math.hypot(dx, dz), range: reach, label: '水源に水を入れる', markerPosition: { x: building.x + width / 2, y: (building.y ?? 0) + 1.2, z: building.z + depth / 2 } });
+    }
     for (const animal of groups.has('animal') ? farm.animals.list.values() : []) {
       const distance = Math.max(0, Math.hypot(animal.x - position.x, animal.z - position.z) - 0.5);
       if (distance > reach) continue;
@@ -1918,6 +1931,34 @@ class Game {
       if (!farm.animals.canFeed(animal, food)) continue;
       consider({ key: `a:${animal.id}`, kind: 'farmAction', action: 'feed', animal, item: food, distance, range: reach, label: `${def.name}に${this.data.itemName(food)}をあげる`, markerPosition: { x: animal.x, y: (animal.y ?? 0) + 1.6 * def.size, z: animal.z } });
     }
+  }
+
+  /** 手が届くいちばん近い水面（池・川・海）のマス。無ければ null */
+  nearestLakeCell(position, reach) {
+    const { terrain } = this.factory;
+    if (!terrain?.isLake || this.caveExplorer.cave) return null;
+    const r = Math.ceil(reach);
+    let best = null;
+    for (let x = Math.floor(position.x) - r; x <= Math.floor(position.x) + r; x += 1) {
+      for (let z = Math.floor(position.z) - r; z <= Math.floor(position.z) + r; z += 1) {
+        const dx = Math.max(x - position.x, 0, position.x - (x + 1));
+        const dz = Math.max(z - position.z, 0, position.z - (z + 1));
+        const distance = Math.hypot(dx, dz);
+        if (distance > reach || (best && distance >= best.distance) || !terrain.isLake(x, z)) continue;
+        best = { x, z, distance };
+      }
+    }
+    return best;
+  }
+
+  /** 手に持った容器を1個、別の容器に替える（空き容器 → 水パック、水パック → 空き容器）。入りきらなければ false */
+  swapContainer(from, to) {
+    if (this.creative) return true;
+    this.inventory.remove(from, 1);
+    if (this.inventory.add(to, 1) > 0) return true;
+    this.inventory.add(from, 1);
+    this.hud.toast(`持ち物がいっぱいで、${this.data.itemName(to)}を持てません`, 'warn');
+    return false;
   }
 
   /** 画面の点の先の、畑のマスか家畜の候補のキー（どちらも今の道具・餌が効くときだけ） */
@@ -2082,6 +2123,21 @@ class Game {
     } else if (target.action === 'feed') {
       if (farm.animals.feed(target.animal, target.item)) this.inventory.remove(target.item, 1);
       else this.hud.toast('今は食べません', 'warn');
+    } else if (target.action === 'scoop') {
+      if (this.swapContainer('empty_canister', 'packaged_water')) {
+        this.audio?.play('waterDrop');
+        this.fpAim?.playTool('use');
+        this.hud.toast(this.creative ? '水をくみました' : `水をくみました（水パック ${this.inventory.count('packaged_water')}個）`, 'good');
+      }
+    } else if (target.action === 'pour') {
+      if (this.swapContainer('packaged_water', 'empty_canister')) {
+        farm.pourWater(target.building);
+        this.audio?.play('waterDrop');
+        this.fpAim?.playTool('use');
+        const { amount } = target.building.fluidStore;
+        const { fluidCapacity } = this.data.buildings.get(target.building.typeId);
+        this.hud.toast(amount >= fluidCapacity ? '水源がいっぱいになりました' : `水源に水を入れました（${Math.round((amount / fluidCapacity) * 100)}%）`, 'good');
+      }
     }
     this.targeting?.refresh?.();
   }
@@ -2261,7 +2317,7 @@ class Game {
   startMining(node) {
     if (this.mining.active) return;
     this.panels.close();
-    if (!node.tree && this.data.items.get(node.resource)?.category === 'fluid') return; // 水源・原油源は手で掘れない
+    if (!node.tree && this.data.items.get(node.resource)?.category === 'fluid') return; // 地下水源・原油源は手で掘れない
     // 鉱石はピッケル、木は斧を手に持っている間だけ（2026-12-23 ユーザー指示。装備枠からホットバーへ移した）
     const target = { kind: 'node', node };
     if (heldToolTarget(this) !== targetGroup(target)) return;
@@ -2592,6 +2648,8 @@ class Game {
     if (this.targeting.candidates.length) this.hud.toast('右下の十字キーで使う施設を選んでください', 'warn');
     else if (noun === '草') this.hud.toast('近くに刈れる草がないか、持ち物がいっぱいです', 'warn');
     else if (noun === '畑') this.hud.toast('近くに、耕す・収穫する畑がありません', 'warn');
+    else if (noun === '池・川・海') this.hud.toast('近くに水をくめる池・川・海がありません', 'warn');
+    else if (noun === '水源') this.hud.toast('近くに、水を入れられる水源がありません（満タンの水源には入れられません）', 'warn');
     else this.hud.toast(noun ? `近くに${noun}がありません` : '近くに調べられる施設がありません', 'warn');
   }
 
@@ -3884,7 +3942,7 @@ class Game {
         railAspect: building?.railAspect ?? null,
         open: building?.open ?? false,
         signal: building?.signal ?? 0,
-        water: building?.fluidStore?.amount > 0,
+        water: def?.kind === 'water_trough' ? this.farm.hasWater(building) : building?.fluidStore?.amount > 0,
         slots: building?.slots,
         fluidRatio: building?.fluidStore ? building.fluidStore.amount / (def.fluidCapacity ?? 1) : 0,
         fluidColor: building?.fluidStore?.item ? this.data.items.get(building.fluidStore.item)?.color : null,
