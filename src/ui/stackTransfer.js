@@ -101,6 +101,7 @@ export class StackTransfer {
       onclick: (event) => this.click(event, key),
     }, [
       stack ? itemIcon(data, stack.item) : options.placeholder ? itemIcon(data, options.placeholder) : null,
+      stack && options.named ? el('span', { class: 'slot__name', text: name }) : null,
       stack ? el('span', { class: 'slot__count', text: options.text ?? stack.amount }) : options.text ? el('span', { class: 'slot__count', text: options.text }) : null,
     ]);
     if (!stack && options.placeholder) button.classList.add('is-placeholder');

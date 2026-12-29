@@ -8,6 +8,7 @@ import { CODEX_KINDS } from '../systems/codex.js';
 import { BUILD_CATEGORIES, buildCategoryOf } from '../systems/buildMode.js';
 import { el, itemIcon, formatNumber } from './dom.js';
 import { icon } from './icons.js';
+import { toUiRect, uiHeight, uiWidth } from './viewScale.js';
 
 const BUILDING_ICONS = {
   production: 'hammer', logistics: 'arrow-left-right', power: 'zap', storage: 'warehouse', fluid: 'layers', transport: 'truck',
@@ -169,4 +170,87 @@ export function renderCodex(panels) {
     ]),
     detail,
   ];
+}
+
+/**
+ * 品物のポップアップ（2.75.0）: 画面の中の品物に、品名・分類・説明の小さい札を出す。
+ * マウスはカーソルを合わせたとき、コントローラーは選択を合わせたとき、タッチは押して選んだときに出す。
+ */
+export class ItemPopup {
+  constructor(game, panel, overlay) {
+    this.game = game;
+    this.panel = panel;
+    this.node = el('div', { class: 'item-popup', role: 'tooltip', hidden: true });
+    overlay.append(this.node);
+    this.anchor = null;
+    let pressing = false;
+    panel.addEventListener('pointerover', (event) => {
+      if (event.pointerType === 'mouse' && !pressing) this.show(event.target);
+    });
+    panel.addEventListener('pointerleave', () => this.hide());
+    // ドラッグやボタンのじゃまにならないよう、押したら消す
+    panel.addEventListener('pointerdown', () => {
+      pressing = true;
+      this.hide();
+    });
+    for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { pressing = false; });
+    panel.addEventListener('scroll', () => this.place(), { capture: true, passive: true });
+  }
+
+  /** 要素の品物（アイコンか、アイコンの入ったボタン） */
+  iconOf(target) {
+    const direct = target?.closest?.('[data-item]');
+    return direct ?? target?.closest?.('button, .slot')?.querySelector('[data-item]') ?? null;
+  }
+
+  show(target) {
+    const icon = this.panel.contains(target) ? this.iconOf(target) : null;
+    const item = icon && this.game.data.items.get(icon.dataset.item);
+    if (!item) {
+      this.hide();
+      return;
+    }
+    const anchor = icon.closest('button, .slot') ?? icon;
+    if (anchor === this.anchor) return;
+    this.anchor = anchor;
+    // 端末が出す名前だけの札と二重にしない（読み上げの名前は aria-label にある）
+    anchor.removeAttribute('title');
+    icon.removeAttribute('title');
+    const category = (this.game.data.itemCategories ?? []).find((entry) => entry.id === item.category)?.name;
+    this.node.replaceChildren(...[
+      el('strong', { class: 'item-popup__name', text: item.name }),
+      category ? el('span', { class: 'item-popup__category', text: category }) : null,
+      item.note ? el('p', { class: 'item-popup__note', text: item.note }) : null,
+    ].filter(Boolean));
+    this.node.hidden = false;
+    this.place();
+  }
+
+  /** 品物の上に出す。入らなければ下に出し、画面からはみ出さないように寄せる */
+  place() {
+    if (!this.anchor) return;
+    const box = toUiRect(this.anchor.getBoundingClientRect());
+    const view = toUiRect(this.panel.getBoundingClientRect());
+    if (box.bottom < view.top || box.top > view.bottom) {
+      this.hide(); // スクロールで画面の外へ出た
+      return;
+    }
+    const { width, height } = toUiRect(this.node.getBoundingClientRect());
+    const left = Math.max(6, Math.min(uiWidth() - width - 6, box.left + box.width / 2 - width / 2));
+    const above = box.top - height - 6;
+    this.node.style.left = `${left}px`;
+    this.node.style.top = `${above >= 6 ? above : Math.min(uiHeight() - height - 6, box.bottom + 6)}px`;
+  }
+
+  hide() {
+    this.anchor = null;
+    this.node.hidden = true;
+  }
+
+  /** 画面を描き直した後: 押して選んでいる枠があれば出し、無ければ消す */
+  onRendered() {
+    this.hide();
+    const picked = this.panel.querySelector('.xfer-slot.is-picked');
+    if (picked) this.show(picked);
+  }
 }

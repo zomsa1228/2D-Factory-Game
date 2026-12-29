@@ -22,8 +22,16 @@ const FLOW_MIN = 10;
 
 const BELT_HEIGHT = 0.42; // 描画用: ベルト面の高さ（セル底面から）。2026-12-16: ベルトを 0.12 浮かせた分（transportModels.js BELT_LIFT）上げた
 
+/** 段違いでつながっていないとみなす、口とベルトの高さの差（段）の上限 */
+const LEVEL_GAP_MAX = 3;
+
 function endKey(x, y, z, dir) {
   return `${x},${y},${z},${dir}`;
+}
+
+/** 段違いの知らせの文（通知と設備の画面で同じ） */
+export function levelGapText({ io, offset }, machineName) {
+  return `${machineName}の${io === 'in' ? '搬入口' : '搬出口'}の前のベルトが${Math.abs(offset)}段${offset > 0 ? '高く' : '低く'}、つながっていません`;
 }
 
 export class ConveyorSystem {
@@ -39,6 +47,8 @@ export class ConveyorSystem {
     this.inLinks = new Map();
     /** 設備ID → 出口slotごとの、ベルトをたどった先（routeOf が作る。つなぎ直したら捨てる） */
     this.routes = new Map();
+    /** 設備ID → 高さが違ってつながらない搬出入口（levelGapsOf が作る。つなぎ直したら捨てる） */
+    this.levelGaps = null;
     /** ベルトID → そのベルトを含む一区間（つなぎ直したら作り直す） */
     this.runs = new Map();
     /** 一区間の最後のベルトID → { since: 測り始めたTick, ticks: 品物が出て行ったTick }（保存しない） */
@@ -83,6 +93,7 @@ export class ConveyorSystem {
     this.outLinks.clear();
     this.inLinks.clear();
     this.routes.clear();
+    this.levelGaps = null;
     let directBlocked = 0;
     for (const building of buildings.values()) {
       const def = this.data.buildings.get(building.typeId);
@@ -298,6 +309,57 @@ export class ConveyorSystem {
   wake(building) {
     building.sleeping = false;
     for (const source of this.inLinks.get(building.id) ?? []) if (source) source.sleeping = false;
+  }
+
+  /**
+   * 設備の搬出入口のうち、正面のベルト（分岐機・合流機）が段違いで、つながっていないもの（2.75.0）。
+   * io は設備から見た向き、offset はベルトが口より何段高いか（低ければ負）。設備とベルトのどちらからでも引ける
+   * @returns {Array<{ machine: object, belt: object, io: 'in' | 'out', offset: number }>}
+   */
+  levelGapsOf(building) {
+    if (this.dirty) this.rebuild();
+    this.levelGaps ??= this.findLevelGaps();
+    return this.levelGaps.get(building.id) ?? [];
+  }
+
+  findLevelGaps() {
+    const gaps = new Map();
+    const add = (id, gap) => {
+      if (!gaps.has(id)) gaps.set(id, []);
+      gaps.get(id).push(gap);
+    };
+    // つながっていない入口を、マスと向きごとに集める
+    const openInputs = new Map();
+    const openOutputs = [];
+    for (const building of this.factory.buildings.values()) {
+      const def = this.data.buildings.get(building.typeId);
+      const transport = this.isTransport(def);
+      const { inputs, outputs } = itemEnds(def, building);
+      const sources = this.inLinks.get(building.id) ?? [];
+      const links = this.outLinks.get(building.id) ?? [];
+      for (const input of inputs) {
+        // 後ろから受けているベルトの側面は、もともと入口にならない
+        if (sources[input.slot] || (def.kind === 'belt' && sources.some(Boolean))) continue;
+        const key = `${input.x},${input.z},${input.dir}`;
+        if (!openInputs.has(key)) openInputs.set(key, []);
+        openInputs.get(key).push({ building, transport, y: input.y });
+      }
+      for (const output of outputs) if (!links[output.slot]) openOutputs.push({ building, transport, output });
+    }
+    for (const { building, transport, output } of openOutputs) {
+      const cell = exitTargetCell(output);
+      for (const input of openInputs.get(`${cell.x},${cell.z},${output.dir}`) ?? []) {
+        const up = output.y - input.y;
+        // 設備とベルトの組だけ。何段も上（下）を通るベルトは、わざと離した物とみなす
+        if (transport === input.transport || input.building === building || !up || Math.abs(up) > LEVEL_GAP_MAX) continue;
+        const gap = transport
+          ? { machine: input.building, belt: building, io: 'in', offset: up }
+          : { machine: building, belt: input.building, io: 'out', offset: -up };
+        add(gap.machine.id, gap);
+        add(gap.belt.id, gap);
+      }
+    }
+    return gaps;
   }
 
   hasOutputLink(building) {
