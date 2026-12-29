@@ -785,6 +785,9 @@ body.is-overview #ui-root > *:not(.overview-view):not(.guard-backdrop):not(.pane
   min-height: 44px;
 }
 
+/* スマホ: 札の下にあるボタンとスティックを押せるように、ふだんの通信はタップを通す。何も無い所のタッチは logiComms.js が受けて先へ進める（仕様 #773） */
+html body.is-touch .logi-comms:not(.is-dialog) .logi-comms__card { pointer-events: none; }
+
 /* 1.0.0 段階7c（E18⑤）: 納品数が増えたとき、数字が少し跳ねる */
 .hud-task__count.is-bump { display: inline-block; animation: hud-count-bump 0.32s cubic-bezier(.34,1.56,.64,1); color: #ffd36b; }
 @keyframes hud-count-bump { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }

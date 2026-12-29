@@ -115,6 +115,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
       comms.enqueue([{ speaker: 'logi', text: 'ひとつめのお知らせです。' }, { speaker: 'logi', text: 'ふたつめのお知らせです。' }]);
     });
     await page.waitForTimeout(400);
+    await page.waitForFunction(() => { const box = document.querySelector('.loading'); return !box || getComputedStyle(box).display === 'none'; }, null, { timeout: 40000 });
     const card = page.locator('.logi-comms__card');
     await page.screenshot({ path: `${OUT}/talk-${label}.png` });
     const texts = [];
@@ -124,19 +125,20 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
       texts.push(await page.evaluate(() => window.testComms.current?.line.text ?? null));
     }
     check(`#773 ${label}: タッチで全文→次→次と進む`, JSON.stringify(texts) === JSON.stringify(['ひとつめのお知らせです。', 'ふたつめのお知らせです。', 'ふたつめのお知らせです。']), JSON.stringify(texts));
-    const covered = await page.evaluate(() => {
+    // 長い会話の札がスライドのボタンに重なっても、ボタンが押せて、会話は進まない
+    await page.evaluate(() => {
       window.testComms.clear();
       window.testComms.enqueue([{ speaker: 'logi', text: '長めのお知らせです。'.repeat(6) }]);
-      const rect = document.querySelector('.logi-comms__card').getBoundingClientRect();
-      return [...document.querySelectorAll('button')].filter((button) => {
-        if (!button.offsetParent || button.closest('.logi-comms')) return false;
-        const r = button.getBoundingClientRect();
-        const x = r.x + r.width / 2;
-        const y = r.y + r.height / 2;
-        return x > rect.left && x < rect.right && y > rect.top && y < rect.bottom;
-      }).map((button) => button.getAttribute('aria-label') || button.textContent.trim());
+      const button = window.game.touchControls?.slideButton ?? document.querySelector('[aria-label="スライド"]');
+      window.slidePressed = 0;
+      button.addEventListener('pointerdown', () => { window.slidePressed += 1; });
     });
-    check(`#773 ${label}: 会話の札がボタンに重ならない`, covered.length === 0, covered.join(','));
+    const slide = await page.locator('[aria-label="スライド"]').boundingBox();
+    const under = await card.boundingBox();
+    const y = Math.max(slide.y + slide.height / 2, under.y + 4);
+    await page.touchscreen.tap(slide.x + slide.width / 2, y);
+    const pressed = await page.evaluate(() => ({ pressed: window.slidePressed, shown: window.testComms.current?.shown }));
+    check(`#773 ${label}: 会話の札の下のボタンが押せる`, pressed.pressed === 1 && pressed.shown === 0, JSON.stringify(pressed));
   };
 
   await Promise.all([pc(), phone('スマホ横', 'iPhone 13 landscape'), phone('スマホ縦', 'iPhone 13')].map((job) => job.catch((error) => check('最後まで動く', false, error.message))));
