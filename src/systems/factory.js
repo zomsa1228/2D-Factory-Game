@@ -705,6 +705,10 @@ export class Factory {
     // 巨大Hubの部品: 場所は本体を建てるときに調べてある
     if (hubKey) return !restoring && this.giantHub.partBlocked(def, { x, y, z, rotation }) ? { ok: false, reason: 'ほかの物と重なっています' } : { ok: true, nodeId: null, cells: [] };
     if (!this.isUnlocked(typeId) && !(unlockedBy && this.isUnlocked(unlockedBy))) return { ok: false, reason: 'まだ解放されていません' };
+    if (!restoring) {
+      const reason = this.giantHub.floorProblem(def, { x, y: y ?? 0, z, rotation, shape });
+      if (reason) return { ok: false, reason };
+    }
     if (def.lift && !shape?.lift) return { ok: false, reason: '上げる（下げる）高さを1段以上にしてください' };
     // 上書き設置（ロード時は置き換えない）
     if (!restoring && this.overlayKindOf(def)) {

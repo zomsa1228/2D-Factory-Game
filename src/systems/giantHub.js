@@ -5,7 +5,9 @@
  * - 本体（設備 hub_giant）の体は左下のロケット発射台の 3×3 だけで、ほかの施設（壁・作業台・的など）は「部品」として本体が建てる。
  *   部品は普通の設備と同じ物で、hubId（本体のID）と hubKey（HUB_PARTS の key）を持つ。1つだけ壊すことはできず、壊すと Hub 全体が壊れる。
  * - 最初の施設だけで始まり、課題を終えるごとに増える（HUB_PARTS の after。ガンスミス台だけは産業時代の 2-7、ほかはチュートリアルの間）。まだ建っていない施設の場所は空けておく。
- * - 空いた床には、ほかの設備を自由に置ける。Hub を撤去すると、その素材と中身は出口の前のチェストに入り、
+ * - 空いた床には、チェスト・作業台・内装・電柱など（FLOOR_KINDS と FLOOR_IDS）だけを置ける。チャレンジエリアの中は何でも置ける。
+ *   前のセーブで床にあったほかの設備は、読み込むときに片付ける（clearFloor）。
+ * - Hub を撤去すると、床に置いた設備の素材と中身は出口の前のチェストに入り、
  *   位置・向き・設定は記録される。建て直すと、素材を持っている分だけ元の位置に建つ（残りは Hub の画面から）。
  * - 向きは固定（出入口は北と南）。平らで空いた所にだけ建つ。
  *
@@ -93,8 +95,16 @@ const KEPT_SETTINGS = ['shape', 'priorities', 'filters', 'filter', 'passThrough'
 /** Hub を撤去してもそのまま残す物 */
 const LEFT_KINDS = new Set(['hub', 'space_elevator', 'escape_pod']);
 
+/** 空いた床に置ける設備の種類（仕様 #831）。ここに無い設備は、新しく足した物も置けない */
+const FLOOR_KINDS = new Set(['craft_table', 'workshop', 'gunsmith', 'bed', 'target', 'cloud_terminal', 'wall', 'fence', 'roof', 'foundation', 'paint', 'pole', 'wire']);
+/** 種類では分けられない物。落とし物ボックスはゲームが置く */
+const FLOOR_IDS = new Set(['storage_small', SALVAGE_CHEST_ID, 'death_crate']);
+const FLOOR_TEXT = 'Hubの床には置けません。置けるのは、チェスト・作業台・ベッド・内装・電柱などです';
+
 /** マスの縁に立つ設備（壁）か */
 const isEdge = (def) => def.placement === 'edge';
+/** Hub の空いた床に置ける設備か（畑土台は置けない） */
+const fitsFloor = (def) => FLOOR_IDS.has(def.id) || (FLOOR_KINDS.has(def.kind) && def.surface !== 'farm');
 
 export class GiantHub {
   constructor(factory) {
@@ -298,6 +308,68 @@ export class GiantHub {
       if (own.has(`${cell.x},${cell.z + 1}`) && this.reservedEdges.has(`h:${cell.x - core.x}:${cell.z + 1 - core.z}`)) return 'Hubの壁をまたいで置けません';
     }
     return null;
+  }
+
+  /** 設備が占める、敷地の中のマス（チャレンジエリアの中と、Hub の上の高い所は除く） */
+  floorCells(def, at, core = this.core) {
+    const tile = def.kind === 'foundation' ? def.tile ?? def.size.width : 0;
+    const cells = tile
+      ? Array.from({ length: tile * tile }, (_, i) => ({ x: at.x + (i % tile), y: at.y ?? 0, z: at.z + Math.floor(i / tile) }))
+      : [...(def.area ? this.factory.areaCells(def, at).map((cell) => ({ ...cell, y: at.y ?? 0 })) : []), ...buildingCells(def, at)];
+    return cells.filter((cell) => cell.y <= (core.y ?? 0) + CLEAR_HEIGHT && this.contains(cell.x, cell.z, core) && !this.reservedCells.get(`${cell.x - core.x},${cell.z - core.z}`)?.areaOnly);
+  }
+
+  /** Hub の床に置けない設備なら、その理由。置けるなら null */
+  floorProblem(def, at) {
+    if (!this.core || this.factory.cave || fitsFloor(def) || def.kind === 'hub') return null;
+    return this.floorCells(def, at).length ? FLOOR_TEXT : null;
+  }
+
+  /**
+   * 前のセーブで床に置いてあった、今は置けない設備を片付ける。素材と中身は出入口の前のチェストへ。
+   * @returns {{ count: number, chest: object | null, fluids: Array<{ item: string, amount: number }> }}
+   */
+  clearFloor() {
+    const { core, factory } = this;
+    const result = { count: 0, chest: null, fluids: [] };
+    if (!core) return result;
+    const items = {};
+    const isFloor = (building) => this.defOf(building).kind === 'foundation';
+    const list = [...factory.buildings.values()].filter((building) => {
+      const def = this.defOf(building);
+      return def && !building.hubId && !building.inCave && !['challenge_box', 'challenge_emitter', 'challenge_intake'].includes(building.typeId) && this.floorProblem(def, building);
+    });
+    list.sort((a, b) => Number(isFloor(a)) - Number(isFloor(b)) || (b.y ?? 0) - (a.y ?? 0));
+    for (const building of list) {
+      // 端末と一緒に消える取り出し箱の中身も、チェストへ
+      const box = this.defOf(building).area ? factory.challenge?.boxOf(building) : null;
+      if (box) {
+        for (const [item, amount] of Object.entries(box.storage ?? {})) items[item] = (items[item] ?? 0) + amount;
+        box.storage = {};
+      }
+      if (!factory.remove(building.id, { force: true, replaced: true, into: items })) continue;
+      result.count += 1;
+      if (building.fluidStore?.item && building.fluidStore.amount > 0) result.fluids.push(building.fluidStore);
+    }
+    if (Object.values(items).some((amount) => amount > 0)) result.chest = this.placeChest({ x: core.x, y: core.y ?? 0, z: core.z }, items);
+    return result;
+  }
+
+  /** 記録から、もう床に置けない設備と、それにつながる電線を外す（素材は撤去したときにチェストへ入っている） */
+  allowedRecord(record) {
+    const origin = { x: 0, y: 0, z: 0 };
+    const kept = record.map((entry) => {
+      const def = this.data.buildings.get(entry.typeId);
+      return Boolean(entry.ends || (def && (fitsFloor(def) || !this.floorCells(def, { ...entry, shape: entry.settings?.shape ?? null }, origin).length)));
+    });
+    const renumber = new Map();
+    kept.forEach((ok, index) => {
+      if (ok && !record[index].ends) renumber.set(index, renumber.size);
+    });
+    const machines = record.filter((entry, index) => !entry.ends && kept[index]);
+    const wires = record.filter((entry) => entry.ends?.every((end) => end.entry === undefined || renumber.has(end.entry)))
+      .map((entry) => ({ ...entry, ends: entry.ends.map((end) => (end.entry === undefined ? end : { entry: renumber.get(end.entry) })) }));
+    return [...machines, ...wires];
   }
 
   /** チャレンジのエリアで、もう建っている（ベルトなどを置いてよい）所か */
@@ -594,7 +666,7 @@ export class GiantHub {
   }
 
   loadFrom(saved) {
-    this.record = Array.isArray(saved?.record) ? saved.record : [];
+    this.record = Array.isArray(saved?.record) ? this.allowedRecord(saved.record) : [];
     this.syncedKey = null;
   }
 }

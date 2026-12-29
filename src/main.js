@@ -1205,6 +1205,7 @@ class Game {
     else this.cameraRig.setDirection(saved.cameraDirection ?? 0);
     this.cameraRig.camera.target.set(this.player.position.x, 0, this.player.position.z);
     this.loop.tickCount = saved.tick ?? 0;
+    this.clearHubFloor();
     this.hud.renderTask();
   }
 
@@ -1312,6 +1313,15 @@ class Game {
     // 中に立っていたら外へ出す
     const spot = this.freeSpotNear(this.player.position);
     if (spot) Object.assign(this.player.position, spot);
+  }
+
+  /** 前のセーブで Hub の床にあった、今は置けない設備を片付ける（仕様 #831） */
+  clearHubFloor() {
+    this.syncGiantHub();
+    const { count, chest, fluids } = this.factory.giantHub.clearFloor();
+    if (!count) return;
+    const lost = this.panels.lossText(fluids);
+    this.hud.toast(`Hubの床に置けなくなった設備${count}台を片付けました。${chest ? '素材と中身は、Hubの出入口の前のチェストに入っています' : ''}${lost ? `（${lost}は消えました）` : ''}`, 'warn');
   }
 
   /** 体が設備に埋まっているとき、いちばん近い空いたマスの真ん中。埋まっていなければ null */
