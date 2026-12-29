@@ -2,7 +2,7 @@
  * bgm.js
  * BGM（仕様 13.6）。2.17.0 で曲を zukisuzuki（https://zukisuzukibgm.com/）に入れ替えた（BGM仕様書 2026-12-17）。
  *
- * 2.77.0 で草原だけ Grassland 2（Suno で作成、2026-12-29 ユーザー）にした。丘陵は Overflow のまま。
+ * 2.78.0 で草原だけ Grassland 2（Suno で作成、2026-12-29 ユーザー）にした。丘陵は Overflow のまま。
  * - いる場所で曲を決める。優先順: Hub 内部 > Hub 周辺 > 町 > バイオーム。
  *   Hub 内部 = 複合施設の敷地（15×15、建つ前は Hub 本体の 5×5）。Hub 周辺 = 敷地の真ん中から HUB_AROUND_RADIUS 以内。
  *   町はエリア判定（systems/areas.js）のまま、BGM だけ1曲（My Hometown）に統合。昼夜で曲は分けない。

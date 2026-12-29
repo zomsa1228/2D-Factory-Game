@@ -1,4 +1,4 @@
-// 草原は Grassland 2、丘陵は Overflow が流れる（2.77.0）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/bgm-plains.js
+// 草原は Grassland 2、丘陵は Overflow が流れる（2.78.0）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/bgm-plains.js
 const { chromium } = require('playwright');
 
 (async () => {
