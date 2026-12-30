@@ -62,7 +62,7 @@ function padHelpRows(settings) {
     ['探索', `${b('attack')} 攻撃・使う（ホットバーで選んでいる物で変わる。武器=攻撃、食べ物=食べる、種=蒔く、道具=近くの物に使う、素手=選んだ施設を開く）/ 十字↓ ソナー / ${b('reload')} リロード（銃を持っている間。「調べる」と同じボタンなら、短く押すとリロード・長く押すと調べる）/ ${b('melee')} 銃で殴る（銃剣付きは突く・長押しで突撃）/ LT を押しながら十字→ 射撃モード / ${b('dash')} ダッシュ（ダッシュ中にもう一度でスライディング、止まって長押しでしゃがむ）/ 銃・弓を持っている間は LT 長押しで構える（一人称・右スティックで狙う）/ ${b('hotbarPrev')}・${b('hotbarNext')} ホットバー / 十字←→ 調べる対象の左右切り替え / LB＋右スティック上下 カメラの距離（一番近いときにもう一度上で一人称視点、一人称視点の下で三人称。十字↑でも近づく）/ メニュー(≡) オプション`],
     ['調べる対象', `↓ の付いた設備などを ${b('interact')} で調べる / ${b('targetNearest')} 一番近い物 / 十字←→ 左右の隣の対象に切り替え`],
     ['手に持つ道具', '選ばずに、近くの物へ使う。ピッケル=鉱石 / 斧=木 / クワ=畑（耕す・収穫・肥料）/ 鎌=周りの草 / 素手（ホットバーの端の先）=設備・乗り物を選ぶ'],
-    ['メニュー', `${b('inventory')} 持ち物 / メニュー(≡) オプション（設定・操作設定・Mod。セーブ・マップ・クリエイティブもここから）`],
+    ['メニュー', `${b('inventory')} 持ち物 / メニュー(≡) オプション（設定・操作設定・Mod。マップと、セーブ・電力・図鑑などの「メニュー」もここから）`],
     ['運転', `RT アクセル / LT ブレーキ（止まると後退）/ 左スティック ハンドル / A 強ブレーキ / B 降りる / ${b('inventory')} 積み荷（積み荷の無い乗り物は持ち物）/ 右スティック カメラ / LB＋右スティック上下 カメラの距離 / 十字↓ ソナー`],
     ...PAD_HELP,
   ];
@@ -184,7 +184,7 @@ export class Panels {
 
   /** 内容が変わったときに作り直す（入力中のテキストは保持したいので save は除外） */
   refresh() {
-    if (!this.current || this.current.kind === 'save' || this.current.kind === 'help' || this.current.kind === 'mods' || this.current.kind === 'options' || this.current.kind === 'codex' || this.current.kind === 'ending') return;
+    if (!this.current || this.current.kind === 'save' || this.current.kind === 'help' || this.current.kind === 'mods' || this.current.kind === 'options' || this.current.kind === 'menu' || this.current.kind === 'codex' || this.current.kind === 'ending') return;
     // アイテムをドラッグしている間は作り直さない（離したら作り直す）
     if (this.transfer?.dragging) {
       this.pendingRender = true;
@@ -209,6 +209,7 @@ export class Panels {
       hub: () => this.renderHub(),
       save: () => this.renderSave(),
       options: () => this.renderOptions(),
+      menu: () => this.renderMenu(),
       mods: () => this.renderMods(),
       sonar: () => this.renderSonarPicker(),
       scanner: () => this.renderScannerPicker(),
@@ -2926,6 +2927,23 @@ export class Panels {
     return content;
   }
 
+  /* ---------------- メニュー（仕様 #845） ---------------- */
+  renderMenu() {
+    const { game } = this;
+    const item = (iconName, label, onclick, extra = {}) => el('button', { type: 'button', onclick, ...extra, class: `btn menu-grid__item ${extra.class ?? ''}`.trim() }, [icon(iconName), el('span', { text: label })]);
+    return [
+      this.header('メニュー'),
+      el('div', { class: 'menu-grid' }, [
+        item('pause', '一時停止', () => game.pause.pause(), { disabled: !game.pause.available }),
+        item('save', 'セーブ', () => this.open('save')),
+        item('zap', '電力', () => this.open('power')),
+        item('book-open', '図鑑', () => this.open('codex')),
+        item('flask-conical', 'クリエイティブ', () => this.open('creative'), { class: game.creative ? 'is-active' : '', title: 'クリエイティブモード（動作テスト用・全開放・資源不要）' }),
+        item('play', game.pause.paused ? '一時停止に戻る' : 'ゲームに戻る', () => this.close(), { class: 'btn--primary' }),
+      ]),
+    ];
+  }
+
   /* ---------------- オプション（2026-12-03 ユーザー指示） ---------------- */
   /**
    * PC は Esc、コントローラーは ≡（メニュー）、スマホは右上の歯車ボタンで開く。
@@ -2956,16 +2974,12 @@ export class Panels {
       debug: () => this.renderOptionsDebug(),
     }[this.optionsTab]?.() ?? [];
     return [
-      this.header('オプション', fromTitle ? '設定・操作設定・操作説明・Mod<kb>（Esc で閉じる）</kb><pad>（[B]で閉じる）</pad>。' : '設定・操作設定<touch>（UI配置もここ）</touch>・Mod<kb>（Esc で開閉）</kb><pad>（[MENU]で開く、[B]で閉じる）</pad>。セーブは<kb|touch>右上</kb|touch><pad>下</pad>の「セーブ」から。'),
+      this.header('オプション', fromTitle ? '設定・操作設定・操作説明・Mod<kb>（Esc で閉じる）</kb><pad>（[B]で閉じる）</pad>。' : '設定・操作設定<touch>（UI配置もここ）</touch>・Mod<kb>（Esc で開閉）</kb><pad>（[MENU]で開く、[B]で閉じる）</pad>。セーブは<kb|touch>右上</kb|touch><pad>下</pad>の「メニュー」から。'),
       el('div', { class: 'panel__actions options-quick' }, [
         el('button', { class: 'btn btn--primary', type: 'button', onclick: () => this.close(), text: fromTitle ? 'タイトルに戻る' : game.pause?.paused ? '一時停止の画面に戻る' : 'ゲームに戻る' }),
-        fromTitle || !game.pause?.available ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => game.pause.pause() }, [icon('pause'), el('span', { class: 'btn__label', text: '一時停止' })]),
-        fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('power') }, [icon('zap'), el('span', { class: 'btn__label', text: '電力' })]),
-        fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('save') }, [icon('save'), el('span', { class: 'btn__label', text: 'セーブ・ロード' })]),
-        // 右上メニューにしか無かったもの（2026-12-10: コントローラーでも開けるように、オプションにも置く）
-        fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('map') }, [icon('map'), el('span', { class: 'btn__label', text: 'マップ' })]),
-        fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('codex') }, [icon('book-open'), el('span', { class: 'btn__label', text: '図鑑' })]),
-        fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('creative') }, [icon('flask-conical'), el('span', { class: 'btn__label', text: 'クリエイティブ' })]),
+        fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('menu') }, [icon('menu'), el('span', { class: 'btn__label', text: 'メニュー' })]),
+        // 右上のボタンを押せないとき（コントローラー・一時停止中）だけ、マップもここから開く
+        fromTitle || !(inputMode() === 'pad' || game.pause?.paused) ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: () => this.open('map') }, [icon('map'), el('span', { class: 'btn__label', text: 'マップ' })]),
         // タイトルに戻る（1.0.0 仕様 6.5）: 2回押しで、セーブしてからタイトル画面へ
         fromTitle ? null : el('button', { class: 'btn btn--labeled', type: 'button', onclick: (event) => {
           const button = event.currentTarget;
@@ -4100,8 +4114,8 @@ export class Panels {
       ['手に持つ道具', `${k('interact')} / 左クリックで、選ばずに近くの物へ使う。ピッケル=鉱石 / 斧=木 / クワ=畑（耕す・収穫・肥料）/ 鎌=周りの草 / 素手（0）=設備・乗り物を選ぶ`, '選ばずに、近くの物へ使う。ピッケル=鉱石 / 斧=木 / クワ=畑（耕す・収穫・肥料）/ 鎌=周りの草 / 素手（ホットバー右端の「手」）=設備・乗り物を選ぶ'],
       ['攻撃・使う（ホットバーで選んでいる物で変わる）', '左クリック（武器はカーソルで狙う。単発の銃（狙撃銃・ショットガン・拳銃など）は押したまま狙い、離すと発射・フルオートは押し続ける・バーストは1回で3発。食べ物=食べる・種=耕した畑に蒔く。目の前の家畜の餌になる物はあげる）', '右下の大きい「使う」ボタン。施設を選んでいれば開く・乗る、選んでいなければ手の物を使う（文字がそれに合わせて変わる。単発の銃は、一人称でも三人称でも、押したまま指をずらして向きを決め、離すと発射。連射の銃は、押している間、指をずらした向きへ撃ち続ける）'],
       ['カメラ距離', `ホイール / ${k1('zoomIn')} / ${k1('zoomOut')}`, '2本指でピンチ'],
-      ['一時停止', `${k('pause')}（もう一度押すと再開）/ 右上の一時停止ボタン`, 'オプションの「一時停止」'],
-      ['電力（電力網の一覧とグラフ）', '右上の稲妻ボタン', 'オプションの「電力」'],
+      ['一時停止', `${k('pause')}（もう一度押すと再開）/ 右上の「メニュー」→「一時停止」`, '右上の「メニュー」→「一時停止」'],
+      ['電力（電力網の一覧とグラフ）', '右上の「メニュー」→「電力」', '右上の「メニュー」→「電力」'],
       ['負荷表示', k('perf'), 'オプションの設定'],
     ];
     // 今の入力方法の表だけを出し、ほかの入力方法は押したら出す（#702・#703）

@@ -120,7 +120,8 @@ const SCREENS = [
       await tap('.panel__close');
       await page.waitForTimeout(250);
       check('✕で閉じる', await page.evaluate(() => !game.panels.current && document.querySelector('.panel-overlay').hidden));
-      await tap('.hud-menu button[aria-label="セーブ"]');
+      await tap('.hud-menu button[aria-label="メニュー"]');
+      await tap('.menu-grid .btn:has-text("セーブ")');
       check('セーブを開く', await page.evaluate(() => game.panels.current?.kind === 'save'));
       await tap('.panel__close');
       await tap('.hud-menu button[aria-label="オプション"]');

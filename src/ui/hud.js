@@ -88,15 +88,12 @@ export class Hud {
       iconButton('rotate-cw', 'カメラを右に回転', { iconOnly: true, short: '右回り', className: 'btn--camera-turn', onclick: () => game.cameraRig.rotate(1) }),
       // 一人称視点 ⇔ 三人称視点（2026-12-10。スマホは操作ボタンの「視点」）
       this.viewButton = iconButton('scan-eye', '一人称視点 ⇔ 三人称視点', { key: '@view', iconOnly: true, className: 'btn--view', onclick: () => game.fpAim?.toggleView() }),
-      this.muteButton = iconButton('volume-2', '音を消す', { iconOnly: true, short: '音', className: 'btn--sound', onclick: () => this.refreshMute(game.audio.toggleMute()) }),
-      iconButton('map', 'マップ', { key: '@map', iconOnly: true, short: 'マップ', className: 'btn--map', onclick: () => game.panels.toggle('map') }),
-      // 一時停止（#734）と電力の画面（#722）。スマホは場所が無いのでオプションから開く
-      iconButton('zap', '電力', { iconOnly: true, short: '電力', className: 'btn--power', onclick: () => game.panels.toggle('power') }),
-      iconButton('pause', '一時停止', { key: '@pause', iconOnly: true, short: '停止', className: 'btn--pause', onclick: () => game.pause.toggle() }),
       iconButton('hammer', '建築', { key: '@build', pad: '@build', className: 'btn--build', onclick: () => game.toggleBuildMode() }),
       iconButton('backpack', '持ち物', { key: '@inventory', pad: '@inventory', onclick: () => game.panels.toggle('inventory') }),
-      iconButton('save', 'セーブ', { onclick: () => game.panels.toggle('save') }),
-      this.creativeButton = iconButton('flask-conical', 'クリエイティブ', { className: 'btn--creative', title: 'クリエイティブモード（動作テスト用・全開放・資源不要）', onclick: () => game.panels.toggle('creative') }),
+      iconButton('map', 'マップ', { key: '@map', iconOnly: true, short: 'マップ', className: 'btn--map', onclick: () => game.panels.toggle('map') }),
+      this.muteButton = iconButton('volume-2', '音を消す', { iconOnly: true, short: '音', className: 'btn--sound', onclick: () => this.refreshMute(game.audio.toggleMute()) }),
+      // 一時停止・セーブ・電力・図鑑・クリエイティブはこの中（仕様 #845）
+      iconButton('menu', 'メニュー', { className: 'btn--menu', onclick: () => game.panels.toggle('menu') }),
       // オプション（設定・操作設定・操作説明・Mod）。PC は Esc、コントローラーは ≡ でも開く（2026-12-03 ユーザー指示）
       iconButton('settings', 'オプション', { key: 'Esc', className: 'btn--options', onclick: () => game.panels.toggle('options') }),
     ]);
@@ -1001,8 +998,6 @@ export class Hud {
     this.compassBar?.update();
     const mode = game.mining.active ? '採掘中' : game.buildMode.active ? '建築モード' : game.driving ? '運転中' : game.riding ? '乗車中' : '探索';
     this.updateDriveBar();
-    // クリエイティブ中はメニューの「クリエイティブ」ボタンを点灯させて示す
-    this.creativeButton.classList.toggle('is-active', game.creative);
     if (this.modeLabel.textContent !== mode) this.modeLabel.textContent = mode;
     this.updateBiomeLabel();
     this.updateClock();

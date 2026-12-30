@@ -65,9 +65,9 @@ const TARGETS = [
     /* ---- 一時停止 ---- */
     const snapshot = () => page.evaluate(() => JSON.stringify([game.loop.tickCount, game.dayClock.minutes, game.player.position.x, window.grids[0].generator.fuelEnergy, window.grids[0].maker.output?.amount]));
     if (touch) {
-      await page.evaluate(() => game.panels.open('options'));
+      await page.evaluate(() => game.panels.open('menu'));
       await page.waitForTimeout(300);
-      await press('.options-quick .btn:has-text("一時停止")');
+      await press('.menu-grid .btn:has-text("一時停止")');
     } else await page.keyboard.press('p');
     await page.waitForFunction(() => game.pause.paused, null, { timeout: 5000 }).catch(() => {});
     check('止まる', await paused());
@@ -98,24 +98,24 @@ const TARGETS = [
       await page.keyboard.press('Escape');
       await page.waitForTimeout(500);
       check('P で止めて Esc で再開（オプションは開かない）', !(await paused()) && await page.evaluate(() => !game.panels.isOpen));
-      await press('.btn--pause');
+      await press('.btn--menu');
       await page.waitForTimeout(400);
-      check('右上のボタンで止まる', await paused());
+      await press('.menu-grid .btn:has-text("一時停止")');
+      await page.waitForTimeout(400);
+      check('メニューの一時停止で止まる', await paused());
       await page.keyboard.press('p');
       await page.waitForTimeout(500);
       check('もう一度 P で再開', !(await paused()));
-    } else check('スマホの右上のメニューに増えていない', await page.evaluate(() => !document.querySelector('.btn--pause').checkVisibility() && !document.querySelector('.btn--power').checkVisibility()));
+    }
 
     /* ---- 電力の画面 ---- */
     await page.evaluate(() => { for (let i = 0; i < 60 * 60 * 3; i += 1) game.factory.power.tick(); });
     await page.evaluate(() => { const g = window.grids[0].generator; g.fuel = null; g.fuelEnergy = 0; });
     await page.waitForFunction(() => game.factory.power.trippedCount === 1, null, { timeout: 15000 });
     await page.evaluate(() => { for (let i = 0; i < 60 * 40; i += 1) game.factory.power.tick(); });
-    if (touch) {
-      await page.evaluate(() => game.panels.open('options'));
-      await page.waitForTimeout(300);
-      await press('.options-quick .btn:has-text("電力")');
-    } else await press('.btn--power');
+    await press('.btn--menu');
+    await page.waitForTimeout(300);
+    await press('.menu-grid .btn:has-text("電力")');
     await page.waitForTimeout(500);
     const view = await page.evaluate(() => ({
       rows: [...document.querySelectorAll('.power-row')].map((n) => n.textContent),

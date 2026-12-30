@@ -482,8 +482,10 @@ body:has(.panel-overlay:not([hidden])) .power-alert { visibility: hidden; }
 .power-row__state.is-off { color: var(--warn); }
 .power-row__place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink-dim); text-align: right; }
 .power-row__numbers { grid-column: 1 / -1; font-size: 12px; color: var(--ink-dim); }
-/* スマホの右上のメニューは幅が無いので、電力と一時停止はオプションから開く */
-body.is-touch .hud-menu :is(.btn--power, .btn--pause) { display: none; }
+/* メニュー（仕様 #845）: アイコンの下に名前、3列 */
+.panel[data-kind="menu"] { width: min(420px, 100%); }
+.menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.menu-grid__item { flex-direction: column; gap: 4px; min-height: 60px; padding: 4px; white-space: nowrap; }
 /* 一時停止（#734）: 止まった工場が見えるよう、後ろは少しだけ暗くする */
 .guard-backdrop.pause-backdrop { background: rgba(6, 8, 10, 0.35); }
 .guard-dialog.pause-dialog { position: relative; width: min(400px, 100%); border-color: var(--plate-edge); border-top-color: var(--line); }
