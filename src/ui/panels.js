@@ -3228,7 +3228,7 @@ export class Panels {
           this.render();
         }, text: 'カメラを初期設定に戻す' })]),
       ]),
-      this.renderSoundSection(),
+      this.renderSoundSection(slider('factoryEar', '三人称で音を聞く位置（主人公〜カメラ）', 0, 100, 5, (value) => (value > 0 ? value < 100 ? `${value}%` : 'カメラ' : '主人公'))),
       el('div', { class: 'save-section' }, [
         el('h3', { class: 'save-section__title', text: '表示' }),
         // UIの大きさ（2026-12-16 ユーザー「アーティファクトで開くとUIがでかい」「10%〜200%をレンジで、オプションは最下層に適用ボタン」）。
@@ -3549,7 +3549,7 @@ export class Panels {
 
   /* ---------------- セーブ・ロード ---------------- */
   /** 音量（オプションの設定タブ）。スライダーは動かした瞬間に反映して保存する */
-  renderSoundSection() {
+  renderSoundSection(earSlider) {
     const audio = this.game.audio;
     return el('div', { class: 'save-section sound-settings' }, [
       el('h3', { class: 'save-section__title', text: '音量' }),
@@ -3574,6 +3574,8 @@ export class Panels {
         } });
         return el('div', { class: `field sound-settings__row sound-settings__row--mute${busMuted ? ' is-muted' : ''}` }, [mute, el('span', { text: bus.label }), slider, value]);
       }),
+      earSlider,
+      el('p', { class: 'save-note', text: '工場の機械とベルトの音だけに効きます。機械は18マス、ベルトは10マスまで聞こえます。' }),
       el('p', { class: 'save-note', text: '効果音: 効果音ラボ（soundeffect-lab.info）' }),
       el('p', { class: 'save-note', text: `BGM: zukisuzuki（zukisuzukibgm.com） ${BGM_CREDITS.join(' / ')}` }),
     ]);

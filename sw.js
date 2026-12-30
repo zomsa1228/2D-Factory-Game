@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = 'f9a7694dc7b8';
+const VERSION = '06037d6c5092';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -85,6 +85,7 @@ const PRECACHE = [
   "sounds/enemy-down.mp3",
   "sounds/enemy-hit.mp3",
   "sounds/enemy-windup.mp3",
+  "sounds/factory-loops.mp3",
   "sounds/handgun-out-bullets1.mp3",
   "sounds/hurt-fall.mp3",
   "sounds/hurt.mp3",
@@ -96,11 +97,9 @@ const PRECACHE = [
   "sounds/loop-birds.mp3",
   "sounds/loop-calm-sea.mp3",
   "sounds/loop-desert-wind.mp3",
-  "sounds/loop-fluid.mp3",
   "sounds/loop-frogs.mp3",
   "sounds/loop-grass.mp3",
   "sounds/loop-insects.mp3",
-  "sounds/loop-miner.mp3",
   "sounds/loop-owl.mp3",
   "sounds/loop-pond.mp3",
   "sounds/loop-seagull.mp3",
@@ -146,10 +145,6 @@ const PRECACHE = [
   "sounds/sn-hub-lock.mp3",
   "sounds/sn-hub-ready.mp3",
   "sounds/sn-launch.mp3",
-  "sounds/sn-loop-electric.mp3",
-  "sounds/sn-loop-fire.mp3",
-  "sounds/sn-loop-generator.mp3",
-  "sounds/sn-loop-production.mp3",
   "sounds/sn-loop-truck.mp3",
   "sounds/sn-loop-wind.mp3",
   "sounds/sn-machine-start.mp3",
@@ -297,6 +292,7 @@ const PRECACHE = [
   "src/systems/enemies.js",
   "src/systems/equipmentTools.js",
   "src/systems/factory.js",
+  "src/systems/factoryAudio.js",
   "src/systems/factoryOverview.js",
   "src/systems/factoryZone.js",
   "src/systems/farmWorld.js",

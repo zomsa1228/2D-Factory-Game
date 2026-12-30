@@ -390,7 +390,7 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 | sn-arrow-hit / sn-whip | Arrow Hit Rattle（Cinematic Sound Design / Cartoon Bloopers）、WHIP Snap Crack（David Dumais Audio） | 矢が当たる、弓を放つ・パラシュート・釣り竿を振る |
 | sn-strap / sn-attach | VelcroRip29（InMotionAudio / Velcro）、Climbing Gear Carabiner（344 Audio / Climbing Gear Foley） | 装備を付け外し、銃のアタッチメント |
 | sn-water-drop / sn-water-deep | Water Liquid Impact Bubble（344 Audio / Elemental Palette）、Impact Water Deep Submerge（Epic Stock Media / Elemental Mutation） | 浮きが落ちる・魚が掛かる、深い水 |
-| sn-loop-production / sn-loop-generator / sn-loop-electric / sn-loop-fire | Factory Loop Heavy Machinery（Epic Stock Media / Strange Game Ambient Loops 3）、Rhythmic Electric Fridge Hum（Jake Fielding / Fridge Hums Vol.2）、Buzz27（InMotionAudio / Arc）、Loop Elements Fire Crackling（Epic Stock Media / Synthesized Nature） | 動いている製作機など、発電機、間欠泉発電所、製錬炉・鋳造炉・調理機・燃やす発電機 |
+| factory-loops（22種類を1本にまとめたループ） | CEFA - Engine and Rock Rattle Hard 02・FLWA 92 - Dam, water・Machine Hall の Medium Distance と Close Up（Double Trouble Audio）、Gas Burner Stereo 4・CNC milling machine working 4（Digital Rain Lab）、LM4 - Electric Belt Drive（Detunized / Laundry Mangles）＝GDC 2017。Steamengine LOOP COMBI-Clean-07（On The Fly Audio）、LIQUID BUBBLE Continuous・NOISE EMF・INDUSTRY MACHINE Cacao Workshop, Blender（Articulated Sounds）、Coolspring Power Museum 4 hp（Matt Script）、boiling pot（Leslie Reid / STRANGE WORLDS 3）＝GDC 2020。Old Heidelberg folding 03（Eneas Mentzel / Vintage Print Shop）、Steampunk Large Factory Machine 09（David Dumais Audio）、Industrial Gas Boiler room 23・29（Ivo Vicic）＝GDC 2023。Buzz27（InMotionAudio / Arc）＝GDC 2026。効果音ラボの fire1・dump-truck-idling1・water-shed1・electric-fan-low1 | 動いている機械22種類。割り当ては仕様 #797 |
 | sn-loop-truck / sn-loop-wind | Diesel Engine Boat Idle（Epic Stock Media / Public Spaces - Transportation）、Loop Weather Wind Whipping（Epic Stock Media / Synthesized Nature） | 走っているトラック、山岳の風、草原・丘陵の昼と間欠泉の弱い風 |
 
 #### 効果音ラボ
@@ -413,7 +413,7 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 | machine-loop | 工業地帯（industrialzone1） | 遠くの工場のざわめき |
 | truck-start / truck-loop / truck-stop | エンジン始動（car-engine1）、車内（car-interior1）、エンジン停止（car-engine-stop2） | 車両の始動・運転中の走行音・停止 |
 | train-horn / train-brake / train-door / train-start / train-loop / train-steam | 電車の警笛2、ブレーキ、ドア、発車・外から、走行、プシューッ | 列車 |
-| loop-miner / loop-fluid / loop-belt / loop-waves | 洗濯機の運転（低めに再生）、水中、エスカレーター、海岸1をループに加工 | 採掘機、揚水機・油井・ポンプ、ベルト、沖の波と海辺の夜 |
+| loop-belt / loop-waves | エスカレーター、海岸1をループに加工 | ベルト、沖の波と海辺の夜 |
 | loop-birds / loop-insects | 軽井沢の野鳥たち2、夏の田舎の夜をループに加工 | 草原・丘陵の昼、夜 |
 | loop-spring-birds / loop-owl | 春の山、リュウキュウコノハズクが鳴く奄美大島の森をループに加工 | 森林・疎林の昼、夜 |
 | loop-pond / loop-frogs | 山奥の池、カエルの大合唱をループに加工 | 湿地の昼、夜 |
