@@ -2016,11 +2016,7 @@ export class WorldRenderer {
 
   /** 線を引く設備のプレビュー（セルごとの半透明の箱と進行方向の矢印） */
   showLineGhost(pieces, isValid, started, { arrows = true, flat = false, corner = false, cube = null } = {}) {
-    this.hideGhostPorts();
-    if (this.ghost) {
-      this.ghost.isVisible = false;
-      this.ghostArrow.isVisible = false;
-    }
+    this.hideGhost(); // 直前に選んでいた設備や電線のプレビューを残さない
     if (!this.lineGhostPool) {
       this.lineGhostPool = [];
       this.lineGhostArrows = [];
