@@ -1,4 +1,4 @@
-// 綿の畑と無煙火薬の確認（2.33.0）。使い方: python3 -m http.server 8765 を起動してから node tests/cotton-powder.js
+// 綿の畑と無煙火薬（2.33.0）、綿から布（2.112.0）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/cotton-powder.js
 // Playwright が必要です（npm i playwright）
 const { chromium } = require('playwright');
 (async () => {
@@ -37,6 +37,45 @@ const { chromium } = require('playwright');
   check('レシピの品物がすべてある', r.missing.length === 0, r.missing.join());
   check('草から種と綿の種が採れる', ['cotton_seeds', 'seeds'].every((id) => r.grass.split(',').includes(id)), r.grass);
   check('分解機の入口はパイプとベルト', r.ports === 'fluid,item', r.ports);
+
+  // 紡績機: 毛のレシピが最初に選ばれたまま、画面で綿のレシピに変えて動かせる
+  await page.evaluate(() => {
+    const { factory, player } = game;
+    if (game.story) game.story.fire = () => {};
+    const { x: px, z: pz } = player.position;
+    factory.unlocked.add('spinner');
+    let placed = null;
+    for (let r = 4; r < 60 && !placed?.ok; r += 1) placed = factory.place('spinner', Math.round(px + r), Math.round(pz), 0, null, { free: true, y: factory.terrain.level(Math.round(px + r), Math.round(pz)) });
+    window.spinner = placed.building;
+    factory.needsPowerAndOff = () => false;
+  });
+  const spin = (inputs) => page.evaluate((given) => {
+    const { factory, data } = game;
+    spinner.inputs = { ...given };
+    spinner.output = null;
+    spinner.progress = 0;
+    let ticks = 0;
+    while (!spinner.output?.amount && ticks < factory.tps * 10) { factory.tickProcessor(spinner, data.buildings.get('spinner')); ticks += 1; }
+    return { recipe: spinner.recipeId, out: `${spinner.output?.item}*${spinner.output?.amount}`, left: Object.values(spinner.inputs).reduce((a, b) => a + b, 0), seconds: ticks / factory.tps };
+  }, inputs);
+  const wool = await spin({ wool: 1 });
+  check('毛1つから布1つ（今までどおり、最初に選ばれている）', wool.recipe === 'cloth' && wool.out === 'cloth*1' && wool.left === 0, JSON.stringify(wool));
+  await page.evaluate(() => { spinner.output = null; });
+  for (const [name, width, height] of [['PC', 1280, 720], ['スマホ縦', 412, 915], ['スマホ横', 915, 412]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => { game.factory.setRecipe(spinner, 'cloth'); game.panels.open('machine', spinner.id); });
+    const select = page.locator('.panel select[id^="recipe-"]');
+    await select.selectOption({ label: '布（綿）' });
+    await page.locator('.panel .recipe-line', { hasText: '綿' }).first().waitFor({ timeout: 10000 });
+    const { line, box } = await page.evaluate(() => ({
+      line: document.querySelector('.panel .recipe-line').textContent,
+      box: document.querySelector('.panel select[id^="recipe-"]').getBoundingClientRect().toJSON(),
+    }));
+    check(`${name}: 画面で「布（綿）」を選べる`, line === '綿×1 → 布×1（4秒）' && box.width > 0 && box.left >= 0 && box.right <= width, line);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${width}.png` });
+  }
+  const cotton = await spin({ cotton: 1 });
+  check('綿1つから布1つ、4秒', cotton.recipe === 'cloth_cotton' && cotton.out === 'cloth*1' && cotton.left === 0 && Math.abs(cotton.seconds - 4) < 0.2, JSON.stringify(cotton));
   await browser.close();
   process.exit(fails ? 1 : 0);
 })();
