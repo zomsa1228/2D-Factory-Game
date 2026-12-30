@@ -659,7 +659,7 @@ export class Panels {
       ]);
 
       const recipeText = recipe
-        ? `${recipe.inputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')} → ${recipe.outputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')}（${recipe.seconds}秒）`
+        ? `${recipe.inputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')} → ${recipe.outputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')}（${Number(recipe.seconds.toFixed(2))}秒）`
         : '';
       const inputItems = factory.acceptedInputs(building);
       const inputKeys = inputItems.map((item) => this.inputXfer(building, item).key);

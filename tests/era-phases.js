@@ -101,7 +101,7 @@ const OLD_SAVE = JSON.stringify({ format: 'factory-prototype-world', version: 1,
   const random = await page.evaluate(() => {
     const { panels, hub } = game;
     panels.hubTab = 'deliver';
-    const hubHtml = panels.renderHub().filter(Boolean).map((node) => node.textContent ?? '').join('');
+    const hubHtml = panels.renderHub().filter(Boolean).map((node) => node.outerHTML ?? '').join('');
     const { factory, player } = game;
     let tower = null;
     for (let r = 12; r < 90 && !tower; r += 3) for (let a = 0; a < 16 && !tower; a += 1) {
@@ -115,7 +115,7 @@ const OLD_SAVE = JSON.stringify({ format: 'factory-prototype-world', version: 1,
     const { item, amount, tickets } = hub.randomTask.current;
     const before = hub.tickets;
     hub.randomTask.setDelivered(amount);
-    return { hub: hubHtml.includes('ランダム課題'), elevator: Boolean(section), got: hub.tickets - before, tickets, item };
+    return { hub: hubHtml.includes('random-task'), elevator: Boolean(section), got: hub.tickets - before, tickets, item };
   });
   check('ランダム課題は Hub に出ず、軌道エレベーターの画面に出る', !random.hub && random.elevator, random);
   check('ランダム課題を納めるとチケットがもらえる', random.got === random.tickets, random);
@@ -132,10 +132,9 @@ const OLD_SAVE = JSON.stringify({ format: 'factory-prototype-world', version: 1,
   });
   check('何も変わらない間は、エレベーターの画面を作り直し続けない', renders < 3, renders);
 
-  // ネジの手作りは4工程・毎分120個（2.95.0）。納品の個数を減らす前に多く納めたセーブも打ち上げられる（2.79.0）
+  // ネジの手作りは4工程・毎分120個（2.95.0）。手作りもできる製作機の品物は、製作機1台で手作りの0.75倍の速さ（2.96.0）。納品の個数を減らす前に多く納めたセーブも打ち上げられる（2.79.0）
   const tuned = await page.evaluate(() => {
     const { hub, handcraft, data, inventory } = game;
-    const screw = data.recipes.get('screw');
     const state = handcraft.toJSON();
     inventory.add('iron_rod', 50);
     handcraft.select('screw');
@@ -152,9 +151,27 @@ const OLD_SAVE = JSON.stringify({ format: 'factory-prototype-world', version: 1,
     hub.setDelivered('rotor', 200);
     hub.pressLaunch();
     for (let i = 0; i < 20000 && !hub.isDone('f8_motor'); i += 1) hub.tick();
-    return { made, machine: (screw.outputs[0].amount * 60) / screw.seconds, done: hub.isDone('f8_motor') };
+    // 1分動かしたときの完成回数で確かめる（電気と材料はその場で与える）
+    const { factory } = game;
+    const def = data.buildings.get('constructor');
+    const powered = factory.needsPowerAndOff;
+    factory.needsPowerAndOff = () => false;
+    const speeds = [...data.recipes.values()].filter((recipe) => recipe.building === 'constructor' && recipe.handcraftHammers && !recipe.legacy).map((recipe) => {
+      const building = { id: 'test', typeId: def.id, recipeId: recipe.id, progress: 0, clockSpeed: 1, inputs: {} };
+      let crafts = 0;
+      for (let i = 0; i < 60 * factory.tps; i += 1) {
+        for (const { item, amount } of recipe.inputs) building.inputs[item] = amount;
+        building.output = null;
+        factory.tickProcessor(building, def);
+        if (building.output) crafts += 1;
+      }
+      return { id: recipe.id, crafts, want: (60 * 0.75) / (recipe.handcraftHammers * data.config.handcraft.secondsPerHammer) };
+    });
+    factory.needsPowerAndOff = powered;
+    return { made, speeds, done: hub.isDone('f8_motor') };
   });
-  check('ネジの手作りは4工程で毎分120個、製作機は毎分40個', tuned.made === 120 && tuned.machine === 40, tuned);
+  check('ネジの手作りは4工程で毎分120個', tuned.made === 120, tuned.made);
+  check('手作りもできる品物14種類は、製作機1台で手作りの0.75倍', tuned.speeds.length === 14 && tuned.speeds.every(({ crafts, want }) => Math.abs(crafts - want) <= 1), JSON.stringify(tuned.speeds));
   check('前の個数まで納めたセーブも、減らした後に打ち上げられる', tuned.done, tuned);
 
   // 5. 同梱のテスト用セーブ: 農業時代の終わりから産業時代へ
