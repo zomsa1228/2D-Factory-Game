@@ -1,4 +1,4 @@
-// 数値エディタ（2.68.0、入口は 2.69.2 からオプションの Mod）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/tuning-editor.js
+// 数値エディタ（2.68.0、入口は 2.96.0 からニューゲーム画面だけ）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/tuning-editor.js
 // PART=screens（画面だけ）・PART=game（数値のゲームへの反映だけ）・PART=recipes（レシピとフェーズだけ）で分けて試せる
 // Playwright が必要です（npm i playwright）。1つでも失敗したら終了コード 1
 const { chromium, devices } = require('playwright');
@@ -18,13 +18,17 @@ const SCREENS = [
   let fails = 0;
   const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${ok ? '' : extra}`); if (!ok) fails += 1; };
   const errors = [];
-  const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('factory-proto.tuning.v1') ?? '{}'));
+  // 変えた値は、作るワールドのセーブに入る。画面で変えた分は、はじめるときに渡る設定から読む
+  const saved = (page) => page.evaluate(() => window.titleScreen.tuning);
+  const world = async (page, tuning) => {
+    await page.evaluate((settings) => sessionStorage.setItem('factory-proto-pending-world', JSON.stringify({ settings })), { size: 'giant', seed: 12345, tutorial: true, tuning });
+    await page.goto(`${BASE}index.html`);
+    await page.waitForFunction(() => window.game?.hud && window.game.loop?.tickCount > 2);
+  };
   const field = (page, label) => page.getByLabel(label, { exact: true });
 
-  const openMods = async (page) => {
-    await page.locator('.title-menu__item', { hasText: 'オプション' }).click();
-    await page.getByRole('tab', { name: 'Mod', exact: true }).click();
-  };
+  const openNewGame = (page) => page.locator('.title-menu__item', { hasText: 'ニューゲーム' }).click();
+  const entry = (page) => page.getByRole('button', { name: /^数値エディタ/ });
   const finish = async () => {
     check('エラーが出ない', errors.length === 0, errors.join('\n'));
     await browser.close();
@@ -37,13 +41,22 @@ const SCREENS = [
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${BASE}index.html`);
-    await openMods(page);
-    check(`${name}: タイトルのメニューには無い`, await page.locator('.title-menu__item', { hasText: '数値エディタ' }).count() === 0);
-    await page.waitForTimeout(300);
-    const tabs = await page.evaluate(() => [...document.querySelectorAll('.options-tabs .tab, .tuning-entry .btn')].every((node) => { const r = node.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }));
-    check(`${name}: オプションのタブと入口が横にはみ出さない`, tabs);
-    if (OUT) await page.screenshot({ path: `${OUT}/${name}-mods.png` });
-    await page.getByRole('button', { name: '数値エディタを開く' }).click();
+    await page.locator('.title-menu__item', { hasText: 'オプション' }).click();
+    await page.getByRole('tab', { name: 'Mod', exact: true }).click();
+    check(`${name}: オプションの Mod には無い`, await entry(page).count() === 0);
+    await page.keyboard.press('Escape');
+    await page.locator('.options-tabs').waitFor({ state: 'hidden' });
+    await openNewGame(page);
+    await entry(page).waitFor();
+    await page.waitForTimeout(400);
+    const fit = await page.evaluate(() => {
+      const box = document.querySelector('.title-newgame');
+      const outside = [...box.querySelectorAll('button, input')].filter((node) => { const r = node.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight + 1; }).map((node) => node.textContent || node.id);
+      return { outside, scroll: box.scrollHeight - box.clientHeight };
+    });
+    check(`${name}: ニューゲーム画面に全部入る`, !fit.outside.length && fit.scroll <= 1, JSON.stringify(fit));
+    if (OUT) await page.screenshot({ path: `${OUT}/${name}-newgame.png` });
+    await entry(page).click();
     await page.locator('.tuning__row').first().waitFor();
     for (const tab of ['敵', '自然', '主人公', 'レシピ', 'フェーズ']) {
       await page.getByRole('tab', { name: tab, exact: true }).click();
@@ -67,8 +80,8 @@ const SCREENS = [
   page.on('pageerror', (error) => errors.push(error.message));
   const openEditor = async () => {
     await page.goto(`${BASE}index.html`);
-    await openMods(page);
-    await page.getByRole('button', { name: '数値エディタを開く' }).click();
+    await openNewGame(page);
+    await entry(page).click();
     await page.locator('.tuning__row').first().waitFor();
   };
   // レシピとフェーズ（仕様 #844）
@@ -136,8 +149,7 @@ const SCREENS = [
     const copied = await page.locator('.tuning__copy').inputValue();
     check('コピーに品物の名前と id が入る', !text && copied.includes('銅インゴット×5、石炭×1 [recipes.reinforced_iron_plate.inputs=copper_ingot:5,coal:1]') && copied.includes('[unlocks.storage_large=f3_foundry]'), copied);
 
-    await page.goto(`${BASE}index.html?title=0&seed=12345`);
-    await page.waitForFunction(() => window.game?.hud && window.game.loop?.tickCount > 2);
+    await world(page, await saved(page));
     const now = await page.evaluate(() => {
       const { data, hub, factory, handcraft } = game;
       const plate = data.recipes.get('reinforced_iron_plate');
@@ -166,11 +178,8 @@ const SCREENS = [
       return building.output;
     });
     check('変えた材料と時間で作れる', made?.item === 'reinforced_iron_plate' && made.amount === 1, JSON.stringify(made));
-    await page.evaluate(() => localStorage.setItem('factory-proto.tuning.v1', JSON.stringify({ 'recipes.reinforced_iron_plate.inputs': [{ item: 'none', amount: 1 }], 'recipes.iron_ingot.inputs': 5, 'unlocks.foundry': 'none', 'steps.f3_foundry.requirements': null })));
-    await page.goto(`${BASE}index.html?title=0&seed=12345`);
-    await page.waitForFunction(() => window.game?.hud && window.game.loop?.tickCount > 2);
+    await world(page, { 'recipes.reinforced_iron_plate.inputs': [{ item: 'none', amount: 1 }], 'recipes.iron_ingot.inputs': 5, 'unlocks.foundry': 'none', 'steps.f3_foundry.requirements': null });
     check('壊れたレシピ・フェーズの値は無視する', await page.evaluate(() => game.data.recipes.get('reinforced_iron_plate').inputs.length === 2 && game.hub.taskById('f3_foundry').unlocks[0] === 'foundry'));
-    await page.evaluate(() => localStorage.removeItem('factory-proto.tuning.v1'));
   }
 
   if (PART !== 'game') await recipesAndPhases();
@@ -201,67 +210,80 @@ const SCREENS = [
     await field(page, '動く速さ 歩く速さ').fill('6');
   }
   await page.locator('.tuning .ui-close-x').click();
-  check('打ちかけの値も、閉じると保存される', (await saved(page))['player.walkSpeed'] === 6, JSON.stringify(await saved(page)));
-  check('Modタブに変えた件数が出る', (await page.locator('.tuning-entry').textContent()).includes('5件'));
+  check('打ちかけの値も、閉じると入る', (await saved(page))['player.walkSpeed'] === 6, JSON.stringify(await saved(page)));
+  check('入口に変えた件数が出る', (await entry(page).textContent()).includes('5件'));
 
-  const play = async (query = '') => {
-    await page.goto(`${BASE}index.html?title=0&creative=1&seed=12345${query}`);
-    await page.waitForFunction(() => window.game?.hud && window.game.loop?.tickCount > 2);
-    return page.evaluate(() => {
-      const { config, biomes } = game.data;
-      const kinds = {};
-      for (const chunk of game.layout.world?.chunks?.values?.() ?? []) for (const { kind, x, z } of chunk.decorations) {
-        const key = `${game.layout.terrain.biomeAt(x, z).id}:${kind}`;
-        kinds[key] = (kinds[key] ?? 0) + 1;
-      }
-      return { notice: game.enemies.config.noticeRange, walk: config.player.walkSpeed, plains: biomes.find(({ id }) => id === 'plains').rocks, kinds };
-    });
-  };
-  const tuned = await play();
-  check('敵・主人公・自然の値がゲームに入る', tuned.notice === 7 && tuned.walk === 6 && tuned.plains === 0, JSON.stringify(tuned));
+  const look = () => page.evaluate(() => {
+    const { config, biomes, tuning } = game.data;
+    const kinds = {};
+    for (const chunk of game.layout.world?.chunks?.values?.() ?? []) for (const { kind, x, z } of chunk.decorations) {
+      const key = `${game.layout.terrain.biomeAt(x, z).id}:${kind}`;
+      kinds[key] = (kinds[key] ?? 0) + 1;
+    }
+    return { notice: game.enemies.config.noticeRange, walk: config.player.walkSpeed, plains: biomes.find(({ id }) => id === 'plains').rocks, kinds, tuning, saved: game.saveSystem.serialize().tuning };
+  });
+  const started = () => page.waitForFunction(() => window.game?.hud && window.game.loop?.tickCount > 2);
+  // 画面の「はじめる」から始める
+  await page.locator('#title-seed').fill('12345');
+  await page.locator('.title-newgame__start').click();
+  await started();
+  const tuned = await look();
+  check('敵・主人公・自然の値がゲームに入り、セーブに残る', tuned.notice === 7 && tuned.walk === 6 && tuned.plains === 0 && Object.keys(tuned.saved).length === 5, JSON.stringify(tuned));
   check('草原の石が無くなる', !tuned.kinds['plains:rock'], JSON.stringify(tuned.kinds));
+  await page.evaluate(() => { game.panels.optionsTab = 'mods'; game.panels.open('options'); });
+  check('ゲーム中は開けない', await entry(page).count() === 0 && await page.getByText('数値エディタ').count() === 0);
+  const text = await page.evaluate(() => { game.panels.close(); game.saveSystem.saveToBrowser(); return game.saveSystem.exportText(); });
+  await page.goto(`${BASE}index.html?title=0`);
+  await started();
+  check('続きから始めても同じ値', (await look()).notice === 7);
+
+  // 端末で共通だったころの値: そのころのセーブだけに効き、新しいワールドには効かない
+  await page.evaluate(() => localStorage.setItem('factory-proto.tuning.v1', JSON.stringify({ 'enemies.noticeRange': 8 })));
+  await world(page, undefined);
+  const plain = await look();
+  check('新しいワールドは標準の値で始まる', plain.notice === 12 && plain.walk === 4.5 && plain.kinds['plains:rock'] > 0 && Object.keys(plain.saved).length === 0, JSON.stringify(plain));
+  const load = async (save) => {
+    await Promise.all([page.waitForNavigation(), page.evaluate((value) => { game.saveSystem.loadFromText(value); }, save)]);
+    await started();
+    return look();
+  };
+  const back = await load(text);
+  check('同じ地形でも、値の違うセーブを読むと、そのセーブの値になる', back.notice === 7 && back.walk === 6, JSON.stringify(back));
+  const old = JSON.parse(text);
+  delete old.tuning;
+  const kept = await load(JSON.stringify(old));
+  check('前の版のセーブは、端末にあった値のまま', kept.notice === 8 && kept.walk === 4.5 && kept.saved['enemies.noticeRange'] === 8, JSON.stringify(kept));
+  await Promise.all([page.waitForNavigation(), page.evaluate(() => { game.resetWorld(); })]);
+  await started();
+  check('ワールドを最初からにしても、値は残る', (await look()).notice === 8);
 
   // 小さい固定ワールドは木と石の番号が変わらない
-  const legacy = () => page.evaluate(async () => {
+  check('小さい固定ワールドの木と石は変わらない', await page.evaluate(async () => {
     const { loadGameData } = await import('./src/core/dataLoader.js');
     const { generateWorld } = await import('./src/world/worldGenerator.js');
     const { BuildGrid } = await import('./src/world/buildGrid.js');
-    const run = async (options) => {
-      const data = await loadGameData(options);
+    const run = async (tuning) => {
+      const data = await loadGameData({ tuning });
       const size = 96;
       return JSON.stringify(generateWorld({ ...data.config.world, sizeX: size, sizeZ: size, seed: 7 }, new BuildGrid(size, size), { width: 4, depth: 4 }, data.biomes).decorations);
     };
-    return (await run({ tuned: true })) === (await run({ tuned: false }));
-  });
-  check('小さい固定ワールドの木と石は変わらない', await legacy());
+    return (await run({ 'biomes.plains.rocks': 0, 'biomes.plains.trees': 0 })) === (await run({}));
+  }));
 
   await openEditor();
+  await page.getByLabel('気づく距離を減らす', { exact: true }).click();
   await page.getByRole('button', { name: '全部標準に戻す' }).click();
   await page.locator('.guard-dialog').getByRole('button', { name: '標準に戻す' }).click();
   check('全部標準に戻せる', Object.keys(await saved(page)).length === 0);
-  await page.keyboard.press('Escape');
-  check('Esc はエディタだけを閉じる', await page.locator('.tuning').count() === 0 && await page.locator('.tuning-entry').isVisible());
-  const plain = await play();
-  check('戻すと標準の値で始まる', plain.notice === 12 && plain.walk === 4.5 && plain.kinds['plains:rock'] > 0, JSON.stringify(plain));
-  // ゲーム中のオプションからも開ける。変えるまでは「再読み込みして反映」を出さない
-  const entry = page.locator('.tuning-entry');
-  await page.evaluate(() => { game.panels.optionsTab = 'mods'; game.panels.open('options'); });
-  check('変えていなければ再読み込みを出さない', await entry.getByRole('button', { name: '再読み込みして反映' }).count() === 0);
-  await entry.getByRole('button', { name: '数値エディタを開く' }).click();
   await field(page, '気づく距離 気づく距離').fill('8');
-  if (OUT) await page.screenshot({ path: `${OUT}/in-game.png` });
   await page.keyboard.press('Escape');
-  check('ゲーム中: 1回目の Esc は欄を確定する', await page.locator('.tuning').count() === 1 && (await saved(page))['enemies.noticeRange'] === 8);
+  check('1回目の Esc は欄を確定する', await page.locator('.tuning').count() === 1 && (await saved(page))['enemies.noticeRange'] === 8);
   await page.keyboard.press('Escape');
-  check('ゲーム中: 2回目の Esc でオプションに戻る', await page.locator('.tuning').count() === 0 && await page.evaluate(() => game.panels.isOpen));
-  if (OUT) await page.screenshot({ path: `${OUT}/in-game-mods.png` });
-  await Promise.all([page.waitForNavigation(), entry.getByRole('button', { name: '再読み込みして反映' }).click()]);
-  await page.waitForFunction(() => window.game?.hud && window.game.loop?.tickCount > 2);
-  check('再読み込みで値が入る', await page.evaluate(() => game.enemies.config.noticeRange) === 8);
+  check('2回目の Esc でニューゲーム画面に戻る', await page.locator('.tuning').count() === 0 && await entry(page).isVisible());
 
   // 使えない値が残っていても、その値を無視して始まる
-  await page.evaluate(() => localStorage.setItem('factory-proto.tuning.v1', JSON.stringify({ 'enemies.noticeRange': 'x', 'player.walkSpeed': 9999, 'none.path': 1 })));
-  const broken = await play();
+  await world(page, { 'enemies.noticeRange': 'x', 'player.walkSpeed': 9999, 'none.path': 1 });
+  const broken = await look();
   check('壊れた値は無視する', broken.notice === 12 && broken.walk === 4.5, JSON.stringify(broken));
   await finish();
 })();
