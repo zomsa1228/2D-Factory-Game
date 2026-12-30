@@ -316,7 +316,9 @@ body {
   inset: 0;
   display: grid;
   place-items: center;
+  align-content: center;
   font-size: 10px;
+  line-height: 1; /* 行の高さが枠を超えると、文字の下が切れる */
   text-shadow: 0 1px 0 #000;
 }
 
@@ -4000,9 +4002,14 @@ body.is-touch .xfer-ghost { margin-top: -64px; width: 52px; height: 52px; }
 @media (orientation: landscape) and (max-height: 520px) {
   .gear-slot--back { left: 6px; }
   .gear-slot--parachute { right: 6px; }
+}
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  /* 枠の高さ（文字を入れて60px）より間を広く取る。詰めると下の枠が上の枠の文字に重なる */
   .gear-slot--head { top: 1%; }
-  .gear-slot--body, .gear-slot--hand { top: 25%; }
-  .gear-slot--back, .gear-slot--parachute { top: 49%; }
+  .gear-slot--body { top: 28%; }
+  .gear-slot--back { top: 55%; }
+  .gear-slot--hand { top: 19%; }
+  .gear-slot--parachute { top: 46%; }
   .gear-slot--foot { top: 73%; }
 }
 
