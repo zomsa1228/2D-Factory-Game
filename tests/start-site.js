@@ -56,6 +56,13 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
         await Promise.all([other.waitForNavigation({ timeout: 90000 }), other.evaluate((saved) => { window.game.saveSystem.loadFromText(saved, { force: true }); }, text)]);
         await ready(other);
         const after = await site(other);
+        // 廃止した標準（2048）で作ったワールドも、大きさを変えずに開ける。次に作る大きさは通常が選ばれる（仕様 #164）
+        const old = await other.evaluate(() => {
+          window.game.panels.open('save');
+          const select = document.querySelector('#new-world-size');
+          return { size: window.game.worldConfig.size, side: window.game.worldConfig.sizeX, options: [...select.options].map((option) => option.value).join(), chosen: select.value };
+        });
+        check('標準のセーブはそのまま開け、新しく作るのは通常と無限だけ', old.size === 'huge' && old.side === 2048 && old.options === 'giant,endless' && old.chosen === 'giant', old);
         check('読み込むと同じ所に Hub がある', after.built && after.hub.x === before.hub.x && after.hub.z === before.hub.z && after.chosen === startBiome, { before, after });
         await other.context().close();
       }
@@ -80,11 +87,13 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
       const boxes = [...document.querySelectorAll('[data-biome], #title-world-name, #title-seed, .title-newgame__start')].map((node) => node.getBoundingClientRect());
       document.querySelector('[data-biome="hills"]').click();
       return {
+        sizes: [...document.querySelectorAll('[data-size]')].map((node) => node.dataset.size + (node.getAttribute('aria-pressed') === 'true' ? '*' : '')).join(), names: [...document.querySelectorAll('[data-size] .title-size__name')].map((node) => node.textContent).join(),
         first, levels: [...document.querySelectorAll('[data-biome] .title-size__detail')].map((node) => (node.offsetHeight ? node.textContent : '')).join(), count: boxes.length - 3, chosen: [...document.querySelectorAll('[data-biome][aria-pressed="true"]')].map((node) => node.dataset.biome),
         inside: boxes.every((box) => box.top >= 0 && box.bottom <= window.innerHeight && box.left >= 0 && box.right <= window.innerWidth), size: [...document.querySelectorAll('[data-biome]')].map((node) => node.getBoundingClientRect()).every((box) => box.width >= 44 && box.height >= 44),
       };
     });
     check(`${width}×${height}: 6つから選べて、難しさが出て、最初は草原`, view.count === 6 && view.first === 'plains' && view.levels === 'やさしい,ふつう,ふつう,ふつう,むずかしい,むずかしい' && view.chosen.join() === 'hills', view);
+    check(`${width}×${height}: 大きさは通常と無限の2つで、最初は通常`, view.sizes === 'giant*,endless' && view.names === '通常,無限', view);
     check(`${width}×${height}: 全部画面に入り、44px 以上`, view.inside && view.size, view);
     if (width === 1280) {
       await page.fill('#title-seed', '12345');

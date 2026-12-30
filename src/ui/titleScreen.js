@@ -310,7 +310,7 @@ export class TitleScreen {
   async showNewGame() {
     await Promise.all([this.configReady, saveStore.init()]); // クラウドのセーブも確かめてから（2026-12-08）
     const world = this.config?.world ?? { sizes: {} };
-    // 選べるのは標準・広大・無限だけ（2026-12-16 ユーザー決定。legacy は古いセーブ用）
+    // 選べるのは通常・無限だけ（2026-12-30 ユーザー決定。legacy は古いセーブ用）
     const sizes = Object.entries(world.sizes ?? {}).filter(([, entry]) => !entry.legacy);
     const hadSave = Boolean(this.browserSave());
     const preferred = world.newSize ?? world.size;

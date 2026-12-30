@@ -3943,7 +3943,7 @@ export class Panels {
   newWorldSection(setStatus) {
     const game = this.game;
     const world = game.worldConfig;
-    // 選べるのは標準・広大・無限だけ（2026-12-16 ユーザー決定。legacy は古いセーブ用）
+    // 選べるのは通常・無限だけ（2026-12-30 ユーザー決定。legacy は古いセーブ用）
     const sizes = Object.entries(world.sizes ?? {}).filter(([, entry]) => !entry.legacy);
     const preferred = sizes.some(([id]) => id === world.size) ? world.size : world.newSize;
     // 無限ワールド（endless）は1辺の長さが無いので「どこまでも続く」と書く

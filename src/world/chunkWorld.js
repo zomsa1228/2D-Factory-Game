@@ -290,7 +290,7 @@ export class ChunkedWorld {
       return Math.max(0, ...ores.map(distance)) * 1000 + Math.max(0, ...waters.map(distance));
     };
 
-    // 中央に近い方から順に見る（大きいワールドでも、探すのは標準サイズの広さまで）
+    // 中央に近い方から順に見る（大きいワールドでも、探すのは真ん中の2048四方まで）
     const step = 8;
     const reachCells = Math.min(1024, this.endless ? Infinity : Math.min(this.sizeX, this.sizeZ) / 2) - 32;
     const spots = [];
