@@ -136,6 +136,10 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 
 ---
 
+## Universal Animation Library 2（主人公の剣・種まき・収穫の動き）
+
+`assets/hero.glb`（と `assets/heroGlbData.js`）の主人公の剣の3連続・種まき・収穫の動きは、Quaternius（https://quaternius.com/ ）の Universal Animation Library 2 無料版（https://quaternius.com/packs/universalanimationlibrary2.html ）を主人公の骨格に移し替えて作っています。CC0 1.0 Universal（パブリックドメイン、https://creativecommons.org/publicdomain/zero/1.0/ ）。元のファイルは同梱していません。
+
 ## Poly Pizza の3Dモデル（家畜）
 
 `assets/animals/animalGlbData.js` の家畜のモデルは Poly Pizza（https://poly.pizza/ ）から入手しました。使う動きだけ残し、大きさ・向き・材質を変えています。

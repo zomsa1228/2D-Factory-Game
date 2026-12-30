@@ -144,6 +144,8 @@ function sizeNameOf(worldBase, side) {
 }
 
 /** 攻撃ボタンで使う武器の種類（それ以外の装備は「使う」ボタン） */
+/** 剣の踏み込みを、相手の体の端からこの距離（マス）で止める */
+const LUNGE_GAP = 0.9;
 const WEAPON_TYPES = new Set(['melee', 'thrust', 'single', 'shotgun', 'auto', 'bow']);
 const FP_TYPES = new Set(['single', 'shotgun', 'auto', 'bow']); // 構え（一人称）で撃てる武器
 const isTouchDrag = (event) => event?.pointerType === 'touch';
@@ -366,6 +368,13 @@ class Game {
     this.bgm = new BgmSystem(this);
     // Hub を建てるまでは、脱出ポッドの周りの円の外へ出られず、Hub もその中にだけ建てられる（2026-12-24 ユーザー）
     this.player.areaLimit = () => this.startArea;
+    // 剣の踏み込みは、前にいる相手の手前（体の端まで LUNGE_GAP マス）で止める
+    this.player.lungeBlocked = (x, z) => this.combat.targets().some(({ center, radius }) => {
+      const dx = center.x - this.player.position.x;
+      const dz = center.z - this.player.position.z;
+      const distance = Math.hypot(dx, dz);
+      return Math.abs(center.y - this.player.position.y) < 2.5 && distance - radius < LUNGE_GAP && dx * x + dz * z > distance * 0.5;
+    });
     this.player.onAreaLimit = () => {
       const now = performance.now();
       if (now - (this.areaLimitToastAt ?? -Infinity) < 6000) return;
@@ -2119,13 +2128,25 @@ class Game {
     const planted = this.farm.plant(spot.x, spot.z, item, this.creative ? Infinity : this.inventory.count(item));
     if (planted && !this.creative) this.inventory.remove(item, planted);
     this.fpAim?.playTool('use');
+    if (planted) {
+      const cells = this.farm.plotCells(spot.x, spot.z); // 畑（2×2）の真ん中を向く
+      this.handWork('plant', cells.reduce((sum, c) => sum + c.x + 0.5, 0) / cells.length, cells.reduce((sum, c) => sum + c.z + 0.5, 0) / cells.length);
+    }
   }
 
-  /** 手に持ったクワ・鎌を (x, z) へ向かって1回振る */
-  swingHandTool(x, z) {
+  /** 素手の畑仕事（plant = 種まき、harvest = 収穫）の動きを、(x, z) を向いて見せる。三人称だけ */
+  handWork(name, x, z) {
+    if (this.fpAim?.eyeMode || this.player.horizontalSpeed > 0.3) return;
+    this.player.facingAngle = Math.atan2(-(x - this.player.position.x), -(z - this.player.position.z));
+    this.playerModel.act?.(name);
+  }
+
+  /** 手に持ったクワ・鎌を (x, z) へ向かって1回振る。bare があれば、振る代わりに素手の動きをする（一人称は振る） */
+  swingHandTool(x, z, bare = null) {
     const item = this.hotbar.selectedEntry?.item;
     this.player.facingAngle = Math.atan2(-(x - this.player.position.x), -(z - this.player.position.z));
     if (this.fpAim?.eyeMode) this.fpAim.startSlash(item, heldEquip(this));
+    else if (bare) this.handWork(bare, x, z);
     else this.playerModel.slash?.();
     this.audio?.play(heldToolTarget(this) === 'farm' ? 'stepSoil' : 'swingDagger', heldToolTarget(this) === 'farm' ? { volume: 0.7, rate: 0.8 } : { volume: 0.5 });
   }
@@ -2145,7 +2166,7 @@ class Game {
 
   doFarmAction(target) {
     const farm = this.farm;
-    if (targetGroup(target) === 'farm') this.swingHandTool(target.markerPosition.x, target.markerPosition.z);
+    if (targetGroup(target) === 'farm') this.swingHandTool(target.markerPosition.x, target.markerPosition.z, target.action === 'harvest' ? 'harvest' : null);
     if (target.action === 'gate') {
       target.building.open = !target.building.open;
       farm.version += 1;
@@ -2991,6 +3012,11 @@ class Game {
       // 一人称の間はキャラが隠れているので、手前の剣・槍がキャラと同じ振り（heroWeapons の SLASHES）をして当たる瞬間を返す（2026-12-16）
       const fpContact = this.fpAim?.eyeMode ? this.fpAim.startSlash(this.hotbar.selectedEntry?.item, equip) : null;
       const delay = fpContact ?? this.playerModel.slash?.() ?? 0;
+      const step = fpContact === null ? this.playerModel.currentSlash?.() : null;
+      if (step?.clip) {
+        this.player.faceTowards(normalizeAngle(angle + Math.PI), step.hold); // 踏み込む間は向きを変えない
+        if (step.step) this.player.startLunge(Math.sin(angle), Math.cos(angle), step.step);
+      }
       this.combat.setCooldown(tick, equip);
       this.pendingStrike = { equip, angle, due: performance.now() + delay * 1000 };
       if (delay <= 0) this.resolvePendingAttacks();
