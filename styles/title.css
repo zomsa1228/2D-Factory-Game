@@ -326,7 +326,8 @@
 }
 
 .title-newgame__sizes--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.title-newgame__sizes--biomes .title-size { min-height: 44px; align-items: center; }
+.title-newgame__sizes--biomes .title-size { min-height: 44px; align-content: center; }
+.title-newgame__sizes--biomes .title-size__detail { display: block; font-size: 10px; }
 
 .title-size {
   display: grid;
@@ -539,8 +540,10 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
 @media (orientation: landscape) and (min-width: 601px) {
   .title-screen.is-newgame .title-side { width: min(420px, 100%); }
   .title-newgame__sizes--biomes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .title-newgame__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (orientation: landscape) and (max-height: 800px) {
+  .title-newgame { gap: 8px; }
   .title-screen.is-newgame .title-brand__name { font-size: clamp(32px, calc(6 * var(--vw, 1vw)), 80px); }
 }
 

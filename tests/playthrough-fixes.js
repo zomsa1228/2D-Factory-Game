@@ -233,7 +233,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
   await page.evaluate(() => game.panels.close());
   check('ポップアップ: 画面を閉じると消える', !(await popup()).shown);
 
-  // 木の間隔: 生成の版 6 では、木の隣（斜めも）に木も岩も無い。残る木の位置と岩は、版 5 と同じ
+  // 木の間隔: 生成の版 6 では、木の隣（斜めも）に木も岩も無い。残る木の位置と岩は、間隔を空けないときと同じ
   const trees = await page.evaluate(async () => {
     const live = game.renderer.chunkedWorld;
     const make = (generator) => new live.constructor({ ...game.worldConfig, generator }, game.data.biomes, live.hubSize);
@@ -245,7 +245,9 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
       return cells;
     };
     const started = performance.now();
-    const before = read(make(5));
+    const dense = make(6);
+    dense.spacedTrees = () => () => true;
+    const before = read(dense);
     const middle = performance.now();
     const after = read(make(6));
     const touching = [...after.values()].filter((d) => d.kind === 'tree' && [-1, 0, 1].some((dx) => [-1, 0, 1].some((dz) => (dx || dz) && after.has(`${d.x + dx},${d.z + dz}`)))).length;

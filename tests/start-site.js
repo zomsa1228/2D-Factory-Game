@@ -1,4 +1,4 @@
-// 始まりのバイオームを選んで降りる（仕様 #849）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/start-site.js
+// 始まりのバイオームを選んで降りる（仕様 #849）ことと、ワールド名（仕様 #832）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/start-site.js
 // Playwright が必要です（npm i playwright）。1つでも失敗したら終了コード 1
 const { chromium } = require('playwright');
 const BASE = process.env.BASE_URL || 'http://localhost:8765/';
@@ -77,20 +77,37 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
       const warning = document.querySelector('.title-newgame__note--warn');
       warning.hidden = false;
       warning.textContent = 'ブラウザ内のセーブ（前回の続き）は新しいワールドで上書きされます。';
-      const boxes = [...document.querySelectorAll('[data-biome], .title-newgame__start')].map((node) => node.getBoundingClientRect());
+      const boxes = [...document.querySelectorAll('[data-biome], #title-world-name, #title-seed, .title-newgame__start')].map((node) => node.getBoundingClientRect());
       document.querySelector('[data-biome="hills"]').click();
       return {
-        first, count: boxes.length - 1, chosen: [...document.querySelectorAll('[data-biome][aria-pressed="true"]')].map((node) => node.dataset.biome),
-        inside: boxes.every((box) => box.top >= 0 && box.bottom <= window.innerHeight && box.left >= 0 && box.right <= window.innerWidth), size: boxes.slice(0, 6).every((box) => box.width >= 44 && box.height >= 44),
+        first, levels: [...document.querySelectorAll('[data-biome] .title-size__detail')].map((node) => (node.offsetHeight ? node.textContent : '')).join(), count: boxes.length - 3, chosen: [...document.querySelectorAll('[data-biome][aria-pressed="true"]')].map((node) => node.dataset.biome),
+        inside: boxes.every((box) => box.top >= 0 && box.bottom <= window.innerHeight && box.left >= 0 && box.right <= window.innerWidth), size: [...document.querySelectorAll('[data-biome]')].map((node) => node.getBoundingClientRect()).every((box) => box.width >= 44 && box.height >= 44),
       };
     });
-    check(`${width}×${height}: 6つから選べて、最初は草原`, view.count === 6 && view.first === 'plains' && view.chosen.join() === 'hills', view);
+    check(`${width}×${height}: 6つから選べて、難しさが出て、最初は草原`, view.count === 6 && view.first === 'plains' && view.levels === 'やさしい,ふつう,ふつう,ふつう,むずかしい,むずかしい' && view.chosen.join() === 'hills', view);
     check(`${width}×${height}: 全部画面に入り、44px 以上`, view.inside && view.size, view);
     if (width === 1280) {
       await page.fill('#title-seed', '12345');
+      await page.fill('#title-world-name', '  丘の　工場<b>1</b>  ');
       await page.click('.title-newgame__start');
       await ready(page);
       check('画面で選んだ丘陵で始まる', (await site(page)).chosen === 'hills');
+      // ワールド名（仕様 #832）: セーブに入り、セーブ画面で変えられ、タイトルのロードに出る
+      const nameNow = () => page.evaluate(() => JSON.parse(window.game.saveSystem.exportText()).world.name);
+      check('付けた名前がセーブに入る', await nameNow() === '丘の 工場<b>1</b>', await nameNow());
+      await page.evaluate(() => { window.game.story.introDone = true; window.game.panels.open('save'); });
+      await page.waitForSelector('#world-name');
+      check('セーブ画面に名前が出る', await page.inputValue('#world-name') === '丘の 工場<b>1</b>');
+      await page.fill('#world-name', '北の丘');
+      await page.press('#world-name', 'Tab');
+      check('セーブ画面で名前を変えられる', await nameNow() === '北の丘', await nameNow());
+      await page.goto(`${BASE}index.html`);
+      await page.waitForSelector('.title-menu__item', { timeout: 60000 });
+      await page.waitForTimeout(2500);
+      await page.evaluate(() => [...document.querySelectorAll('.title-menu__item')].find((node) => node.textContent.includes('ロード')).click());
+      await page.waitForSelector('.title-load__item--main');
+      const label = await page.textContent('.title-load__item--main .title-load__name');
+      check('タイトルのロードに名前が出る', label === '前回の続きから: 北の丘', label);
     }
     await page.context().close();
   }));

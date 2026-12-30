@@ -19,7 +19,7 @@ import { el } from './dom.js';
 import { icon } from './icons.js';
 import { padHint, setBindingResolvers } from './padGlyphs.js';
 import { refreshGuides, watchInputMode } from './inputGuide.js';
-import { seedFromText } from '../systems/worldSession.js';
+import { seedFromText, cleanWorldName, WORLD_NAME_MAX } from '../systems/worldSession.js';
 import { showEndlessWorldDialog } from './endlessWorldDialog.js';
 import { Panels } from './panels.js';
 import { TuningEditor } from '../editor/tuningEditor.js';
@@ -319,16 +319,17 @@ export class TitleScreen {
     const warning = el('p', { class: 'title-newgame__note title-newgame__note--warn' });
     const startButton = el('button', { class: 'title-newgame__start', type: 'button' }, [el('span', { text: 'はじめる' })]);
     const seedInput = el('input', { class: 'title-newgame__seed', type: 'text', id: 'title-seed', autocomplete: 'off', placeholder: '空欄でランダム' });
+    const nameInput = el('input', { class: 'title-newgame__seed', type: 'text', id: 'title-world-name', autocomplete: 'off', maxlength: WORLD_NAME_MAX, placeholder: '空欄でもよい' });
     const sizeButtons = sizes.map(([id, entry]) => el('button', {
       class: 'title-size', type: 'button', 'data-size': id, 'aria-pressed': String(id === selected),
       onclick: () => { selected = id; update(); },
     }, [el('span', { class: 'title-size__name', text: entry.name }), el('span', { class: 'title-size__detail', text: entry.endless ? 'どこまでも続く' : `${entry.side}×${entry.side}` })]));
     // 始まりのバイオーム（#849）。降りる場所は、選んだバイオームの中からゲームが決める
-    let startBiome = world.startBiomes?.[0];
-    const biomeButtons = (world.startBiomes ?? []).map((id) => el('button', {
+    let startBiome = Object.keys(world.startBiomes ?? {})[0];
+    const biomeButtons = Object.entries(world.startBiomes ?? {}).map(([id, level]) => el('button', {
       class: 'title-size', type: 'button', 'data-biome': id, 'aria-pressed': String(id === startBiome),
       onclick: () => { startBiome = id; update(); },
-    }, [el('span', { class: 'title-size__name', text: this.biomes.find((biome) => biome.id === id)?.name ?? id })]));
+    }, [el('span', { class: 'title-size__name', text: this.biomes.find((biome) => biome.id === id)?.name ?? id }), el('span', { class: 'title-size__detail', text: level })]));
     // チュートリアルあり／なしは、ここでだけ選ぶ（#745。Hub の画面では飛ばせない）
     let tutorial = true;
     const tutorialButtons = [[true, 'あり', '操作を一つずつ案内'], [false, 'なし', '案内なしで開始']].map(([value, name, detail]) => el('button', {
@@ -370,7 +371,7 @@ export class TitleScreen {
     };
     startButton.addEventListener('click', () => {
       const entry = world.sizes?.[selected];
-      const settings = () => ({ size: selected, seed: seedFromText(seedInput.value), startBiome, tutorial, tuning: this.tuning });
+      const settings = () => ({ name: nameInput.value, size: selected, seed: seedFromText(seedInput.value), startBiome, tutorial, tuning: this.tuning });
       if (entry?.endless) {
         // 無限ワールドは危険を並べた確認画面で同意してから作る（ゲームが無いのでJSON書き出しは出ない）
         showEndlessWorldDialog(null, document.body, () => this.start({ kind: 'new', settings: settings() }));
@@ -392,9 +393,15 @@ export class TitleScreen {
         el('span', { class: 'title-newgame__label', text: 'ワールドの大きさ' }),
         el('div', { class: 'title-newgame__sizes' }, sizeButtons),
       ]),
-      el('label', { class: 'title-newgame__group', for: 'title-seed' }, [
-        el('span', { class: 'title-newgame__label', text: 'シード値（同じシードなら同じ地形）' }),
-        seedInput,
+      el('div', { class: 'title-newgame__pair' }, [
+        el('label', { class: 'title-newgame__group', for: 'title-world-name' }, [
+          el('span', { class: 'title-newgame__label', text: 'ワールド名' }),
+          nameInput,
+        ]),
+        el('label', { class: 'title-newgame__group', for: 'title-seed' }, [
+          el('span', { class: 'title-newgame__label', text: 'シード値（同じシードなら同じ地形）' }),
+          seedInput,
+        ]),
       ]),
       el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': '始まりのバイオーム' }, [
         el('span', { class: 'title-newgame__label', text: '始まりのバイオーム' }),
@@ -455,7 +462,7 @@ export class TitleScreen {
       this.click();
       this.start({ kind: 'continue' });
     } }, [
-      el('span', { class: 'title-load__name', text: '前回の続きから' }),
+      el('span', { class: 'title-load__name', text: saved?.world.name ? `前回の続きから: ${cleanWorldName(saved.world.name)}` : '前回の続きから' }),
       el('span', { class: 'title-load__detail', text: saved ? `${whenText ? `${whenText}・` : ''}${progressDetail ? `${progressDetail}・` : ''}${saveStore.cloudState === 'on' ? 'クラウド' : 'ブラウザ内'}のセーブ・${this.sizeName(saved.world)}・シード ${saved.world.seed}` : saveStore.hasOldSave ? OLD_SAVE_MESSAGE : 'ブラウザ内のセーブはまだありません' }),
     ]);
 

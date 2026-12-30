@@ -75,7 +75,7 @@ check('作る順番に関係なく同じ', nodesOf(a).every((node) => all.has(ke
 const near = [];
 for (const size of ['huge', 'endless']) {
   for (const seed of [1, 12345, 777777]) {
-    const worlds = base.startBiomes.map((startBiome) => new ChunkedWorld(makeWorldConfig(base, { size, seed, startBiome }), biomes, hubSize));
+    const worlds = Object.keys(base.startBiomes).map((startBiome) => new ChunkedWorld(makeWorldConfig(base, { size, seed, startBiome }), biomes, hubSize));
     const terrain = (world) => {
       const cells = [];
       for (let x = -600; x <= 600; x += 40) for (let z = -600; z <= 600; z += 40) {

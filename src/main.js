@@ -84,7 +84,7 @@ import { TouchControls } from './ui/touchControls.js';
 import { TitleScreen, shouldSkipTitle } from './ui/titleScreen.js';
 import { Benchmark, BENCHMARK_SEED, BENCHMARK_GENERATOR } from './systems/benchmark.js';
 import { saveStore } from './core/saveStore.js';
-import { readPendingWorld, clearPendingWorld, browserSaveWorld, makeWorldConfig, reloadIntoWorld, seedFromText } from './systems/worldSession.js';
+import { readPendingWorld, clearPendingWorld, browserSaveWorld, makeWorldConfig, reloadIntoWorld, seedFromText, cleanWorldName } from './systems/worldSession.js';
 import { migrateLegacyPipes } from './systems/pipeLinks.js';
 import { migrateFluidFuels, migrateGasRecipes, migrateOldRecipes } from './systems/fuelMigration.js';
 import { FarmWorld, CROPS, PLANTABLE, FERTILIZERS, TRANSFORMER_MODES, repeaterDelayText } from './systems/farmWorld.js';
@@ -927,7 +927,7 @@ class Game {
 
   resetWorld() {
     // 切った木なども元に戻すため、同じワールド設定で開き直す
-    this.switchWorld({ size: this.worldConfig.size, seed: this.worldConfig.seed, generator: this.worldConfig.generator, startBiome: this.worldConfig.startBiome, tuning: this.data.tuning });
+    this.switchWorld({ name: this.worldConfig.name, size: this.worldConfig.size, seed: this.worldConfig.seed, generator: this.worldConfig.generator, startBiome: this.worldConfig.startBiome, tuning: this.data.tuning });
   }
 
   /** セーブデータを適用する（saveSystem から呼ばれる） */
@@ -1069,6 +1069,7 @@ class Game {
       this.switchWorld({ size: world.size ?? sizeNameOf(this.data.config.world, world.sizeX), seed: world.seed, generator: world.generator ?? 1, startBiome: world.startBiome }, text ?? toAsciiJson(saved));
       return;
     }
+    this.worldConfig.name = cleanWorldName(world.name);
     this.stopMining();
     if (this.buildMode.active) this.buildMode.exit();
     this.panels.close();

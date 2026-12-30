@@ -148,6 +148,7 @@ export class SaveSystem {
       // 進行度（2026-12-16。フェーズは番号だけで持つ。セーブ画面・タイトルの表示用。読み込みには使わない。先頭近くに置いて全体を読まずに取り出せるようにする）
       progress: game.hub?.progressNumbers?.() ?? null,
       world: {
+        ...(game.worldConfig.name ? { name: game.worldConfig.name } : {}),
         seed: game.worldConfig.seed,
         size: game.worldConfig.size,
         sizeX: game.worldConfig.sizeX,

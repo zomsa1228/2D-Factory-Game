@@ -63,7 +63,7 @@ export function browserSaveWorld() {
 }
 
 /**
- * 設定（{ size, seed, startBiome }）から、生成に使うワールド設定を作る
+ * 設定（{ name, size, seed, startBiome }）から、生成に使うワールド設定を作る
  * @param {object} base config.json の world
  */
 export function makeWorldConfig(base, settings = {}) {
@@ -82,9 +82,13 @@ export function makeWorldConfig(base, settings = {}) {
   // 2.103.0（2026-12-30）: 新しいワールドは 6（鉄・銅・石灰岩・石炭の鉱床が2つ1組で並び、原油・石英・ボーキサイト・硫黄が4分の3の距離に近づく。仕様 #851。
   // 地形は始まりの場所を特別扱いせずに作り、選んだバイオーム startBiome の中から降りる場所を選ぶ。仕様 #849）
   const generator = Number(settings.generator ?? 6);
-  const startBiome = generator >= 6 ? (base.startBiomes?.includes(settings.startBiome) ? settings.startBiome : base.startBiomes?.[0]) : undefined;
-  return { ...base, size, seed, startBiome, sizeX: side, sizeZ: side, endless, generator, chunkedWorld: endless || Boolean(entry?.chunked) || generator >= 2 };
+  const startBiome = generator >= 6 ? (base.startBiomes?.[settings.startBiome] ? settings.startBiome : Object.keys(base.startBiomes ?? {})[0]) : undefined;
+  return { ...base, name: cleanWorldName(settings.name), size, seed, startBiome, sizeX: side, sizeZ: side, endless, generator, chunkedWorld: endless || Boolean(entry?.chunked) || generator >= 2 };
 }
+
+/** ワールド名（仕様 #832）の長さの上限と、入力された名前の整え方。空なら名前なし */
+export const WORLD_NAME_MAX = 20;
+export const cleanWorldName = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, WORLD_NAME_MAX);
 
 /** 文字列のシード（数字以外も可）を32bitの数にする */
 export function seedFromText(text) {
