@@ -132,7 +132,7 @@ const OLD_SAVE = JSON.stringify({ format: 'factory-prototype-world', version: 1,
   });
   check('何も変わらない間は、エレベーターの画面を作り直し続けない', renders < 3, renders);
 
-  // ネジの手作りは製作機1台と同じ速さ。納品の個数を減らす前に多く納めたセーブも打ち上げられる（2.79.0）
+  // ネジの手作りは4工程・毎分120個（2.95.0）。納品の個数を減らす前に多く納めたセーブも打ち上げられる（2.79.0）
   const tuned = await page.evaluate(() => {
     const { hub, handcraft, data, inventory } = game;
     const screw = data.recipes.get('screw');
@@ -154,7 +154,7 @@ const OLD_SAVE = JSON.stringify({ format: 'factory-prototype-world', version: 1,
     for (let i = 0; i < 20000 && !hub.isDone('f8_motor'); i += 1) hub.tick();
     return { made, machine: (screw.outputs[0].amount * 60) / screw.seconds, done: hub.isDone('f8_motor') };
   });
-  check('ネジの手作りは製作機1台と同じ速さ', tuned.made === 40 && tuned.machine === 40, tuned);
+  check('ネジの手作りは4工程で毎分120個、製作機は毎分40個', tuned.made === 120 && tuned.machine === 40, tuned);
   check('前の個数まで納めたセーブも、減らした後に打ち上げられる', tuned.done, tuned);
 
   // 5. 同梱のテスト用セーブ: 農業時代の終わりから産業時代へ
