@@ -83,7 +83,7 @@ const PINCH = [0.0, -0.025, 0.1];
 const UNDER = { along: [0.5, 0.2, 0.85], back: [-0.25, -1, 0], shape: 'foreGrip', grip: [0.0, -0.035, 0.075] };
 const LEFT_HOLDS = {
   fore: UNDER, // 下から支える: 手のひらは上向き、指先は銃口の側、親指は左側、ほかの指は右側（2026-12-30 ユーザーの参考画像。指先を真横へ向けると手が逆向きに見える）
-  short: { ...UNDER, along: [0.8, 0.2, 0.4] }, // 前が短い銃（マシンピストル）: 指先が銃口の前へ出ないよう、右へ回す
+  short: { ...UNDER, along: [0.8, 0.2, 0.4] }, // 前が短い銃（マシンピストル）: 指先が銃口の前へ出たり、前のマガジンに刺さったりしないよう、右へ回す
   post: { along: [0.25, 0.25, 1], back: [-1, 0.12, 0], shape: 'fist', grip: [0, -0.047, 0.065] }, // 縦の前握り: 左側から握る
   handgun: { along: [0.35, 0.2, 0.9], back: [-1, -0.35, 0], shape: 'foreGrip', grip: [0.0, -0.03, 0.06] }, // 右手の下と左側を包む
   mag: { along: [0.35, 0.85, 0.3], back: [-1, 0.1, -0.2], shape: 'pinch', grip: PINCH },
@@ -966,6 +966,9 @@ export class FirstPersonAim {
       const z = Math.min(points.muzzle.z - 0.02, Math.max(points.muzzle.z * 0.62, magFront + 0.03));
       points.fore = new Vector3(0, under(z), z);
     }
+    // 支える所のすぐ前にマガジンがある銃（PPSh-41）も、指先がマガジンに刺さらないよう右へ回す
+    const magAt = parts.mag ? gunBox(parts.mag).min.z - points.fore.z : Infinity;
+    const magAhead = magAt > -0.02 && magAt < 0.14;
     gunNode.scaling.setAll(s);
     const root = new TransformNode('fp_view', scene);
     root.parent = camera;
@@ -1013,7 +1016,7 @@ export class FirstPersonAim {
     // 替えのマガジン（部品が分かれていない銃は、抜く・差す物をこれで見せる）と、手に持つ1発
     const handgun = Boolean(spec.handgun);
     const twoHandGrip = handgun && !foreGripHandgun; // 左手を右手に添える（拳銃・リボルバー）
-    const leftHold = LEFT_HOLDS[twoHandGrip ? 'handgun' : POST_GRIP.has(weaponId) ? 'post' : foreGripHandgun ? 'short' : 'fore'];
+    const leftHold = LEFT_HOLDS[twoHandGrip ? 'handgun' : POST_GRIP.has(weaponId) ? 'post' : foreGripHandgun || magAhead ? 'short' : 'fore'];
     const dark = material(scene, 'fp_mag_mat', '#2a2d30', 0.2);
     const magSize = handgun ? { width: 0.022, height: 0.1, depth: 0.03 }
       : equip?.reloadStyle === 'belt' ? { width: 0.09, height: 0.11, depth: 0.12 } : { width: 0.03, height: 0.15, depth: 0.07 };

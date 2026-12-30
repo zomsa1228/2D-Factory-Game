@@ -195,6 +195,26 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     check(`一人称 ${id}: 先台を支える手は、指を銃の形に合わせる`, r.fitted === (kind === 'fore' || kind === 'short'), r);
   }
 
+  // ドラムマガジン: 弾は銃身と平行に並ぶので、円盤の軸も銃身と平行（左右に広く、前後に薄い）
+  for (const id of ['gun_thompson', 'gun_rpk74', 'gun_aa12', 'gun_ppsh41']) {
+    await page.evaluate((item) => hold(item), id);
+    const size = await (await page.waitForFunction((item) => {
+      step(1);
+      const view = game.fpAim.view;
+      const mag = view?.weaponId === item && view.gunNode.getDescendants(false).find((n) => /_(Magazine|Drum_Mag)$/.test(n.metadata?.gunPartName ?? ''));
+      if (!mag) return null;
+      const inv = BABYLON.Matrix.Invert(view.gunNode.computeWorldMatrix(true));
+      const at = [mag, ...mag.getDescendants(false)].filter((m) => m.getTotalVertices?.() && !/Ammo_Visible/.test(m.name)).flatMap((m) => {
+        const M = m.computeWorldMatrix(true).multiply(inv);
+        const p = m.getVerticesData('position');
+        return Array.from({ length: p.length / 3 }, (_, i) => BABYLON.Vector3.TransformCoordinates(BABYLON.Vector3.FromArray(p, i * 3), M));
+      });
+      const span = (k) => Math.max(...at.map((p) => p[k])) - Math.min(...at.map((p) => p[k]));
+      return { x: span('x'), z: span('z') };
+    }, id, { timeout: 20000, polling: 60 })).jsonValue();
+    check(`${id}: ドラムの円盤が銃口の側を向く`, size.x > 0.12 && size.z < 0.1, size);
+  }
+
   // 斧はモデルの中心と柄の位置がずれている。手の位置に本当に柄があるか、三角形の断面で確かめる
   for (const id of ['axe', 'pickaxe', 'hoe', 'sickle', 'spear', 'fishing_rod', 'bow']) {
     const off = await page.evaluate(async (item) => {
