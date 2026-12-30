@@ -7,7 +7,8 @@ const SCREENS = [['PC', { viewport: { width: 1280, height: 720 } }], ['スマホ
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   let fails = 0;
-  await Promise.all(SCREENS.filter(([name]) => !process.env.SCREEN || name === process.env.SCREEN).map(async ([screen, options]) => {
+  // 秒数を測るので、画面は1つずつ動かす（同時だと描画の重さで5秒の計りが遅れる）
+  for (const [screen, options] of SCREENS.filter(([name]) => !process.env.SCREEN || name === process.env.SCREEN)) {
     const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${screen}: ${name} ${extra}`); if (!ok) fails += 1; };
     const page = await (await browser.newContext(options)).newPage();
     await require('./no-talk')(page);
@@ -34,8 +35,8 @@ const SCREENS = [['PC', { viewport: { width: 1280, height: 720 } }], ['スマホ
     await page.keyboard.press('F9');
     check('Hub を建てる前は出ない', await page.evaluate(() => document.querySelector('.bgm-title').hidden && !window.shown.length));
 
-    /** 出てくる動きが終わるまで待つ */
-    const settled = () => page.evaluate(() => Promise.all(document.querySelector('.bgm-title').getAnimations().map((a) => a.finished)).then(() => {}));
+    /** 曲名と通知の、出てくる動きが終わるまで待つ */
+    const settled = () => page.evaluate(() => Promise.all([...document.querySelectorAll('.toast')].flatMap((node) => node.getAnimations()).map((a) => a.finished.catch(() => {}))).then(() => {}));
     const play = (biome) => page.evaluate((id) => { game.bgm.hubSeen = true; game.story.currentBiome = () => id; }, biome);
     const visible = (name) => page.waitForFunction((want) => { const node = document.querySelector('.bgm-title'); return !node.hidden && node.textContent.trim() === want; }, name, { timeout: 40000, polling: 100 }).then(() => true, () => false);
     await play('plains');
@@ -85,7 +86,8 @@ const SCREENS = [['PC', { viewport: { width: 1280, height: 720 } }], ['スマホ
     });
     check('ミュート・音量0では出ず、戻すと出る', JSON.stringify(quiet) === '[true,true,true,false]', JSON.stringify(quiet));
     check('エラーなし', errors.length === 0, errors.join(' / '));
-  }));
+    await page.close();
+  }
   await browser.close();
   process.exit(fails ? 1 : 0);
 })();
