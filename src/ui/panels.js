@@ -37,7 +37,7 @@ import { guide, guideText, inputMode } from './inputGuide.js';
 import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey, FP_FOV_RANGE } from '../systems/gameSettings.js';
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
 import { GEAR_SLOTS } from '../systems/gear.js';
-import { TOOL_TARGETS } from '../systems/handTools.js';
+import { HOTBAR_SIZE } from '../systems/hotbar.js';
 import { readInstalledMods, writeInstalledMods, parseModText, SAMPLE_MOD } from '../core/modLoader.js';
 import { SCALE_MAX, SCALE_MIN, autoViewScale, confirmViewScale, textZoom, viewMetrics, viewScale } from './viewScale.js';
 
@@ -160,6 +160,7 @@ export class Panels {
     if (!this.current) return;
     this.stopBindingCapture();
     this.current = null;
+    this.game.input?.consumeDigit(); // 画面の中で押した番号で、閉じたあとに持ち替えない
     this.itemPopup.hide();
     this.benchCraft?.setHolding(false);
     this.benchCraft = null;
@@ -331,14 +332,14 @@ export class Panels {
   renderInventory() {
     const { inventory, data } = this.game;
     const stacks = inventory.toStacks();
-    // 持ち物: 9×3 の枠にアイコンを置く。ドラッグ、または枠を押して選び別の枠を押すと移動（同じ物は重ね、違う物は入れ替え）。
+    // 持ち物: 9×3 の枠とホットバーの9枠にアイコンを置く。ドラッグ、または枠を押して選び別の枠を押すと移動（同じ物は重ね、違う物は入れ替え）。
     // 選んでいる間は下の帯で数を決めて、空いた枠に置くとスタックを分けられる
     const pick = this.pickedInventoryIndex();
     const picked = pick !== null ? stacks[pick] : null;
     const pickedGear = picked ? this.game.gear.slotFor(picked.itemId) : null;
     const detail = guide('p', 'inventory-detail', picked
       ? `${data.itemName(picked.itemId)} ×${picked.amount}（全部で ${inventory.count(picked.itemId)}）。${pickedGear ? `左の「${data.itemName(picked.itemId)}」の装備枠を押すと装備します。` : ''}動かす先の枠を押してください`
-      : stacks.some(Boolean) ? '<kb>枠をドラッグするか、押して選んでから別の枠を押すと移動できます。</kb><touch>枠を押して選んでから別の枠を押すか、長押ししてドラッグすると移動できます。</touch><pad>[A]で枠を選び、移動先の枠で[A]を押すと移動できます。</pad>選んだら下の帯で数を決めて分けられます' : 'まだ何も持っていません。鉄鉱石の鉱床に近づいて採掘しましょう。', { 'aria-live': 'polite' });
+      : stacks.some(Boolean) ? '<kb>枠をドラッグするか、押して選んでから別の枠を押すと移動できます。枠にカーソルを合わせて 1〜9 で、ホットバーのその番号と入れ替わります。</kb><touch>枠を押して選んでから別の枠を押すか、長押ししてドラッグすると移動できます。</touch><pad>[A]で枠を選び、移動先の枠で[A]を押すと移動できます。</pad>選んだら下の帯で数を決めて分けられます' : 'まだ何も持っていません。鉄鉱石の鉱床に近づいて採掘しましょう。', { 'aria-live': 'polite' });
     const grid = this.inventoryGrid();
     return [
       this.header('持ち物', `${inventory.usedStacks()} / ${inventory.maxStacks} 枠を使用（1枠64個まで）`),
@@ -348,9 +349,8 @@ export class Panels {
       ]),
       el('div', { class: 'inventory-layout' }, [
         this.renderGearWindow(),
-        el('div', { class: 'inventory-main' }, [grid, detail]),
+        el('div', { class: 'inventory-main' }, [...grid, detail]),
       ]),
-      ...this.renderEquipment(),
       this.game.factory.features.has('cloud_storage')
         ? el('button', { class: 'btn', type: 'button', onclick: () => this.open('cloud'), text: 'クラウド倉庫を開く' })
         : null,
@@ -389,14 +389,19 @@ export class Panels {
     return key?.startsWith('inv:') ? Number(key.slice(4)) : null;
   }
 
-  /** 持ち物の 9×3 の枠（ドラッグ・選んで移動・分割ができる） */
+  /** 持ち物の枠（ドラッグ・選んで移動・分割ができる）。上に 9×3（バッグで9枠増える）、下にホットバーの9枠 */
   inventoryGrid() {
-    const { inventory } = this.game;
-    const grid = el('div', { class: 'slot-grid slot-grid--inventory', role: 'grid', 'aria-label': `持ち物（${inventory.maxStacks}枠）` });
-    for (let index = 0; index < inventory.maxStacks; index += 1) {
-      grid.append(this.transfer.slot(`inv:${index}`, inventorySlot(this.game, index), { label: inventory.slots[index] ? undefined : `空き枠 ${index + 1}` }));
-    }
-    return grid;
+    const { inventory, hotbar } = this.game;
+    const slot = (index, options = {}) => this.transfer.slot(`inv:${index}`, inventorySlot(this.game, index), options);
+    const grid = (className, label, slots) => el('div', { class: `slot-grid slot-grid--inventory${className}`, role: 'grid', 'aria-label': label }, slots);
+    const main = Array.from({ length: inventory.maxStacks - HOTBAR_SIZE }, (_, i) => slot(HOTBAR_SIZE + i, { label: inventory.slots[HOTBAR_SIZE + i] ? undefined : `空き枠 ${i + 1}` }));
+    const bar = Array.from({ length: HOTBAR_SIZE }, (_, i) => {
+      const name = hotbar.entry(i) ? `${hotbar.nameOf(hotbar.entry(i))} ${hotbar.entry(i).amount}個` : '空き枠';
+      const button = slot(i, { label: `ホットバー ${i + 1}: ${name}`, className: i === hotbar.selected ? 'is-held' : '' });
+      button.append(el('span', { class: 'slot__key kb-only', text: i + 1 }));
+      return button;
+    });
+    return [grid('', `持ち物（${main.length}枠）`, main), grid(' slot-grid--bar', 'ホットバー（9枠）', bar)];
   }
 
   /** 倉庫・設備・乗り物の画面の下に出す持ち物 */
@@ -407,8 +412,8 @@ export class Panels {
         el('h3', { class: 'panel__section xfer-inv-title', text: `持ち物（${inventory.usedStacks()} / ${inventory.maxStacks} 枠）` }),
         this.sortButton('inventory'),
       ]),
-      this.inventoryGrid(),
-      guide('p', 'panel__subtitle xfer-help', '<kb>アイコンをドラッグして出し入れ。右クリックで半分を選ぶ、Shift＋クリックかダブルクリックで反対側へ全部送る。押して選ぶと数を決めて分けられます。</kb><touch>アイコンを長押ししてドラッグで出し入れ。押して選ぶと下の帯で数を決め、置きたい枠を押して移動・分割できます。</touch><pad>[A]で枠を選び、移動先の枠で[A]を押すと移動。選んだら下の帯で数を決めて分けられます。</pad>'),
+      ...this.inventoryGrid(),
+      guide('p', 'panel__subtitle xfer-help', '<kb>アイコンをドラッグして出し入れ。右クリックで半分を選ぶ、Shift＋クリックかダブルクリックで反対側へ全部送る。押して選ぶと数を決めて分けられます。持ち物の枠にカーソルを合わせて 1〜9 で、ホットバーのその番号と入れ替わります。</kb><touch>アイコンを長押ししてドラッグで出し入れ。押して選ぶと下の帯で数を決め、置きたい枠を押して移動・分割できます。</touch><pad>[A]で枠を選び、移動先の枠で[A]を押すと移動。選んだら下の帯で数を決めて分けられます。</pad>'),
     ];
   }
 
@@ -524,58 +529,6 @@ export class Panels {
       ...GEAR_SLOTS.map(toolSlot),
     ]);
     return section;
-  }
-
-  /** 持ち物画面: 装備（ホットバーへの登録・仕様8-5） */
-  renderEquipment() {
-    const { inventory, data, hotbar } = this.game;
-    const equipItems = [...inventory.counts.entries()].filter(([itemId, amount]) => amount > 0 && hotbar.isEquipItem(itemId));
-    const TYPE_NAMES = { melee: '近接', single: '単発', auto: '連射', food: '回復' };
-    const rows = equipItems.map(([itemId, amount]) => {
-      const equip = data.items.get(itemId).equip;
-      const current = hotbar.slotOfItem(itemId);
-      const select = el('select', {
-        class: 'select',
-        'aria-label': `${data.itemName(itemId)}のスロット`,
-        onchange: (event) => {
-          const value = Number(event.target.value);
-          if (value < 0) hotbar.clear(current);
-          else hotbar.assign(value, itemId);
-          this.render();
-        },
-      }, [
-        el('option', { value: -1, text: '登録しない', selected: current < 0 }),
-        ...Array.from({ length: 9 }, (_, index) => index).filter((index) => !hotbar.isFixed(index)).map((index) => {
-          const occupant = hotbar.entry(index);
-          const label = occupant && occupant.item !== itemId ? `スロット${index + 1}（${hotbar.nameOf(occupant)}と入れ替え）` : `スロット${index + 1}`;
-          return el('option', { value: index, text: label, selected: current === index });
-        }),
-      ]);
-      const stats = equip.type === 'tool'
-        ? `手に持って使うと、${equip.target === 'grass' ? '周りの草をまとめて刈れる' : equip.target === 'lake' ? '池・川・海の水をくんで水パックにできる' : equip.target === 'trough' ? '近くの水源に水を入れられる' : `近くの${TOOL_TARGETS[equip.target].noun}に使える`}`
-        : equip.type === 'feed'
-        ? '家畜の餌'
-        : equip.type === 'seed'
-        ? '耕した畑に蒔く'
-        : equip.type === 'food'
-        ? `回復 ${equip.heal}`
-        : equip.type === 'chainsaw'
-        ? `伐採・半径 ${equip.radius}m・燃料 ${data.itemName(equip.fuel)}`
-        : equip.type === 'rock_bomb' || equip.type === 'detonator'
-        ? `足元に置く・爆発の半径 ${equip.radius}マス${equip.damage ? `・威力 ${equip.damage}` : ''}`
-        : `${TYPE_NAMES[equip.type]}・威力 ${equip.damage}・射程 ${equip.range}m${equip.type === 'auto' ? `・毎秒${Math.round(1 / equip.cooldownSeconds)}発` : ''}`;
-      return el('li', { class: 'equip-row' }, [
-        itemIcon(data, itemId),
-        el('div', { class: 'equip-row__name' }, [el('div', { text: `${data.itemName(itemId)}${amount > 1 ? ` ×${amount}` : ''}` }), el('div', { class: 'equip-row__meta', text: stats })]),
-        select,
-      ]);
-    });
-    return [
-      el('h3', { class: 'save-section__title', text: '武器・道具（ホットバーに登録）' }),
-      rows.length
-        ? el('ul', { class: 'craft-list' }, rows)
-        : guide('p', 'panel__empty', '武器と道具は装備製作台、銃のアタッチメントはガンスミス台で作れます。食べ物（目玉焼き・焼き魚など）は調理機で作れます（手に入れると空きスロットへ自動で入ります）。ピッケルは鉱石、斧は木、クワは畑、鎌は草を、ホットバーで手に持っている間だけ選べます。手を空けると設備を選べます。ソナーは{sonar}でいつでも使えます。'),
-    ];
   }
 
   /* ---------------- 設備 ---------------- */

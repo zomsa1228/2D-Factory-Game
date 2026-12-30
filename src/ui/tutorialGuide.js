@@ -519,7 +519,7 @@ export class TutorialGuide {
   holdStep(itemId, role) {
     const slot = this.game.hotbar.slotOfItem(itemId);
     const name = this.name(itemId);
-    if (slot < 0) return { text: `{inventory} で持ち物を開いて、${name}をホットバーに登録する`, role: 'ホットバーに入れた物を、選んで使います' };
+    if (slot < 0) return { text: `{inventory} で持ち物を開いて、${name}をホットバーの枠へ動かす`, role: 'ホットバーに入れた物を、選んで使います' };
     return { text: `<kb>数字キーの ${slot + 1} で</kb><touch>光っている枠を1本指でタップして</touch><pad>{hotbarNext} で</pad>${name}を持つ`, role, ui: [`.hud-hotbar .hotbar-slot:nth-of-type(${slot + 1})`] };
   }
 

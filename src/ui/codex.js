@@ -172,6 +172,17 @@ export function renderCodex(panels) {
   ];
 }
 
+/** 武器・道具・食べ物の性能の1行（無ければ null） */
+function equipStats(data, equip) {
+  if (!equip) return null;
+  if (equip.type === 'food') return `回復 ${equip.heal}`;
+  if (equip.type === 'chainsaw') return `伐採・半径 ${equip.radius}m・燃料 ${data.itemName(equip.fuel)}`;
+  if (equip.type === 'rock_bomb' || equip.type === 'detonator') return `足元に置く・爆発の半径 ${equip.radius}マス${equip.damage ? `・威力 ${equip.damage}` : ''}`;
+  if (!equip.damage || !equip.range) return null;
+  const type = { melee: '近接・', single: '単発・', auto: '連射・' }[equip.type] ?? '';
+  return `${type}威力 ${equip.damage}・射程 ${equip.range}m${equip.type === 'auto' ? `・毎秒${Math.round(1 / equip.cooldownSeconds)}発` : ''}`;
+}
+
 /**
  * 品物のポップアップ（2.75.0）: 画面の中の品物に、品名・分類・説明の小さい札を出す。
  * マウスはカーソルを合わせたとき、コントローラーは選択を合わせたとき、タッチは押して選んだときに出す。
@@ -217,9 +228,11 @@ export class ItemPopup {
     anchor.removeAttribute('title');
     icon.removeAttribute('title');
     const category = (this.game.data.itemCategories ?? []).find((entry) => entry.id === item.category)?.name;
+    const stats = equipStats(this.game.data, item.equip);
     this.node.replaceChildren(...[
       el('strong', { class: 'item-popup__name', text: item.name }),
       category ? el('span', { class: 'item-popup__category', text: category }) : null,
+      stats ? el('p', { class: 'item-popup__note', text: stats }) : null,
       item.note ? el('p', { class: 'item-popup__note', text: item.note }) : null,
     ].filter(Boolean));
     this.node.hidden = false;
