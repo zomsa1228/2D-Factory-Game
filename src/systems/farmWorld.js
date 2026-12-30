@@ -51,6 +51,12 @@ export const TRANSFORMER_MODES = {
 export const REPEATER_DELAYS = [1, 2, 3, 4];
 export const repeaterDelayText = (delay = 1) => `${(delay / 10).toFixed(1)}秒`;
 
+/** スプリンクラーが水をまく畑（自分から見た 2×2 の区画の位置）。水の計算と水しぶきの絵の両方が使う */
+export const SPRINKLER_PLOTS = {
+  cross: DIRS4,
+  ring: [...DIRS4, [1, 1], [1, -1], [-1, 1], [-1, -1]],
+};
+
 export class FarmWorld {
   constructor(game) {
     this.game = game;
@@ -324,8 +330,7 @@ export class FarmWorld {
         // スプリンクラー: 自分（2×2）を真ん中にした3×3の畑のマス。Mk.1 は上下左右、Mk.2 は周り8つ
         const bx = Math.floor((x - building.x) / 2);
         const bz = Math.floor((z - building.z) / 2);
-        if (bx === 0 && bz === 0) continue;
-        if (def.sprinkler === 'ring' ? Math.max(Math.abs(bx), Math.abs(bz)) === 1 : Math.abs(bx) + Math.abs(bz) === 1) return true;
+        if (SPRINKLER_PLOTS[def.sprinkler].some(([px, pz]) => px === bx && pz === bz)) return true;
         continue;
       }
       const w = def.size.width;

@@ -132,6 +132,8 @@
     "_impostorComment": "2026-12-04 遠くの資源（木・岩・鉱床・液体の湧き出し口）を八面体インポスター（64方向から撮った写真の板）で描く。常に有効（オプションで切り替えない：ユーザー指示）。見ている点からこの距離（ブロック）より先が板になり、そのうち地形の陰に隠れる物は描かない。影の範囲より外にする。FrameSize は写真1枚の画素数（48で約24MB）",
     "impostorNearDistance": 45,
     "impostorFrameSize": 48,
+    "_sprinklerSprayComment": "スプリンクラーの水しぶき。主人公から radius マスまで描く。perPlot は畑1区画（2×2）に1秒に落とす粒、max は画面に出す粒の上限",
+    "sprinklerSpray": { "radius": 40, "perPlot": 80, "max": 1600 },
     "shadowSize": 80,
     "shadowViewDistance": 90,
     "shadowMapSize": 1024,
