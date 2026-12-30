@@ -536,6 +536,7 @@ export function buildHeroModel(scene, options = {}) {
       st.sole[`${b}.${side}`] = SOLE[b].map(([x, y, z]) => Vector3.TransformCoordinates(new Vector3(side === 'L' ? x : -x, y, z), toBone));
     }
     st.weapons = createWeaponRig(scene, { root, nodes: st.nodes, fists, openHand, updateChain, turnToward, addRot: (bone, axis, ang) => addRotRoot(bone, axis, ang), cue: (name) => api.onCue?.(name) });
+    if (st.alwaysHeld) st.weapons.setAlwaysHeld(true);
     if (st.pendingWeapon) { api.setWeapon(...st.pendingWeapon); st.pendingWeapon = null; }
     st.ready = true;
     if (st.toolName) api.setTool(st.toolName);
@@ -893,6 +894,8 @@ export function buildHeroModel(scene, options = {}) {
   const api = {
     root,
     get toolName() { return st.toolName; },
+    /** 頭の骨の高さ（ワールド。読み込むまでは null） */
+    get headY() { return st.nodes.head?.getAbsolutePosition().y ?? null; },
     /** 顔の向き（ラジアン。yaw = 右が正、pitch = 上が正）。インベントリーのプレビューでカーソルを目で追うのに使う */
     setLook(yaw, pitch) { st.look = { yaw: clamp(yaw, -0.9, 0.9), pitch: clamp(pitch, -0.5, 0.5) }; },
     /** 武器を持つ（id = アイテムID、mesh = そのモデル。null で手放す）。道具（つるはし・斧）とは同時に持たない */
@@ -911,6 +914,10 @@ export function buildHeroModel(scene, options = {}) {
     setThrust(motion) { st.weapons?.setThrust(motion); },
     /** 銃を構える（押している間 true） */
     setAiming(on, charge) { st.weapons?.setAiming(on, charge); },
+    /** 使っていなくても、ずっと手に持つ（持ち物画面の主人公） */
+    setAlwaysHeld(on) { st.alwaysHeld = on; st.weapons?.setAlwaysHeld(on); },
+    /** 立ち方を上書きする（毎フレーム、武器を手に合わせる前に呼ぶ）。持ち物画面の主人公で使う */
+    setPose(pose) { st.pose = pose; },
     /** 釣り竿を使っているか */
     setUsing(on) { st.weapons?.setUsing(on); },
     /** チェーンソーを構える（押している間）・回す */
@@ -1098,6 +1105,7 @@ export function buildHeroModel(scene, options = {}) {
       addRotFresh('upper_arm.L', Y, outward); addRotFresh('upper_arm.R', Y, -outward);
       for (const side of ['L', 'R']) keepHandsOut(side, (1 - clamp(swimW, 0, 1)) * (1 - slide) * (1 - st.crouch));
       if (st.toolName && st.toolAxis) alignTool(dt);
+      st.pose?.({ nodes: st.nodes, rest: st.rest, addRot: addRotFresh, root });
       openHands();
       st.weapons?.update(dt, move * (1 - slide));
       if (st.toolName && !hideTool) holdToolWithLeft();

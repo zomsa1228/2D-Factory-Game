@@ -3911,8 +3911,9 @@ class Game {
       let aimLeadZ = 0;
       // 1.0.0 E8: 止まったとき・向きを変えたときに先読みが残って画面が行き過ぎて戻っていた。
       // 先読みを小さめにし、縮むとき（止まる・切り返す）は速く戻す
-      const wantX = player.velocity.x * 0.16 + aimLeadX;
-      const wantZ = player.velocity.z * 0.16 + aimLeadZ;
+      const lead = 0.16 * (1 - this.cameraRig.faceness); // 顔まで寄ったら先読みしない（主人公が画面から外れる）
+      const wantX = player.velocity.x * lead + aimLeadX;
+      const wantZ = player.velocity.z * lead + aimLeadZ;
       const shrinking = Math.hypot(wantX, wantZ) < Math.hypot(this.cameraLead.x, this.cameraLead.z) - 0.05
         || wantX * this.cameraLead.x + wantZ * this.cameraLead.z < 0;
       const rate = shrinking ? 1 - Math.exp(-deltaSeconds * 8) : leadRate;
@@ -3921,6 +3922,7 @@ class Game {
       this.cameraRig.follow(new BABYLON.Vector3(player.position.x + this.cameraLead.x, this.playerFloor(), player.position.z + this.cameraLead.z));
     }
     this.cameraRig.closeUpAllowed = !landingTarget && !riddenTrain && !driven;
+    this.cameraRig.headHeight = (this.playerModel.headY ?? player.position.y + 1.45) - player.position.y;
     this.updateRoofs();
     this.caveExplorer.update();
     this.hubUpgrade.update(deltaSeconds);
