@@ -2768,7 +2768,7 @@
           "io": "in",
           "x": 3,
           "z": 0,
-          "side": "right",
+          "side": "left",
           "role": "fuel"
         }
       ],
@@ -2864,7 +2864,7 @@
           "io": "in",
           "x": 3,
           "z": 0,
-          "side": "right",
+          "side": "left",
           "role": "fuel"
         }
       ],

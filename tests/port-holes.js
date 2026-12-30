@@ -127,6 +127,56 @@ const run = async (browser, screen, options) => {
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${OUT}/port-holes-${screen}.png` });
   }
+  // 3. どのベルトの口も設備の外を向いている。ターミナルの燃料の口は、ベルトから燃料だけを受け取り、前のセーブで口の前に物があっても消えない
+  const fuel = await page.evaluate(async () => {
+    const { worldPorts, portOutsideCell } = await import('./src/systems/shapes.js');
+    const { factory, data, saveSystem } = game;
+    const inward = [];
+    for (const def of data.buildings.values()) {
+      for (const port of worldPorts(def, { x: 0, z: 0, y: 0, rotation: 0 }).filter((entry) => entry.kind === 'item')) {
+        const cell = portOutsideCell(port);
+        if (cell.x >= 0 && cell.x < def.size.width && cell.z >= 0 && cell.z < def.size.depth) inward.push(`${def.id}:${port.index}`);
+      }
+    }
+    const item = data.config.vehicles.truck.fuels[0].item;
+    const terminals = [];
+    let blocker = null;
+    [['road_terminal', 0], ['road_terminal', 1], ['tanker_terminal', 2], ['tanker_terminal', 3]].forEach(([id, rotation], i) => {
+      const y = T.y + 6;
+      const [x, z] = [T.px - 10 + (i % 2) * 11, T.pz - 8 + Math.floor(i / 2) * 9];
+      for (let dx = -2; dx < 7; dx += 1) for (let dz = -2; dz < 7; dz += 1) factory.place('foundation', x + dx, z + dz, 0, null, { free: true, y });
+      const terminal = factory.place(id, x, z, rotation, null, { free: true, y }).building;
+      const port = worldPorts(data.buildings.get(id), terminal).find((entry) => entry.role === 'fuel');
+      const cell = portOutsideCell(port);
+      const belt = [0, 1, 2, 3].map((turn) => {
+        const placed = factory.place('belt_mk1', cell.x, cell.z, turn, null, { free: true, y }).building;
+        factory.conveyor.rebuild();
+        if (placed && factory.conveyor.outLinks.get(placed.id)?.[0]?.building.id === terminal.id) return placed;
+        if (placed) factory.remove(placed.id);
+        return null;
+      }).find(Boolean);
+      if (!belt) { terminals.push({ id, rotation, belt: false }); return; }
+      const send = (what) => {
+        belt.items = [{ item: what, pos: 0.5 }];
+        for (let k = 0; k < 300; k += 1) factory.conveyor.tick();
+        return belt.items.length === 0;
+      };
+      terminals.push({ id, rotation, belt: true, fuel: send(item), amount: terminal.fuel?.amount, other: send('iron_plate') });
+      belt.items = [];
+      if (i === 0) {
+        factory.remove(belt.id);
+        blocker = factory.place('wall', cell.x, cell.z, 0, null, { free: true, y }).building?.id ?? factory.place('storage', cell.x, cell.z, 0, null, { free: true, y }).building?.id;
+      }
+    });
+    const ids = [...factory.buildings.keys()].sort();
+    const loaded = saveSystem.loadFromText(saveSystem.exportText(), { force: true });
+    const after = [...game.factory.buildings.keys()].sort();
+    return { inward, terminals, blocker, loaded, kept: after.join() === ids.join(), counts: [ids.length, after.length] };
+  });
+  check(`${screen} どのベルトの口も設備の外を向いている`, fuel.inward.length === 0, fuel.inward);
+  check(`${screen} ターミナルの燃料の口に、ベルトから燃料だけが入る`, fuel.terminals.length === 4 && fuel.terminals.every((entry) => entry.belt && entry.fuel && entry.amount === 1 && !entry.other), fuel.terminals);
+  check(`${screen} 口の前に物があるセーブを読み込んでも、何も消えない`, Boolean(fuel.blocker) && fuel.kept, fuel);
+
   check(`${screen} エラーが出ない`, errors.length === 0, errors);
   await page.close();
 };
