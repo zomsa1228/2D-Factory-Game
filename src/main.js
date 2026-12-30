@@ -62,7 +62,7 @@ import { BuildMode } from './systems/buildMode.js';
 import { Hotbar } from './systems/hotbar.js';
 import { Gear } from './systems/gear.js';
 import { Sonar } from './systems/sonar.js';
-import { Combat, normalizeAngle } from './systems/combat.js';
+import { Combat, Projectiles, normalizeAngle } from './systems/combat.js';
 import { TargetSelector, pickKey, runKey } from './systems/targeting.js';
 import { heldEquip, heldToolTarget, pickFilter, selectableGroups, targetGroup, toolGroups } from './systems/handTools.js';
 import { EffectsRenderer } from './render/effects.js';
@@ -299,6 +299,7 @@ class Game {
     this.sonar = new Sonar(data, this.factory, this.events);
     this.combat = new Combat(data, this.factory, this.player, this.inventory, this.events);
     this.combat.canHit = (target) => this.caveExplorer.canHit(target);
+    this.projectiles = new Projectiles(this); // 飛んでいる弾と矢（仕様 #829）
     this.targeting = new TargetSelector(this);
     this.vehicles = new VehicleSystem(this);
     this.timing = new TimingSystem(this);
@@ -3045,103 +3046,86 @@ class Game {
     }
   }
 
-  /** 銃を撃つ（構えた銃口から弾道を出す） */
-  fireShot(equip, aim) {
-    if (this.fpAim?.firing) {
-      this.fireShotFirstPerson(equip);
-      return;
-    }
-    const tick = this.loop.tickCount;
-    const position = this.player.position;
-    const ground = this.playerFloor();
-    const origin = { x: position.x, y: ground + this.data.config.combat.aimHeight, z: position.z };
-    let angle = Math.atan2(aim.x - origin.x, aim.z - origin.z);
-    this.player.faceTowards(normalizeAngle(angle + Math.PI), this.data.config.combat.facingHoldSeconds);
-    if (equip.type === 'shotgun') {
-      this.fireShotgun(equip, origin, angle, tick);
-      return;
-    }
-    if (equip.type === 'bow') {
-      // 弓（1.0.0 仕様 7.7）: 引き絞った時間で飛ぶ距離と威力が決まる。矢を1本使う
-      const charge = this.bowCharge ?? 1;
-      this.bowCharge = null;
-      equip = { ...equip, range: this.bowRange(equip, charge), damage: Math.max(1, Math.round(equip.damage * (0.4 + 0.6 * charge))) };
-      this.takeAmmo(equip, 1);
-      this.hud.renderHotbar();
-    }
-    angle += (((Math.random() * 2 - 1) * (equip.spreadHip ?? equip.spreadDegrees ?? 0)) * Math.PI) / 180;
-    const reach = this.caveExplorer.shotRange(origin, angle, equip.range);
-    const end = { x: origin.x + Math.sin(angle) * reach, y: origin.y, z: origin.z + Math.cos(angle) * reach };
-    const hit = this.renderer.effects.screenHitTest(origin, end, this.combat.targets(), this.data.config.combat.hitTolerancePx);
-    this.combat.setCooldown(tick, equip);
-    if (hit) this.combat.damage(hit.target, equip.damage, tick);
-    this.events.emit('combat:attack', { equip, origin, hit: Boolean(hit) });
-    this.playerModel.fire?.();
-    // ボルトアクションは撃つたびにボルトを操作する（音はキャラの動きから）。弾倉のある銃は1発減らす
-    if (equip.boltAction || equip.leverAction) this.playerModel.cock?.();
-    const item = this.hotbar.selectedEntry?.item;
-    if (equip.magazine && item) {
-      this.spendRound(item, equip);
-    }
-    this.afterShot(equip, aim);
-    const muzzle = this.playerModel.muzzle?.() ?? { x: origin.x + Math.sin(angle) * 0.4, y: origin.y, z: origin.z + Math.cos(angle) * 0.4 };
-    const to = hit ? hit.point : { ...end, y: muzzle.y };
-    this.renderer.effects.tracer(muzzle, to, Boolean(hit));
+  /**
+   * 三人称の狙い: 体の胸の高さから angle の向きへの線と、その線の上に見える相手（画面で重なって見えるか。仕様8-6）。
+   * 相手がいれば高さをその中心に合わせる。seen は見えている物までの距離
+   */
+  bodySight(equip, angle) {
+    const eye = this.combatOrigin();
+    const { range } = equip;
+    const end = { x: eye.x + Math.sin(angle) * range, y: eye.y, z: eye.z + Math.cos(angle) * range };
+    const hit = this.renderer.effects.screenHitTest(eye, end, this.combat.targets(), this.data.config.combat.hitTolerancePx);
+    const to = hit ? hit.target.center : end;
+    const seen = Math.hypot(to.x - eye.x, to.y - eye.y, to.z - eye.z) * (hit ? 1 : this.factory.shotReach(eye, end));
+    return { eye, target: hit?.target ?? null, seen, ...(hit ? { angle: Math.atan2(to.x - eye.x, to.z - eye.z), pitch: Math.atan2(to.y - eye.y, Math.hypot(to.x - eye.x, to.z - eye.z)) } : { angle, pitch: 0 }) };
   }
 
-  /**
-   * 一人称で撃つ（2026-12-09）: 目から画面の中央の向きへ、3D の線で当たりを調べる（地形に当たると止まる）。
-   * 弾・矢の減り方、クールダウン、弓の引き絞りは三人称の fireShot と同じ。
-   */
-  fireShotFirstPerson(equip) {
+  /** 銃・弓を撃つ: 銃口から弾・矢を飛ばす（仕様 #829）。当たりは飛んだ先で決まる（combat.js の Projectiles） */
+  fireShot(equip, aim) {
     const tick = this.loop.tickCount;
-    const fp = this.fpAim;
-    const targets = this.combat.targets();
-    const origin = fp.eye();
+    const fp = this.fpAim?.firing ? this.fpAim : null;
+    const deg = Math.PI / 180;
+    let charge = 1;
     if (equip.type === 'bow') {
-      const charge = this.bowCharge ?? 1;
+      // 弓（1.0.0 仕様 7.7）: 引き絞った時間で飛ぶ距離と威力が決まる。矢を1本使う
+      charge = this.bowCharge ?? 1;
       this.bowCharge = null;
       equip = { ...equip, range: this.bowRange(equip, charge), damage: Math.max(1, Math.round(equip.damage * (0.4 + 0.6 * charge))) };
       this.takeAmmo(equip, 1);
       this.hud.renderHotbar();
     }
-    const muzzle = fp.muzzle();
-    let anyHit = false;
-    // 構えているので精度（ADS）のばらつき。動いていると広がるアタッチメントもある。
-    // 一人称視点で構えずに撃つ（腰だめ）ときは腰だめのばらつき
-    const moving = this.player.horizontalSpeed > 0.3 ? 1 : 0;
-    const aimSpread = fp.active
-      ? (equip.spreadAds ?? (equip.spreadDegrees ?? 0) * 0.5) * (1 + moving * (0.5 + (equip.adsMoveSpread ?? 0)))
-      : (equip.spreadHip ?? equip.spreadDegrees ?? 0) * (1 + moving * 0.5);
-    if (equip.type === 'shotgun') {
-      // 粒を円錐に散らす。遠いほど弱い（三人称と同じ減り方）
-      const pellets = equip.pellets ?? 8;
-      const center = fp.spreadOffset(aimSpread);
-      for (let index = 0; index < pellets; index += 1) {
-        const shot = fp.hitScan(fp.spreadDirection((equip.pelletSpread ?? 10) * 0.5, center), equip.range, targets);
-        if (shot.target) {
-          anyHit = true;
-          const distance = Math.hypot(shot.target.center.x - origin.x, shot.target.center.z - origin.z);
-          const falloff = distance <= (equip.falloffRange ?? 6) ? 1 : Math.max(0.3, 1 - (distance - equip.falloffRange) / (equip.range - equip.falloffRange));
-          this.combat.damage(shot.target, Math.max(1, Math.round(equip.damage * falloff)), tick);
-        }
-        if (index % 2 === 0) this.renderer.effects.tracer(muzzle, shot.point, Boolean(shot.target));
-      }
-      this.combat.setCooldown(tick, equip);
+    const pellets = equip.type === 'shotgun' ? equip.pellets ?? 8 : 0;
+    let shot;
+    if (fp) {
+      // 一人称: 目から画面の中央の向きへ狙う。構えているときは精度（ADS）のばらつき、構えずに撃つときは腰だめのばらつき。動いていると広がる
+      const moving = this.player.horizontalSpeed > 0.3 ? 1 : 0;
+      const spread = fp.active
+        ? (equip.spreadAds ?? (equip.spreadDegrees ?? 0) * 0.5) * (1 + moving * (0.5 + (equip.adsMoveSpread ?? 0)))
+        : (equip.spreadHip ?? equip.spreadDegrees ?? 0) * (1 + moving * 0.5);
+      const sight = fp.hitScan(fp.direction(), equip.range, this.combat.targets());
+      const center = fp.spreadOffset(spread);
+      shot = {
+        eye: fp.eye(),
+        muzzle: fp.muzzle(),
+        seen: sight.distance,
+        lead: inputMode() === 'touch' ? sight.target : null, // 狙いの補助はスマホと三人称だけ
+        dirs: pellets
+          ? Array.from({ length: pellets }, () => fp.spreadDirection((equip.pelletSpread ?? 10) * 0.5, center))
+          : [fp.direction(center.yaw, center.pitch)],
+      };
     } else {
-      const shot = fp.hitScan(fp.spreadDirection(aimSpread), equip.range, targets);
-      this.combat.setCooldown(tick, equip);
-      if (shot.target) this.combat.damage(shot.target, equip.damage, tick);
-      anyHit = Boolean(shot.target);
-      this.renderer.effects.tracer(muzzle, shot.point, anyHit);
+      const position = this.player.position;
+      let angle = Math.atan2(aim.x - position.x, aim.z - position.z);
+      this.player.faceTowards(normalizeAngle(angle + Math.PI), this.data.config.combat.facingHoldSeconds);
+      angle += (Math.random() * 2 - 1) * (equip.spreadHip ?? equip.spreadDegrees ?? 0) * (pellets ? 0.5 : 1) * deg;
+      const sight = this.bodySight(equip, angle);
+      const { eye } = sight;
+      const toward = (yaw, pitch) => ({ x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) });
+      const fan = (equip.pelletSpread ?? 10) * deg;
+      shot = {
+        eye,
+        muzzle: this.playerModel.muzzle?.() ?? { x: eye.x + Math.sin(angle) * 0.4, y: eye.y, z: eye.z + Math.cos(angle) * 0.4 },
+        seen: sight.seen,
+        lead: sight.target,
+        // ショットガンは粒を扇状に撃つ範囲攻撃（2026-12-05 ユーザー「ショットガンは範囲」）
+        dirs: pellets
+          ? Array.from({ length: pellets }, (_, i) => toward(sight.angle + ((i + 0.5) / pellets - 0.5) * fan + (Math.random() - 0.5) * (fan / pellets), sight.pitch))
+          : [toward(sight.angle, sight.pitch)],
+      };
     }
-    this.events.emit('combat:attack', { equip, origin: { x: origin.x, y: origin.y, z: origin.z }, hit: anyHit });
-    fp.kick(equip);
+    this.combat.setCooldown(tick, equip);
+    this.projectiles.fire({ equip, charge, ...shot });
+    if (equip.type !== 'bow') this.renderer.effects.muzzleFlash(shot.muzzle, shot.dirs[0]);
+    this.events.emit('combat:attack', { equip, origin: shot.eye });
     const item = this.hotbar.selectedEntry?.item;
-    if (equip.magazine && item) {
-      this.spendRound(item, equip);
+    if (fp) fp.kick(equip);
+    else {
+      this.playerModel.fire?.();
+      // ボルトアクションは撃つたびにボルト、ポンプ式はポンプを操作する（音はキャラの動きから）
+      if (equip.boltAction || equip.leverAction || equip.pumpAction) this.playerModel.cock?.();
     }
-    if (equip.type !== 'bow') this.afterShot(equip, null);
+    if (equip.magazine && item) this.spendRound(item, equip);
+    if (!fp || equip.type !== 'bow') this.afterShot(equip, pellets ? null : aim);
   }
 
   /**
@@ -3178,40 +3162,7 @@ class Game {
       this.combat.setCooldown(this.loop.tickCount, { cooldownSeconds: equip.burstGapSeconds ?? 0.35 });
       return;
     }
-    if (this.fpAim?.firing) this.fireShotFirstPerson(equip);
-    else this.fireShot(equip, burst.aim ?? this.autoAimPoint(equip));
-  }
-
-  /** ショットガン: 1発で粒を扇状に撃つ範囲攻撃（2026-12-05 ユーザー「ショットガンは範囲」）。遠いほど威力が落ちる */
-  fireShotgun(equip, origin, angle, tick) {
-    const pellets = equip.pellets ?? 8;
-    const spread = ((equip.pelletSpread ?? 10) * Math.PI) / 180;
-    angle += (((Math.random() * 2 - 1) * (equip.spreadHip ?? 0) * 0.5) * Math.PI) / 180;
-    const targets = this.combat.targets();
-    const muzzle = this.playerModel.muzzle?.() ?? { x: origin.x + Math.sin(angle) * 0.4, y: origin.y, z: origin.z + Math.cos(angle) * 0.4 };
-    let anyHit = false;
-    for (let index = 0; index < pellets; index += 1) {
-      const a = angle + ((index + 0.5) / pellets - 0.5) * spread + (Math.random() - 0.5) * (spread / pellets);
-      const reach = this.caveExplorer.shotRange(origin, a, equip.range);
-      const end = { x: origin.x + Math.sin(a) * reach, y: origin.y, z: origin.z + Math.cos(a) * reach };
-      const hit = this.renderer.effects.screenHitTest(origin, end, targets, this.data.config.combat.hitTolerancePx * 0.6);
-      if (hit) {
-        anyHit = true;
-        const distance = Math.hypot(hit.target.center.x - origin.x, hit.target.center.z - origin.z);
-        const falloff = distance <= (equip.falloffRange ?? 6) ? 1 : Math.max(0.3, 1 - (distance - equip.falloffRange) / (equip.range - equip.falloffRange));
-        this.combat.damage(hit.target, Math.max(1, Math.round(equip.damage * falloff)), tick);
-      }
-      if (index % 2 === 0) this.renderer.effects.tracer(muzzle, hit ? hit.point : { ...end, y: muzzle.y }, Boolean(hit));
-    }
-    this.combat.setCooldown(tick, equip);
-    this.events.emit('combat:attack', { equip, origin, hit: anyHit });
-    this.playerModel.fire?.();
-    if (equip.pumpAction) this.playerModel.cock?.(); // ポンプを引く動き
-    const item = this.hotbar.selectedEntry?.item;
-    if (item) {
-      this.spendRound(item, equip);
-    }
-    this.afterShot(equip, null);
+    this.fireShot(equip, burst.aim ?? this.autoAimPoint(equip));
   }
 
   /** 手持ちから弾を取る（クリエイティブでは減らない）。取れた数を返す */
@@ -3897,6 +3848,7 @@ class Game {
     this.sounds.update(deltaSeconds);
     this.detonator.update(deltaSeconds);
     this.rockBombs.update(deltaSeconds);
+    this.projectiles.update(deltaSeconds);
     this.updateChainsaw(deltaSeconds);
     const scannerEquip = this.data.items.get('object_scanner')?.equip;
     this.scanner.update(deltaSeconds, scannerEquip?.range ?? 120);

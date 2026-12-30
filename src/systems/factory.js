@@ -42,6 +42,7 @@ const CAVE_FORBIDDEN = new Set(['hub', 'space_elevator', 'base_terminal', 'rail'
 /** コンテナ置き場を持つ設備（貨物ターミナルは kind station だが containerSlots を持つ） */
 const hasSlots = (def) => SLOT_KINDS.has(def.kind) || Boolean(def.containerSlots);
 
+const SHOT_STEP = 0.1; // 弾・矢の通り道を調べる間隔（マス）。屋根の厚み（0.14）より細かくする
 
 /** 坂の区画の中の位置 (fx, fz: 0〜1) で、低い端から高い端へ 0→1 */
 export function slopeAlong(dir, fx, fz) {
@@ -452,6 +453,48 @@ export class Factory {
       if (id && this.isWalkSolid(id, c)) return true;
     }
     return false;
+  }
+
+  /** 点 (x, y, z) が、弾・矢を止める物（地形・洞窟の岩・人がぶつかる設備・屋根）の中か。練習用の標的は当たり判定（combat.js）に任せる */
+  blocksShot(x, y, z) {
+    const cx = Math.floor(x);
+    const cz = Math.floor(z);
+    const cave = this.caveCell(cx, cz);
+    if (this.cave && !cave) return true;
+    if (cave && !cave.open && (this.cave || y < cave.ceil)) {
+      if (y > cave.ceil || y < CaveField.floorAt(cave, x, z)) return true;
+    } else if (y < this.terrainSurface(x, z)) return true;
+    if (this.roofs.inSpan(cx, cz, y, y)) return true;
+    const cy = Math.floor(y);
+    const ramp = this.rampAt(cx, cy, cz);
+    if (ramp && y < this.foundationSurface(ramp, x, z)) return true;
+    const id = this.space.get(cx, cy, cz);
+    return Boolean(id) && this.isWalkSolid(id, cy) && this.data.buildings.get(this.buildings.get(id).typeId).kind !== 'target';
+  }
+
+  /** 点 from から to へまっすぐ進む弾・矢が、止まるまでに進む割合（0〜1）。止まらなければ 1 */
+  shotReach(from, to) {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const dz = to.z - from.z;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy, dz) / SHOT_STEP));
+    let cx = Math.floor(from.x);
+    let cz = Math.floor(from.z);
+    for (let i = 1; i <= steps; i += 1) {
+      const t = i / steps;
+      const x = from.x + dx * t;
+      const y = from.y + dy * t;
+      const z = from.z + dz * t;
+      const nx = Math.floor(x);
+      const nz = Math.floor(z);
+      // マスの境目に立つ壁（厚みが無いので、またいだときに調べる）
+      if (nx !== cx && this.walls.blocksWalker('v', Math.max(nx, cx), z, z + 1e-3, y - 0.05, 0, 0.05)) return (i - 1) / steps;
+      if (nz !== cz && this.walls.blocksWalker('h', Math.max(nz, cz), x, x + 1e-3, y - 0.05, 0, 0.05)) return (i - 1) / steps;
+      if (this.blocksShot(x, y, z)) return (i - 1) / steps;
+      cx = nx;
+      cz = nz;
+    }
+    return 1;
   }
 
   /** 人が足元 feet の高さでセルに入れないか（木・岩・湖・ワールドの端、体に当たる土台・設備） */

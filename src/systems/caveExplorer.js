@@ -113,11 +113,6 @@ export class CaveExplorer {
     return Boolean(cell?.open) && position.y < cell.ceil;
   }
 
-  /** 洞窟の中で、origin から角度 angle（水平）へ撃った弾が岩に当たるまでの距離。地上では range のまま */
-  shotRange(origin, angle, range) {
-    return this.cave ? this.field.clearDistance(origin, { x: Math.sin(angle), y: 0, z: Math.cos(angle) }, range) : range;
-  }
-
   toJSON() {
     const entrances = this.field?.toJSON() ?? {};
     return {

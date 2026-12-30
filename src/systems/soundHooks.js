@@ -80,7 +80,7 @@ export class SoundHooks {
     events.on('farm:pickup', () => audio.play('pickup', { rate: 1.15 }));
     events.on('tree:depleted', (node) => audio.play('treeFall', { at: node?.x != null ? { x: node.x, z: node.z } : null }));
     // 武器: 剣・短剣は振る音（当たれば斬る音）、銃は発砲音（外れたときはたまに跳弾）
-    events.on('combat:attack', ({ equip, hit }) => {
+    events.on('combat:attack', ({ equip, hit }) => { // hit は剣・槍だけ。弾と矢の当たりは combat:landed
       const heavy = (equip.damage ?? 0) >= 25;
       if (equip.type === 'melee') audio.play(hit ? (heavy ? 'slashSword' : 'slashDagger') : (heavy ? 'swingSword' : 'swingDagger'));
       else if (equip.type === 'thrust') audio.play(hit ? 'spearStab' : 'swingSword', hit ? undefined : { rate: 0.85 });
@@ -90,8 +90,10 @@ export class SoundHooks {
         if (equip.pumpAction) setTimeout(() => game.gunAudio.cue(equip, 'pump'), (equip.pumpDelaySeconds ?? 0.2) * 1000);
       }
       // 2026-12-16: 銃はすべて銃ごとの音（gunAudio）。持ってすぐの1発目は読み込み中で鳴らないことがある
-      if (equip.type !== 'melee' && equip.type !== 'thrust' && equip.type !== 'bow' && !hit && Math.random() < 0.2) audio.play('ricochet');
-      if (equip.type === 'bow' && hit) setTimeout(() => audio.play('arrowHit'), 120);
+    });
+    // 弾・矢が何かに当たって止まった: 外れた弾はたまに跳弾、矢は相手に刺さる音
+    events.on('combat:landed', ({ equip, hit }) => {
+      if (equip.type === 'bow') { if (hit) audio.play('arrowHit'); } else if (!hit && Math.random() < 0.2) audio.play('ricochet');
     });
     // 標的に当たった音（銃弾の着弾）。倒したときは重い金属音
     events.on('combat:hit', ({ target, killed }) => {

@@ -24,6 +24,7 @@
 import { buildItemModel } from '../render/itemModels.js';
 import { WEAPON_SPECS, SLASHES } from '../render/hero/heroWeapons.js';
 import { buildWeaponModel, partLibrary, weaponModelKey } from '../render/weaponModels.js';
+import { sphereEntry } from './combat.js';
 import { reloadPose, cyclePose } from './fpGunAnim.js';
 import { buildOptic } from '../render/fpOptics.js';
 import { FpArm, HAND_SHAPES, clipFingers, gripAround } from '../render/fpArms.js';
@@ -59,6 +60,8 @@ const BOW_TILT = -0.42;
 const BOW_HOLD = new Vector3(-0.02, -0.075, 0.38);
 const BOW_DRAWN = new Vector3(-0.015, -0.05, 0.42);
 const BOW_TURN = 0.24; // 引いたとき、矢の後ろの端が右下（ほおの横）へ来るように傾ける角度（ラジアン）
+/** 撃鉄を起こす角度（ラジアン） */
+const cockAngle = (equip) => (equip?.leverAction ? -0.43 : -0.65);
 const BOW_PULL = 0.2; // 引ききったときに弦の手が下がる量
 /** 弓の握りの太さ（半径、モデルの座標 m）と、握りの中心から矢までの高さ（m） */
 const BOW_GRIP_RADIUS = 0.013;
@@ -543,43 +546,21 @@ export class FirstPersonAim {
   }
 
   /**
-   * 目から dir へ range まで撃つ。地形に当たったらそこで止まる。標的（球）に当たれば一番近いものを返す。
-   * @returns {{ target: object|null, point: {x,y,z} }}
+   * 目から dir へ range までに見える物。地形・建物に当たったらそこで止まる。標的（球）に当たれば一番近いものを返す。
+   * @returns {{ target: object|null, distance: number, point: {x,y,z} }}
    */
   hitScan(dir, range, targets) {
     const origin = this.eye();
-    let maxT = range;
-    const { cave, field } = this.game.caveExplorer;
-    const heightAt = this.game.cameraRig.heightAt;
-    if (cave) maxT = field.clearDistance(origin, dir, range); // 洞窟の中は、壁・天井・床で止まる
-    else if (heightAt) {
-      for (let t = 0.6; t <= range; t += 0.5) {
-        const x = origin.x + dir.x * t;
-        const z = origin.z + dir.z * t;
-        const ground = heightAt(x, z);
-        if (Number.isFinite(ground) && origin.y + dir.y * t < ground) {
-          maxT = t;
-          break;
-        }
-      }
+    const at = (t) => ({ x: origin.x + dir.x * t, y: origin.y + dir.y * t, z: origin.z + dir.z * t });
+    let distance = range * this.game.factory.shotReach(origin, at(range));
+    let target = null;
+    for (const each of targets) {
+      const t = sphereEntry(origin, dir.x, dir.y, dir.z, each);
+      if (t > distance) continue;
+      distance = t;
+      target = each;
     }
-    let best = null;
-    for (const target of targets) {
-      const c = target.center;
-      const ox = c.x - origin.x;
-      const oy = c.y - origin.y;
-      const oz = c.z - origin.z;
-      const along = ox * dir.x + oy * dir.y + oz * dir.z;
-      if (along < 0) continue;
-      const r = target.radius + 0.06; // 少しだけ甘く（見た目の輪郭と合わせる）
-      const d2 = ox * ox + oy * oy + oz * oz - along * along;
-      if (d2 > r * r) continue;
-      const t = Math.max(0, along - Math.sqrt(r * r - d2));
-      if (t > maxT) continue;
-      if (!best || t < best.t) best = { target, t };
-    }
-    const t = best ? best.t : maxT;
-    return { target: best?.target ?? null, point: { x: origin.x + dir.x * t, y: origin.y + dir.y * t, z: origin.z + dir.z * t } };
+    return { target, distance, point: at(distance) };
   }
 
   /** 銃口（ビューモデルの先）の位置。弾の線の始まり */
@@ -1111,9 +1092,18 @@ export class FirstPersonAim {
       const over = points.fore.y + handTop - (lineAt - 0.015);
       if (over > 0) points.fore.y -= over;
     }
+    // 起こした撃鉄が照準線より上に出る銃は、覗いている間だけその分下げる（照門と照星が隠れないように）
+    let hammerDrop = 0;
+    if (parts.hammer && optic?.type === 'iron') {
+      const { at } = pivots.hammer;
+      const cos = Math.cos(cockAngle(equip));
+      const sin = Math.sin(cockAngle(equip));
+      const height = (v) => at.y + (v.y - at.y) * cos - (v.z - at.z) * sin;
+      hammerDrop = Math.max(0, height(tipOf(parts.hammer, height)) - (optic.eye.y - 0.004));
+    }
     this.finishView(root);
     this.view = {
-      optic,
+      optic, hammerDrop, adsEase: 0,
       root, holder, gunNode, model, weaponId, muzzle, flash, isBow: false, isGun: true, handgun, s, sightBox, sightNode,
       topY: bounds.max.y, backZ: bounds.min.z, points, pivots, proxyMag, oldProxy, round: round.mesh, roundR: roundR.mesh, belt, casing, right, left, twoHandGrip, leftHold,
       hasMag: Boolean(pivots.mag), leftAt: null, rightOff: new Vector3(),
@@ -1387,6 +1377,7 @@ export class FirstPersonAim {
     const adsStep = deltaSeconds / this.adsSeconds(equip);
     this.ads = wantAds ? Math.min(1, this.ads + adsStep) : Math.max(0, this.ads - adsStep * 1.5);
     const adsEase = this.ads * this.ads * (3 - 2 * this.ads);
+    view.adsEase = adsEase;
     const { s, points } = view;
     const handgun = view.handgun;
     // 腰の位置（右下）と覗く位置（照準が画面の中央）
@@ -1470,7 +1461,7 @@ export class FirstPersonAim {
     const hammerFire = fireAge < 0.18 ? Math.sin((Math.PI * fireAge) / 0.18) : 0;
     // シングルアクション（黒色火薬の回転式・単発）はふだん撃鉄が起きていて、撃つと落ちる。単発は次の弾を込めて起こすまで落ちたまま
     const cocked = equip?.reloadStyle === 'gate' || equip?.leverAction || (equip?.reloadStyle === 'single' && this.game.ammoLeft(view.weaponId, equip) > 0);
-    set('hammer', 0, 0, 0, (equip?.leverAction ? -0.43 : -0.65) * (pose?.hammer ?? (cocked ? 1 : hammerFire)));
+    set('hammer', 0, cocked ? -view.hammerDrop * view.adsEase : 0, 0, cockAngle(equip) * (pose?.hammer ?? (cocked ? 1 : hammerFire)));
     set('lever', 0, 0, 0, -0.95 * (pose?.lever ?? 0));
     set('cover', 0, 0, 0, 1.15 * (pose?.cover ?? 0));
     // 挿弾子・クリップ: 込める間だけ上から見せる（ふだんは隠す）

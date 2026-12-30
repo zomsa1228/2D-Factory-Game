@@ -841,6 +841,13 @@
     "aimHeight": 1.0,
     "targetRespawnSeconds": 5,
     "facingHoldSeconds": 0.5,
+    "ballistics": {
+      "_comment": "弾と矢の飛び方（仕様 #829、2026-12-25・12-30 ユーザー決定）。1マス＝1m。gravity = 弾・矢だけの重力（毎秒毎秒）、zeroRatio = 自動で狙いを合わせる距離の上限（射程に対する割合。散弾とレーザー付きの銃は射程いっぱい）、speeds = 弾の種類ごとの速さ（毎秒マス）、arrow = 矢の速さ（引きが浅いとき min、最大まで引いたとき max）と自動で合わせる距離の上限 zero",
+      "gravity": 9.8,
+      "zeroRatio": 0.6,
+      "speeds": { "ammo_handgun": 150, "ammo_smg": 150, "ammo_rifle": 220, "ammo_lmg": 220, "ammo_sniper": 300, "ammo_shotgun": 150, "ammo_blackpowder": 130 },
+      "arrow": { "min": 20, "max": 40, "zero": 10 }
+    },
     "gunMelee": {
       "_comment": "bash = 銃剣の無い銃で殴る、stab・charge = 銃剣（2026-12-25 ユーザー決定: 殴る10・突き28・突撃56、殴るのが届く距離は短剣と同じ、突きの届く距離と間隔は槍と同じ、突撃はダッシュの1.2倍・最大3秒・次まで3秒）。holdSeconds = 突きと長押しの境目",
       "holdSeconds": 0.25,

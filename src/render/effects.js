@@ -6,7 +6,11 @@
  * - 照準線（武器を持っている間）、弾の軌跡、銃口の光、近接攻撃の振り
  * - screenHitTest: 弾の線分と標的を画面に投影して、画面上で当たって見えるかを判定する（仕様8-6）
  */
+import { buildItemModel } from './itemModels.js';
+
 const { MeshBuilder, StandardMaterial, Color3, Vector3, Matrix, Quaternion } = BABYLON;
+
+const ARROW_SCALE = 0.55 / 0.3; // 品物の矢（軸の長さ 0.3）を、一人称で弓につがえる矢と同じ長さにする
 
 function glowMaterial(scene, name, hex, alpha = 1) {
   const material = new StandardMaterial(name, scene);
@@ -218,26 +222,49 @@ export class EffectsRenderer {
   }
 
   /* ---------------- 攻撃の演出 ---------------- */
-  tracer(from, to, hit = true) {
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    const dz = to.z - from.z;
-    const length = Math.max(0.01, Math.hypot(dx, dy, dz));
-    const mesh = MeshBuilder.CreateBox('tracer', { width: 0.022, height: 0.022, depth: length }, this.scene);
-    mesh.material = this.tracerMaterial;
-    mesh.position.set(from.x + dx / 2, from.y + dy / 2, from.z + dz / 2);
-    mesh.lookAt(new Vector3(to.x, to.y, to.z));
-    this.addTransient(mesh, 0.05, (m, t) => { m.scaling.x = m.scaling.y = 1 - t * 0.7; });
-    // 銃口の小さな閃光（from は銃口）
+  /** 飛んでいる弾・矢を1フレームぶん描く。弾は from から今の位置までの細い線、矢は飛ぶ向きの矢 */
+  drawShot(shot, from) {
+    const { at, velocity } = shot;
+    const isArrow = shot.equip.type === 'bow';
+    if (!shot.mesh) {
+      const key = isArrow ? 'arrowMesh' : 'bulletMesh';
+      if (!this[key]) {
+        const mesh = isArrow ? buildItemModel(this.scene, this.data, 'arrow') : MeshBuilder.CreateBox('bullet', { width: 0.022, height: 0.022, depth: 1 }, this.scene);
+        if (!isArrow) mesh.material = this.tracerMaterial;
+        mesh.metadata = { noShadow: true };
+        mesh.setEnabled(false);
+        this[key] = mesh;
+      }
+      shot.mesh = this[key].createInstance('shot');
+      shot.mesh.isPickable = false;
+      if (isArrow) shot.mesh.scaling.setAll(ARROW_SCALE);
+    }
+    const { mesh } = shot;
+    if (isArrow) mesh.position.set(at.x, at.y, at.z);
+    else {
+      mesh.position.set((from.x + at.x) / 2, (from.y + at.y) / 2, (from.z + at.z) / 2);
+      mesh.scaling.z = Math.max(0.01, Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z));
+    }
+    mesh.rotation.set(-Math.atan2(velocity.y, Math.hypot(velocity.x, velocity.z)), Math.atan2(velocity.x, velocity.z), 0);
+  }
+
+  endShot(shot) {
+    shot.mesh?.dispose();
+  }
+
+  /** 銃口の小さな閃光 */
+  muzzleFlash(from, dir) {
     const flash = MeshBuilder.CreateSphere('muzzle', { diameter: 0.13, segments: 3 }, this.scene);
     flash.material = this.flashMaterial;
-    flash.position.set(from.x + (dx / length) * 0.04, from.y + (dy / length) * 0.04, from.z + (dz / length) * 0.04);
+    flash.position.set(from.x + dir.x * 0.04, from.y + dir.y * 0.04, from.z + dir.z * 0.04);
     this.addTransient(flash, 0.04, (m, t) => m.scaling.setAll(1 + t * 0.5));
-    // 当たったときだけ小さな火花
-    if (!hit) return;
+  }
+
+  /** 相手に当たったときの小さな火花 */
+  spark(at) {
     const spark = MeshBuilder.CreateSphere('impact', { diameter: 0.12, segments: 3 }, this.scene);
     spark.material = this.flashMaterial;
-    spark.position.set(to.x, to.y, to.z);
+    spark.position.set(at.x, at.y, at.z);
     this.addTransient(spark, 0.08, (m, t) => m.scaling.setAll(1 + t));
   }
 

@@ -645,6 +645,11 @@ export class ChunkedWorld {
     return chunk;
   }
 
+  /** マス (x, z) の地形がもう作ってあるか（調べるだけで、作らない） */
+  isLoaded(x, z) {
+    return this.chunks.has(this.chunkKey(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
+  }
+
   chunkAtCell(x, z) {
     return this.chunk(Math.floor(x / CHUNK), Math.floor(z / CHUNK));
   }

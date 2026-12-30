@@ -48,24 +48,14 @@ export class LaserSight {
       if (!fpAim.firing || !view?.isGun || !view.laserAt || !view.raised || !view.root.isEnabled()) return null;
       const from = Vector3.TransformCoordinates(view.laserAt, view.gunNode.computeWorldMatrix(true));
       const shot = fpAim.hitScan(fpAim.direction(), equip.range, game.combat.targets());
-      return { color: equip.laser, from, to: shot.point, hit: this.landed(fpAim.eye(), shot.point, equip.range), eye: fpAim.eye() };
+      return { color: equip.laser, from, to: shot.point, hit: shot.distance < equip.range - 0.01, eye: fpAim.eye() };
     }
     // 三人称: 銃は使うときだけ手に取る
     const from = game.playerModel.weaponInHand && game.playerModel.aimWeight > 0.8 ? game.playerModel.muzzle?.() : null;
     if (!from) return null;
-    const angle = game.player.facingAngle - Math.PI;
-    const { x, z } = game.player.position;
-    const origin = { x, y: game.playerFloor() + game.data.config.combat.aimHeight, z };
-    const reach = game.caveExplorer.shotRange(origin, angle, equip.range);
-    const end = { x: x + Math.sin(angle) * reach, y: origin.y, z: z + Math.cos(angle) * reach };
-    const hit = game.renderer.effects.screenHitTest(origin, end, game.combat.targets(), game.data.config.combat.hitTolerancePx);
-    const eye = game.cameraRig.camera.globalPosition;
-    return { color: equip.laser, from: new Vector3(from.x, from.y, from.z), to: hit ? hit.point : { ...end, y: from.y }, hit: Boolean(hit), eye };
-  }
-
-  /** 射程の手前で何かに当たったか（空へ向けているときは点を出さない） */
-  landed(eye, point, range) {
-    return Math.hypot(point.x - eye.x, point.y - eye.y, point.z - eye.z) < range - 0.01;
+    const { eye: body, target, seen, angle, pitch } = game.bodySight(equip, game.player.facingAngle - Math.PI);
+    const to = { x: body.x + Math.sin(angle) * Math.cos(pitch) * seen, y: body.y + Math.sin(pitch) * seen, z: body.z + Math.cos(angle) * Math.cos(pitch) * seen };
+    return { color: equip.laser, from: new Vector3(from.x, from.y, from.z), to, hit: Boolean(target), eye: game.cameraRig.camera.globalPosition };
   }
 
   build() {
