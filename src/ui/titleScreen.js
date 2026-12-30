@@ -72,10 +72,12 @@ export class TitleScreen {
     this.config = null;
     /** フェーズの名前（セーブには番号だけが入っている） */
     this.phases = [];
+    this.biomes = [];
     const loadJson = (path) => fetch(path).then((response) => response.json());
     this.configReady = Promise.all([
       loadJson('data/systems/config.json').then((config) => { this.config = config; }).catch(() => {}),
       loadJson('data/phases/phases.json').then((file) => { this.phases = file.phases ?? []; }).catch(() => {}),
+      loadJson('data/world/biomes.json').then((file) => { this.biomes = file.biomes ?? []; }).catch(() => {}),
     ]);
 
     const item = (index, label, onclick) => el('button', { class: 'title-menu__item', type: 'button', onclick: () => {
@@ -317,6 +319,12 @@ export class TitleScreen {
       class: 'title-size', type: 'button', 'data-size': id, 'aria-pressed': String(id === selected),
       onclick: () => { selected = id; update(); },
     }, [el('span', { class: 'title-size__name', text: entry.name }), el('span', { class: 'title-size__detail', text: entry.endless ? 'どこまでも続く' : `${entry.side}×${entry.side}` })]));
+    // 始まりのバイオーム（#849）。降りる場所は、選んだバイオームの中からゲームが決める
+    let startBiome = world.startBiomes?.[0];
+    const biomeButtons = (world.startBiomes ?? []).map((id) => el('button', {
+      class: 'title-size', type: 'button', 'data-biome': id, 'aria-pressed': String(id === startBiome),
+      onclick: () => { startBiome = id; update(); },
+    }, [el('span', { class: 'title-size__name', text: this.biomes.find((biome) => biome.id === id)?.name ?? id })]));
     // チュートリアルあり／なしは、ここでだけ選ぶ（#745。Hub の画面では飛ばせない）
     let tutorial = true;
     const tutorialButtons = [[true, 'あり', '操作を一つずつ案内'], [false, 'なし', '案内なしで開始']].map(([value, name, detail]) => el('button', {
@@ -327,6 +335,7 @@ export class TitleScreen {
       armed = false;
       for (const button of tutorialButtons) button.setAttribute('aria-pressed', String(button.dataset.tutorial === String(tutorial)));
       for (const button of sizeButtons) button.setAttribute('aria-pressed', String(button.dataset.size === selected));
+      for (const button of biomeButtons) button.setAttribute('aria-pressed', String(button.dataset.biome === startBiome));
       const entry = world.sizes?.[selected];
       const notes = [];
       if (entry?.endless) notes.push('無限ワールドは重く、端末によっては不安定です。はじめる前に確認画面が出ます。');
@@ -338,7 +347,7 @@ export class TitleScreen {
     };
     startButton.addEventListener('click', () => {
       const entry = world.sizes?.[selected];
-      const settings = () => ({ size: selected, seed: seedFromText(seedInput.value), tutorial });
+      const settings = () => ({ size: selected, seed: seedFromText(seedInput.value), startBiome, tutorial });
       if (entry?.endless) {
         // 無限ワールドは危険を並べた確認画面で同意してから作る（ゲームが無いのでJSON書き出しは出ない）
         showEndlessWorldDialog(null, document.body, () => this.start({ kind: 'new', settings: settings() }));
@@ -363,6 +372,10 @@ export class TitleScreen {
       el('label', { class: 'title-newgame__group', for: 'title-seed' }, [
         el('span', { class: 'title-newgame__label', text: 'シード値（同じシードなら同じ地形）' }),
         seedInput,
+      ]),
+      el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': '始まりのバイオーム' }, [
+        el('span', { class: 'title-newgame__label', text: '始まりのバイオーム' }),
+        el('div', { class: 'title-newgame__sizes title-newgame__sizes--biomes' }, biomeButtons),
       ]),
       el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': 'チュートリアル' }, [
         el('span', { class: 'title-newgame__label', text: 'チュートリアル' }),

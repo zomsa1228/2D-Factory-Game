@@ -3888,17 +3888,20 @@ export class Panels {
       game.switchWorld(settings());
     }, text: '新しいワールドを作る' });
     updateWarning();
+    // 始まりのバイオーム（#849）。降りる場所は、選んだバイオームの中からゲームが決める
+    const biomeSelect = el('select', { class: 'input', id: 'new-world-biome' }, (world.startBiomes ?? []).map((id) => el('option', { value: id, text: game.data.biomes.find((biome) => biome.id === id)?.name ?? id })));
     // チュートリアルあり／なしは、ワールドを作るときにだけ選ぶ（#745）
     const tutorialSelect = el('select', { class: 'input', id: 'new-world-tutorial' }, [
       el('option', { value: 'on', text: 'あり（操作を一つずつ案内）' }),
       el('option', { value: 'off', text: 'なし（案内なしで開始）' }),
     ]);
-    const settings = () => ({ size: select.value, seed: seedFromText(seedInput.value), tutorial: tutorialSelect.value === 'on' });
+    const settings = () => ({ size: select.value, seed: seedFromText(seedInput.value), startBiome: biomeSelect.value, tutorial: tutorialSelect.value === 'on' });
     return el('div', { class: 'save-section' }, [
       el('h3', { class: 'save-section__title', text: '新しいワールド' }),
       el('p', { class: 'save-note', text: `今のワールド: ${sizeLabel(world.sizes?.[world.size])}・シード ${world.seed}。今のワールドは先に保存（JSON書き出し）しておいてください。` }),
       el('label', { class: 'field' }, [el('span', { text: '大きさ' }), select]),
       el('label', { class: 'field' }, [el('span', { text: 'シード値' }), seedInput]),
+      el('label', { class: 'field' }, [el('span', { text: '始まりのバイオーム' }), biomeSelect]),
       el('label', { class: 'field' }, [el('span', { text: 'チュートリアル' }), tutorialSelect]),
       warning,
       el('div', { class: 'panel__actions' }, [button]),

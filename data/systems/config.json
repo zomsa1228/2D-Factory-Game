@@ -84,7 +84,7 @@
       "min": 12,
       "max": 24
     },
-    "starterNodes": [
+    "startBiomes": ["plains", "woodland", "forest", "hills", "desert", "wetland"], "_startBiomesComment": "2.76.0 生成6（仕様 #849、2026-12-30 ユーザー決定）: 新しいワールドで選べる始まりのバイオーム。先頭が最初に選ばれている物。地形を特別扱いせず、その中の平らで starterNodes と水源が startNodeDistance マス以内にある所に降りる", "startNodeDistance": 80, "starterNodes": [
       "iron_ore",
       "copper_ore",
       "limestone",

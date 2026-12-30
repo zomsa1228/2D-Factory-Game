@@ -22,7 +22,7 @@ export const SALVAGE_CHEST_ID = 'hub_chest';
 /** 射撃場の範囲（この中では弾が減らない） */
 export const RANGE_RECT = { x: 10, z: 0, width: 18, depth: 13 };
 /** 出入口（北と南の外壁の、この x の範囲を空ける） */
-const ENTRANCE = { from: 4, to: 9 };
+export const HUB_ENTRANCE = { from: 4, to: 9 };
 /** 設備とみなして調べる高さ（段） */
 const CLEAR_HEIGHT = 4;
 
@@ -65,7 +65,7 @@ function wallLine(prefix, axis, fixed, from, to, { low = false, skip = () => fal
 }
 
 const { width: W, depth: D } = GIANT_HUB_SIZE;
-const entrance = (x) => x >= ENTRANCE.from && x <= ENTRANCE.to;
+const entrance = (x) => x >= HUB_ENTRANCE.from && x <= HUB_ENTRANCE.to;
 const HQ = { after: 'phase0_3', facility: 'HQ' };
 const RANGE = { after: 'phase0_6', facility: '射撃場' };
 

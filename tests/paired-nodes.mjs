@@ -1,4 +1,4 @@
-// 序盤の鉱石が2つ1組で並ぶことと、遠い資源の距離（2.76.0、仕様 #851）の確認。使い方: node tests/paired-nodes.mjs
+// 序盤の鉱石が2つ1組で並ぶことと、遠い資源の距離（仕様 #851）、始まりの場所を特別扱いしない地形と降りる場所（仕様 #849）の確認。使い方: node tests/paired-nodes.mjs
 // ブラウザは使いません。1つでも失敗したら終了コード 1
 import { readFileSync } from 'node:fs';
 import { ChunkedWorld } from '../src/world/chunkWorld.js';
@@ -34,11 +34,6 @@ for (const size of Object.keys(base.sizes)) {
     const world = make(size, seed);
     const nodes = nodesOf(world);
     const early = nodes.filter((node) => EARLY.includes(node.resource));
-    const near = world.fixedNodes.filter((node) => EARLY.includes(node.resource));
-    check(`${label}: Hub の近くに4種が2つずつ`, EARLY.every((resource) => {
-      const pair = near.filter((node) => node.resource === resource);
-      return pair.length === 2 && partners(pair[0], pair).length === 1;
-    }), near.map((node) => `${node.resource}(${node.x},${node.z})`).join(' '));
     const paired = early.filter((node) => partners(node, nodes).length === 1);
     check(`${label}: 組の割合`, paired.length / early.length > 0.9, `${paired.length}/${early.length}`);
     check(`${label}: 1か所に3つ以上つながらない`, early.every((node) => partners(node, nodes).length <= 1));
@@ -73,6 +68,41 @@ for (let d = RADIUS; d >= -RADIUS; d -= 32) b.ensureNodesAround(b.hubCenter.x + 
 const key = (node) => `${node.id}:${node.resource}:${node.purity}:${node.y}`;
 const all = new Set(nodesOf(b).map(key));
 check('作る順番に関係なく同じ', nodesOf(a).every((node) => all.has(key(node))));
+
+// 降りる場所（#849）: 地形はどこに降りても同じで、選んだバイオームの平らな所に降りる
+const near = [];
+for (const size of ['huge', 'endless']) {
+  for (const seed of [1, 12345, 777777]) {
+    const worlds = base.startBiomes.map((startBiome) => new ChunkedWorld(makeWorldConfig(base, { size, seed, startBiome }), biomes, hubSize));
+    const terrain = (world) => {
+      const cells = [];
+      for (let x = -600; x <= 600; x += 40) for (let z = -600; z <= 600; z += 40) {
+        const cell = world.computeCell(world.center.x + x, world.center.z + z, { level: 0, biome: 0, lake: 0, height: 0 });
+        cells.push(`${cell.level}:${cell.biome}:${cell.lake}`);
+      }
+      return cells.join();
+    };
+    check(`${size}/${seed}: どこに降りても地形は同じ`, worlds.every((world) => terrain(world) === terrain(worlds[0])));
+    for (const world of worlds) {
+      const label = `${size}/${seed}/${world.config.startBiome}`;
+      const x0 = world.hub.x - 11;
+      const z0 = world.hub.z - 8;
+      const cells = [];
+      for (let x = x0; x < x0 + 28; x += 1) for (let z = z0; z < z0 + 22; z += 1) cells.push({ ...world.computeCell(x, z), slope: world.slopeDirAt(x, z) });
+      check(`${label}: 巨大Hubの敷地が平らで水が無い`, cells.every((cell) => cell.level === cells[0].level && !cell.lake && cell.slope < 0));
+      const nodes = world.nodesAround(world.hubCenter.x, world.hubCenter.z, 200);
+      check(`${label}: 敷地に鉱床が無い`, !nodes.some((node) => node.x + 2 > x0 && node.x < x0 + 28 && node.z + 2 > z0 && node.z < z0 + 22));
+      const middle = biomes[world.computeCell(x0 + 14, z0 + 11).biome].id;
+      if (middle !== world.config.startBiome) console.log(`     ${label}: このバイオームに降りられず ${middle} に降りた`);
+      check(`${label}: 遠い資源が2か所ずつある`, Object.keys(world.resourceBands).every((resource) => world.fixedNodes.filter((node) => node.resource === resource).length === 2));
+      near.push(Math.max(...EARLY.map((resource) => Math.min(...nodes.filter((node) => node.resource === resource).map((node) => Math.hypot(node.x + 1 - world.hubCenter.x, node.z + 1 - world.hubCenter.z))))));
+    }
+  }
+}
+const within = near.filter((distance) => distance <= 81).length;
+check('4種の鉱石がほとんどのワールドで80マス以内', within / near.length > 0.7, `${within}/${near.length}、いちばん遠い所 ${Math.round(Math.max(...near))} マス`);
+check('知らないバイオームは草原にする', makeWorldConfig(base, { seed: 1, startBiome: 'sea_open' }).startBiome === 'plains');
+check('前の版のワールドには始まりのバイオームが無い', makeWorldConfig(base, { seed: 1, generator: 5 }).startBiome === undefined);
 
 console.log(fails ? `${fails} 件失敗` : 'すべて成功');
 process.exit(fails ? 1 : 0);

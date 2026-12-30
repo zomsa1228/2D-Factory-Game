@@ -323,6 +323,7 @@
 }
 
 .title-newgame__sizes--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.title-newgame__sizes--biomes .title-size { min-height: 44px; align-items: center; }
 
 .title-size {
   display: grid;
@@ -531,6 +532,15 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   .title-side { width: min(310px, 100%); }
 }
 
+/* ---------- 横長の画面のニューゲーム: バイオームを1列に並べ、はじめるボタンまで画面に収める ---------- */
+@media (orientation: landscape) and (min-width: 601px) {
+  .title-screen.is-newgame .title-side { width: min(420px, 100%); }
+  .title-newgame__sizes--biomes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (orientation: landscape) and (max-height: 800px) {
+  .title-screen.is-newgame .title-brand__name { font-size: clamp(32px, calc(6 * var(--vw, 1vw)), 80px); }
+}
+
 /* ---------- 横長で背の低い画面（スマホ横） ---------- */
 @media (orientation: landscape) and (max-height: 520px) {
   .title-screen__content {
@@ -556,6 +566,7 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   .title-screen.is-newgame .title-side { width: min(420px, 100%); }
   .title-newgame__sizes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .title-newgame__sizes--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .title-newgame__sizes--biomes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .title-size { padding: 5px 2px; }
   .title-size__detail { display: none; }
   .title-newgame__head { display: none; }

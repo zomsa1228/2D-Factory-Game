@@ -153,6 +153,7 @@ export class SaveSystem {
         sizeX: game.worldConfig.sizeX,
         sizeZ: game.worldConfig.sizeZ,
         generator: game.worldConfig.generator ?? 1,
+        startBiome: game.worldConfig.startBiome, // 始まりのバイオーム（生成6から。降りた場所はここから決まる）
         cutTrees: [...game.cutTrees],
         treeWood: game.treeWoodState(),
         ...(game.pickedGrass.size ? { pickedGrass: [...game.pickedGrass] } : {}),

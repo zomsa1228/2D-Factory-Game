@@ -674,7 +674,7 @@ class Game {
     this.hotbar.loadFrom({});
     this.gear.loadFrom(null);
     this.loadGuard?.loadFrom({});
-    this.player.loadFrom({ x: this.layout.spawn.x, y: 0, z: this.layout.spawn.z, facingAngle: 0 });
+    this.player.loadFrom({ x: this.layout.spawn.x, y: this.factory.surfaceHeight(this.layout.spawn.x, this.layout.spawn.z), z: this.layout.spawn.z, facingAngle: 0 });
     this.enemies.reset();
     this.farm.loadFrom(null); // 新しいワールド: 近くに家畜の群れを置く
     this.codex.loadFrom(null);
@@ -911,7 +911,7 @@ class Game {
 
   resetWorld() {
     // 切った木なども元に戻すため、同じワールド設定で開き直す
-    this.switchWorld({ size: this.worldConfig.size, seed: this.worldConfig.seed, generator: this.worldConfig.generator });
+    this.switchWorld({ size: this.worldConfig.size, seed: this.worldConfig.seed, generator: this.worldConfig.generator, startBiome: this.worldConfig.startBiome });
   }
 
   /** セーブデータを適用する（saveSystem から呼ばれる） */
@@ -1044,12 +1044,12 @@ class Game {
     // 大きさは id で比べる（無限ワールドの大きさ Infinity は JSON では null になる）。id の無い古いセーブは1辺の長さで
     const sameWorld = world.seed === this.worldConfig.seed && (world.size
       ? world.size === this.worldConfig.size
-      : (world.sizeX ?? 64) === this.worldConfig.sizeX) && (world.generator ?? 1) === (this.worldConfig.generator ?? 1);
+      : (world.sizeX ?? 64) === this.worldConfig.sizeX) && (world.generator ?? 1) === (this.worldConfig.generator ?? 1) && world.startBiome === this.worldConfig.startBiome;
     const cut = new Set(world.cutTrees ?? []);
     const regrow = !this.layout.chunked && [...this.cutTrees].some((id) => !cut.has(id));
     if ((!sameWorld || regrow) && !this.pendingWorld?.saveText) {
       // 地形・木を作り直すため、そのワールドで開き直してから読み込む
-      this.switchWorld({ size: world.size ?? sizeNameOf(this.data.config.world, world.sizeX), seed: world.seed, generator: world.generator ?? 1 }, text ?? toAsciiJson(saved));
+      this.switchWorld({ size: world.size ?? sizeNameOf(this.data.config.world, world.sizeX), seed: world.seed, generator: world.generator ?? 1, startBiome: world.startBiome }, text ?? toAsciiJson(saved));
       return;
     }
     this.stopMining();
@@ -1617,7 +1617,7 @@ class Game {
   ensureHubSource() {
     if (this.hubBuilding || this.escapePod || this.factory.materials.count('hub_parts') > 0) return this.escapePod;
     const spot = this.escapePodSpot();
-    const placed = this.factory.place('escape_pod', spot.x, spot.z, spot.rotation, null, { free: true });
+    const placed = this.factory.place('escape_pod', spot.x, spot.z, spot.rotation, null, { free: true, y: this.factory.groundLevel(spot.x, spot.z) }); // 生成6から、降りる所の高さは0とは限らない
     if (placed?.ok === false || !this.escapePod) this.inventory.add('hub_parts', 1);
     return this.escapePod;
   }
@@ -4024,7 +4024,7 @@ async function boot(start = null, audio = null) {
     else if (start?.kind === 'new') pending = { settings: start.settings };
     else if (start?.kind === 'load') {
       const world = JSON.parse(start.saveText)?.world ?? {};
-      pending = { settings: { size: world.size ?? sizeNameOf(data.config.world, world.sizeX), seed: world.seed, generator: world.generator ?? 1 }, saveText: start.saveText };
+      pending = { settings: { size: world.size ?? sizeNameOf(data.config.world, world.sizeX), seed: world.seed, generator: world.generator ?? 1, startBiome: world.startBiome }, saveText: start.saveText };
     }
     const game = new Game(data, document.getElementById('game-canvas'), document.getElementById('ui-root'), { pending, audio, benchmark });
     window.game = game; // デバッグ用（ブラウザのコンソールから参照できる）
