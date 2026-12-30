@@ -121,17 +121,12 @@ const SOUNDS = {
   // チェーンソー（追加分）: 木を切り倒す瞬間、止めたときの回転が落ちる音
   chainsawBite: { files: ['chainsaw-bite'], bus: 'sfx', volume: 0.45, pitch: 0.04, minGap: 0.5 },
   chainsawStop: { files: ['chainsaw-stop'], bus: 'sfx', volume: 0.4, minGap: 0.3 },
-  // ループ（機械・車両）。loopPad: ファイルの前後に付けた「つなぎ」の秒数（MP3の前後の無音で途切れないように）
+  // ループ（工場のざわめき・車両。設備1台ずつとベルトの音は systems/factoryAudio.js）。loopPad: ファイルの前後に付けた「つなぎ」の秒数（MP3の前後の無音で途切れないように）
   machine: { files: ['machine-loop'], bus: 'machine', volume: 0.35, loop: true, loopPad: 0.1 },
   truck: { files: ['sn-loop-truck'], bus: 'machine', volume: 0.45, loop: true, loopPad: 0.1 },
   carIdle: { files: ['car-idle-loop'], bus: 'machine', volume: 0.45, loop: true, loopPad: 0.1 },
   carDrive: { files: ['truck-loop'], bus: 'machine', volume: 0.5, loop: true, loopPad: 0.1 },
   train: { files: ['train-loop'], bus: 'machine', volume: 0.5, loop: true, loopPad: 0.1 },
-  production: { files: ['sn-loop-production'], bus: 'machine', volume: 0.5, loop: true, loopPad: 0.1 },
-  miner: { files: ['loop-miner'], bus: 'machine', volume: 0.45, loop: true, loopPad: 0.1 },
-  generator: { files: ['sn-loop-generator'], bus: 'machine', volume: 0.45, loop: true, loopPad: 0.1 },
-  fluid: { files: ['loop-fluid'], bus: 'machine', volume: 0.4, loop: true, loopPad: 0.1 },
-  belt: { files: ['loop-belt'], bus: 'machine', volume: 0.35, loop: true, loopPad: 0.1 },
   // 2026-12-09 Sonniss #GameAudioGDC 2026 から追加した音（README「効果音のクレジット」）
   hubAlarm: { files: ['sn-hub-alarm'], bus: 'ui', volume: 0.45, minGap: 2 },
   boomLiftoff: { files: ['sn-boom-liftoff'], bus: 'sfx', volume: 0.7 },
@@ -159,8 +154,6 @@ const SOUNDS = {
   attach: { files: ['sn-attach'], bus: 'sfx', volume: 0.5, minGap: 0.3 },
   waterDrop: { files: ['sn-water-drop'], bus: 'sfx', volume: 0.45, pitch: 0.08, minGap: 0.3 },
   waterDeep: { files: ['sn-water-deep'], bus: 'sfx', volume: 0.5, pitch: 0.05, minGap: 1 },
-  fire: { files: ['sn-loop-fire'], bus: 'machine', volume: 0.45, loop: true, loopPad: 0.1 },
-  electric: { files: ['sn-loop-electric'], bus: 'machine', volume: 0.3, loop: true, loopPad: 0.1 },
   // 1.0.0 段階7c: 山岳の風・沖の波（BGMの代わりに鳴る環境音。systems/bgm.js）
   wind: { files: ['sn-loop-wind'], bus: 'ambient', volume: 0.55, loop: true, loopPad: 0.1, fade: 1.2 },
   waves: { files: ['loop-waves'], bus: 'ambient', volume: 0.55, loop: true, loopPad: 0.1, fade: 1.2 },
@@ -358,7 +351,14 @@ export class AudioSystem {
     const now = this.ctx.currentTime;
     const s = this.settings;
     this.buses.master.gain.setTargetAtTime(s.muted ? 0 : s.master, now, 0.03);
-    for (const id of BUS_IDS) this.buses[id].gain.setTargetAtTime(s.mutedBuses?.[id] || (this.worldPaused && id !== 'ui' && id !== 'music') ? 0 : s[id] ?? DEFAULTS[id], now, 0.03);
+    for (const id of BUS_IDS) this.buses[id].gain.setTargetAtTime(this.busLevel(id), now, 0.03);
+    this.onVolumes?.(); // 設備の立体音響（systems/factoryAudio.js）は別の出口なので、同じ音量を渡す
+  }
+
+  /** その系統の今の音量（ミュート・一時停止を含む。全体の音量は含まない） */
+  busLevel(id) {
+    const s = this.settings;
+    return s.mutedBuses?.[id] || (this.worldPaused && id !== 'ui' && id !== 'music') ? 0 : s[id] ?? DEFAULTS[id];
   }
 
   /** 項目ごとのミュート（2026-12-14 ユーザー）。'master' は全体のミュート（settings.muted）と同じ */

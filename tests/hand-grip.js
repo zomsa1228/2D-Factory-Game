@@ -1,4 +1,4 @@
-// 手と持ち物の合い方（一人称の指が柄に埋まらない・三人称の両手が柄と先台に届く）。
+// 手と持ち物の合い方（一人称の指が柄に埋まらない・銃を持つ手の向きと手首・三人称の両手が柄と先台に届く）。
 // 使い方: python3 -m http.server 8765 を起動してから node tests/hand-grip.js
 // Playwright が必要です。1つでも失敗したら終了コード 1
 const { chromium } = require('playwright');
@@ -169,6 +169,51 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     return out;
   });
   check('一人称の弓: 左腕がまっすぐ伸び、手首が曲がらない', [...bow.idle, ...bow.drawn, bow.right].every((d) => d < 25), bow);
+
+  // 一人称の銃: 手首が折れない。左手は先台を下から支え、指先が銃口の側・親指が左側を向き、指と手のひらが銃に触れる（仕様 #748）
+  for (const [id, kind] of [['gun_m4a1', 'fore'], ['gun_kar98k', 'fore'], ['gun_ak6d', 'fore'], ['gun_thompson', 'post'], ['gun_skorpion', 'short'], ['gun_m1911a3', 'handgun']]) {
+    await page.evaluate((item) => hold(item), id);
+    await page.waitForFunction((item) => { step(1); return game.gunModels?.template?.(item) || game.fpAim.view?.weaponId === item; }, id, { timeout: 20000, polling: 60 });
+    await page.waitForTimeout(1500);
+    const r = await page.evaluate((item) => {
+      step(30);
+      const V = BABYLON.Vector3;
+      const view = game.fpAim.view;
+      const gun = BABYLON.Matrix.Invert(view.gunNode.computeWorldMatrix(true));
+      const bone = (arm, name) => { arm.skeleton.computeAbsoluteMatrices(true); return arm.bones[arm.index[name]].getAbsoluteMatrix(); };
+      const inGun = (arm, name) => V.TransformCoordinates(bone(arm, name).getTranslation(), arm.mesh.computeWorldMatrix(true).multiply(gun));
+      const axis = (arm, name) => V.TransformNormal(V.Forward(), bone(arm, name)).normalize();
+      const wrist = (arm) => Math.round(BABYLON.Tools.ToDegrees(Math.acos(Math.min(1, V.Dot(axis(arm, 'Forearm'), axis(arm, 'Wrist'))))));
+      const along = inGun(view.left, 'Middle1').subtract(inGun(view.left, 'Wrist')).normalize();
+      return { id: view.weaponId === item, wrist: [wrist(view.right), wrist(view.left)], along: along.asArray(), thumb: inGun(view.left, 'Thumb3').x - inGun(view.left, 'Middle3').x, palm: inGun(view.left, 'Middle1').x, fitted: Boolean(view.fitted) };
+    }, id);
+    check(`一人称 ${id}: 両手の手首が30度より折れない`, r.id && r.wrist.every((d) => d < 30), r);
+    // 縦の前握りは、こぶしの指先が手前へ回り込むので、手のひらが握りの左側にあるかを見る
+    if (kind === 'post') check(`一人称 ${id}: 左手が縦の握りを左側から握る`, r.palm < 0, r);
+    else check(`一人称 ${id}: 左手の親指が左、ほかの指が右`, r.thumb < 0, r);
+    if (kind !== 'short') check(`一人称 ${id}: 左手の指先が銃口の側を向く`, r.along[2] > 0.7, r);
+    check(`一人称 ${id}: 先台を支える手は、指を銃の形に合わせる`, r.fitted === (kind === 'fore' || kind === 'short'), r);
+  }
+
+  // ドラムマガジン: 弾は銃身と平行に並ぶので、円盤の軸も銃身と平行（左右に広く、前後に薄い）
+  for (const id of ['gun_thompson', 'gun_rpk74', 'gun_aa12', 'gun_ppsh41']) {
+    await page.evaluate((item) => hold(item), id);
+    const size = await (await page.waitForFunction((item) => {
+      step(1);
+      const view = game.fpAim.view;
+      const mag = view?.weaponId === item && view.gunNode.getDescendants(false).find((n) => /_(Magazine|Drum_Mag)$/.test(n.metadata?.gunPartName ?? ''));
+      if (!mag) return null;
+      const inv = BABYLON.Matrix.Invert(view.gunNode.computeWorldMatrix(true));
+      const at = [mag, ...mag.getDescendants(false)].filter((m) => m.getTotalVertices?.() && !/Ammo_Visible/.test(m.name)).flatMap((m) => {
+        const M = m.computeWorldMatrix(true).multiply(inv);
+        const p = m.getVerticesData('position');
+        return Array.from({ length: p.length / 3 }, (_, i) => BABYLON.Vector3.TransformCoordinates(BABYLON.Vector3.FromArray(p, i * 3), M));
+      });
+      const span = (k) => Math.max(...at.map((p) => p[k])) - Math.min(...at.map((p) => p[k]));
+      return { x: span('x'), z: span('z') };
+    }, id, { timeout: 20000, polling: 60 })).jsonValue();
+    check(`${id}: ドラムの円盤が銃口の側を向く`, size.x > 0.12 && size.z < 0.1, size);
+  }
 
   // 斧はモデルの中心と柄の位置がずれている。手の位置に本当に柄があるか、三角形の断面で確かめる
   for (const id of ['axe', 'pickaxe', 'hoe', 'sickle', 'spear', 'fishing_rod', 'bow']) {

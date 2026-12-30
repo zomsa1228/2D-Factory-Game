@@ -8,11 +8,12 @@
 import { ModelKit } from './modelKit.js';
 import { PALETTE } from './models.js';
 import { buildItemModel } from './itemModels.js';
+import { SPRINKLER_PLOTS } from '../systems/farmWorld.js';
 import { ANIMALS } from '../systems/animals.js';
 import { FOUNDATION_TOP } from './structureModels.js';
 import { AnimalGlbLibrary } from './animalGlb.js';
 
-const { MeshBuilder, StandardMaterial, Color3, Matrix, Quaternion, Vector3, TransformNode } = BABYLON;
+const { MeshBuilder, StandardMaterial, Color3, Matrix, Quaternion, Vector3, TransformNode, ParticleSystem, PointParticleEmitter, DynamicTexture, Color4 } = BABYLON;
 
 function thin(mesh) {
   mesh.isPickable = false;
@@ -126,6 +127,84 @@ export class FarmRenderer {
     } else if (farm.wireVersion !== this.seen.wire) this.rebuildWires();
     if (farm.pileVersion !== this.seen.pile) this.rebuildPiles();
     this.updateAnimals(dt);
+    this.updateSpray(dt);
+  }
+
+  /** スプリンクラーの水しぶき: 近くで動いている全部を1つの ParticleSystem で描き、水が届く畑の上だけに落とす */
+  updateSpray(dt) {
+    const { farm, data, player } = this.game;
+    const { radius, perPlot, max } = data.config.rendering.sprinklerSpray;
+    const plots = [];
+    for (const building of farm.troughs ?? []) {
+      const kind = data.buildings.get(building.typeId).sprinkler;
+      if (!kind || Math.hypot(building.x + 1 - player.position.x, building.z + 1 - player.position.z) > radius || !farm.hasWater(building)) continue;
+      for (const [px, pz] of SPRINKLER_PLOTS[kind]) plots.push({ building, x: building.x + px * 2, z: building.z + pz * 2 });
+    }
+    this.sprayPlots = plots;
+    if (!this.spray && !plots.length) return;
+    this.spray ??= this.createSpray(max);
+    for (const system of this.spray) {
+      system.emitRate = Math.min(max, plots.length * perPlot); // 粒の寿命は1秒以下なので、出ている数は max を超えない
+      system.updateSpeed = dt > 0 ? 1 / 60 : 0; // 1 = 1秒。一時停止中は粒も止める
+    }
+  }
+
+  /** [飛ぶ水滴, 畑に落ちたしずく]。どちらも sprayPlots の畑の上にだけ出る */
+  createSpray(max) {
+    const texture = new DynamicTexture('sprinkler_drop', 32, this.scene, false);
+    const context = texture.getContext();
+    const shade = context.createRadialGradient(16, 16, 0, 16, 16, 16);
+    shade.addColorStop(0, 'rgba(255,255,255,1)');
+    shade.addColorStop(0.5, 'rgba(255,255,255,0.85)');
+    shade.addColorStop(1, 'rgba(255,255,255,0)');
+    context.fillStyle = shade;
+    context.fillRect(0, 0, 32, 32);
+    texture.update();
+    texture.hasAlpha = true;
+    const target = { x: 0, z: 0, plot: null };
+    const aim = () => {
+      target.plot = this.sprayPlots[Math.floor(Math.random() * this.sprayPlots.length)];
+      target.x = target.plot.x + Math.random() * 2;
+      target.z = target.plot.z + Math.random() * 2;
+    };
+    const system = (name, gravity, [minLife, maxLife], [minSize, maxSize], startPosition, startDirection) => {
+      const particles = new ParticleSystem(name, max, this.scene);
+      particles.particleTexture = texture;
+      particles.emitter = Vector3.Zero();
+      particles.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+      particles.color1 = new Color4(0.86, 0.95, 1, 0.9);
+      particles.color2 = new Color4(0.6, 0.82, 0.97, 0.8);
+      particles.colorDead = new Color4(0.7, 0.88, 1, 0.5);
+      particles.minLifeTime = minLife;
+      particles.maxLifeTime = maxLife;
+      particles.minSize = minSize;
+      particles.maxSize = maxSize;
+      particles.minEmitPower = particles.maxEmitPower = 1;
+      particles.gravity = new Vector3(0, -gravity, 0);
+      // particles.startDirectionFunction への直接の代入は、同梱の 8.40.0 では粒が動かなくなるので、emitter type の側に書く
+      const emitter = new PointParticleEmitter();
+      emitter.startPositionFunction = (_world, position) => { aim(); startPosition(position); };
+      emitter.startDirectionFunction = (_world, direction, particle) => startDirection(direction, particle.position, particle.lifeTime);
+      particles.particleEmitterType = emitter;
+      particles.start();
+      return particles;
+    };
+    // 落ちる場所を先に決め、寿命の終わりにちょうどそこへ着く向きと速さで飛ばす
+    const gravity = 7;
+    const drops = system('sprinkler_drops', gravity, [0.55, 0.8], [0.05, 0.1], (position) => {
+      const x = target.plot.building.x + 1;
+      const z = target.plot.building.z + 1;
+      const length = Math.hypot(target.x - x, target.z - z);
+      position.set(x + (target.x - x) / length * 0.35, target.plot.building.y + 0.78, z + (target.z - z) / length * 0.35);
+    }, (direction, from, time) => {
+      const fall = target.plot.building.y + FOUNDATION_TOP - from.y;
+      direction.set((target.x - from.x) / time, fall / time + gravity * time / 2, (target.z - from.z) / time);
+    });
+    drops.billboardMode = ParticleSystem.BILLBOARDMODE_STRETCHED; // 飛ぶ向きに伸びた水滴
+    drops.minScaleY = 2;
+    drops.maxScaleY = 3.5;
+    const splash = system('sprinkler_splash', gravity, [0.2, 0.35], [0.05, 0.1], (position) => position.set(target.x, target.plot.building.y + FOUNDATION_TOP + 0.03, target.z), (direction) => direction.set((Math.random() - 0.5) * 0.8, 1, (Math.random() - 0.5) * 0.8));
+    return [drops, splash];
   }
 
   rebuildStatic() {

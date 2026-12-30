@@ -12,6 +12,7 @@
 import { ModelKit } from './modelKit.js';
 import { PALETTE } from './models.js';
 import { buildItemModel } from './itemModels.js';
+import { HOLE_DEPTH } from './portHoles.js';
 import { DIRS as DIRS4 } from '../world/directions.js';
 
 const { TransformNode, MeshBuilder, Color3, Color4, StandardMaterial, DynamicTexture, Texture, Mesh, VertexData, Matrix } = BABYLON;
@@ -382,7 +383,7 @@ export class TransportModels {
   }
 
   /* ---------------- 搬入出口の表示 ---------------- */
-  portMarker(kind) {
+  portMarker(kind, height = 1) {
     if (kind === 'fluid') {
       // 液体口: 青い輪のフランジ
       return this.prototype('port_fluid', () => {
@@ -393,29 +394,32 @@ export class TransportModels {
         return [kit.build(null)];
       })[0];
     }
-    return this.prototype(`port_${kind}`, () => {
-      const kit = new ModelKit(this.scene, `port_${kind}`);
+    return this.prototype(`port_${kind}_${height}`, () => {
+      const kit = new ModelKit(this.scene, `port_${kind}_${height}`);
       const inward = kind !== 'out';
       const color = kind === 'fuel' ? '#e2a23b' : kind === 'in' ? '#4fd1b8' : '#f08a2c';
-      // ベルトコンベアの出入り口（2026-11-27 ユーザー指定）。正面=外側が -Z。
-      // ベルトと同じ幅・高さの開口に、ベルト面の高さのローラーの縁。つないだベルトがそのまま中へ入って見える
-      kit.box(PALETTE.frame, 0.96, 0.66, 0.06, 0, 0, 0); // 壁の枠
-      kit.box('#15181c', 0.78, 0.36, 0.07, 0, 0.06, -0.01); // 開口（暗い）
-      kit.box(PALETTE.rubber, 0.76, 0.06, 0.12, 0, 0.2, -0.05); // ベルト面の高さの床
-      kit.box(PALETTE.frameLight, 0.74, 0.05, 0.05, 0, 0.24, -0.1); // ローラー
-      // ゴムののれん（ベルトが通る口の目印）
-      for (const x of [-0.27, -0.09, 0.09, 0.27]) kit.box('#2a2f35', 0.16, 0.14, 0.02, x, 0.28, -0.05);
-      // 開口の上の庇と両脇の柱。色で入口・出口を見分ける（燃料専用は黄黒の縞）
-      kit.box(PALETTE.frame, 0.98, 0.06, 0.16, 0, 0.42, -0.08);
-      if (kind === 'fuel') kit.hazardStripe(0.98, 0.08, 0.05, 0, 0.48, -0.16, 'x', 7);
-      else kit.box(color, 0.98, 0.08, 0.05, 0, 0.48, -0.16);
-      kit.box(color, 0.07, 0.42, 0.06, -0.45, 0, -0.04);
-      kit.box(color, 0.07, 0.42, 0.06, 0.45, 0, -0.04);
+      // 高さ1ブロックの穴の内側と枠（2026-12-30 ユーザー決定）。正面=外側が -Z、z = 0 が設備の外の面。
+      // 本体は portHoles.js が切り抜いてあり、その切り口をこのトンネルで隠す。ベルトがそのまま中へ続いて見える
+      const depth = HOLE_DEPTH;
+      const mid = depth / 2;
+      for (const side of [-1, 1]) {
+        kit.box(PALETTE.frame, 0.06, height, depth, side * 0.45, 0, mid); // 横の壁
+        kit.box(PALETTE.frame, 0.08, 0.22, depth, side * 0.38, 0.18, mid); // ベルトの側面のフレームの続き
+        kit.box(color, 0.07, height, 0.05, side * 0.455, 0, -0.015); // 縁の柱
+      }
+      kit.box(PALETTE.frame, 0.96, 0.07, depth, 0, height, mid); // 天井
+      kit.box('#15181c', 0.86, height, 0.03, 0, 0, depth - 0.02); // 奥（暗い）
+      kit.box('#15181c', 0.86, 0.03, depth, 0, 0, mid); // 床
+      kit.box(PALETTE.rubber, 0.7, 0.05, depth, 0, 0.31, mid); // ベルト面の続き
+      for (const z of [0.08, 0.24, 0.4]) kit.box('#3b3e45', 0.7, 0.012, 0.03, 0, 0.36, z);
+      // 上の縁。色で入口・出口を見分ける（燃料専用は黄黒の縞）
+      if (kind === 'fuel') kit.hazardStripe(0.98, 0.09, 0.05, 0, height - 0.01, -0.015, 'x', 7);
+      else kit.box(color, 0.98, 0.09, 0.05, 0, height - 0.01, -0.015);
       // 矢印（入口は内向き、出口は外向き）
-      const tip = inward ? 0.06 : -0.18;
-      kit.box(color, 0.06, 0.03, 0.22, 0, 0.62, -0.06);
-      kit.box(color, 0.18, 0.03, 0.06, -0.06, 0.62, tip, { ry: inward ? -Math.PI / 4 : Math.PI / 4 });
-      kit.box(color, 0.18, 0.03, 0.06, 0.06, 0.62, tip, { ry: inward ? Math.PI / 4 : -Math.PI / 4 });
+      const tip = inward ? 0.36 : 0.12;
+      const turn = inward ? Math.PI / 4 : -Math.PI / 4;
+      kit.box(color, 0.07, 0.03, 0.34, 0, height + 0.07, 0.24);
+      for (const side of [-1, 1]) kit.box(color, 0.2, 0.03, 0.07, side * 0.07, height + 0.07, tip, { ry: side * turn });
       return [kit.build(null)];
     })[0];
   }

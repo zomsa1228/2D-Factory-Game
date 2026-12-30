@@ -37,7 +37,7 @@ Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）
 
 1. **採取する**: Hub の近くの鉄鉱石の鉱床や木に近づいて採取します。輪が円に重なる瞬間に押すと多く取れます（リズムに合わせて押し続けると連続ボーナス）。鉱石はピッケル、木は斧をホットバーで手に持って、近くで使います（選ぶ必要はありません）
 2. **電気を通して設備を動かす**: Hub の発電所に木材などの燃料を入れ、「Hub の接続口 → 電柱 → 設備の接続口」と電線（1本にケーブル1個）でつなぎます。製錬炉で鉄鉱石を鉄インゴットに、製作機で鉄板やロッドにします。Hub の作業台で手作りもできます
-   - Hub は 28×22 マスの1つの設備です。ロケット発射台・納品端末・倉庫・クラフトテーブル・掲示板から始まり、チュートリアルを進めると、発電機、HQ（ベッドと拠点端末）、装備製作台、射撃場、ショップ、チャレンジエリアが増えます（ガンスミス台は産業時代の 2-7 を終えると増えます）。空いた床には設備を置けます。撤去すると全体が一度に壊れ、床に置いた設備の素材と中身は出入口の前のチェストに入ります。建て直すと、素材を持っている分だけ元の位置に戻ります
+   - Hub は 28×22 マスの1つの設備です。ロケット発射台・納品端末・倉庫・クラフトテーブル・掲示板から始まり、チュートリアルを進めると、発電機、HQ（ベッドと拠点端末）、装備製作台、射撃場、ショップ、チャレンジエリアが増えます（ガンスミス台は産業時代の 2-7 を終えると増えます）。空いた床には、チェスト・作業台・ベッド・壁などの内装・電柱を置けます。ベルトや生産設備など、ほかの設備は置けません（チャレンジエリアの中は置けます）。前のセーブで床に置いてあった設備は、読み込むと片付き、素材と中身が出入口の前のチェストに入ります。撤去すると全体が一度に壊れ、床に置いた設備の素材と中身は出入口の前のチェストに入ります。建て直すと、素材を持っている分だけ元の位置に戻ります
    - 射撃場の中では弾が減りません（弾薬補給で満タンにでき、外へ出ると元の弾数に戻ります）
 3. **納品して解放する**: Hub の「納品」で持ち物から倉庫へ入れて打ち上げ、シャトルが戻ると新しい設備が解放されます（Hub にベルトで流し込む自動納品はありません）
    - フェーズ0「黎明時代」（チュートリアル7段階）: 手動加工 → 製作機 → 発電 → 自動化（採掘機・ベルト）→ 装備 → 料理 → 仕上げの納品。設備どうしは必ずベルトでつなぎます（隣に置いても直接は受け渡されません）。ニューゲームで「チュートリアルなし」を選ぶと、案内なしでフェーズ1から始まり、各段階で建てるはずだった設備の材料がもらえます
@@ -63,7 +63,7 @@ Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）
 - 単発の銃の狙い: PCは左クリックを押したままカーソルの方向を決めて離すと発射、スマホは攻撃ボタンを押したまま指をずらして方向を決めて離すと発射、コントローラーは RT を押したまま右スティックで方向を決めて離すと発射。ずらさずに離すと向いている方向へ撃ちます。一人称では、スマホは同じように離したとき、PCとコントローラーは押した瞬間に撃ちます。連射の銃は、スマホでは押したまま指をずらした向きへ撃ち続けます（ずらすまでは近くの標的へ自動で狙います）
   - **ソナー**: いつでも使える常備機能です。探す資源を選ぶと近い鉱床を順に見つけます
   - **オブジェクトスキャナー**: 止まっている設備・未使用の鉱床・木・車両・標的のうち、一番近いものの方向と距離を出し続けます
-  - **起爆装置**: 短く押すと爆薬を置き（最大3個）、長押しで起爆します。範囲の木を倒しますが、設備は壊しません
+  - **起爆装置**: 短く押すと足元に爆薬を置き（最大3個）、長押しで起爆します。範囲の木を倒しますが、設備は壊しません
   - **チェーンソー**: 押している間、周り半径5mの木をまとめて切り倒します。燃料は固形バイオ燃料です
 - **敵**は決まった場所にだけいます。荒地・間欠泉・洞窟には岩の敵、湿地と海辺の水際には獣がいて、草原や森林にはいません
   - 岩の敵は、12マス（しゃがんでいれば6マス）まで近づくと寄ってきて、すぐ近くで1秒溜めたあと、丸まって幅4・長さ12マスを転がってきます。溜めの間、通るマスの床が橙に光るので、そこから出ればよけられます。当たると3マス突き飛ばされます。突進のあとは丸まったまま1.5秒動けないので、反撃のチャンスです
@@ -120,7 +120,9 @@ Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）
 
 地形を変えずに、土台と柵で畑と牧場を組みます。
 
-- **畑**: 種（小麦）・綿の種・人参・ジャガイモをホットバーで手に持ち、クワで耕した畑土台の前で使うと蒔けます。耕す・収穫する・肥料をまくのは、クワを持って近くで使います（一度耕せば収穫しても耕したまま）。食べ物を持っていても、目の前にそれを食べる家畜がいれば餌にします。近く（4マス以内）に水の入った水槽土台か水の流れがあるか、スプリンクラーの水が届く畑だと速く育ち、育ちきったら収穫します。肥料は2種類で、速度の肥料は育つ時間を半分に、収穫量の肥料は収穫物を2倍にします（どちらも1回の作付けに1度）
+- **畑**: 種（小麦）・綿の種・人参・ジャガイモをホットバーで手に持ち、クワで耕した畑土台の前で使うと蒔けます。耕す・収穫する・肥料をまくのは、クワを持って近くで使います（一度耕せば収穫しても耕したまま）。食べ物を持っていても、目の前にそれを食べる家畜がいれば餌にします。近く（4マス以内）に水の入った水源か水の流れがあるか、スプリンクラーの水が届く畑だと速く育ち、育ちきったら収穫します。肥料は2種類で、速度の肥料は育つ時間を半分に、収穫量の肥料は収穫物を2倍にします（どちらも1回の作付けに1度）
+- **水やり**: 空き容器を手に持って池・川・海で使うと水パックになり、水パックを**水源**に使うと水がたまります（4個で満タン。空き容器は手元に戻ります）。水源の水は、周り4マスか、つないだスプリンクラーの畑で作物が育っている間だけ減り、満タンで約10分もちます。空き容器はクラフトテーブルで鉄板2から1個を手作りできます
+- **スプリンクラー**: 畑のそばに**給水口**を置いてパイプで水を入れ、**給水ホース**でスプリンクラーとつなぎます。給水ホースは電線と同じ操作で引き、畑の上も越えられます（1本最大24マス、給水口1つにスプリンクラー8台まで）。水パックでためた**水源**からも、同じようにつなげます。水が来ている間は、水が届く畑の上に水しぶきが落ちます。Mk.1 は上下左右の畑4マス、Mk.2 は周りの8マスに水をまきます
 - **柵**: 1マスを使うブロックで、隣の柵と自動でつながります。家畜も人も越えられず、水も落とし物も通しません。柵の扉はタップで開け閉めし、開いている間だけ人も家畜も通れます。今ある柵の上に柵の扉を置くと、その1マスが扉に置き換わります（向きは柵の並びに合わせます）。家畜は自分からは出ませんが、プレイヤーが押すと動きます
 - **家畜**: 牛・羊は小麦、豚は人参・ジャガイモ、鶏は種を食べ、2頭に食べさせると子どもが生まれます。攻撃で倒すと生肉・革・羊毛・羽根を落とし、ダメージを受けると少し逃げます。鶏は生きている間、卵を産みます
 - **加工**: 調理機（焼いた肉・パン・ベイクドポテト）、堆肥機（作物 → 肥料）、紡績機（羊毛 → 布）
@@ -388,7 +390,7 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 | sn-arrow-hit / sn-whip | Arrow Hit Rattle（Cinematic Sound Design / Cartoon Bloopers）、WHIP Snap Crack（David Dumais Audio） | 矢が当たる、弓を放つ・パラシュート・釣り竿を振る |
 | sn-strap / sn-attach | VelcroRip29（InMotionAudio / Velcro）、Climbing Gear Carabiner（344 Audio / Climbing Gear Foley） | 装備を付け外し、銃のアタッチメント |
 | sn-water-drop / sn-water-deep | Water Liquid Impact Bubble（344 Audio / Elemental Palette）、Impact Water Deep Submerge（Epic Stock Media / Elemental Mutation） | 浮きが落ちる・魚が掛かる、深い水 |
-| sn-loop-production / sn-loop-generator / sn-loop-electric / sn-loop-fire | Factory Loop Heavy Machinery（Epic Stock Media / Strange Game Ambient Loops 3）、Rhythmic Electric Fridge Hum（Jake Fielding / Fridge Hums Vol.2）、Buzz27（InMotionAudio / Arc）、Loop Elements Fire Crackling（Epic Stock Media / Synthesized Nature） | 動いている製作機など、発電機、間欠泉発電所、製錬炉・鋳造炉・調理機・燃やす発電機 |
+| factory-loops（22種類を1本にまとめたループ） | CEFA - Engine and Rock Rattle Hard 02・FLWA 92 - Dam, water・Machine Hall の Medium Distance と Close Up（Double Trouble Audio）、Gas Burner Stereo 4・CNC milling machine working 4（Digital Rain Lab）、LM4 - Electric Belt Drive（Detunized / Laundry Mangles）＝GDC 2017。Steamengine LOOP COMBI-Clean-07（On The Fly Audio）、LIQUID BUBBLE Continuous・NOISE EMF・INDUSTRY MACHINE Cacao Workshop, Blender（Articulated Sounds）、Coolspring Power Museum 4 hp（Matt Script）、boiling pot（Leslie Reid / STRANGE WORLDS 3）＝GDC 2020。Old Heidelberg folding 03（Eneas Mentzel / Vintage Print Shop）、Steampunk Large Factory Machine 09（David Dumais Audio）、Industrial Gas Boiler room 23・29（Ivo Vicic）＝GDC 2023。Buzz27（InMotionAudio / Arc）＝GDC 2026。効果音ラボの fire1・dump-truck-idling1・water-shed1・electric-fan-low1 | 動いている機械22種類。割り当ては仕様 #797 |
 | sn-loop-truck / sn-loop-wind | Diesel Engine Boat Idle（Epic Stock Media / Public Spaces - Transportation）、Loop Weather Wind Whipping（Epic Stock Media / Synthesized Nature） | 走っているトラック、山岳の風、草原・丘陵の昼と間欠泉の弱い風 |
 
 #### 効果音ラボ
@@ -411,7 +413,7 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 | machine-loop | 工業地帯（industrialzone1） | 遠くの工場のざわめき |
 | truck-start / truck-loop / truck-stop | エンジン始動（car-engine1）、車内（car-interior1）、エンジン停止（car-engine-stop2） | 車両の始動・運転中の走行音・停止 |
 | train-horn / train-brake / train-door / train-start / train-loop / train-steam | 電車の警笛2、ブレーキ、ドア、発車・外から、走行、プシューッ | 列車 |
-| loop-miner / loop-fluid / loop-belt / loop-waves | 洗濯機の運転（低めに再生）、水中、エスカレーター、海岸1をループに加工 | 採掘機、揚水機・油井・ポンプ、ベルト、沖の波と海辺の夜 |
+| loop-belt / loop-waves | エスカレーター、海岸1をループに加工 | ベルト、沖の波と海辺の夜 |
 | loop-birds / loop-insects | 軽井沢の野鳥たち2、夏の田舎の夜をループに加工 | 草原・丘陵の昼、夜 |
 | loop-spring-birds / loop-owl | 春の山、リュウキュウコノハズクが鳴く奄美大島の森をループに加工 | 森林・疎林の昼、夜 |
 | loop-pond / loop-frogs | 山奥の池、カエルの大合唱をループに加工 | 湿地の昼、夜 |

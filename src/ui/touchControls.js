@@ -218,6 +218,7 @@ export class TouchControls {
     this.mapButton = press(fpsButton('map', 'map', 'マップ', 'fps-btn--map'), 'map');
     this.actions = el('div', { class: 'touch-actions' }, [this.dashButton, this.jumpButton, this.slideButton, this.attackButton, this.targetButton, this.reloadButton, this.fireModeButton, this.meleeButton, this.aimButton, this.viewButton, this.sonarButton, this.mapButton]);
     this.blockGhostClicks();
+    this.widenPanelButtons();
 
     /* ---------- 運転用の操作（押している間だけ効く）。値は main.js の運転処理が drive から読む ---------- */
     this.drive = { accel: false, brake: false, left: false, right: false };
@@ -280,6 +281,33 @@ export class TouchControls {
     button.classList.add('is-pressed');
     clearTimeout(button._flashTimer);
     button._flashTimer = setTimeout(() => button.classList.remove('is-pressed'), 120);
+  }
+
+  /**
+   * スマホでは画面を縮めて出すので、ボタンの見た目が 20〜28px になる。すき間を押したときは、いちばん近いボタンを押したことにする
+   * （ボタンごとに 44px まで。仕様 #700）。ボタンは角を clip-path で切っているので、::after では押せる範囲を広げられない。
+   */
+  widenPanelButtons() {
+    document.addEventListener('click', (event) => {
+      if (!document.body.classList.contains('is-touch') || event.detail === 0) return;
+      const box = event.target.closest?.('.panel, .build-palette, .guard-dialog');
+      if (!box || event.target.closest('button, a, input, select, textarea, label, summary, canvas, [role="button"]')) return;
+      const { clientX: x, clientY: y } = event;
+      let best = null;
+      let bestDistance = Infinity;
+      for (const button of box.querySelectorAll('button')) {
+        const rect = button.getBoundingClientRect();
+        const dx = Math.max(rect.left - x, 0, x - rect.right);
+        const dy = Math.max(rect.top - y, 0, y - rect.bottom);
+        const distance = Math.hypot(dx, dy);
+        if (!rect.width || dx > (44 - rect.width) / 2 && dx > 0 || dy > (44 - rect.height) / 2 && dy > 0 || distance >= bestDistance) continue;
+        // スクロールで隠れているボタンは押さない
+        if (!button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))) continue;
+        best = button;
+        bestDistance = distance;
+      }
+      best?.click(); // 押せない（disabled）ボタンなら何も起きない
+    });
   }
 
   /**

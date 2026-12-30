@@ -41,6 +41,8 @@ export class Handcraft {
     this.creative = false;
     /** レシピの phase（解放フェーズ）を見て作れるか決める関数。null なら全部（ガンスミス台の銃・アタッチメント、2026-12-10） */
     this.recipeAllowed = null;
+    /** recipe.unlockedWith の設備が解放済みか（空き容器の手作り＝水源と一緒。仕様 #853） */
+    this.isUnlocked = () => true;
     /** ほかの台のレシピのうち、この台でも作れる物を決める関数（ガンスミス台の弾薬、2026-12-23） */
     this.alsoMakes = null;
   }
@@ -48,7 +50,8 @@ export class Handcraft {
   recipes() {
     return [...this.data.recipes.values()].filter((recipe) => recipe.handcraftHammers > 0
       && (this.station ? recipe.building === this.station || Boolean(this.alsoMakes?.(recipe)) : recipe.building !== EQUIPMENT_STATION && recipe.building !== GUN_STATION)
-      && (!recipe.phase || !this.recipeAllowed || this.recipeAllowed(recipe)));
+      && (!recipe.phase || !this.recipeAllowed || this.recipeAllowed(recipe))
+      && (!recipe.unlockedWith || this.isUnlocked(recipe.unlockedWith)));
   }
 
   /** フェーズでまだ解放されていないレシピ（ガンスミス台の「フェーズNで解放」の表示用） */

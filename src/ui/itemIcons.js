@@ -3,6 +3,7 @@
  * アイテムのアイコン画像を、3Dモデル（render/itemModels.js）から起動時に一度だけ描いて作る。
  *
  * - 小さな別キャンバスに Babylon のエンジンを作り、全アイテムを斜め上から撮って PNG（data URL）にする。終わったらエンジンは捨てる。
+ *   撮るのは Babylon の CreateScreenshotUsingRenderTargetAsync（仕様 #673）。キャンバスに描いて写すより速く、絵は同じ。
  * - 暗い背景でも形が読めるよう、2D キャンバスで黒い縁取りを付ける。
  * - 作った画像は同じ版のあいだ localStorage に保存し、次回の起動を速くする（保存できなくても動く）。途中までの分も保存し、次回は足りない分だけ作る。
  * - 起動中に作るのは 15 秒まで。残りはゲームが始まってから少しずつ作り、画面に出ている色の四角に入れる。
@@ -55,7 +56,10 @@ function applyToPage(id) {
 }
 
 /** 黒い縁取りを付けて data URL にする */
-function outlined(source) {
+async function outlined(url) {
+  const source = new Image();
+  source.src = url;
+  await source.decode();
   const out = document.createElement('canvas');
   out.width = SIZE;
   out.height = SIZE;
@@ -87,12 +91,19 @@ export async function generateItemIcons(gameData) {
   if (missing.length === 0) return;
 
   let engine = null;
+  let beat = 0;
   try {
     const canvas = document.createElement('canvas');
     canvas.width = SIZE;
     canvas.height = SIZE;
-    engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, premultipliedAlpha: false, stencil: false, alpha: true });
+    engine = new BABYLON.Engine(canvas, false, { premultipliedAlpha: false, stencil: false, alpha: true });
     engine.setSize(SIZE, SIZE);
+    // 撮った絵はフレームの終わりに届く。描画ループは画面が隠れると止まるので、タイマーでフレームを送る
+    const own = engine;
+    beat = setInterval(() => {
+      own.beginFrame();
+      own.endFrame();
+    }, 1);
     const scene = new BABYLON.Scene(engine);
     scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
     scene.ambientColor = new BABYLON.Color3(0.3, 0.3, 0.3);
@@ -129,8 +140,8 @@ export async function generateItemIcons(gameData) {
         camera.getViewMatrix(true);
         fill.direction = camera.target.subtract(camera.position).normalize();
         await scene.whenReadyAsync();
-        scene.render();
-        urls.set(id, outlined(canvas));
+        const shot = await BABYLON.Tools.CreateScreenshotUsingRenderTargetAsync(own, camera, SIZE, 'image/png', 4, false);
+        urls.set(id, await outlined(shot));
       } catch (error) {
         console.warn(`アイコンを作れませんでした: ${id}`, error);
       } finally {
@@ -145,8 +156,9 @@ export async function generateItemIcons(gameData) {
     while (index < missing.length && performance.now() - started < 15000) await shoot(missing[index++]);
     saveCache(signature);
     if (index < missing.length) {
-      const own = engine;
+      const ownBeat = beat;
       engine = null; // 後片付けは続きの側で
+      beat = 0;
       // await しない（返すと起動側の await が待ってしまう）
       (async () => {
         try {
@@ -158,6 +170,7 @@ export async function generateItemIcons(gameData) {
           }
           saveCache(signature);
         } finally {
+          clearInterval(ownBeat);
           own.dispose();
         }
       })().catch((error) => console.warn('アイテムのアイコンの続きを作れませんでした', error));
@@ -165,6 +178,7 @@ export async function generateItemIcons(gameData) {
   } catch (error) {
     console.warn('アイテムのアイコンを作れませんでした', error);
   } finally {
+    clearInterval(beat);
     engine?.dispose();
   }
 }

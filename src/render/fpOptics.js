@@ -392,7 +392,7 @@ function buildIron(o, { root, box, optic }) {
     const earW = 2.2 * MM;
     const earTop = fy + 1 * MM;
     for (const side of [-1, 1]) box('fp_iron_wing', earW, earTop - base, 8 * MM, cx + side * (earGap + earW / 2), base + (earTop - base) / 2, fz);
-    box('fp_iron_front_base', earGap * 2 + earW * 2, 5 * MM, 14 * MM, cx, base + 2.5 * MM, fz);
+    box('fp_iron_front_base', earGap * 2 + earW * 2, 5 * MM, 14 * MM, cx, base - 1.5 * MM, fz); // 低い照星が隠れないよう、台は銃に沈める
   }
   // 目は照門の上端の高さ
   optic.eye = new Vector3(cx, ry, rz);

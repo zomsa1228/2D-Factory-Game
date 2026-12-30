@@ -501,7 +501,7 @@ export function createWeaponRig(scene, ctx) {
     get id() { return st.id; },
     /** 手首を握る物の向きへ回す・手の穴を握る所へ届かせる（ピッケル・斧の両手でも使う） */
     orientHand,
-    solveArm,
+    solveArm(...args) { ensureAxes(); solveArm(...args); },
     reachGrip(...args) { ensureAxes(); reachGrip(...args); },
     /** 武器を手に持っているか（背負っている間は false） */
     get inHand() { return Boolean(st.id && st.held); },

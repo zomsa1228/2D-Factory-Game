@@ -81,6 +81,7 @@ export class RandomTaskSystem {
     const recipes = [...this.data.recipes.values()].filter((recipe) => !recipe.legacy && recipe.outputs.some((out) => out.item === itemId) && !recipe.id.startsWith('unpack_'));
     let ok = recipes.length === 0;
     for (const recipe of recipes) {
+      if (recipe.unlockedWith && !unlocked.has(recipe.unlockedWith)) continue;
       if (!(recipe.building === 'workbench' || unlocked.has(recipe.building))) continue;
       if ((recipe.inputs ?? []).every((input) => this.canMake(input.item, memo, depth + 1))) {
         ok = true;

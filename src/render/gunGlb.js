@@ -64,6 +64,59 @@ function pushForward(meshes, toGun, distance) {
   }
 }
 
+/** 円盤の軸が横を向いているドラム（弾は銃身と平行に並ぶので、軸も銃身と平行が正しい。2026-12-30 ユーザー「ドラムマガジンの方向おかしくない?」） */
+const SIDE_DRUMS = new Set(['gun_ww2_thompson_m1928', 'gun_lmg_rpk74_drum', 'gun_sg_aa12_auto']);
+
+/** ドラムの円盤と、円盤に付いた物を、縦の軸で90度回す。上の差し込み口はそのまま（つながっている面のまとまりごとに、高さで見分ける） */
+function turnDrum(mesh, toGun) {
+  const pos = mesh.getVerticesData('position');
+  const normal = mesh.getVerticesData('normal');
+  const index = mesh.getIndices();
+  const M = mesh.computeWorldMatrix(true).multiply(toGun);
+  const back = BABYLON.Matrix.Invert(M);
+  const at = [];
+  const link = [];
+  const find = (i) => { while (link[i] !== i) i = link[i]; return i; };
+  const same = new Map();
+  for (let i = 0; i < pos.length / 3; i += 1) {
+    at.push(Vector3.TransformCoordinates(Vector3.FromArray(pos, i * 3), M));
+    link.push(i);
+    const key = at[i].asArray().map((v) => v.toFixed(4)).join();
+    if (same.has(key)) link[i] = find(same.get(key));
+    else same.set(key, i);
+  }
+  for (let i = 0; i < index.length; i += 3) {
+    link[find(index[i])] = find(index[i + 1]);
+    link[find(index[i + 1])] = find(index[i + 2]);
+  }
+  const groups = new Map();
+  at.forEach((p, i) => {
+    const k = find(i);
+    const g = groups.get(k) ?? groups.set(k, { list: [], min: p.clone(), max: p.clone() }).get(k);
+    g.list.push(i);
+    g.min.minimizeInPlace(p);
+    g.max.maximizeInPlace(p);
+  });
+  const all = [...groups.values()];
+  const top = Math.max(...all.map((g) => g.max.y));
+  const low = Math.min(...all.map((g) => g.min.y));
+  const drum = all.reduce((a, b) => (b.max.y - b.min.y > a.max.y - a.min.y ? b : a));
+  const cx = (drum.min.x + drum.max.x) / 2;
+  const cz = (drum.min.z + drum.max.z) / 2;
+  for (const g of all) {
+    if ((g.min.y + g.max.y) / 2 > top - (top - low) * 0.25) continue;
+    for (const i of g.list) {
+      const p = at[i];
+      Vector3.TransformCoordinates(new Vector3(cx - (p.z - cz), p.y, cz + (p.x - cx)), back).toArray(pos, i * 3);
+      const n = Vector3.TransformNormal(Vector3.FromArray(normal, i * 3), M);
+      Vector3.TransformNormal(new Vector3(-n.z, n.y, n.x), back).normalize().toArray(normal, i * 3);
+    }
+  }
+  mesh.setVerticesData('position', pos);
+  mesh.setVerticesData('normal', normal);
+  mesh.refreshBoundingInfo();
+}
+
 /**
  * MP7 の照門の板の直し: 元のモデルは穴の側が面でふさがり、まわりの板の面が無い（向こうが見えず、板が浮いて見える）。
  * 穴をふさぐ面を外し、穴と板の外形の間に面を張る。値は銃の座標（m）
@@ -429,6 +482,7 @@ export class GunGlbLibrary {
     if (model === 'gun_smg_hk_mp7a1') openPeepHole(meshes, toGun, { y: 0.1153, z: [-0.0463, -0.0507], hole: 0.0032, plate: 0.02 });
     // 照門・照星を探す上面の形には、撃鉄・レバー・二脚など照準線に関係ない動く部品を入れない
     const partOf = (n) => { for (let p = n; p; p = p.parent) { const b = p.metadata?.gunPartName ?? ''; if (b.startsWith(`${model}_`)) return b.slice(model.length + 1); } return ''; };
+    if (SIDE_DRUMS.has(model)) for (const m of meshes) if (!/Ammo_Visible/.test(m.name) && /^(Magazine|Drum_Mag)$/.test(partOf(m))) turnDrum(m, toGun);
     const SKIP = /^(Hammer|Lever|Trigger|Bipod|Selector|Ammo_Visible|Top_Lever|Charging_Handle|Stripper_Clip|EnBloc_Clip)$/;
     const profile = measureProfile(meshes.filter((m) => !SKIP.test(partOf(m))), toGun);
     let min = new Vector3(Infinity, Infinity, Infinity);

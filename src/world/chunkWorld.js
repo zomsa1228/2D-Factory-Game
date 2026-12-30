@@ -35,6 +35,9 @@ export const CAVE_OPENING = 'cave';
 const CHUNK_MASK = CHUNK - 1;
 /** 生成5から、スタートの周りで平らにする半径（28×22の巨大Hubの対角の半分 17.8 に余裕を足した広さ） */
 const GIANT_SITE_RADIUS = 22;
+/** 木と木・木と岩の間を1マス空ける生成の版（2.75.0） */
+const SPACED_TREES_GENERATOR = 6;
+const NEIGHBORS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 const NODE_CELL = 32; // 鉱床の区画の大きさ
 
 const PURITY_TABLE = [
@@ -642,6 +645,11 @@ export class ChunkedWorld {
     return chunk;
   }
 
+  /** マス (x, z) の地形がもう作ってあるか（調べるだけで、作らない） */
+  isLoaded(x, z) {
+    return this.chunks.has(this.chunkKey(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
+  }
+
   chunkAtCell(x, z) {
     return this.chunk(Math.floor(x / CHUNK), Math.floor(z / CHUNK));
   }
@@ -746,6 +754,49 @@ export class ChunkedWorld {
     return chunk;
   }
 
+  /** そのマスに生える物（'tree'・'rock'・null）。マスの座標のハッシュで決める */
+  decorationKind(x, z, biome) {
+    const roll = hash2(this.seed + 505, x, z);
+    const clump = this.noise.clump(x * 0.18, z * 0.18) * 2;
+    let treeChance = (biome.trees ?? 0) * clump * (this.params.treeDensity ?? 1);
+    // チュートリアル用: スタート地点の左上に木の林
+    const dx = x + 0.5 - this.hubCenter.x;
+    const dz = z + 0.5 - this.hubCenter.z;
+    const distance = Math.hypot(dx, dz);
+    const grove = this.generator >= 5 ? { from: this.siteRadius, to: this.siteRadius + 8 } : { from: this.clearRadius + 2, to: this.clearRadius + 9 };
+    if (distance < grove.to && distance > grove.from && Math.abs(Math.atan2(dz, dx) - Math.PI * 0.75) < 0.6) treeChance = 0.3;
+    if (roll < treeChance) return 'tree';
+    return roll > 1 - (biome.rocks ?? 0) ? 'rock' : null;
+  }
+
+  /**
+   * 木の間を1マス空ける（2.75.0、生成の版 6 から）: 斜めも含めた隣に岩があるか、先に決まった木があれば生やさない。
+   * 木はハッシュの小さい順に決める。式だけで決まるので、チャンクを作る順番や、木を切ったかどうかで結果は変わらない
+   * @returns {(x: number, z: number) => boolean} そのマスの木を残すか
+   */
+  spacedTrees() {
+    const seed = this.seed + 505;
+    const cell = { level: 0, biome: 0, lake: 0, height: 0 };
+    const kinds = new Map();
+    const kindAt = (x, z) => {
+      const key = `${x},${z}`;
+      if (!kinds.has(key)) kinds.set(key, this.inside(x, z) ? this.decorationKind(x, z, this.biomes[this.computeCell(x, z, cell).biome]) : null);
+      return kinds.get(key);
+    };
+    const kept = new Map();
+    const keeps = (x, z) => {
+      const key = `${x},${z}`;
+      if (kept.has(key)) return kept.get(key);
+      const roll = hash2(seed, x, z);
+      const around = NEIGHBORS.map(([dx, dz]) => [x + dx, z + dz]);
+      const keep = !around.some(([nx, nz]) => kindAt(nx, nz) === 'rock')
+        && !around.some(([nx, nz]) => kindAt(nx, nz) === 'tree' && hash2(seed, nx, nz) < roll && keeps(nx, nz));
+      kept.set(key, keep);
+      return keep;
+    };
+    return keeps;
+  }
+
   /** 木と岩（1セルの障害物）。セル座標のハッシュで決める */
   generateDecorations(chunk) {
     const { x0, z0 } = chunk;
@@ -753,7 +804,7 @@ export class ChunkedWorld {
     const treeWood = this.config.treeWood ?? { min: 12, max: 24 };
     const nearNode = (x, z) => chunk.nodes.some((node) => x >= node.x - 1 && x <= node.x + 2 && z >= node.z - 1 && z <= node.z + 2)
       || this.fixedNodes.some((node) => x >= node.x - 1 && x <= node.x + 2 && z >= node.z - 1 && z <= node.z + 2);
-    const treeScale = this.params.treeDensity ?? 1;
+    const spaced = this.generator >= SPACED_TREES_GENERATOR ? this.spacedTrees() : null;
     for (let lz = 0; lz < CHUNK; lz += 1) {
       for (let lx = 0; lx < CHUNK; lx += 1) {
         const x = x0 + lx;
@@ -762,19 +813,8 @@ export class ChunkedWorld {
         if (!this.inside(x, z) || chunk.statics.has(index) || chunk.slope[index] >= 0) continue;
         if (this.isNearStart(x, z, 6) || nearNode(x, z) || this.caves.isEntranceArea(x, z)) continue;
         const biome = this.biomes[chunk.biome[index]];
-        const roll = hash2(seed, x, z);
-        const clump = this.noise.clump(x * 0.18, z * 0.18) * 2;
-        let treeChance = (biome.trees ?? 0) * clump * treeScale;
-        // チュートリアル用: スタート地点の左上に木の林
-        const dx = x + 0.5 - this.hubCenter.x;
-        const dz = z + 0.5 - this.hubCenter.z;
-        const distance = Math.hypot(dx, dz);
-        const grove = this.generator >= 5 ? { from: this.siteRadius, to: this.siteRadius + 8 } : { from: this.clearRadius + 2, to: this.clearRadius + 9 };
-        if (distance < grove.to && distance > grove.from && Math.abs(Math.atan2(dz, dx) - Math.PI * 0.75) < 0.6) treeChance = 0.3;
-        let kind = null;
-        if (roll < treeChance) kind = 'tree';
-        else if (roll > 1 - (biome.rocks ?? 0)) kind = 'rock';
-        if (!kind) continue;
+        const kind = this.decorationKind(x, z, biome);
+        if (!kind || (kind === 'tree' && spaced && !spaced(x, z))) continue;
         const id = `${kind}_${x}_${z}`;
         if (kind === 'tree' && this.cutTrees.has(id)) continue;
         const decoration = {
