@@ -40,6 +40,8 @@ const GIANT_SITE_RADIUS = 22;
 const SPACED_TREES_GENERATOR = 6;
 /** この版から、似たバイオームを離し（仕様 #864）、狭いバイオームを周りに合わせ（仕様 #863）、低い所から山まで段々に上がる（仕様 #865） */
 const BIOME_PATCH_GENERATOR = 7;
+/** この版から、傾きで1段の段差の形を分ける: ゆるい所は坂、きつい所は段のまま（仕様 #866） */
+const STEEPNESS_GENERATOR = 8;
 const NEIGHBORS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 const NODE_CELL = 32; // 鉱床の区画の大きさ
 
@@ -786,15 +788,17 @@ export class ChunkedWorld {
    * - ちょうど1段高い隣が1つ → その向きへ上るまっすぐな坂
    * - ちょうど1段高い隣が直角に2つ（斜めの等高線のへこんだ角）→ 内角の坂
    * - 向かい合う2つ・3つ以上が高い所（谷・くぼみ）と、2段以上の崖の下は段のまま
-   * - 斜面の地域（ノイズ）の中だけ
+   * - 生成7までは、斜面の地域（ノイズ）の中だけ
    */
   slopeRule(x, z, L, lake, n) {
     if (lake || L >= this.maxLevel || this.isBorder(x, z)) return -1;
-    // 生成3は斜面を増やして段々を和らげる（仕様2.6「段々状になりやすい」）
-    const threshold = this.generator >= 3 ? (this.params.slopeThresholdV3 ?? 0.3) : (this.params.slopeThreshold ?? 0.44);
-    if (threshold >= 1) return -1;
-    const scale = this.params.slopeScale ?? 160;
-    if (this.noise.slope((x + 0.5) / scale, (z + 0.5) / scale) < threshold) return -1;
+    // 斜面の地域は生成7まで（生成3は斜面を増やして段々を和らげる。仕様2.6「段々状になりやすい」）
+    if (this.generator < STEEPNESS_GENERATOR) {
+      const threshold = this.generator >= 3 ? (this.params.slopeThresholdV3 ?? 0.3) : (this.params.slopeThreshold ?? 0.44);
+      if (threshold >= 1) return -1;
+      const scale = this.params.slopeScale ?? 160;
+      if (this.noise.slope((x + 0.5) / scale, (z + 0.5) / scale) < threshold) return -1;
+    }
     let high = 0;
     let first = -1;
     for (let i = 0; i < 4; i += 1) {
@@ -878,9 +882,14 @@ export class ChunkedWorld {
       for (let i = 0; i < 4; i += 1) n[i] = cell(x + SLOPE_DIRS[i][0], z + SLOPE_DIRS[i][1]).level;
       return n;
     };
+    /** 前後8マスで steepRise 段より多く上るか（きつい所は坂にせず段のまま。仕様 #866） */
+    const steep = (x, z) => [[4, 0], [0, 4]].some(([dx, dz]) => Math.abs(cell(x + dx, z + dz).level - cell(x - dx, z - dz).level) > (this.params.steepRise ?? 2));
     const base = (x, z) => {
       const c = cell(x, z);
-      if (c.base === undefined) c.base = this.slopeRule(x, z, c.level, c.lake, levelsAround(x, z));
+      if (c.base === undefined) {
+        c.base = this.slopeRule(x, z, c.level, c.lake, levelsAround(x, z));
+        if (c.base >= 0 && this.generator >= STEEPNESS_GENERATOR && steep(x, z)) c.base = -1;
+      }
       return c.base;
     };
     const valid = (x, z) => {

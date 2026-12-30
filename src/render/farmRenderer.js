@@ -250,31 +250,37 @@ export class FarmRenderer {
   rebuildWires() {
     const farm = this.game.farm;
     this.seen.wire = farm.wireVersion;
-    const wires = farm.wires ?? new Map();
     const on = [];
     const off = [];
-    const linked = (x, z) => wires.has(`${x},${z}`) || this.isCircuitPart(x, z);
-    for (const building of wires.values()) {
+    for (const building of [...(farm.wires?.values() ?? [])].flat()) {
       const list = (building.signal ?? 0) > 0 ? on : off;
       const y = (building.y ?? 0) + FOUNDATION_TOP + 0.03;
       const cx = building.x + 0.5;
       const cz = building.z + 0.5;
       list.push(at(cx, y, cz, 0.22, 0.05, 0.22));
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        if (!linked(building.x + dx, building.z + dz)) continue;
+        const others = farm.wiresAt(building.x + dx, building.z + dz, building.y);
+        if (!others.length && !this.takesSignal(building.x + dx, building.z + dz, building)) continue;
         list.push(at(cx + dx * 0.25, y, cz + dz * 0.25, dx ? 0.5 : 0.1, 0.04, dz ? 0.5 : 0.1));
+        // 段差: 高い方の銅線から、低い方の銅線まで縦の線を下ろす
+        const drop = Math.max(0, ...others.map((other) => (building.y ?? 0) - (other.y ?? 0)));
+        if (drop > 0) list.push(at(cx + dx * 0.52, y - drop / 2, cz + dz * 0.52, dx ? 0.04 : 0.1, drop + 0.04, dz ? 0.04 : 0.1));
       }
     }
     fill(this.wireOn, on);
     fill(this.wireOff, off);
   }
 
-  isCircuitPart(x, z) {
-    const factory = this.game.factory;
-    const id = factory.grid.get(x, z)?.refId;
-    const building = id ? factory.buildings.get(id) : null;
-    const kind = building ? this.game.data.buildings.get(building.typeId)?.kind : null;
-    return kind === 'transformer' || kind === 'repeater' || kind === 'dispenser' || kind === 'collector';
+  /** そのマスの部品が、この銅線と信号をやり取りするか（変圧器は正面だけ、中継器は正面と後ろだけ、投入機・回収口はどの面でも） */
+  takesSignal(x, z, wire) {
+    const { factory, farm, data } = this.game;
+    const part = factory.buildings.get(factory.grid.get(x, z)?.refId);
+    const kind = part && data.buildings.get(part.typeId)?.kind;
+    if (Math.abs((part?.y ?? 0) - (wire.y ?? 0)) > 1) return false;
+    if (kind === 'dispenser' || kind === 'collector') return true;
+    const at = (cell) => cell.x === wire.x && cell.z === wire.z;
+    if (kind === 'transformer') return at(farm.frontCell(part));
+    return kind === 'repeater' && (at(farm.frontCell(part)) || at(farm.backCell(part)));
   }
 
   rebuildPiles() {

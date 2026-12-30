@@ -1,4 +1,4 @@
-// 生成7の地形の確認: 1か所のバイオームの最低の広さ（仕様 #863）、似たバイオームを離す（#864）、低い所から山まで段々に上がる（#865）
+// 生成7の地形の確認: 1か所のバイオームの最低の広さ（仕様 #863）、似たバイオームを離す（#864）、低い所から山まで段々に上がる（#865）、傾きで段差の形を分ける（#866）
 // 使い方: node tests/biome-steps.mjs（ブラウザは使いません。1つでも失敗したら終了コード 1）
 import { readFileSync } from 'node:fs';
 import { ChunkedWorld } from '../src/world/chunkWorld.js';
@@ -95,6 +95,30 @@ check('疎林と森林はほとんど接しない', share('woodland', 'forest') 
 check('丘陵と草原はあまり接しない', share('hills', 'plains') < 0.15, percent(share('hills', 'plains')));
 const middle = (id) => levels[id].sort((a, b) => a - b)[levels[id].length >> 1];
 check('草原 → 台地 → 山岳の順に高い', middle('plains') < middle('plateau') && middle('plateau') < middle('mountains'), `${middle('plains')} → ${middle('plateau')} → ${middle('mountains')} 段`);
+// 段差の形（仕様 #866）: 1段の段差は、ゆるい所（前後8マスで2段まで）ならほとんど坂、きつい所なら全部段のまま。地面の段は生成7と同じ
+{
+  const world = make(11);
+  const before = make(11, 7);
+  const slopes = world.slopeResolver();
+  const out = {};
+  const level = (x, z) => world.terrainCell(x, z, out).level;
+  const count = { gentle: 0, sloped: 0, steep: 0, steepSloped: 0 };
+  let same = true;
+  for (let z = 1500; z < 3700; z += 5) for (let x = 1500; x < 3700; x += 5) {
+    const here = level(x, z);
+    if (out.lake) continue;
+    if (before.terrainCell(x, z, {}).level !== here) same = false;
+    const up = DIRS.map(([dx, dz]) => level(x + dx, z + dz) - here);
+    if (Math.max(...up) !== 1 || up.filter((value) => value === 1).length !== 1) continue;
+    const steep = [[4, 0], [0, 4]].some(([dx, dz]) => Math.abs(level(x + dx, z + dz) - level(x - dx, z - dz)) > 2);
+    const code = slopes.final(x, z);
+    count[steep ? 'steep' : 'gentle'] += 1;
+    if (code >= 0 && code < 4) count[steep ? 'steepSloped' : 'sloped'] += 1;
+  }
+  check('ゆるい所の段差はほとんど坂', count.sloped / count.gentle > 0.9, `${count.sloped}/${count.gentle}`);
+  check('きつい所の段差は段のまま', count.steep > 50 && count.steepSloped === 0, `${count.steepSloped}/${count.steep}`);
+  check('地面の段は生成7と同じ', same);
+}
 check('前の版のワールドは前のまま', make(11, 6).patches === null);
 
 console.log(fails ? `${fails} 件失敗` : 'すべて成功');

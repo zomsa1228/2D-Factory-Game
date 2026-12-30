@@ -193,6 +193,16 @@ function buildTransformerModel(scene) {
   return { root, animate(dt, state) { lamp.material = state.signal > 0 ? on : off; } };
 }
 
+/** 銅線の見本（図鑑など）。置いた銅線は farmRenderer がつながりに合わせて描く */
+function buildSignalWireModel(scene) {
+  const root = new TransformNode('signal_wire_root', scene);
+  const kit = new ModelKit(scene, 'signal_wire');
+  kit.box(PALETTE.copperPipe, 0.22, 0.05, 0.22, 0, 0.01, 0);
+  kit.box(PALETTE.copperPipe, 0.1, 0.04, 1, 0, 0.01, 0);
+  kit.build(root);
+  return { root };
+}
+
 function buildRepeaterModel(scene) {
   const root = new TransformNode('repeater_root', scene);
   const kit = new ModelKit(scene, 'repeater');
@@ -291,6 +301,7 @@ export const FARM_MODEL_FACTORIES = {
   sprinkler: buildSprinklerModel,
   water_inlet: buildInletModel,
   transformer: buildTransformerModel,
+  signal_wire: buildSignalWireModel,
   repeater: buildRepeaterModel,
   collector: buildCollectorModel,
   dispenser: buildDispenserModel,

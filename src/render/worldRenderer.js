@@ -1133,6 +1133,13 @@ export class WorldRenderer {
       this.buildingModels.set(building.id, { model: { root: { dispose: () => this.foundations.markDirty() } }, def, cells, floor: true });
       return;
     }
+    if (def.kind === 'signal_wire') {
+      // 銅線は farmRenderer が線でまとめて描く
+      const cells = [{ x: building.x, z: building.z }];
+      this.setGroundCoverHidden(cells, true);
+      this.buildingModels.set(building.id, { model: { root: { dispose: () => {} } }, def, cells });
+      return;
+    }
     if (def.kind === 'roof') {
       this.roofs.markDirty();
       this.buildingModels.set(building.id, { model: { root: { dispose: () => this.roofs.markDirty() } }, def, cells: [] });
@@ -2277,7 +2284,7 @@ export class WorldRenderer {
       min.x = Math.min(min.x, cell.x); min.y = Math.min(min.y, cell.y); min.z = Math.min(min.z, cell.z);
       max.x = Math.max(max.x, cell.x + 1); max.y = Math.max(max.y, cell.y + 1); max.z = Math.max(max.z, cell.z + 1);
     }
-    const height = def.kind === 'roof' ? ROOF_THICKNESS + 0.1 : def.kind === 'belt' || def.kind === 'splitter' || def.kind === 'merger' ? (max.y - min.y) * 0.8 : max.y - min.y + 0.2;
+    const height = def.kind === 'signal_wire' ? 0.3 : def.kind === 'roof' ? ROOF_THICKNESS + 0.1 : def.kind === 'belt' || def.kind === 'splitter' || def.kind === 'merger' ? (max.y - min.y) * 0.8 : max.y - min.y + 0.2;
     this.removeBox.scaling.set(max.x - min.x + 0.1, height, max.z - min.z + 0.1);
     this.removeBox.position.set((min.x + max.x) / 2, min.y + height / 2, (min.z + max.z) / 2);
     this.removeBox.isVisible = true;
