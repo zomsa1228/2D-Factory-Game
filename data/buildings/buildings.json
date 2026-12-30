@@ -4800,7 +4800,8 @@
         "depth": 1,
         "height": 1.5
       },
-      "placement": "line_free",
+      "placement": "line",
+      "onFloor": true,
       "cost": [
         {
           "item": "wood",
@@ -5016,9 +5017,10 @@
         "depth": 1,
         "height": 0.1
       },
-      "placement": "line_free",
-      "costPer": 4,
-      "cost": [
+      "placement": "line",
+      "onFloor": true,
+      "costVersion": 2,
+      "previousCost": [
         {
           "item": "wire",
           "amount": 1
@@ -5028,7 +5030,13 @@
           "amount": 1
         }
       ],
-      "description": "地面・土台の上に敷いて信号を運ぶ。1マス進むごとに強さが1減る。なぞって敷く（4マスでワイヤー1・シリカ1）。"
+      "cost": [
+        {
+          "item": "wire",
+          "amount": 1
+        }
+      ],
+      "description": "地面・土台の上に線を引くように敷いて信号を運ぶ。隣の銅線と自動でつながる。1マス進むごとに強さが1減る（1マスでワイヤー1）。"
     },
     {
       "id": "repeater",

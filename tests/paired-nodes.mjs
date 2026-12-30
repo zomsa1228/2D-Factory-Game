@@ -27,7 +27,7 @@ const nodesOf = (world) => [...world.resourceNodes.values()];
 const partners = (node, nodes) => nodes.filter((other) => other !== node && other.resource === node.resource
   && Math.abs(other.x - node.x) + Math.abs(other.z - node.z) === 4 && (other.x === node.x || other.z === node.z));
 
-check('新しいワールドの生成の版は 7', makeWorldConfig(base, { size: 'giant', seed: 1 }).generator === 7);
+check('新しいワールドの生成の版は 8', makeWorldConfig(base, { size: 'giant', seed: 1 }).generator === 8);
 for (const size of ['huge', 'giant', 'endless']) {
   for (const seed of [1, 12345, 777777, 362632896]) {
     const label = `${size}/${seed}`;

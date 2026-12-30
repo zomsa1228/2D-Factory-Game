@@ -81,7 +81,7 @@ export class FarmWorld {
     /** 水の流れ "x,z" → { dir: [dx, dz], y, from } */
     this.water = new Map();
     this.waterDirty = true;
-    /** 銅線の強さ "x,z" → 0..15 */
+    /** 銅線の強さ 設備ID → 0..15 */
     this.wireStrength = new Map();
     this.animals = new AnimalSystem(game, this);
     this.tickCounter = 0;
@@ -515,7 +515,13 @@ export class FarmWorld {
     for (const building of this.factory.buildings.values()) {
       const def = this.data.buildings.get(building.typeId);
       switch (def?.kind) {
-        case 'signal_wire': wires.set(cellKey(building.x, building.z), building); break;
+        case 'signal_wire': {
+          // 上の階と下の階の銅線が同じマスに重なることがあるので、マスごとに並べる
+          const key = cellKey(building.x, building.z);
+          if (wires.has(key)) wires.get(key).push(building);
+          else wires.set(key, [building]);
+          break;
+        }
         case 'transformer': transformers.push(building); break;
         case 'repeater': repeaters.push(building); break;
         case 'dispenser': dispensers.push(building); break;
@@ -550,6 +556,11 @@ export class FarmWorld {
     return localToWorldCell(def, building, 0, def.size.depth);
   }
 
+  /** そのマスの銅線のうち、高さ y の物とつながる物（段差は1段まで。2026-12-30 ユーザー決定） */
+  wiresAt(x, z, y) {
+    return (this.wires?.get(cellKey(x, z)) ?? []).filter((wire) => Math.abs((wire.y ?? 0) - (y ?? 0)) <= 1);
+  }
+
   /** 変圧器の出力（モード: on / off / pulse） */
   transformerOutput(building) {
     building.wantsPower = true;
@@ -566,51 +577,47 @@ export class FarmWorld {
 
   circuitStep() {
     if (this.partsVersion !== this.version) this.indexParts();
-    const wires = this.wires;
     const strength = new Map();
     const queue = [];
-    const inject = (x, z, value) => {
-      const key = cellKey(x, z);
-      if (!wires.has(key) || (strength.get(key) ?? 0) >= value) return;
-      strength.set(key, value);
-      queue.push([x, z, value]);
+    const inject = (x, z, y, value) => {
+      for (const wire of this.wiresAt(x, z, y)) {
+        if ((strength.get(wire.id) ?? 0) >= value) continue;
+        strength.set(wire.id, value);
+        queue.push([wire, value]);
+      }
     };
-    /** 部品から直接信号が入るマス "x,z" → true */
-    const direct = new Set();
+    /** 部品から直接信号が入るマス "x,z" → 部品の高さの並び */
+    const direct = new Map();
+    const emit = (part, value) => {
+      const front = this.frontCell(part);
+      inject(front.x, front.z, part.y, value);
+      const key = cellKey(front.x, front.z);
+      direct.set(key, [...(direct.get(key) ?? []), part.y ?? 0]);
+    };
+    const directAt = (x, z, y) => (direct.get(cellKey(x, z)) ?? []).some((from) => Math.abs(from - (y ?? 0)) <= 1);
+    const wireOnAt = (x, z, y) => this.wiresAt(x, z, y).some((wire) => strength.has(wire.id));
     for (const building of this.transformers) {
       const out = this.transformerOutput(building);
       building.signal = out;
-      if (out <= 0) continue;
-      const front = this.frontCell(building);
-      inject(front.x, front.z, out);
-      direct.add(cellKey(front.x, front.z));
+      if (out > 0) emit(building, out);
     }
-    for (const building of this.repeaters) {
-      if (building.output) {
-        const front = this.frontCell(building);
-        inject(front.x, front.z, 15);
-        direct.add(cellKey(front.x, front.z));
-      }
-    }
+    for (const building of this.repeaters) if (building.output) emit(building, 15);
     while (queue.length) {
-      const [x, z, value] = queue.shift();
+      const [wire, value] = queue.shift();
       if (value <= 1) continue;
-      for (const [dx, dz] of DIRS4) inject(x + dx, z + dz, value - 1);
+      for (const [dx, dz] of DIRS4) inject(wire.x + dx, wire.z + dz, wire.y, value - 1);
     }
     const changed = strength.size !== this.wireStrength.size || [...strength].some(([key, value]) => this.wireStrength.get(key) !== value);
     this.wireStrength = strength;
     if (changed) this.wireVersion += 1;
-    for (const building of wires.values()) building.signal = strength.get(cellKey(building.x, building.z)) ?? 0;
+    for (const stack of this.wires.values()) for (const wire of stack) wire.signal = strength.get(wire.id) ?? 0;
 
     /** マスに信号が入っているか: 隣の銅線が1以上か、部品から直接 */
-    const poweredCell = (x, z) => {
-      if (direct.has(cellKey(x, z))) return true;
-      return DIRS4.some(([dx, dz]) => (strength.get(cellKey(x + dx, z + dz)) ?? 0) > 0);
-    };
+    const poweredCell = ({ x, z, y }) => directAt(x, z, y) || DIRS4.some(([dx, dz]) => wireOnAt(x + dx, z + dz, y));
     // 中継器: 後ろのマスに信号があれば、遅れの後に正面へ 15
     for (const building of this.repeaters) {
       const back = this.backCell(building);
-      const input = (strength.get(cellKey(back.x, back.z)) ?? 0) > 0 || direct.has(cellKey(back.x, back.z));
+      const input = wireOnAt(back.x, back.z, building.y) || directAt(back.x, back.z, building.y);
       const delay = building.delay ?? 1;
       building.history = building.history ?? [];
       building.history.push(input);
@@ -623,7 +630,7 @@ export class FarmWorld {
       building.signal = building.output ? 15 : 0;
     }
     for (const building of this.dispensers) {
-      const on = poweredCell(building.x, building.z);
+      const on = poweredCell(building);
       building.signal = on ? 15 : 0;
       if (on && !building.wasOn) this.fireDispenser(building);
       if (!on && building.flowing) {
@@ -632,7 +639,7 @@ export class FarmWorld {
       }
       building.wasOn = on;
     }
-    for (const building of this.collectors) building.signal = poweredCell(building.x, building.z) ? 15 : 0;
+    for (const building of this.collectors) building.signal = poweredCell(building) ? 15 : 0;
   }
 
   /** 投入機: 信号がオンになった瞬間に中の品物を正面に使う */
