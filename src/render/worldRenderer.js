@@ -284,6 +284,12 @@ export class WorldRenderer {
     this.cullFrame = 0;
     this.lastCullMatrix = null;
     this.setupImpostors(rendering);
+    // 遠くの資源の写真は一度だけ撮ったもの。描画の中身が捨てられて作り直されたら（スマホで裏に回して戻ったとき）撮り直す
+    scene.getEngine().onContextRestoredObservable.add(() => {
+      const { mesh, material, albedo, normal } = this.impostors;
+      this.setupImpostors(rendering);
+      for (const old of [mesh, material, albedo, normal]) old.dispose();
+    });
 
     this.streamCenter = { x: hubCenter.x, z: hubCenter.z };
     // 起動時の地形づくりは main の prepareWorld で少しずつ行う（読み込みバーを進めるため）。ここでは計画だけ

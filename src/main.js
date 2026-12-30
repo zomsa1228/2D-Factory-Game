@@ -615,6 +615,14 @@ class Game {
 
     const scene = new BABYLON.Scene(engine);
     scene.skipPointerMovePicking = true; // 毎フレームの自動ピッキングを省略（負荷削減）
+    // スマホで裏に回すと描画の中身が捨てられ、戻ると Babylon が作り直す。ただし、数を指定して送り直した
+    // まとめ描き（設備・照明・遠くの木など）の置き場所は元の値を忘れていて空になるので、もう一度送る
+    engine.onContextRestoredObservable.add(() => {
+      for (const mesh of scene.meshes) {
+        if (!mesh.hasThinInstances) continue;
+        for (const kind of ['matrix', ...Object.keys(mesh._userThinInstanceBuffersStorage?.data ?? {})]) mesh.thinInstanceBufferUpdated(kind);
+      }
+    });
     this.engine = engine;
     this.scene = scene;
   }
