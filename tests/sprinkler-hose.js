@@ -1,6 +1,6 @@
 /**
- * sprinkler-hose.js — 給水口・給水ホース・水源・水パック（仕様 #852 #853）の確認。
- * 使い方: python3 -m http.server 8765 を起動してから node tests/sprinkler-hose.js（OUT_DIR で画像の置き場、ONLY=つなぎ方・解放と水源・PC・スマホ縦・スマホ横 で分けて同時に動かせる）
+ * sprinkler-hose.js — 給水口・給水ホース・水源・水パック・水しぶき（仕様 #852 #853）の確認。
+ * 使い方: python3 -m http.server 8765 を起動してから node tests/sprinkler-hose.js（OUT_DIR で画像の置き場、ONLY=つなぎ方・水源と水しぶき・解放と水源・PC・スマホ縦・スマホ横 で分けて同時に動かせる）
  */
 const { chromium, devices } = require('playwright');
 const BASE = process.env.BASE_URL || 'http://localhost:8765/';
@@ -154,6 +154,68 @@ const check = (name, ok, detail = '') => {
 
   }
 
+  // 2b. 水源からのホース（減る速さは台数で変わらない）と、水が届く畑の上だけに落ちる水しぶき
+  if (want('水源と水しぶき')) {
+  page = await open(pc, '&creative=1');
+  const spray = await page.evaluate(async () => {
+    const f = game.factory;
+    const { farm } = game;
+    const a = area(24, 8);
+    const source = put('water_trough', a.x, a.z + 3);
+    const cross = put('sprinkler_mk1', a.x + 11, a.z + 3);
+    const ring = put('sprinkler_mk2', a.x + 19, a.z + 3);
+    const inlet = put('water_inlet', a.x + 5, a.z);
+    const out = { inletToSource: link(inlet, source, true).reason, sprinklers: link(cross, ring, true).reason };
+    out.links = [link(source, cross).ok, link(ring, source).ok];
+    out.second = link(inlet, cross, true).reason;
+    source.fluidStore = { item: 'water', amount: 200 };
+    farm.drinkStep(300);
+    out.idle = source.fluidStore.amount;
+    const crop = (x, z) => farm.crops.set(`${x},${z}`, { crop: 'wheat', growth: 0 });
+    crop(cross.x - 2, cross.z - 2); // Mk.1 の水が届かない角
+    farm.drinkStep(300);
+    out.corner = source.fluidStore.amount;
+    crop(cross.x - 2, cross.z);
+    farm.drinkStep(150);
+    out.one = source.fluidStore.amount;
+    crop(ring.x + 2, ring.z + 2);
+    farm.drinkStep(150);
+    out.two = source.fluidStore.amount;
+    farm.crops.clear();
+    game.player.position.x = a.x + 14; game.player.position.z = a.z + 1; game.player.position.y = a.y;
+    const { SPRINKLER_PLOTS } = await import('./src/systems/farmWorld.js');
+    await wait(2500);
+    const [drops, splash] = game.farmRenderer.spray;
+    const covered = (x, z) => [[cross, 'cross'], [ring, 'ring']].some(([b, kind]) => SPRINKLER_PLOTS[kind].some(([px, pz]) => x >= b.x + px * 2 - 0.05 && x <= b.x + px * 2 + 2.05 && z >= b.z + pz * 2 - 0.05 && z <= b.z + pz * 2 + 2.05));
+    for (const system of [drops, splash]) for (let i = 0; i < 90; i += 1) system.animate(true);
+    const landed = drops.particles.map((q) => { const left = q.lifeTime - q.age; return covered(q.position.x + q.direction.x * left, q.position.z + q.direction.z * left); });
+    out.drops = [landed.length, landed.filter(Boolean).length];
+    out.splash = splash.particles.length;
+    out.plots = game.farmRenderer.sprayPlots.length;
+    game.pause.toggle?.();
+    out.paused = game.pause.paused;
+    await wait(1200);
+    out.pausedSpeed = drops.updateSpeed;
+    game.pause.toggle?.();
+    source.fluidStore.amount = 0;
+    await wait(1500);
+    out.dryRate = [drops.emitRate, splash.emitRate, game.farm.hasWater(cross)];
+    const text = JSON.stringify(game.saveSystem.serialize());
+    game.saveSystem.loadFromText(text);
+    await wait(500);
+    out.loaded = game.factory.hosesOf(source.id).length;
+    game.factory.remove(source.id);
+    out.removed = game.factory.hosesOf(cross.id).length;
+    return out;
+  });
+  check('水源からスプリンクラーへつながる。水源と給水口・スプリンクラーどうし・2本目はつながらない', spray.links.every(Boolean) && spray.inletToSource && spray.sprinklers && spray.second, spray);
+  check('つないだ畑で育っている間だけ減り、2台でも同じ速さ', spray.idle === 200 && spray.corner === 200 && Math.abs(spray.one - 150) < 0.01 && Math.abs(spray.two - 100) < 0.01, spray);
+  check('水しぶきは、水が届く畑の上だけに落ちる', spray.plots === 12 && spray.drops[0] > 100 && spray.drops[0] === spray.drops[1] && spray.splash > 50, spray);
+  check('一時停止で止まり、空になると出ない', spray.paused && spray.pausedSpeed === 0 && spray.dryRate[0] === 0 && spray.dryRate[1] === 0 && !spray.dryRate[2], spray);
+  check('水源のホースもセーブに残り、撤去で外れる', spray.loaded === 2 && spray.removed === 0, spray);
+  await page.context().close();
+  }
+
   // 3. 解放の時期と、空き容器の手作り
   if (want('解放と水源')) {
   page = await open(pc, '');
@@ -249,7 +311,7 @@ const check = (name, ok, detail = '') => {
         put('farmland_2x2', a.x + 4 + i * 2, a.z + 3 + k * 2);
         for (let q = 0; q < 4; q += 1) game.farm.crops.set(`${a.x + 4 + i * 2 + (q % 2)},${a.z + 3 + k * 2 + (q >> 1)}`, { crop: 'wheat', growth: 200 });
       }
-      const source = put('water_trough', a.x + 11, a.z + 5);
+      const source = put('water_trough', a.x + 1, a.z + 2);
       source.fluidStore = { item: 'water', amount: 100 };
       game.farm.version += 1;
       const p = game.player.position;
@@ -271,6 +333,11 @@ const check = (name, ok, detail = '') => {
       await page.waitForTimeout(700);
       return at;
     };
+    await press(ids.source);
+    await page.screenshot({ path: `${OUT}/hose_${name}_0.png` });
+    await press(ids.sprinkler);
+    const fromSource = await page.evaluate(({ source }) => { const hoses = game.factory.hosesOf(source); for (const hose of hoses) game.factory.remove(hose.id); return hoses.length; }, ids);
+    check(`${name}: 水源 → スプリンクラーを画面で選んでつなぐ`, fromSource === 1, { fromSource, last: await page.evaluate(() => [game.buildMode.lastCheck, game.buildMode.lineStart]) });
     const first = await press(ids.inlet);
     const started = await page.evaluate(() => game.buildMode.lineStart?.anchorId ?? null);
     await page.screenshot({ path: `${OUT}/hose_${name}_1.png` });

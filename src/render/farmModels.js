@@ -108,6 +108,9 @@ function troughModel(size) {
     kit.box(PALETTE.concreteDark, size, 0.08, size, 0, 0, 0);
     for (const [x, z, w, d] of [[0, -size / 2 + 0.05, size, 0.1], [0, size / 2 - 0.05, size, 0.1], [-size / 2 + 0.05, 0, 0.1, size], [size / 2 - 0.05, 0, 0.1, size]]) kit.box(PALETTE.frame, w, 0.3, d, x, 0, z);
     kit.box('#3c3a36', size - 0.2, 0.04, size - 0.2, 0, 0.08, 0);
+    // 給水ホースの口（真ん中の柱）
+    kit.cylinder(PALETTE.copperPipe, 0.4, 0.12, 0.12, 0, 0.1, 0);
+    kit.cylinder('#2f79ad', 0.1, 0.22, 0.22, 0, 0.5, 0);
     kit.build(root);
     const water = MeshBuilder.CreateBox('trough_water', { width: size - 0.22, height: 0.04, depth: size - 0.22 }, scene);
     const material = new StandardMaterial('trough_water_mat', scene);

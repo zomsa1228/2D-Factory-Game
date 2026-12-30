@@ -6,8 +6,8 @@
  *   近く（4マス以内）に水の入った水源か水の流れがないと、育つ速さが半分。
  * - 畑の1マス（2026-12-16）: 畑土台（2×2）から置いた4枚は plot（左下の角）を持ち、2×2 をまとめて植える・刈る・肥料をまく。
  *   スプリンクラー（kind water_trough、def.sprinkler）は2×2で、自分を真ん中にした3×3の畑のうち Mk.1（cross）は上下左右の4マス、
- *   Mk.2（ring）は周りの8マスに水をまく。水は、給水ホースでつないだ給水口（パイプで水が入っている）から来る（仕様 #852）。
- * - 水源（仕様 #853）: 水パックで水を入れる。周りで作物が育っている間だけ減る。ハーフ（1×1）の畑は古いセーブの物だけで、1マスずつ扱う。
+ *   Mk.2（ring）は周りの8マスに水をまく。水は、給水ホースでつないだ給水口（パイプで水が入る）か水源から来る（仕様 #852・#853）。
+ * - 水源（仕様 #853）: 水パックで水を入れる。周りか、つないだスプリンクラーの畑で作物が育っている間だけ減る。ハーフ（1×1）の畑は古いセーブの物だけで、1マスずつ扱う。
  * - 落とし物の山: 1マス1種類、最大1スタック。10分で消える。上限 500 マス（古い順に消す。2026-12-23 からPCもスマホと同じ）。
  * - 水の流れ: 水パック入りの投入機に信号が入っている間、正面へ平らな土台の上をまっすぐ最大8マス。
  *   壁・柵・設備で止まる。流れの上の山は1秒に1マス流れ、育ちきった作物は刈られて山になる。
@@ -18,6 +18,7 @@
  */
 import { localToWorldCell } from './shapes.js';
 import { AnimalSystem } from './animals.js';
+import { isHoseSourceDef } from './power.js';
 
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const cellKey = (x, z) => `${x},${z}`;
@@ -279,11 +280,11 @@ export class FarmWorld {
     return out;
   }
 
-  /** 水源・スプリンクラーに水があるか。スプリンクラーは、つないだ給水口に水が入っていれば届く */
+  /** 水源・スプリンクラーに水があるか。スプリンクラーは、つないだ給水口か水源に水が入っていれば届く */
   hasWater(building) {
     if (!this.data.buildings.get(building.typeId).sprinkler) return building.fluidStore?.amount > 0;
     if (this.partsVersion !== this.version) this.indexParts();
-    return this.inletOf.get(building.id)?.fluidStore?.amount > 0;
+    return this.hoseSourceOf.get(building.id)?.fluidStore?.amount > 0;
   }
 
   /** 置いてある水源（水パックで水を入れる物） */
@@ -292,19 +293,29 @@ export class FarmWorld {
     return this.troughs.filter((building) => !this.data.buildings.get(building.typeId).sprinkler);
   }
 
-  /** 水源の水を減らす。周りで作物が育っている間だけ（水パック1個ぶんで packSeconds 秒） */
+  /** 左下 (x0, z0) から width × depth の中で、作物が育っているか */
+  growingIn(x0, z0, width, depth) {
+    for (let x = x0; x < x0 + width; x += 1) {
+      for (let z = z0; z < z0 + depth; z += 1) {
+        const crop = this.crops.get(cellKey(x, z));
+        if (crop && !this.isMature(crop)) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * 水源の水を減らす。周りか、つないだスプリンクラーの畑で作物が育っている間だけ（水パック1個ぶんで packSeconds 秒）。
+   * 速さは、つないだ台数で変わらない（2026-12-30 ユーザー決定）
+   */
   drinkStep(seconds) {
     const { waterRange: range, packWater, packSeconds } = this.config;
-    for (const building of this.troughs ?? []) {
+    for (const building of this.waterSources()) {
       if (!(building.fluidStore?.amount > 0)) continue;
       const { width, depth } = this.data.buildings.get(building.typeId).size;
-      let used = false;
-      for (let x = building.x - range; x < building.x + width + range && !used; x += 1) {
-        for (let z = building.z - range; z < building.z + depth + range && !used; z += 1) {
-          const crop = this.crops.get(cellKey(x, z));
-          used = Boolean(crop) && !this.isMature(crop);
-        }
-      }
+      const used = this.growingIn(building.x - range, building.z - range, width + range * 2, depth + range * 2)
+        || this.troughs.some((sprinkler) => this.hoseSourceOf.get(sprinkler.id) === building
+          && SPRINKLER_PLOTS[this.data.buildings.get(sprinkler.typeId).sprinkler].some(([px, pz]) => this.growingIn(sprinkler.x + px * 2, sprinkler.z + pz * 2, 2, 2)));
       if (used) building.fluidStore.amount = Math.max(0, building.fluidStore.amount - (packWater * seconds) / packSeconds);
     }
   }
@@ -499,8 +510,8 @@ export class FarmWorld {
     const dispensers = [];
     const collectors = [];
     const troughs = [];
-    /** スプリンクラーのID → 給水ホースでつないだ給水口 */
-    this.inletOf = new Map();
+    /** スプリンクラーのID → 給水ホースでつないだ給水口か水源 */
+    this.hoseSourceOf = new Map();
     for (const building of this.factory.buildings.values()) {
       const def = this.data.buildings.get(building.typeId);
       switch (def?.kind) {
@@ -513,9 +524,9 @@ export class FarmWorld {
         case 'wire': {
           if (!def.hose) break;
           const ends = building.ends.map((id) => this.factory.buildings.get(id));
-          const inlet = ends.find((end) => this.data.buildings.get(end?.typeId)?.kind === 'water_inlet');
-          const sprinkler = ends.find((end) => end !== inlet);
-          if (inlet && sprinkler) this.inletOf.set(sprinkler.id, inlet);
+          const source = ends.find((end) => isHoseSourceDef(this.data.buildings.get(end?.typeId)));
+          const sprinkler = ends.find((end) => end !== source);
+          if (source && sprinkler) this.hoseSourceOf.set(sprinkler.id, source);
           break;
         }
         default: break;

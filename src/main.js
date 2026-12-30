@@ -3818,6 +3818,7 @@ class Game {
     if (this.pause.paused) {
       // 一時停止中（#734）: 時間を進めず、止まった景色と画面だけを描く
       this.pause.update();
+      this.farmRenderer.updateSpray(0); // 粒は描くたびに動くので、止める
       this.bgm.update(deltaSeconds);
       this.panels.updateFrame();
       this.tutorialGuide.update(); // 止めたまま開いた画面（マップなど）の上に、案内の札が残らないようにする
