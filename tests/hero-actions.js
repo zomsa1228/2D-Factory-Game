@@ -99,7 +99,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     // クワで振った直後でも、手からしまって摘む
     playerModel.slash(); frames(0.3); o.after = play(() => game.doFarmAction(target)).hand;
     game.seedSpot = () => ({ x: Math.floor(player.position.x) + 1, z: Math.floor(player.position.z) }); game.farm.plant = () => 1; game.farm.plotCells = (x, z) => [{ x, z }];
-    o.plant = play(() => game.sowSeed('wheat_seed')); delete game.seedSpot;
+    o.plant = play(() => game.sowSeed('seeds')); delete game.seedSpot;
     // 途中で歩き出す
     game.doFarmAction(target); frames(0.3); const { tick } = player; player.tick = (dt) => tick.call(player, dt, { x: 1, z: 0 }, false); frames(0.4); o.walk = playerModel.acting; o.moved = player.position.x - base.x - 0.5; player.tick = tick;
     // 耕すのは今までどおりクワを振る
