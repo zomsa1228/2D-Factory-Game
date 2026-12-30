@@ -289,6 +289,8 @@ export class BgmSystem {
     deck.audio.currentTime = 0;
     try {
       await deck.audio.play();
+      // 曲名を画面に出す（ui/hud.js、#868）。代わりの曲で鳴らしたときは曲名が違うので出さない
+      if (token === this.switchToken && this.sources.get(id) === 'zs') this.game.events.emit('bgm:started', TRACKS[id].name);
     } catch (error) {
       console.warn('BGMを再生できませんでした', error);
     }

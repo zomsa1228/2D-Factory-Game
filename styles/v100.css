@@ -1282,6 +1282,18 @@ body.is-compact-portrait .tutorial-guide:not(.is-inline) { top: calc(var(--pc-ta
 
 /* 通知: 結果が分かるよう、できた・できないにアイコンを添える（#692） */
 .toast { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+/* 流れ始めた BGM の曲名（#868）。音符だけ計測線の色 */
+.bgm-title { justify-self: end; max-width: 100%; box-sizing: border-box; pointer-events: none !important; }
+.bgm-title[hidden] { display: none; }
+.bgm-title .icon { flex: none; color: var(--line); }
+/* スマホ横: 調べる対象のボタンに重ならないよう、その左に出す */
+@media (orientation: landscape) and (max-height: 520px) {
+  .bgm-title { font-size: 11px; padding: 3px 8px; }
+  body.is-touch .hud-topright .bgm-title { margin-right: 88px; }
+  /* 建築中は通知の列の中で、建築メニューのすぐ左に寄せる（通知の列は中央・幅420pxまで） */
+  .hud-toasts .bgm-title { margin-right: max(0px, calc(50 * var(--vw, 1vw) + min(420px, calc(100 * var(--vw, 1vw)) - 32px) / 2 - var(--build-palette-left, 9999px) + 6px)); }
+  body.is-guiding:has(.tutorial-guide.is-building) .hud-toasts .bgm-title { justify-self: start; margin-right: 0; }
+}
 
 /* どれか1つを選ぶ設定（変圧器・中継器、#690） */
 .choice-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; }
