@@ -2,9 +2,10 @@
  * tuning.js
  * 数値エディタ（src/editor/tuningEditor.js）で変えた値の一覧・保存・当て方（2026-12-25 ユーザー決定）。
  *
- * - 元の JSON（data/systems/config.json・data/world/biomes.json）は書き換えない。変えた値だけをこの端末
+ * - 元の JSON（config.json・biomes.json・recipes.json・phases.json）は書き換えない。変えた値だけをこの端末
  *   （localStorage）に { 場所: 値 } で持ち、ゲームのデータを読み込むとき（dataLoader.js）に重ねる。
  * - 調整できる数値を足すときは FIELD_GROUPS に1行足すだけでよい。場所が JSON に無い行は画面に出ない。
+ * - レシピとフェーズ（仕様 #844）は、数値のほかに、品物の一覧（type: 'list'）と、設備を解放する課題（type: 'step'）を持つ。
  * - min / max は、ゲームが止まったり動けなくなったりしない範囲。標準の値ではない（標準の値は JSON の値）。
  */
 const STORAGE_KEY = 'factory-proto.tuning.v1';
@@ -13,7 +14,14 @@ export const TUNING_TABS = [
   { id: 'enemies', name: '敵' },
   { id: 'nature', name: '自然' },
   { id: 'player', name: '主人公' },
+  { id: 'recipes', name: 'レシピ' },
+  { id: 'phases', name: 'フェーズ' },
 ];
+
+/** レシピの材料・課題の納品物の種類の上限（1レシピの直接素材は4つまで。仕様 #668） */
+const MAX_KINDS = 4;
+/** 設備が無く手で作る台。レシピの seconds は使われず、時間は handcraftHammers で決まる */
+const HAND_STATIONS = { workbench: 'Hub の作業台', equipment_workshop: '装備製作台', gun_workbench: 'ガンスミス台' };
 
 const cells = (label, path, min, max, note) => ({ label, path, min, max, step: 1, unit: 'マス', note });
 const seconds = (label, path, min, max, step = 0.5, note) => ({ label, path, min, max, step, unit: '秒', note });
@@ -126,9 +134,23 @@ const NATURE = [
 
 const round = (value) => Number(value.toFixed(6));
 
+export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const isFluid = (item) => item.category === 'fluid';
+const copyList = (list) => (list ?? []).map(({ item, amount }) => ({ item, amount }));
+const stepsOf = (source) => (source.phases ?? []).flatMap((phase) => phase.steps ?? []);
+const itemMaps = new WeakMap();
+const itemsOf = (source) => {
+  if (!itemMaps.has(source.items)) itemMaps.set(source.items, new Map(source.items.map((item) => [item.id, item])));
+  return itemMaps.get(source.items);
+};
+
 function locate(source, path) {
   const keys = path.split('.');
   let node = source.config;
+  if (keys[0] === 'recipes' || keys[0] === 'steps') {
+    const [root, id, key] = keys;
+    return { node: (root === 'recipes' ? source.recipes : stepsOf(source)).find((entry) => entry.id === id), key };
+  }
   if (keys[0] === 'biomes') {
     keys.shift();
     const id = keys.shift();
@@ -139,9 +161,73 @@ function locate(source, path) {
   return typeof node?.[last] === 'number' ? { node, key: last } : null;
 }
 
+/** 読み込んだ JSON ファイルの中身から、一覧を作るもとの形にする */
+export const tuningSource = ({ config, biomes, recipes, items, buildings, phases, deliveries }) => ({
+  config, biomes: biomes.biomes, recipes: recipes.recipes, items: items.items, buildings: buildings.buildings, phases: phases.phases ?? [], tutorial: deliveries.tutorial ?? [],
+});
+
+/** レシピ: 材料・材料の数量・所要時間 */
+function recipeGroups(source) {
+  const items = itemsOf(source);
+  const hammer = source.config.handcraft.secondsPerHammer;
+  return source.recipes.filter((recipe) => !recipe.legacy).map((recipe) => {
+    const def = source.buildings.find((building) => building.id === recipe.building);
+    const machine = !HAND_STATIONS[recipe.building];
+    const fluids = recipe.inputs.filter((entry) => isFluid(items.get(entry.item))).length;
+    // 入口の数より多い種類は入れられない。元のレシピがそれより多ければ、元の数まで
+    const inPorts = (kind) => (def?.ports ?? []).filter((port) => port.io === 'in' && port.kind === kind).length;
+    const group = {
+      tab: 'recipes',
+      section: { id: recipe.building, name: HAND_STATIONS[recipe.building] ?? def?.name ?? recipe.building },
+      id: recipe.id,
+      title: recipe.name,
+      outputs: copyList(recipe.outputs),
+    };
+    const time = { min: hammer, max: 600, unit: '秒' };
+    group.fields = [
+      {
+        type: 'list', label: '材料', path: `recipes.${recipe.id}.inputs`, items, standard: copyList(recipe.inputs),
+        maxSolid: machine ? Math.max(inPorts('item'), recipe.inputs.length - fluids) : MAX_KINDS,
+        maxFluid: machine ? Math.max(inPorts('fluid'), fluids) : 0,
+        // 設備の中に入りきらない数にすると、材料がそろわず動かなくなる
+        maxAmount: (item) => (!machine ? 999 : isFluid(item) ? def?.fluidCapacity ?? 50 : item.stackSize * (def?.inputSlots ?? 1)),
+      },
+      ...(machine ? [{ ...time, label: '所要時間', path: `recipes.${recipe.id}.seconds`, step: 0.5, standard: recipe.seconds }] : []),
+      ...(recipe.handcraftHammers ? [{ ...time, max: 60, label: '手作りの時間', path: `recipes.${recipe.id}.handcraftHammers`, step: hammer, multiple: hammer, scale: hammer, standard: round(recipe.handcraftHammers * hammer) }] : []),
+    ].map((field) => ({ ...field, group: recipe.name }));
+    return group;
+  });
+}
+
+/** フェーズ1から先の課題: 納品物・数量・解放する設備。設備は必ずどれか1つの課題に入れておき、別の課題へ移す形で変える */
+function phaseGroups(source) {
+  const items = itemsOf(source);
+  const steps = new Map(stepsOf(source).map((step) => [step.id, `${step.stage} ${step.title}`]));
+  return source.phases.flatMap((phase) => phase.steps.map((step) => {
+    const title = steps.get(step.id);
+    return {
+      tab: 'phases',
+      section: { id: phase.id, name: `フェーズ${phase.number}「${phase.name}」` },
+      id: step.id,
+      title,
+      fields: [
+        { type: 'list', label: '納品物', path: `steps.${step.id}.requirements`, items, standard: copyList(step.requirements), maxSolid: MAX_KINDS, maxFluid: 0, maxAmount: () => 9999 },
+        ...(step.unlocks ?? []).map((id) => source.buildings.find((building) => building.id === id)).filter((def) => def && !def.legacy).map(({ id, name }) => ({ type: 'step', label: name, path: `unlocks.${id}`, steps, standard: step.id })),
+      ].map((field) => ({ ...field, group: title })),
+    };
+  }));
+}
+
+/** 値を画面と、コピーする文字に出す形 */
+export function tuningText(field, value) {
+  if (field.type === 'list') return value.map(({ item, amount }) => `${field.items.get(item)?.name ?? item}×${amount}`).join('、');
+  if (field.type === 'step') return field.steps.get(value);
+  return `${value}${field.unit ? ` ${field.unit}` : ''}`;
+}
+
 /**
  * 画面に出す数値の一覧。standard は標準の値（画面の単位）。
- * @param {{ config: object, biomes: object[] }} source 元の JSON の中身
+ * @param {{ config: object, biomes: object[], recipes: object[], items: object[], buildings: object[], phases: object[], tutorial: object[] }} source 元の JSON の中身
  */
 export function tuningGroups(source) {
   const nature = source.biomes.map((biome) => ({
@@ -150,13 +236,58 @@ export function tuningGroups(source) {
     // 元が 0 の所は、そのバイオームに合う木や石の形が決まっていないので出さない
     fields: NATURE.filter(([key]) => biome[key] > 0).map(([key, label, max]) => ({ label, path: `biomes.${biome.id}.${key}`, min: 0, max, step: 0.1, unit: '/100マス', scale: 100 })),
   }));
-  return [...FIELD_GROUPS, ...nature].map((group) => ({
+  const numbers = [...FIELD_GROUPS, ...nature].map((group) => ({
     ...group,
     fields: group.fields.flatMap((field) => {
       const at = locate(source, field.path);
       return at ? [{ ...field, group: group.title, standard: round(at.node[at.key] * (field.scale ?? 1)) }] : [];
     }),
   })).filter((group) => group.fields.length);
+  return [...numbers, ...recipeGroups(source), ...phaseGroups(source)];
+}
+
+/**
+ * 今の値で遊んだとき、納品物を作れず先へ進めなくなる課題（最初に行き止まりになる所）。無ければ空。
+ * 採取・採掘する物は手に入る扱い。液体の原料は、くみ上げる設備が解放されてから
+ * @returns {{ step: object, items: string[] }[]}
+ */
+export function stuckSteps(source, values) {
+  const items = itemsOf(source);
+  const unlocked = new Set([...source.buildings.filter((def) => def.unlockedAtStart).map((def) => def.id), ...source.tutorial.flatMap((task) => task.unlocks ?? [])]);
+  const recipes = source.recipes.filter((recipe) => !recipe.legacy);
+  const inputsOf = (recipe) => values[`recipes.${recipe.id}.inputs`] ?? recipe.inputs;
+  const madeItems = new Set(recipes.flatMap((recipe) => recipe.outputs.map((entry) => entry.item)));
+  const extractors = source.buildings.filter((def) => def.kind === 'fluid_extractor');
+  const reach = () => {
+    const pumped = (id) => extractors.some((def) => unlocked.has(def.id) && (def.fixedResource === id || def.nodeResources?.includes(id)));
+    const got = new Set([...items.values()].filter((item) => (isFluid(item) ? pumped(item.id) : !madeItems.has(item.id))).map((item) => item.id));
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const recipe of recipes) {
+        const byHand = recipe.handcraftHammers > 0 && !['equipment_workshop', 'gun_workbench'].includes(recipe.building);
+        if (!(byHand || unlocked.has(recipe.building)) || (recipe.unlockedWith && !unlocked.has(recipe.unlockedWith))) continue;
+        if (!inputsOf(recipe).every((entry) => got.has(entry.item))) continue;
+        for (const { item } of recipe.outputs) if (!got.has(item)) { got.add(item); grew = true; }
+      }
+    }
+    return got;
+  };
+  const all = stepsOf(source);
+  const done = new Set();
+  for (const phase of source.phases) {
+    let left = [...phase.steps];
+    while (left.length) {
+      const got = reach();
+      const needs = (step) => (values[`steps.${step.id}.requirements`] ?? step.requirements).map((entry) => entry.item);
+      const open = left.filter((step) => (step.requires ?? []).every((id) => done.has(id)));
+      const ready = open.filter((step) => needs(step).every((item) => got.has(item)));
+      if (!ready.length) return open.map((step) => ({ step, items: needs(step).filter((item) => !got.has(item)).map((item) => items.get(item).name) }));
+      for (const step of ready) done.add(step.id);
+      for (const from of all) for (const id of from.unlocks ?? []) if (done.has(values[`unlocks.${id}`] ?? from.id)) unlocked.add(id);
+      left = left.filter((step) => !done.has(step.id));
+    }
+  }
+  return [];
 }
 
 /** 変えた値（画面の単位）。{ 場所: 値 } */
@@ -180,12 +311,34 @@ export function writeTuning(values) {
   }
 }
 
+function listProblem({ label, items, maxSolid, maxFluid, maxAmount, standard }, list) {
+  if (!Array.isArray(list) || !list.length) return `${label}を1つ以上入れてください`;
+  const kept = new Set(standard.map((entry) => entry.item));
+  let fluids = 0;
+  for (const entry of list) {
+    const item = items.get(entry?.item);
+    if (!item || (item.legacy && !kept.has(item.id))) return '品物を選んでください';
+    // 元のレシピの数は、上限より多くても使える
+    const max = Math.max(maxAmount(item), standard.find((other) => other.item === item.id)?.amount ?? 0);
+    if (!Number.isInteger(entry.amount) || entry.amount < 1 || entry.amount > max) return `${item.name}の数は 1〜${max} の、小数のない数にしてください`;
+    if (isFluid(item)) fluids += 1;
+  }
+  if (new Set(list.map((entry) => entry.item)).size < list.length) return '同じ品物が2つあります';
+  if (fluids > maxFluid) return maxFluid ? `液体と気体は${maxFluid}種類までです` : `ここには液体と気体を入れられません`;
+  if (list.length - fluids > maxSolid) return maxSolid ? `液体と気体のほかは${maxSolid}種類までです` : 'ここには液体と気体だけを入れられます';
+  if (list.length > MAX_KINDS) return `${MAX_KINDS}種類までです`;
+  return '';
+}
+
 /** その値にできない理由。できるなら空文字 */
 export function tuningProblem(fields, values, path, value) {
   const field = fields.get(path);
+  if (field.type === 'list') return listProblem(field, value);
+  if (field.type === 'step') return field.steps.has(value) ? '' : '課題を選んでください';
   if (!Number.isFinite(value)) return '数字を入れてください';
   if (value < field.min || value > field.max) return `${field.min}〜${field.max} の間にしてください`;
   if (field.integer && !Number.isInteger(value)) return '小数のない数にしてください';
+  if (field.multiple && round(value / field.multiple) % 1) return `${field.multiple} きざみの数にしてください`;
   const current = (other) => values[other] ?? fields.get(other)?.standard;
   for (const [low, high] of ORDERED) {
     if (path === low && value > current(high)) return `「${fields.get(high).label}」の ${current(high)} 以下にしてください`;
@@ -199,7 +352,7 @@ export const fieldsByPath = (groups) => new Map(groups.flatMap((group) => group.
 
 /** 保存した値のうち、今の一覧で使えるものだけを返す（標準の値が後で変わって合わなくなった物は使わない） */
 export function usableTuning(fields, saved) {
-  const values = Object.fromEntries(Object.entries(saved).filter(([path, value]) => fields.has(path) && value !== fields.get(path).standard));
+  const values = Object.fromEntries(Object.entries(saved).filter(([path, value]) => fields.has(path) && !same(value, fields.get(path).standard)));
   for (const path of Object.keys(values)) if (tuningProblem(fields, values, path, values[path])) delete values[path];
   return values;
 }
@@ -209,9 +362,18 @@ export function applyTuning(source, saved) {
   if (!Object.keys(saved).length) return;
   const fields = fieldsByPath(tuningGroups(source));
   for (const [path, value] of Object.entries(usableTuning(fields, saved))) {
+    const { type, standard } = fields.get(path);
+    if (type === 'step') {
+      const id = path.slice('unlocks.'.length);
+      const step = (stepId) => stepsOf(source).find((entry) => entry.id === stepId);
+      step(standard).unlocks = step(standard).unlocks.filter((other) => other !== id);
+      step(value).unlocks = [...(step(value).unlocks ?? []), id];
+      continue;
+    }
     const { node, key } = locate(source, path);
     // 小さい固定ワールドは、割合が変わると木の番号がずれて、切った木が別の木になる。元の割合を残して使わせる
     if (path.startsWith('biomes.') && key !== 'grass') node[`${key}Legacy`] ??= node[key];
-    node[key] = round(value / (fields.get(path).scale ?? 1));
+    if (type === 'list') node[key] = copyList(value);
+    else node[key] = round(value / (fields.get(path).scale ?? 1));
   }
 }

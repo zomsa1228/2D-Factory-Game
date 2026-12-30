@@ -19,7 +19,7 @@ const DATA_FILES = {
 };
 
 import { readInstalledMods, resolveMods, applyMods } from './modLoader.js';
-import { applyTuning, readTuning } from './tuning.js';
+import { applyTuning, readTuning, tuningSource } from './tuning.js';
 
 async function fetchJson(path) {
   const response = await fetch(path);
@@ -60,7 +60,7 @@ export async function loadGameData({ tuned = true } = {}) {
   ]);
 
   const tuning = tuned ? readTuning() : {};
-  applyTuning({ config, biomes: biomesFile.biomes }, tuning);
+  applyTuning(tuningSource({ config, biomes: biomesFile, recipes: recipesFile, items: itemsFile, buildings: buildingsFile, phases: phasesFile, deliveries }), tuning);
 
   // Mod（仕様22-5）: ベースのファイルは書き換えず、読み込んだ配列に足す
   const installedMods = readInstalledMods();

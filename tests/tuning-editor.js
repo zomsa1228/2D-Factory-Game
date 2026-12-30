@@ -1,5 +1,5 @@
 // 数値エディタ（2.68.0、入口は 2.69.2 からオプションの Mod）の確認。使い方: python3 -m http.server 8765 を起動してから node tests/tuning-editor.js
-// PART=screens（画面だけ）・PART=game（ゲームへの反映だけ）で分けて試せる
+// PART=screens（画面だけ）・PART=game（数値のゲームへの反映だけ）・PART=recipes（レシピとフェーズだけ）で分けて試せる
 // Playwright が必要です（npm i playwright）。1つでも失敗したら終了コード 1
 const { chromium, devices } = require('playwright');
 const OUT = process.env.OUT_DIR;
@@ -32,7 +32,7 @@ const SCREENS = [
     process.exit(fails ? 1 : 0);
   };
 
-  for (const [name, options] of PART === 'game' ? [] : SCREENS) {
+  for (const [name, options] of PART === 'game' || PART === 'recipes' ? [] : SCREENS) {
     const context = await browser.newContext(options);
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(error.message));
@@ -45,11 +45,12 @@ const SCREENS = [
     if (OUT) await page.screenshot({ path: `${OUT}/${name}-mods.png` });
     await page.getByRole('button', { name: '数値エディタを開く' }).click();
     await page.locator('.tuning__row').first().waitFor();
-    for (const tab of ['敵', '自然', '主人公']) {
+    for (const tab of ['敵', '自然', '主人公', 'レシピ', 'フェーズ']) {
       await page.getByRole('tab', { name: tab, exact: true }).click();
+      if (await page.locator('.tuning summary').count()) await page.locator('.tuning summary').first().click();
       const layout = await page.evaluate(() => {
         const body = document.querySelector('.tuning__body');
-        const outside = [...document.querySelectorAll('.tuning .btn, .tuning__input, .tuning .tab, .tuning .ui-close-x')].filter((node) => { const r = node.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth + 1); }).length;
+        const outside = [...document.querySelectorAll('.tuning .btn, .tuning__input, .tuning__select, .tuning .tab, .tuning .ui-close-x')].filter((node) => { const r = node.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth + 1); }).length;
         const clipped = [...document.querySelectorAll('.tuning__foot .btn')].some((node) => node.getBoundingClientRect().bottom > innerHeight + 1);
         return { scrollX: body.scrollWidth - body.clientWidth, outside, clipped, height: body.clientHeight };
       });
@@ -62,7 +63,7 @@ const SCREENS = [
   if (PART === 'screens') return finish();
   const context = await browser.newContext({ viewport: { width: 1000, height: 700 } });
   const page = await context.newPage();
-  page.setDefaultTimeout(90000);
+  page.setDefaultTimeout(40000);
   page.on('pageerror', (error) => errors.push(error.message));
   const openEditor = async () => {
     await page.goto(`${BASE}index.html`);
@@ -70,6 +71,110 @@ const SCREENS = [
     await page.getByRole('button', { name: '数値エディタを開く' }).click();
     await page.locator('.tuning__row').first().waitFor();
   };
+  // レシピとフェーズ（仕様 #844）
+  async function recipesAndPhases() {
+    const tab = (name) => page.getByRole('tab', { name, exact: true }).click();
+    const open = (title) => page.locator('.tuning__entry', { has: page.locator('.tuning__name', { hasText: new RegExp(`^${title}`) }) }).locator('summary').first().click();
+    const block = (name) => page.getByRole('group', { name, exact: true });
+    const pickItem = (name, at, item) => block(name).getByRole('combobox').nth(at).selectOption(item);
+    await openEditor();
+    const check1 = await page.evaluate(async () => {
+      const { fieldsByPath, stuckSteps, tuningGroups, tuningProblem, tuningSource } = await import('./src/core/tuning.js');
+      const load = (path) => fetch(path).then((response) => response.json());
+      const [config, biomes, recipes, items, buildings, phases, deliveries] = await Promise.all(['systems/config', 'world/biomes', 'recipes/recipes', 'items/items', 'buildings/buildings', 'phases/phases', 'hub/deliveries'].map((name) => load(`data/${name}.json`)));
+      const source = tuningSource({ config, biomes, recipes, items, buildings, phases, deliveries });
+      const fields = fieldsByPath(tuningGroups(source));
+      return { stuck: stuckSteps(source, {}).length, bad: [...fields.values()].filter((field) => tuningProblem(fields, {}, field.path, field.standard)).map((field) => field.path) };
+    });
+    check('標準の値は決まりに合い、最後まで進める', check1.stuck === 0 && check1.bad.length === 0, JSON.stringify(check1));
+
+    await tab('レシピ');
+    await page.getByLabel('設備', { exact: true }).selectOption('assembler');
+    await open('強化鉄板');
+    await block('強化鉄板 材料').getByRole('button', { name: '材料の数を減らす' }).first().click();
+    check('材料の数を変えられる', (await saved(page))['recipes.reinforced_iron_plate.inputs']?.[0].amount === 5, JSON.stringify(await saved(page)));
+    check('入口の数より多い材料は足せない', await page.getByRole('button', { name: '材料を足す' }).count() === 0);
+    await pickItem('強化鉄板 材料', 0, 'screw');
+    check('同じ品物を2つにすると保存しない', (await saved(page))['recipes.reinforced_iron_plate.inputs'][0].item === 'iron_plate' && await block('強化鉄板 材料').locator('.tuning__error').isVisible());
+    await pickItem('強化鉄板 材料', 0, 'copper_ingot');
+    await block('強化鉄板 材料').getByRole('button', { name: '外す' }).nth(1).click();
+    check('材料を替えて、外せる', JSON.stringify((await saved(page))['recipes.reinforced_iron_plate.inputs']) === '[{"item":"copper_ingot","amount":5}]', JSON.stringify(await saved(page)));
+    await block('強化鉄板 材料').getByRole('button', { name: '材料を足す' }).click();
+    check('品物を選ぶまでは保存しない', (await saved(page))['recipes.reinforced_iron_plate.inputs'].length === 1);
+    await pickItem('強化鉄板 材料', 1, 'coal');
+    check('材料を足せる', (await saved(page))['recipes.reinforced_iron_plate.inputs'][1]?.item === 'coal');
+    await field(page, '強化鉄板 所要時間').fill('3');
+    await field(page, '強化鉄板 所要時間').press('Enter');
+    await page.getByLabel('設備', { exact: true }).selectOption('equipment_workshop');
+    await open('短剣');
+    await field(page, '短剣 手作りの時間').fill('2.2');
+    await field(page, '短剣 手作りの時間').press('Enter');
+    check('手作りの時間は0.5秒きざみ', !('recipes.craft_dagger.handcraftHammers' in await saved(page)));
+    await field(page, '短剣 手作りの時間').fill('2.5');
+    await field(page, '短剣 手作りの時間').press('Enter');
+    check('装備は4種類まで材料を足せる', await block('短剣 材料').getByRole('button', { name: '材料を足す' }).count() === 1);
+
+    await tab('フェーズ');
+    await page.getByRole('combobox', { name: 'フェーズ', exact: true }).selectOption('phase_3');
+    await open('3-1');
+    await block('3-1 鋳造炉を手に入れる 納品物').getByRole('button', { name: '外す' }).nth(1).click();
+    await field(page, '納品物の数').fill('7');
+    await field(page, '納品物の数').press('Enter');
+    await open('3-3');
+    const move = (name) => page.getByLabel(`${name}を解放する課題`, { exact: true });
+    check('標準のままなら進めなくなる注意は出ない', await page.getByText('先へ進めなくなります').count() === 0);
+    await move('鋳造炉').selectOption('f3_storage');
+    check('進めなくなる移し方には注意が出る', await page.getByText('先へ進めなくなります').isVisible());
+    check('移した先の課題にも出る', await move('鋳造炉').count() === 2);
+    await page.getByRole('button', { name: '鋳造炉を標準に戻す' }).first().click();
+    check('戻すと注意が消える', await page.getByText('先へ進めなくなります').count() === 0 && !('unlocks.foundry' in await saved(page)));
+    await move('大型倉庫').selectOption('f3_foundry');
+    if (OUT) await page.screenshot({ path: `${OUT}/phases.png` });
+    const text = await page.evaluate(() => { const box = document.querySelector('.tuning__copy'); navigator.clipboard.writeText = () => Promise.reject(new Error('test')); return box.value; });
+    await page.getByRole('button', { name: '変えた値をコピーする' }).click();
+    await page.locator('.tuning__copy').waitFor();
+    const copied = await page.locator('.tuning__copy').inputValue();
+    check('コピーに品物の名前と id が入る', !text && copied.includes('銅インゴット×5、石炭×1 [recipes.reinforced_iron_plate.inputs=copper_ingot:5,coal:1]') && copied.includes('[unlocks.storage_large=f3_foundry]'), copied);
+
+    await page.goto(`${BASE}index.html?title=0&seed=12345`);
+    await page.waitForFunction(() => window.game?.hud && window.game.loop?.tickCount > 2);
+    const now = await page.evaluate(() => {
+      const { data, hub, factory, handcraft } = game;
+      const plate = data.recipes.get('reinforced_iron_plate');
+      const step = (id) => hub.taskById(id);
+      const result = { inputs: plate.inputs, seconds: plate.seconds, dagger: handcraft.durationOf(data.recipes.get('craft_dagger')), need: step('f3_foundry').requirements, opens: step('f3_foundry').unlocks, left: step('f3_storage').unlocks };
+      hub.completeTask('f3_foundry');
+      result.unlocked = factory.unlocked.has('storage_large') && factory.unlocked.has('foundry');
+      // 納品の途中だった課題の納品物が変わっていたら、要らなくなった分は持ち物へ戻る
+      const before = game.inventory.count('coal');
+      const save = hub.toJSON();
+      hub.loadFrom({ ...save, history: [...hub.tutorial.map((task) => task.id)], selectedId: 'f3_foundry', delivered: { coal: 30, reinforced_iron_plate: 9 } });
+      result.back = [game.inventory.count('coal') - before, hub.delivered];
+      return result;
+    });
+    check('レシピがゲームに入る', JSON.stringify(now.inputs) === '[{"item":"copper_ingot","amount":5},{"item":"coal","amount":1}]' && now.seconds === 3 && now.dagger === 2.5, JSON.stringify(now));
+    check('フェーズがゲームに入り、移した設備が解放される', JSON.stringify(now.need) === '[{"item":"reinforced_iron_plate","amount":7}]' && now.opens.includes('storage_large') && now.left.length === 0 && now.unlocked, JSON.stringify(now));
+    check('要らなくなった納品物は戻る', now.back[0] === 30 && JSON.stringify(now.back[1]) === '{"reinforced_iron_plate":7}', JSON.stringify(now.back));
+    // 実際に、変えた材料で組立機が作る
+    const made = await page.evaluate(() => {
+      const { factory } = game;
+      const building = { id: 't', typeId: 'assembler', recipeId: 'reinforced_iron_plate', inputs: { copper_ingot: 5, coal: 1 }, output: null, progress: 0, clockSpeed: 1 };
+      const powered = factory.needsPowerAndOff;
+      factory.needsPowerAndOff = () => false;
+      for (let i = 0; i <= 3 * factory.tps; i += 1) factory.tickProcessor(building, game.data.buildings.get('assembler'));
+      factory.needsPowerAndOff = powered;
+      return building.output;
+    });
+    check('変えた材料と時間で作れる', made?.item === 'reinforced_iron_plate' && made.amount === 1, JSON.stringify(made));
+    await page.evaluate(() => localStorage.setItem('factory-proto.tuning.v1', JSON.stringify({ 'recipes.reinforced_iron_plate.inputs': [{ item: 'none', amount: 1 }], 'recipes.iron_ingot.inputs': 5, 'unlocks.foundry': 'none', 'steps.f3_foundry.requirements': null })));
+    await page.goto(`${BASE}index.html?title=0&seed=12345`);
+    await page.waitForFunction(() => window.game?.hud && window.game.loop?.tickCount > 2);
+    check('壊れたレシピ・フェーズの値は無視する', await page.evaluate(() => game.data.recipes.get('reinforced_iron_plate').inputs.length === 2 && game.hub.taskById('f3_foundry').unlocks[0] === 'foundry'));
+    await page.evaluate(() => localStorage.removeItem('factory-proto.tuning.v1'));
+  }
+
+  if (PART !== 'game') await recipesAndPhases();
+  if (PART === 'recipes') return finish();
   await openEditor();
   await page.getByLabel('気づく距離を減らす', { exact: true }).click();
   check('−で1マス減って保存される', (await saved(page))['enemies.noticeRange'] === 11);

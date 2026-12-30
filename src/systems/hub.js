@@ -615,7 +615,23 @@ export class HubSystem {
     }
     if (this.selectedId && (this.isDone(this.selectedId) || !this.taskById(this.selectedId))) this.selectedId = null;
     if (!this.selectedId && this.inTutorial) this.selectedId = this.tutorial[this.tutorialIndex]?.id ?? null;
+    this.returnExcess();
     this.events.emit('hub:changed', null);
+  }
+
+  /** 納品物が後から変わった課題（数値エディタ）で、もう要らない分を持ち物へ戻す（残すと打ち上げで消える） */
+  returnExcess() {
+    const task = this.currentTask;
+    if (!task || this.launch?.taskId === task.id) return;
+    const back = {};
+    for (const [item, amount] of Object.entries(this.delivered)) {
+      const need = task.requirements.find((entry) => entry.item === item)?.amount ?? 0;
+      if (amount <= need) continue;
+      back[item] = amount - need;
+      if (need) this.delivered[item] = need;
+      else delete this.delivered[item];
+    }
+    if (Object.keys(back).length) this.giveItems(back);
   }
 
 }

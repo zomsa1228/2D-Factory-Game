@@ -3505,7 +3505,7 @@ export class Panels {
     const waiting = loaded && JSON.stringify(tuning) !== JSON.stringify(loaded);
     return el('section', { class: 'tuning-entry' }, [
       el('h3', { class: 'panel__section', text: '数値エディタ' }),
-      el('p', { class: 'save-note', text: `敵・自然・主人公の細かい数値を、別の画面で変えられます。${count ? `今は${count}件変えています。` : ''}` }),
+      el('p', { class: 'save-note', text: `敵・自然・主人公の数値と、レシピ・フェーズの中身を、別の画面で変えられます。${count ? `今は${count}件変えています。` : ''}` }),
       waiting ? el('p', { class: 'save-note', text: '変えた値は、まだこのワールドに入っていません。再読み込みすると効きます（セーブしてから再読み込みします）。' }) : null,
       el('div', { class: 'panel__actions' }, [
         el('button', { class: 'btn', type: 'button', onclick: () => {
