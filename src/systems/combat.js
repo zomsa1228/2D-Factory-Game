@@ -215,10 +215,10 @@ export class Projectiles {
 
   /**
    * 1回の発射。dirs は弾ごとの向き（ばらつき込み、長さ1）。
-   * @param {{ equip, muzzle, eye, dirs, seen: number, lead: object|null, charge?: number }} shot
-   *   seen = 狙いの線で見えている物までの距離、lead = 動きを先読みする相手（補助なしは null）
+   * @param {{ equip, muzzle, eye, dirs, seen: number, lead: object|null, charge?: number, zero?: number }} shot
+   *   seen = 狙いの線で見えている物までの距離、lead = 動きを先読みする相手（補助なしは null）、zero = 自動で狙いを合わせる距離の上限
    */
-  fire({ equip, muzzle, eye, dirs, seen, lead = null, charge = 1 }) {
+  fire({ equip, muzzle, eye, dirs, seen, lead = null, charge = 1, zero = this.zeroOf(equip) }) {
     const speed = this.speedOf(equip, charge);
     const volley = { equip, left: dirs.length, hit: false };
     const shift = this.game.combat.velocityOf(lead);
@@ -226,7 +226,7 @@ export class Projectiles {
     for (const dir of dirs) {
       // 銃口より手前の物を狙っても、後ろへは飛ばさない
       const along = (muzzle.x - eye.x) * dir.x + (muzzle.y - eye.y) * dir.y + (muzzle.z - eye.z) * dir.z;
-      const d = Math.max(Math.min(seen, this.zeroOf(equip)), along + 0.5);
+      const d = Math.max(Math.min(seen, zero), along + 0.5);
       const seconds = Math.max(0, d - along) / speed;
       const to = { x: eye.x + dir.x * d + shift.x * seconds, y: eye.y + dir.y * d + shift.y * seconds, z: eye.z + dir.z * d + shift.z * seconds };
       const shot = { volley, equip, eye, from: muzzle, at: muzzle, velocity: this.launch(muzzle, to, speed), done: false };

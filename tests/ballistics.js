@@ -157,6 +157,43 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
       game.fpAim.toggleView(false);
       step(40);
     }
+    // 三人称の弓: 遠くの相手（宙に浮かべた的）には高さが合う。相手がいない向きは今までどおり10マスに合わせる
+    {
+      const bow = take('bow');
+      const { fire } = game.projectiles;
+      let sent = null;
+      game.projectiles.fire = function (shot) { sent = shot; fire.call(this, shot); };
+      const p = player.position;
+      const floating = (d) => ({ id: 'far', center: { x: p.x, y: p.y + 7, z: p.z + d }, radius: 0.45 });
+      const { targets, damage } = game.combat;
+      out.farBow = [15, 20, 25, 28].map((d) => {
+        let hits = 0;
+        const target = floating(d);
+        const origin = game.combatOrigin;
+        game.combatOrigin = () => ({ x: p.x, y: p.y + 7, z: p.z }); // 地面の起伏に当たらない高さで撃つ
+        const muzzle = game.playerModel.muzzle;
+        game.playerModel.muzzle = () => ({ x: p.x, y: p.y + 6.9, z: p.z + 0.5 });
+        game.combat.targets = () => [target];
+        game.combat.damage = () => { hits += 1; return false; };
+        const screen = game.renderer.effects.screenHitTest;
+        game.renderer.effects.screenHitTest = () => ({ target }); // 画面の外でも、線の上にいることにする
+        game.bowCharge = 1;
+        game.fireShot(bow, { x: p.x, z: p.z + d });
+        const { zero } = sent;
+        step(90);
+        game.renderer.effects.screenHitTest = screen;
+        game.combat.targets = () => [];
+        game.bowCharge = 1;
+        game.fireShot(bow, { x: p.x, z: p.z + d });
+        const none = sent.zero;
+        step(90);
+        Object.assign(game.combat, { targets, damage });
+        game.combatOrigin = origin;
+        game.playerModel.muzzle = muzzle;
+        return { d, hits, zero, none };
+      });
+      game.projectiles.fire = fire;
+    }
     // 間に設備を置くと止まる
     const wall = place('storage', spot.x - 1, spot.z + 5);
     out.wallPlaced = wall.ok;
@@ -169,6 +206,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     return out;
   });
   check('三人称で標的に当たる（銃・弓・ショットガン）', world.gun3 > 0 && world.bow3 > 0 && world.shotgun3 > 0, world);
+  check('三人称の弓: 遠くの相手にも当たり、相手がいなければ高さを合わせない', world.farBow.every((r) => r.hits === 1 && Math.abs(r.zero - r.d) < 0.5 && r.none === undefined), world.farBow);
   check('一人称で標的に当たる（銃・弓・ショットガン）', world.gun1 > 0 && world.bow1 > 0 && world.shotgun1 > 0);
   check('間に設備を置くと当たらない', world.blocked === 0 && world.reach < 0.7, [world.wallPlaced, world.reach]);
 

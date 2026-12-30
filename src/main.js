@@ -3114,6 +3114,8 @@ class Game {
         eye,
         muzzle: this.playerModel.muzzle?.() ?? { x: eye.x + Math.sin(angle) * 0.4, y: eye.y, z: eye.z + Math.cos(angle) * 0.4 },
         seen: sight.seen,
+        // 三人称の弓は上へずらして狙えないので、狙った線の上に相手がいれば、その距離まで高さを合わせる（2026-12-30 ユーザー決定）
+        ...(equip.type === 'bow' && sight.target ? { zero: sight.seen } : {}),
         lead: sight.target,
         // ショットガンは粒を扇状に撃つ範囲攻撃（2026-12-05 ユーザー「ショットガンは範囲」）
         dirs: pellets
