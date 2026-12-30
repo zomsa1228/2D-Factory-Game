@@ -74,10 +74,17 @@ const ARROW_REST = 0.042;
  * どちらも銃の座標（右 +X・上 +Y・銃口 +Z）、free なら手前の武器の座標。
  * grip は手の中で合わせる点（手の座標、m。省くと握りこぶしの中）、shape は指の形（HAND_SHAPES）
  */
+/** 銃を持つ手首が折れてよい角度（ラジアン） */
+const WRIST_BEND = 0.45;
+const V_TMP = new Vector3();
+/** 先台ではなく、縦の握りが前に付いている銃 */
+const POST_GRIP = new Set(['gun_aug', 'gun_thompson', 'gun_m60e4', 'gun_mp7a1']);
 const PINCH = [0.0, -0.025, 0.1];
-const UNDER = { along: [0.85, 0.2, 0.45], back: [-0.5, -1, 0], shape: 'foreGrip', grip: [0.0, -0.035, 0.075] };
+const UNDER = { along: [0.5, 0.2, 0.85], back: [-0.25, -1, 0], shape: 'foreGrip', grip: [0.0, -0.035, 0.075] };
 const LEFT_HOLDS = {
-  fore: UNDER, // 下から支える: 手のひらは上向き、指は左側から回す
+  fore: UNDER, // 下から支える: 手のひらは上向き、指先は銃口の側、親指は左側、ほかの指は右側（2026-12-30 ユーザーの参考画像。指先を真横へ向けると手が逆向きに見える）
+  short: { ...UNDER, along: [0.8, 0.2, 0.4] }, // 前が短い銃（マシンピストル）: 指先が銃口の前へ出ないよう、右へ回す
+  post: { along: [0.25, 0.25, 1], back: [-1, 0.12, 0], shape: 'fist', grip: [0, -0.047, 0.065] }, // 縦の前握り: 左側から握る
   handgun: { along: [0.35, 0.2, 0.9], back: [-1, -0.35, 0], shape: 'foreGrip', grip: [0.0, -0.03, 0.06] }, // 右手の下と左側を包む
   mag: { along: [0.35, 0.85, 0.3], back: [-1, 0.1, -0.2], shape: 'pinch', grip: PINCH },
   magTap: { along: [0.75, 0.1, 0.65], back: [-0.1, -1, 0], shape: 'flat', grip: [0.0, -0.02, 0.05] }, // 手のひらで底を叩く
@@ -1006,6 +1013,7 @@ export class FirstPersonAim {
     // 替えのマガジン（部品が分かれていない銃は、抜く・差す物をこれで見せる）と、手に持つ1発
     const handgun = Boolean(spec.handgun);
     const twoHandGrip = handgun && !foreGripHandgun; // 左手を右手に添える（拳銃・リボルバー）
+    const leftHold = LEFT_HOLDS[twoHandGrip ? 'handgun' : POST_GRIP.has(weaponId) ? 'post' : foreGripHandgun ? 'short' : 'fore'];
     const dark = material(scene, 'fp_mag_mat', '#2a2d30', 0.2);
     const magSize = handgun ? { width: 0.022, height: 0.1, depth: 0.03 }
       : equip?.reloadStyle === 'belt' ? { width: 0.09, height: 0.11, depth: 0.12 } : { width: 0.03, height: 0.15, depth: 0.07 };
@@ -1104,7 +1112,7 @@ export class FirstPersonAim {
     this.view = {
       optic,
       root, holder, gunNode, model, weaponId, muzzle, flash, isBow: false, isGun: true, handgun, s, sightBox, sightNode,
-      topY: bounds.max.y, backZ: bounds.min.z, points, pivots, proxyMag, oldProxy, round: round.mesh, roundR: roundR.mesh, belt, casing, right, left, twoHandGrip,
+      topY: bounds.max.y, backZ: bounds.min.z, points, pivots, proxyMag, oldProxy, round: round.mesh, roundR: roundR.mesh, belt, casing, right, left, twoHandGrip, leftHold,
       hasMag: Boolean(pivots.mag), leftAt: null, rightOff: new Vector3(),
       // 撃つたびに動くボルトか（チャージングハンドルは動かない）
       firesBolt: /_Bolt$/.test(parts.bolt?.metadata?.gunPartName ?? '') || /^tube_semi$/.test(equip?.reloadStyle ?? '') || (handgun && !parts.slide),
@@ -1556,7 +1564,7 @@ export class FirstPersonAim {
     const rightHold = RIGHT_HOLDS[p.rhand] ?? RIGHT_HOLDS.grip;
     const away = view.rightOff.lengthSquared() > 1e-5;
     view.right.blendShape(clip?.R ?? HAND_SHAPES[rightHold.shape], deltaSeconds);
-    view.right.place({ shoulder: view.right.shoulder, contact: gripAt.add(view.rightOff), ...dirs(rightHold), pole: new Vector3(1, -1.2, -0.2), turn: away ? 20 : 0, dt: deltaSeconds });
+    view.right.place({ shoulder: view.right.shoulder, contact: gripAt.add(view.rightOff), ...dirs(rightHold), pole: new Vector3(1, -1.2, -0.2), turn: away ? 20 : 0, dt: deltaSeconds, bend: WRIST_BEND });
     // 左手: ふだんは前側を下から支える（ポンプ・中折れの銃身と一緒に動く）
     const foreAt = () => {
       if (view.twoHandGrip) return points.fore.add(new Vector3(-0.01, 0, 0));
@@ -1567,9 +1575,32 @@ export class FirstPersonAim {
     // 点から点へなめらかに移る（行き先が急に変わっても飛ばない）
     view.leftAt = view.leftAt ? Vector3.Lerp(view.leftAt, leftTo, 1 - Math.exp(-deltaSeconds * 22)) : leftTo;
     const onLeft = (p.hand === 'bolt' || p.hand === 'slide') && !points.slide && (points.knob?.x ?? 0) < -0.012;
-    const leftHold = p.hand ? (onLeft ? LEFT_HOLDS.boltLeft : LEFT_HOLDS[p.hand] ?? LEFT_HOLDS.fore) : view.twoHandGrip ? LEFT_HOLDS.handgun : LEFT_HOLDS.fore;
-    view.left.blendShape(clip?.L ?? HAND_SHAPES[leftHold.shape], deltaSeconds);
-    view.left.place({ shoulder: view.left.shoulder, contact: view.leftAt, ...dirs(leftHold), pole: new Vector3(-1, -1.2, -0.3), turn: 16, dt: deltaSeconds });
+    const leftHold = p.hand ? (onLeft ? LEFT_HOLDS.boltLeft : LEFT_HOLDS[p.hand] ?? LEFT_HOLDS.fore) : view.leftHold;
+    view.left.blendShape(clip?.L ?? (!p.hand && view.fitted?.left) ?? HAND_SHAPES[leftHold.shape], deltaSeconds);
+    view.left.place({ shoulder: view.left.shoulder, contact: view.leftAt, ...dirs(leftHold), ...(!p.hand && view.fitted?.leftAt), pole: new Vector3(-1, -1.2, -0.3), turn: 16, dt: deltaSeconds, bend: WRIST_BEND });
+    if (!view.fitted && !pose && (view.leftHold === LEFT_HOLDS.fore || view.leftHold === LEFT_HOLDS.short)) this.fitGrip(view, toHolder);
+  }
+
+  /** 銃を持ち替えたとき1回だけ: 左手のひらを先台に当て、指をその銃の形に触れるまで曲げる */
+  fitGrip(view, toHolder) {
+    const triangles = [];
+    const toGun = BABYLON.Matrix.Invert(view.gunNode.getWorldMatrix());
+    for (const mesh of view.gunNode.getChildMeshes(false)) {
+      const points = mesh.isEnabled() && mesh.isVisible && mesh.getVerticesData('position');
+      const indices = points && mesh.getIndices();
+      if (!indices) continue;
+      const at = mesh.computeWorldMatrix(true).multiply(toGun).multiply(toHolder);
+      const moved = [];
+      for (let i = 0; i < points.length; i += 3) {
+        Vector3.TransformCoordinatesFromFloatsToRef(points[i], points[i + 1], points[i + 2], at, V_TMP);
+        moved.push(V_TMP.x, V_TMP.y, V_TMP.z);
+      }
+      for (const i of indices) triangles.push(moved[i * 3], moved[i * 3 + 1], moved[i * 3 + 2]);
+    }
+    const { grip, shape } = view.leftHold;
+    const leftAt = { grip: view.left.fitPalm(new Vector3(...grip), triangles) };
+    const left = view.left.fitFingers(HAND_SHAPES[shape], ['Index', 'Middle', 'Ring', 'Pinky'], triangles);
+    view.fitted = { left, leftAt };
   }
 
   /** 空薬莢: 排莢の瞬間に、排莢口のある側へ飛ばす（下に出る銃は下へ、中折れ・リボルバーは後ろ下へ落ちる） */
