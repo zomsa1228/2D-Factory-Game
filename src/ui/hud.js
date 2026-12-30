@@ -141,6 +141,11 @@ export class Hud {
     // 通知
     this.toastArea = el('div', { class: 'hud-toasts', 'aria-live': 'polite' });
 
+    // 流れ始めた BGM の曲名（#868）。右上のメニューの下に出す（置き場所は showBgmTitle）
+    this.bgmTitleText = el('span');
+    this.bgmTitle = el('div', { class: 'toast bgm-title', hidden: true }, [icon('music', { size: 15 }), this.bgmTitleText]);
+    this.topRight.append(this.bgmTitle);
+
     // 電力不足で止まっている間、出し続ける表示（#707）。原因は書かない（#434「電力不足の理由は探させる」）
     this.powerAlertText = el('span', { class: 'power-alert__text', text: '電力不足で停止中' });
     this.powerAlert = el('div', { class: 'power-alert', hidden: true }, [
@@ -212,6 +217,7 @@ export class Hud {
       if (this.game.buildMode.active) this.renderBuildPalette();
     });
     events.on('hotbar:changed', () => this.renderHotbar());
+    events.on('bgm:started', (name) => this.showBgmTitle(name));
     events.on('save:autosaved', (info) => this.toast(info?.manual ? '保存しました' : '自動保存しました', info?.manual ? 'good' : 'info'));
     this.game.inventory.onChange(() => {
       this.renderTask();
@@ -332,10 +338,28 @@ export class Hud {
     else if (tone === 'good' && !this.game.audio?.playedWithin?.(RESULT_SOUNDS, 0.25)) this.game.audio?.play('success'); // 設置音など、その操作の音が鳴ったばかりなら重ねない
     const toast = el('div', { class: `toast toast--${tone}` }, [TOAST_ICONS[tone] ? icon(TOAST_ICONS[tone], { size: 15 }) : null, el('span', { text: message })]);
     this.toastArea.append(toast);
-    const toasts = this.toastArea.querySelectorAll('.toast');
+    const toasts = this.toastArea.querySelectorAll('.toast:not(.bgm-title)');
     if (toasts.length > 4) toasts[0].remove();
     setTimeout(() => toast.classList.add('is-leaving'), 2600);
     setTimeout(() => toast.remove(), 3100);
+  }
+
+  /** 流れ始めた BGM の曲名を、右端の上寄りに5秒出す（#868）。BGM が聞こえない設定の間は出さない */
+  showBgmTitle(name) {
+    const { audio } = this.game;
+    if (audio.isBusMuted('master') || audio.isBusMuted('music') || !audio.settings.master || !audio.settings.music) return;
+    // スマホの縦画面と、右側に建築メニューが出る横画面では、メニューの下が空いていないので通知の列に並べる
+    const inToasts = document.body.classList.contains('is-compact-portrait')
+      || (!this.buildPalette.hidden && window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches);
+    (inToasts ? this.toastArea : this.topRight).append(this.bgmTitle);
+    this.bgmTitleText.textContent = name;
+    this.bgmTitle.classList.remove('is-leaving');
+    this.bgmTitle.hidden = false;
+    clearTimeout(this.bgmTitleTimer);
+    this.bgmTitleTimer = setTimeout(() => {
+      this.bgmTitle.classList.add('is-leaving');
+      this.bgmTitleTimer = setTimeout(() => { this.bgmTitle.hidden = true; }, 500);
+    }, 5000);
   }
 
   /**
