@@ -6,6 +6,7 @@
  * - 水辺の獣: 水辺でうろつき、近づくと水と反対の陸へ逃げる。攻撃されると同じ突進で反撃し、counterCharges 回で逃げる。
  * - 追うのをやめたら元の場所（home）へ帰る。やめるのは、離れた・主人公が水に入った・乗り物に乗った・工場の範囲に阻まれたとき。
  * - 工場の範囲（factoryZone.js）には湧かず、入らない。後から設備が建って中に残った敵は外へ出ていく。
+ * - 巨大Hubの敷地には、工場の範囲の広さに関係なく入らない。建ったとき中にいた敵は、出入口のすぐ外へ移す。
  * - 洞窟の敵（group: cave）: 開けた空間ごとに決まった数だけ湧く。奥ほど・珍しい鉱石の近くほど強い（level）。
  *   同じ洞窟の中どうしだけで気づき、岩の壁ごしには見えない。洞窟からは出ない。
  * - 音（#817）: ダッシュ・手での採掘や伐採・爆発・銃の音を聞くと、音の場所まで見に来る（水辺の獣は逃げる）。しゃがむと気づかれにくい。
@@ -129,9 +130,10 @@ export class EnemySystem {
     return length < 0.5 || this.caves.clearDistance(from, { x: dx / length, y: 0, z: dz / length }, length) >= length;
   }
 
-  /** 工場の範囲か。地上の敵は地上の設備、洞窟の敵は洞窟の中の設備の範囲を見る */
+  /** 工場の範囲か。地上の敵は地上の設備と巨大Hubの敷地、洞窟の敵は洞窟の中の設備の範囲を見る */
   inZone(enemy, x = enemy.x, z = enemy.z) {
-    return (enemy.cave ? this.caveZone : this.zone).contains(x, z);
+    if (enemy.cave) return this.caveZone.contains(x, z);
+    return this.factory.giantHub.contains(x, z) || this.zone.contains(x, z);
   }
 
   canStand(x, z) {
@@ -208,7 +210,7 @@ export class EnemySystem {
       if (away < spawn.minDistance || away > spawn.range) continue; // 範囲の外に置くと、数の上限から漏れる
       const type = this.typeAt(Math.floor(x), Math.floor(z));
       if (!type || room[this.types[type].group] <= 0) continue;
-      if (this.zone.contains(x, z) || !this.canStand(x, z)) continue;
+      if (this.inZone({ cave: null }, x, z) || !this.canStand(x, z)) continue;
       room[this.types[type].group] -= 1;
       this.spawn(type, x, z);
     }
@@ -356,6 +358,7 @@ export class EnemySystem {
     const { factory } = this;
     const { y } = enemy;
     if (!factory.grid.isInside(cx, cz)) return true;
+    if (!enemy.cave && factory.giantHub.contains(cx, cz)) return true; // Hub の中へは、どこからも入れない
     if (enemy.cave ? !this.caves.cell(cx, cz) : factory.isWaterCell(cx, cz)) return true; // 洞窟の敵は洞窟から出ない
     if (factory.walls.blocksFlow(fromX, fromZ, cx, cz, y)) return true;
     const floor = factory.floorBelow(cx + 0.5, cz + 0.5, y + 0.6);
@@ -555,13 +558,24 @@ export class EnemySystem {
       for (const direction of DIRECTIONS) {
         const x = enemy.x + direction.x * distance;
         const z = enemy.z + direction.z * distance;
-        if (!this.zone.contains(x, z)) return Math.atan2(direction.x, direction.z);
+        if (!this.inZone(enemy, x, z)) return Math.atan2(direction.x, direction.z);
       }
     }
     return enemy.heading;
   }
 
+  /** 巨大Hubが建って中に残った敵を、出入口のすぐ外へ移す */
+  leaveHub(enemy) {
+    const { giantHub } = this.factory;
+    if (enemy.cave || !giantHub.contains(enemy.x, enemy.z)) return;
+    const spot = giantHub.spotOutside(enemy, (x, z) => [...this.list.values()].some((other) => Math.floor(other.x) === x && Math.floor(other.z) === z));
+    if (!spot) return;
+    Object.assign(enemy, spot, { home: { x: spot.x, z: spot.z }, charge: null });
+    this.setState(enemy, EnemyState.IDLE);
+  }
+
   updateEnemy(enemy, dt) {
+    this.leaveHub(enemy);
     const def = this.types[enemy.type];
     const { position } = this.game.player;
     const { config, now } = this;

@@ -9,6 +9,7 @@
  *   前のセーブで床にあったほかの設備は、読み込むときに片付ける（clearFloor）。
  * - Hub を撤去すると、床に置いた設備の素材と中身は出口の前のチェストに入り、
  *   位置・向き・設定は記録される。建て直すと、素材を持っている分だけ元の位置に建つ（残りは Hub の画面から）。
+ * - 敷地の中には、敵も動物も入らず、湧かず、生まれない。建てたとき中にいたものは、出入口のすぐ外へ移す（bansMob・spotOutside。仕様 #760）。
  * - 向きは固定（出入口は北と南）。平らで空いた所にだけ建つ。
  *
  * 敷地の座標: 左下（南西）の角のマスが (0, 0)。x は東、z は北。
@@ -25,6 +26,8 @@ export const SALVAGE_CHEST_ID = 'hub_chest';
 export const RANGE_RECT = { x: 10, z: 0, width: 18, depth: 13 };
 /** 出入口（北と南の外壁の、この x の範囲を空ける） */
 const ENTRANCE = { from: 4, to: 9 };
+/** 中にいた敵や動物を移す先を、出入口から何マス先まで探すか */
+const OUTSIDE_REACH = 16;
 /** 設備とみなして調べる高さ（段） */
 const CLEAR_HEIGHT = 4;
 
@@ -173,6 +176,30 @@ export class GiantHub {
   /** 敷地の中のマスか */
   contains(x, z, core = this.core) {
     return Boolean(core) && x >= core.x && z >= core.z && x < core.x + W && z < core.z + D;
+  }
+
+  /** 敵や動物が入れない所か（敷地の中。Hub の下の洞窟は別） */
+  bansMob(x, z, y) {
+    return this.contains(x, z) && y > (this.core.y ?? 0) - 1;
+  }
+
+  /** 中にいた敵や動物を移す先: 出入口のすぐ外で、mob にいちばん近い空いたマス。無ければ null。taken(x, z) = ほかの敵や動物がいるか */
+  spotOutside(mob, taken) {
+    const { core, factory } = this;
+    for (let away = 1; away <= OUTSIDE_REACH; away += 1) {
+      const spots = [];
+      for (let x = core.x + ENTRANCE.from; x <= core.x + ENTRANCE.to; x += 1) for (const z of [core.z - away, core.z + D - 1 + away]) spots.push({ x: x + 0.5, z: z + 0.5 });
+      const distance = (spot) => Math.hypot(spot.x - mob.x, spot.z - mob.z);
+      spots.sort((a, b) => distance(a) - distance(b));
+      for (const { x, z } of spots) {
+        const cx = Math.floor(x);
+        const cz = Math.floor(z);
+        if (!factory.grid.isInside(cx, cz) || factory.isWaterCell(cx, cz) || taken(cx, cz)) continue;
+        const y = factory.floorBelow(x, z, factory.groundTop(cx, cz) + 0.5);
+        if (!factory.walkBlocked(cx, cz, y, 0.4, 1.6)) return { x, y, z };
+      }
+    }
+    return null;
   }
 
   addSite({ x, z }) {
