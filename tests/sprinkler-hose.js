@@ -19,6 +19,11 @@ const check = (name, ok, detail = '') => {
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(error.message));
     await page.route('https://fonts.**', (route) => route.abort());
+    // 決まった場所の地形を使うので、前の地形（生成5）のワールドで確かめる
+    await page.route('**/worldSession.js', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace('settings.generator ?? 6', 'settings.generator ?? 5') });
+    });
     await page.goto(`${BASE}index.html?title=0&seed=12345${query}`);
     await page.waitForFunction(() => window.game?.farm && game.hud && game.player, null, { timeout: 90000 });
     await page.waitForTimeout(1200);

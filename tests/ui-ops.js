@@ -149,7 +149,7 @@ const SCREENS = [
         const ids = {};
         for (const type of ['transformer', 'repeater']) {
           for (let r = 3; r < 30 && !ids[type]; r += 1) for (let dx = -r; dx <= r && !ids[type]; dx += 1) {
-            const result = game.factory.place(type, px + dx, pz + r, 0);
+            const result = game.factory.place(type, px + dx, pz + r, 0, null, { y: game.factory.groundLevel(px + dx, pz + r) });
             if (result.ok) ids[type] = result.building.id;
           }
         }
