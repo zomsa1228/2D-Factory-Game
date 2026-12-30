@@ -84,9 +84,14 @@ export function isWireAnchorDef(def) {
   return def?.kind === 'pole' || isPowerDef(def);
 }
 
-/** 給水ホースの端にできるもの（給水口・スプリンクラー） */
+/** 給水ホースで水を送り出すもの（給水口・水源） */
+export function isHoseSourceDef(def) {
+  return def?.kind === 'water_inlet' || (def?.kind === 'water_trough' && !def.sprinkler);
+}
+
+/** 給水ホースの端にできるもの（給水口・水源・スプリンクラー） */
 export function isHoseAnchorDef(def) {
-  return def?.kind === 'water_inlet' || Boolean(def?.sprinkler);
+  return isHoseSourceDef(def) || Boolean(def?.sprinkler);
 }
 
 /** 線（電線・給水ホース）lineDef をつなげる設備か */
@@ -113,7 +118,7 @@ export function connectorPoint(def, building) {
   const baseY = building.y ?? 0;
   if (def.kind === 'pole') return { x: building.x, y: baseY + POLE_WIRE_HEIGHT, z: building.z };
   const center = footprintCenter(building.x, building.z, def.size, building.rotation);
-  // 給水ホースは、給水口・スプリンクラーの真ん中の柱につなぐ
+  // 給水ホースは、給水口・水源・スプリンクラーの真ん中の柱につなぐ
   if (isHoseAnchorDef(def)) return { x: center.x, y: baseY + (def.hoseHeight ?? 0.6), z: center.z };
   const { side: face = 'back', offset = 0, inset = 0, y = Math.min(2.2, Math.max(0.6, (def.size.height ?? 1) * 0.7)) } = def.powerPort ?? {};
   const side = turn(building.rotation, SIDE_OFFSET[face]);

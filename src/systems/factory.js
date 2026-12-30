@@ -16,7 +16,7 @@ import { buildingCells, worldPorts, portOutsideCell, groundCells, setGroundLevel
 export { terminalTrack };
 import { ConveyorSystem } from './conveyor.js';
 import { GIANT_HUB_ID, GiantHub } from './giantHub.js';
-import { PowerSystem, vertexKey, connectorPoint, isWireAnchorDef, isHoseAnchorDef, lineMaxLength, wireLength, wireSag, legacyWireLinks } from './power.js';
+import { PowerSystem, vertexKey, connectorPoint, isWireAnchorDef, isHoseAnchorDef, isHoseSourceDef, lineMaxLength, wireLength, wireSag, legacyWireLinks } from './power.js';
 import { StorageBox, isStorageDef, storageOf, storageCanAccept, storageNextOutput } from './storage.js';
 import { FluidSystem, isFluidItem } from './fluids.js';
 import { pipeFrom } from './pipeLinks.js';
@@ -1139,21 +1139,24 @@ export class Factory {
     return { ok: true, cells: [], length };
   }
 
-  /** 給水ホースの設置判定（仕様 #852）。給水口とスプリンクラーを結ぶ。給水口1つに def.maxLinks 台まで、スプリンクラーは1本だけ */
+  /** 給水ホースの設置判定（仕様 #852）。給水口か水源と、スプリンクラーを結ぶ。1つに def.maxLinks 台まで、スプリンクラーは1本だけ */
   checkHoseLink(def, ends, ignoreCost) {
-    const target = '給水口かスプリンクラー（矢印）';
+    const target = '給水口か水源かスプリンクラー（矢印）';
     if (!ends?.[0]) return { ok: false, reason: `${target}から引いてください` };
     if (!ends[1]) return { ok: false, reason: `給水ホースは${target}につないでください` };
     const [a, b] = ends.map((id) => this.buildings.get(id));
     if (!a || !b) return { ok: false, reason: 'つなぐ先がありません' };
     const defs = [a, b].map((building) => this.data.buildings.get(building.typeId));
-    if (!defs.every(isHoseAnchorDef)) return { ok: false, reason: '給水ホースは給水口とスプリンクラーにだけつなげます' };
-    const [inlet, sprinkler] = defs[0].kind === 'water_inlet' ? [a, b] : [b, a];
-    if (defs[0].kind === defs[1].kind) return { ok: false, reason: '給水ホースは、給水口とスプリンクラーを1台ずつ結びます' };
+    if (!defs.every(isHoseAnchorDef)) return { ok: false, reason: '給水ホースは給水口・水源・スプリンクラーにだけつなげます' };
+    const [source, sprinkler] = isHoseSourceDef(defs[0]) ? [a, b] : [b, a];
+    if (isHoseSourceDef(defs[0]) === isHoseSourceDef(defs[1])) return { ok: false, reason: '給水ホースは、給水口か水源と、スプリンクラーを1台ずつ結びます' };
     const used = this.hosesOf(sprinkler.id);
-    if (used.some((hose) => hose.ends.includes(inlet.id))) return { ok: false, reason: 'すでに給水ホースでつながっています' };
-    if (used.length) return { ok: false, reason: 'このスプリンクラーは、別の給水口につながっています' };
-    if (this.hosesOf(inlet.id).length >= def.maxLinks) return { ok: false, reason: `1つの給水口につなげるのは${def.maxLinks}台までです。給水口を増やしてください` };
+    if (used.some((hose) => hose.ends.includes(source.id))) return { ok: false, reason: 'すでに給水ホースでつながっています' };
+    if (used.length) return { ok: false, reason: 'このスプリンクラーは、別の給水口か水源につながっています' };
+    if (this.hosesOf(source.id).length >= def.maxLinks) {
+      const { name } = this.data.buildings.get(source.typeId);
+      return { ok: false, reason: `1つの${name}につなげるのは${def.maxLinks}台までです。${name}を増やしてください` };
+    }
     const points = [connectorPoint(defs[0], a), connectorPoint(defs[1], b)];
     const length = wireLength(points);
     const max = lineMaxLength(def, this.data.config);
@@ -1162,7 +1165,7 @@ export class Factory {
     return this.checkLineCost(def, ignoreCost, length);
   }
 
-  /** 給水口・スプリンクラーにつながっている給水ホース */
+  /** 給水口・水源・スプリンクラーにつながっている給水ホース */
   hosesOf(id) {
     return [...this.buildings.values()].filter((building) => building.ends?.includes(id) && this.data.buildings.get(building.typeId)?.hose);
   }
@@ -1661,7 +1664,7 @@ export class Factory {
     // クリエイティブでは建設コストを払っていないので返さない
     // 巨大Hubの部品は Hubの部品一式の一部なので、部品ごとには返さない
     if (!this.creative && !building.hubId) for (const entry of this.placementCost(def, building)) giveBack(entry.item, entry.amount);
-    // 電柱・設備・給水口・スプリンクラーを撤去したら、つながっていた線も外す（素材は返却）
+    // 電柱・設備・給水口・水源・スプリンクラーを撤去したら、つながっていた線も外す（素材は返却）
     if (isWireAnchorDef(def) || isHoseAnchorDef(def)) {
       for (const wire of [...this.buildings.values()]) if (wire.ends?.includes(buildingId)) this.remove(wire.id, { into });
     }

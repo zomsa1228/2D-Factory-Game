@@ -803,7 +803,7 @@ export class Hud {
     } else if (def?.hose) {
       hintText = buildMode.lineStart
         ? `つなぐ先（矢印）を{place}選びます。給水ホースは最大${def.maxLength}マスで、届く範囲を緑の輪、届かない所を赤い矢印で示します。`
-        : `給水口（青い矢印）かスプリンクラー（黄色の矢印）を{place}選びます。給水口1つにスプリンクラー${def.maxLinks}台まで。畑の上も通せます。`;
+        : `給水口か水源（青い矢印）かスプリンクラー（黄色の矢印）を{place}選びます。給水口・水源1つにスプリンクラー${def.maxLinks}台まで。畑の上も通せます。`;
     } else if (def?.placement === 'wire') {
       hintText = buildMode.lineStart
         ? `つなぐ先の電柱か設備の接続口（矢印）を{place}選びます。電線は最大${game.data.config.power?.wireMaxLength ?? 100}mで、届く範囲を緑の輪、届かない接続口を赤い矢印で示します。1本つなぐと終わるので、次の電線はもう一度始点から選びます。設備どうしは直接つなげません。`

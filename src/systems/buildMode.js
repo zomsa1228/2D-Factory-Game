@@ -30,7 +30,7 @@ import { slopeHeight, foundationSlopeCode } from '../world/slopeShape.js';
 import { DIRS, dirBetween, opposite, turn } from '../world/directions.js';
 import { levelGapText } from './conveyor.js';
 import { itemEnds, exitTargetCell, localToWorldCell, portOutsideCell, worldPorts, buildingCells } from './shapes.js';
-import { connectorPoint, isLineAnchorDef, lineMaxLength, wireLength } from './power.js';
+import { connectorPoint, isHoseSourceDef, isLineAnchorDef, lineMaxLength, wireLength } from './power.js';
 import { collectPipeNetwork, findEndConnection, continueFromPipe } from './pipeLinks.js';
 import { guideText } from '../ui/inputGuide.js';
 
@@ -525,7 +525,7 @@ export class BuildMode {
       if (!isLineAnchorDef(this.selectedDef, def) || !this.isWireTarget(building, startBuilding)) continue;
       const point = connectorPoint(def, building);
       const far = start && building !== startBuilding && wireLength([start, point]) > max;
-      points.push({ x: point.x, y: point.y + (def.kind === 'pole' ? 0.3 : def.sprinkler ? 0.5 : 0.2), z: point.z, kind: building.inCave && !this.inCave ? 'cave' : far ? 'far' : def.kind === 'pole' || def.kind === 'water_inlet' ? 'pole' : 'machine' });
+      points.push({ x: point.x, y: point.y + (def.kind === 'pole' ? 0.3 : def.sprinkler ? 0.5 : 0.2), z: point.z, kind: building.inCave && !this.inCave ? 'cave' : far ? 'far' : def.kind === 'pole' || isHoseSourceDef(def) ? 'pole' : 'machine' });
     }
     return points;
   }
@@ -1733,7 +1733,7 @@ export class BuildMode {
     const anchorId = this.cursor.anchorId;
     if (!this.lineStart) {
       if (!anchorId) {
-        this.game.hud.toast(def.hose ? '給水口かスプリンクラー（矢印）を選んでください' : '電柱か設備の接続口（矢印）を選んでください', 'warn');
+        this.game.hud.toast(def.hose ? '給水口か水源かスプリンクラー（矢印）を選んでください' : '電柱か設備の接続口（矢印）を選んでください', 'warn');
         return;
       }
       this.lineStart = { x: this.cursor.x, z: this.cursor.z, y: 0, anchorId };
@@ -1742,7 +1742,7 @@ export class BuildMode {
       return;
     }
     if (!anchorId) {
-      this.game.hud.toast(def.hose ? '給水ホースは給水口かスプリンクラー（矢印）につないでください' : '電線は電柱か設備の接続口（矢印）につないでください（地面には置けません）', 'warn');
+      this.game.hud.toast(def.hose ? '給水ホースは給水口か水源かスプリンクラー（矢印）につないでください' : '電線は電柱か設備の接続口（矢印）につないでください（地面には置けません）', 'warn');
       return;
     }
     const result = this.game.factory.place(def.id, this.cursor.x, this.cursor.z, 0, null, { ends: [this.lineStart.anchorId, anchorId] });
@@ -2096,7 +2096,7 @@ export class BuildMode {
       let check;
       const max = lineMaxLength(def, this.game.data.config);
       if (!this.lineStart) {
-        check = hover ? { ok: true } : { ok: false, reason: def.hose ? '給水口かスプリンクラー（矢印）から引いてください' : '電柱か設備の接続口（矢印）から引いてください' };
+        check = hover ? { ok: true } : { ok: false, reason: def.hose ? '給水口か水源かスプリンクラー（矢印）から引いてください' : '電柱か設備の接続口（矢印）から引いてください' };
         renderer.showWireGhost(hover ?? ground, null, check.ok, def.hose);
         this.wireInfo = null;
       } else {

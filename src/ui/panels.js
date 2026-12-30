@@ -880,20 +880,18 @@ export class Panels {
     if (def.sprinkler) {
       const linked = factory.hosesOf(building.id).length > 0;
       const wet = farm.hasWater(building);
-      return [head, el('p', { class: `panel__subtitle${wet ? '' : ' is-warn'}`, text: wet ? '水をまいています。' : linked ? '水が来ていません。つないだ給水口に、パイプで水を入れてください。' : '水が来ていません。給水口を置いて、給水ホースでつないでください。' })];
+      return [head, el('p', { class: `panel__subtitle${wet ? '' : ' is-warn'}`, text: wet ? '水をまいています。' : linked ? '水が来ていません。つないだ給水口か水源に、水を入れてください。' : '水が来ていません。給水口か水源と、給水ホースでつないでください。' })];
     }
     const amount = building.fluidStore?.amount ?? 0;
     const water = this.statBlock('水', `${formatNumber(amount, 0)} / ${def.fluidCapacity} m³`);
-    if (def.kind === 'water_inlet') {
-      const { maxLinks } = this.game.data.buildings.get('water_hose');
-      return [head, el('div', { class: 'machine-flow' }, [water, this.statBlock('スプリンクラー', `${factory.hosesOf(building.id).length} / ${maxLinks} 台`)]), this.fluidSummary(building)];
-    }
+    const links = this.statBlock('スプリンクラー', `${factory.hosesOf(building.id).length} / ${this.game.data.buildings.get('water_hose').maxLinks} 台`);
+    if (def.kind === 'water_inlet') return [head, el('div', { class: 'machine-flow' }, [water, links]), this.fluidSummary(building)];
     const { packWater, packSeconds } = farm.config;
     const minutes = Math.ceil((amount / packWater) * packSeconds / 60);
     return [
       head,
-      el('div', { class: 'machine-flow' }, [water, this.statBlock('残り', amount > 0 ? `約${minutes}分` : '空')]),
-      el('p', { class: `panel__subtitle${amount > 0 ? '' : ' is-warn'}`, text: amount > 0 ? '近くで作物が育っている間だけ減ります。' : '水がありません。空き容器で池・川・海の水をくみ、水パックを手に持って水源に使ってください。' }),
+      el('div', { class: 'machine-flow' }, [water, this.statBlock('残り', amount > 0 ? `約${minutes}分` : '空'), links]),
+      el('p', { class: `panel__subtitle${amount > 0 ? '' : ' is-warn'}`, text: amount > 0 ? '近くか、つないだスプリンクラーの畑で作物が育っている間だけ減ります。' : '水がありません。空き容器で池・川・海の水をくみ、水パックを手に持って水源に使ってください。' }),
     ];
   }
 
