@@ -4885,7 +4885,7 @@
     },
     {
       "id": "composter",
-      "powerPort": { "side": "right", "offset": 0, "y": 0.75, "inset": 0.1 },
+      "powerPort": { "side": "right", "offset": 0, "y": 0.75, "inset": 0.04 },
       "name": "堆肥機",
       "kind": "processor",
       "category": "production",
@@ -4931,7 +4931,7 @@
     },
     {
       "id": "spinner",
-      "powerPort": { "side": "right", "offset": 0, "y": 0.75, "inset": 0.1 },
+      "powerPort": { "side": "right", "offset": 0, "y": 0.75, "inset": 0.04 },
       "name": "紡績機",
       "kind": "processor",
       "category": "production",
