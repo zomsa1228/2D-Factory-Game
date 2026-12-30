@@ -38,6 +38,8 @@ const CHUNK_MASK = CHUNK - 1;
 const GIANT_SITE_RADIUS = 22;
 /** 木と木・木と岩の間を1マス空ける生成の版（2.75.0） */
 const SPACED_TREES_GENERATOR = 6;
+/** この版から、似たバイオームを離し（仕様 #864）、狭いバイオームを周りに合わせ（仕様 #863）、低い所から山まで段々に上がる（仕様 #865） */
+const BIOME_PATCH_GENERATOR = 7;
 const NEIGHBORS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 const NODE_CELL = 32; // 鉱床の区画の大きさ
 
@@ -89,6 +91,9 @@ function edgeMatches(code, ncode, dir) {
   return EDGE_ENDS[dir].every(([u, v]) => Math.abs(slopeHeight(code, u, v) - slopeHeight(ncode, u - dx, v - dz)) < 1e-6);
 }
 
+/** 平地 → 中段（+2）→ 台地（+5）の高さ。t は、すその始まりが 0、台地になる所が 1（生成7から。仕様 #865） */
+const stairs = (t) => 2 * smoothstep(0, 0.35, t) + 3 * smoothstep(0.6, 1, t);
+
 const inRange = (value, range) => !range || (value >= range[0] && value <= range[1]);
 
 /** 鉱床ID・木IDのキャッシュを持つ Map。登録されていない鉱床を get したら、そのチャンクの鉱床を作って登録する */
@@ -104,6 +109,166 @@ class LazyNodeMap extends Map {
       if (match) this.world.nodesOfChunk(Math.floor(Number(match[1]) / CHUNK), Math.floor(Number(match[2]) / CHUNK));
     }
     return super.get(id);
+  }
+}
+
+/**
+ * バイオーム1か所の最低の広さ（生成7から。仕様 #863）。
+ * 上下左右につながった同じバイオームが minCells マスに足りなければ、周りでいちばん多く接しているバイオームに変える。
+ * - 変えるのはバイオームの番号だけ。段と水は変わらない
+ * - fixed（海・海辺・間欠泉）は狭くてもそのまま。海の番号に変えることもない
+ * - どのマスから聞いても同じ答えになる（広さは、つながりを最後まで数えるか、minCells に届くまで数えて決める）
+ */
+class BiomePatches {
+  /** 飛び飛びに見る間隔。広い所を少ないマスで「足りている」と確かめるため */
+  static STEP = 8;
+
+  constructor(world, { minCells, fixed, water }) {
+    Object.assign(this, { world, minCells, fixed, water });
+    this.out = { level: 0, biome: 0, lake: 0, height: 0 };
+    this.clear();
+  }
+
+  clear() {
+    /** 64×64 ごとの { raw: 元の番号＋1, kept: 1=広さが足りている }（0 はまだ調べていない） */
+    this.tiles = new Map();
+    /** マス → 狭い所 { biome, cells, contacts, around } */
+    this.small = new Map();
+  }
+
+  tile(x, z) {
+    const key = this.world.chunkKey(Math.floor(x / CHUNK), Math.floor(z / CHUNK));
+    let tile = this.tiles.get(key);
+    if (!tile) this.tiles.set(key, (tile = { raw: new Uint8Array(CHUNK * CHUNK), kept: new Uint8Array(CHUNK * CHUNK) }));
+    return tile;
+  }
+
+  /** 元のバイオームの番号。ワールドの外は -1 */
+  raw(x, z) {
+    if (!this.world.inside(x, z)) return -1;
+    const { raw } = this.tile(x, z);
+    const index = (z & CHUNK_MASK) * CHUNK + (x & CHUNK_MASK);
+    if (!raw[index]) raw[index] = this.world.terrainCell(x, z, this.out).biome + 1;
+    return raw[index] - 1;
+  }
+
+  isKept(x, z) {
+    return this.tile(x, z).kept[(z & CHUNK_MASK) * CHUNK + (x & CHUNK_MASK)] === 1;
+  }
+
+  keep(cells) {
+    for (const [x, z] of cells) this.tile(x, z).kept[(z & CHUNK_MASK) * CHUNK + (x & CHUNK_MASK)] = 1;
+    return true;
+  }
+
+  /** (x, z) から (tx, tz) まで、横→縦にまっすぐ進む間ずっと同じバイオームか */
+  linked(x, z, tx, tz, biome) {
+    while (x !== tx) if (this.raw((x += Math.sign(tx - x)), z) !== biome) return false;
+    while (z !== tz) if (this.raw(x, (z += Math.sign(tz - z))) !== biome) return false;
+    return true;
+  }
+
+  /** つながりを STEP マスおきにたどる。広さが足りていると分かれば true（分からなければ false） */
+  wideFrom(x, z, biome) {
+    const step = BiomePatches.STEP;
+    const seen = new Set([this.world.chunkKey(x, z)]);
+    const list = [[x, z]];
+    for (const [cx, cz] of list) {
+      // たどった点と、点の間のマスだけで minCells に届いた
+      if (this.isKept(cx, cz) || list.length * step - step + 1 >= this.minCells) return this.keep(list);
+      for (const [dx, dz] of SLOPE_DIRS) {
+        const nx = cx + dx * step;
+        const nz = cz + dz * step;
+        const key = this.world.chunkKey(nx, nz);
+        if (seen.has(key) || this.raw(nx, nz) !== biome || !this.linked(cx, cz, nx, nz, biome)) continue;
+        seen.add(key);
+        list.push([nx, nz]);
+      }
+    }
+    return false;
+  }
+
+  /** 広さが足りているか。足りなければ small に入れる */
+  isWide(x, z) {
+    const biome = this.raw(x, z);
+    if (this.fixed.has(biome) || this.isKept(x, z)) return true;
+    const { chunkKey } = this.world;
+    if (this.small.has(chunkKey(x, z))) return false;
+    const step = BiomePatches.STEP;
+    const gx = Math.round(x / step) * step;
+    const gz = Math.round(z / step) * step;
+    if (this.linked(x, z, gx, gz, biome) && this.wideFrom(gx, gz, biome)) return this.keep([[x, z]]);
+    // 1マスずつ数える
+    const seen = new Set([chunkKey(x, z)]);
+    const cells = [[x, z]];
+    for (const [cx, cz] of cells) {
+      if (this.isKept(cx, cz) || cells.length >= this.minCells) return this.keep(cells);
+      for (const [dx, dz] of SLOPE_DIRS) {
+        const key = chunkKey(cx + dx, cz + dz);
+        if (seen.has(key) || this.raw(cx + dx, cz + dz) !== biome) continue;
+        seen.add(key);
+        cells.push([cx + dx, cz + dz]);
+      }
+    }
+    const patch = { biome, cells, contacts: null, around: null, result: null };
+    for (const key of seen) this.small.set(key, patch);
+    return false;
+  }
+
+  /** 狭い所の周り: contacts = 足りている所の番号 → 接している長さ、around = 隣の狭い所 → 接している長さ */
+  look(patch) {
+    if (patch.contacts) return patch;
+    patch.contacts = new Map();
+    patch.around = new Map();
+    const add = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
+    for (const [x, z] of patch.cells) {
+      for (const [dx, dz] of SLOPE_DIRS) {
+        const biome = this.raw(x + dx, z + dz);
+        if (biome < 0 || biome === patch.biome || this.water.has(biome)) continue;
+        if (this.isWide(x + dx, z + dz)) add(patch.contacts, biome);
+        else add(patch.around, this.small.get(this.world.chunkKey(x + dx, z + dz)));
+      }
+    }
+    return patch;
+  }
+
+  /** 足りている所まで、狭い所をいくつ渡るか（0 = 直に接している）。無ければ Infinity（海に囲まれた小島など） */
+  depth(patch) {
+    const seen = new Set([patch]);
+    let ring = [patch];
+    for (let depth = 0; ring.length; depth += 1) {
+      if (ring.some((entry) => this.look(entry).contacts.size)) return depth;
+      const next = [];
+      for (const entry of ring) for (const other of entry.around.keys()) if (!seen.has(other)) next.push(other), seen.add(other);
+      ring = next;
+    }
+    return Infinity;
+  }
+
+  resolve(patch) {
+    if (patch.result !== null) return patch.result;
+    const depth = this.depth(patch);
+    let { contacts } = patch;
+    if (depth > 0 && depth < Infinity) {
+      contacts = new Map();
+      for (const [other, length] of patch.around) {
+        if (this.depth(other) !== depth - 1) continue;
+        const biome = this.resolve(other);
+        contacts.set(biome, (contacts.get(biome) ?? 0) + length);
+      }
+    }
+    // 同じ長さなら番号の小さい方
+    const [best] = [...contacts].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+    patch.result = best ? best[0] : patch.biome;
+    return patch.result;
+  }
+
+  /** マスのバイオームの番号 */
+  biomeAt(x, z, raw) {
+    if (this.fixed.has(raw)) return raw;
+    if (this.tiles.size > 4096) this.clear(); // 無限ワールドで増え続けないように。式だけで決まるので、また調べればよい
+    this.tile(x, z).raw[(z & CHUNK_MASK) * CHUNK + (x & CHUNK_MASK)] = raw + 1;
+    return this.isWide(x, z) ? raw : this.resolve(this.small.get(this.world.chunkKey(x, z)));
   }
 }
 
@@ -175,6 +340,11 @@ export class ChunkedWorld {
     this.plainsIndex = Math.max(0, biomes.findIndex((biome) => biome.id === 'plains'));
     this.mountainsIndex = biomes.findIndex((biome) => biome.id === 'mountains');
     this.maxLevel = this.params.maxLevel ?? 40;
+    /** バイオームごとの気温・湿度の範囲。生成7からは matchFrom7（似たバイオームを離す。仕様 #864） */
+    this.matches = biomes.map((biome) => (this.generator >= BIOME_PATCH_GENERATOR && biome.matchFrom7) || biome.match);
+    const water = new Set([this.seaIndex, this.seaOpenIndex]);
+    this.patches = this.generator >= BIOME_PATCH_GENERATOR
+      ? new BiomePatches(this, { minCells: worldConfig.minBiomeCells ?? 4096, water, fixed: new Set([...water, this.seasideIndex, this.geyserIndex]) }) : null;
 
     /** チャンクキー → チャンク（地形・障害物）。古いものから捨てる */
     this.chunks = new Map();
@@ -235,20 +405,20 @@ export class ChunkedWorld {
     const ores = this.config.starterNodes ?? [];
     const waters = (this.config.guaranteedNodes ?? []).filter((item) => !this.resourceBands[item]);
 
-    // 同じマスを何度も見るので覚えておく: 段×100＋バイオーム、浅い水は -1、深い水は -2
+    // 同じマスを何度も見るので覚えておく: 段、浅い水は -1、深い水は -2
     const cells = new Map();
     const out = { level: 0, biome: 0, lake: 0, height: 0 };
     const cell = (x, z) => {
       const key = this.chunkKey(x, z);
       let value = cells.get(key);
       if (value === undefined) {
-        this.computeCell(x, z, out);
-        value = out.lake ? (out.deep ? -2 : -1) : out.level * 100 + out.biome;
+        this.terrainCell(x, z, out);
+        value = out.lake ? (out.deep ? -2 : -1) : out.level;
         cells.set(key, value);
       }
       return value;
     };
-    const levelOf = (x, z) => Math.max(0, Math.floor(cell(x, z) / 100));
+    const levelOf = (x, z) => Math.max(0, cell(x, z));
     const slopes = this.slopeResolver(levelOf, (x, z) => (cell(x, z) < 0 ? 1 : 0));
 
     const siteOk = (x, z, nodes) => {
@@ -290,21 +460,25 @@ export class ChunkedWorld {
       return Math.max(0, ...ores.map(distance)) * 1000 + Math.max(0, ...waters.map(distance));
     };
 
-    // 中央に近い方から順に見る（大きいワールドでも、探すのは真ん中の2048四方まで）
+    // 中央に近い方から順に見る（大きいワールドでも、探すのは真ん中の2048四方まで。生成7からは、そこに選んだバイオームが無ければ4096四方まで）
     const step = 8;
-    const reachCells = Math.min(1024, this.endless ? Infinity : Math.min(this.sizeX, this.sizeZ) / 2) - 32;
+    const reachCells = Math.min(this.generator >= BIOME_PATCH_GENERATOR ? 2048 : 1024, this.endless ? Infinity : Math.min(this.sizeX, this.sizeZ) / 2) - 32;
     const spots = [];
     for (let dx = -reachCells; dx <= reachCells; dx += step) for (let dz = -reachCells; dz <= reachCells; dz += step) spots.push({ dx, dz, d: Math.hypot(dx, dz) });
     spots.sort((a, b) => a.d - b.d);
     let found = null;
     const chosen = this.biomes.findIndex((biome) => biome.id === this.config.startBiome);
-    for (const biome of new Set([chosen, this.plainsIndex, null])) {
+    const inner = spots.filter(({ dx, dz }) => Math.max(Math.abs(dx), Math.abs(dz)) <= Math.min(reachCells, 992));
+    const passes = [[chosen, inner], [chosen, spots], [this.plainsIndex, inner], [null, inner]];
+    for (const [biome, places] of passes) {
       let best = Infinity;
-      for (const { dx, dz } of spots) {
+      for (const { dx, dz } of places) {
         const cx = Math.floor(this.center.x + dx);
         const cz = Math.floor(this.center.z + dz);
+        // 狭い所を合わせる前の番号で先にふるい落とす（広さを数えるのは重いので、候補だけにする）
+        if (biome !== null && this.terrainCell(cx, cz, out).biome !== biome) continue;
         // 敷地の真ん中と、四隅のうち2つ以上が、選んだバイオームの中
-        const inBiome = ([ox, oz]) => cell(cx + ox, cz + oz) >= 0 && (biome === null || cell(cx + ox, cz + oz) % 100 === biome);
+        const inBiome = ([ox, oz]) => cell(cx + ox, cz + oz) >= 0 && (biome === null || this.computeCell(cx + ox, cz + oz, out).biome === biome);
         if (!inBiome([0, 0]) || [[-14, -11], [13, -11], [-14, 10], [13, 10]].filter(inBiome).length < 2) continue;
         const nodes = this.nodesAround(cx, cz, far);
         if (farness(cx, cz, nodes) >= best) continue;
@@ -331,6 +505,13 @@ export class ChunkedWorld {
    * 呼ぶ順番に関係なく同じ値を返す。
    */
   computeCell(x, z, out = this.scratch) {
+    this.terrainCell(x, z, out);
+    if (this.patches && this.inside(x, z)) out.biome = this.patches.biomeAt(x, z, out.biome);
+    return out;
+  }
+
+  /** computeCell と同じ。ただし biome は、狭い所を周りに合わせる前の番号（段と水だけ要るときは、こちらの方が軽い） */
+  terrainCell(x, z, out = this.scratch) {
     if (this.generator >= 3) return this.computeCellV3(x, z, out);
     if (this.generator >= 2) return this.computeCellV2(x, z, out);
     out.deep = 0;
@@ -483,6 +664,7 @@ export class ChunkedWorld {
    * - 草原だけが広くならないよう、丘陵・疎林を間に挟む。どこでも小さな起伏があり、同じ高さが広く続かない
    * - 台地: 高い所にある平らな土地（崖で囲まれる）。間欠泉: 硫黄と間欠泉だけが出る土地
    * - 山脈: 形をゆがめて筋状に並べ、すそ野（低い山）から尾根へ高くなる
+   * - 生成7から: 平地（0〜1段）→ 中段（2〜3段）→ 台地（4段から）→ 山岳の順に上がる（仕様 #865）
    */
   computeCellV3(x, z, out) {
     const n = this.noise;
@@ -531,7 +713,7 @@ export class ChunkedWorld {
     let climate = -1;
     for (let i = 0; i < this.biomes.length; i += 1) {
       const b = this.biomes[i];
-      const match = b.match;
+      const match = this.matches[i];
       if (b.special || (match?.relief && match.relief[0] > 0.5)) continue;
       if (inRange(temperature, match?.temperature) && inRange(moisture, match?.moisture)) {
         climate = i;
@@ -549,17 +731,23 @@ export class ChunkedWorld {
     const warpX = (n.warp(cx / 420, cz / 420) - 0.5) * 260;
     const warpZ = (n.warp(cx / 420 + 50, cz / 420 - 50) - 0.5) * 260;
     const rangeScale = p.mountainRangeScale ?? 1100;
-    const mountainMask = smoothstep(0.55, 0.74, n.mountainMask((cx + warpX) / rangeScale, (cz + warpZ) / rangeScale));
+    // 生成7から: 山脈と台地のまわりに、中段と台地のすそ野を広げる。海のそばは段々にする幅が無いので、山と台地を引っ込める
+    const stepped = this.generator >= BIOME_PATCH_GENERATOR;
+    const inland = stepped ? smoothstep(seaLevel + shore, seaLevel + shore * 5, seaValue) : 1;
+    const rangeValue = n.mountainMask((cx + warpX) / rangeScale, (cz + warpZ) / rangeScale) - (1 - inland) * 0.25;
+    const mountainMask = smoothstep(0.55, 0.74, rangeValue);
     const ridge = n.ridge((cx + warpX * 0.5) / (p.ridgeScale ?? 300), (cz + warpZ * 0.5) / (p.ridgeScale ?? 300));
     const mountains = mountainMask * (0.2 + 0.8 * Math.pow(ridge, 1.4)) * (p.mountainHeight ?? 30);
+    const foot = ([from, to], value) => stairs((value - from) / (to - from));
+    const terrace = stepped ? Math.max(foot(p.mountainFoot ?? [0.24, 0.5], rangeValue), foot(p.plateauFoot ?? [0.4, 0.66], plateauMask - (1 - inland) * 0.26)) : plateau;
     // 間欠泉の土地（暖かい所の、まとまった範囲）
     const geyserT = n.geyser(cx / (p.geyserScale ?? 520), cz / (p.geyserScale ?? 520));
     // 生成4: 砂漠（荒地）の中にも、小さめの間欠泉の土地を点々と作る（仕様 #409・#26）
     const inDesert = this.generator >= 4 && climate === this.desertIndex
       && n.desertGeyser(cx / (p.desertGeyserScale ?? 150), cz / (p.desertGeyserScale ?? 150)) > (p.desertGeyserThreshold ?? 0.64);
-    const isGeyser = (inDesert || (geyserT > (p.geyserThreshold ?? 0.69) && temperature > 0.42)) && mountains < 2 && plateauT < 0.5 && nearStart < 0.2;
+    const isGeyser = (inDesert || (geyserT > (p.geyserThreshold ?? 0.69) && temperature > 0.42)) && mountains < 2 && (stepped ? terrace < 2.5 : plateauT < 0.5) && nearStart < 0.2;
 
-    const raised = Math.max(plateau, mountains);
+    const raised = stepped ? terrace + mountains : Math.max(plateau, mountains);
     const height = (rolling * (isGeyser ? 0.4 : 1) + raised) * startFade * bank * coast;
     let level = Math.max(0, Math.min(this.maxLevel, Math.floor(height)));
 
@@ -567,7 +755,7 @@ export class ChunkedWorld {
     if (isSea && this.seaIndex >= 0) biome = isOpenSea && this.seaOpenIndex >= 0 ? this.seaOpenIndex : this.seaIndex;
     else if (isShore && this.seasideIndex >= 0) biome = this.seasideIndex;
     else if (mountains > 3.5 && this.mountainsIndex >= 0) biome = this.mountainsIndex;
-    else if (plateauT > 0.5 && this.plateauIndex >= 0) biome = this.plateauIndex;
+    else if ((stepped ? terrace > 3.5 : plateauT > 0.5) && this.plateauIndex >= 0) biome = this.plateauIndex;
     else if (isGeyser && this.geyserIndex >= 0) biome = this.geyserIndex;
     if (startDistance < this.siteRadius + 2) biome = this.plainsIndex;
 
@@ -675,7 +863,7 @@ export class ChunkedWorld {
         let level = localLevel(x, z);
         let lake = localLake(x, z);
         if (level === null || lake === null) {
-          this.computeCell(x, z, out);
+          this.terrainCell(x, z, out);
           level = out.level;
           lake = out.lake;
         }
@@ -988,7 +1176,7 @@ export class ChunkedWorld {
     let level = -1;
     for (let dx = 0; dx < 2; dx += 1) {
       for (let dz = 0; dz < 2; dz += 1) {
-        this.computeCell(x + dx, z + dz, out);
+        this.terrainCell(x + dx, z + dz, out);
         if (out.lake) return false;
         if (level >= 0 && out.level !== level) return false;
         level = out.level;
@@ -1011,9 +1199,9 @@ export class ChunkedWorld {
    */
   pairSpot(x, z, roll, allowed) {
     const gap = this.config.pairedNodes?.gap ?? 2;
-    const { level } = this.computeCell(x, z);
+    const { level } = this.terrainCell(x, z);
     const start = Math.floor(roll * 4);
-    const flat = (px, pz) => this.nodeSpotOk(px, pz) && this.computeCell(px, pz).level === level;
+    const flat = (px, pz) => this.nodeSpotOk(px, pz) && this.terrainCell(px, pz).level === level;
     for (let i = 0; i < 4; i += 1) {
       const [dx, dz] = [[1, 0], [0, 1], [-1, 0], [0, -1]][(start + i) % 4];
       const spot = { x: x + dx * (2 + gap), z: z + dz * (2 + gap) };
@@ -1120,7 +1308,10 @@ export class ChunkedWorld {
           const cz = Math.floor((this.hubCenter.z + Math.sin(angle) * distance) / CHUNK);
           const x = cx * CHUNK + 4 + Math.floor(random() * (CHUNK - 10));
           const z = cz * CHUNK + 4 + Math.floor(random() * (CHUNK - 10));
-          if (!this.chunkInWorld(cx, cz) || (biomeIndex >= 0 && this.computeCell(x, z).biome !== biomeIndex) || !this.nodeSpotOk(x, z)) continue;
+          if (!this.chunkInWorld(cx, cz)) continue;
+          // 狭い所を合わせる前の番号で先にふるい落とす（広さを数えるのは重いので、候補だけにする）
+          if (biomeIndex >= 0 && (this.terrainCell(x, z).biome !== biomeIndex || this.computeCell(x, z).biome !== biomeIndex)) continue;
+          if (!this.nodeSpotOk(x, z)) continue;
           if (list.some((node) => Math.hypot(node.x - x, node.z - z) < 24)) continue;
           if (this.nodesOfChunk(cx, cz).some((node) => Math.hypot(node.x - x, node.z - z) < 8)) continue;
           list.push({ id: `node_${x}_${z}`, resource, purity: placed === 0 ? 'normal' : pickPurity(random()), x, z, y: this.computeCell(x, z).level, extra: true });

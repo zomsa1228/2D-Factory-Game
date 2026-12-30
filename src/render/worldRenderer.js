@@ -417,7 +417,7 @@ export class WorldRenderer {
       fastTopAt: world
         ? (x, z) => {
           if (!inner(x, z)) return hill(x, z);
-          world.computeCell(x, z, scratch);
+          world.terrainCell(x, z, scratch);
           return scratch.lake ? -LAKE_DEPTH : scratch.level;
         }
         : topAt,

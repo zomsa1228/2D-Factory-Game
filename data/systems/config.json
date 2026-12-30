@@ -63,6 +63,7 @@
       "mountainRangeScale": 1100,
       "ridgeScale": 300,
       "mountainHeight": 30,
+      "mountainFoot": [0.24, 0.5], "plateauFoot": [0.4, 0.66], "_footComment": "2.107.0 生成7（仕様 #865、2026-12-30 ユーザー決定「B もっと広め」）: 平地→中段→台地→山岳の順に上がるすそ野。山脈と台地のノイズの値が、左の値から上がり始め、右の値で台地（+5段）になる。左を小さくするほど広い",
       "maxLevel": 40,
       "lakeScale": 0.026,
       "nodeChance": 0.42,
@@ -85,6 +86,7 @@
       "min": 12,
       "max": 24
     },
+    "minBiomeCells": 4096, "_minBiomeCellsComment": "2.107.0 生成7（仕様 #863、2026-12-30 ユーザー決定）: つながった1か所のバイオームの最低の広さ（マス）。64×64 ぶん。足りない所は、周りでいちばん多く接しているバイオームに変える。海・海辺・間欠泉は対象外",
     "startBiomes": {"plains": "やさしい", "woodland": "ふつう", "forest": "ふつう", "hills": "ふつう", "desert": "むずかしい", "wetland": "むずかしい"}, "_startBiomesComment": "2.105.0 生成6（仕様 #849、2026-12-30 ユーザー決定）: 新しいワールドで選べる始まりのバイオームと、画面に出す難しさ（鉱石の近さと出る敵の違いだけで、数値は変えない）。先頭が最初に選ばれている物。地形を特別扱いせず、その中の平らで starterNodes と水源が startNodeDistance マス以内にある所に降りる", "startNodeDistance": 80, "starterNodes": [
       "iron_ore",
       "copper_ore",

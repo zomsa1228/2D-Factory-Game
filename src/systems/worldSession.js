@@ -81,7 +81,8 @@ export function makeWorldConfig(base, settings = {}) {
   // 2.55.0（2026-12-24）: 新しいワールドは 5（最初の所に巨大Hub 28×22 の入る平らな土地があり、最初の鉱床はその外。ほかは 4 と同じ。仕様 #760）
   // 2.105.0（2026-12-30）: 新しいワールドは 6（鉄・銅・石灰岩・石炭の鉱床が2つ1組で並び、原油・石英・ボーキサイト・硫黄が4分の3の距離に近づく。仕様 #851。
   // 地形は始まりの場所を特別扱いせずに作り、選んだバイオーム startBiome の中から降りる場所を選ぶ。仕様 #849）
-  const generator = Number(settings.generator ?? 6);
+  // 2.107.0（2026-12-30）: 新しいワールドは 7（似たバイオームを離し、狭いバイオームを周りに合わせる。仕様 #863・#864。ほかの作り方は 6 と同じ）
+  const generator = Number(settings.generator ?? 7);
   const startBiome = generator >= 6 ? (base.startBiomes?.[settings.startBiome] ? settings.startBiome : Object.keys(base.startBiomes ?? {})[0]) : undefined;
   return { ...base, name: cleanWorldName(settings.name), size, seed, startBiome, sizeX: side, sizeZ: side, endless, generator, chunkedWorld: endless || Boolean(entry?.chunked) || generator >= 2 };
 }

@@ -1,5 +1,5 @@
 {
-  "_comment": "バイオーム（仕様20-3）。種類・分布・数値はすべて仮値（仕様27「バイオームの種類」「ワールド生成アルゴリズム」は未確定）。ここに追加すれば新しいバイオームが生成される。温度・湿度・起伏の3つのノイズ値（0〜1）が範囲に入る場所に出る。上の行ほど優先。",
+  "_comment": "バイオーム（仕様20-3）。種類・分布・数値はすべて仮値（仕様27「バイオームの種類」「ワールド生成アルゴリズム」は未確定）。ここに追加すれば新しいバイオームが生成される。温度・湿度・起伏の3つのノイズ値（0〜1）が範囲に入る場所に出る。上の行ほど優先。matchFrom7 は生成7から使う範囲で、疎林と森林、草原と丘陵を離してある（2.107.0、仕様 #864、2026-12-30 ユーザー決定）。",
   "biomes": [
     {
       "id": "mountains",
@@ -40,6 +40,7 @@
     {
       "id": "desert",
       "name": "荒地",
+      "matchFrom7": {"moisture": [0, 0.36], "temperature": [0.36, 1]},
       "match": {
         "temperature": [
           0.6,
@@ -84,6 +85,7 @@
     {
       "id": "wetland",
       "name": "湿地",
+      "matchFrom7": {"moisture": [0.7, 1]},
       "match": {
         "moisture": [
           0.68,
@@ -115,6 +117,7 @@
     {
       "id": "forest",
       "name": "森林",
+      "matchFrom7": {"temperature": [0, 0.5], "moisture": [0.46, 0.7]},
       "match": {
         "moisture": [
           0.5,
@@ -266,6 +269,7 @@
     {
       "id": "hills",
       "name": "丘陵",
+      "matchFrom7": {"temperature": [0, 0.36], "moisture": [0, 0.46]},
       "minGenerator": 3,
       "match": {
         "temperature": [
@@ -303,6 +307,7 @@
     {
       "id": "woodland",
       "name": "疎林",
+      "matchFrom7": {"temperature": [0.66, 1], "moisture": [0.36, 0.7]},
       "minGenerator": 3,
       "match": {
         "moisture": [
