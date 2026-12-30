@@ -1171,6 +1171,8 @@ class Game {
     if (!saved.cubeVersion) this.restoreRampBases();
     // 設備の読み込み中に移した分（古いトラックターミナルのコンテナであふれた品物など）は残す
     this.factory.carriedContainers = [...(saved.factory.carriedContainers ?? []).map((entry) => ({ storage: { ...(entry.storage ?? {}) } })), ...this.factory.carriedContainers];
+    // 家畜の成長・畑などは、読み込むときに今の時刻から数えるので、先に時計を合わせる
+    this.loop.tickCount = saved.tick ?? 0;
     this.lines.loadFrom(saved.lines);
     this.vehicles.loadFrom(saved.vehicles);
     this.rail.loadFrom(saved.trains);
@@ -1220,7 +1222,6 @@ class Game {
     if (typeof saved.cameraYaw === 'number') this.cameraRig.setView(saved.cameraYaw, saved.cameraPitch);
     else this.cameraRig.setDirection(saved.cameraDirection ?? 0);
     this.cameraRig.camera.target.set(this.player.position.x, 0, this.player.position.z);
-    this.loop.tickCount = saved.tick ?? 0;
     this.clearHubFloor();
     this.hud.renderTask();
   }
@@ -2531,6 +2532,9 @@ class Game {
     this.sonar.reset();
     this.renderer.effects.setSonarResults([]);
     this.combat.down.clear();
+    this.combat.readyTick = 0; // 前のワールドの時刻が残ると、時計が戻ったセーブでは長い間攻撃できない
+    this.pendingStrike = null;
+    this.pendingShot = null;
     this.action = null;
   }
 
