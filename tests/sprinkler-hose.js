@@ -17,6 +17,7 @@ const check = (name, ok, detail = '') => {
   const open = async (options, query) => {
     const context = await browser.newContext({ ...options, serviceWorkers: 'block' });
     const page = await context.newPage();
+    await require('./no-talk')(page);
     page.on('pageerror', (error) => errors.push(error.message));
     await page.route('https://fonts.**', (route) => route.abort());
     // 決まった場所の地形を使うので、前の地形（生成5）のワールドで確かめる
