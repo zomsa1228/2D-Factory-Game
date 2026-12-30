@@ -695,14 +695,14 @@ export class Hud {
       const unlocked = game.factory.isUnlocked(def.id);
       const affordable = game.creative || game.factory.materials.hasAll(def.cost ?? []);
       const selected = !buildMode.removeMode && buildMode.selectedTypeId === def.id;
-      const unit = def.placement === 'line' ? '/区間' : def.placement === 'lift' ? '/段' : def.placement === 'area' ? '/マス' : '';
+      const unit = def.onFloor ? '/マス' : def.placement === 'line' ? '/区間' : def.placement === 'lift' ? '/段' : def.placement === 'area' ? '/マス' : '';
       const cost = game.creative
         ? '無料'
         : (def.cost ?? []).length
           ? def.cost.map((entry) => `${game.data.itemName(entry.item)}×${entry.amount}`).join(' ') + unit
           : '素材なし';
       let size = `${def.size.width}×${def.size.depth}`;
-      if (def.placement === 'line' || def.placement === 'lift') size = def.itemsPerMinute ? `毎分${def.itemsPerMinute}` : '1区間';
+      if (def.placement === 'line' || def.placement === 'lift') size = def.itemsPerMinute ? `毎分${def.itemsPerMinute}` : def.onFloor ? 'なぞる' : '1区間';
       if (def.placement === 'wire') size = def.hose ? `最大${def.maxLength}マス` : '電柱間';
       if (def.placement === 'vertex') size = '頂点';
       if (def.placement === 'area') size = '範囲';
@@ -765,7 +765,7 @@ export class Hud {
         buildMode.canCurve
           ? iconButton(['arrow-up', 'corner-up-left', 'corner-up-right'][buildMode.curveMode], ['カーブ: なし', 'カーブ: 左', 'カーブ: 右'][buildMode.curveMode], { key: '@slide', pad: 'R3', title: guideText('ベルトのカーブ（{curve}）: なし → 左 → 右'), className: buildMode.curveMode ? 'is-active' : '', onclick: () => buildMode.cycleCurveMode() })
           : null,
-        isLine && def.kind !== 'roof' ? iconButton('move-vertical', buildMode.liftMode === 'stair' ? '上下: 階段' : '上下: 垂直', { key: '@liftMode', pad: 'L3', title: guideText('上下の方式（{liftMode}）'), onclick: () => buildMode.toggleLiftMode() }) : null,
+        isLine && def.kind !== 'roof' && !def.onFloor ? iconButton('move-vertical', buildMode.liftMode === 'stair' ? '上下: 階段' : '上下: 垂直', { key: '@liftMode', pad: 'L3', title: guideText('上下の方式（{liftMode}）'), onclick: () => buildMode.toggleLiftMode() }) : null,
       ]
       : [];
     // スマホ縦画面のコンパクトUIだけ: 一覧をたたんで操作ボタンだけにする（ほかの画面では CSS で隠す）
@@ -826,7 +826,7 @@ export class Hud {
       hintText = 'セルの角（頂点）に{place}電柱を立てます。';
     } else if (isLine) {
       hintText = buildMode.lineStart
-        ? `終点を<kb>クリック</kb><touch>タップして「終点を決定」</touch><pad>照準に合わせて[A]</pad>。高さを変えると${buildMode.liftMode === 'stair' ? '階段式（3ブロックで1段）' : '垂直式（リフト）'}で上下します。<kb>右クリック／</kb>{cancel} で取り消し。`
+        ? `終点を<kb>クリック</kb><touch>タップして「終点を決定」</touch><pad>照準に合わせて[A]</pad>。${def.onFloor ? '床の高さに沿って敷きます。' : `高さを変えると${buildMode.liftMode === 'stair' ? '階段式（3ブロックで1段）' : '垂直式（リフト）'}で上下します。`}<kb>右クリック／</kb>{cancel} で取り消し。`
         : `<kb>ドラッグでなぞった向きに敷く、または始点をクリック</kb><touch>1本指でなぞった向きに敷く、または始点をタップして「始点を決定」</touch><pad>[A]を押したまま[LS]で動かすと、なぞって敷く。短く押すと始点を決める</pad>。${buildMode.canCurve ? (buildMode.curveMode ? `カーブ中: 1マスなら${buildMode.curveMode === 1 ? '左' : '右'}に曲がる角を置き、曲がり角は必ずカーブになります（{rotate} で向き）。` : '「カーブ」で角のベルトを置けます。') : ''}${def?.kind === 'pipe' && !def.junction ? '設備の液体口やパイプの端から引くとつながり、曲がり角はなめらかに曲がります（隣に置いただけではつながりません）。' : ''}`;
     } else hintText = '<kb>クリックで設置、右クリックで撤去。{moveUp}{moveLeft}{moveDown}{moveRight} で視点移動、ホイールでズーム。ベルトの端の近くでは搬入出口がそろう位置に吸着します。</kb><touch>1本指で置く場所を選んで「設置する」。</touch><pad>照準に[A]で設置。[LS]視点移動 [RS]左右で回す・上下でズーム。</pad>';
     // スマホの移動は、選んでいる物によらずいつも2本指（#744）

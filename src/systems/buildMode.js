@@ -35,6 +35,8 @@ import { collectPipeNetwork, findEndConnection, continueFromPipe } from './pipeL
 import { guideText } from '../ui/inputGuide.js';
 
 /** 青い候補マスの案内（inputGuide.js の書式） */
+/** 銅線をなぞる始点・終点にできる信号の部品 */
+const SIGNAL_PART_KINDS = new Set(['transformer', 'repeater', 'dispenser', 'collector']);
 const EXTEND_HINT = '<kb>青いマスをクリックすると</kb><touch>青いマスをタップすると</touch><pad>[DPAD]で青いマスの方へ押すと</pad>、その方向へ伸ばせます';
 
 /** 建築メニューの分類（表示順） */
@@ -236,7 +238,7 @@ export class BuildMode {
   /** 高さを指定して置く設備か（輸送設備） */
   get usesLevel() {
     const def = this.selectedDef;
-    return Boolean(def) && !this.removeMode && def.kind !== 'rail' && def.kind !== 'truck_route' && (def.placement === 'line' || def.placement === 'transport' || def.placement === 'lift' || def.kind === 'foundation' || def.kind === 'roof');
+    return Boolean(def) && !this.removeMode && !def.onFloor && def.kind !== 'rail' && def.kind !== 'truck_route' && (def.placement === 'line' || def.placement === 'transport' || def.placement === 'lift' || def.kind === 'foundation' || def.kind === 'roof');
   }
 
   /** 指した所を地面からどれだけ上の面で選ぶか。屋根は壁の上（床 + 2）に出るので、見えている屋根の位置で選ぶ */
@@ -765,6 +767,7 @@ export class BuildMode {
       return cells.length > 1 ? dirBetween(cells[index - 1], cell) : this.rotation;
     });
     if (cells.length === 1 && start.dir !== undefined && start.dir !== null) dirs[0] = start.dir;
+    if (this.selectedDef?.onFloor) return { pieces: this.piecesOnFloor(cells, dirs) };
 
     if (dy === 0) return { pieces: this.piecesOnGround(cells, dirs, cells.map(() => y0)) };
 
@@ -857,6 +860,23 @@ export class BuildMode {
       pieces.push({ x: cells[i].x, z: cells[i].z, y: input, rotation: dirs[i], shape: output !== input ? { lift: output - input } : null });
     }
     return pieces;
+  }
+
+  /**
+   * 床に線を引くように敷く物（銅線・柵、def.onFloor）の部品。高さは選ばず、各マスの床に置く。
+   * もう敷いてあるマスは飛ばす（途中から枝分かれさせたり、交差させたりできる）。
+   * 銅線は、両端が信号の部品（変圧器・投入機など）の上なら、そのマスも飛ばす（部品から部品へなぞれる）
+   */
+  piecesOnFloor(cells, dirs) {
+    const { factory, data } = this.game;
+    const { kind } = this.selectedDef;
+    return cells.map((cell, index) => ({ x: cell.x, z: cell.z, y: this.lineFloor(this.selectedDef, cell.x, cell.z), rotation: dirs[index], shape: null })).filter((piece, index) => {
+      const there = factory.buildings.get(factory.space.get(piece.x, piece.y, piece.z));
+      const kindThere = there && data.buildings.get(there.typeId).kind;
+      if (kindThere === kind || (kind === 'fence' && kindThere === 'fence_gate')) return false;
+      const isEnd = index === 0 || index === cells.length - 1;
+      return !(kind === 'signal_wire' && isEnd && cells.length > 1 && SIGNAL_PART_KINDS.has(kindThere));
+    });
   }
 
   /** 線の設置計画を作り、置けるか調べる */
@@ -1003,6 +1023,7 @@ export class BuildMode {
 
   /** 部品の並びが置けるか（1つずつの判定と、まとめて払えるか） */
   checkPieces(def, pieces) {
+    if (!pieces.length) return { pieces, ok: false, reason: `すでに${def.name}があります` };
     const factory = this.game.factory;
     let ok = true;
     let reason = null;
@@ -1121,7 +1142,7 @@ export class BuildMode {
     const cells = this.trace.cells;
     if ((def.kind === 'rail' || def.kind === 'truck_route') && cells.some((cell) => cell.y !== cells[0].y)) return { pieces: [], ok: false, reason: `${def.kind === 'rail' ? '線路' : 'トラック用の道'}は高さの違う所をつなげません（土台で高さをそろえてください）` };
     const dirs = cells.map((cell, index) => (index < cells.length - 1 ? dirBetween(cell, cells[index + 1]) : cell.dir ?? dirBetween(cells[index - 1], cell)));
-    const pieces = this.piecesOnGround(cells, dirs, cells.map((cell) => cell.y));
+    const pieces = def.onFloor ? this.piecesOnFloor(cells, dirs) : this.piecesOnGround(cells, dirs, cells.map((cell) => cell.y));
     this.markCorners(def, pieces);
     const rewires = this.assignPipeLinks(def, pieces);
     // 始点が搬出口に吸着していれば、その向きから出る（1区間目の向きは道筋で決まるので、そのまま）
@@ -1159,7 +1180,7 @@ export class BuildMode {
     const placed = this.placePieces(def, plan.pieces);
     this.applyPipeRewires(plan.rewires);
     this.rememberTail(def, trace.cells);
-    this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました${this.lineTail ? `（${guideText(EXTEND_HINT)}）` : ''}`, 'good');
+    this.game.hud.toast(`${def.name}を${plan.pieces.length}${def.onFloor ? 'マス' : '区間'}設置しました${this.lineTail ? `（${guideText(EXTEND_HINT)}）` : ''}`, 'good');
     this.warnLevelGaps(placed);
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
@@ -1834,7 +1855,7 @@ export class BuildMode {
     }
     const placed = this.placePieces(def, plan.pieces);
     this.applyPipeRewires(plan.rewires);
-    this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました`, 'good');
+    this.game.hud.toast(`${def.name}を${plan.pieces.length}${def.onFloor ? 'マス' : '区間'}設置しました`, 'good');
     this.warnLevelGaps(placed);
     if (plan.pieces.length >= 2) this.rememberTail(def, plan.pieces.map((piece) => ({ x: piece.x, z: piece.z, y: piece.y })));
     this.lineStart = null;
@@ -2148,7 +2169,7 @@ export class BuildMode {
     }
     if (def.placement === 'line') {
       this.plan = this.trace?.cells.length >= 2 ? this.tracePlan() : this.computeLinePlan();
-      renderer.showLineGhost(this.plan?.pieces ?? [], this.plan?.ok ?? false, Boolean(this.lineStart), { arrows: !def?.tile });
+      renderer.showLineGhost(this.plan?.pieces ?? [], this.plan?.ok ?? false, Boolean(this.lineStart), { arrows: !def.tile && !def.onFloor, flat: def.kind === 'signal_wire' });
       this.lastCheck = this.plan;
       return;
     }
