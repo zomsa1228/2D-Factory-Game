@@ -332,16 +332,17 @@ class Game {
     this.playerModel = this.renderer.createPlayer();
     this.cameraRig = new CameraRig(this.scene, this.engine, { ...data.config.camera, maxZ: data.config.rendering.viewDistance });
     this.renderer.setupGlow(this.cameraRig.camera);
+    this.renderer.setupHighlight(this.cameraRig.camera);
     if (DistanceBlur.isSupported(this.engine)) {
-      const { blurStart, blurEnd, blurPixels } = data.config.rendering;
+      const { blurStart, blurEnd } = data.config.rendering;
       const rig = this.cameraRig;
       this.distanceBlur = new DistanceBlur(this.scene, rig.camera, {
         start: blurStart,
         end: blurEnd,
-        pixels: blurPixels,
         // 洞窟を切って見る間は、深さの測り方が変わるのでぼかさない
         magnification: () => (this.renderer.caves?.view ? 2 : Math.max(rig.ads ?? 1, rig.fpBlend ? rig.fpZoom ?? 1 : 1)),
         shift: () => rig.distanceShift,
+        groundTop: (x, z) => this.factory?.groundTop(x, z) ?? -Infinity,
       });
     }
     // 1.0.0 段階7b: Logi の通信・ロアの記録（story）と、記録の在りかの見た目
@@ -584,7 +585,7 @@ class Game {
     const antialias = typeof WebGL2RenderingContext === 'undefined';
     const engine = new BABYLON.Engine(this.canvas, antialias, {
       antialias,
-      stencil: false,
+      stencil: true, // 選んだ物の縁の光（HighlightLayer）の型抜きに使う
       preserveDrawingBuffer: false,
       adaptToDeviceRatio: false,
     });

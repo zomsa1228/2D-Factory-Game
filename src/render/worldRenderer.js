@@ -55,7 +55,7 @@ function trainCar(build, scene) {
   separateCoplanarFaces(car?.root, trainCarIds.get(build));
   return car;
 }
-const { Color3, Color4, Vector3, HemisphericLight, DirectionalLight, ShadowGenerator, MeshBuilder, Matrix, Quaternion, StandardMaterial, ColorCurves, TransformNode, Mesh } = BABYLON;
+const { Color3, Color4, Vector3, HemisphericLight, DirectionalLight, ShadowGenerator, CascadedShadowGenerator, BoundingInfo, Frustum, MeshBuilder, Matrix, Quaternion, StandardMaterial, ColorCurves, TransformNode, Mesh } = BABYLON;
 
 /** 拡大 scale・Y軸回転 angle・位置 (x,y,z) の行列を values[offset..] に書く（Matrix.Compose と同じ並び。木・草を大量に並べる用） */
 function writeYawMatrix(values, offset, x, y, z, scale, angle) {
@@ -163,11 +163,12 @@ export class WorldRenderer {
     sun.diffuse = Color3.FromHexString('#fff6e8');
     sun.specular = Color3.FromHexString('#fff0d4');
 
-    // 影: 輪郭がくっきりしつつ、ギザギザしないPCF（仮: 品質は中）
+    // 影: 輪郭がくっきりしつつ、ギザギザしないPCF
     const rendering = this.data.config.rendering;
-    this.shadowGenerator = new ShadowGenerator(rendering.shadowMapSize, sun);
+    const cascaded = CascadedShadowGenerator.IsSupported; // WebGL2 が無い端末は、段に分けない影のまま
+    this.shadowGenerator = cascaded ? new CascadedShadowGenerator(rendering.shadowMapSize, sun) : new ShadowGenerator(rendering.shadowMapSize, sun);
     this.shadowGenerator.usePercentageCloserFiltering = true;
-    this.shadowGenerator.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+    this.shadowGenerator.filteringQuality = cascaded ? ShadowGenerator.QUALITY_LOW : ShadowGenerator.QUALITY_MEDIUM;
     this.shadowGenerator.bias = 0.0012;
     this.shadowGenerator.normalBias = 0.015;
     this.shadowGenerator.setDarkness(0.35);
@@ -177,6 +178,7 @@ export class WorldRenderer {
     sun.shadowMinZ = 1;
     sun.shadowMaxZ = 320;
     this.sun = sun;
+    if (cascaded) this.setupCascades(rendering.shadowViewDistance);
 
     // 色調: 少し強いコントラストと彩度、周辺を少し暗く
     const imageProcessing = scene.imageProcessingConfiguration;
@@ -193,6 +195,67 @@ export class WorldRenderer {
     imageProcessing.vignetteWeight = 1.6;
     imageProcessing.vignetteStretch = 0.4;
     imageProcessing.vignetteColor = new Color4(0.1, 0.12, 0.16, 0);
+  }
+
+  /**
+   * カメラの近くと遠くの2段に分けた影（Babylon.js の CascadedShadowGenerator、仕様 #673）。近くの影の形がはっきりする。
+   * 標準のままだと、どの段にも影を落とす物を全部描くので、段の範囲に入る物だけを、2回に1回描いて軽くする
+   */
+  setupCascades(viewDistance) {
+    const shadows = this.shadowGenerator;
+    shadows.numCascades = 2;
+    shadows.lambda = 0.7;
+    shadows.stabilizeCascades = true;
+    shadows.cascadeBlendPercentage = 0;
+    shadows.shadowMaxZ = viewDistance;
+    // まとめ描き（thin instance）は当たり箱が合わないので、影を落とす物の範囲は followShadows で渡す
+    shadows.freezeShadowCastersBoundingInfo = true;
+    shadows.shadowCastersBoundingInfo = new BoundingInfo(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));
+    const map = shadows.getShadowMap();
+    map.refreshRate = 2;
+    map.getCustomRenderList = (layer, list, length) => {
+      const planes = Frustum.GetPlanes(shadows.getCascadeTransformMatrix(layer));
+      // 光の向き（手前と奥）では外さない。範囲の手前にある物の影も届くため
+      planes[0] = planes[2];
+      planes[1] = planes[3];
+      return list.slice(0, length).filter((mesh) => mesh.hasThinInstances || mesh.getBoundingInfo().isInFrustum(planes));
+    };
+  }
+
+  /** 影の範囲を、カメラの見ている所に付いて動かす */
+  followShadows(camera, target) {
+    const dir = this.sun.direction;
+    this.sun.position.set(target.x - dir.x * 120, target.y - dir.y * 120, target.z - dir.z * 120);
+    const shadows = this.shadowGenerator;
+    if (!shadows.shadowCastersBoundingInfo) return;
+    shadows.shadowCastersBoundingInfo.reConstruct(new Vector3(target.x - 150, target.y - 40, target.z - 150), new Vector3(target.x + 150, target.y + 60, target.z + 150));
+    // 工場の見渡しでカメラを大きく引いたときは、影を付ける奥行きも見ている所まで遠ざける
+    const { shadowViewDistance } = this.data.config.rendering;
+    const start = Math.max(0, (camera.radius ?? 0) - shadowViewDistance / 2);
+    const range = camera.maxZ - camera.minZ;
+    const from = Math.min(0.9, start / range);
+    if (from !== shadows.minDistance || range !== this.shadowRange) {
+      this.shadowRange = range;
+      shadows.shadowMaxZ = camera.maxZ;
+      shadows.setMinMaxDistance(from, Math.min(1, (start + shadowViewDistance - camera.minZ) / range));
+      shadows.splitFrustum();
+    }
+  }
+
+  /**
+   * 撤去で選んだ物の縁を光らせる（Babylon.js の HighlightLayer、仕様 #673）。
+   * 標準のままだと景色を全部もう一度描くので、選んだ物だけを描く。選んだ物は手前のグループなので、隠す物は要らない
+   */
+  setupHighlight(camera) {
+    const highlight = new BABYLON.HighlightLayer('remove_highlight', this.scene, { mainTextureRatio: 0.5, blurHorizontalSize: 0.6, blurVerticalSize: 0.6, camera });
+    highlight.innerGlow = false;
+    highlight.mainTexture.getCustomRenderList = () => this.removeShape?.meshes ?? [];
+    // 型抜き（stencil）が要るのは手前のグループだけ。景色を描く間は切って軽くする
+    const engine = this.scene.getEngine();
+    this.scene.onBeforeRenderingGroupObservable.add(({ renderingManager, renderingGroupId }) => {
+      if (highlight.shouldRender() && renderingManager === this.scene.renderingManager) engine.setStencilBuffer(renderingGroupId > 0);
+    });
+    this.highlight = highlight;
   }
 
   /**
@@ -462,10 +525,7 @@ export class WorldRenderer {
     }
     this.cullDecorations();
     // 影は見ている所の周りだけ（広いワールドでも影の細かさを保つ）
-    if (this.sun) {
-      const dir = this.sun.direction;
-      this.sun.position.set(target.x - dir.x * 120, target.y - dir.y * 120, target.z - dir.z * 120);
-    }
+    if (this.sun) this.followShadows(camera, target);
   }
 
   /**
@@ -2223,7 +2283,7 @@ export class WorldRenderer {
 
   /**
    * 撤去対象のモデルの形だけを赤く示す。部品ごとに同じ形（形状は共有）の写しを同じ位置に重ね、
-   * 半透明の赤と赤い縁取り（renderOutline）で描く。描けたら true。
+   * 半透明の赤と、縁の赤い光（setupHighlight）で描く。描けたら true。
    */
   showRemoveShape(building) {
     const entry = this.buildingModels.get(building.id);
@@ -2272,9 +2332,7 @@ export class WorldRenderer {
       mesh.isPickable = false;
       mesh.metadata = { noShadow: true };
       mesh.renderingGroupId = 1; // 他の設備や地形に隠れても見えるよう手前に描く
-      mesh.renderOutline = true;
-      mesh.outlineColor = new Color3(1, 0.22, 0.18);
-      mesh.outlineWidth = 0.03;
+      this.highlight?.addMesh(mesh, new Color3(1, 0.22, 0.18));
       const scaling = new Vector3();
       const rotation = new Quaternion();
       const position = new Vector3();
