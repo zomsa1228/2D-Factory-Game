@@ -1,7 +1,7 @@
 /**
  * heroGlb.js — 主人公（スクリプトで作った GLB）を読み込み、トゥーン塗りと動きを付ける（2026-11-28）。
  *
- * - モデル: assets/hero.glb（設定画を測った値からスクリプト生成。骨29本・4影響・まばたきモーフ・クリップ9本）
+ * - モデル: assets/hero.glb（設定画を測った値からスクリプト生成。骨29本・4影響・まばたきモーフ・クリップ15本。剣・種まき・収穫は tools/hero-clips で足す）
  *   作り方は character-pipeline の build_model.py → rig.py → motion2.py → bake.py → export.py。
  * - 見た目 v2（2026-12-03、参考画像＝白シャツ袖まくり・赤スカーフ＋ゴーグル・革ハーネス・オリーブのカーゴパンツ・編み上げブーツ）:
  *   胴・腕・脚・ブーツは継ぎ目のない1枚の曲面（HERO_body、色はテクスチャ）。骨・動きは以前と同じ。
@@ -67,6 +67,12 @@ const CROUCH = { hip: 0.28, ahead: 0.07, knee: 0.42, step: 0.12, lift: 0.07, spi
 /** 前かがみになる回転の向き（root の X 軸回り）。検査で決めた符号 */
 const LEAN_SIGN = 1;
 const SWING = { lift: { pickaxe: 0.233, axe: 0.2 }, hit: { pickaxe: 0.433, axe: 0.4 }, hold: 0.9, fade: 0.35 };
+/** 種まき・収穫の動きの長さ（2026-12-30 ユーザー決定: 約1.2秒）と、立ち姿へ戻る秒数 */
+const ACT = { seconds: 1.2, out: 0.15 };
+/** 体ごとの動きの始まりに、前の姿勢からつなぐ秒数 */
+const MOTION_IN = 0.07;
+/** ひざの骨から、ひざの表までの厚み（m） */
+const KNEE_RADIUS = 0.07;
 const UPPER = new Set(['spine', 'chest', 'upper_chest', 'neck', 'head', 'shoulder.L', 'shoulder.R', 'upper_arm.L', 'upper_arm.R',
   'forearm.L', 'forearm.R', 'hand.L', 'hand.R']);
 
@@ -734,6 +740,47 @@ export function buildHeroModel(scene, options = {}) {
     }
     st.nodes.hips.position.z -= low * w;
   };
+  /**
+   * 体ごとの動き（hero.glb の sword_1〜3・plant・harvest）を、ここまでの姿勢に重ねる。legs = 脚と腰に効かせる度合い。
+   * 始まりは、前のフレームの姿勢から MOTION_IN 秒でつなぐ
+   */
+  const applyMotion = ({ clip: name, t, w, age }, legs) => {
+    const clip = st.clips[name];
+    if (!clip || w < 1e-3) return;
+    const enter = smooth(clamp(age / MOTION_IN, 0, 1));
+    const q = new Quaternion(); const p = new Vector3();
+    for (const [bone, tr] of clip.tracks) {
+      const node = st.nodes[bone]; const from = st.motionFrom?.get(bone);
+      const k = w * (UPPER.has(bone) ? 1 : legs);
+      if (tr.rot) {
+        sampleTrack(tr.rot, 4, clip.frames, t, false, tmp4); q.set(...tmp4);
+        if (from && enter < 1) Quaternion.SlerpToRef(from.q, q, enter, q);
+        Quaternion.SlerpToRef(node.rotationQuaternion, q, k, node.rotationQuaternion);
+      }
+      if (tr.pos) {
+        sampleTrack(tr.pos, 3, clip.frames, t, false, tmp3); p.set(...tmp3);
+        if (from && enter < 1) Vector3.LerpToRef(from.p, p, enter, p);
+        Vector3.LerpToRef(node.position, p, k, node.position);
+      }
+    }
+    clampFloor(legs);
+    // 膝をつく動きで、ひざが床に入らないように
+    const knee = Math.min(...['L', 'R'].map((side) => { const n = st.nodes[`shin.${side}`]; updateChain(n); return n.getAbsolutePosition().y; })) - root.getAbsolutePosition().y - KNEE_RADIUS;
+    if (knee < 0) st.nodes.hips.position.z -= knee * legs;
+  };
+  /** 動きの始まり: 今の姿勢を覚える */
+  const markMotion = () => { st.motionFrom = new Map(Object.entries(st.nodes).filter(([, n]) => n.rotationQuaternion).map(([b, n]) => [b, { q: n.rotationQuaternion.clone(), p: n.position.clone() }])); };
+  /** 種まき・収穫（act）の、このフレームの動き。歩き出す・跳ぶ・武器を使うと途中でも終わる */
+  const stepAct = (dt, busy) => {
+    const { act } = st;
+    if (!act) return null;
+    act.age += dt;
+    act.w = busy || act.age > ACT.seconds - ACT.out ? act.w - dt / ACT.out : 1;
+    if (busy) act.age = Math.max(act.age, ACT.seconds); // 一度やめたら戻らない
+    if (act.w <= 0) { st.act = null; return null; }
+    if (!busy && act.age <= ACT.seconds) act.t = (act.age / ACT.seconds) * st.clips[act.clip].duration;
+    return { clip: act.clip, t: act.t ?? 0, w: smooth(act.w), age: act.age };
+  };
   /** 振れた手が腰の袋・ズボン・胴に入らないよう、体のまわりの楕円の外まで横へよける（w=よける度合い） */
   const keepHandsOut = (side, w) => {
     if (w < 0.01) return;
@@ -883,7 +930,7 @@ export function buildHeroModel(scene, options = {}) {
   };
   /** 手の道具の表示をそろえる。スパナは、つるはし・斧・武器を手に持っていないときだけ右手に見せる */
   const showTools = () => {
-    const wrench = !st.toolName && !st.weapons?.inHand;
+    const wrench = !st.toolName && !st.weapons?.inHand && !st.act;
     for (const [key, pair] of Object.entries(st.tools)) {
       const on = !st.toolHidden && (key === 'wrench' ? wrench : key === st.toolName && !st.weapons?.id);
       for (const m of pair) if (m.isEnabled(false) !== on) m.setEnabled(on);
@@ -908,7 +955,19 @@ export function buildHeroModel(scene, options = {}) {
     get weaponInHand() { return Boolean(st.weapons?.inHand); },
     get weaponId() { return st.weapons?.id ?? st.pendingWeapon?.[0] ?? null; },
     /** 武器を振る。当たる瞬間までの秒数を返す */
-    slash() { return st.weapons?.slash() ?? 0; },
+    slash() {
+      if (st.ready) markMotion();
+      st.act = null;
+      return st.weapons?.slash() ?? 0;
+    },
+    /** 素手の動きを1回する（plant = 種まき、harvest = 収穫。仕様 #862） */
+    act(name) {
+      if (!st.ready || !st.clips[name]) return;
+      markMotion();
+      st.weapons?.stow();
+      st.act = { clip: name, age: 0, w: 1 };
+    },
+    get acting() { return st.act?.clip ?? null; },
     currentSlash() { return st.weapons?.currentSlash?.() ?? null; },
     /** 銃で殴る・銃剣で突く動き（gunMelee.js） */
     setThrust(motion) { st.weapons?.setThrust(motion); },
@@ -1104,6 +1163,10 @@ export function buildHeroModel(scene, options = {}) {
       addRotFresh('upper_arm.L', Z, spread); addRotFresh('upper_arm.R', Z, -spread);
       addRotFresh('upper_arm.L', Y, outward); addRotFresh('upper_arm.R', Y, -outward);
       for (const side of ['L', 'R']) keepHandsOut(side, (1 - clamp(swimW, 0, 1)) * (1 - slide) * (1 - st.crouch));
+      const standing = (1 - move) * (1 - st.air) * (1 - slide) * (1 - clamp(swimW, 0, 1)) * (1 - st.crouch);
+      const swingMotion = st.weapons?.bodyMotion(dt);
+      const motion = swingMotion ?? stepAct(dt, speed > 0.3 || !grounded || slide > 0 || swimW > 0.3 || state.isCrouching || Boolean(st.toolName) || Boolean(st.weapons?.inHand));
+      if (motion) applyMotion(motion, standing);
       if (st.toolName && st.toolAxis) alignTool(dt);
       st.pose?.({ nodes: st.nodes, rest: st.rest, addRot: addRotFresh, root });
       openHands();

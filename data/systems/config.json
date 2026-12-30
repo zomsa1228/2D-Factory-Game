@@ -84,14 +84,14 @@
       "min": 12,
       "max": 24
     },
-    "startBiomes": {"plains": "やさしい", "woodland": "ふつう", "forest": "ふつう", "hills": "ふつう", "desert": "むずかしい", "wetland": "むずかしい"}, "_startBiomesComment": "2.103.0 生成6（仕様 #849、2026-12-30 ユーザー決定）: 新しいワールドで選べる始まりのバイオームと、画面に出す難しさ（鉱石の近さと出る敵の違いだけで、数値は変えない）。先頭が最初に選ばれている物。地形を特別扱いせず、その中の平らで starterNodes と水源が startNodeDistance マス以内にある所に降りる", "startNodeDistance": 80, "starterNodes": [
+    "startBiomes": {"plains": "やさしい", "woodland": "ふつう", "forest": "ふつう", "hills": "ふつう", "desert": "むずかしい", "wetland": "むずかしい"}, "_startBiomesComment": "2.105.0 生成6（仕様 #849、2026-12-30 ユーザー決定）: 新しいワールドで選べる始まりのバイオームと、画面に出す難しさ（鉱石の近さと出る敵の違いだけで、数値は変えない）。先頭が最初に選ばれている物。地形を特別扱いせず、その中の平らで starterNodes と水源が startNodeDistance マス以内にある所に降りる", "startNodeDistance": 80, "starterNodes": [
       "iron_ore",
       "copper_ore",
       "limestone",
       "coal"
     ],
     "pairedNodes": {
-      "_comment": "2.103.0 生成6（仕様 #851、2026-12-25 ユーザー決定）: 地上では、同じ純度の鉱床を2つ1組で並べる資源。gap=2つの間のマス数。並べる平らな所が無い区画では1つだけ置く。洞窟の中は1つずつのまま",
+      "_comment": "2.105.0 生成6（仕様 #851、2026-12-25 ユーザー決定）: 地上では、同じ純度の鉱床を2つ1組で並べる資源。gap=2つの間のマス数。並べる平らな所が無い区画では1つだけ置く。洞窟の中は1つずつのまま",
       "resources": ["iron_ore", "copper_ore", "limestone", "coal"],
       "gap": 2
     },
@@ -102,7 +102,7 @@
       "quartz": [240, 560],
       "sulfur": [380, 820]
     },
-    "_resourceBandScaleComment": "2.103.0 生成6（2026-12-25 ユーザー決定）: 新しいワールドでは、上の resourceBands の距離を4分の3にする。前のワールドは元の距離のまま",
+    "_resourceBandScaleComment": "2.105.0 生成6（2026-12-25 ユーザー決定）: 新しいワールドでは、上の resourceBands の距離を4分の3にする。前のワールドは元の距離のまま",
     "resourceBandScale": 0.75,
     "extraNodes": {
       "_comment": "2.43.0: 後から足した資源。ほかの鉱床の位置を変えないよう最後に置くので、前のセーブのワールドにも出る。biome=出る土地（ニッケル鉱石・鉛鉱石・亜鉛鉱石は山岳。2026-12-23・24 ユーザー決定）。新しい資源は下に足す（上に足すと、前からある鉱床の場所が変わる）。band=スポーンからの距離（中に足りなければ外へ広げて探す）、count=数。距離と数は仮値",

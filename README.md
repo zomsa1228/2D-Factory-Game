@@ -481,7 +481,7 @@ BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可�
 
 ### モーションキャプチャ
 
-主人公（`assets/hero.glb`）の歩き・走り・待機・採掘・伐採・空中・着地の動きは、CMU Graphics Lab Motion Capture Database のデータを主人公の骨格に移し替えて作っています（クリップ 35_01・09_11・82_08・80_71・124_07・75_01・16_01。元データは同梱していません）。
+主人公（`assets/hero.glb`）の歩き・走り・待機・採掘・伐採・空中・着地の動きは、CMU Graphics Lab Motion Capture Database のデータを主人公の骨格に移し替えて作っています（クリップ 35_01・09_11・82_08・80_71・124_07・75_01・16_01。元データは同梱していません）。剣の3連続・種まき・収穫の動きは、Quaternius の Universal Animation Library 2 無料版（CC0）を移し替えています（作り方は `tools/hero-clips/add_clips.py`）。
 
 > The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
