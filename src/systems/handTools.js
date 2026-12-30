@@ -5,8 +5,9 @@
  * - ターゲット（↓）にできるのは施設だけ（設備・Hub・乗り物・列車）。道具を手に持っている間は何も選ばない。
  * - 道具はターゲットを選ばずに、近くの効く物へそのまま使う。
  *   斧 → 木、ピッケル → 鉱石、クワ → 畑、鎌 → 周りの草をまとめて、餌になる物 → 家畜。
+ *   空き容器 → 池・川・海（水パックになる）、水パック → 水源（仕様 #853）。
  *
- * 道具かどうかは items.json の equip（type: 'tool'、target: 'tree' | 'ore' | 'farm' | 'grass'）で決まる。
+ * 道具かどうかは items.json の equip（type: 'tool'、target: 'tree' | 'ore' | 'farm' | 'grass' | 'lake' | 'trough'）で決まる。
  */
 import { isFeed } from './animals.js';
 
@@ -16,6 +17,8 @@ export const TOOL_TARGETS = {
   ore: { verb: '採掘', noun: '鉱石' },
   farm: { verb: '耕す', noun: '畑' },
   grass: { verb: '刈る', noun: '草' },
+  lake: { verb: 'くむ', noun: '池・川・海' },
+  trough: { verb: '入れる', noun: '水源' },
 };
 
 /** 手に持っている物の性能（items.json の equip）。素手・空きスロット・品切れなら null */
@@ -30,10 +33,12 @@ export function heldToolTarget(game) {
   return equip?.type === 'tool' ? equip.target : null;
 }
 
-/** 対象の分類: 'tree' | 'ore' | 'grass' | 'farm' | 'animal' | 'facility' */
+/** 対象の分類: 'tree' | 'ore' | 'grass' | 'farm' | 'lake' | 'trough' | 'animal' | 'facility' */
 export function targetGroup(target) {
   if (target.kind === 'node') return target.node.tree ? 'tree' : 'ore';
   if (target.kind === 'grass') return 'grass';
+  if (target.action === 'scoop') return 'lake';
+  if (target.action === 'pour') return 'trough';
   if (target.kind === 'farmAction' && !target.building) return target.action === 'feed' ? 'animal' : 'farm';
   return 'facility';
 }
@@ -73,7 +78,7 @@ export function targetVerb(target) {
     case 'trainDrive': return '運転';
     case 'farmAction':
       if (target.action === 'gate') return target.building.open ? '閉める' : '開ける';
-      return { till: '耕す', harvest: '収穫', fertilize: '肥料', feed: 'あげる', bed: '眠る', transformer: '切替', repeater: '切替' }[target.action] ?? '使う';
+      return { till: '耕す', harvest: '収穫', fertilize: '肥料', feed: 'あげる', scoop: 'くむ', pour: '入れる', bed: '眠る', transformer: '切替', repeater: '切替' }[target.action] ?? '使う';
     default: return '開く';
   }
 }

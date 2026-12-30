@@ -501,7 +501,7 @@ export function createWeaponRig(scene, ctx) {
     get id() { return st.id; },
     /** 手首を握る物の向きへ回す・手の穴を握る所へ届かせる（ピッケル・斧の両手でも使う） */
     orientHand,
-    solveArm,
+    solveArm(...args) { ensureAxes(); solveArm(...args); },
     reachGrip(...args) { ensureAxes(); reachGrip(...args); },
     /** 武器を手に持っているか（背負っている間は false） */
     get inHand() { return Boolean(st.id && st.held); },
@@ -552,6 +552,8 @@ export function createWeaponRig(scene, ctx) {
     },
     /** 釣り竿を使っているか（浮きを投げてから引くまで） */
     setUsing(on) { st.using = Boolean(on); },
+    /** 使っていなくても、ずっと手に持つ（持ち物画面の主人公） */
+    setAlwaysHeld(on) { st.alwaysHeld = Boolean(on); },
     /** 背中のピッケル・斧を手へ動かし、着いたら消す（その後は GLB の道具を見せる） */
     leaveBack() { st.leaving = true; st.drawAge = 0; },
     stayOnBack() { st.leaving = false; st.drawAge = 10; },
@@ -614,6 +616,19 @@ export function createWeaponRig(scene, ctx) {
       st.slashAge -= dt; // 下の処理で進める
     }
     if (spec.kind === 'rod') st.handTimer = st.using ? HAND_LINGER : Math.max(0, st.handTimer - dt);
+    if (st.alwaysHeld && spec.kind !== 'tool') {
+      // 構えずに、下げた手で持つ。長い槍と釣り竿は体の横に立てる
+      const side = spec.kind === 'bow' ? 'L' : 'R';
+      const long = spec.kind === 'rod' || st.id === 'spear';
+      const out = side === 'R' ? -1 : 1;
+      st.held = true;
+      gripSize(side, spec.gripRadius);
+      ctx.updateChain(nodes[`hand.${side}`]);
+      const dir = toWorldN(long ? new Vector3(0.3 * out, 0.95, -0.12) : new Vector3(0.16 * out, -0.9, -0.4));
+      const flat = toWorldN(new Vector3(1, 0, 0));
+      placeWeapon(orientHand(side, dir, flat), spec.kind === 'gun' || spec.kind === 'saw' ? toWorldN(new Vector3(0, 0.4, -0.9)) : flat, side);
+      return;
+    }
     const inHand = spec.kind === 'blade' ? st.handTimer > 0
       : spec.kind === 'tool' ? st.leaving
       : spec.kind === 'rod' ? st.handTimer > 0

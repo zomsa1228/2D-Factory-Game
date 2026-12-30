@@ -28,8 +28,9 @@ import { rotatedSize } from '../world/buildGrid.js';
 import { GIANT_HUB_ID } from './giantHub.js';
 import { slopeHeight, foundationSlopeCode } from '../world/slopeShape.js';
 import { DIRS, dirBetween, opposite, turn } from '../world/directions.js';
+import { levelGapText } from './conveyor.js';
 import { itemEnds, exitTargetCell, localToWorldCell, portOutsideCell, worldPorts, buildingCells } from './shapes.js';
-import { connectorPoint, isWireAnchorDef, isPowerDef, wireLength } from './power.js';
+import { connectorPoint, isHoseSourceDef, isLineAnchorDef, lineMaxLength, wireLength } from './power.js';
 import { collectPipeNetwork, findEndConnection, continueFromPipe } from './pipeLinks.js';
 import { guideText } from '../ui/inputGuide.js';
 
@@ -225,7 +226,7 @@ export class BuildMode {
   isWireTarget(building, start) {
     if (Boolean(building.inCave) === this.inCave) return true;
     if (!start || building === start) return false;
-    return this.game.factory.checkPlacement('power_wire', 0, 0, 0, { ends: [start.id, building.id] }).ok;
+    return this.game.factory.checkPlacement(this.selectedDef.id, 0, 0, 0, { ends: [start.id, building.id] }).ok;
   }
 
   get wireStart() {
@@ -446,7 +447,7 @@ export class BuildMode {
       if (marked) return this.wireCursor(connectorPoint(this.game.data.buildings.get(marked.typeId), marked), marked);
       const picked = this.pickBuilding(point);
       const def = picked ? this.game.data.buildings.get(picked.typeId) : null;
-      if (isWireAnchorDef(def)) return this.wireCursor(groundPoint ?? connectorPoint(def, picked), picked);
+      if (isLineAnchorDef(this.selectedDef, def)) return this.wireCursor(groundPoint ?? connectorPoint(def, picked), picked);
     }
     if (!groundPoint) return null;
     return this.cursorFromGround(groundPoint);
@@ -475,7 +476,7 @@ export class BuildMode {
     let best = null;
     for (const building of factory.buildings.values()) {
       const def = this.game.data.buildings.get(building.typeId);
-      if (!isWireAnchorDef(def) || !this.isWireTarget(building, this.wireStart)) continue;
+      if (!isLineAnchorDef(this.selectedDef, def) || !this.isWireTarget(building, this.wireStart)) continue;
       const point = connectorPoint(def, building);
       const distance = Math.hypot(point.x - groundPoint.x, point.z - groundPoint.z);
       const reach = def.kind === 'pole' ? 0.75 : 1.0;
@@ -484,7 +485,7 @@ export class BuildMode {
     if (best) return best.building;
     const id = factory.space.get(Math.floor(groundPoint.x), 0, Math.floor(groundPoint.z));
     const building = id ? factory.buildings.get(id) : null;
-    return building && isPowerDef(this.game.data.buildings.get(building.typeId)) ? building : null;
+    return building && isLineAnchorDef(this.selectedDef, this.game.data.buildings.get(building.typeId)) ? building : null;
   }
 
   /**
@@ -496,7 +497,7 @@ export class BuildMode {
     let best = null;
     for (const building of factory.buildings.values()) {
       const def = data.buildings.get(building.typeId);
-      if (!isWireAnchorDef(def) || !this.isWireTarget(building, this.wireStart)) continue;
+      if (!isLineAnchorDef(this.selectedDef, def) || !this.isWireTarget(building, this.wireStart)) continue;
       const screen = renderer.effects.project(connectorPoint(def, building));
       const distance = Math.hypot(screen.x - point.x, screen.y - point.y);
       if (screen.depth > 0 && screen.depth < 1 && distance <= WIRE_ANCHOR_PX && (!best || distance < best.distance)) best = { building, distance };
@@ -518,13 +519,13 @@ export class BuildMode {
     const factory = this.game.factory;
     const startBuilding = this.lineStart?.anchorId ? factory.buildings.get(this.lineStart.anchorId) : null;
     const start = startBuilding ? connectorPoint(this.game.data.buildings.get(startBuilding.typeId), startBuilding) : null;
-    const max = this.game.data.config.power?.wireMaxLength ?? 100;
+    const max = lineMaxLength(this.selectedDef, this.game.data.config);
     for (const building of factory.buildings.values()) {
       const def = this.game.data.buildings.get(building.typeId);
-      if (!isWireAnchorDef(def) || !this.isWireTarget(building, startBuilding)) continue;
+      if (!isLineAnchorDef(this.selectedDef, def) || !this.isWireTarget(building, startBuilding)) continue;
       const point = connectorPoint(def, building);
       const far = start && building !== startBuilding && wireLength([start, point]) > max;
-      points.push({ x: point.x, y: point.y + (def.kind === 'pole' ? 0.3 : 0.2), z: point.z, kind: building.inCave && !this.inCave ? 'cave' : far ? 'far' : def.kind === 'pole' ? 'pole' : 'machine' });
+      points.push({ x: point.x, y: point.y + (def.kind === 'pole' ? 0.3 : def.sprinkler ? 0.5 : 0.2), z: point.z, kind: building.inCave && !this.inCave ? 'cave' : far ? 'far' : def.kind === 'pole' || isHoseSourceDef(def) ? 'pole' : 'machine' });
     }
     return points;
   }
@@ -726,9 +727,10 @@ export class BuildMode {
 
   /**
    * 始点から終点までの部品の並びを作る。
+   * otherWay: L字の曲がり方を逆にする（先に進む軸を入れ替える）
    * @returns {{ pieces: Array<{x,y,z,rotation,shape}>, error?: string }}
    */
-  planLine(start, end) {
+  planLine(start, end, { otherWay = false } = {}) {
     const pieces = [];
     const y0 = start.y;
     const y1 = end.y;
@@ -740,6 +742,7 @@ export class BuildMode {
     const dz = end.z - start.z;
     let firstAxisX = Math.abs(dx) >= Math.abs(dz);
     if (start.dir !== undefined && start.dir !== null) firstAxisX = DIRS[start.dir].x !== 0 ? dx !== 0 || dz === 0 : dz === 0;
+    if (otherWay) firstAxisX = !firstAxisX;
     const tile = this.selectedDef?.tile ?? 1;
     const walk = (axisX) => {
       const last = cells[cells.length - 1];
@@ -863,11 +866,33 @@ export class BuildMode {
     const start = this.lineStart ?? this.cursor;
     const end = this.lineStart ? this.cursor : this.cursor;
     if ((def.kind === 'rail' || def.kind === 'truck_route') && start.y !== end.y) return { pieces: [], ok: false, reason: `${def.kind === 'rail' ? '線路' : 'トラック用の道'}は高さの違う所をつなげません（土台で高さをそろえてください）` };
-    const { pieces, error } = this.planLine(start, end);
+    const plan = this.checkedLine(def, start, end);
+    // パイプは口からすぐ曲げてもつながる。まっすぐ出ると別の設備に重なるときは、先に曲がる道筋で引く（2.75.0）
+    if (!plan.ok && def.kind === 'pipe' && start.x !== end.x && start.z !== end.z) {
+      const other = this.checkedLine(def, start, end, { otherWay: true });
+      if (other.ok) return other;
+    }
+    return plan;
+  }
+
+  checkedLine(def, start, end, options) {
+    const { pieces, error } = this.planLine(start, end, options);
     if (error) return { pieces: [], ok: false, reason: error };
     this.markCorners(def, pieces);
     const rewires = this.assignPipeLinks(def, pieces);
     return { ...this.checkPieces(def, pieces), rewires };
+  }
+
+  /** 部品を順に置いて、置いた設備を返す */
+  placePieces(def, pieces) {
+    return pieces.map((piece) => this.game.factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape }).building).filter(Boolean);
+  }
+
+  /** 置いた物の搬出入口が、段違いでベルトとつながっていなければ知らせる（2.75.0） */
+  warnLevelGaps(buildings) {
+    const { conveyor } = this.game.factory;
+    const texts = new Set(buildings.flatMap((building) => conveyor.levelGapsOf(building)).map((gap) => levelGapText(gap, this.game.data.buildings.get(gap.machine.typeId).name)));
+    for (const text of texts) this.game.hud.toast(text, 'warn');
   }
 
   /**
@@ -1131,10 +1156,11 @@ export class BuildMode {
       return true;
     }
     const factory = this.game.factory;
-    for (const piece of plan.pieces) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
+    const placed = this.placePieces(def, plan.pieces);
     this.applyPipeRewires(plan.rewires);
     this.rememberTail(def, trace.cells);
     this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました${this.lineTail ? `（${guideText(EXTEND_HINT)}）` : ''}`, 'good');
+    this.warnLevelGaps(placed);
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
     return true;
@@ -1287,8 +1313,9 @@ export class BuildMode {
       factory.events.emit('building:placed', tailBuilding);
       factory.conveyor.markDirty?.();
     }
-    for (const piece of plan.fresh) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
+    const placed = this.placePieces(def, plan.fresh);
     this.rememberTail(def, cells.slice(-2));
+    this.warnLevelGaps(placed);
     this.refreshPreview();
     this.game.events.emit('build:changed', null);
     return true;
@@ -1444,6 +1471,7 @@ export class BuildMode {
         const names = [...new Set(blocked.map(({ port, what }) => `${port.kind === 'fluid' ? '液体口' : port.io === 'out' ? '搬出口' : '搬入口'}の前が${what}`))];
         this.game.hud.toast(`${def.name}を設置しました。${names.join('、')}でふさがっています`, 'warn');
       } else this.game.hud.toast(`${def.name}を設置しました`, 'good');
+      if (result.building) this.warnLevelGaps([result.building]);
       if (def.id === GIANT_HUB_ID) this.reportHubRestore();
     }
     this.refreshPreview();
@@ -1705,7 +1733,7 @@ export class BuildMode {
     const anchorId = this.cursor.anchorId;
     if (!this.lineStart) {
       if (!anchorId) {
-        this.game.hud.toast('電柱か設備の接続口（矢印）を選んでください', 'warn');
+        this.game.hud.toast(def.hose ? '給水口か水源かスプリンクラー（矢印）を選んでください' : '電柱か設備の接続口（矢印）を選んでください', 'warn');
         return;
       }
       this.lineStart = { x: this.cursor.x, z: this.cursor.z, y: 0, anchorId };
@@ -1714,7 +1742,7 @@ export class BuildMode {
       return;
     }
     if (!anchorId) {
-      this.game.hud.toast('電線は電柱か設備の接続口（矢印）につないでください（地面には置けません）', 'warn');
+      this.game.hud.toast(def.hose ? '給水ホースは給水口か水源かスプリンクラー（矢印）につないでください' : '電線は電柱か設備の接続口（矢印）につないでください（地面には置けません）', 'warn');
       return;
     }
     const result = this.game.factory.place(def.id, this.cursor.x, this.cursor.z, 0, null, { ends: [this.lineStart.anchorId, anchorId] });
@@ -1786,8 +1814,9 @@ export class BuildMode {
         this.game.hud.toast(plan?.reason ?? '置けません', 'warn');
         return;
       }
-      for (const piece of plan.pieces) this.game.factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
+      const placed = this.placePieces(def, plan.pieces);
       this.game.hud.toast(`${def.name}（カーブ）を設置しました`, 'good');
+      this.warnLevelGaps(placed);
       this.refreshPreview();
       this.game.events.emit('build:changed', null);
       return;
@@ -1803,10 +1832,10 @@ export class BuildMode {
       this.game.hud.toast(plan.reason ?? '置けません', 'warn');
       return;
     }
-    const factory = this.game.factory;
-    for (const piece of plan.pieces) factory.place(def.id, piece.x, piece.z, piece.rotation, null, { y: piece.y, shape: piece.shape });
+    const placed = this.placePieces(def, plan.pieces);
     this.applyPipeRewires(plan.rewires);
     this.game.hud.toast(`${def.name}を${plan.pieces.length}区間設置しました`, 'good');
+    this.warnLevelGaps(placed);
     if (plan.pieces.length >= 2) this.rememberTail(def, plan.pieces.map((piece) => ({ x: piece.x, z: piece.z, y: piece.y })));
     this.lineStart = null;
     this.refreshPreview();
@@ -2065,15 +2094,15 @@ export class BuildMode {
       const raw = this.cursor.raw;
       const ground = raw ? { x: raw.x, y: factory.surfaceHeight(raw.x, raw.z) + 0.1, z: raw.z } : null;
       let check;
-      const max = this.game.data.config.power?.wireMaxLength ?? 100;
+      const max = lineMaxLength(def, this.game.data.config);
       if (!this.lineStart) {
-        check = hover ? { ok: true } : { ok: false, reason: '電柱か設備の接続口（矢印）から引いてください' };
-        renderer.showWireGhost(hover ?? ground, null, check.ok);
+        check = hover ? { ok: true } : { ok: false, reason: def.hose ? '給水口か水源かスプリンクラー（矢印）から引いてください' : '電柱か設備の接続口（矢印）から引いてください' };
+        renderer.showWireGhost(hover ?? ground, null, check.ok, def.hose);
         this.wireInfo = null;
       } else {
         check = factory.checkPlacement(def.id, this.cursor.x, this.cursor.z, 0, { ends: [this.lineStart.anchorId, this.cursor.anchorId] });
         const to = hover ?? ground;
-        renderer.showWireGhost(from, to, check.ok);
+        renderer.showWireGhost(from, to, check.ok, def.hose);
         // 電線の長さの表示（2026-12-16 ユーザー決定「距離表示と届く範囲の色表示の両方」）。worldOverlay が終点の横に出す
         this.wireInfo = from && to ? { to, length: wireLength([from, to]), max, ok: check.ok } : null;
       }

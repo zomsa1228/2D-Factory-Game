@@ -11,7 +11,10 @@
 ```
 pip install numpy scipy fast-simplification trimesh embreex
 python pack_arms.py built.json ../../assets/fpArmsData.js
+python fingerless.py
 ```
+
+最後の fingerless.py は、手袋の指先を切って肌を出す（設定画に合わせた指なしの手袋）。
 
 骨の位置を変えるときは、arm_shape.py の指（FING）と pack_arms.py の FINGERS・THUMB を同じ値にする。手の厚みを変えたら、src/render/fpArms.js の HAND も合わせる。
 

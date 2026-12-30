@@ -1,7 +1,7 @@
 /**
  * logiComms.js
  * 1.0.0 段階7b: AI「Logi」の通信の字幕（仕様1.7）。
- * - ふだん: 画面下に短く出して、時間がたつと次へ（プレイは止めない）。タップすると早送り→次へ。
+ * - ふだん: 画面下に短く出して、時間がたつと次へ（プレイは止めない）。タップすると早送り→次へ。札の下のボタンはそのまま押せる。
  * - 会話（着陸後の自己紹介）: playDialog() でタップごとに進む。右上の「スキップ」で全部飛ばせる。
  * 文字は1文字ずつ出す（タップで全部出す）。
  * セリフ送り（2026-12-15 ユーザー決定）: 1回目は全文を表示、2回目で次へ。タップ・クリック・Enter（会話中は Space も）・パッドの A。
@@ -45,6 +45,16 @@ export class LogiComms {
       this.advance();
     });
     root.append(this.node);
+    // スマホのふだんの通信（仕様 #773）: 札はタップを通すので、札の上のタッチをここで受ける。下にボタンやスティックがあれば、そちらを優先する
+    window.addEventListener('pointerdown', (event) => {
+      if (!this.current || this.current.line.dialog || this.node.hidden || !document.body.classList.contains('is-touch')) return;
+      if (!event.target.closest?.('canvas, .fps-zone')) return;
+      const card = this.card.getBoundingClientRect();
+      if (event.clientX < card.left || event.clientX > card.right || event.clientY < card.top || event.clientY > card.bottom) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.advance();
+    }, { capture: true });
     // PC のセリフ送り（2026-12-16）: Enter（会話中は Space も）。1回目は全文を出し、2回目で次へ（タップ・パッドの A と同じ）
     window.addEventListener('keydown', (event) => {
       if (!this.current || this.node.hidden || event.repeat || this.game.pause?.paused) return;

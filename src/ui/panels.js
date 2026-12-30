@@ -3,7 +3,8 @@
  * 画面中央に開くパネル類: 持ち物、設備、Hub納品、セーブ・ロード、オプション（設定・操作設定・操作説明・Mod）。
  * 一度に開くのは1つだけ。パネルを開いている間もゲーム内時間は進む（止めるのは一時停止 pauseMenu.js だけ）。
  */
-import { wireLength } from '../systems/power.js';
+import { powerShortText, wireLength } from '../systems/power.js';
+import { levelGapText } from '../systems/conveyor.js';
 import { seedFromText } from '../systems/worldSession.js';
 import { renderEnding } from './ending.js';
 import { el, itemIcon, formatNumber } from './dom.js';
@@ -12,6 +13,7 @@ import { MapView } from './mapView.js';
 import { ATTACHMENT_SLOTS, FIRE_MODE_NAMES } from '../systems/gunsmith.js';
 import { HubState, progressText } from '../systems/hub.js';
 import { storageOf, isStorageDef, StorageBox, sortCounts } from '../systems/storage.js';
+import { HeroPreview } from '../render/hero/heroPreview.js';
 import { itemSortCompare } from '../systems/inventory.js';
 import { StackTransfer, inventorySlot, boxStacks, boxSlot, bufferSlot } from './stackTransfer.js';
 import { GATE_ROLES, formatTime } from '../systems/timing.js';
@@ -28,7 +30,7 @@ import { insertWagon, canRunBothWays } from '../systems/rail.js';
 import { AUDIO_BUSES } from '../core/audio.js';
 import { BGM_CREDITS } from '../systems/bgm.js';
 import { icon } from './icons.js';
-import { renderCodex, renderUnlocks, taskProgress } from './codex.js';
+import { ItemPopup, renderCodex, renderUnlocks, taskProgress } from './codex.js';
 import { overviewSignature, renderHubRecord, renderHubUpgrade, renderOverview } from './giantHubUi.js';
 import { padHint, padGlyph, PAD_WORDS } from './padGlyphs.js';
 import { guide, guideText, inputMode } from './inputGuide.js';
@@ -36,8 +38,6 @@ import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey, FP_FOV
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
 import { GEAR_SLOTS } from '../systems/gear.js';
 import { TOOL_TARGETS } from '../systems/handTools.js';
-import { readTuning } from '../core/tuning.js';
-import { TuningEditor } from '../editor/tuningEditor.js';
 import { readInstalledMods, writeInstalledMods, parseModText, SAMPLE_MOD } from '../core/modLoader.js';
 import { SCALE_MAX, SCALE_MIN, autoViewScale, confirmViewScale, textZoom, viewMetrics, viewScale } from './viewScale.js';
 
@@ -45,6 +45,11 @@ const PURITY_NAMES = { low: '低純度', normal: '通常純度', high: '高純�
 const FEATURE_NAMES = { cloud_storage: 'クラウド倉庫をどこからでも使える機能' };
 
 /** 液体の量（小数）を表示用に丸める */
+/** 品物 → 数 の Map の合計 */
+function sumCounts(counts) {
+  return [...counts.values()].reduce((sum, amount) => sum + amount, 0);
+}
+
 function roundBuffer(buffer) {
   return buffer ? { item: buffer.item, amount: Math.round(buffer.amount * 10) / 10 } : null;
 }
@@ -84,6 +89,7 @@ export class Panels {
     } });
     this.panel = el('section', { class: 'panel', role: 'dialog', 'aria-modal': 'true' });
     this.overlay.append(this.panel);
+    this.itemPopup = new ItemPopup(game, this.panel, this.overlay);
     root.append(this.overlay);
 
     game.inventory.onChange(() => this.refresh());
@@ -154,6 +160,7 @@ export class Panels {
     if (!this.current) return;
     this.stopBindingCapture();
     this.current = null;
+    this.itemPopup.hide();
     this.benchCraft?.setHolding(false);
     this.benchCraft = null;
     this.benchPointer = null;
@@ -223,6 +230,8 @@ export class Panels {
     transfer.begin();
     const listScroll = this.panel.querySelector('.route-map__side')?.scrollTop ?? 0;
     const children = renderers[kind]().filter(Boolean);
+    if (kind === 'machine') children.splice(1, 0, ...this.levelGapNotes(this.current.context));
+    this.overlay.classList.toggle('is-top', kind === 'hub'); // タブで中身の高さが変わっても、タブの位置を動かさない
     // 倉庫・設備・乗り物: 下に持ち物の枠を並べ、枠どうしでドラッグして出し入れする
     if (kind === 'train') children.push(...this.trainContainerSection(this.current.context));
     if (['machine', 'vehicle', 'train', 'hub', 'cloud'].includes(kind) && transfer.hasExternal()) children.push(...this.inventoryTransferSection());
@@ -251,14 +260,31 @@ export class Panels {
       previousBench.setHolding(false);
       this.benchPointer = null;
     }
+    this.itemPopup.onRendered();
     this.game.tutorialGuide?.onPanelRendered(); // チュートリアルの案内を画面の中へ（タイトルのオプションには無い）
   }
 
-  header(title, subtitle) {
+  /** reserve: 同じ画面のほかのタブの説明。いちばん長い物の高さを空けておき、タブを替えても下がずれないようにする */
+  header(title, subtitle, reserve = []) {
+    const text = subtitle ? guide('p', 'panel__subtitle', subtitle) : null;
+    const spacers = reserve.map((other) => {
+      const node = guide('p', 'panel__subtitle', other);
+      node.setAttribute('aria-hidden', 'true');
+      return node;
+    });
     return el('header', { class: 'panel__header' }, [
-      el('div', {}, [el('h2', { class: 'panel__title', text: title }), subtitle ? guide('p', 'panel__subtitle', subtitle) : null]),
+      el('div', {}, [el('h2', { class: 'panel__title', text: title }), spacers.length ? el('div', { class: 'panel__subtitles' }, [text, ...spacers]) : text]),
       this.closeButton(),
     ]);
+  }
+
+  /** 搬出入口とベルトが段違いで、つながっていないことの知らせ（2.75.0） */
+  levelGapNotes(buildingId) {
+    const { factory, data } = this.game;
+    const building = factory.buildings.get(buildingId);
+    if (!building) return [];
+    const texts = factory.conveyor.levelGapsOf(building).map((gap) => levelGapText(gap, data.buildings.get(gap.machine.typeId).name));
+    return [...new Set(texts)].map((text) => el('p', { class: 'panel__subtitle is-warn', text }));
   }
 
   /** 右上の✕（2026-12-09 ユーザー「閉じれるUIの右上に❌を実装するのを基礎ルール」） */
@@ -425,10 +451,10 @@ export class Panels {
     const { data } = this.game;
     const box = new StorageBox(counts, stacks, (item) => data.stackSize(item));
     const list = boxStacks(counts, (item) => data.stackSize(item));
-    const grid = el('div', { class: `slot-grid slot-grid--storage${options.className ? ` ${options.className}` : ''}`, 'aria-label': options.label ?? '中身' });
+    const grid = el('div', { class: `slot-grid slot-grid--storage${options.named ? ' slot-grid--named' : ''}${options.className ? ` ${options.className}` : ''}`, 'aria-label': options.label ?? '中身' });
     const count = Math.max(stacks, list.length);
     for (let index = 0; index < count; index += 1) {
-      grid.append(this.transfer.slot(`${group}:${index}`, boxSlot(box, group, list, index, options), { label: list[index] ? undefined : `${options.label ?? '中身'}の空き枠` }));
+      grid.append(this.transfer.slot(`${group}:${index}`, boxSlot(box, group, list, index, options), { named: options.named, label: list[index] ? undefined : `${options.label ?? '中身'}の空き枠` }));
     }
     return grid;
   }
@@ -486,9 +512,10 @@ export class Panels {
         el('span', { class: 'gear-slot__label', text: '手' }),
       ]);
     };
-    // 2026-12-03 ユーザー指示: 持ち物画面のキャラは3Dではなくキャラの全身画像にする（参考画像を切り抜いたもの）
+    // 2026-12-30 ユーザー決定: 全身の絵から、操作キャラと同じ3Dモデルに戻す（回す・顔が追う・手の道具）
+    this.heroPreview ??= new HeroPreview(this.game);
     const section = el('section', { class: 'gear-window', 'aria-label': '装備' }, [
-      el('img', { class: 'gear-window__figure', src: 'images/character-fullbody-v2.webp', alt: 'キャラクターの全身', draggable: 'false' }),
+      this.heroPreview.show(),
       slot('head', '頭', 'hard-hat'),
       slot('body', '胴', 'shirt'),
       handSlot(),
@@ -524,7 +551,7 @@ export class Panels {
         }),
       ]);
       const stats = equip.type === 'tool'
-        ? `手に持って使うと、${equip.target === 'grass' ? '周りの草をまとめて刈れる' : `近くの${TOOL_TARGETS[equip.target].noun}に使える`}`
+        ? `手に持って使うと、${equip.target === 'grass' ? '周りの草をまとめて刈れる' : equip.target === 'lake' ? '池・川・海の水をくんで水パックにできる' : equip.target === 'trough' ? '近くの水源に水を入れられる' : `近くの${TOOL_TARGETS[equip.target].noun}に使える`}`
         : equip.type === 'feed'
         ? '家畜の餌'
         : equip.type === 'seed'
@@ -533,6 +560,8 @@ export class Panels {
         ? `回復 ${equip.heal}`
         : equip.type === 'chainsaw'
         ? `伐採・半径 ${equip.radius}m・燃料 ${data.itemName(equip.fuel)}`
+        : equip.type === 'rock_bomb' || equip.type === 'detonator'
+        ? `足元に置く・爆発の半径 ${equip.radius}マス${equip.damage ? `・威力 ${equip.damage}` : ''}`
         : `${TYPE_NAMES[equip.type]}・威力 ${equip.damage}・射程 ${equip.range}m${equip.type === 'auto' ? `・毎秒${Math.round(1 / equip.cooldownSeconds)}発` : ''}`;
       return el('li', { class: 'equip-row' }, [
         itemIcon(data, itemId),
@@ -559,9 +588,10 @@ export class Panels {
     const def = data.buildings.get(building.typeId);
     const content = [];
 
-    if (def.kind === 'belt') return this.renderBelt(building, def);
+    if (def.kind === 'belt') return this.renderBelt(building);
     if (def.kind === 'generator') return [this.header(def.name, def.description), ...this.renderGenerator(building)];
     if (def.kind === 'battery') return this.renderBattery(building, def);
+    if (def.hose || def.kind === 'water_inlet' || def.kind === 'water_trough') return this.renderWatering(building, def);
     if (def.kind === 'pole' || def.kind === 'wire') return this.renderPoleOrWire(building, def);
     if (def.kind === 'splitter' || def.kind === 'merger') return this.renderSplitter(building, def);
     if (isStorageDef(def)) return this.renderStorage(building, def);
@@ -629,7 +659,7 @@ export class Panels {
       ]);
 
       const recipeText = recipe
-        ? `${recipe.inputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')} → ${recipe.outputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')}（${recipe.seconds}秒）`
+        ? `${recipe.inputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')} → ${recipe.outputs.map((entry) => `${data.itemName(entry.item)}×${entry.amount}`).join(' + ')}（${Number(recipe.seconds.toFixed(2))}秒）`
         : '';
       const inputItems = factory.acceptedInputs(building);
       const inputKeys = inputItems.map((item) => this.inputXfer(building, item).key);
@@ -749,6 +779,7 @@ export class Panels {
     const graph = el('button', { class: 'btn', type: 'button', onclick: () => this.open('power', building.id), text: '電力グラフを見る' });
     return el('div', { class: `power-block${stats.tripped ? ' power-stopped' : ''}` }, [
       line,
+      stats.tripped && powerShortText(stats) ? el('p', { class: 'panel__subtitle is-warn', text: `再開できません。${powerShortText(stats)}` }) : null,
       el('div', { class: 'panel__actions' }, [stats.tripped ? this.restartPowerButton(this.game.factory.power.networkAt(building)) : null, graph]),
     ]);
   }
@@ -843,42 +874,115 @@ export class Panels {
     ];
   }
 
-  /* ---------------- ベルト ---------------- */
-  renderBelt(building, def) {
-    const { data, factory } = this.game;
-    const counts = new Map();
-    for (const entry of building.items) counts.set(entry.item, (counts.get(entry.item) ?? 0) + 1);
-    const shape = building.shape?.ramp ? `階段式（${building.shape.ramp > 0 ? '上り' : '下り'}）` : building.shape?.slope ? `坂ベルト（${building.shape.slope > 0 ? '上り' : '下り'}）` : building.shape?.lift ? `垂直式リフト（${building.shape.lift > 0 ? '+' : ''}${building.shape.lift}段）` : '水平';
-    const speed = factory.conveyor.speedOf(def);
-    const list = [...counts].map(([item, amount]) => el('li', {}, [itemIcon(data, item, 'sm'), el('span', { text: data.itemName(item) }), el('span', { class: 'num', text: amount })]));
+  /** 水やりの設備: 給水ホース・給水口・スプリンクラー・水源（仕様 #852・#853） */
+  renderWatering(building, def) {
+    const { factory, farm } = this.game;
+    const head = this.header(def.name, def.description);
+    if (def.hose) return [head, el('p', { class: 'panel__subtitle', text: `長さ ${formatNumber(wireLength(building.path), 1)} / 最大 ${def.maxLength} マス` })];
+    if (def.sprinkler) {
+      const linked = factory.hosesOf(building.id).length > 0;
+      const wet = farm.hasWater(building);
+      return [head, el('p', { class: `panel__subtitle${wet ? '' : ' is-warn'}`, text: wet ? '水をまいています。' : linked ? '水が来ていません。つないだ給水口か水源に、水を入れてください。' : '水が来ていません。給水口か水源と、給水ホースでつないでください。' })];
+    }
+    const amount = building.fluidStore?.amount ?? 0;
+    const water = this.statBlock('水', `${formatNumber(amount, 0)} / ${def.fluidCapacity} m³`);
+    const links = this.statBlock('スプリンクラー', `${factory.hosesOf(building.id).length} / ${this.game.data.buildings.get('water_hose').maxLinks} 台`);
+    if (def.kind === 'water_inlet') return [head, el('div', { class: 'machine-flow' }, [water, links]), this.fluidSummary(building)];
+    const { packWater, packSeconds } = farm.config;
+    const minutes = Math.ceil((amount / packWater) * packSeconds / 60);
     return [
-      this.header(def.name, `${shape}・高さ ${building.y ?? 0}`),
+      head,
+      el('div', { class: 'machine-flow' }, [water, this.statBlock('残り', amount > 0 ? `約${minutes}分` : '空'), links]),
+      el('p', { class: `panel__subtitle${amount > 0 ? '' : ' is-warn'}`, text: amount > 0 ? '近くか、つないだスプリンクラーの畑で作物が育っている間だけ減ります。' : '水がありません。空き容器で池・川・海の水をくみ、水パックを手に持って水源に使ってください。' }),
+    ];
+  }
+
+  /* ---------------- ベルト ---------------- */
+  /** 一区間（分岐機・合流機・施設で途切れるまで）をまとめて見る。実際の速さだけを出し、ベルトの上限は出さない（2026-12-25 ユーザー決定） */
+  renderBelt(building) {
+    const { data, factory } = this.game;
+    const { conveyor } = factory;
+    const run = conveyor.runOf(building);
+    const counts = this.runCounts(run);
+    const names = [...new Set(run.belts.map((belt) => data.buildings.get(belt.typeId).name))];
+    const live = (block, id) => {
+      block.querySelector('.buffer__value').dataset.live = id;
+      return block;
+    };
+    const list = [...counts].map(([item, amount]) => el('li', {}, [
+      itemIcon(data, item, 'sm'),
+      el('span', { text: data.itemName(item) }),
+      el('span', { class: 'num', 'data-live': `belt-item:${item}`, text: amount }),
+      el('button', { class: 'btn', type: 'button', 'aria-label': `${data.itemName(item)}を取り出す`, onclick: (event) => this.takeRunItems(building, event.currentTarget, item), text: '取り出す' }),
+    ]));
+    return [
+      this.header('ベルトの一区間', `${names.join('・')}　${run.belts.length}本`),
       el('div', { class: 'machine-flow' }, [
-        this.statBlock('搬送量', `毎分${def.itemsPerMinute}個`),
-        this.statBlock('流れる速さ', `${formatNumber(speed, 2)} ブロック/秒`),
-        this.statBlock('載っている数', `${building.items.length} 個`),
+        live(this.statBlock('流れる速さ', this.runFlowText(run)), 'belt-flow'),
+        live(this.statBlock('載っている数', `${sumCounts(counts)} 個`), 'belt-total'),
       ]),
-      list.length ? el('ul', { class: 'item-summary' }, list) : el('p', { class: 'panel__empty', text: 'アイテムは載っていません。' }),
+      list.length ? el('ul', { class: 'item-summary belt-items' }, list) : el('p', { class: 'panel__empty', text: 'アイテムは載っていません。' }),
       el('div', { class: 'panel__actions' }, [
-        el('button', { class: 'btn', type: 'button', disabled: building.items.length === 0, onclick: (event) => this.takeBeltItems(building, event.currentTarget), text: '全部取り出す' }),
+        el('button', { class: 'btn', type: 'button', disabled: !list.length, onclick: (event) => this.takeRunItems(building, event.currentTarget), text: '全部取り出す' }),
       ]),
     ];
   }
 
-  /** ベルトに載っている品物を持ち物へ取り出す */
-  takeBeltItems(building, button) {
+  /** 一区間に載っている品物 → 数（流れても並びが変わらないよう、品物のID順） */
+  runCounts(run) {
+    const counts = new Map();
+    for (const belt of run.belts) for (const { item } of belt.items) counts.set(item, (counts.get(item) ?? 0) + 1);
+    return new Map([...counts].sort(([a], [b]) => (a < b ? -1 : 1)));
+  }
+
+  runFlowText(run) {
+    const flow = this.game.factory.conveyor.flowPerMinute(run);
+    return flow === null ? '計測中' : `毎分${Math.round(flow * 10) / 10}個`;
+  }
+
+  /** 開いている間: 数字だけを書き換え、載っている品物の種類が変わったときだけ作り直す（押している途中のボタンを消さないため） */
+  updateBelt(building) {
+    const run = this.game.factory.conveyor.runOf(building);
+    const counts = this.runCounts(run);
+    const signature = `${run.belts.length}|${run.belts[0].id}|${[...counts.keys()].join(',')}`;
+    if (this.machineSignature !== signature) {
+      this.machineSignature = signature;
+      this.render();
+      return;
+    }
+    const write = (id, text) => {
+      const node = this.panel.querySelector(`[data-live="${id}"]`);
+      if (node && node.textContent !== text) node.textContent = text;
+    };
+    write('belt-flow', this.runFlowText(run));
+    write('belt-total', `${sumCounts(counts)} 個`);
+    for (const [item, amount] of counts) write(`belt-item:${item}`, String(amount));
+  }
+
+  /** 一区間に載っている品物を持ち物へ取り出す。wanted を渡すと、その品物だけ */
+  takeRunItems(building, button, wanted = null) {
     const { factory, inventory, hud } = this.game;
     const from = this.transfer.centerOfElement(button);
     const taken = {};
-    const kept = [];
-    for (const entry of building.items) {
-      if (inventory.add(entry.item, 1) === 0) kept.push(entry);
-      else taken[entry.item] = (taken[entry.item] ?? 0) + 1;
+    let count = 0;
+    let left = 0;
+    for (const belt of factory.conveyor.runOf(building).belts) {
+      const kept = [];
+      for (const entry of belt.items) {
+        if (wanted && entry.item !== wanted) kept.push(entry);
+        else if (inventory.add(entry.item, 1) === 0) {
+          kept.push(entry);
+          left += 1;
+        } else {
+          taken[entry.item] = (taken[entry.item] ?? 0) + 1;
+          count += 1;
+        }
+      }
+      if (kept.length === belt.items.length) continue;
+      belt.items = kept;
+      factory.conveyor.wake(belt);
     }
-    const count = building.items.length - kept.length;
-    building.items = kept;
-    factory.conveyor.wake?.(building);
-    if (kept.length) hud.toast(count ? `持ち物がいっぱいで、${count}個だけ取り出しました（残り ${kept.length}個）` : '持ち物がいっぱいです', 'warn');
+    if (left) hud.toast(count ? `持ち物がいっぱいで、${count}個だけ取り出しました（残り ${left}個）` : '持ち物がいっぱいです', 'warn');
     if (count) hud.toast(`${this.itemList(taken)} を取り出しました`, 'good');
     // ベルトの画面には持ち物の枠が無いので、その場で光らせるだけにする
     this.transfer.report(Object.entries(taken).map(([item, amount]) => ({ item, amount, from, to: from, toKey: null, into: false })));
@@ -1738,6 +1842,7 @@ export class Panels {
     const filterReason = (item) => (def.filterable && building.filter?.length && !building.filter.includes(item) ? '保管対象ではないアイテムです' : '倉庫がいっぱいです');
     const box = this.boxSection(`box-${building.id}`, building.storage, def.stacks, {
       label: def.name,
+      named: true,
       canPut: !def.deathCrate && !def.takeOnly,
       unlimited: def.takeOnly,
       afterTake: def.deathCrate ? takeLater : null,
@@ -2198,7 +2303,7 @@ export class Panels {
     const fill = bar.firstElementChild;
     const label = bar.lastElementChild;
     fill.style.width = `${Math.min(1, building.progress) * 100}%`;
-    const text = building.starting ? `起動中…（${Math.ceil(building.startupTicks / 60)}秒）` : building.running ? '稼働中' : building.blockReason === 'input' ? '停止中（材料待ち）' : building.blockReason === 'full' ? '停止中（出口が満杯）' : '停止中';
+    const text = building.starting ? `起動中…（${Math.ceil(building.startupTicks / 60)}秒）` : building.running ? '稼働中' : building.blockReason === 'input' ? '停止中（材料待ち）' : building.blockReason === 'full' ? `停止中（${this.game.factory.fullOutputs(building).map((item) => this.game.data.itemName(item)).join('・') || '出口'}が満杯）` : '停止中';
     if (label.textContent !== text) label.textContent = text;
     bar.classList.toggle('is-running', building.running);
   }
@@ -2244,8 +2349,10 @@ export class Panels {
       shop: `チケットで品物と交換します。チケットは軌道エレベーターの便とランダム課題でもらえます（所持 ${this.game.hub.tickets}枚）。`,
     };
     // 同じ設備は置き場所が違っても同じ画面にする（仕様 #686・#688）
-    if (this.hubTab === 'workbench') return this.renderCraftStation(this.game.handcraft, this.game.data.buildings.get('craft_table'), tabs);
-    const header = this.header(this.hubTab === 'power' ? 'Hub発電所' : 'Hub', subtitles[this.hubTab]);
+    const craftTable = this.game.data.buildings.get('craft_table');
+    const reserve = [...hubTabs.map(([id]) => subtitles[id]).filter(Boolean), this.craftSubtitle(craftTable)];
+    if (this.hubTab === 'workbench') return this.renderCraftStation(this.game.handcraft, craftTable, tabs, reserve);
+    const header = this.header(this.hubTab === 'power' ? 'Hub発電所' : 'Hub', subtitles[this.hubTab], reserve);
     let body;
     if (this.hubTab === 'deliver') body = [taskProgress(this.game.hub), ...this.renderDelivery(), renderHubRecord(this), renderHubUpgrade(this)].filter(Boolean);
     else if (this.hubTab === 'overview') body = renderOverview(this);
@@ -2295,7 +2402,7 @@ export class Panels {
     const { factory } = this.game;
     return [
       factory.features.has('cloud_storage') ? el('p', { class: 'panel__subtitle', text: 'Hub から離れていても、持ち物の画面から開けます。' }) : null,
-      ...this.boxSection('cloud', factory.cloudCounts, factory.cloud.stacks, { label: 'クラウド倉庫', className: 'slot-grid--cloud' }),
+      ...this.boxSection('cloud', factory.cloudCounts, factory.cloud.stacks, { label: 'クラウド倉庫', named: true, className: 'slot-grid--cloud' }),
       Object.keys(factory.cloudCounts).length ? null : guide('p', 'panel__empty', 'まだ何も保管していません。下の持ち物からアイコンを{drag}して入れられます。'),
     ];
   }
@@ -2365,12 +2472,16 @@ export class Panels {
    * @param {object} def 作業台の設備定義（見出しに名前を出す）
    * @param {HTMLElement|null} tabs
    */
-  renderCraftStation(handcraft, def, tabs = null) {
-    const { data } = this.game;
+  craftSubtitle(def) {
     const makes = { craft_table: 'インゴット・板・部品などの手作り', workshop: '装備の手作り', gunsmith: '銃とアタッチメントの手作り' }[def.kind];
+    return `${makes}。製作ボタンを押している間だけ進む（短押しで連続製作・電気不要）。数字は今の素材で出来上がる個数。`;
+  }
+
+  renderCraftStation(handcraft, def, tabs = null, reserve = []) {
+    const { data } = this.game;
     const locked = handcraft.lockedRecipes().sort((a, b) => a.phase - b.phase);
     return [
-      this.header(def.name, `${makes}。製作ボタンを押している間だけ進む（短押しで連続製作・電気不要）。数字は今の素材で出来上がる個数。`),
+      this.header(def.name, this.craftSubtitle(def), reserve),
       tabs,
       locked.length ? el('p', { class: 'panel__subtitle', text: `まだ作れない物が${locked.length}種あります（フェーズを進めると解放。次は${data.itemName(locked[0].outputs[0].item)}がフェーズ${locked[0].phase}で解放）。` }) : null,
       this.renderCraftBench(handcraft),
@@ -3115,7 +3226,7 @@ export class Panels {
           this.render();
         }, text: 'カメラを初期設定に戻す' })]),
       ]),
-      this.renderSoundSection(),
+      this.renderSoundSection(slider('factoryEar', '三人称で音を聞く位置（主人公〜カメラ）', 0, 100, 5, (value) => (value > 0 ? value < 100 ? `${value}%` : 'カメラ' : '主人公'))),
       el('div', { class: 'save-section' }, [
         el('h3', { class: 'save-section__title', text: '表示' }),
         // UIの大きさ（2026-12-16 ユーザー「アーティファクトで開くとUIがでかい」「10%〜200%をレンジで、オプションは最下層に適用ボタン」）。
@@ -3383,35 +3494,7 @@ export class Panels {
     if (rerender && had && this.current?.kind === 'options') this.render();
   }
 
-  /** 数値エディタの入口（2026-12-25 ユーザー「アクセスをオプションのModから」） */
-  renderTuningEntry() {
-    const { game } = this;
-    const tuning = readTuning();
-    const count = Object.keys(tuning).length;
-    const loaded = game.data.tuning;
-    const waiting = loaded && JSON.stringify(tuning) !== JSON.stringify(loaded);
-    return el('section', { class: 'tuning-entry' }, [
-      el('h3', { class: 'panel__section', text: '数値エディタ' }),
-      el('p', { class: 'save-note', text: `敵・自然・主人公の細かい数値を、別の画面で変えられます。${count ? `今は${count}件変えています。` : ''}` }),
-      waiting ? el('p', { class: 'save-note', text: '変えた値は、まだこのワールドに入っていません。再読み込みすると効きます（セーブしてから再読み込みします）。' }) : null,
-      el('div', { class: 'panel__actions' }, [
-        el('button', { class: 'btn', type: 'button', onclick: () => {
-          const scroll = this.panel.scrollTop;
-          new TuningEditor(this.overlay.parentElement, {
-            onClick: () => game.audio?.play?.('click'),
-            onClose: () => {
-              if (!this.isOpen) return;
-              this.render();
-              this.panel.scrollTop = scroll;
-            },
-          });
-        }, text: '数値エディタを開く' }),
-        waiting ? el('button', { class: 'btn', type: 'button', onclick: () => this.reloadToApply(), text: '再読み込みして反映' }) : null,
-      ]),
-    ]);
-  }
-
-  /** セーブしてから開き直す（Mod・数値エディタの変更を効かせる） */
+  /** セーブしてから開き直す（Mod の変更を効かせる） */
   async reloadToApply() {
     const { saveSystem } = this.game;
     saveSystem.saveToBrowser();
@@ -3419,14 +3502,13 @@ export class Panels {
     window.location.reload();
   }
 
-  /** Modタブ: 数値エディタの入口、有効なModと、Mod管理（追加・有効/無効・削除） */
+  /** Modタブ: 有効なModと、Mod管理（追加・有効/無効・削除） */
   renderOptionsMods() {
     const game = this.game;
     // Mod の追加・削除はゲームのデータを読み込むときに効くので、タイトルでは出さない
-    if (game.isTitleHost) return [this.renderTuningEntry(), el('p', { class: 'save-note', text: 'Modの追加と削除は、ワールドを始めてからこのタブでできます。' })];
+    if (game.isTitleHost) return [el('p', { class: 'save-note', text: 'Modの追加と削除は、ワールドを始めてからこのタブでできます。' })];
     const lastReport = game.lastCompatibilityReport;
     return [
-      this.renderTuningEntry(),
       el('p', { class: 'save-note', text: game.data.mods.active.length ? `有効なMod: ${game.data.mods.active.map((mod) => `${mod.name}（${mod.version}）`).join('、')}` : '有効なModはありません。' }),
       lastReport ? el('p', { class: 'save-note save-note--warn', text: `前回の自動読み込みで取り除いたもの:\n${describeCompatibility(lastReport)}` }) : null,
       el('p', { class: 'save-note', text: 'ベースのファイルを書き換えずに、JSONでアイテム・レシピ・設備・フェーズを足せます。IDは「modのid:名前」の形にすると衝突しません。' }),
@@ -3436,7 +3518,7 @@ export class Panels {
 
   /* ---------------- セーブ・ロード ---------------- */
   /** 音量（オプションの設定タブ）。スライダーは動かした瞬間に反映して保存する */
-  renderSoundSection() {
+  renderSoundSection(earSlider) {
     const audio = this.game.audio;
     return el('div', { class: 'save-section sound-settings' }, [
       el('h3', { class: 'save-section__title', text: '音量' }),
@@ -3461,8 +3543,10 @@ export class Panels {
         } });
         return el('div', { class: `field sound-settings__row sound-settings__row--mute${busMuted ? ' is-muted' : ''}` }, [mute, el('span', { text: bus.label }), slider, value]);
       }),
+      earSlider,
+      el('p', { class: 'save-note', text: '工場の機械とベルトの音だけに効きます。機械は18マス、ベルトは10マスまで聞こえます。' }),
       el('p', { class: 'save-note', text: '効果音: 効果音ラボ（soundeffect-lab.info）' }),
-      el('p', { class: 'save-note', text: `BGM: zukisuzuki（zukisuzukibgm.com） ${BGM_CREDITS.join(' / ')}` }),
+      el('p', { class: 'save-note', text: `BGM: zukisuzuki（zukisuzukibgm.com） ${BGM_CREDITS.join(' / ')}、Suno で作成 Grassland 2` }),
     ]);
   }
 
@@ -4061,6 +4145,10 @@ export class Panels {
     if (this.current.kind === 'machine') {
       const building = this.game.factory.buildings.get(this.current.context);
       if (!building) return;
+      if (this.game.data.buildings.get(building.typeId).kind === 'belt') {
+        this.updateBelt(building);
+        return;
+      }
       const signal = this.panel.querySelector('[data-live="circuit-signal"]');
       if (signal) {
         const text = building.signal > 0 ? '出しています' : '止まっています';
@@ -4070,7 +4158,7 @@ export class Panels {
       if (bar) this.updateProgress(bar, building);
       // 個数が変わったら作り直す
       const stats = this.game.factory.power.networkStatsOf(building);
-      const signature = `${building.input?.amount ?? 0}|${building.inputs ? Object.values(building.inputs).reduce((a, b) => a + Math.round(b), 0) : ''}|${building.output?.amount ?? 0}|${building.fuel?.amount ?? 0}|${Math.round((building.charge ?? 0) / 360)}|${Math.round(building.generating ?? 0)}|${building.powered}|${Math.round(building.fluidIn?.amount ?? 0)}|${Math.round(building.fluidOut?.amount ?? 0)}|${Math.round(building.fluidStore?.amount ?? 0)}|${building.typeId === 'pipe' || building.typeId === 'pump' ? Math.round(performance.now() / 500) : ''}|${building.slots ? building.slots.map((slot) => (slot ? 1 + Math.floor(Object.values(slot.storage).reduce((a, b) => a + b, 0) / 10) : 0)).join(',') : ''}|${building.storage ? Object.values(building.storage).reduce((a, b) => a + b, 0) + Object.keys(building.storage).length * 1e6 : ''}|${stats ? `${Math.round(stats.demand)}|${Math.round(stats.capacity)}|${stats.powered}|${stats.tripped}` : ''}`;
+      const signature = `${building.input?.amount ?? 0}|${building.inputs ? Object.values(building.inputs).reduce((a, b) => a + Math.round(b), 0) : ''}|${building.output?.amount ?? 0}|${building.fuel?.amount ?? 0}|${Math.round((building.charge ?? 0) / 360)}|${Math.round(building.generating ?? 0)}|${building.powered}|${Math.round(building.fluidIn?.amount ?? 0)}|${Math.round(building.fluidOut?.amount ?? 0)}|${Math.round(building.fluidStore?.amount ?? 0)}|${building.typeId === 'pipe' || building.typeId === 'pump' ? Math.round(performance.now() / 500) : ''}|${building.slots ? building.slots.map((slot) => (slot ? 1 + Math.floor(Object.values(slot.storage).reduce((a, b) => a + b, 0) / 10) : 0)).join(',') : ''}|${building.storage ? Object.values(building.storage).reduce((a, b) => a + b, 0) + Object.keys(building.storage).length * 1e6 : ''}|${stats ? `${Math.round(stats.demand)}|${Math.round(stats.capacity)}|${stats.powered}|${stats.tripped}` : ''}|${this.game.factory.conveyor.levelGapsOf(building).map((gap) => `${gap.machine.id}${gap.io}${gap.offset}`).join(',')}`;
       const typing = this.panel.contains(document.activeElement) && document.activeElement.matches('input, select');
       if (this.machineSignature !== signature && !typing) {
         this.machineSignature = signature;

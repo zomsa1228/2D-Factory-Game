@@ -24,7 +24,7 @@
       "id": "iron_plate",
       "name": "鉄板",
       "building": "constructor",
-      "seconds": 6,
+      "seconds": 2,
       "inputs": [
         {
           "item": "iron_ingot",
@@ -62,7 +62,7 @@
       "id": "wire",
       "name": "ワイヤー",
       "building": "constructor",
-      "seconds": 4,
+      "seconds": 0.6666,
       "inputs": [
         {
           "item": "copper_ingot",
@@ -81,7 +81,7 @@
       "id": "cable",
       "name": "ケーブル",
       "building": "constructor",
-      "seconds": 2,
+      "seconds": 1.3333,
       "inputs": [
         {
           "item": "wire",
@@ -100,7 +100,7 @@
       "id": "screw",
       "name": "ネジ",
       "building": "constructor",
-      "seconds": 6,
+      "seconds": 2.6666,
       "inputs": [
         {
           "item": "iron_rod",
@@ -113,13 +113,13 @@
           "amount": 4
         }
       ],
-      "handcraftHammers": 1
+      "handcraftHammers": 4
     },
     {
       "id": "iron_rod",
       "name": "鉄のロッド",
       "building": "constructor",
-      "seconds": 4,
+      "seconds": 0.6666,
       "inputs": [
         {
           "item": "iron_ingot",
@@ -138,7 +138,7 @@
       "id": "biomass_wood",
       "name": "バイオマス（木材）",
       "building": "constructor",
-      "seconds": 4,
+      "seconds": 1.3333,
       "inputs": [
         {
           "item": "wood",
@@ -157,7 +157,7 @@
       "id": "solid_biofuel",
       "name": "固形バイオ燃料",
       "building": "constructor",
-      "seconds": 4,
+      "seconds": 1.3333,
       "inputs": [
         {
           "item": "biomass",
@@ -513,6 +513,26 @@
       ]
     },
     {
+      "id": "empty_canister_hand",
+      "name": "空き容器（鉄板）",
+      "building": "workbench",
+      "seconds": 1,
+      "inputs": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "empty_canister",
+          "amount": 1
+        }
+      ],
+      "handcraftHammers": 3,
+      "unlockedWith": "water_trough"
+    },
+    {
       "id": "reinforced_iron_plate",
       "name": "強化鉄板",
       "building": "assembler",
@@ -732,7 +752,7 @@
       "id": "iron_pipe",
       "name": "鉄管",
       "building": "constructor",
-      "seconds": 6,
+      "seconds": 1.3333,
       "inputs": [
         {
           "item": "iron_ingot",
@@ -769,7 +789,7 @@
       "id": "iron_barrel",
       "name": "鉄バレル",
       "building": "constructor",
-      "seconds": 4,
+      "seconds": 1.3333,
       "inputs": [
         {
           "item": "iron_pipe",
@@ -806,7 +826,7 @@
       "id": "iron_bolt",
       "name": "鉄ボルト",
       "building": "constructor",
-      "seconds": 4,
+      "seconds": 1.3333,
       "inputs": [
         {
           "item": "iron_rod",
@@ -843,7 +863,7 @@
       "id": "wood_frame",
       "name": "木材フレーム",
       "building": "constructor",
-      "seconds": 4,
+      "seconds": 1.3333,
       "inputs": [
         {
           "item": "wood",
@@ -862,7 +882,7 @@
       "id": "iron_frame",
       "name": "鉄フレーム",
       "building": "constructor",
-      "seconds": 4,
+      "seconds": 1.3333,
       "inputs": [
         {
           "item": "iron_plate",
@@ -935,7 +955,7 @@
       "id": "bullet_tip",
       "name": "弾頭",
       "building": "constructor",
-      "seconds": 4,
+      "seconds": 1.3333,
       "inputs": [
         {
           "item": "lead_ingot",
@@ -954,7 +974,7 @@
       "id": "cartridge_case",
       "name": "薬莢",
       "building": "constructor",
-      "seconds": 4,
+      "seconds": 1.3333,
       "inputs": [
         {
           "item": "brass_ingot",

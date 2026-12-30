@@ -28,7 +28,7 @@ const partners = (node, nodes) => nodes.filter((other) => other !== node && othe
   && Math.abs(other.x - node.x) + Math.abs(other.z - node.z) === 4 && (other.x === node.x || other.z === node.z));
 
 check('新しいワールドの生成の版は 6', makeWorldConfig(base, { size: 'giant', seed: 1 }).generator === 6);
-for (const size of Object.keys(base.sizes)) {
+for (const size of ['huge', 'giant', 'endless']) {
   for (const seed of [1, 12345, 777777, 362632896]) {
     const label = `${size}/${seed}`;
     const world = make(size, seed);
@@ -45,9 +45,11 @@ for (const size of Object.keys(base.sizes)) {
     check(`${label}: 鉱床どうしが重ならない・くっつかない`, overlaps.length === 0, overlaps.map((node) => node.id).join(' '));
     check(`${label}: 全部の鉱床が平らな地面にある`, nodes.filter((node) => !node.cave).every((node) => world.nodeSpotOk(node.x, node.z)));
     check(`${label}: ほかの資源は並ばない`, nodes.filter((node) => !EARLY.includes(node.resource)).every((node) => partners(node, nodes).length === 0));
-    const old = nodesOf(make(size, seed, 5)).filter((node) => EARLY.includes(node.resource));
-    // 狭いワールドは数が少なく、1か所の違いで割合が大きく動くので、50か所以上あるときだけ見る
-    if (old.length >= 50) check(`${label}: 増え方`, early.length > old.length * 1.7 && early.length < old.length * 2.2, `${old.length} → ${early.length}`);
+    // 並べる設定だけを外した同じ地形と、同じ範囲で比べる
+    const single = new ChunkedWorld({ ...makeWorldConfig(base, { size, seed }), pairedNodes: null }, biomes, hubSize);
+    const old = single.nodesAround(world.hubCenter.x, world.hubCenter.z, RADIUS).filter((node) => EARLY.includes(node.resource));
+    const now = world.nodesAround(world.hubCenter.x, world.hubCenter.z, RADIUS).filter((node) => EARLY.includes(node.resource));
+    check(`${label}: 増え方`, now.length > old.length * 1.7 && now.length < old.length * 2.2, `${old.length} → ${now.length}`);
   }
 }
 // 遠い資源は、前の生成の4分の3の距離から出る

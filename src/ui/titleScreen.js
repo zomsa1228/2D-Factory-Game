@@ -8,10 +8,10 @@
  * - 背景はユーザー提供の主人公のループ動画（images/title-loop.mp4、9秒・音なし）。タイトル画面の背景専用。
  *   動画が流れ始めるまでと、流せないとき（動きを減らす設定・データ節約・省電力など）は、同じ絵の静止画
  *   （images/title-bg.webp）を見せる
- * - ニューゲーム: 大きさとシードを選ぶ（ブラウザ内セーブがあれば2回押しで上書きを確かめる）
+ * - ニューゲーム: 大きさ・シード・チュートリアルを選び、数値エディタも開ける（ここだけ。2026-12-30 ユーザー決定）（ブラウザ内セーブがあれば2回押しで上書きを確かめる）
  * - ロード: 前回の続き（ブラウザ内セーブ）・JSONファイル・貼り付け・動作テスト用セーブ。どれもワールドを作ってから読み込む
  * - オプション: ゲームと同じオプション画面（panels 'options'）を、ゲームの代わりの最小限の部品（設定・効果音）で開く。
- *   Mod の追加・削除はゲームのデータを読み込むときに効くのでタイトルでは出さず、Mod のタブには数値エディタだけを出す
+ *   Mod の追加・削除はゲームのデータを読み込むときに効くのでタイトルでは出さない
  * - 操作: マウス・タッチ、キーボード（↑↓/W S で選ぶ・Enter/Space で決定・Esc で戻る）、
  *   コントローラー（十字・左スティックで選ぶ・A 決定・B 戻る・LB RB タブ。ゲームの gamepad.js はまだ無いのでここで読む）
  */
@@ -22,6 +22,7 @@ import { refreshGuides, watchInputMode } from './inputGuide.js';
 import { seedFromText } from '../systems/worldSession.js';
 import { showEndlessWorldDialog } from './endlessWorldDialog.js';
 import { Panels } from './panels.js';
+import { TuningEditor } from '../editor/tuningEditor.js';
 import { applyUiInsets, GameSettings } from '../systems/gameSettings.js';
 import { setViewScaleSetting } from './viewScale.js';
 import { AudioSystem } from '../core/audio.js';
@@ -303,6 +304,9 @@ export class TitleScreen {
   }
 
   /* ---------------- ニューゲーム ---------------- */
+  /** 数値エディタで変えた、これから作るワールドの値 */
+  tuning = {};
+
   async showNewGame() {
     await Promise.all([this.configReady, saveStore.init()]); // クラウドのセーブも確かめてから（2026-12-08）
     const world = this.config?.world ?? { sizes: {} };
@@ -331,6 +335,25 @@ export class TitleScreen {
       class: 'title-size', type: 'button', 'data-tutorial': String(value), 'aria-pressed': String(value === tutorial),
       onclick: () => { tutorial = value; update(); },
     }, [el('span', { class: 'title-size__name', text: name }), el('span', { class: 'title-size__detail', text: detail })]));
+    // 数値エディタは、ワールドを作るここでだけ開ける。変えた値は作るワールドのセーブに入る（2026-12-30 ユーザー決定）
+    const tuningName = el('span', { class: 'title-size__name' });
+    const showTuning = () => {
+      const count = Object.keys(this.tuning).length;
+      tuningName.textContent = `数値エディタ${count ? `（${count}件変更）` : ''}`;
+    };
+    const tuningButton = el('button', { class: 'title-size', type: 'button', onclick: () => {
+      this.click();
+      new TuningEditor(document.body, {
+        values: this.tuning,
+        onChange: (values) => { this.tuning = values; showTuning(); },
+        onClick: () => this.click(),
+        onClose: () => {
+          this.clearPadFocus();
+          if (!this.padMode && !isTouchOnly()) tuningButton.focus({ preventScroll: true });
+        },
+      });
+    } }, [tuningName]);
+    showTuning();
     const update = () => {
       armed = false;
       for (const button of tutorialButtons) button.setAttribute('aria-pressed', String(button.dataset.tutorial === String(tutorial)));
@@ -347,7 +370,7 @@ export class TitleScreen {
     };
     startButton.addEventListener('click', () => {
       const entry = world.sizes?.[selected];
-      const settings = () => ({ size: selected, seed: seedFromText(seedInput.value), startBiome, tutorial });
+      const settings = () => ({ size: selected, seed: seedFromText(seedInput.value), startBiome, tutorial, tuning: this.tuning });
       if (entry?.endless) {
         // 無限ワールドは危険を並べた確認画面で同意してから作る（ゲームが無いのでJSON書き出しは出ない）
         showEndlessWorldDialog(null, document.body, () => this.start({ kind: 'new', settings: settings() }));
@@ -377,9 +400,15 @@ export class TitleScreen {
         el('span', { class: 'title-newgame__label', text: '始まりのバイオーム' }),
         el('div', { class: 'title-newgame__sizes title-newgame__sizes--biomes' }, biomeButtons),
       ]),
-      el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': 'チュートリアル' }, [
-        el('span', { class: 'title-newgame__label', text: 'チュートリアル' }),
-        el('div', { class: 'title-newgame__sizes title-newgame__sizes--two' }, tutorialButtons),
+      el('div', { class: 'title-newgame__pair' }, [
+        el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': 'チュートリアル' }, [
+          el('span', { class: 'title-newgame__label', text: 'チュートリアル' }),
+          el('div', { class: 'title-newgame__sizes title-newgame__sizes--two' }, tutorialButtons),
+        ]),
+        el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': 'オプション' }, [
+          el('span', { class: 'title-newgame__label', text: 'オプション' }),
+          tuningButton,
+        ]),
       ]),
       warning,
       el('div', { class: 'title-newgame__actions' }, [this.backButton(), startButton]),

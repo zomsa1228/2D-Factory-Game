@@ -227,6 +227,12 @@ body.is-driving .touch-controls .fps-zone {
   body.is-touch .touch-controls .fps-btn--dash { --d: 48px; }
 }
 
+/* 横幅の狭いスマホの横画面: ホットバーの右端がスライドに重なるので、スライドとジャンプをホットバーの上へ */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 740px) {
+  .touch-controls .fps-btn--slide { bottom: calc(58px + var(--safe-bottom)); }
+  .touch-controls .fps-btn--jump { bottom: calc(116px + var(--safe-bottom)); }
+}
+
 /* ---------- 幅の狭いタブレット（縦画面など） ----------
    既定の配置だと、ホットバーの右端が「スライド」に重なる。道具の説明とホットバーの上、ジャンプの左へ移す */
 @media (min-width: 601px) and (max-width: 900px) and (min-height: 521px) {
@@ -718,4 +724,22 @@ body.is-touch .touch-controls .fps-btn--melee { --d: 48px; }
 @media (orientation: portrait) and (max-width: 600px) {
   body.is-touch .touch-controls .fps-btn--firemode,
   body.is-touch .touch-controls .fps-btn--melee { --d: 44px; }
+}
+
+/* ---------- 運転中（幅の狭いスマホ、仕様 #700）: ハンドルとブレーキ、速度の枠とペダルが重ならないようにする ---------- */
+@media (orientation: portrait) and (max-width: 359px) {
+  .drive-pad { gap: 6px; }
+  .drive-pad__btn--steer { width: 60px; }
+  .drive-pad__btn--brake { width: 80px; }
+  .drive-pad__btn--accel { width: 64px; padding: 0; font-size: 13px; white-space: nowrap; }
+}
+/* 速度の枠は、左のハンドル（146px）と右のペダル（198px）の間に収める */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 640px) {
+  body.is-touch.is-driving .drive-bar {
+    left: calc(152px + var(--safe-left)); right: calc(204px + var(--safe-right)); bottom: calc(6px + var(--safe-bottom));
+    width: auto; max-width: none; flex-flow: row wrap; align-items: center; gap: 4px 8px; padding: 4px 8px;
+  }
+  .drive-bar__speed { font-size: 20px; }
+  .drive-bar__text { flex: 1; }
+  .drive-bar__buttons { flex: 1 0 100%; }
 }
