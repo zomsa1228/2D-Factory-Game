@@ -19,6 +19,8 @@ const SOUNDS = {
   pick: { files: ['pick1', 'pick2'], bus: 'sfx', volume: 0.75, pitch: 0.08 },
   axe: { files: ['axe1', 'axe2'], bus: 'sfx', volume: 0.8, pitch: 0.08 },
   miss: { files: ['swing'], bus: 'sfx', volume: 0.45, pitch: 0.1 },
+  arrowRelease: { files: ['arrow-release'], bus: 'sfx', volume: 0.55, pitch: 0.06 },
+  shotWhoosh: { files: ['shot-whoosh'], bus: 'sfx', volume: 0.35, pitch: 0.12, minGap: 0.06 },
   hit: { files: ['sn-hit'], bus: 'sfx', volume: 0.6, pitch: 0.1 },
   // 建築
   place: { files: ['place1', 'place2'], bus: 'sfx', volume: 0.55, pitch: 0.1, minGap: 0.05 },

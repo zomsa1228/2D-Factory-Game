@@ -8,9 +8,65 @@
  */
 import { buildItemModel } from './itemModels.js';
 
-const { MeshBuilder, StandardMaterial, Color3, Vector3, Matrix, Quaternion } = BABYLON;
+const { MeshBuilder, StandardMaterial, DynamicTexture, Color3, Color4, Vector3, Matrix, Quaternion } = BABYLON;
 
 const ARROW_SCALE = 0.55 / 0.3; // 品物の矢（軸の長さ 0.3）を、一人称で弓につがえる矢と同じ長さにする
+
+// 弾と矢の残像（2026-12-30 ユーザー決定「光の尾と風の跡」）。長さと幅はマス、時間は秒
+const TRAIL = {
+  bullet: { length: 9, width: 0.3 },
+  arrow: { length: 4.5, width: 0.55 },
+  haze: { seconds: 0.6, width: 0.2, grow: 0.4, alpha: 0.8 },
+  fadeSeconds: 0.12,
+};
+
+/** 透けた帯の素材。paint(u, v) は [赤, 緑, 青, 濃さ]。u は後ろ 0 → 先 1、v は幅の向き */
+function streakMaterial(scene, name, width, height, paint) {
+  const texture = new DynamicTexture(`${name}_tex`, { width, height }, scene, true);
+  const context = texture.getContext();
+  const image = context.createImageData(width, height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const [r, g, b, alpha] = paint(x / (width - 1), y / (height - 1));
+      image.data.set([r, g, b, Math.min(1, alpha) * 255], (y * width + x) * 4);
+    }
+  }
+  context.putImageData(image, 0, 0);
+  texture.hasAlpha = true;
+  texture.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE;
+  texture.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
+  texture.update();
+  const material = new StandardMaterial(name, scene);
+  material.diffuseColor = Color3.Black();
+  material.specularColor = Color3.Black();
+  material.disableLighting = true;
+  material.emissiveTexture = texture;
+  material.opacityTexture = texture;
+  material.backFaceCulling = false;
+  material.disableDepthWrite = true;
+  return material;
+}
+
+const ridge = (v, center, spread) => Math.exp(-((v - center) ** 2) / spread);
+const STREAKS = {
+  bullet: (u, v) => {
+    const taper = 0.15 + 0.85 * u;
+    const core = ridge(v, 0.5, 0.004 * taper);
+    return [255, 205 + 50 * core, 120 + 130 * core, (core + ridge(v, 0.5, 0.045 * taper) * 0.45) * u ** 1.6 * Math.min(1, (1 - u) * 14)];
+  },
+  // 矢は、風を切る細い筋が先へ集まる形
+  arrow: (u, v) => {
+    const open = Math.sin(Math.PI * Math.min(1, u * 0.6 + 0.4));
+    let alpha = 0.12 * ridge(v, 0.5, 0.05);
+    for (const [offset, spread, strength] of [[0, 0.004, 0.75], [0.2, 0.0015, 0.45], [-0.23, 0.0015, 0.4], [0.33, 0.001, 0.25]]) alpha += strength * ridge(v, 0.5 + offset * open, spread);
+    return [250, 253, 255, Math.min(1, alpha) * Math.sin(Math.PI * Math.min(1, u * 0.93)) ** 0.8 * Math.min(1, u * 1.6, (1 - u) * 5)];
+  },
+  haze: (u, v) => [240, 246, 250, ridge(v, 0.5, 0.03) * 0.55 * Math.min(1, u * 8, (1 - u) * 8)],
+  glow: (u, v) => {
+    const near = Math.max(0, 1 - Math.hypot(u - 0.5, v - 0.5) * 2);
+    return [255, 225 + 30 * near, 160 + 95 * near, near ** 2.2];
+  },
+};
 
 function glowMaterial(scene, name, hex, alpha = 1) {
   const material = new StandardMaterial(name, scene);
@@ -51,7 +107,18 @@ export class EffectsRenderer {
     this.aimDot.renderingGroupId = 1;
 
     // 攻撃の演出は控えめに（2026-12-03 ユーザー指示）: 細く・薄く・短く
-    this.tracerMaterial = glowMaterial(scene, 'tracer_mat', '#ffe2a8', 0.45);
+    this.streaks = Object.fromEntries(Object.entries(STREAKS).map(([name, paint]) => {
+      const mesh = MeshBuilder.CreatePlane(`shot_${name}`, { size: 1 }, scene);
+      mesh.material = streakMaterial(scene, `shot_${name}_mat`, name === 'glow' ? 64 : 256, 64, paint);
+      mesh.registerInstancedBuffer('color', 4); // 濃さを1本ずつ変えながら、まとめて描く
+      mesh.instancedBuffers.color = new Color4(1, 1, 1, 1);
+      mesh.hasVertexAlpha = true;
+      mesh.metadata = { noShadow: true };
+      mesh.setEnabled(false);
+      mesh.material.forceCompilation(mesh, undefined, { useInstances: true }); // 1発目から見えるように
+      return [name, mesh];
+    }));
+    this.trails = []; // 飛んでいる弾・矢の残像
     this.flashMaterial = glowMaterial(scene, 'flash_mat', '#fff1c4', 0.75);
     this.slashMaterial = glowMaterial(scene, 'slash_mat', '#e9f6ff', 0.6);
   }
@@ -222,42 +289,110 @@ export class EffectsRenderer {
   }
 
   /* ---------------- 攻撃の演出 ---------------- */
-  /** 飛んでいる弾・矢を1フレームぶん描く。弾は from から今の位置までの細い線、矢は飛ぶ向きの矢 */
+  /** 飛んでいる弾・矢を1フレームぶん描く。from は1フレーム前の位置。残像は update で描く */
   drawShot(shot, from) {
     const { at, velocity } = shot;
     const isArrow = shot.equip.type === 'bow';
+    if (!shot.trail) {
+      const kind = isArrow ? 'arrow' : 'bullet';
+      shot.trail = {
+        ...TRAIL[kind],
+        start: new Vector3(from.x, from.y, from.z),
+        head: new Vector3(),
+        dir: new Vector3(),
+        age: 0,
+        streak: this.streakInstance(kind),
+        haze: this.streakInstance('haze'),
+      };
+      // 一人称では、照準をふさがないように少し先から描き、先の光も小さくする。矢は尾が見えにくいので、先に小さな光を付ける
+      const firstPerson = Vector3.Distance(this.scene.activeCamera.globalPosition, shot.trail.start) < 2;
+      if (!isArrow || firstPerson) shot.trail.glow = this.streakInstance('glow');
+      shot.trail.gap = firstPerson ? (isArrow ? 1.4 : 3) : 0.5;
+      shot.trail.glowSize = firstPerson ? 0.2 : 0.5;
+      this.trails.push(shot.trail);
+    }
+    shot.trail.head.set(at.x, at.y, at.z);
+    shot.trail.dir.set(velocity.x, velocity.y, velocity.z).normalize();
+    if (!isArrow) return;
     if (!shot.mesh) {
-      const key = isArrow ? 'arrowMesh' : 'bulletMesh';
-      if (!this[key]) {
-        const mesh = isArrow ? buildItemModel(this.scene, this.data, 'arrow') : MeshBuilder.CreateBox('bullet', { width: 0.022, height: 0.022, depth: 1 }, this.scene);
-        if (!isArrow) mesh.material = this.tracerMaterial;
-        mesh.metadata = { noShadow: true };
-        mesh.setEnabled(false);
-        this[key] = mesh;
+      if (!this.arrowMesh) {
+        this.arrowMesh = buildItemModel(this.scene, this.data, 'arrow');
+        this.arrowMesh.metadata = { noShadow: true };
+        this.arrowMesh.setEnabled(false);
       }
-      shot.mesh = this[key].createInstance('shot');
+      shot.mesh = this.arrowMesh.createInstance('shot');
       shot.mesh.isPickable = false;
-      if (isArrow) shot.mesh.scaling.setAll(ARROW_SCALE);
+      shot.mesh.scaling.setAll(ARROW_SCALE);
     }
-    const { mesh } = shot;
-    if (isArrow) mesh.position.set(at.x, at.y, at.z);
-    else {
-      mesh.position.set((from.x + at.x) / 2, (from.y + at.y) / 2, (from.z + at.z) / 2);
-      mesh.scaling.z = Math.max(0.01, Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z));
-    }
-    mesh.rotation.set(-Math.atan2(velocity.y, Math.hypot(velocity.x, velocity.z)), Math.atan2(velocity.x, velocity.z), 0);
+    shot.mesh.position.set(at.x, at.y, at.z);
+    shot.mesh.rotation.set(-Math.atan2(velocity.y, Math.hypot(velocity.x, velocity.z)), Math.atan2(velocity.x, velocity.z), 0);
   }
 
   endShot(shot) {
     shot.mesh?.dispose();
+    if (shot.trail) shot.trail.endedAt = shot.trail.age;
   }
 
-  /** 銃口の小さな閃光 */
+  streakInstance(kind) {
+    const mesh = this.streaks[kind].createInstance('shot_streak');
+    mesh.isPickable = false;
+    mesh.metadata = { noShadow: true };
+    mesh.rotationQuaternion = new Quaternion();
+    mesh.instancedBuffers.color = new Color4(1, 1, 1, 0);
+    mesh.setEnabled(false);
+    return mesh;
+  }
+
+  /** 帯を a から b まで張り、面をカメラへ向ける */
+  layStreak(mesh, a, b, width, alpha) {
+    const along = b.subtract(a);
+    const length = along.length();
+    mesh.setEnabled(length > 0.01 && alpha > 0);
+    if (!mesh.isEnabled()) return;
+    along.scaleInPlace(1 / length);
+    Vector3.LerpToRef(a, b, 0.5, mesh.position);
+    const toCamera = this.scene.activeCamera.globalPosition.subtract(mesh.position).normalize();
+    const up = Vector3.Cross(toCamera, along);
+    // 真後ろから見た帯は、斜めの切れ端に見えるので薄くする
+    const seen = up.length();
+    if (seen < 1e-3) up.copyFrom(this.scene.activeCamera.getDirection(Vector3.Up()));
+    up.normalize();
+    Quaternion.RotationQuaternionFromAxisToRef(along, up, Vector3.Cross(along, up), mesh.rotationQuaternion);
+    mesh.scaling.set(length, width, 1);
+    mesh.instancedBuffers.color.a = alpha * Math.min(1, (length * seen) / width);
+  }
+
+  /** 点の光。いつもカメラへ向ける */
+  layGlow(mesh, at, size, alpha) {
+    const side = this.scene.activeCamera.getDirection(Vector3.Right()).scale(size / 2);
+    this.layStreak(mesh, at.subtract(side), at.add(side), size, alpha);
+  }
+
+  updateTrails(deltaSeconds) {
+    const { haze, fadeSeconds } = TRAIL;
+    this.trails = this.trails.filter((trail) => {
+      trail.age += deltaSeconds;
+      const left = trail.endedAt === undefined ? 1 : Math.max(0, 1 - (trail.age - trail.endedAt) / fadeSeconds);
+      const hazeLeft = Math.max(0, 1 - trail.age / haze.seconds);
+      if (!left && !hazeLeft) {
+        for (const mesh of [trail.streak, trail.haze, trail.glow]) mesh?.dispose();
+        return false;
+      }
+      const { start, head, dir } = trail;
+      const flown = Vector3.Distance(start, head) - trail.gap;
+      const shown = flown > 0 ? 1 : 0;
+      const tail = head.subtract(dir.scale(Math.max(0, Math.min(trail.length, flown)) * left));
+      this.layStreak(trail.streak, tail, head, trail.width, left * shown);
+      this.layStreak(trail.haze, Vector3.Lerp(start, head, trail.gap / Math.max(trail.gap, flown + trail.gap)), head, haze.width + haze.grow * (1 - hazeLeft), hazeLeft * haze.alpha * shown);
+      if (trail.glow) this.layGlow(trail.glow, head, trail.glowSize, left * shown);
+      return true;
+    });
+  }
+
+  /** 銃口の小さな閃光（三人称。一人称は手元の銃が自分で光る） */
   muzzleFlash(from, dir) {
-    const flash = MeshBuilder.CreateSphere('muzzle', { diameter: 0.13, segments: 3 }, this.scene);
-    flash.material = this.flashMaterial;
-    flash.position.set(from.x + dir.x * 0.04, from.y + dir.y * 0.04, from.z + dir.z * 0.04);
-    this.addTransient(flash, 0.04, (m, t) => m.scaling.setAll(1 + t * 0.5));
+    const at = new Vector3(from.x + dir.x * 0.04, from.y + dir.y * 0.04, from.z + dir.z * 0.04);
+    this.transients.push({ mesh: this.streakInstance('glow'), life: 0.04, maxLife: 0.04, update: (m, t) => this.layGlow(m, at, 0.4 * (1 + t * 0.5), 1) });
   }
 
   /** 相手に当たったときの小さな火花 */
@@ -658,6 +793,7 @@ export class EffectsRenderer {
   update(deltaSeconds) {
     this.time += deltaSeconds;
     this.updateFades(deltaSeconds);
+    this.updateTrails(deltaSeconds);
     for (let index = this.transients.length - 1; index >= 0; index -= 1) {
       const item = this.transients[index];
       item.life -= deltaSeconds;
