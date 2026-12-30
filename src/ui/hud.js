@@ -6,7 +6,7 @@
  */
 import { formatTime } from '../systems/timing.js';
 import { powerShortText } from '../systems/power.js';
-import { el, itemIcon, toolIcon, formatNumber } from './dom.js';
+import { el, itemIcon, formatNumber } from './dom.js';
 import { icon } from './icons.js';
 import { CompassBar } from './compassBar.js';
 import { padGlyph, padHint, padText, padActionHint, keyActionText, padButtonFor } from './padGlyphs.js';
@@ -37,13 +37,10 @@ export function iconButton(iconName, label, { key = null, keyExtra = '', pad = n
   ]);
 }
 
-/** ホットバーの道具・装備のアイコン（Lucide） */
-const SLOT_ICONS = { hand_tool: 'pickaxe', sonar: 'radar', dagger: 'sword', sword: 'swords', pistol: 'crosshair', rifle: 'target', ration: 'utensils', object_scanner: 'scan-search', detonator: 'bomb', rock_bomb: 'bomb' };
 import { HubState } from '../systems/hub.js';
 import { BUILD_CATEGORIES, buildGroupOf } from '../systems/buildMode.js';
 
-import { HOTBAR_SIZE, TOOLS } from '../systems/hotbar.js';
-import { itemIconUrl } from './itemIcons.js';
+import { HOTBAR_SIZE } from '../systems/hotbar.js';
 import { toUiRect, uiWidth } from './viewScale.js';
 import { TOOL_TARGETS, heldToolTarget, targetVerb } from '../systems/handTools.js';
 import { FIRE_MODE_NAMES, firesWhileHeld } from '../systems/gunsmith.js';
@@ -249,6 +246,7 @@ export class Hud {
     const hotbar = this.game.hotbar;
     if (!hotbar) return;
     const selected = hotbar.selectedEntry;
+    const chosen = hotbar.entry(hotbar.selected); // 鉱石などの使い道の無い物も、名前だけ出す
     const equip = hotbar.equipOf(selected);
     // 操作の言葉は inputGuide.js の書式（入力方法と割り当てに付いてくる）
     const holdShot = '<kb>押して狙い、離すと発射（カーソルで照準）</kb><touch>「射撃」を押したまま指をずらして狙い、離すと発射</touch><pad>{attack}を押したまま[RS]で狙い、離すと発射</pad>';
@@ -284,7 +282,7 @@ export class Hud {
     this.game.touch?.setButtonLabels(this.buttonLabels());
     // 弾倉のある銃は残り弾数（リロード中はその表示）
     const ammo = this.game.ammoText?.(selected) ?? '';
-    const labelText = selected && selected.tool !== 'hand_tool' ? `${hotbar.nameOf(selected)}${ammo ? `［${ammo}］` : ''}${hint ? `：${hint}` : ''}` : '';
+    const labelText = chosen ? `${hotbar.nameOf(chosen)}${ammo ? `［${ammo}］` : ''}${hint ? `：${hint}` : ''}` : '';
     this.game.touch?.setReloadVisible?.(Boolean(this.game.canReload?.()));
     const selective = this.game.selectiveGun?.();
     this.game.touch?.setFireMode?.(selective ? FIRE_MODE_NAMES[this.game.gunsmith.fireMode(selective)] : null);
@@ -296,16 +294,12 @@ export class Hud {
     this.holsterButton?.classList.toggle('is-selected', hotbar.selected < 0);
     this.hotbarSlots.forEach((slot, index) => {
       const entry = hotbar.entry(index);
-      const available = hotbar.isAvailable(entry);
-      const count = entry?.item ? this.game.inventory.count(entry.item) : 0;
-      const showCount = entry?.item && this.game.data.stackSize(entry.item) > 1;
       slot.classList.toggle('is-selected', index === hotbar.selected);
-      slot.classList.toggle('is-unavailable', Boolean(entry) && !available);
-      slot.title = `${hotbar.nameOf(entry)}${entry && !available ? '（持っていません）' : ''}`;
+      slot.title = hotbar.nameOf(entry);
       slot.replaceChildren(...[
         el('span', { class: 'hotbar-slot__key kb-only', text: index + 1 }),
-        entry ? el('span', { class: 'hotbar-slot__item' }, [entry.item ? itemIcon(this.game.data, entry.item) : itemIconUrl(`tool_${entry.tool}`) ? toolIcon(entry.tool, TOOLS[entry.tool]?.name) : icon(SLOT_ICONS[entry.tool] ?? 'circle-help')]) : null,
-        showCount ? el('span', { class: 'hotbar-slot__count', text: count }) : null,
+        entry ? el('span', { class: 'hotbar-slot__item' }, [itemIcon(this.game.data, entry.item)]) : null,
+        entry && this.game.data.stackSize(entry.item) > 1 ? el('span', { class: 'hotbar-slot__count', text: entry.amount }) : null,
       ].filter(Boolean));
     });
   }

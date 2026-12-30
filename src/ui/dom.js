@@ -36,18 +36,6 @@ export function itemIcon(gameData, itemId, size = 'md') {
   return icon;
 }
 
-/** ホットバーの道具（採掘ツール・ソナー）のアイコン。モデルから描いた画像 */
-export function toolIcon(toolId, label = toolId) {
-  const icon = el('span', { class: 'item-icon item-icon--md', title: label, role: 'img', 'aria-label': label, dataset: { tool: toolId } });
-  const url = itemIconUrl(`tool_${toolId}`);
-  if (url) {
-    icon.classList.add('has-image');
-    icon.style.backgroundImage = `url("${url}")`;
-    icon.style.setProperty('--item-color', '#63e3d1');
-  }
-  return icon;
-}
-
 export function formatNumber(value, digits = 0) {
   return value.toLocaleString('ja-JP', { maximumFractionDigits: digits, minimumFractionDigits: digits });
 }

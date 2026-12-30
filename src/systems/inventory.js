@@ -1,10 +1,11 @@
 /**
  * inventory.js
- * プレイヤーの持ち物。9×3＝27枠の「枠にアイコンを置く」方式（2026-11-27 ユーザー指定）。
+ * プレイヤーの持ち物。「枠にアイコンを置く」方式（2026-11-27 ユーザー指定）。
+ * 先頭の9枠がホットバー（hotbar.js）、その後ろに 9×3＝27枠（2026-12-31 ユーザー決定、仕様 #869）。
  *
  * - 枠ごとに { itemId, amount } を持つ。1枠の上限はアイテムの stackSize（基本64）。
- * - 拾ったアイテムは、同じアイテムの空きのある枠 → 左上から空いている枠 の順に入る。
- * - 使うときは、後ろの枠（右下）から減らす。空になった枠は空きになる（ほかの枠は動かない）。
+ * - 拾ったアイテムは、同じアイテムの空きのある枠 → 空いている枠（emptyOrder の順）に入る。
+ * - 使うときは、後ろの枠（右下）から減らす。ホットバーは最後。空になった枠は空きになる（ほかの枠は動かない）。
  * - 枠どうしの入れ替え（move）ができる。同じアイテムなら上限まで重ねる。
  * - 外からは、これまでと同じ count / add / remove / hasAll / counts で扱える。
  * - 整理ボタン（sortBy）と半分に分ける（splitHalf）は 2026-12-16。
@@ -30,10 +31,14 @@ export class Inventory {
   /**
    * @param {number} maxStacks 枠数
    * @param {(itemId:string)=>number} stackSizeOf アイテムの1枠の上限
+   * @param {number} hotbarSize 先頭の何枠がホットバーか（整理で動かさない）
    */
-  constructor(maxStacks, stackSizeOf) {
+  constructor(maxStacks, stackSizeOf, hotbarSize = 0) {
     this.maxStacks = maxStacks;
     this.stackSizeOf = stackSizeOf;
+    this.hotbarSize = hotbarSize;
+    /** 品物を入れる空き枠の順（Hotbar が決める） */
+    this.emptyOrder = () => [...this.slots.keys()];
     /** @type {Array<{itemId:string, amount:number}|null>} */
     this.slots = new Array(maxStacks).fill(null);
     this.listeners = new Set();
@@ -88,7 +93,8 @@ export class Inventory {
       slot.amount += put;
       left -= put;
     }
-    for (let index = 0; index < this.slots.length && left > 0; index += 1) {
+    for (const index of left > 0 ? this.emptyOrder(itemId) : []) {
+      if (left <= 0) break;
       if (this.slots[index]) continue;
       const put = Math.min(left, stackSize);
       this.slots[index] = { itemId, amount: put };
@@ -147,6 +153,14 @@ export class Inventory {
       this.slots[to] = source;
       this.slots[from] = target;
     }
+    this.notify();
+    return true;
+  }
+
+  /** 枠 a と b の中身を入れ替える（空き枠とも） */
+  swap(a, b) {
+    if (a === b || !(a in this.slots) || !(b in this.slots) || (!this.slots[a] && !this.slots[b])) return false;
+    [this.slots[a], this.slots[b]] = [this.slots[b], this.slots[a]];
     this.notify();
     return true;
   }
@@ -215,14 +229,15 @@ export class Inventory {
   }
 
   /**
-   * 整理（2026-12-12/12-15 ユーザー）: 同じアイテムをまとめ、order の順に並べて、空き枠を詰める。
+   * 整理（2026-12-12/12-15 ユーザー）: 同じアイテムをまとめ、order の順に並べて、空き枠を詰める。ホットバーは動かさない。
    * @param {(a:string, b:string)=>number} compare アイテムIDの並べ方
    */
   sortBy(compare) {
-    const totals = this.counts;
+    const totals = new Map();
+    for (const slot of this.slots.slice(this.hotbarSize)) if (slot) totals.set(slot.itemId, (totals.get(slot.itemId) ?? 0) + slot.amount);
     const items = [...totals.keys()].sort(compare);
-    const slots = new Array(this.maxStacks).fill(null);
-    let index = 0;
+    const slots = [...this.slots.slice(0, this.hotbarSize), ...new Array(this.maxStacks - this.hotbarSize).fill(null)];
+    let index = this.hotbarSize;
     for (const itemId of items) {
       const stackSize = Math.max(1, this.stackSizeOf(itemId));
       let left = totals.get(itemId);
@@ -244,7 +259,9 @@ export class Inventory {
   splitHalf(index) {
     const slot = this.slots[index];
     if (!slot || slot.amount < 2) return null;
-    const to = this.slots.indexOf(null);
+    // 上の持ち物の空きから使い、無ければホットバーの空きへ
+    let to = this.slots.indexOf(null, this.hotbarSize);
+    if (to < 0) to = this.slots.indexOf(null);
     if (to < 0) return null;
     const half = Math.floor(slot.amount / 2);
     slot.amount -= half;

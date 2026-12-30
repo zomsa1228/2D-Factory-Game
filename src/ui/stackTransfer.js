@@ -41,6 +41,7 @@ export class StackTransfer {
     this.onTouchMove = (event) => {
       if (this.drag || this.press?.holdReady) event.preventDefault();
     };
+    window.addEventListener('keydown', (event) => this.numberKey(event));
     window.addEventListener('pointermove', this.onMove);
     window.addEventListener('pointerup', this.onUp);
     window.addEventListener('pointercancel', (event) => this.cancelPress(event));
@@ -109,6 +110,17 @@ export class StackTransfer {
   }
 
   /* ---------------- 操作 ---------------- */
+  /** 持ち物の枠にカーソルを合わせて 1〜9: その番号のホットバーの枠と入れ替える（PC） */
+  numberKey(event) {
+    const digit = /^Digit([1-9])$/.exec(event.code)?.[1];
+    if (!digit || event.repeat || this.drag || !this.panels.isOpen || event.target?.matches?.('input, textarea, select')) return;
+    const key = this.panels.panel.querySelector('.xfer-slot:hover')?.dataset.xfer;
+    if (!key?.startsWith('inv:')) return;
+    this.pick = null;
+    if (this.game.inventory.swap(Number(key.slice(4)), digit - 1)) this.game.audio?.play('click');
+    this.panels.render();
+  }
+
   click(event, key) {
     if (this.suppressClick) {
       this.suppressClick = false;
@@ -311,7 +323,7 @@ export class StackTransfer {
       if (endpoint.delivery && delivered) continue;
       if (endpoint.space(stack.item) <= 0) continue;
       tried.add(endpoint.group);
-      const count = this.transfer(key, targetKey, left, { quiet: true });
+      const count = this.transfer(key, targetKey, left, { quiet: true, anywhere: true });
       if (count > 0 && endpoint.delivery) delivered = true;
       left -= count;
     }
@@ -333,7 +345,7 @@ export class StackTransfer {
   /**
    * from の枠から to の枠へ amount 個動かす。動かした数を返す（音と演出は、続けて report を呼んで出す）
    */
-  transfer(fromKey, toKey, amount, { quiet = false, dragged = false } = {}) {
+  transfer(fromKey, toKey, amount, { quiet = false, dragged = false, anywhere = false } = {}) {
     const source = this.endpoints.get(fromKey);
     const target = this.endpoints.get(toKey);
     const stack = source?.get();
@@ -358,7 +370,7 @@ export class StackTransfer {
     const from = dragged ? null : this.centerOf(fromKey);
     const to = this.centerOf(toKey);
     const removed = source.take(stack.item, room);
-    const accepted = removed > 0 ? target.put(stack.item, removed) : 0;
+    const accepted = removed > 0 ? ((anywhere && target.putAnywhere) || target.put)(stack.item, removed) : 0;
     if (accepted < removed) source.put?.(stack.item, removed - accepted);
     if (accepted > 0) {
       this.moved.push({ item: stack.item, amount: accepted, from, to, toKey, into: target.group !== 'inv' });
@@ -508,7 +520,7 @@ export class StackTransfer {
 
   /** その品物が入っている持ち物の枠（無ければ null） */
   inventoryKeyOf(item) {
-    const index = this.game.inventory.slots.findIndex((slot) => slot?.itemId === item);
+    const index = this.game.inventory.slots.findLastIndex((slot) => slot?.itemId === item); // 減るのは後ろの枠から
     return index < 0 ? null : `inv:${index}`;
   }
 
@@ -598,6 +610,7 @@ export function inventorySlot(game, index) {
     },
     space: (item) => inventory.spaceFor(item),
     put: (item, amount) => inventory.putAt(index, item, amount),
+    putAnywhere: (item, amount) => inventory.add(item, amount), // 枠を決めずに送るとき（拾った時と同じ順に入る）
     take: (item, amount) => inventory.takeAt(index, item, amount),
     reorder: (source, amount) => {
       const from = source.index;

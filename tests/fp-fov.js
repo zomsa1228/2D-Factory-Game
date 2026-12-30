@@ -87,7 +87,7 @@ const SHOTS = process.env.SHOTS;
   await setFov(72);
   const sleeves = [];
   for (const item of ['gun_m4a1', 'gun_desert_eagle']) {
-    await page.evaluate((id) => { game.inventory.add(id, 1); game.hotbar.slots[0] = { item: id }; game.hotbar.select(1); step(2); game.hotbar.select(0); if (!game.fpAim.viewOn) game.fpAim.toggleView(true); step(5); }, item);
+    await page.evaluate((id) => { game.inventory.add(id, 1); game.hotbar.assign(0, id); game.hotbar.select(1); step(2); game.hotbar.select(0); if (!game.fpAim.viewOn) game.fpAim.toggleView(true); step(5); }, item);
     await page.waitForFunction((id) => { step(1); return game.fpAim.view?.isGun && game.fpAim.view.weaponId === id; }, item, { timeout: 60000 });
     for (const aiming of [false, true]) {
       sleeves.push(...await page.evaluate(([id, on]) => {

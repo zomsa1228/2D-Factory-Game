@@ -1165,7 +1165,7 @@
       },
       "placement": "ground",
       "buildable": false,
-      "stacks": 40,
+      "stacks": 48,
       "manualOnly": true,
       "deathCrate": true,
       "cost": [],

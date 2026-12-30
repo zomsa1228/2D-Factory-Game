@@ -169,7 +169,7 @@ export class FirstPersonAim {
   weapon() {
     const game = this.game;
     const entry = game.hotbar.selectedEntry;
-    if (!entry || entry.tool) return null;
+    if (!entry) return null;
     const equip = game.hotbar.equipOf(entry);
     if (!equip || !FP_WEAPON_TYPES.has(equip.type) || !game.hotbar.isAvailable(entry)) return null;
     return equip;
@@ -181,7 +181,7 @@ export class FirstPersonAim {
     if (game.driving || game.riding) return null;
     if (game.mining.active) return game.mining.node?.tree ? 'axe' : 'pickaxe';
     const entry = game.hotbar.selectedEntry;
-    if (!entry || entry.tool) return null;
+    if (!entry) return null;
     const equip = game.hotbar.equipOf(entry);
     if (!equip || !FP_TOOL_KINDS[equip.type] || !game.hotbar.isAvailable(entry)) return null;
     return entry.item;

@@ -44,7 +44,7 @@ function saveCache(signature) {
   }
 }
 
-/** あとから出来たアイコンを、もう画面に出ている色の四角（dom.js の itemIcon / toolIcon）に入れる */
+/** あとから出来たアイコンを、もう画面に出ている色の四角（dom.js の itemIcon）に入れる */
 function applyToPage(id) {
   const url = urls.get(id);
   if (!url || typeof document === 'undefined') return;
