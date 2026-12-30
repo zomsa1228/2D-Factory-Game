@@ -56,12 +56,18 @@ export class SoundHooks {
       const heavy = (equip.damage ?? 0) >= 25;
       if (equip.type === 'melee') audio.play(hit ? (heavy ? 'slashSword' : 'slashDagger') : (heavy ? 'swingSword' : 'swingDagger'));
       else if (equip.type === 'thrust') audio.play(hit ? 'spearStab' : 'swingSword', hit ? undefined : { rate: 0.85 });
-      else if (equip.type === 'bow') audio.play('whip', { rate: 1.45, volume: 0.6 });
-      else if (equip.model && game.gunAudio.fire(equip)) {
+      else if (equip.type === 'bow') {
+        audio.play('whip', { rate: 1.45, volume: 0.6 });
+        audio.play('arrowRelease');
+      } else if (equip.model && game.gunAudio.fire(equip)) {
         // 銃ごとの発砲音（2026-12-16 銃の全面入替）。ポンプ式は撃ったあとにポンプの音
         if (equip.pumpAction) setTimeout(() => game.gunAudio.cue(equip, 'pump'), (equip.pumpDelaySeconds ?? 0.2) * 1000);
       }
       // 2026-12-16: 銃はすべて銃ごとの音（gunAudio）。持ってすぐの1発目は読み込み中で鳴らないことがある
+    });
+    // 弾の風切り音（2026-12-30 ユーザー指示）。銃声は変えずに、小さく重ねる
+    events.on('combat:attack', ({ equip }) => {
+      if (equip.ammo && equip.type !== 'bow') audio.play('shotWhoosh', { rate: 1.3 });
     });
     // 弾・矢が何かに当たって止まった: 外れた弾はたまに跳弾、矢は相手に刺さる音
     events.on('combat:landed', ({ equip, hit }) => {

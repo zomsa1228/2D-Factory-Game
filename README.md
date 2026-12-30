@@ -420,6 +420,7 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 | loop-grass / loop-desert-wind | 風に揺れる草木1、風が吹く1をループに加工 | 台地、荒地 |
 | loop-seagull / loop-calm-sea | カモメが鳴くビーチ、海岸4をループに加工 | 海辺の昼、浅瀬 |
 | tree-fall / refuel | 木材が落ちる破壊音（wall-destruction1）、水の流れ（water-flow1） | 木を取り尽くした、給油 |
+| arrow-release / shot-whoosh | 弓矢を放つ（arrow-release1）、ナイフを投げる（knife-throw1） | 矢を放つ、弾の風切り音 |
 | sword-gesture3 / knife-slash-1 | 剣の素振り3、ナイフで切る | 短剣を振る・当たる |
 | sniperrifle-boltaction1 / machinegun-magazine-remove1 / machinegun-magazine-set1 / machinegun-slide1 / handgun-out-bullets1 | 狙撃銃のボルトアクション、サブマシンガンの弾倉を外す・セット・ボルトリリース、拳銃の弾切れ | 銃（銃ごとの操作音が無いときの代わり） |
 | shotgun-pump / shell-load / clip-load | ショットガンのポンプアクション、弾倉に弾を込める（bullet-put1）の切り出し | ショットガン・リロード |

@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = 'fb239db09e24';
+const VERSION = '095a0b09a639';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -67,6 +67,7 @@ const PRECACHE = [
   "images/title-loop.mp4",
   "index.html",
   "manifest.webmanifest",
+  "sounds/arrow-release.mp3",
   "sounds/axe1.mp3",
   "sounds/axe2.mp3",
   "sounds/car-bump.mp3",
@@ -116,6 +117,7 @@ const PRECACHE = [
   "sounds/reverse-beep.mp3",
   "sounds/ricochet.mp3",
   "sounds/shell-load.mp3",
+  "sounds/shot-whoosh.mp3",
   "sounds/shotgun-pump.mp3",
   "sounds/sliding.mp3",
   "sounds/sn-alarm.mp3",

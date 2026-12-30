@@ -3147,7 +3147,7 @@ class Game {
     }
     this.combat.setCooldown(tick, equip);
     this.projectiles.fire({ equip, charge, ...shot });
-    if (equip.type !== 'bow') this.renderer.effects.muzzleFlash(shot.muzzle, shot.dirs[0]);
+    if (!fp && equip.type !== 'bow') this.renderer.effects.muzzleFlash(shot.muzzle, shot.dirs[0]);
     this.events.emit('combat:attack', { equip, origin: shot.eye });
     const item = this.hotbar.selectedEntry?.item;
     if (fp) fp.kick(equip);
