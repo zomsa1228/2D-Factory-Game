@@ -715,14 +715,14 @@ export function complexPieces(game) {
   return [...game.factory.buildings.values()].filter((building) => (building.y ?? 0) === (hub.y ?? 0) && spots.has(keyOf(building.typeId, building.x, building.z, building.rotation ?? 0)));
 }
 
-/** 敷地の中の木と岩をどける（木材は持ち物へ） */
-export function clearSite(game, x0, z0, width, depth) {
+/** 敷地の中の木と岩をどける（木材は持ち物へ。セーブを読み込むときは wood: false で、木材は渡さない） */
+export function clearSite(game, x0, z0, width, depth, { wood: gain = true } = {}) {
   for (let x = x0; x < x0 + width; x += 1) {
     for (let z = z0; z < z0 + depth; z += 1) {
       const id = game.grid.get(x, z)?.refId;
       if (!id) continue;
       if (id.startsWith('tree_') && !game.cutTrees.has(id)) {
-        const wood = game.trees.get(id)?.wood ?? 0;
+        const wood = gain ? game.trees.get(id)?.wood ?? 0 : 0;
         if (wood > 0) gainWood(game, wood, { x, z });
         game.cutTree(id);
       } else if (id.startsWith('rock_')) game.removeRock(id, x, z);
