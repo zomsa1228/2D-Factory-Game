@@ -538,7 +538,7 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
 
 /* ---------- 横長の画面のニューゲーム: バイオームを1列に並べ、はじめるボタンまで画面に収める ---------- */
 @media (orientation: landscape) and (min-width: 601px) {
-  .title-screen.is-newgame .title-side { width: min(420px, 100%); }
+  .title-screen.is-newgame .title-side { width: min(480px, 100%); }
   .title-newgame__sizes--biomes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .title-newgame__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
