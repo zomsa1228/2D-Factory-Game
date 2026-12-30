@@ -3544,7 +3544,7 @@ export class Panels {
       earSlider,
       el('p', { class: 'save-note', text: '工場の機械とベルトの音だけに効きます。機械は18マス、ベルトは10マスまで聞こえます。' }),
       el('p', { class: 'save-note', text: '効果音: 効果音ラボ（soundeffect-lab.info）' }),
-      el('p', { class: 'save-note', text: `BGM: zukisuzuki（zukisuzukibgm.com） ${BGM_CREDITS.join(' / ')}` }),
+      el('p', { class: 'save-note', text: `BGM: zukisuzuki（zukisuzukibgm.com） ${BGM_CREDITS.join(' / ')}、Suno で作成 Grassland 2` }),
     ]);
   }
 

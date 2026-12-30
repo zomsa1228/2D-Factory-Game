@@ -431,11 +431,12 @@ changelog/            更新履歴（1 版 1 ファイル、例: changelog/2.13.
 
 ### BGM
 
-BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可・クレジット任意。2026年4月以前のアーカイブ曲）。Hub を建てるまでは流れず、バイオームごとの環境音だけになります。
+BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可・クレジット任意。2026年4月以前のアーカイブ曲）。草原の Grassland 2 だけは [Suno](https://suno.com/) の無料プランで作った曲で、商用には使えません。Hub を建てるまでは流れず、バイオームごとの環境音だけになります。
 
 | 曲名 | 流れる場所 |
 |---|---|
-| Overflow | 草原・丘陵 |
+| Grassland 2（Suno で作成） | 草原 |
+| Overflow | 丘陵 |
 | Reaction | 台地 |
 | Investment | 砂漠・間欠泉 |
 | Sweet Dreams | 森林・疎林 |
