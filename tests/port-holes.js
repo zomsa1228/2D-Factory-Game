@@ -127,13 +127,13 @@ const run = async (browser, screen, options) => {
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${OUT}/port-holes-${screen}.png` });
   }
-  // 3. どのベルトの口も設備の外を向いている。ターミナルの燃料の口は、ベルトから燃料だけを受け取り、前のセーブで口の前に物があっても消えない
+  // 3. どの口も設備の外を向いている。ターミナルの燃料の口は、ベルトから燃料だけを受け取り、前のセーブで口の前に物があっても消えない
   const fuel = await page.evaluate(async () => {
     const { worldPorts, portOutsideCell } = await import('./src/systems/shapes.js');
     const { factory, data, saveSystem } = game;
     const inward = [];
     for (const def of data.buildings.values()) {
-      for (const port of worldPorts(def, { x: 0, z: 0, y: 0, rotation: 0 }).filter((entry) => entry.kind === 'item')) {
+      for (const port of worldPorts(def, { x: 0, z: 0, y: 0, rotation: 0 })) {
         const cell = portOutsideCell(port);
         if (cell.x >= 0 && cell.x < def.size.width && cell.z >= 0 && cell.z < def.size.depth) inward.push(`${def.id}:${port.index}`);
       }
@@ -168,13 +168,43 @@ const run = async (browser, screen, options) => {
         blocker = factory.place('wall', cell.x, cell.z, 0, null, { free: true, y }).building?.id ?? factory.place('storage', cell.x, cell.z, 0, null, { free: true, y }).building?.id;
       }
     });
+    // 貨物駅の液体の口: まわりと中のどこかにパイプを置いて、荷物用の入口と出口につながり、液体が通るか
+    const stations = [0, 1, 2, 3].map((rotation) => {
+      const y = T.y + 20 + rotation * 6;
+      // 外周の丘の上には置けないので、丘の無い8×8を探す
+      const spots = Array.from({ length: 121 }, (_, i) => [T.px - 24 + (i % 11) * 4, T.pz - 24 + Math.floor(i / 11) * 4]);
+      const [x, z] = spots.find(([sx, sz]) => Array.from({ length: 64 }, (_, i) => factory.grid.get(sx + (i % 8), sz + Math.floor(i / 8))?.refId).every((id) => id !== 'border'));
+      for (let dx = -9; dx < 10; dx += 1) for (let dz = -9; dz < 10; dz += 1) factory.place('foundation', x + dx, z + dz, 0, null, { free: true, y });
+      const station = factory.place('freight_station', x, z, rotation, null, { free: true, y }).building;
+      if (!station) return { rotation, placed: factory.checkPlacement('freight_station', x, z, rotation, { y, ignoreCost: true }).reason };
+      const pipes = {};
+      for (let dx = -9; dx < 10; dx += 1) for (let dz = -9; dz < 10; dz += 1) for (const turn of [0, 1]) {
+        const pipe = factory.place('pipe_mk1', x + dx, z + dz, turn, null, { free: true, y }).building;
+        if (!pipe) continue;
+        factory.fluids.dirty = true;
+        factory.fluids.rebuild();
+        const hit = (factory.fluids.attachments.get(station.id) ?? []).find((entry) => entry.port.role !== 'fuel' && entry.network.cells.some((cell) => cell.buildingId === pipe.id) && !pipes[entry.port.io]);
+        if (hit) { pipes[hit.port.io] = pipe.id; break; }
+        factory.remove(pipe.id);
+      }
+      const network = (io) => { factory.fluids.dirty = true; factory.fluids.rebuild(); return factory.fluids.attachments.get(station.id).find((entry) => entry.port.role !== 'fuel' && entry.port.io === io)?.network; };
+      station.stationMode = 'load';
+      const into = network('in');
+      if (into) Object.assign(into, { fluid: 'water', amount: into.capacity });
+      for (let i = 0; i < 30; i += 1) factory.fluids.tick();
+      const got = station.fluidIn?.amount ?? 0;
+      station.fluidOut = { item: 'water', amount: 50 };
+      for (let i = 0; i < 30; i += 1) factory.fluids.tick();
+      return { rotation, placed: true, in: Boolean(pipes.in), out: Boolean(pipes.out), got, sent: 50 - (station.fluidOut?.amount ?? 0) };
+    });
     const ids = [...factory.buildings.keys()].sort();
     const loaded = saveSystem.loadFromText(saveSystem.exportText(), { force: true });
     const after = [...game.factory.buildings.keys()].sort();
-    return { inward, terminals, blocker, loaded, kept: after.join() === ids.join(), counts: [ids.length, after.length] };
+    return { inward, terminals, stations, blocker, loaded, kept: after.join() === ids.join(), counts: [ids.length, after.length] };
   });
-  check(`${screen} どのベルトの口も設備の外を向いている`, fuel.inward.length === 0, fuel.inward);
+  check(`${screen} どの口も設備の外を向いている`, fuel.inward.length === 0, fuel.inward);
   check(`${screen} ターミナルの燃料の口に、ベルトから燃料だけが入る`, fuel.terminals.length === 4 && fuel.terminals.every((entry) => entry.belt && entry.fuel && entry.amount === 1 && !entry.other), fuel.terminals);
+  check(`${screen} 貨物駅の液体の入口と出口に、パイプがつながって液体が通る`, fuel.stations.length === 4 && fuel.stations.every((entry) => entry.in && entry.out && entry.got > 0 && entry.sent > 0), fuel.stations);
   check(`${screen} 口の前に物があるセーブを読み込んでも、何も消えない`, Boolean(fuel.blocker) && fuel.kept, fuel);
 
   check(`${screen} エラーが出ない`, errors.length === 0, errors);
