@@ -35,7 +35,7 @@ import { Inventory } from './systems/inventory.js';
 import { Factory } from './systems/factory.js';
 import { ManualMining } from './systems/manualMining.js';
 import { HubSystem, buildHubComplex, clearSite } from './systems/hub.js';
-import { GIANT_HUB_ID } from './systems/giantHub.js';
+import { GIANT_HUB_ID, GIANT_HUB_SIZE } from './systems/giantHub.js';
 import { MapPoints } from './systems/mapPoints.js';
 import { BuildMemo } from './systems/buildMemo.js';
 import { StorySystem } from './systems/story.js';
@@ -325,7 +325,7 @@ class Game {
     this.renderer.isTreeCut = (id) => this.cutTrees.has(id);
     this.renderer.isGrassPicked = (id) => this.pickedGrass.has(id);
     this.renderer.removedRocks = this.removedRocks;
-    this.renderer.isCoverBlocked = (x, z) => Boolean(this.grid.get(x, z)) || this.factory.hasGroundFoundation(x, z) || this.factory.challengeAreas.has(`${x},${z}`) || this.factory.giantHub.contains(x, z);
+    this.renderer.isCoverBlocked = (x, z) => Boolean(this.grid.get(x, z)) || this.factory.hasGroundFoundation(x, z) || this.factory.challengeAreas.has(`${x},${z}`) || this.factory.giantHub.wasSite(x, z);
     this.renderer.buildTerrain(this.worldConfig, this.layout);
     this.farmRenderer = new FarmRenderer(this.scene, this);
     this.enemyRenderer = new EnemyRenderer(this.scene, this);
@@ -430,7 +430,7 @@ class Game {
       this.overlay?.showDamage(target.center, amount, killed);
       if (this.fpAim?.eyeMode) this.fpAim.showHit(killed);
     });
-    this.renderer.isFloorCell = (x, z) => this.factory.foundationAt.has(`${x},${z}`) || this.factory.giantHub.contains(x, z);
+    this.renderer.isFloorCell = (x, z) => this.factory.foundationAt.has(`${x},${z}`) || this.factory.giantHub.wasSite(x, z);
     this.renderer.groundLevelAt = (x, z) => this.factory.groundLevel(x, z);
     this.renderer.isUnderground = (x, z, y) => this.factory.isUnderground(x, z, y);
     this.renderer.hubPartList = () => this.factory.giantHub.standingParts();
@@ -729,7 +729,7 @@ class Game {
 
   /** その草が今取れるか（取っていない・上に設備や土台がない） */
   canPickGrass(grass) {
-    return !this.pickedGrass.has(grass.id) && !this.grid.get(grass.x, grass.z) && !this.factory.hasGroundFoundation(grass.x, grass.z) && !this.factory.giantHub.contains(grass.x, grass.z);
+    return !this.pickedGrass.has(grass.id) && !this.grid.get(grass.x, grass.z) && !this.factory.hasGroundFoundation(grass.x, grass.z) && !this.factory.giantHub.wasSite(grass.x, grass.z);
   }
 
   /** その草から採れる種。草の場所で決まるので、摘む前の表示と採れる物が必ず同じになる */
@@ -1082,6 +1082,7 @@ class Game {
     this.caveExplorer.loadFrom(saved); // 入口を、建物と重ならない所に決める（建物を置く前に）
     this.restoreTrees(saved.world?.cutTrees ?? [], saved.world?.treeWood ?? {});
     this.restoreRemovedRocks(saved.world?.removedRocks);
+    this.clearHubSites(saved);
     // 古いセーブにない「最初から解放」の設備も解放しておく
     this.factory.unlocked = new Set([...saved.factory.unlocked, ...[...this.data.buildings.values()].filter((def) => def.unlockedAtStart).map((def) => def.id)]);
     // 「新」の印はセーブに残っている分だけ（2.38.0 より前のセーブには無い）
@@ -1205,7 +1206,7 @@ class Game {
     // 旧い銃（コスト制）に付けていたアタッチメントを持ち物へ戻す（gunMigration.js）
     for (const id of saved.gunMigrationReturned ?? []) if (this.data.items.has(id) && this.inventory.add(id, 1) < 1) this.factory.cloud.add(id, 1);
     this.setCreative(Boolean(saved.creative), { silent: true });
-    this.restoreTrees(saved.world?.cutTrees ?? [], saved.world?.treeWood ?? {});
+    this.restoreTrees([...this.cutTrees], saved.world?.treeWood ?? {}); // Hub の敷地で消した木も含む
     this.restoreRemovedRocks(saved.world?.removedRocks);
     this.restoreGrass(saved.world?.pickedGrass);
     this.player.loadFrom(saved.player);
@@ -1325,6 +1326,17 @@ class Game {
     // 中に立っていたら外へ出す
     const spot = this.freeSpotNear(this.player.position);
     if (spot) Object.assign(this.player.position, spot);
+  }
+
+  /** 巨大Hubを建てた敷地（今の Hub と、撤去した跡地）の木と岩を、設備を置く前に消す。切った木の記録が無いセーブでも生えないように */
+  clearHubSites(saved) {
+    const { giantHub } = this.factory;
+    const { width, depth } = GIANT_HUB_SIZE;
+    giantHub.sites.clear();
+    for (const site of [...(saved.world?.hubSites ?? []), ...saved.factory.buildings.filter((building) => building.typeId === GIANT_HUB_ID)]) {
+      giantHub.addSite(site);
+      clearSite(this, site.x, site.z, width, depth, { wood: false });
+    }
   }
 
   /** 前のセーブで Hub の床にあった、今は置けない設備を片付ける（仕様 #831） */

@@ -116,13 +116,18 @@ export class GiantHub {
     this.clearObstacles = null;
     /** 前の Hub の空いた床に置いていた設備の記録（セーブに入る） */
     this.record = [];
+    /** 巨大Hubを建てたことのある敷地。"x,z" → 左下のマス（セーブに入る）。撤去しても草木を生やさない */
+    this.sites = new Map();
     /** 今建っている本体。毎Tick・毎マス見るので覚えておく */
     this.core = null;
     this.parts = new Map();
     this.syncedKey = null;
     this.buildReserved();
     factory.events.on('building:placed', (building) => {
-      if (building.typeId === GIANT_HUB_ID) this.core = building;
+      if (building.typeId === GIANT_HUB_ID) {
+        this.core = building;
+        this.addSite(building);
+      }
       else if (building.hubKey) this.parts.set(building.hubKey, building);
     });
     factory.events.on('building:removed', ({ building, replaced }) => {
@@ -168,6 +173,16 @@ export class GiantHub {
   /** 敷地の中のマスか */
   contains(x, z, core = this.core) {
     return Boolean(core) && x >= core.x && z >= core.z && x < core.x + W && z < core.z + D;
+  }
+
+  addSite({ x, z }) {
+    this.sites.set(`${x},${z}`, { x, z });
+  }
+
+  /** 巨大Hubを建てたことのある敷地のマスか（撤去した後も true） */
+  wasSite(x, z) {
+    for (const site of this.sites.values()) if (this.contains(x, z, site)) return true;
+    return false;
   }
 
   /** 点が射撃場の中か（射撃場が建っているときだけ） */
