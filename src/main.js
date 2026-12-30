@@ -331,6 +331,7 @@ class Game {
     this.enemyRenderer = new EnemyRenderer(this.scene, this);
     this.playerModel = this.renderer.createPlayer();
     this.cameraRig = new CameraRig(this.scene, this.engine, { ...data.config.camera, maxZ: data.config.rendering.viewDistance });
+    this.renderer.setupGlow(this.cameraRig.camera);
     if (DistanceBlur.isSupported(this.engine)) {
       const { blurStart, blurEnd, blurPixels } = data.config.rendering;
       const rig = this.cameraRig;

@@ -195,6 +195,30 @@ export class WorldRenderer {
     imageProcessing.vignetteColor = new Color4(0.1, 0.12, 0.16, 0);
   }
 
+  /**
+   * ランプ・炉・画面の光を周りへにじませる（Babylon.js の GlowLayer、仕様 #673）。
+   * 標準のままだと景色を全部もう一度描くので、光る物と、光を隠す大きな物（設備・地形・洞窟）だけを描いて軽くする。
+   * 手前に重ねるグループ（目印・一人称の手）は、にじみの後に描く
+   */
+  setupGlow(camera) {
+    const glow = new BABYLON.GlowLayer('lamp_glow', this.scene, { mainTextureRatio: 0.25, blurKernelSize: 16, camera, renderingGroupId: 0 });
+    glow.intensity = 0.8;
+    const isLit = ({ material, renderingGroupId }) => {
+      const color = material?.emissiveColor;
+      return Boolean(color && material.disableLighting && material.alpha === 1 && !renderingGroupId)
+        && !material.name.startsWith('cave_') // 洞窟の岩は、光ではなく焼き込んだ明るさ
+        && Math.max(color.r, color.g, color.b) > 0.5;
+    };
+    const hidesLight = (mesh) => !mesh.renderingGroupId && (mesh.metadata?.pickType === 'building' || /^(terrain|cave)/.test(mesh.name));
+    glow.customEmissiveTextureSelector = () => null;
+    glow.customEmissiveColorSelector = (mesh, subMesh, material, result) => {
+      if (isLit(mesh)) result.set(material.emissiveColor.r, material.emissiveColor.g, material.emissiveColor.b, 1);
+      else result.set(0, 0, 0, 1);
+    };
+    glow.mainTexture.getCustomRenderList = (layer, list, length) => list.slice(0, length).filter((mesh) => isLit(mesh) || hidesLight(mesh));
+    this.glow = glow;
+  }
+
   /** モデル内のメッシュを影を落とす物として登録する */
   addShadowCaster(node) {
     const meshes = node.getChildMeshes ? node.getChildMeshes(false) : [];
@@ -2217,7 +2241,7 @@ export class WorldRenderer {
         parts.push({ source, matrix: mesh.computeWorldMatrix(true).clone() });
       }
     }
-    if (!parts.length && this.transportBatch?.has(building.id)) parts.push(...this.transportBatch.partsOf(building.id));
+    if (this.transportBatch?.has(building.id)) parts.push(...this.transportBatch.partsOf(building.id));
     // パイプは thin instance でまとめ描きしている。何番目かを設備IDから探して、その行列で重ねる
     if (!parts.length && entry.def?.kind === 'pipe') {
       for (const mesh of this.scene.meshes) {
