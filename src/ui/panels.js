@@ -37,8 +37,6 @@ import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey, FP_FOV
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
 import { GEAR_SLOTS } from '../systems/gear.js';
 import { TOOL_TARGETS } from '../systems/handTools.js';
-import { readTuning } from '../core/tuning.js';
-import { TuningEditor } from '../editor/tuningEditor.js';
 import { readInstalledMods, writeInstalledMods, parseModText, SAMPLE_MOD } from '../core/modLoader.js';
 import { SCALE_MAX, SCALE_MIN, autoViewScale, confirmViewScale, textZoom, viewMetrics, viewScale } from './viewScale.js';
 
@@ -3494,35 +3492,7 @@ export class Panels {
     if (rerender && had && this.current?.kind === 'options') this.render();
   }
 
-  /** 数値エディタの入口（2026-12-25 ユーザー「アクセスをオプションのModから」） */
-  renderTuningEntry() {
-    const { game } = this;
-    const tuning = readTuning();
-    const count = Object.keys(tuning).length;
-    const loaded = game.data.tuning;
-    const waiting = loaded && JSON.stringify(tuning) !== JSON.stringify(loaded);
-    return el('section', { class: 'tuning-entry' }, [
-      el('h3', { class: 'panel__section', text: '数値エディタ' }),
-      el('p', { class: 'save-note', text: `敵・自然・主人公の数値と、レシピ・フェーズの中身を、別の画面で変えられます。${count ? `今は${count}件変えています。` : ''}` }),
-      waiting ? el('p', { class: 'save-note', text: '変えた値は、まだこのワールドに入っていません。再読み込みすると効きます（セーブしてから再読み込みします）。' }) : null,
-      el('div', { class: 'panel__actions' }, [
-        el('button', { class: 'btn', type: 'button', onclick: () => {
-          const scroll = this.panel.scrollTop;
-          new TuningEditor(this.overlay.parentElement, {
-            onClick: () => game.audio?.play?.('click'),
-            onClose: () => {
-              if (!this.isOpen) return;
-              this.render();
-              this.panel.scrollTop = scroll;
-            },
-          });
-        }, text: '数値エディタを開く' }),
-        waiting ? el('button', { class: 'btn', type: 'button', onclick: () => this.reloadToApply(), text: '再読み込みして反映' }) : null,
-      ]),
-    ]);
-  }
-
-  /** セーブしてから開き直す（Mod・数値エディタの変更を効かせる） */
+  /** セーブしてから開き直す（Mod の変更を効かせる） */
   async reloadToApply() {
     const { saveSystem } = this.game;
     saveSystem.saveToBrowser();
@@ -3530,14 +3500,13 @@ export class Panels {
     window.location.reload();
   }
 
-  /** Modタブ: 数値エディタの入口、有効なModと、Mod管理（追加・有効/無効・削除） */
+  /** Modタブ: 有効なModと、Mod管理（追加・有効/無効・削除） */
   renderOptionsMods() {
     const game = this.game;
     // Mod の追加・削除はゲームのデータを読み込むときに効くので、タイトルでは出さない
-    if (game.isTitleHost) return [this.renderTuningEntry(), el('p', { class: 'save-note', text: 'Modの追加と削除は、ワールドを始めてからこのタブでできます。' })];
+    if (game.isTitleHost) return [el('p', { class: 'save-note', text: 'Modの追加と削除は、ワールドを始めてからこのタブでできます。' })];
     const lastReport = game.lastCompatibilityReport;
     return [
-      this.renderTuningEntry(),
       el('p', { class: 'save-note', text: game.data.mods.active.length ? `有効なMod: ${game.data.mods.active.map((mod) => `${mod.name}（${mod.version}）`).join('、')}` : '有効なModはありません。' }),
       lastReport ? el('p', { class: 'save-note save-note--warn', text: `前回の自動読み込みで取り除いたもの:\n${describeCompatibility(lastReport)}` }) : null,
       el('p', { class: 'save-note', text: 'ベースのファイルを書き換えずに、JSONでアイテム・レシピ・設備・フェーズを足せます。IDは「modのid:名前」の形にすると衝突しません。' }),

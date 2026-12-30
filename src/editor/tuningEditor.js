@@ -1,15 +1,15 @@
 /**
  * tuningEditor.js
  * 数値エディタ: 敵・自然・主人公の細かい数値を、ゲームとは別の画面で変えるツール（2026-12-25 ユーザー決定
- * 「別画面のエディタ」「エディタ別ツールとして内蔵してね」「アクセスをオプションのModから」）。
+ * 「別画面のエディタ」「エディタ別ツールとして内蔵してね」）。
  * レシピ（材料・数量・時間）とフェーズ（納品物・数量・解放する設備）も変えられる（2026-12-30、仕様 #844）。
- * オプションの Mod タブから開く（タイトルでもゲーム中でも同じ）。
- * 変えた値はその場でこの端末に保存され、次にワールドを始めたときから効く（値の一覧と当て方は core/tuning.js）。
+ * 開けるのはタイトルのニューゲーム画面だけ。変えた値は作るワールドのセーブに入り、後からは変えられない（2026-12-30 ユーザー決定。
+ * 値の一覧と当て方は core/tuning.js）。
  */
 import { el } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { showConfirmDialog } from '../ui/confirmDialog.js';
-import { TUNING_TABS, fieldsByPath, readTuning, same, stuckSteps, tuningGroups, tuningProblem, tuningSource, tuningText, usableTuning, writeTuning } from '../core/tuning.js';
+import { TUNING_TABS, fieldsByPath, same, stuckSteps, tuningGroups, tuningProblem, tuningSource, tuningText, usableTuning } from '../core/tuning.js';
 
 const loadJson = async (path) => {
   const response = await fetch(path);
@@ -28,21 +28,20 @@ const FILES = {
 };
 
 const NOTES = {
-  nature: '木や石を増やすと、もう建てた物と重なることがあります。増やすときは新しいワールドで試してください。前の版の小さいワールドでは、木と石の量は変わりません。',
-  recipes: '材料を替えると、動いている工場では前の材料がベルトに残って止まることがあります。残った物は取り除いてください。',
-  phases: 'フェーズ1から先の課題です。課題の題名と説明の文は変わりません。もう解放した設備は、別の課題へ移しても使えます。',
+  phases: 'フェーズ1から先の課題です。課題の題名と説明の文は変わりません。',
 };
 
 export class TuningEditor {
   /**
    * @param {HTMLElement} root 出す場所
-   * @param {{ onClose: () => void, onClick: () => void }} options
+   * @param {{ values: object, onChange: (values: object) => void, onClose: () => void, onClick: () => void }} options
    */
-  constructor(root, { onClose, onClick }) {
+  constructor(root, { values, onChange, onClose, onClick }) {
+    this.onChange = onChange;
     this.onClose = onClose;
     this.onClick = onClick;
     this.tab = TUNING_TABS[0].id;
-    this.values = {};
+    this.values = values;
     this.rows = new Map();
     this.sections = {}; // タブごとの、選んでいる設備・フェーズ
     this.tabs = el('div', { class: 'tuning__tabs', role: 'tablist', 'aria-label': '数値の種類' }, TUNING_TABS.map(({ id, name }) => el('button', {
@@ -56,7 +55,7 @@ export class TuningEditor {
     this.root = el('section', { class: 'tuning', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tuning-title' }, [
       el('header', { class: 'tuning__head' }, [
         el('h2', { class: 'tuning__title', id: 'tuning-title', text: '数値エディタ' }),
-        el('p', { class: 'tuning__lead', text: '変えた値はこの端末に保存され、次にワールドを始めたときから効きます。' }),
+        el('p', { class: 'tuning__lead', text: 'これから作るワールドだけに効きます。作った後は変えられません。' }),
         el('button', { class: 'ui-close-x', type: 'button', 'aria-label': '閉じる', title: '閉じる', onclick: () => { this.onClick(); this.close(); } }, [icon('x', { size: 18 })]),
       ]),
       this.tabs,
@@ -93,7 +92,7 @@ export class TuningEditor {
       return;
     }
     this.fields = fieldsByPath(this.groups);
-    this.values = usableTuning(this.fields, readTuning());
+    this.values = usableTuning(this.fields, this.values);
     this.showTab(this.tab);
     this.refreshFoot();
   }
@@ -211,7 +210,7 @@ export class TuningEditor {
       reset.hidden = !changed && !problem;
       plain.hidden = !reset.hidden;
       error.hidden = !problem;
-      error.textContent = problem ? `${problem}（保存していません）` : '';
+      error.textContent = problem ? `${problem}（変えていません）` : '';
     };
     refresh();
     return { row, refresh };
@@ -322,40 +321,36 @@ export class TuningEditor {
     plain.hidden = !reset.hidden;
     input.setAttribute('aria-invalid', String(Boolean(problem)));
     error.hidden = !problem;
-    error.textContent = problem ? `${problem}（保存していません）` : '';
+    error.textContent = problem ? `${problem}（変えていません）` : '';
   }
 
   set(field, value) {
     this.refreshRow(field, this.store(field, value));
   }
 
-  /** @returns {string} 保存できない理由。保存したら空文字 */
+  /** @returns {string} その値にできない理由。変えたら空文字 */
   store(field, value) {
     const problem = tuningProblem(this.fields, this.values, field.path, value);
     if (problem) return problem;
     const next = { ...this.values, [field.path]: value };
     if (same(value, field.standard)) delete next[field.path];
-    if (!this.save(next)) return 'この端末に保存できませんでした';
+    this.save(next);
     this.refreshEntries();
     return '';
   }
 
   save(values) {
-    if (!writeTuning(values)) {
-      this.refreshFoot('この端末に保存できませんでした。ブラウザの保存が止められていないか確かめてください。', true);
-      return false;
-    }
     this.values = values;
+    this.onChange(values);
     this.copyText.hidden = true;
     this.refreshFoot();
-    return true;
   }
 
   get changedCount() {
     return Object.keys(this.values).length;
   }
 
-  refreshFoot(text = this.changedCount ? `${this.changedCount}件変えています（保存済み）` : '全部標準の値です', warn = false) {
+  refreshFoot(text = this.changedCount ? `${this.changedCount}件変えています` : '全部標準の値です', warn = false) {
     this.status.textContent = text;
     this.status.classList.toggle('is-warn', warn);
     this.resetButton.disabled = this.changedCount === 0;
@@ -368,7 +363,7 @@ export class TuningEditor {
       text: `変えた ${this.changedCount}件の値が消えます。残したいときは、先に「変えた値をコピーする」を押してください。`,
       confirm: '標準に戻す',
       onConfirm: () => {
-        if (!this.save({})) return;
+        this.save({});
         this.showTab(this.tab);
         this.refreshFoot('標準の値に戻しました');
       },

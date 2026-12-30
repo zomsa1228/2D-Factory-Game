@@ -9,6 +9,7 @@
  * 描画が重くなっても 2 のTickの長さは変えない（仕様2-3・2-5・24-1）。
  */
 import { FrameScheduler } from './core/frameScheduler.js';
+import { tuningOfSave } from './core/tuning.js';
 import { loadGameData } from './core/dataLoader.js';
 import { generateItemIcons } from './ui/itemIcons.js';
 import { FixedStepLoop } from './core/fixedStepLoop.js';
@@ -548,12 +549,14 @@ class Game {
     this.startNewWorld();
     if (this.pendingWorld?.saveText) {
       // 別のワールドのセーブを読み込むために開き直した
+      this.openingSave = true; // もうそのワールドで開き直してある。applySave がまた開き直さないように
       try {
         this.saveSystem.loadFromText(this.pendingWorld.saveText, { force: true });
         this.hud.toast('セーブデータを読み込みました', 'good');
       } catch (error) {
         this.hud.toast(error.message, 'warn');
       }
+      this.openingSave = false;
     } else if (this.benchmarkMode) {
       // ベンチマーク用のワールド: 前のセーブには触らない
     } else if (this.pendingWorld?.settings) {
@@ -924,7 +927,7 @@ class Game {
 
   resetWorld() {
     // 切った木なども元に戻すため、同じワールド設定で開き直す
-    this.switchWorld({ size: this.worldConfig.size, seed: this.worldConfig.seed, generator: this.worldConfig.generator });
+    this.switchWorld({ size: this.worldConfig.size, seed: this.worldConfig.seed, generator: this.worldConfig.generator, tuning: this.data.tuning });
   }
 
   /** セーブデータを適用する（saveSystem から呼ばれる） */
@@ -1058,10 +1061,11 @@ class Game {
     const sameWorld = world.seed === this.worldConfig.seed && (world.size
       ? world.size === this.worldConfig.size
       : (world.sizeX ?? 64) === this.worldConfig.sizeX) && (world.generator ?? 1) === (this.worldConfig.generator ?? 1);
+    const sameTuning = JSON.stringify(tuningOfSave(saved)) === JSON.stringify(this.data.tuning);
     const cut = new Set(world.cutTrees ?? []);
     const regrow = !this.layout.chunked && [...this.cutTrees].some((id) => !cut.has(id));
-    if ((!sameWorld || regrow) && !this.pendingWorld?.saveText) {
-      // 地形・木を作り直すため、そのワールドで開き直してから読み込む
+    if ((!sameWorld || !sameTuning || regrow) && !this.openingSave) {
+      // 地形・木を作り直し、数値エディタの値を入れ直すため、そのワールドで開き直してから読み込む
       this.switchWorld({ size: world.size ?? sizeNameOf(this.data.config.world, world.sizeX), seed: world.seed, generator: world.generator ?? 1 }, text ?? toAsciiJson(saved));
       return;
     }
@@ -4069,6 +4073,20 @@ function launch() {
       boot(start, title.audio);
     },
   });
+  window.titleScreen = title; // デバッグ・試験用
+}
+
+/** これから始めるワールドの、数値エディタで変えた値（ワールドごと。セーブに入っている） */
+function worldTuning(start) {
+  if (start?.kind === 'benchmark') return {}; // 標準の値で測る
+  const pending = start?.kind === 'new' || start?.kind === 'load' ? start : readPendingWorld();
+  const text = pending ? pending.saveText : saveStore.get();
+  if (!text) return pending?.settings?.tuning ?? {};
+  try {
+    return tuningOfSave(JSON.parse(text));
+  } catch {
+    return {}; // 読めないセーブの知らせは、読み込むときに出る
+  }
 }
 
 /**
@@ -4098,9 +4116,8 @@ async function boot(start = null, audio = null) {
   try {
     if (typeof BABYLON === 'undefined') throw new Error('Babylon.js を読み込めませんでした。ネットワーク接続を確認してください。');
     setProgress(0.02, 'データを読み込んでいます…');
-    const data = await loadGameData({ tuned: start?.kind !== 'benchmark' });
-    setProgress(0.08, 'セーブデータを確認しています…');
-    await saveStore.init();
+    await saveStore.init(); // 数値エディタの値はセーブにあるので、先に読む
+    const data = await loadGameData({ tuning: worldTuning(start) });
     setProgress(0.1, 'アイテムを準備しています…');
     await paint();
     await generateItemIcons(data);

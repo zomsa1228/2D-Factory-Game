@@ -197,6 +197,7 @@ export class SaveSystem {
       cubeVersion: 1, // 2.28.0（#740）: 斜めブロック・斜面の立方体を1つにした。無いセーブは、浮いた坂の下に付いていた1段分をブロックに直す（main.restoreRampBases）
       gasVersion: GAS_VERSION, // 2.43.0: アンモニアは混合機、石油コークスから一酸化炭素（fuelMigration.js の migrateGasRecipes）
       creative: game.creative,
+      tuning: game.data.tuning, // 数値エディタで変えた値。ワールドを作るときに決まる（2026-12-30）
       mods: game.data.mods.active,
       loadGuard: game.loadGuard?.toJSON() ?? null,
     };
