@@ -4,10 +4,10 @@
 
 ---
 
-## Babylon.js 8.40.0 / babylonjs-loaders 8.40.0
+## Babylon.js 9.40.0 / babylonjs-loaders 9.40.0
 
 - 配布元: https://www.babylonjs.com/ ・ https://github.com/BabylonJS/Babylon.js
-- 読み込み: `vendor/babylonjs/` に同梱（npm の babylonjs 8.40.0 の babylon.js、babylonjs-loaders 8.40.0 の babylonjs.loaders.min.js。ライセンス本文の写しは vendor/babylonjs/LICENSE.md）
+- 読み込み: `vendor/babylonjs/` に同梱（npm の babylonjs 9.40.0 の babylon.js、babylonjs-loaders 9.40.0 の babylonjs.loaders.min.js。ライセンス本文の写しは vendor/babylonjs/LICENSE.md）
 - ライセンス: Apache License 2.0（本文は下の「Apache License 2.0」）
 
 NOTICE（babylonjs パッケージの NOTICE.md）:

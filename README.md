@@ -15,7 +15,7 @@ python3 -m http.server 8000
 # ブラウザで http://localhost:8000/index.html を開く
 ```
 
-Babylon.js（`vendor/babylonjs/`、8.40.0）とフォント（`vendor/fonts/`）は同梱しているので、ネットにつながっていなくても動きます。URL に `?seed=好きな文字` を付けるとタイトル画面を飛ばしてそのシードでワールドを作り、`?creative=1` を付けるとクリエイティブモードで始まります（`?title=0` でもタイトル画面を飛ばせます）。
+Babylon.js（`vendor/babylonjs/`、9.40.0）とフォント（`vendor/fonts/`）は同梱しているので、ネットにつながっていなくても動きます。URL に `?seed=好きな文字` を付けるとタイトル画面を飛ばしてそのシードでワールドを作り、`?creative=1` を付けるとクリエイティブモードで始まります（`?title=0` でもタイトル画面を飛ばせます）。
 
 ### タイトル画面
 
@@ -466,8 +466,8 @@ BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可�
 
 | ライブラリ | 用途 | 著作権者 | ライセンス | 入れ方 |
 |---|---|---|---|---|
-| Babylon.js 8.40.0（https://www.babylonjs.com/ ） | 3D描画 | Copyright 2023 The Babylon.js team | Apache License 2.0 | `vendor/babylonjs/` に同梱 |
-| babylonjs-loaders 8.40.0 | 主人公の GLB の読み込み | Copyright 2023 The Babylon.js team | Apache License 2.0 | `vendor/babylonjs/` に同梱 |
+| Babylon.js 9.40.0（https://www.babylonjs.com/ ） | 3D描画 | Copyright 2023 The Babylon.js team | Apache License 2.0 | `vendor/babylonjs/` に同梱 |
+| babylonjs-loaders 9.40.0 | 主人公の GLB の読み込み | Copyright 2023 The Babylon.js team | Apache License 2.0 | `vendor/babylonjs/` に同梱 |
 | jsQR 1.4.0（https://github.com/cozmo/jsQR ） | セーブ転送の QR コード読み取り | Copyright (c) Cosmo Wolfe | Apache License 2.0 | `src/lib/jsqr.min.js`（改変なし） |
 | qrcode-generator 1.4.4（https://github.com/kazuhikoarase/qrcode-generator ） | セーブ転送の QR コード表示 | Copyright (c) 2009 Kazuhiko Arase | MIT License | `src/lib/qrcode.min.js`（改変なし） |
 
