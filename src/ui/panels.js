@@ -3676,6 +3676,8 @@ export class Panels {
       nameInput.value = name;
       this.game.worldConfig.name = name;
       const saved = saveSystem.saveToBrowser();
+      if (saved !== false) savedAtNode.textContent = formatSaveDate(saveSystem.lastSavedAt ?? new Date());
+      lastSavedNote.textContent = lastSavedText();
       setStatus(saved === false ? 'ワールド名を変えましたが、保存できませんでした' : 'ワールド名を保存しました', saved === false ? 'warn' : 'good');
     } });
     const lastSavedText = () => (saveSystem.lastSavedAt ? `最終保存 ${formatSaveDate(saveSystem.lastSavedAt)}` : 'まだ保存していません');

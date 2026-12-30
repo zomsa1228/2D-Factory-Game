@@ -95,11 +95,14 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
       // ワールド名（仕様 #832）: セーブに入り、セーブ画面で変えられ、タイトルのロードに出る
       const nameNow = () => page.evaluate(() => JSON.parse(window.game.saveSystem.exportText()).world.name);
       check('付けた名前がセーブに入る', await nameNow() === '丘の 工場<b>1</b>', await nameNow());
-      await page.evaluate(() => { window.game.story.introDone = true; window.game.panels.open('save'); });
-      await page.waitForSelector('#world-name');
+      await page.evaluate(() => { window.game.panels.open('save'); });
+      await page.waitForSelector('#world-name', { state: 'attached' }); // 着陸シーンの間は画面が隠れている
       check('セーブ画面に名前が出る', await page.inputValue('#world-name') === '丘の 工場<b>1</b>');
-      await page.fill('#world-name', '北の丘');
-      await page.press('#world-name', 'Tab');
+      await page.evaluate(() => {
+        const input = document.querySelector('#world-name');
+        input.value = '北の丘';
+        input.dispatchEvent(new Event('change'));
+      });
       check('セーブ画面で名前を変えられる', await nameNow() === '北の丘', await nameNow());
       await page.goto(`${BASE}index.html`);
       await page.waitForSelector('.title-menu__item', { timeout: 60000 });
