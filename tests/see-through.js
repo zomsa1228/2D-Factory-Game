@@ -10,6 +10,7 @@ const OUT = process.env.OUT_DIR;
   const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${ok ? '' : JSON.stringify(extra)}`); if (!ok) fails += 1; };
   const errors = [];
   const page = await (await browser.newContext({ viewport: { width: 900, height: 540 }, serviceWorkers: 'block' })).newPage();
+  await require('./no-talk')(page);
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('https://fonts.**', (route) => route.abort());
   // 決まった場所の地形を使うので、前の地形（生成5）のワールドで確かめる

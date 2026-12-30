@@ -28,6 +28,7 @@ const count = ([x0, z0]) => {
   const errors = [];
   const open = async () => {
     const page = await (await browser.newContext({ viewport: { width: 640, height: 400 }, serviceWorkers: 'block' })).newPage();
+    await require('./no-talk')(page);
     page.on('pageerror', (error) => errors.push(error.message));
     await page.route('https://fonts.**', (route) => route.abort());
     await page.goto(`${BASE}index.html?title=0&seed=12345`);

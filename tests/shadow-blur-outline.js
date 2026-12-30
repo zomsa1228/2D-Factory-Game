@@ -11,6 +11,7 @@ const check = (name, ok, info = '') => { if (!ok) failed += 1; console.log(`${ok
   const screens = [['PC', { viewport: { width: 900, height: 540 } }], ['スマホ', devices['Pixel 7']]];
   await Promise.all(screens.filter(([name]) => !process.env.SCREEN || process.env.SCREEN === name).map(async ([screen, options]) => {
     const page = await (await browser.newContext({ ...options, serviceWorkers: 'block' })).newPage();
+    await require('./no-talk')(page);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && /BJS|shader|WebGL/i.test(m.text())) errors.push(m.text().slice(0, 300)); });

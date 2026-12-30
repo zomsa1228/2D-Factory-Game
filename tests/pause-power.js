@@ -35,6 +35,7 @@ const TARGETS = [
     // 発電機・電柱・製作機を、離れた2か所に作る
     await page.evaluate(() => {
       if (game.loadGuard?.config) game.loadGuard.config.sustainSeconds = 1e9;
+      game.story.fire = () => {}; // Logi の会話の間は時間が止まるので、出さない
       const { factory } = game;
       const put = (type, near) => {
         for (let r = 0; r < 60; r += 1) for (let dx = -r; dx <= r; dx += 1) for (const dz of [-r, r]) {

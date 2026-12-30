@@ -7,6 +7,7 @@ const { chromium } = require('playwright');
   let fails = 0;
   const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${extra}`); if (!ok) fails += 1; };
   const page = await (await browser.newContext({ viewport: { width: 640, height: 400 } })).newPage();
+  await require('./no-talk')(page);
   const errors = [];
   const music = [];
   page.on('pageerror', (error) => errors.push(error.message));

@@ -190,8 +190,11 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     const slot = () => game.hotbar.selected;
     fpAim.toggleView(false); step(20);
     const z0 = cameraRig.targetZoom; const s0 = slot();
-    press('LB', true); step(1); window.pad.axes[3] = 1; step(10); const zOut = cameraRig.targetZoom; window.pad.axes[3] = -1; step(80);
-    out.zoom = { out: zOut > z0, in: cameraRig.targetZoom <= cameraRig.zoomMinNow() + 0.01, first: fpAim.viewOn };
+    press('LB', true); step(1); window.pad.axes[3] = 1; step(10); const zOut = cameraRig.targetZoom; window.pad.axes[3] = -1;
+    // 顔に近いほど寄りがゆっくりになるので、いちばん近くに着くまで倒し続ける（15秒で着かなければ失敗）
+    let zoomSteps = 0;
+    while (cameraRig.targetZoom > cameraRig.zoomMinNow() + 0.01 && zoomSteps < 600) { step(1); zoomSteps += 1; }
+    out.zoom = { out: zOut > z0, in: cameraRig.targetZoom <= cameraRig.zoomMinNow() + 0.01, first: fpAim.viewOn, steps: zoomSteps };
     window.pad.axes[3] = 0; step(2); window.pad.axes[3] = -1; step(2); out.zoom.first2 = fpAim.viewOn;
     window.pad.axes[3] = 0; step(2); window.pad.axes[3] = 1; step(2); out.zoom.back = !fpAim.viewOn;
     window.pad.axes[3] = 0; press('LB', false); step(2);

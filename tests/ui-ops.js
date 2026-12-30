@@ -21,6 +21,7 @@ const SCREENS = [
     console.log('--- ' + name);
     const context = await browser.newContext(opts);
     const page = await context.newPage();
+    await require('./no-talk')(page);
     page.setDefaultTimeout(15000); // 無いボタンを待って止まらない
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
