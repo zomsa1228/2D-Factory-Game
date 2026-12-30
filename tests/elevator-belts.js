@@ -15,6 +15,7 @@ const check = (name, ok, detail = '') => {
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  await require('./no-talk')(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(`${URL}?seed=4242&title=0`);

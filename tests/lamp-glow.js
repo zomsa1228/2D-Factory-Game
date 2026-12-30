@@ -10,6 +10,7 @@ const check = (name, ok, info = '') => { if (!ok) failed += 1; console.log(`${ok
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   for (const [screen, options] of [['PC', { viewport: { width: 900, height: 540 } }], ['スマホ', devices['Pixel 7']]]) {
     const page = await (await browser.newContext({ ...options, serviceWorkers: 'block' })).newPage();
+    await require('./no-talk')(page);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('https://fonts.**', (route) => route.abort());

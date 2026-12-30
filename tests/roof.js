@@ -10,6 +10,7 @@ const TARGETS = [['PC', { viewport: { width: 1280, height: 760 } }], ['iPhone13æ
     console.log(`--- ${name}`);
     const context = await browser.newContext(options);
     const page = await context.newPage();
+    await require('./no-talk')(page);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.route('https://fonts.**', (route) => route.abort());
