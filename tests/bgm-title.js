@@ -34,11 +34,13 @@ const SCREENS = [['PC', { viewport: { width: 1280, height: 720 } }], ['スマホ
     await page.keyboard.press('F9');
     check('Hub を建てる前は出ない', await page.evaluate(() => document.querySelector('.bgm-title').hidden && !window.shown.length));
 
+    /** 出てくる動きが終わるまで待つ */
+    const settled = () => page.evaluate(() => Promise.all(document.querySelector('.bgm-title').getAnimations().map((a) => a.finished)).then(() => {}));
     const play = (biome) => page.evaluate((id) => { game.bgm.hubSeen = true; game.story.currentBiome = () => id; }, biome);
     const visible = (name) => page.waitForFunction((want) => { const node = document.querySelector('.bgm-title'); return !node.hidden && node.textContent.trim() === want; }, name, { timeout: 40000, polling: 100 }).then(() => true, () => false);
     await play('plains');
     check('曲が始まると曲名が出る', await visible('Grassland 2'));
-    await page.waitForTimeout(400);
+    await settled();
     /** 画面の中にあり、右寄りで、ほかの見えている表示やボタンに重ならない */
     const place = () => page.evaluate(() => {
       const box = document.querySelector('.bgm-title').getBoundingClientRect();
@@ -63,7 +65,7 @@ const SCREENS = [['PC', { viewport: { width: 1280, height: 720 } }], ['スマホ
     await play('wetland');
     check('曲が替わると、その曲名が出る（建築中）', await visible('Call Me Again'), String(await page.evaluate(() => game.buildMode.active)));
     await page.evaluate(() => game.hud.toast('保存しました'));
-    await page.waitForTimeout(400);
+    await settled();
     at = await place();
     check('建築中も、ほかの表示に重ならない', at.right <= at.w && at.left >= 0 && !at.hits.length, JSON.stringify(at));
     if (OUT) await page.screenshot({ path: `${OUT}/bgm-title_${screen}_build.png` });
