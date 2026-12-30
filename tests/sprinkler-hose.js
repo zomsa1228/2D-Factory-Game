@@ -17,6 +17,7 @@ const check = (name, ok, detail = '') => {
   const open = async (options, query) => {
     const context = await browser.newContext({ ...options, serviceWorkers: 'block' });
     const page = await context.newPage();
+    await require('./no-talk')(page);
     page.on('pageerror', (error) => errors.push(error.message));
     await page.route('https://fonts.**', (route) => route.abort());
     await page.goto(`${BASE}index.html?title=0&seed=12345${query}`);
