@@ -38,6 +38,7 @@ import { GAS_MODEL_FACTORIES } from './gasModels.js';
 import { PipeRenderer } from './pipeModels.js';
 import { PRODUCTION_MODEL_FACTORIES } from './productionModels.js';
 import { separateCoplanarFaces } from './coplanarFix.js';
+import { carvePortHoles, hasBeltPorts, holeHeight, modelScale } from './portHoles.js';
 import { CaveRenderer } from './caveRenderer.js';
 import { shapeKind, worldPorts, groundCells, coveredCells, buildingCells, portOutsideCell, itemEnds } from '../systems/shapes.js';
 import { DIRS } from '../world/directions.js';
@@ -1143,11 +1144,13 @@ export class WorldRenderer {
       return;
     }
     const factory = this.modelFactoryFor(def);
-    const instanceKey = factory ? `model:${def.model}` : `generic:${def.id}`;
+    // ベルトの口の穴は設備ごとに場所が違うので、穴のある設備は同じモデルでも原型を分ける
+    const instanceKey = factory ? `model:${def.model}${hasBeltPorts(def) ? `:${def.id}` : ''}` : `generic:${def.id}`;
     // ぴったり重なった面は作った時点で離しておく（2026-12-10 ちらつき対策、coplanarFix.js）
     const buildModel = () => {
       const built = factory ? factory(this.scene) : buildGenericModel(this.scene, def);
       separateCoplanarFaces(built?.root, instanceKey);
+      carvePortHoles(built?.root, def);
       return built;
     };
     const model = buildModel();
@@ -1200,7 +1203,9 @@ export class WorldRenderer {
   previewModel(def, parts = undefined) {
     if (def.id === GIANT_HUB_ID) return buildGiantHubPreview(this.scene, this.data, (part) => this.previewModel(part), parts);
     const factory = this.modelFactoryFor(def);
-    return factory ? factory(this.scene) : buildGenericModel(this.scene, def);
+    const model = factory ? factory(this.scene) : buildGenericModel(this.scene, def);
+    carvePortHoles(model?.root, def);
+    return model;
   }
 
   /**
@@ -1304,11 +1309,8 @@ export class WorldRenderer {
    * root.scaling は置いたときの演出で使うので、縮めるのは子の節。
    */
   fitModelToSize(model, def) {
-    const from = def.modelSize;
-    if (!from) return;
-    const sx = def.size.width / from.width;
-    const sz = def.size.depth / from.depth;
-    const sy = Math.min(1, Math.max(sx, sz, 0.45));
+    if (!def.modelSize) return;
+    const { x: sx, y: sy, z: sz } = modelScale(def);
     const body = new TransformNode(`${def.id}_body`, this.scene);
     for (const child of model.root.getChildren()) child.parent = body;
     body.parent = model.root;
@@ -1518,12 +1520,12 @@ export class WorldRenderer {
     }
   }
 
-  /** 搬入口（青緑）・搬出口（橙）の枠と矢印を設備の外壁に付ける */
+  /** 搬入口（青緑）・搬出口（橙）の穴の枠と矢印を付ける。穴は portHoles.js がモデルに開けてある */
   addPortMarkers(root, def, building, batchList = null) {
     if (!def.ports?.length) return;
     const center = footprintCenter(building.x, building.z, def.size, building.rotation);
     for (const port of worldPorts(def, building)) {
-      const prototype = this.transportModels.portMarker(port.kind === 'fluid' ? 'fluid' : port.role === 'fuel' ? 'fuel' : port.io === 'in' ? 'in' : 'out');
+      const prototype = this.transportModels.portMarker(port.kind === 'fluid' ? 'fluid' : port.role === 'fuel' ? 'fuel' : port.io === 'in' ? 'in' : 'out', holeHeight(def));
       // ポートのセルの外側の面に置く（ワールド→ルートのローカルへ）
       const wx = port.x + 0.5 + DIRS[port.side].x * 0.5;
       const wz = port.z + 0.5 + DIRS[port.side].z * 0.5;
