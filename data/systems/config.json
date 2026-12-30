@@ -71,8 +71,8 @@
       "maxCachedChunks": 400,
       "slopeScale": 160,
       "slopeThreshold": 0.47,
-      "slopeThresholdV3": 0.3,
-      "_slopeComment": "斜面（1段の段差の下を坂にする）が出る地域の広さと割合。slopeThreshold を上げると斜面が減り段々が増える（1以上で斜面なし）"
+      "slopeThresholdV3": 0.3, "steepRise": 2,
+      "_slopeComment": "斜面（1段の段差の下を坂にする）が出る地域の広さと割合。slopeThreshold を上げると斜面が減り段々が増える（1以上で斜面なし）。生成8（2.108.0、仕様 #866）からは傾きで決めるので使わない。steepRise: 前後8マスでこの段数より多く上る所は、坂にせず段のまま"
     },
     "biomeScale": 0.035,
     "reliefScale": 0.05,
