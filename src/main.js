@@ -1764,7 +1764,7 @@ class Game {
     // 鉱床の距離は中心から 0.6 引いて測るので、その分だけ広く取る
     const nearby = this.factory.targetIndex.near(position.x, position.z, Math.max(range, miningRange + 0.6));
     for (const { kind, ref: building } of nearby) {
-      if (kind !== 'building' || !groups.has('facility')) continue;
+      if (kind !== 'building' || !(groups.has('facility') || groups.has('door'))) continue;
       const def = this.data.buildings.get(building.typeId);
       const rect = interactionRect(def, building);
       // 占有範囲（エリア一体の設備は端末）の長方形までの距離
@@ -2546,7 +2546,7 @@ class Game {
       }
       // スマホで手に物を持っているときは選んだままにしない（次に「使う」を押したとき、また開いてしまう）
       const keep = event.pointerType !== 'touch' || !heldEquip(this);
-      if (keep && target.key && targetGroup(target) === 'facility') this.targeting.lockKey = target.key;
+      if (keep && target.key && !heldToolTarget(this) && ['facility', 'door'].includes(targetGroup(target))) this.targeting.lockKey = target.key;
       this.interact(target);
     });
   }
@@ -2716,6 +2716,7 @@ class Game {
     const target = this.interactionTarget ?? this.targeting.toolTarget;
     if (target) {
       this.interact(target);
+      if (heldToolTarget(this)) this.targeting.lockKey = null; // 選んだ扉を開けたら、次は手の道具を使えるように
       return;
     }
     // 周りに対象が無いときは何も出さない（仕様 #833）。対象はあるのに使えないときだけ理由を出す
@@ -2798,7 +2799,7 @@ class Game {
       this.useSelectedTool();
       return;
     }
-    // ピッケル・斧・クワ・鎌: 近くの効く物に使う（道具を持っている間は施設を選べない）
+    // ピッケル・斧・クワ・鎌: 近くの効く物に使う（道具を持っている間に選べる施設は扉だけ）
     if (equip.type === 'tool') {
       this.interactButton();
       return;

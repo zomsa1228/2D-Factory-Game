@@ -2,7 +2,7 @@
  * handTools.js
  * 選べるターゲットと、手に持っている道具が効く物（2026-12-23 ユーザー指示）。
  *
- * - ターゲット（↓）にできるのは施設だけ（設備・Hub・乗り物・列車）。道具を手に持っている間は何も選ばない。
+ * - ターゲット（↓）にできるのは施設だけ（設備・Hub・乗り物・列車）。道具を手に持っている間は扉だけ（2026-12-30 ユーザー決定）。
  * - 道具はターゲットを選ばずに、近くの効く物へそのまま使う。
  *   斧 → 木、ピッケル → 鉱石、クワ → 畑、鎌 → 周りの草をまとめて、餌になる物 → 家畜。
  *   空き容器 → 池・川・海（水パックになる）、水パック → 水源（仕様 #853）。
@@ -33,19 +33,20 @@ export function heldToolTarget(game) {
   return equip?.type === 'tool' ? equip.target : null;
 }
 
-/** 対象の分類: 'tree' | 'ore' | 'grass' | 'farm' | 'lake' | 'trough' | 'animal' | 'facility' */
+/** 対象の分類: 'tree' | 'ore' | 'grass' | 'farm' | 'lake' | 'trough' | 'animal' | 'door'（柵の扉・家の扉）| 'facility' */
 export function targetGroup(target) {
   if (target.kind === 'node') return target.node.tree ? 'tree' : 'ore';
   if (target.kind === 'grass') return 'grass';
   if (target.action === 'scoop') return 'lake';
   if (target.action === 'pour') return 'trough';
+  if (target.action === 'gate') return 'door';
   if (target.kind === 'farmAction' && !target.building) return target.action === 'feed' ? 'animal' : 'farm';
   return 'facility';
 }
 
-/** ターゲット（↓）に選べる分類。施設だけで、道具を持っている間は何も選べない */
+/** ターゲット（↓）に選べる分類。施設だけで、道具を持っている間は扉だけ */
 export function selectableGroups(game) {
-  return heldToolTarget(game) ? [] : ['facility'];
+  return heldToolTarget(game) ? ['door'] : ['facility', 'door'];
 }
 
 /** 手に持っている物を、ターゲットを選ばずに近くで使える分類 */
@@ -64,7 +65,10 @@ const PICK_GROUPS = { tree: 'tree', node: 'ore', grass: 'grass' };
  */
 export function pickFilter(game) {
   const groups = new Set([...selectableGroups(game), ...toolGroups(game)]);
-  return (pickType) => groups.has(PICK_GROUPS[pickType] ?? 'facility');
+  const { factory, data } = game;
+  // まとめて描いた設備は、1つのメッシュが同じ種類の設備だけなので、先頭の1つで見分ける
+  const isDoor = ({ buildingId, instanceIds }) => Boolean(data.buildings.get(factory.buildings.get(buildingId ?? instanceIds?.[0])?.typeId)?.gate);
+  return (pickType, metadata) => groups.has(PICK_GROUPS[pickType] ?? 'facility') || (pickType === 'building' && groups.has('door') && isDoor(metadata));
 }
 
 /** ボタンに出す、その対象でできること（動詞） */
