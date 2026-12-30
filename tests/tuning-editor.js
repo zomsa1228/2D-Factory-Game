@@ -226,6 +226,9 @@ const SCREENS = [
   // 画面の「はじめる」から始める
   await page.locator('#title-seed').fill('12345');
   await page.locator('.title-newgame__start').click();
+  // 前の確認でセーブが残っていると、上書きを確かめる2回目が要る
+  const again = page.locator('.title-newgame__start', { hasText: 'もう一度押すと上書き' });
+  if (await again.isVisible()) await again.click();
   await started();
   const tuned = await look();
   check('敵・主人公・自然の値がゲームに入り、セーブに残る', tuned.notice === 7 && tuned.walk === 6 && tuned.plains === 0 && Object.keys(tuned.saved).length === 5, JSON.stringify(tuned));
