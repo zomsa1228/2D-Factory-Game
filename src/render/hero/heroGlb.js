@@ -817,6 +817,8 @@ export function buildHeroModel(scene, options = {}) {
     setAiming(on, charge) { st.weapons?.setAiming(on, charge); },
     /** 使っていなくても、ずっと手に持つ（持ち物画面の主人公） */
     setAlwaysHeld(on) { st.alwaysHeld = on; st.weapons?.setAlwaysHeld(on); },
+    /** 立ち方を上書きする（毎フレーム、武器を手に合わせる前に呼ぶ）。持ち物画面の主人公で使う */
+    setPose(pose) { st.pose = pose; },
     /** 釣り竿を使っているか */
     setUsing(on) { st.weapons?.setUsing(on); },
     /** チェーンソーを構える（押している間）・回す */
@@ -986,6 +988,7 @@ export function buildHeroModel(scene, options = {}) {
       // 腰の道具入れに手が埋まらないよう、下ろした腕を少し外へ開く（道具を振る間と泳ぐ間は開かない）
       const open = ARM_OPEN * (1 - clamp(st.swingW, 0, 1)) * (1 - clamp(swimW, 0, 1)) * (1 - slide);
       addRotFresh('upper_arm.L', Z, open); addRotFresh('upper_arm.R', Z, -open);
+      st.pose?.({ nodes: st.nodes, rest: st.rest, addRot: addRotFresh, root });
       openHands();
       st.weapons?.update(dt, move * (1 - slide));
       if (st.toolName && !hideTool) holdToolWithLeft();

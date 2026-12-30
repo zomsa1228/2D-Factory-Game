@@ -82,9 +82,31 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
   await page.mouse.down();
   await page.mouse.move(middle[0] + 60, middle[1], { steps: 4 });
   await page.mouse.up();
-  const turn = await page.evaluate(() => [game.panels.heroPreview.turn, game.panels.heroPreview.lookAngles()[0]]);
-  check('横になぞると回る', Math.abs(turn[0]) > 0.5, turn);
-  check('顔がカーソルを追う', turn[1] > 0.1, turn);
+  const turned = await page.evaluate(() => { const preview = game.panels.heroPreview; const angle = preview.turn; preview.turn = 0; return angle; });
+  check('横になぞると回る', Math.abs(turned - 0.38) > 0.5, turned);
+  // 顔の正面の向きを、頭の骨から読む（x が正 = 画面の右、y が正 = 上）
+  const headMatrix = async (x, y) => {
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(1500);
+    return page.evaluate(() => new Promise((resolve) => {
+      const preview = game.panels.heroPreview;
+      preview.stand = function read(rig, seconds) {
+        delete preview.stand;
+        preview.stand(rig, seconds);
+        resolve([...rig.nodes.head.computeWorldMatrix(true).asArray()]);
+      };
+    }));
+  };
+  const face = [box.x + box.width / 2, box.y + box.height * 0.14];
+  const straight = await headMatrix(...face);
+  const right = await headMatrix(face[0] + 300, face[1]);
+  const down = await headMatrix(face[0], face[1] + 300);
+  const [toRight, toDown] = await page.evaluate(([a, ...others]) => {
+    const { Matrix, Vector3 } = BABYLON;
+    const front = Vector3.TransformNormal(new Vector3(0, 0, -1), Matrix.Invert(Matrix.FromArray(a)));
+    return others.map((m) => Vector3.TransformNormal(front, Matrix.FromArray(m)).asArray());
+  }, [straight, right, down]);
+  check('顔がカーソルを追う（右・下）', toRight[0] > 0.3 && toDown[1] < -0.2, [toRight, toDown]);
   const same = await page.evaluate(() => { const { canvas } = game.panels.heroPreview; game.panels.close(); game.panels.open('inventory'); return canvas.isConnected && document.querySelectorAll('.gear-window__figure').length === 1; });
   check('開き直しても同じ表示を使う', same);
   check('エラーなし', errors.length === 0, errors);
