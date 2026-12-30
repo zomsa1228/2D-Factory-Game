@@ -11,6 +11,7 @@ const SHOTS = process.env.SHOTS;
   const errors = [];
   const open = async (pending) => {
     const page = await (await browser.newContext({ viewport: { width: 900, height: 560 }, serviceWorkers: 'block' })).newPage();
+    await require('./no-talk')(page);
     page.on('pageerror', (error) => errors.push(error.message));
     await page.route('https://fonts.**', (route) => route.abort());
     await page.addInitScript((value) => {
