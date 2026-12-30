@@ -3,6 +3,7 @@
   "buildings": [
     {
       "id": "miner",
+      "powerPort": { "side": "back", "offset": -0.72, "y": 1.1, "inset": 0.18 },
       "name": "採掘機 Mk.1",
       "kind": "miner",
       "model": "miner",
@@ -42,6 +43,7 @@
     },
     {
       "id": "smelter",
+      "powerPort": { "side": "back", "offset": 0.62, "y": 1.4, "inset": 0.33 },
       "name": "製錬炉",
       "kind": "processor",
       "model": "smelter",
@@ -83,6 +85,7 @@
     },
     {
       "id": "constructor",
+      "powerPort": { "side": "back", "offset": 0, "y": 1.4, "inset": 0.1 },
       "name": "製作機",
       "kind": "processor",
       "model": "constructor",
@@ -128,6 +131,7 @@
     },
     {
       "id": "assembler",
+      "powerPort": { "side": "back", "offset": -0.8, "y": 1.4, "inset": 0.85 },
       "name": "組立機",
       "kind": "processor",
       "category": "production",
@@ -185,6 +189,7 @@
     },
     {
       "id": "manufacturer",
+      "powerPort": { "side": "back", "offset": 0, "y": 1.8, "inset": 1.5 },
       "name": "製造機",
       "kind": "processor",
       "category": "production",
@@ -654,6 +659,7 @@
     },
     {
       "id": "biomass_burner",
+      "powerPort": { "side": "back", "offset": 0, "y": 1.4, "inset": 0.3 },
       "name": "バイオマス発電機",
       "kind": "generator",
       "category": "power",
@@ -703,6 +709,7 @@
     },
     {
       "id": "coal_generator",
+      "powerPort": { "side": "back", "offset": 0, "y": 1.55, "inset": 0.3 },
       "name": "石炭発電機",
       "kind": "generator",
       "category": "power",
@@ -760,6 +767,7 @@
     },
     {
       "id": "battery",
+      "powerPort": { "side": "back", "offset": -0.35, "y": 1.4, "inset": 0.22 },
       "name": "蓄電所 Mk.1",
       "kind": "battery",
       "category": "power",
@@ -797,6 +805,7 @@
     },
     {
       "id": "hub",
+      "powerPort": { "side": "back", "offset": 0, "y": 2.1, "inset": 0.4 },
       "name": "Hub",
       "kind": "hub",
       "model": "hub",
@@ -860,7 +869,7 @@
       ],
       "unlockedAtStart": true,
       "category": "special",
-      "description": "納品・技術解放の拠点。壁で囲まれた28×22マスの施設で、チュートリアルを進めると中の施設が増える。平らで空いた所に、「Hubの部品一式」で建てる（向きは変えられない）。空いた床には、ほかの設備も置ける。どこを撤去しても全体が一度に片付き、部品一式に戻る。空いた床に置いた設備の素材と中身は、出口の前のチェストに入る。保管したアイテムは失われない。ワールドに1つだけ。"
+      "description": "納品・技術解放の拠点。壁で囲まれた28×22マスの施設で、チュートリアルを進めると中の施設が増える。平らで空いた所に、「Hubの部品一式」で建てる（向きは変えられない）。空いた床には、チェスト・作業台・ベッド・内装・電柱などを置ける（ベルトや生産設備は置けない）。どこを撤去しても全体が一度に片付き、部品一式に戻る。空いた床に置いた設備の素材と中身は、出口の前のチェストに入る。保管したアイテムは失われない。ワールドに1つだけ。"
     },
     {
       "id": "hub_delivery",
@@ -1956,6 +1965,7 @@
       "fuelSlots": 2,
       "fluidCapacity": 200,
       "id": "passenger_station_w",
+      "powerPort": { "side": "back", "offset": 1.2, "y": 1.45, "inset": 0.25 },
       "name": "旅客駅",
       "model": "passenger_station_w",
       "cost": [
@@ -2038,6 +2048,7 @@
       "fuelSlots": 2,
       "fluidCapacity": 200,
       "id": "freight_station",
+      "powerPort": { "side": "back", "offset": 1.2, "y": 1.45, "inset": 0.25 },
       "name": "貨物駅",
       "model": "freight_station",
       "cost": [
@@ -2090,14 +2101,14 @@
           "io": "in",
           "x": 3,
           "z": 3,
-          "side": "right"
+          "side": "left"
         },
         {
           "kind": "fluid",
           "io": "out",
           "x": 3,
           "z": 5,
-          "side": "right"
+          "side": "left"
         }
       ],
       "description": "幅2の線路が一体になった貨物駅（4×8。2026-12-05）。ベルト・パイプで荷物を入れ出しする駅。「積む」ではベルトで届いた品物を止まったコンテナ車のコンテナへ、パイプで届いた液体を液体輸送車へ詰める。「降ろす」ではコンテナ車・液体輸送車の中身をベルト・パイプへ出す。コンテナそのものの積み下ろしはコンテナターミナルだけ。電気と燃料口は旅客駅と同じ。"
@@ -2119,6 +2130,7 @@
       "fuelSlots": 2,
       "fluidCapacity": 200,
       "id": "container_terminal",
+      "powerPort": { "side": "back", "offset": 1.2, "y": 1.45, "inset": 0.25 },
       "name": "コンテナターミナル（旧型・東側に止める）",
       "model": "container_terminal",
       "containerSlots": 4,
@@ -2191,6 +2203,7 @@
       "fuelSlots": 2,
       "fluidCapacity": 200,
       "id": "container_terminal_road",
+      "powerPort": { "side": "back", "offset": 0.2, "y": 1.45, "inset": 0.25 },
       "name": "コンテナターミナル",
       "model": "container_terminal_road",
       "containerSlots": 4,
@@ -2434,6 +2447,7 @@
     },
     {
       "id": "train_station",
+      "powerPort": { "side": "back", "offset": 0.4, "y": 1.4, "inset": 0.5 },
       "name": "貨物駅（旧型）（旧・幅1）",
       "kind": "station",
       "category": "transport",
@@ -2462,6 +2476,7 @@
     },
     {
       "id": "freight_terminal",
+      "powerPort": { "side": "left", "offset": 0, "y": 1.2, "inset": 0.15 },
       "name": "貨物ターミナル（旧・幅1）",
       "kind": "station",
       "category": "transport",
@@ -2517,6 +2532,7 @@
     },
     {
       "id": "passenger_terminal",
+      "powerPort": { "side": "back", "offset": 0.8, "y": 1.15, "inset": 0.38 },
       "name": "旅客ターミナル（旧・幅1）",
       "kind": "station",
       "category": "transport",
@@ -2752,7 +2768,7 @@
           "io": "in",
           "x": 3,
           "z": 0,
-          "side": "right",
+          "side": "left",
           "role": "fuel"
         }
       ],
@@ -2848,7 +2864,7 @@
           "io": "in",
           "x": 3,
           "z": 0,
-          "side": "right",
+          "side": "left",
           "role": "fuel"
         }
       ],
@@ -2965,6 +2981,7 @@
     },
     {
       "id": "pump",
+      "powerPort": { "side": "right", "offset": 0.03, "y": 0.3, "inset": 0.26 },
       "name": "ポンプ",
       "kind": "pump",
       "category": "fluid",
@@ -3071,6 +3088,7 @@
     },
     {
       "id": "geyser_power_plant",
+      "powerPort": { "side": "back", "offset": 0, "y": 1.65, "inset": 0.41 },
       "name": "間欠泉発電所",
       "kind": "generator",
       "category": "power",
@@ -3109,6 +3127,7 @@
     },
     {
       "id": "water_pump",
+      "powerPort": { "side": "back", "offset": 0, "y": 0.6, "inset": 0.13 },
       "name": "揚水ポンプ",
       "kind": "fluid_extractor",
       "category": "production",
@@ -3153,6 +3172,7 @@
     },
     {
       "id": "water_extractor",
+      "powerPort": { "side": "back", "offset": 0, "y": 0.55, "inset": 0.25 },
       "name": "抽出機",
       "kind": "fluid_extractor",
       "category": "production",
@@ -3203,6 +3223,7 @@
     },
     {
       "id": "oil_extractor",
+      "powerPort": { "side": "back", "offset": 0, "y": 0.55, "inset": 0.25 },
       "name": "原油抽出機",
       "kind": "fluid_extractor",
       "category": "production",
@@ -3248,6 +3269,7 @@
     },
     {
       "id": "refinery",
+      "powerPort": { "side": "back", "offset": -0.4, "y": 2.1, "inset": 0.61 },
       "name": "精製機",
       "kind": "processor",
       "category": "production",
@@ -3308,6 +3330,7 @@
     },
     {
       "id": "filler",
+      "powerPort": { "side": "back", "offset": -0.3, "y": 1.15, "inset": 0.23 },
       "name": "充填機",
       "kind": "processor",
       "category": "production",
@@ -3373,6 +3396,7 @@
     },
     {
       "id": "air_compressor",
+      "powerPort": { "side": "back", "offset": 0.25, "y": 1.55, "inset": 0.28 },
       "name": "大気圧縮機",
       "kind": "fluid_extractor",
       "category": "production",
@@ -3422,6 +3446,7 @@
     },
     {
       "id": "electrolyzer",
+      "powerPort": { "side": "back", "offset": 0, "y": 1.65, "inset": 0.35 },
       "name": "分解機",
       "kind": "processor",
       "category": "production",
@@ -3488,6 +3513,7 @@
     },
     {
       "id": "roaster",
+      "powerPort": { "side": "back", "offset": 0.68, "y": 1.25, "inset": 0.47 },
       "name": "焙焼炉（旧型）",
       "kind": "processor",
       "category": "production",
@@ -3534,6 +3560,7 @@
     },
     {
       "id": "blast_furnace",
+      "powerPort": { "side": "back", "offset": 0, "y": 2.1, "inset": 0.35 },
       "name": "高炉（旧型）",
       "kind": "processor",
       "category": "production",
@@ -3591,6 +3618,7 @@
     },
     {
       "id": "synthesizer",
+      "powerPort": { "side": "back", "offset": 0.55, "y": 1.95, "inset": 0.52 },
       "name": "合成機（旧型）",
       "kind": "processor",
       "category": "production",
@@ -3650,6 +3678,7 @@
     },
     {
       "id": "blender",
+      "powerPort": { "side": "back", "offset": -0.87, "y": 1.9, "inset": 1.7 },
       "name": "混合機",
       "kind": "processor",
       "category": "production",
@@ -3733,6 +3762,7 @@
     },
     {
       "id": "fuel_generator",
+      "powerPort": { "side": "back", "offset": 0, "y": 1.5, "inset": 0.4 },
       "name": "燃料発電機",
       "kind": "generator",
       "category": "power",
@@ -4420,7 +4450,7 @@
     },
     {
       "id": "water_trough",
-      "name": "水槽土台",
+      "name": "水源",
       "kind": "water_trough",
       "category": "farm",
       "model": "water_trough",
@@ -4430,23 +4460,15 @@
         "height": 0.3
       },
       "placement": "ground",
+      "hoseHeight": 0.55,
       "fluidCapacity": 200,
-      "ports": [
-        {
-          "kind": "fluid",
-          "io": "in",
-          "x": 0,
-          "z": 1,
-          "side": "back"
-        }
-      ],
       "cost": [
         {
           "item": "iron_plate",
           "amount": 8
         }
       ],
-      "description": "パイプで水を入れると水を張る（2×2）。周り4マス以内の畑の作物が普通の速さで育つ（水が無いと2倍かかる）。水は減らない。"
+      "description": "水パックで水をためる（2×2）。周り4マス以内の畑の作物が普通の速さで育つ（水が無いと2倍かかる）。水パック4個で満タンになり、作物が育っている間に約10分でなくなる。空き容器で池・川・海の水をくむと水パックになる。給水ホースで、離れたスプリンクラーにも水を送れる（8台まで）。"
     },
     {
       "id": "sprinkler_mk1",
@@ -4461,16 +4483,6 @@
         "height": 0.6
       },
       "placement": "ground",
-      "fluidCapacity": 100,
-      "ports": [
-        {
-          "kind": "fluid",
-          "io": "in",
-          "x": 0,
-          "z": 1,
-          "side": "back"
-        }
-      ],
       "cost": [
         {
           "item": "iron_plate",
@@ -4481,7 +4493,8 @@
           "amount": 6
         }
       ],
-      "description": "畑と同じ2×2。パイプで水を入れると、上下左右に隣り合う畑4マス（2×2の畑土台4つ）に水をまく。3×3に並べた畑の真ん中に置く。水は減らない。"
+      "description": "畑と同じ2×2。水の入った給水口か水源と、給水ホースでつなぐと、上下左右に隣り合う畑4マス（2×2の畑土台4つ）に水をまく。3×3に並べた畑の真ん中に置く。",
+      "hoseHeight": 0.55
     },
     {
       "id": "sprinkler_mk2",
@@ -4496,16 +4509,6 @@
         "height": 0.6
       },
       "placement": "ground",
-      "fluidCapacity": 100,
-      "ports": [
-        {
-          "kind": "fluid",
-          "io": "in",
-          "x": 0,
-          "z": 1,
-          "side": "back"
-        }
-      ],
       "cost": [
         {
           "item": "reinforced_iron_plate",
@@ -4516,21 +4519,24 @@
           "amount": 2
         }
       ],
-      "description": "畑と同じ2×2。パイプで水を入れると、周りの畑8マス（斜めも含む2×2の畑土台8つ）全部に水をまく。3×3に並べた畑の真ん中に置く。水は減らない。"
+      "description": "畑と同じ2×2。水の入った給水口か水源と、給水ホースでつなぐと、周りの畑8マス（斜めも含む2×2の畑土台8つ）全部に水をまく。3×3に並べた畑の真ん中に置く。",
+      "hoseHeight": 0.55
     },
     {
-      "id": "water_trough_half",
-      "name": "水槽土台（ハーフ）",
-      "kind": "water_trough",
+      "id": "water_inlet",
+      "name": "給水口",
+      "kind": "water_inlet",
       "category": "farm",
-      "model": "water_trough_half",
+      "buildGroup": "trough",
+      "model": "water_inlet",
       "size": {
         "width": 1,
         "depth": 1,
-        "height": 0.3
+        "height": 0.9
       },
+      "hoseHeight": 0.85,
       "placement": "ground",
-      "fluidCapacity": 50,
+      "fluidCapacity": 100,
       "ports": [
         {
           "kind": "fluid",
@@ -4543,10 +4549,60 @@
       "cost": [
         {
           "item": "iron_plate",
+          "amount": 4
+        },
+        {
+          "item": "iron_rod",
           "amount": 2
         }
       ],
-      "description": "1×1の水槽土台。パイプで水を入れると、周り4マス以内の畑が普通の速さで育つ。",
+      "description": "スプリンクラーに水を送る口（1×1）。後ろにパイプをつないで水を入れ、給水ホースでスプリンクラーとつなぐ。1つにスプリンクラー8台まで。"
+    },
+    {
+      "id": "water_hose",
+      "name": "給水ホース",
+      "kind": "wire",
+      "hose": true,
+      "maxLength": 24,
+      "maxLinks": 8,
+      "category": "farm",
+      "buildGroup": "trough",
+      "model": "water_hose",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "placement": "wire",
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 1
+        }
+      ],
+      "description": "給水口か水源と、スプリンクラーを1本の線で結ぶ。電線と同じように空中を通すので、畑の上も越えられる。1本は最大24マスで、長さに関係なく鉄板×1。"
+    },
+    {
+      "id": "water_trough_half",
+      "name": "水源（ハーフ）",
+      "kind": "water_trough",
+      "category": "farm",
+      "model": "water_trough_half",
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 0.3
+      },
+      "placement": "ground",
+      "hoseHeight": 0.55,
+      "fluidCapacity": 50,
+      "cost": [
+        {
+          "item": "iron_plate",
+          "amount": 2
+        }
+      ],
+      "description": "1×1の水源。水パックで水を入れると、周り4マス以内の畑が普通の速さで育つ。",
       "legacy": true
     },
     {
@@ -4744,7 +4800,8 @@
         "depth": 1,
         "height": 1.5
       },
-      "placement": "line_free",
+      "placement": "line",
+      "onFloor": true,
       "cost": [
         {
           "item": "wood",
@@ -4776,6 +4833,7 @@
     },
     {
       "id": "cooker",
+      "powerPort": { "side": "back", "offset": 0.45, "y": 1.42, "inset": 0.98 },
       "name": "調理機",
       "kind": "processor",
       "category": "production",
@@ -4828,6 +4886,7 @@
     },
     {
       "id": "composter",
+      "powerPort": { "side": "right", "offset": 0, "y": 0.75, "inset": 0.04 },
       "name": "堆肥機",
       "kind": "processor",
       "category": "production",
@@ -4873,6 +4932,7 @@
     },
     {
       "id": "spinner",
+      "powerPort": { "side": "right", "offset": 0, "y": 0.75, "inset": 0.04 },
       "name": "紡績機",
       "kind": "processor",
       "category": "production",
@@ -4918,6 +4978,7 @@
     },
     {
       "id": "transformer",
+      "powerPort": { "side": "back", "offset": 0, "y": 0.85, "inset": 0.2 },
       "name": "変圧器",
       "kind": "transformer",
       "category": "circuit",
@@ -4956,9 +5017,10 @@
         "depth": 1,
         "height": 0.1
       },
-      "placement": "line_free",
-      "costPer": 4,
-      "cost": [
+      "placement": "line",
+      "onFloor": true,
+      "costVersion": 2,
+      "previousCost": [
         {
           "item": "wire",
           "amount": 1
@@ -4968,7 +5030,13 @@
           "amount": 1
         }
       ],
-      "description": "地面・土台の上に敷いて信号を運ぶ。1マス進むごとに強さが1減る。なぞって敷く（4マスでワイヤー1・シリカ1）。"
+      "cost": [
+        {
+          "item": "wire",
+          "amount": 1
+        }
+      ],
+      "description": "地面・土台の上に線を引くように敷いて信号を運ぶ。隣の銅線と自動でつながる。1マス進むごとに強さが1減る（1マスでワイヤー1）。"
     },
     {
       "id": "repeater",
@@ -5124,6 +5192,7 @@
         "depth": 2,
         "height": 2
       },
+      "powerPort": { "side": "back", "offset": 0, "y": 1.4, "inset": 0.9 },
       "id": "foundry"
     },
     {

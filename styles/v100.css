@@ -785,9 +785,6 @@ body.is-overview #ui-root > *:not(.overview-view):not(.guard-backdrop):not(.pane
   min-height: 44px;
 }
 
-/* スマホ: ふだんの通信は操作の邪魔をしない（タップを通す）。2.10.0 で縦横とも画面の下に小さく（2026-12-15 ユーザー）。位置は末尾の 2.10.0 の節 */
-html body.is-touch .logi-comms:not(.is-dialog) .logi-comms__card { pointer-events: none; }
-
 /* 1.0.0 段階7c（E18⑤）: 納品数が増えたとき、数字が少し跳ねる */
 .hud-task__count.is-bump { display: inline-block; animation: hud-count-bump 0.32s cubic-bezier(.34,1.56,.64,1); color: #ffd36b; }
 @keyframes hud-count-bump { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }
@@ -922,7 +919,7 @@ body.is-touch .hud-menu .btn--view { display: none; }
 @keyframes mining-hp-hit { 40% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
 
 /* スマホのセリフ（2026-12-15 ユーザー「スマホのセリフUIは下に小さく」）: 縦横とも画面の下、体力バーのすぐ上に小さく。
-   ふだんの通信はタップを通す（上の pointer-events: none）ので、操作ボタンに少し重なっても押せる。会話（着陸後）は HUD が隠れるのでいちばん下 */
+   会話の間は操作を止めるので、操作ボタンに少し重なってもよい。会話（着陸後）は HUD が隠れるのでいちばん下 */
 html body.is-touch .logi-comms,
 html body.is-compact-portrait .logi-comms:not(.is-dialog) {
   top: auto;
@@ -940,7 +937,6 @@ html body.is-touch .logi-comms__signal { height: 9px; }
 html body.is-touch .logi-comms__text,
 html body.is-touch .logi-comms.is-dialog .logi-comms__text { font-size: 12px; line-height: 1.4; min-height: 1.4em; margin: 0; }
 html body.is-touch .logi-comms__hint { font-size: 9px; }
-html body.is-touch .logi-comms:not(.is-dialog) .logi-comms__hint { display: none; }
 html body.is-touch .logi-comms .logi-comms__skip { top: 2px; right: 2px; height: 24px; padding: 0 6px; font-size: 10px; }
 html body.is-touch .logi-comms .logi-comms__skip::after { content: ''; position: absolute; inset: -10px; } /* 押せる範囲は44px */
 html body.is-touch .logi-comms .logi-comms__skip svg { width: 14px; height: 14px; }
@@ -1286,6 +1282,18 @@ body.is-compact-portrait .tutorial-guide:not(.is-inline) { top: calc(var(--pc-ta
 
 /* 通知: 結果が分かるよう、できた・できないにアイコンを添える（#692） */
 .toast { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+/* 流れ始めた BGM の曲名（#868）。音符だけ計測線の色 */
+.bgm-title { justify-self: end; max-width: 100%; box-sizing: border-box; pointer-events: none !important; }
+.bgm-title[hidden] { display: none; }
+.bgm-title .icon { flex: none; color: var(--line); }
+/* スマホ横: 調べる対象のボタンに重ならないよう、その左に出す */
+@media (orientation: landscape) and (max-height: 520px) {
+  .bgm-title { font-size: 11px; padding: 3px 8px; }
+  body.is-touch .hud-topright .bgm-title { margin-right: 88px; }
+  /* 建築中は通知の列の中で、建築メニューのすぐ左に寄せる（通知の列は中央・幅420pxまで） */
+  .hud-toasts .bgm-title { margin-right: max(0px, calc(50 * var(--vw, 1vw) + min(420px, calc(100 * var(--vw, 1vw)) - 32px) / 2 - var(--build-palette-left, 9999px) + 6px)); }
+  body.is-guiding:has(.tutorial-guide.is-building) .hud-toasts .bgm-title { justify-self: start; margin-right: 0; }
+}
 
 /* どれか1つを選ぶ設定（変圧器・中継器、#690） */
 .choice-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; }

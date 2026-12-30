@@ -4,7 +4,7 @@
 // - 2回目以降もまずネットから取りに行き（最新版を優先）、取れたらキャッシュを更新する。
 //   ネットにつながらないとき・応答が遅いときはキャッシュから返すので、オフラインでも遊べる。
 // - セーブデータは localStorage にあり、このキャッシュとは関係ない（消えない）。
-const VERSION = 'e816db80cf58';
+const VERSION = '8d766fdfa6c1';
 const CACHE = `factory-game-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE = [
@@ -62,12 +62,12 @@ const PRECACHE = [
   "icons/icon-512.png",
   "icons/icon-maskable-192.png",
   "icons/icon-maskable-512.png",
-  "images/character-fullbody-v2.webp",
   "images/ogp.jpg",
   "images/title-bg.webp",
   "images/title-loop.mp4",
   "index.html",
   "manifest.webmanifest",
+  "sounds/arrow-release.mp3",
   "sounds/axe1.mp3",
   "sounds/axe2.mp3",
   "sounds/car-bump.mp3",
@@ -85,6 +85,7 @@ const PRECACHE = [
   "sounds/enemy-down.mp3",
   "sounds/enemy-hit.mp3",
   "sounds/enemy-windup.mp3",
+  "sounds/factory-loops.mp3",
   "sounds/handgun-out-bullets1.mp3",
   "sounds/hurt-fall.mp3",
   "sounds/hurt.mp3",
@@ -96,11 +97,9 @@ const PRECACHE = [
   "sounds/loop-birds.mp3",
   "sounds/loop-calm-sea.mp3",
   "sounds/loop-desert-wind.mp3",
-  "sounds/loop-fluid.mp3",
   "sounds/loop-frogs.mp3",
   "sounds/loop-grass.mp3",
   "sounds/loop-insects.mp3",
-  "sounds/loop-miner.mp3",
   "sounds/loop-owl.mp3",
   "sounds/loop-pond.mp3",
   "sounds/loop-seagull.mp3",
@@ -118,6 +117,7 @@ const PRECACHE = [
   "sounds/reverse-beep.mp3",
   "sounds/ricochet.mp3",
   "sounds/shell-load.mp3",
+  "sounds/shot-whoosh.mp3",
   "sounds/shotgun-pump.mp3",
   "sounds/sliding.mp3",
   "sounds/sn-alarm.mp3",
@@ -146,10 +146,6 @@ const PRECACHE = [
   "sounds/sn-hub-lock.mp3",
   "sounds/sn-hub-ready.mp3",
   "sounds/sn-launch.mp3",
-  "sounds/sn-loop-electric.mp3",
-  "sounds/sn-loop-fire.mp3",
-  "sounds/sn-loop-generator.mp3",
-  "sounds/sn-loop-production.mp3",
   "sounds/sn-loop-truck.mp3",
   "sounds/sn-loop-wind.mp3",
   "sounds/sn-machine-start.mp3",
@@ -265,6 +261,7 @@ const PRECACHE = [
   "src/render/modelKit.js",
   "src/render/models.js",
   "src/render/pipeModels.js",
+  "src/render/portHoles.js",
   "src/render/powerModels.js",
   "src/render/primitives.js",
   "src/render/productionModels.js",
@@ -297,6 +294,7 @@ const PRECACHE = [
   "src/systems/enemies.js",
   "src/systems/equipmentTools.js",
   "src/systems/factory.js",
+  "src/systems/factoryAudio.js",
   "src/systems/factoryOverview.js",
   "src/systems/factoryZone.js",
   "src/systems/farmWorld.js",

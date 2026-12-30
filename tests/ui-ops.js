@@ -21,6 +21,7 @@ const SCREENS = [
     console.log('--- ' + name);
     const context = await browser.newContext(opts);
     const page = await context.newPage();
+    await require('./no-talk')(page);
     page.setDefaultTimeout(15000); // 無いボタンを待って止まらない
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -119,7 +120,8 @@ const SCREENS = [
       await tap('.panel__close');
       await page.waitForTimeout(250);
       check('✕で閉じる', await page.evaluate(() => !game.panels.current && document.querySelector('.panel-overlay').hidden));
-      await tap('.hud-menu button[aria-label="セーブ"]');
+      await tap('.hud-menu button[aria-label="メニュー"]');
+      await tap('.menu-grid .btn:has-text("セーブ")');
       check('セーブを開く', await page.evaluate(() => game.panels.current?.kind === 'save'));
       await tap('.panel__close');
       await tap('.hud-menu button[aria-label="オプション"]');
@@ -149,7 +151,7 @@ const SCREENS = [
         const ids = {};
         for (const type of ['transformer', 'repeater']) {
           for (let r = 3; r < 30 && !ids[type]; r += 1) for (let dx = -r; dx <= r && !ids[type]; dx += 1) {
-            const result = game.factory.place(type, px + dx, pz + r, 0);
+            const result = game.factory.place(type, px + dx, pz + r, 0, null, { y: game.factory.groundLevel(px + dx, pz + r) });
             if (result.ok) ids[type] = result.building.id;
           }
         }

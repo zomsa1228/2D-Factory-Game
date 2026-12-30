@@ -146,6 +146,26 @@ export const SLASHES = { // 一人称の手前の剣・短剣・槍も同じ振�
     },
   ],
 };
+/**
+ * 三人称の剣の3連続（仕様 #748、2026-12-30 ユーザー決定）。体ごとの動き（hero.glb の sword_1〜3）で振る。一人称は上の SLASHES のまま。
+ * warp = [振ってからの秒, 動きの中の秒]。当たる瞬間（contact）は前の振りと同じ速さにそろえてある。
+ * hold = 振り切った姿勢で次の振りを待つ終わり、end = 構えへ戻り終わる時刻、
+ * step = [振ってからの秒, 前へ進んだ距離 m]（元の動きの踏み込み。主人公を動かすのは player.js の lunge）
+ */
+export const COMBOS = {
+  sword: [
+    { clip: 'sword_1', warp: [[0, 0], [0.43, 0.43]], contact: 0.21, trail: [0.1, 0.36], hold: 0.64, end: 0.9, step: [[0, 0], [0.067, 0.242], [0.133, 0.496], [0.2, 0.678], [0.267, 0.779], [0.333, 0.829]] },
+    { clip: 'sword_2', warp: [[0, 0], [0.19, 0.225], [0.5, 0.53]], contact: 0.19, trail: [0.1, 0.32], hold: 0.64, end: 0.9 },
+    { clip: 'sword_3', warp: [[0, 0], [0.23, 0.65], [0.73, 1.15]], contact: 0.23, trail: [0.03, 0.36], hold: 0.73, end: 1.05, step: [[0, 0], [0.024, 0.042], [0.047, 0.198], [0.071, 0.453], [0.094, 0.704], [0.118, 0.846], [0.165, 0.944], [0.189, 1.058], [0.212, 1.256], [0.247, 1.389], [0.313, 1.437]] },
+  ],
+};
+/** [[t, 値], …] を t で直線補間する（端は止める） */
+export function along(points, t) {
+  let i = 1;
+  while (i < points.length - 1 && t > points[i][0]) i += 1;
+  const [t0, v0] = points[i - 1]; const [t1, v1] = points[i];
+  return v0 + (v1 - v0) * clamp((t - t0) / (t1 - t0), 0, 1);
+}
 /** 続けて振ったとみなす間（前の振りの振り抜きからこの秒数以内なら、次の型へ） */
 const COMBO_WINDOW = 0.45;
 
@@ -501,7 +521,7 @@ export function createWeaponRig(scene, ctx) {
     get id() { return st.id; },
     /** 手首を握る物の向きへ回す・手の穴を握る所へ届かせる（ピッケル・斧の両手でも使う） */
     orientHand,
-    solveArm,
+    solveArm(...args) { ensureAxes(); solveArm(...args); },
     reachGrip(...args) { ensureAxes(); reachGrip(...args); },
     /** 武器を手に持っているか（背負っている間は false） */
     get inHand() { return Boolean(st.id && st.held); },
@@ -531,16 +551,25 @@ export function createWeaponRig(scene, ctx) {
     setSawing(held, running) { st.sawHeld = Boolean(held); st.sawRunning = Boolean(held && running); },
     /** 振る。当たる瞬間までの秒数を返す（銃や持っていないときは 0） */
     slash() {
-      const list = st.spec?.kind === 'blade' ? SLASHES[st.id] : null;
+      const list = st.spec?.kind === 'blade' ? COMBOS[st.id] ?? SLASHES[st.id] : null;
       if (!list) return 0;
       const prev = st.slash;
-      const combo = prev && st.slashAge < prev.keys[prev.keys.length - 1].t + COMBO_WINDOW;
+      const combo = prev && st.slashAge < (prev.clip ? prev.end : prev.keys[prev.keys.length - 1].t + COMBO_WINDOW);
       st.slashIndex = combo ? (st.slashIndex + 1) % list.length : 0;
       st.slash = list[st.slashIndex];
       st.slashAge = 0;
       samples.length = 0;
       return st.slash.contact;
     },
+    /** 体ごとの動き（COMBOS）で振っているときの、dt 秒後の動きの名前・時刻・重み。それ以外は null */
+    bodyMotion(dt) {
+      const { slash } = st;
+      const age = st.slashAge + dt;
+      if (!slash?.clip || !st.mesh || age >= slash.end) return null;
+      return { clip: slash.clip, t: along(slash.warp, age), w: 1 - smooth(clamp((age - slash.hold) / (slash.end - slash.hold), 0, 1)), age };
+    },
+    /** 振るのをやめて、すぐ背中へ戻す（素手の動きを始めるとき） */
+    stow() { st.slash = null; st.slashAge = 10; st.handTimer = 0; st.held = false; },
     /** 今の振り（SLASHES の1つ: keys・contact・end）。一人称の手前の剣も同じ振りを使う（2026-12-16） */
     currentSlash() { return st.slash ?? null; },
     /** 構えているか（押している間など）。true の間は構え続ける。charge = 弓の引き絞り（0〜1） */
@@ -552,6 +581,8 @@ export function createWeaponRig(scene, ctx) {
     },
     /** 釣り竿を使っているか（浮きを投げてから引くまで） */
     setUsing(on) { st.using = Boolean(on); },
+    /** 使っていなくても、ずっと手に持つ（持ち物画面の主人公） */
+    setAlwaysHeld(on) { st.alwaysHeld = Boolean(on); },
     /** 背中のピッケル・斧を手へ動かし、着いたら消す（その後は GLB の道具を見せる） */
     leaveBack() { st.leaving = true; st.drawAge = 0; },
     stayOnBack() { st.leaving = false; st.drawAge = 10; },
@@ -614,6 +645,19 @@ export function createWeaponRig(scene, ctx) {
       st.slashAge -= dt; // 下の処理で進める
     }
     if (spec.kind === 'rod') st.handTimer = st.using ? HAND_LINGER : Math.max(0, st.handTimer - dt);
+    if (st.alwaysHeld && spec.kind !== 'tool') {
+      // 構えずに、下げた手で持つ。長い槍と釣り竿は体の横に立てる
+      const side = spec.kind === 'bow' ? 'L' : 'R';
+      const long = spec.kind === 'rod' || st.id === 'spear';
+      const out = side === 'R' ? -1 : 1;
+      st.held = true;
+      gripSize(side, spec.gripRadius);
+      ctx.updateChain(nodes[`hand.${side}`]);
+      const dir = toWorldN(long ? new Vector3(0.3 * out, 0.95, -0.12) : new Vector3(0.16 * out, -0.9, -0.4));
+      const flat = toWorldN(new Vector3(1, 0, 0));
+      placeWeapon(orientHand(side, dir, flat), spec.kind === 'gun' || spec.kind === 'saw' ? toWorldN(new Vector3(0, 0.4, -0.9)) : flat, side);
+      return;
+    }
     const inHand = spec.kind === 'blade' ? st.handTimer > 0
       : spec.kind === 'tool' ? st.leaving
       : spec.kind === 'rod' ? st.handTimer > 0
@@ -637,10 +681,11 @@ export function createWeaponRig(scene, ctx) {
       let dir = carryDir; let up = carryUp;
       const slash = st.slash;
       const swinging = Boolean(slash && st.slashAge < slash.end);
-      const p = swinging ? slashPose(slash, st.slashAge) : null;
+      const body = swinging && slash.clip ? 1 - smooth(clamp((st.slashAge - slash.hold) / (slash.end - slash.hold), 0, 1)) : 0; // 体ごとの動きの重み
+      const p = swinging && !slash.clip ? slashPose(slash, st.slashAge) : null;
       // 剣・短剣は振りの前後を右肩の横の構えにつなぐ（槍は真っすぐ突くだけなので使わない）
       const guard = st.id !== 'spear';
-      const guardW = !guard ? 0 : swinging ? smooth(clamp(st.slashAge / 0.08, 0, 1)) : smooth(clamp(st.handTimer / 0.2, 0, 1));
+      const guardW = !guard ? 0 : swinging && slash.clip ? 1 - body : swinging ? smooth(clamp(st.slashAge / 0.08, 0, 1)) : smooth(clamp(st.handTimer / 0.2, 0, 1));
       const guardDir = guard ? toWorldN(v3(BLADE_STANCE.dir)) : carryDir;
       if (guard) { dir = Vector3.Lerp(carryDir, guardDir, guardW).normalize(); }
       if (p) {
@@ -673,11 +718,27 @@ export function createWeaponRig(scene, ctx) {
         const shL = nodes['upper_arm.L'].getAbsolutePosition().clone();
         solveArm('L', shL.add(Vector3.TransformNormal(v3(BLADE_STANCE.left), rm)), toWorldN(v3(BLADE_STANCE.leftPole)), guardW * 0.8);
       }
-      dir = orientHand('R', dir, up3());
+      if (body > 0) {
+        // 手首は動きのまま。剣は手の穴に沿わせ、刃を指の付け根の側へ向ける
+        const hand = nodes['hand.R'];
+        ctx.updateChain(hand);
+        const own = hand.rotationQuaternion.clone();
+        const clipDir = Vector3.TransformNormal(ctx.fists.R.thumb, hand.getWorldMatrix()).normalize();
+        const clipUp = Vector3.Cross(clipDir, Vector3.TransformNormal(ctx.fists.R.fingers, hand.getWorldMatrix())).normalize();
+        if (body < 1) {
+          dir = orientHand('R', dir, up3());
+          Quaternion.SlerpToRef(hand.rotationQuaternion, own, body, hand.rotationQuaternion);
+          ctx.updateChain(hand);
+          if (Vector3.Dot(clipUp, up) < 0) up = up.scale(-1); // 裏表は同じなので、途中で裏返さない
+        }
+        dir = Vector3.Lerp(dir, clipDir, body).normalize();
+        up = Vector3.Lerp(up, clipUp, body).normalize();
+      } else dir = orientHand('R', dir, up3());
       placeWeapon(dir, up);
       // 刃の軌跡: 振りかぶりの終わりから振り抜きまで
       const k = slash?.keys;
-      const sampling = slash && st.slashAge >= k[0].t - 0.02 && st.slashAge <= k[k.length - 1].t;
+      const [trailFrom, trailTo] = slash?.trail ?? (k ? [k[0].t - 0.02, k[k.length - 1].t] : [1, 0]);
+      const sampling = slash && st.slashAge >= trailFrom && st.slashAge <= trailTo;
       for (const s of samples) s.age += dt;
       if (sampling) samples.push({ base: weaponPoint(spec.base), tip: weaponPoint(spec.tip), age: 0 });
       while (samples.length && (samples[0].age > 0.1 || samples.length > TRAIL_N)) samples.shift();

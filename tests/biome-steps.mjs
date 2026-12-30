@@ -1,0 +1,125 @@
+// 生成7の地形の確認: 1か所のバイオームの最低の広さ（仕様 #863）、似たバイオームを離す（#864）、低い所から山まで段々に上がる（#865）、傾きで段差の形を分ける（#866）
+// 使い方: node tests/biome-steps.mjs（ブラウザは使いません。1つでも失敗したら終了コード 1）
+import { readFileSync } from 'node:fs';
+import { ChunkedWorld } from '../src/world/chunkWorld.js';
+import { makeWorldConfig } from '../src/systems/worldSession.js';
+
+const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
+const base = read('data/systems/config.json').world;
+const { biomes } = read('data/world/biomes.json');
+const buildings = read('data/buildings/buildings.json').buildings;
+const hubSize = (Array.isArray(buildings) ? buildings : Object.values(buildings)).find((def) => def.id === 'hub').size;
+const index = (id) => biomes.findIndex((biome) => biome.id === id);
+const FIXED = new Set(['sea_shallow', 'sea_open', 'seaside', 'geyser'].map(index));
+const WATER = new Set(['sea_shallow', 'sea_open'].map(index));
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+let fails = 0;
+const check = (name, ok, extra = '') => {
+  console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${extra}`);
+  if (!ok) fails += 1;
+};
+const make = (seed, generator) => new ChunkedWorld(makeWorldConfig(base, { size: 'giant', seed, generator }), biomes, hubSize);
+
+// 1マスずつ: 狭いバイオームが無い（範囲の端に触れる所は外へ続くので数えない）
+for (const seed of [11, 33]) {
+  const world = make(seed);
+  const N = 512;
+  const O = 2300;
+  const out = {};
+  const kind = new Int8Array(N * N);
+  for (let z = 0; z < N; z += 1) for (let x = 0; x < N; x += 1) kind[z * N + x] = world.computeCell(O + x, O + z, out).biome;
+  const seen = new Uint8Array(N * N);
+  const small = [];
+  for (let i = 0; i < N * N; i += 1) {
+    if (seen[i] || FIXED.has(kind[i])) continue;
+    const list = [i];
+    seen[i] = 1;
+    let open = false;
+    let land = false; // 陸のバイオームに接しているか（海に囲まれた小島は合わせる相手が無い）
+    for (const at of list) {
+      const x = at % N;
+      const z = (at - x) / N;
+      for (const [dx, dz] of DIRS) {
+        const nx = x + dx;
+        const nz = z + dz;
+        if (nx < 0 || nz < 0 || nx >= N || nz >= N) { open = true; continue; }
+        const next = nz * N + nx;
+        if (kind[next] !== kind[i]) { if (!WATER.has(kind[next])) land = true; continue; }
+        if (seen[next]) continue;
+        seen[next] = 1;
+        list.push(next);
+      }
+    }
+    if (!open && land && list.length < base.minBiomeCells) small.push(`${biomes[kind[i]].id}:${list.length}`);
+  }
+  check(`${seed}: ${base.minBiomeCells} マスより狭いバイオームが無い`, small.length === 0, small.join(' '));
+  // 別のワールドで、ばらばらの順に聞いても同じ
+  const again = make(seed);
+  let bad = 0;
+  for (let i = 0; i < 4000; i += 1) {
+    const at = (i * 104729) % (N * N);
+    if (again.computeCell(O + (at % N), O + Math.floor(at / N), out).biome !== kind[at]) bad += 1;
+  }
+  check(`${seed}: 聞く順番を変えても同じバイオーム`, bad === 0, `違い ${bad}`);
+}
+
+// 8マスおきに広く: 隣り合うバイオームと高さ
+const touch = {};
+const levels = {};
+for (const seed of [11, 22, 44]) {
+  const world = make(seed);
+  const N = 360;
+  const out = {};
+  const kind = [];
+  for (let z = 0; z < N; z += 1) for (let x = 0; x < N; x += 1) {
+    const cell = world.computeCell(1120 + x * 8, 1120 + z * 8, out);
+    kind.push(biomes[cell.biome].id);
+    if (!cell.lake) (levels[biomes[cell.biome].id] ??= []).push(cell.level);
+  }
+  for (let z = 0; z < N - 1; z += 1) for (let x = 0; x < N - 1; x += 1) for (const next of [z * N + x + 1, (z + 1) * N + x]) {
+    const a = kind[z * N + x];
+    const b = kind[next];
+    if (a === b) continue;
+    for (const [from, to] of [[a, b], [b, a]]) {
+      touch[from] ??= { all: 0 };
+      touch[from].all += 1;
+      touch[from][to] = (touch[from][to] ?? 0) + 1;
+    }
+  }
+}
+const share = (a, b) => (touch[a]?.[b] ?? 0) / touch[a].all;
+const percent = (value) => `${Math.round(value * 100)}%`;
+check('山岳の隣はほとんど台地', share('mountains', 'plateau') > 0.95, percent(share('mountains', 'plateau')));
+check('疎林と森林はほとんど接しない', share('woodland', 'forest') < 0.05, percent(share('woodland', 'forest')));
+check('丘陵と草原はあまり接しない', share('hills', 'plains') < 0.15, percent(share('hills', 'plains')));
+const middle = (id) => levels[id].sort((a, b) => a - b)[levels[id].length >> 1];
+check('草原 → 台地 → 山岳の順に高い', middle('plains') < middle('plateau') && middle('plateau') < middle('mountains'), `${middle('plains')} → ${middle('plateau')} → ${middle('mountains')} 段`);
+// 段差の形（仕様 #866）: 1段の段差は、ゆるい所（前後8マスで2段まで）ならほとんど坂、きつい所なら全部段のまま。地面の段は生成7と同じ
+{
+  const world = make(11);
+  const before = make(11, 7);
+  const slopes = world.slopeResolver();
+  const out = {};
+  const level = (x, z) => world.terrainCell(x, z, out).level;
+  const count = { gentle: 0, sloped: 0, steep: 0, steepSloped: 0 };
+  let same = true;
+  for (let z = 1500; z < 3700; z += 5) for (let x = 1500; x < 3700; x += 5) {
+    const here = level(x, z);
+    if (out.lake) continue;
+    if (before.terrainCell(x, z, {}).level !== here) same = false;
+    const up = DIRS.map(([dx, dz]) => level(x + dx, z + dz) - here);
+    if (Math.max(...up) !== 1 || up.filter((value) => value === 1).length !== 1) continue;
+    const steep = [[4, 0], [0, 4]].some(([dx, dz]) => Math.abs(level(x + dx, z + dz) - level(x - dx, z - dz)) > 2);
+    const code = slopes.final(x, z);
+    count[steep ? 'steep' : 'gentle'] += 1;
+    if (code >= 0 && code < 4) count[steep ? 'steepSloped' : 'sloped'] += 1;
+  }
+  check('ゆるい所の段差はほとんど坂', count.sloped / count.gentle > 0.9, `${count.sloped}/${count.gentle}`);
+  check('きつい所の段差は段のまま', count.steep > 50 && count.steepSloped === 0, `${count.steepSloped}/${count.steep}`);
+  check('地面の段は生成7と同じ', same);
+}
+check('前の版のワールドは前のまま', make(11, 6).patches === null);
+
+console.log(fails ? `${fails} 件失敗` : 'すべて成功');
+process.exit(fails ? 1 : 0);

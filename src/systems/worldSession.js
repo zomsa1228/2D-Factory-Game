@@ -63,7 +63,7 @@ export function browserSaveWorld() {
 }
 
 /**
- * 設定（{ size, seed }）から、生成に使うワールド設定を作る
+ * 設定（{ name, size, seed, startBiome }）から、生成に使うワールド設定を作る
  * @param {object} base config.json の world
  */
 export function makeWorldConfig(base, settings = {}) {
@@ -79,9 +79,18 @@ export function makeWorldConfig(base, settings = {}) {
   // 1.0.0（2026-12-08）: 新しいワールドは 3（浅瀬と沖・小川と大河・台地・間欠泉・丘陵・疎林・資源の距離帯）。古いセーブは保存された版のまま
   // 2.23.0（2026-12-23）: 新しいワールドは 4（硫黄は間欠泉の土地にだけ出る。砂漠の中にも間欠泉の土地ができる。ほかの地形は 3 と同じ。仕様 #409）
   // 2.55.0（2026-12-24）: 新しいワールドは 5（最初の所に巨大Hub 28×22 の入る平らな土地があり、最初の鉱床はその外。ほかは 4 と同じ。仕様 #760）
-  const generator = Number(settings.generator ?? 5);
-  return { ...base, size, seed, sizeX: side, sizeZ: side, endless, generator, chunkedWorld: endless || Boolean(entry?.chunked) || generator >= 2 };
+  // 2.105.0（2026-12-30）: 新しいワールドは 6（鉄・銅・石灰岩・石炭の鉱床が2つ1組で並び、原油・石英・ボーキサイト・硫黄が4分の3の距離に近づく。仕様 #851。
+  // 地形は始まりの場所を特別扱いせずに作り、選んだバイオーム startBiome の中から降りる場所を選ぶ。仕様 #849）
+  // 2.107.0（2026-12-30）: 新しいワールドは 7（似たバイオームを離し、狭いバイオームを周りに合わせる。仕様 #863・#864。ほかの作り方は 6 と同じ）
+  // 2.108.0（2026-12-30）: 新しいワールドは 8（1段の段差は、ゆるい所なら坂、きつい所なら段にする。仕様 #866。地面の段とバイオームは 7 と同じ）
+  const generator = Number(settings.generator ?? 8);
+  const startBiome = generator >= 6 ? (base.startBiomes?.[settings.startBiome] ? settings.startBiome : Object.keys(base.startBiomes ?? {})[0]) : undefined;
+  return { ...base, name: cleanWorldName(settings.name), size, seed, startBiome, sizeX: side, sizeZ: side, endless, generator, chunkedWorld: endless || Boolean(entry?.chunked) || generator >= 2 };
 }
+
+/** ワールド名（仕様 #832）の長さの上限と、入力された名前の整え方。空なら名前なし */
+export const WORLD_NAME_MAX = 20;
+export const cleanWorldName = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, WORLD_NAME_MAX);
 
 /** 文字列のシード（数字以外も可）を32bitの数にする */
 export function seedFromText(text) {

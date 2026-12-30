@@ -38,6 +38,7 @@ import { GAS_MODEL_FACTORIES } from './gasModels.js';
 import { PipeRenderer } from './pipeModels.js';
 import { PRODUCTION_MODEL_FACTORIES } from './productionModels.js';
 import { separateCoplanarFaces } from './coplanarFix.js';
+import { carvePortHoles, hasBeltPorts, holeHeight, modelScale } from './portHoles.js';
 import { CaveRenderer } from './caveRenderer.js';
 import { shapeKind, worldPorts, groundCells, coveredCells, buildingCells, portOutsideCell, itemEnds } from '../systems/shapes.js';
 import { DIRS } from '../world/directions.js';
@@ -55,7 +56,7 @@ function trainCar(build, scene) {
   separateCoplanarFaces(car?.root, trainCarIds.get(build));
   return car;
 }
-const { Color3, Color4, Vector3, HemisphericLight, DirectionalLight, ShadowGenerator, MeshBuilder, Matrix, Quaternion, StandardMaterial, ColorCurves, TransformNode, Mesh } = BABYLON;
+const { Color3, Color4, Vector3, HemisphericLight, DirectionalLight, ShadowGenerator, CascadedShadowGenerator, BoundingInfo, Frustum, MeshBuilder, Matrix, Quaternion, StandardMaterial, ColorCurves, TransformNode, Mesh } = BABYLON;
 
 /** 拡大 scale・Y軸回転 angle・位置 (x,y,z) の行列を values[offset..] に書く（Matrix.Compose と同じ並び。木・草を大量に並べる用） */
 function writeYawMatrix(values, offset, x, y, z, scale, angle) {
@@ -163,11 +164,12 @@ export class WorldRenderer {
     sun.diffuse = Color3.FromHexString('#fff6e8');
     sun.specular = Color3.FromHexString('#fff0d4');
 
-    // 影: 輪郭がくっきりしつつ、ギザギザしないPCF（仮: 品質は中）
+    // 影: 輪郭がくっきりしつつ、ギザギザしないPCF
     const rendering = this.data.config.rendering;
-    this.shadowGenerator = new ShadowGenerator(rendering.shadowMapSize, sun);
+    const cascaded = CascadedShadowGenerator.IsSupported; // WebGL2 が無い端末は、段に分けない影のまま
+    this.shadowGenerator = cascaded ? new CascadedShadowGenerator(rendering.shadowMapSize, sun) : new ShadowGenerator(rendering.shadowMapSize, sun);
     this.shadowGenerator.usePercentageCloserFiltering = true;
-    this.shadowGenerator.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+    this.shadowGenerator.filteringQuality = cascaded ? ShadowGenerator.QUALITY_LOW : ShadowGenerator.QUALITY_MEDIUM;
     this.shadowGenerator.bias = 0.0012;
     this.shadowGenerator.normalBias = 0.015;
     this.shadowGenerator.setDarkness(0.35);
@@ -177,6 +179,7 @@ export class WorldRenderer {
     sun.shadowMinZ = 1;
     sun.shadowMaxZ = 320;
     this.sun = sun;
+    if (cascaded) this.setupCascades(rendering.shadowViewDistance);
 
     // 色調: 少し強いコントラストと彩度、周辺を少し暗く
     const imageProcessing = scene.imageProcessingConfiguration;
@@ -193,6 +196,91 @@ export class WorldRenderer {
     imageProcessing.vignetteWeight = 1.6;
     imageProcessing.vignetteStretch = 0.4;
     imageProcessing.vignetteColor = new Color4(0.1, 0.12, 0.16, 0);
+  }
+
+  /**
+   * カメラの近くと遠くの2段に分けた影（Babylon.js の CascadedShadowGenerator、仕様 #673）。近くの影の形がはっきりする。
+   * 標準のままだと、どの段にも影を落とす物を全部描くので、段の範囲に入る物だけを、2回に1回描いて軽くする
+   */
+  setupCascades(viewDistance) {
+    const shadows = this.shadowGenerator;
+    shadows.numCascades = 2;
+    shadows.lambda = 0.7;
+    shadows.stabilizeCascades = true;
+    shadows.cascadeBlendPercentage = 0;
+    shadows.shadowMaxZ = viewDistance;
+    // まとめ描き（thin instance）は当たり箱が合わないので、影を落とす物の範囲は followShadows で渡す
+    shadows.freezeShadowCastersBoundingInfo = true;
+    shadows.shadowCastersBoundingInfo = new BoundingInfo(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));
+    const map = shadows.getShadowMap();
+    map.refreshRate = 2;
+    map.getCustomRenderList = (layer, list, length) => {
+      const planes = Frustum.GetPlanes(shadows.getCascadeTransformMatrix(layer));
+      // 光の向き（手前と奥）では外さない。範囲の手前にある物の影も届くため
+      planes[0] = planes[2];
+      planes[1] = planes[3];
+      return list.slice(0, length).filter((mesh) => mesh.hasThinInstances || mesh.getBoundingInfo().isInFrustum(planes));
+    };
+  }
+
+  /** 影の範囲を、カメラの見ている所に付いて動かす */
+  followShadows(camera, target) {
+    const dir = this.sun.direction;
+    this.sun.position.set(target.x - dir.x * 120, target.y - dir.y * 120, target.z - dir.z * 120);
+    const shadows = this.shadowGenerator;
+    if (!shadows.shadowCastersBoundingInfo) return;
+    shadows.shadowCastersBoundingInfo.reConstruct(new Vector3(target.x - 150, target.y - 40, target.z - 150), new Vector3(target.x + 150, target.y + 60, target.z + 150));
+    // 工場の見渡しでカメラを大きく引いたときは、影を付ける奥行きも見ている所まで遠ざける
+    const { shadowViewDistance } = this.data.config.rendering;
+    const start = Math.max(0, (camera.radius ?? 0) - shadowViewDistance / 2);
+    const range = camera.maxZ - camera.minZ;
+    const from = Math.min(0.9, start / range);
+    if (from !== shadows.minDistance || range !== this.shadowRange) {
+      this.shadowRange = range;
+      shadows.shadowMaxZ = camera.maxZ;
+      shadows.setMinMaxDistance(from, Math.min(1, (start + shadowViewDistance - camera.minZ) / range));
+      shadows.splitFrustum();
+    }
+  }
+
+  /**
+   * 撤去で選んだ物の縁を光らせる（Babylon.js の HighlightLayer、仕様 #673）。
+   * 標準のままだと景色を全部もう一度描くので、選んだ物だけを描く。選んだ物は手前のグループなので、隠す物は要らない
+   */
+  setupHighlight(camera) {
+    const highlight = new BABYLON.HighlightLayer('remove_highlight', this.scene, { mainTextureRatio: 0.5, blurHorizontalSize: 0.6, blurVerticalSize: 0.6, camera });
+    highlight.innerGlow = false;
+    highlight.mainTexture.getCustomRenderList = () => this.removeShape?.meshes ?? [];
+    // 型抜き（stencil）が要るのは手前のグループだけ。景色を描く間は切って軽くする
+    const engine = this.scene.getEngine();
+    this.scene.onBeforeRenderingGroupObservable.add(({ renderingManager, renderingGroupId }) => {
+      if (highlight.shouldRender() && renderingManager === this.scene.renderingManager) engine.setStencilBuffer(renderingGroupId > 0);
+    });
+    this.highlight = highlight;
+  }
+
+  /**
+   * ランプ・炉・画面の光を周りへにじませる（Babylon.js の GlowLayer、仕様 #673）。
+   * 標準のままだと景色を全部もう一度描くので、光る物と、光を隠す大きな物（設備・地形・洞窟）だけを描いて軽くする。
+   * 手前に重ねるグループ（目印・一人称の手）は、にじみの後に描く
+   */
+  setupGlow(camera) {
+    const glow = new BABYLON.GlowLayer('lamp_glow', this.scene, { mainTextureRatio: 0.25, blurKernelSize: 16, camera, renderingGroupId: 0 });
+    glow.intensity = 0.8;
+    const isLit = ({ material, renderingGroupId }) => {
+      const color = material?.emissiveColor;
+      return Boolean(color && material.disableLighting && material.alpha === 1 && !renderingGroupId)
+        && !material.name.startsWith('cave_') // 洞窟の岩は、光ではなく焼き込んだ明るさ
+        && Math.max(color.r, color.g, color.b) > 0.5;
+    };
+    const hidesLight = (mesh) => !mesh.renderingGroupId && (mesh.metadata?.pickType === 'building' || /^(terrain|cave)/.test(mesh.name));
+    glow.customEmissiveTextureSelector = () => null;
+    glow.customEmissiveColorSelector = (mesh, subMesh, material, result) => {
+      if (isLit(mesh)) result.set(material.emissiveColor.r, material.emissiveColor.g, material.emissiveColor.b, 1);
+      else result.set(0, 0, 0, 1);
+    };
+    glow.mainTexture.getCustomRenderList = (layer, list, length) => list.slice(0, length).filter((mesh) => isLit(mesh) || hidesLight(mesh));
+    this.glow = glow;
   }
 
   /** モデル内のメッシュを影を落とす物として登録する */
@@ -284,6 +372,12 @@ export class WorldRenderer {
     this.cullFrame = 0;
     this.lastCullMatrix = null;
     this.setupImpostors(rendering);
+    // 遠くの資源の写真は一度だけ撮ったもの。描画の中身が捨てられて作り直されたら（スマホで裏に回して戻ったとき）撮り直す
+    scene.getEngine().onContextRestoredObservable.add(() => {
+      const { mesh, material, albedo, normal } = this.impostors;
+      this.setupImpostors(rendering);
+      for (const old of [mesh, material, albedo, normal]) old.dispose();
+    });
 
     this.streamCenter = { x: hubCenter.x, z: hubCenter.z };
     // 起動時の地形づくりは main の prepareWorld で少しずつ行う（読み込みバーを進めるため）。ここでは計画だけ
@@ -323,7 +417,7 @@ export class WorldRenderer {
       fastTopAt: world
         ? (x, z) => {
           if (!inner(x, z)) return hill(x, z);
-          world.computeCell(x, z, scratch);
+          world.terrainCell(x, z, scratch);
           return scratch.lake ? -LAKE_DEPTH : scratch.level;
         }
         : topAt,
@@ -432,10 +526,7 @@ export class WorldRenderer {
     }
     this.cullDecorations();
     // 影は見ている所の周りだけ（広いワールドでも影の細かさを保つ）
-    if (this.sun) {
-      const dir = this.sun.direction;
-      this.sun.position.set(target.x - dir.x * 120, target.y - dir.y * 120, target.z - dir.z * 120);
-    }
+    if (this.sun) this.followShadows(camera, target);
   }
 
   /**
@@ -1042,22 +1133,31 @@ export class WorldRenderer {
       this.buildingModels.set(building.id, { model: { root: { dispose: () => this.foundations.markDirty() } }, def, cells, floor: true });
       return;
     }
+    if (def.kind === 'signal_wire') {
+      // 銅線は farmRenderer が線でまとめて描く
+      const cells = [{ x: building.x, z: building.z }];
+      this.setGroundCoverHidden(cells, true);
+      this.buildingModels.set(building.id, { model: { root: { dispose: () => {} } }, def, cells });
+      return;
+    }
     if (def.kind === 'roof') {
       this.roofs.markDirty();
       this.buildingModels.set(building.id, { model: { root: { dispose: () => this.roofs.markDirty() } }, def, cells: [] });
       return;
     }
     if (def.kind === 'wire') {
-      const model = buildWireModel(this.scene, building.path ?? []);
+      const model = buildWireModel(this.scene, building.path ?? [], def.hose);
       this.finishVertexModel(model, building);
       return;
     }
     const factory = this.modelFactoryFor(def);
-    const instanceKey = factory ? `model:${def.model}` : `generic:${def.id}`;
+    // ベルトの口の穴は設備ごとに場所が違うので、穴のある設備は同じモデルでも原型を分ける
+    const instanceKey = factory ? `model:${def.model}${hasBeltPorts(def) ? `:${def.id}` : ''}` : `generic:${def.id}`;
     // ぴったり重なった面は作った時点で離しておく（2026-12-10 ちらつき対策、coplanarFix.js）
     const buildModel = () => {
       const built = factory ? factory(this.scene) : buildGenericModel(this.scene, def);
       separateCoplanarFaces(built?.root, instanceKey);
+      carvePortHoles(built?.root, def);
       return built;
     };
     const model = buildModel();
@@ -1110,7 +1210,9 @@ export class WorldRenderer {
   previewModel(def, parts = undefined) {
     if (def.id === GIANT_HUB_ID) return buildGiantHubPreview(this.scene, this.data, (part) => this.previewModel(part), parts);
     const factory = this.modelFactoryFor(def);
-    return factory ? factory(this.scene) : buildGenericModel(this.scene, def);
+    const model = factory ? factory(this.scene) : buildGenericModel(this.scene, def);
+    carvePortHoles(model?.root, def);
+    return model;
   }
 
   /**
@@ -1214,11 +1316,8 @@ export class WorldRenderer {
    * root.scaling は置いたときの演出で使うので、縮めるのは子の節。
    */
   fitModelToSize(model, def) {
-    const from = def.modelSize;
-    if (!from) return;
-    const sx = def.size.width / from.width;
-    const sz = def.size.depth / from.depth;
-    const sy = Math.min(1, Math.max(sx, sz, 0.45));
+    if (!def.modelSize) return;
+    const { x: sx, y: sy, z: sz } = modelScale(def);
     const body = new TransformNode(`${def.id}_body`, this.scene);
     for (const child of model.root.getChildren()) child.parent = body;
     body.parent = model.root;
@@ -1258,14 +1357,14 @@ export class WorldRenderer {
    * @param {{x,y,z}|null} from 始点（電柱・接続口）
    * @param {{x,y,z}|null} to 終点（つなぐ先。つなぐ先が無ければ地面のカーソル位置）
    */
-  showWireGhost(from, to, isValid) {
+  showWireGhost(from, to, isValid, hose = false) {
     this.hideGhost();
     this.wireGhost?.dispose();
     this.wireGhost = null;
     const material = isValid ? this.materials.get('#58d68d', { emissive: '#1d6b3d', alpha: 0.8 }) : this.materials.get('#e05a4f', { emissive: '#6b1d1d', alpha: 0.8 });
     const parts = [];
     if (from && to && Math.hypot(to.x - from.x, to.z - from.z) > 0.05) {
-      parts.push(MeshBuilder.CreateTube('wire_ghost_cable', { path: wireCurve(from, to), radius: 0.06, tessellation: 6 }, this.scene));
+      parts.push(MeshBuilder.CreateTube('wire_ghost_cable', { path: wireCurve(from, to, hose), radius: 0.06, tessellation: 6 }, this.scene));
     }
     for (const point of [from, to]) {
       if (!point) continue;
@@ -1428,12 +1527,12 @@ export class WorldRenderer {
     }
   }
 
-  /** 搬入口（青緑）・搬出口（橙）の枠と矢印を設備の外壁に付ける */
+  /** 搬入口（青緑）・搬出口（橙）の穴の枠と矢印を付ける。穴は portHoles.js がモデルに開けてある */
   addPortMarkers(root, def, building, batchList = null) {
     if (!def.ports?.length) return;
     const center = footprintCenter(building.x, building.z, def.size, building.rotation);
     for (const port of worldPorts(def, building)) {
-      const prototype = this.transportModels.portMarker(port.kind === 'fluid' ? 'fluid' : port.role === 'fuel' ? 'fuel' : port.io === 'in' ? 'in' : 'out');
+      const prototype = this.transportModels.portMarker(port.kind === 'fluid' ? 'fluid' : port.role === 'fuel' ? 'fuel' : port.io === 'in' ? 'in' : 'out', holeHeight(def));
       // ポートのセルの外側の面に置く（ワールド→ルートのローカルへ）
       const wx = port.x + 0.5 + DIRS[port.side].x * 0.5;
       const wz = port.z + 0.5 + DIRS[port.side].z * 0.5;
@@ -2185,7 +2284,7 @@ export class WorldRenderer {
       min.x = Math.min(min.x, cell.x); min.y = Math.min(min.y, cell.y); min.z = Math.min(min.z, cell.z);
       max.x = Math.max(max.x, cell.x + 1); max.y = Math.max(max.y, cell.y + 1); max.z = Math.max(max.z, cell.z + 1);
     }
-    const height = def.kind === 'roof' ? ROOF_THICKNESS + 0.1 : def.kind === 'belt' || def.kind === 'splitter' || def.kind === 'merger' ? (max.y - min.y) * 0.8 : max.y - min.y + 0.2;
+    const height = def.kind === 'signal_wire' ? 0.3 : def.kind === 'roof' ? ROOF_THICKNESS + 0.1 : def.kind === 'belt' || def.kind === 'splitter' || def.kind === 'merger' ? (max.y - min.y) * 0.8 : max.y - min.y + 0.2;
     this.removeBox.scaling.set(max.x - min.x + 0.1, height, max.z - min.z + 0.1);
     this.removeBox.position.set((min.x + max.x) / 2, min.y + height / 2, (min.z + max.z) / 2);
     this.removeBox.isVisible = true;
@@ -2193,7 +2292,7 @@ export class WorldRenderer {
 
   /**
    * 撤去対象のモデルの形だけを赤く示す。部品ごとに同じ形（形状は共有）の写しを同じ位置に重ね、
-   * 半透明の赤と赤い縁取り（renderOutline）で描く。描けたら true。
+   * 半透明の赤と、縁の赤い光（setupHighlight）で描く。描けたら true。
    */
   showRemoveShape(building) {
     const entry = this.buildingModels.get(building.id);
@@ -2211,7 +2310,7 @@ export class WorldRenderer {
         parts.push({ source, matrix: mesh.computeWorldMatrix(true).clone() });
       }
     }
-    if (!parts.length && this.transportBatch?.has(building.id)) parts.push(...this.transportBatch.partsOf(building.id));
+    if (this.transportBatch?.has(building.id)) parts.push(...this.transportBatch.partsOf(building.id));
     // パイプは thin instance でまとめ描きしている。何番目かを設備IDから探して、その行列で重ねる
     if (!parts.length && entry.def?.kind === 'pipe') {
       for (const mesh of this.scene.meshes) {
@@ -2242,9 +2341,7 @@ export class WorldRenderer {
       mesh.isPickable = false;
       mesh.metadata = { noShadow: true };
       mesh.renderingGroupId = 1; // 他の設備や地形に隠れても見えるよう手前に描く
-      mesh.renderOutline = true;
-      mesh.outlineColor = new Color3(1, 0.22, 0.18);
-      mesh.outlineWidth = 0.03;
+      this.highlight?.addMesh(mesh, new Color3(1, 0.22, 0.18));
       const scaling = new Vector3();
       const rotation = new Quaternion();
       const position = new Vector3();
@@ -2272,9 +2369,9 @@ export class WorldRenderer {
 
   /**
    * ターゲットの頭上の ↓（2026-12-03 ユーザー指示）。軸＋四角すいの先端を下へ向け、ゆっくり回して上下に揺らす。
-   * kind: 'attack'（攻撃する相手・赤橙）/ 'interact'（調べる対象・黄）。設備の陰でも見えるよう手前に描く
+   * kind: 'attack'（攻撃する相手・赤橙）/ 'interact'（調べる対象・黄）。targetKey: 同じ相手のまま場所が動く物（ベルトの一区間）のキー。設備の陰でも見えるよう手前に描く
    */
-  showTargetMarker(position, kind = 'interact') {
+  showTargetMarker(position, kind = 'interact', targetKey = null) {
     if (!this.targetMarker) {
       const shaft = MeshBuilder.CreateBox('target_marker_shaft', { width: 0.13, depth: 0.13, height: 0.3 }, this.scene);
       shaft.position.y = 0.3;
@@ -2304,7 +2401,7 @@ export class WorldRenderer {
     marker.isVisible = true;
     marker.material = this.targetMarkerMaterials[kind] ?? this.targetMarkerMaterials.interact;
     // 切り替えた瞬間は少し大きくして、どれに移ったか分かるようにする
-    const key = `${position.x.toFixed(2)},${position.z.toFixed(2)}`;
+    const key = targetKey ?? `${position.x.toFixed(2)},${position.z.toFixed(2)}`;
     if (key !== this.targetMarkerKey) {
       this.targetMarkerKey = key;
       this.targetMarkerPop = performance.now();

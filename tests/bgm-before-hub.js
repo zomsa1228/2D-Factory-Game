@@ -7,6 +7,7 @@ const { chromium } = require('playwright');
   let fails = 0;
   const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${extra}`); if (!ok) fails += 1; };
   const page = await (await browser.newContext({ viewport: { width: 640, height: 400 } })).newPage();
+  await require('./no-talk')(page);
   const errors = [];
   const music = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -37,7 +38,7 @@ const { chromium } = require('playwright');
       await new Promise((resolve) => setTimeout(resolve, 40));
     }
     const { bgm, audio } = window.game;
-    const loops = [...audio.loops].filter(([name, loop]) => !['machine', 'production', 'miner', 'generator', 'fluid', 'belt', 'fire', 'electric'].includes(name) && loop.level > 0.01).map(([name]) => name).sort();
+    const loops = [...audio.loops].filter(([name, loop]) => !['machine'].includes(name) && loop.level > 0.01).map(([name]) => name).sort();
     return { ...peak, scene: bgm.sceneKey, playing: bgm.nowPlaying, loops: loops.join('+') };
   }, seconds);
   const show = (state) => JSON.stringify(state);

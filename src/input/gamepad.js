@@ -233,8 +233,12 @@ export class GamepadControls {
       return;
     }
     // 着陸シーン・Logi の会話（2026-12-10）: パッドでも進める・飛ばせる
-    if (!scope && (game.landing?.blocksInput || game.logiComms?.dialog)) {
+    if (!scope && (game.landing?.blocksInput || game.logiComms?.dialog || game.logiComms?.holding)) {
       this.finishBuildPress();
+      if (this.useDown) {
+        this.useDown = false;
+        game.useButtonUp();
+      }
       this.reticle.hidden = true;
       this.clearFocus();
       this.handleStory();
@@ -321,7 +325,9 @@ export class GamepadControls {
   handleStory() {
     const game = this.game;
     const { pressed } = this.state;
-    if (game.logiComms?.dialog && (pressed(PAD.A) || pressed(PAD.X) || pressed(PAD.RT))) game.logiComms.advance();
+    const { holding } = game.logiComms;
+    if ((game.logiComms.dialog || holding) && (pressed(PAD.A) || pressed(PAD.X) || pressed(PAD.RT))) game.logiComms.advance();
+    if (holding) return;
     if (pressed(PAD.B)) {
       if (game.landing?.blocksInput) game.landing.skip();
       else game.logiComms?.skipAll();
@@ -786,6 +792,7 @@ export class GamepadControls {
       element.focus({ preventScroll: true });
     } catch { /* 何もしない */ }
     element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    this.game.panels?.itemPopup.show(element);
   }
 
   handleUi(scope) {

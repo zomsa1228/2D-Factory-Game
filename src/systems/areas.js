@@ -200,7 +200,7 @@ export class AreaSystem {
       processor: 'production', miner: 'production', fluid_extractor: 'production', pump: 'production', workshop: 'production',
       belt: 'logistics', splitter: 'logistics', merger: 'logistics', rail: 'logistics', station: 'logistics', storage: 'logistics', truck_terminal: 'logistics', truck_route: 'logistics', cloud_io: 'logistics', container: 'logistics',
       generator: 'power', battery: 'power', pole: 'power',
-      water_trough: 'farm', fence: 'farm', dispenser: 'farm', collector: 'farm',
+      water_trough: 'farm', water_inlet: 'farm', fence: 'farm', dispenser: 'farm', collector: 'farm',
     };
     for (const building of this.factory.buildings.values()) {
       if (building === terminal) continue;

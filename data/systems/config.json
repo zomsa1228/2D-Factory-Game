@@ -9,8 +9,8 @@
     "_comment": "ワールド生成（仮値。仕様27「ワールド生成アルゴリズム」は未確定）。sizes の値は1辺のブロック数。id infinite は古いセーブとの互換のため残しているが、中身は320×320の有限ワールドなので表示名は「特大」（2026-12-03 ユーザー指示「無限は嘘なので変える」）。本当の無限は id endless。",
     "seed": 20261125,
     "size": "giant",
-    "newSize": "huge",
-    "_sizesNote": "2026-12-16 ユーザー決定: ワールドは2048が最低。新しく選べるのは 標準(huge 2048)／広大(giant 5120)／無限(endless)。legacy の付いた大きさ（64/128/192/320）は古いセーブを開くためだけに残し、選択肢には出さない",
+    "newSize": "giant",
+    "_sizesNote": "2026-12-30 ユーザー決定（仕様 #164）: 新しく選べるのは 通常(giant 5120、前の「広大」)／無限(endless) の2つ。legacy の付いた大きさ（64/128/192/320 と、2.106.0 で廃止した標準 2048）は古いセーブを開くためだけに残し、選択肢には出さない",
     "sizeX": 128,
     "sizeZ": 128,
     "sizes": {
@@ -37,10 +37,11 @@
       "huge": {
         "name": "標準",
         "side": 2048,
+        "legacy": true,
         "chunked": true
       },
       "giant": {
-        "name": "広大",
+        "name": "通常",
         "side": 5120,
         "chunked": true
       },
@@ -62,6 +63,7 @@
       "mountainRangeScale": 1100,
       "ridgeScale": 300,
       "mountainHeight": 30,
+      "mountainFoot": [0.24, 0.5], "plateauFoot": [0.4, 0.66], "_footComment": "2.107.0 生成7（仕様 #865、2026-12-30 ユーザー決定「B もっと広め」）: 平地→中段→台地→山岳の順に上がるすそ野。山脈と台地のノイズの値が、左の値から上がり始め、右の値で台地（+5段）になる。左を小さくするほど広い",
       "maxLevel": 40,
       "lakeScale": 0.026,
       "nodeChance": 0.42,
@@ -69,8 +71,8 @@
       "maxCachedChunks": 400,
       "slopeScale": 160,
       "slopeThreshold": 0.47,
-      "slopeThresholdV3": 0.3,
-      "_slopeComment": "斜面（1段の段差の下を坂にする）が出る地域の広さと割合。slopeThreshold を上げると斜面が減り段々が増える（1以上で斜面なし）"
+      "slopeThresholdV3": 0.3, "steepRise": 2,
+      "_slopeComment": "斜面（1段の段差の下を坂にする）が出る地域の広さと割合。slopeThreshold を上げると斜面が減り段々が増える（1以上で斜面なし）。生成8（2.108.0、仕様 #866）からは傾きで決めるので使わない。steepRise: 前後8マスでこの段数より多く上る所は、坂にせず段のまま"
     },
     "biomeScale": 0.035,
     "reliefScale": 0.05,
@@ -84,12 +86,18 @@
       "min": 12,
       "max": 24
     },
-    "starterNodes": [
+    "minBiomeCells": 4096, "_minBiomeCellsComment": "2.107.0 生成7（仕様 #863、2026-12-30 ユーザー決定）: つながった1か所のバイオームの最低の広さ（マス）。64×64 ぶん。足りない所は、周りでいちばん多く接しているバイオームに変える。海・海辺・間欠泉は対象外",
+    "startBiomes": {"plains": "やさしい", "woodland": "ふつう", "forest": "ふつう", "hills": "ふつう", "desert": "むずかしい", "wetland": "むずかしい"}, "_startBiomesComment": "2.105.0 生成6（仕様 #849、2026-12-30 ユーザー決定）: 新しいワールドで選べる始まりのバイオームと、画面に出す難しさ（鉱石の近さと出る敵の違いだけで、数値は変えない）。先頭が最初に選ばれている物。地形を特別扱いせず、その中の平らで starterNodes と水源が startNodeDistance マス以内にある所に降りる", "startNodeDistance": 80, "starterNodes": [
       "iron_ore",
       "copper_ore",
       "limestone",
       "coal"
     ],
+    "pairedNodes": {
+      "_comment": "2.105.0 生成6（仕様 #851、2026-12-25 ユーザー決定）: 地上では、同じ純度の鉱床を2つ1組で並べる資源。gap=2つの間のマス数。並べる平らな所が無い区画では1つだけ置く。洞窟の中は1つずつのまま",
+      "resources": ["iron_ore", "copper_ore", "limestone", "coal"],
+      "gap": 2
+    },
     "resourceBands": {
       "_comment": "1.0.0 生成3（仕様2.2・2.3）: 進行に要る遠くの資源は、スポーンからこの距離帯（ブロック）に必ず2か所置き、内側には出さない。小さいワールドは外周の内側に縮める。仮値",
       "crude_oil": [320, 700],
@@ -97,6 +105,8 @@
       "quartz": [240, 560],
       "sulfur": [380, 820]
     },
+    "_resourceBandScaleComment": "2.105.0 生成6（2026-12-25 ユーザー決定）: 新しいワールドでは、上の resourceBands の距離を4分の3にする。前のワールドは元の距離のまま",
+    "resourceBandScale": 0.75,
     "extraNodes": {
       "_comment": "2.43.0: 後から足した資源。ほかの鉱床の位置を変えないよう最後に置くので、前のセーブのワールドにも出る。biome=出る土地（ニッケル鉱石・鉛鉱石・亜鉛鉱石は山岳。2026-12-23・24 ユーザー決定）。新しい資源は下に足す（上に足すと、前からある鉱床の場所が変わる）。band=スポーンからの距離（中に足りなければ外へ広げて探す）、count=数。距離と数は仮値",
       "nickel_ore": { "biome": "mountains", "band": [300, 660], "count": 6 },
@@ -116,24 +126,26 @@
     "_comment": "仮値。描画の軽量化は全部の端末で同じ値を使う（2026-12-23 ユーザー指示: スマホに入れていた軽量化を全デバイスに適用）。端末ごとの値は作らない。maxPixelRatio=端末の画素密度に掛ける上限",
     "maxPixelRatio": 1.5,
     "maxBeltItemsDrawn": 6000,
-    "_streamComment": "巨大マップの描画範囲（ブロック、カメラの見ている所から）。near=1セル単位の正確な地形、far=farStep セル単位の遠景、decoration=木・岩・鉱床、groundCover=草花、shadowSize=影の範囲",
+    "_streamComment": "巨大マップの描画範囲（ブロック、カメラの見ている所から）。near=1セル単位の正確な地形、far=farStep セル単位の遠景、decoration=木・岩・鉱床、groundCover=草花、shadowSize=影の範囲（段に分けられない端末だけ）、shadowViewDistance=影を付ける奥行き（カメラから）",
     "terrainNearDistance": 100,
     "terrainFarDistance": 260,
     "terrainFarStep": 8,
     "terrainShadowDistance": 40,
     "decorationDistance": 90,
     "groundCoverDistance": 50,
-    "_distanceComment": "2026-12-23 ユーザー指示「描画距離を短くし、遠方をぼかし、遠方に霧も入れる」。カメラからの距離（ブロック）。fogEnd より先は霧の色だけになるので、terrainFarDistance より短く、viewDistance（ここより先は描かない）より手前にする。blurPixels=いちばん遠い所のぼけの半径（画面の px）",
+    "_distanceComment": "2026-12-23 ユーザー指示「描画距離を短くし、遠方をぼかし、遠方に霧も入れる」。カメラからの距離（ブロック）。fogEnd より先は霧の色だけになるので、terrainFarDistance より短く、viewDistance（ここより先は描かない）より手前にする",
     "fogStart": 90,
     "fogEnd": 235,
     "viewDistance": 250,
     "blurStart": 85,
     "blurEnd": 200,
-    "blurPixels": 3,
     "_impostorComment": "2026-12-04 遠くの資源（木・岩・鉱床・液体の湧き出し口）を八面体インポスター（64方向から撮った写真の板）で描く。常に有効（オプションで切り替えない：ユーザー指示）。見ている点からこの距離（ブロック）より先が板になり、そのうち地形の陰に隠れる物は描かない。影の範囲より外にする。FrameSize は写真1枚の画素数（48で約24MB）",
     "impostorNearDistance": 45,
     "impostorFrameSize": 48,
+    "_sprinklerSprayComment": "スプリンクラーの水しぶき。主人公から radius マスまで描く。perPlot は畑1区画（2×2）に1秒に落とす粒、max は画面に出す粒の上限",
+    "sprinklerSpray": { "radius": 40, "perPlot": 80, "max": 1600 },
     "shadowSize": 80,
+    "shadowViewDistance": 90,
     "shadowMapSize": 1024,
     "_nearOnlyComment": "見ている所からこの距離（ブロック）より遠いベルトの品物は描かず、設備の動きは止める（生産の計算は続く）",
     "beltItemRadius": 70,
@@ -153,12 +165,15 @@
     "dragPitchPerPixel": 0.15,
     "_zoomComment": "2026-11-27 ユーザー指定で全体的に引いた（既定 11→17、建築 14→21、最大 22→32）",
     "zoomDefault": 17,
-    "_zoomMinComment": "2026-12-23 ユーザー「キャラもっと近くで見ても悪くないのでカメラ近づけれるようにしよう」→ 17 から 3 へ（2026-12-03 の「既定の距離より近づけない」はこれで取り消し）。乗り物に乗っている間と着陸の間は zoomDefault まで",
-    "zoomMin": 3,
-    "_closeComment": "仮値: 主人公に寄ったとき（zoomDefault → zoomMin）の見え方。closeFocusHeight=見る点を足元から上げる高さ、closePitchDrop=見下ろし角を浅くする量（度）、closePitchMin=その下限",
+    "_zoomMinComment": "2026-12-23 ユーザー「キャラもっと近くで見ても悪くないのでカメラ近づけれるようにしよう」→ 17 から 3 へ（2026-12-03 の「既定の距離より近づけない」はこれで取り消し）。2026-12-30 ユーザー決定で、顔と胸が映る 0.8 へ。乗り物に乗っている間と着陸の間は zoomDefault まで",
+    "zoomMin": 0.8,
+    "_closeComment": "仮値: 主人公に寄ったとき（zoomDefault → closeZoom）の見え方。closeZoom=全身が映る距離、closeFocusHeight=見る点を足元から上げる高さ、closePitchDrop=見下ろし角を浅くする量（度）、closePitchMin=その下限",
+    "closeZoom": 3,
     "closeFocusHeight": 1.0,
     "closePitchDrop": 16,
     "closePitchMin": 5,
+    "_faceComment": "全身が映る距離から、さらに顔まで寄ったとき（closeZoom → zoomMin）の見え方。faceAboveNeck=見る点の、頭の骨（首の付け根側）からの高さ（ブロック）。しゃがみ・スライディング・泳ぎでも顔に合う",
+    "faceAboveNeck": 0.05,
     "zoomMax": 44,
     "_buildZoomComment": "1.0.0: 建築モードはかなり近づける（キャラは隠して球のマーカー）。buildZoomMin まで寄れる",
     "buildZoom": 12,
@@ -841,6 +856,13 @@
     "aimHeight": 1.0,
     "targetRespawnSeconds": 5,
     "facingHoldSeconds": 0.5,
+    "ballistics": {
+      "_comment": "弾と矢の飛び方（仕様 #829、2026-12-25・12-30 ユーザー決定）。1マス＝1m。gravity = 弾・矢だけの重力（毎秒毎秒）、zeroRatio = 自動で狙いを合わせる距離の上限（射程に対する割合。散弾とレーザー付きの銃は射程いっぱい）、speeds = 弾の種類ごとの速さ（毎秒マス）、arrow = 矢の速さ（引きが浅いとき min、最大まで引いたとき max）と自動で合わせる距離の上限 zero",
+      "gravity": 9.8,
+      "zeroRatio": 0.6,
+      "speeds": { "ammo_handgun": 150, "ammo_smg": 150, "ammo_rifle": 220, "ammo_lmg": 220, "ammo_sniper": 300, "ammo_shotgun": 150, "ammo_blackpowder": 130 },
+      "arrow": { "min": 20, "max": 40, "zero": 10 }
+    },
     "gunMelee": {
       "_comment": "bash = 銃剣の無い銃で殴る、stab・charge = 銃剣（2026-12-25 ユーザー決定: 殴る10・突き28・突撃56、殴るのが届く距離は短剣と同じ、突きの届く距離と間隔は槍と同じ、突撃はダッシュの1.2倍・最大3秒・次まで3秒）。holdSeconds = 突きと長押しの境目",
       "holdSeconds": 0.25,

@@ -148,15 +148,18 @@ export class SaveSystem {
       // 進行度（2026-12-16。フェーズは番号だけで持つ。セーブ画面・タイトルの表示用。読み込みには使わない。先頭近くに置いて全体を読まずに取り出せるようにする）
       progress: game.hub?.progressNumbers?.() ?? null,
       world: {
+        ...(game.worldConfig.name ? { name: game.worldConfig.name } : {}),
         seed: game.worldConfig.seed,
         size: game.worldConfig.size,
         sizeX: game.worldConfig.sizeX,
         sizeZ: game.worldConfig.sizeZ,
         generator: game.worldConfig.generator ?? 1,
+        startBiome: game.worldConfig.startBiome, // 始まりのバイオーム（生成6から。降りた場所はここから決まる）
         cutTrees: [...game.cutTrees],
         treeWood: game.treeWoodState(),
         ...(game.pickedGrass.size ? { pickedGrass: [...game.pickedGrass] } : {}),
         ...(game.removedRocks?.size ? { removedRocks: [...game.removedRocks] } : {}),
+        ...(game.factory.giantHub.sites.size ? { hubSites: [...game.factory.giantHub.sites.values()] } : {}),
         ...game.caveExplorer.toJSON(),
       },
       tick: game.loop.tickCount,
@@ -196,6 +199,7 @@ export class SaveSystem {
       cubeVersion: 1, // 2.28.0（#740）: 斜めブロック・斜面の立方体を1つにした。無いセーブは、浮いた坂の下に付いていた1段分をブロックに直す（main.restoreRampBases）
       gasVersion: GAS_VERSION, // 2.43.0: アンモニアは混合機、石油コークスから一酸化炭素（fuelMigration.js の migrateGasRecipes）
       creative: game.creative,
+      tuning: game.data.tuning, // 数値エディタで変えた値。ワールドを作るときに決まる（2026-12-30）
       mods: game.data.mods.active,
       loadGuard: game.loadGuard?.toJSON() ?? null,
     };

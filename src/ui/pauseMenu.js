@@ -4,7 +4,7 @@
  *
  * - 工場・輸送・電力・主人公・時刻など、ゲームの中の時間を全部止める（main.frame は描画と画面の操作だけを続ける）。
  * - 止めている間は、機械・環境・効果音を消す。画面の操作の音と曲はそのまま。
- * - 止めたままオプション（セーブ・マップ・電力もここから）を開ける。閉じると一時停止の画面に戻る。
+ * - 止めたままオプション（マップと、セーブ・電力の「メニュー」もここから）を開ける。閉じると一時停止の画面に戻る。
  * - 緊急停止（loadGuard）とは別。緊急停止・着陸の演出・ベンチマークの間は一時停止できない。
  */
 import { el } from './dom.js';
@@ -49,6 +49,18 @@ export class PauseMenu {
     const { game } = this;
     if (!this.available) return false;
     this.paused = true;
+    this.freeze();
+    game.panels.close();
+    game.fpAim?.releaseLock();
+    this.status.textContent = '';
+    this.backdrop.hidden = false;
+    this.resumeButton.focus({ preventScroll: true });
+    return true;
+  }
+
+  /** ゲームの時間を止める（一時停止と、Logi の会話の間。logiComms.js） */
+  freeze() {
+    const { game } = this;
     this.pausedAt = performance.now();
     game.loop.paused = true;
     // 押しっぱなしの攻撃・道具は取りやめる（弓は射らずに戻す）
@@ -57,21 +69,19 @@ export class PauseMenu {
     if (game.useHeld?.type === 'chainsaw') game.chainsaw.stop();
     game.useHeld = null;
     game.touch?.resetDrive();
-    game.panels.close();
-    game.fpAim?.releaseLock();
     game.audio?.setWorldPaused(true);
-    this.status.textContent = '';
-    this.backdrop.hidden = false;
-    this.resumeButton.focus({ preventScroll: true });
-    return true;
   }
 
   resume() {
     if (!this.paused) return;
-    const { game } = this;
     this.paused = false;
     this.backdrop.hidden = true;
     this.resumeButton.blur();
+    this.unfreeze();
+  }
+
+  unfreeze() {
+    const { game } = this;
     game.loop.paused = false;
     game.loop.accumulatedMs = 0;
     this.shiftTimers(performance.now() - this.pausedAt);
@@ -99,7 +109,7 @@ export class PauseMenu {
 
   save() {
     const ok = this.game.saveSystem.saveNow({ manual: true });
-    this.status.textContent = ok ? '保存しました' : '保存できませんでした。オプションの「セーブ・ロード」からJSONを書き出してください';
+    this.status.textContent = ok ? '保存しました' : '保存できませんでした。オプションの「メニュー」→「セーブ」からJSONを書き出してください';
     this.status.dataset.tone = ok ? 'good' : 'warn';
   }
 

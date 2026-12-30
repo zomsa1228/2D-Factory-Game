@@ -5,6 +5,7 @@
  * UIはシミュレーションの状態を読むだけで、ゲームのルールは持たない。
  */
 import { formatTime } from '../systems/timing.js';
+import { powerShortText } from '../systems/power.js';
 import { el, itemIcon, toolIcon, formatNumber } from './dom.js';
 import { icon } from './icons.js';
 import { CompassBar } from './compassBar.js';
@@ -87,15 +88,12 @@ export class Hud {
       iconButton('rotate-cw', 'カメラを右に回転', { iconOnly: true, short: '右回り', className: 'btn--camera-turn', onclick: () => game.cameraRig.rotate(1) }),
       // 一人称視点 ⇔ 三人称視点（2026-12-10。スマホは操作ボタンの「視点」）
       this.viewButton = iconButton('scan-eye', '一人称視点 ⇔ 三人称視点', { key: '@view', iconOnly: true, className: 'btn--view', onclick: () => game.fpAim?.toggleView() }),
-      this.muteButton = iconButton('volume-2', '音を消す', { iconOnly: true, short: '音', className: 'btn--sound', onclick: () => this.refreshMute(game.audio.toggleMute()) }),
-      iconButton('map', 'マップ', { key: '@map', iconOnly: true, short: 'マップ', className: 'btn--map', onclick: () => game.panels.toggle('map') }),
-      // 一時停止（#734）と電力の画面（#722）。スマホは場所が無いのでオプションから開く
-      iconButton('zap', '電力', { iconOnly: true, short: '電力', className: 'btn--power', onclick: () => game.panels.toggle('power') }),
-      iconButton('pause', '一時停止', { key: '@pause', iconOnly: true, short: '停止', className: 'btn--pause', onclick: () => game.pause.toggle() }),
       iconButton('hammer', '建築', { key: '@build', pad: '@build', className: 'btn--build', onclick: () => game.toggleBuildMode() }),
       iconButton('backpack', '持ち物', { key: '@inventory', pad: '@inventory', onclick: () => game.panels.toggle('inventory') }),
-      iconButton('save', 'セーブ', { onclick: () => game.panels.toggle('save') }),
-      this.creativeButton = iconButton('flask-conical', 'クリエイティブ', { className: 'btn--creative', title: 'クリエイティブモード（動作テスト用・全開放・資源不要）', onclick: () => game.panels.toggle('creative') }),
+      iconButton('map', 'マップ', { key: '@map', iconOnly: true, short: 'マップ', className: 'btn--map', onclick: () => game.panels.toggle('map') }),
+      this.muteButton = iconButton('volume-2', '音を消す', { iconOnly: true, short: '音', className: 'btn--sound', onclick: () => this.refreshMute(game.audio.toggleMute()) }),
+      // 一時停止・セーブ・電力・図鑑・クリエイティブはこの中（仕様 #845）
+      iconButton('menu', 'メニュー', { className: 'btn--menu', onclick: () => game.panels.toggle('menu') }),
       // オプション（設定・操作設定・操作説明・Mod）。PC は Esc、コントローラーは ≡ でも開く（2026-12-03 ユーザー指示）
       iconButton('settings', 'オプション', { key: 'Esc', className: 'btn--options', onclick: () => game.panels.toggle('options') }),
     ]);
@@ -142,6 +140,11 @@ export class Hud {
 
     // 通知
     this.toastArea = el('div', { class: 'hud-toasts', 'aria-live': 'polite' });
+
+    // 流れ始めた BGM の曲名（#868）。右上のメニューの下に出す（置き場所は showBgmTitle）
+    this.bgmTitleText = el('span');
+    this.bgmTitle = el('div', { class: 'toast bgm-title', hidden: true }, [icon('music', { size: 15 }), this.bgmTitleText]);
+    this.topRight.append(this.bgmTitle);
 
     // 電力不足で止まっている間、出し続ける表示（#707）。原因は書かない（#434「電力不足の理由は探させる」）
     this.powerAlertText = el('span', { class: 'power-alert__text', text: '電力不足で停止中' });
@@ -214,6 +217,7 @@ export class Hud {
       if (this.game.buildMode.active) this.renderBuildPalette();
     });
     events.on('hotbar:changed', () => this.renderHotbar());
+    events.on('bgm:started', (name) => this.showBgmTitle(name));
     events.on('save:autosaved', (info) => this.toast(info?.manual ? '保存しました' : '自動保存しました', info?.manual ? 'good' : 'info'));
     this.game.inventory.onChange(() => {
       this.renderTask();
@@ -268,6 +272,8 @@ export class Hud {
       tree: '近くの木を伐採する',
       farm: '近くの畑を耕す・収穫する・肥料をまく',
       grass: '周りの草をまとめて刈る',
+      lake: '池・川・海の水をくんで水パックにする',
+      trough: '近くの水源に水を入れる（空き容器は手元に戻る）',
     };
     let hint = equip?.type === 'tool' ? toolHints[equip.target] : equip ? hints[firesWhileHeld(equip) ? 'auto' : equip.type] ?? '' : '';
     // 銃・弓は構える（一人称）と狙いやすい（2026-12-09）。構えている間は画面の中央へ撃つ
@@ -332,10 +338,28 @@ export class Hud {
     else if (tone === 'good' && !this.game.audio?.playedWithin?.(RESULT_SOUNDS, 0.25)) this.game.audio?.play('success'); // 設置音など、その操作の音が鳴ったばかりなら重ねない
     const toast = el('div', { class: `toast toast--${tone}` }, [TOAST_ICONS[tone] ? icon(TOAST_ICONS[tone], { size: 15 }) : null, el('span', { text: message })]);
     this.toastArea.append(toast);
-    const toasts = this.toastArea.querySelectorAll('.toast');
+    const toasts = this.toastArea.querySelectorAll('.toast:not(.bgm-title)');
     if (toasts.length > 4) toasts[0].remove();
     setTimeout(() => toast.classList.add('is-leaving'), 2600);
     setTimeout(() => toast.remove(), 3100);
+  }
+
+  /** 流れ始めた BGM の曲名を、右端の上寄りに5秒出す（#868）。BGM が聞こえない設定の間は出さない */
+  showBgmTitle(name) {
+    const { audio } = this.game;
+    if (audio.isBusMuted('master') || audio.isBusMuted('music') || !audio.settings.master || !audio.settings.music) return;
+    // スマホの縦画面と、右側に建築メニューが出る横画面では、メニューの下が空いていないので通知の列に並べる
+    const inToasts = document.body.classList.contains('is-compact-portrait')
+      || (!this.buildPalette.hidden && window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches);
+    (inToasts ? this.toastArea : this.topRight).append(this.bgmTitle);
+    this.bgmTitleText.textContent = name;
+    this.bgmTitle.classList.remove('is-leaving');
+    this.bgmTitle.hidden = false;
+    clearTimeout(this.bgmTitleTimer);
+    this.bgmTitleTimer = setTimeout(() => {
+      this.bgmTitle.classList.add('is-leaving');
+      this.bgmTitleTimer = setTimeout(() => { this.bgmTitle.hidden = true; }, 500);
+    }, 5000);
   }
 
   /**
@@ -364,7 +388,7 @@ export class Hud {
 
   restartPower(network) {
     if (this.game.factory.power.restart(network)) this.toast('電力網を再開しました', 'good', { quiet: true });
-    else this.toast('電力が足りないため、再開できません', 'warn');
+    else this.toast(`再開できません。${powerShortText(network.stats)}`, 'warn');
   }
 
   /* ---------------- 課題カード ---------------- */
@@ -692,15 +716,15 @@ export class Hud {
       const unlocked = game.factory.isUnlocked(def.id);
       const affordable = game.creative || game.factory.materials.hasAll(def.cost ?? []);
       const selected = !buildMode.removeMode && buildMode.selectedTypeId === def.id;
-      const unit = def.placement === 'line' ? '/区間' : def.placement === 'lift' ? '/段' : def.placement === 'area' ? '/マス' : '';
+      const unit = def.onFloor ? '/マス' : def.placement === 'line' ? '/区間' : def.placement === 'lift' ? '/段' : def.placement === 'area' ? '/マス' : '';
       const cost = game.creative
         ? '無料'
         : (def.cost ?? []).length
           ? def.cost.map((entry) => `${game.data.itemName(entry.item)}×${entry.amount}`).join(' ') + unit
           : '素材なし';
       let size = `${def.size.width}×${def.size.depth}`;
-      if (def.placement === 'line' || def.placement === 'lift') size = def.itemsPerMinute ? `毎分${def.itemsPerMinute}` : '1区間';
-      if (def.placement === 'wire') size = '電柱間';
+      if (def.placement === 'line' || def.placement === 'lift') size = def.itemsPerMinute ? `毎分${def.itemsPerMinute}` : def.onFloor ? 'なぞる' : '1区間';
+      if (def.placement === 'wire') size = def.hose ? `最大${def.maxLength}マス` : '電柱間';
       if (def.placement === 'vertex') size = '頂点';
       if (def.placement === 'area') size = '範囲';
       if (def.placement === 'paint') size = '塗装';
@@ -762,7 +786,7 @@ export class Hud {
         buildMode.canCurve
           ? iconButton(['arrow-up', 'corner-up-left', 'corner-up-right'][buildMode.curveMode], ['カーブ: なし', 'カーブ: 左', 'カーブ: 右'][buildMode.curveMode], { key: '@slide', pad: 'R3', title: guideText('ベルトのカーブ（{curve}）: なし → 左 → 右'), className: buildMode.curveMode ? 'is-active' : '', onclick: () => buildMode.cycleCurveMode() })
           : null,
-        isLine && def.kind !== 'roof' ? iconButton('move-vertical', buildMode.liftMode === 'stair' ? '上下: 階段' : '上下: 垂直', { key: '@liftMode', pad: 'L3', title: guideText('上下の方式（{liftMode}）'), onclick: () => buildMode.toggleLiftMode() }) : null,
+        isLine && def.kind !== 'roof' && !def.onFloor ? iconButton('move-vertical', buildMode.liftMode === 'stair' ? '上下: 階段' : '上下: 垂直', { key: '@liftMode', pad: 'L3', title: guideText('上下の方式（{liftMode}）'), onclick: () => buildMode.toggleLiftMode() }) : null,
       ]
       : [];
     // スマホ縦画面のコンパクトUIだけ: 一覧をたたんで操作ボタンだけにする（ほかの画面では CSS で隠す）
@@ -797,6 +821,10 @@ export class Hud {
         ? '撤去する設備を<kb>クリック</kb><touch>タップ</touch><pad>照準に合わせて[A]</pad>。素材と中身は持ち物に戻ります。高さを選ぶと、上の物に隠れた設備も撤去できます。'
         : `地面+${buildMode.removeLevel} の高さにある設備だけを撤去します。上の物に隠れていても選べます。いちばん下より低くすると自動に戻ります。`)
         + '<pad>[LT][RT]で撤去する高さ。[Y]で設置に戻る。</pad>';
+    } else if (def?.hose) {
+      hintText = buildMode.lineStart
+        ? `つなぐ先（矢印）を{place}選びます。給水ホースは最大${def.maxLength}マスで、届く範囲を緑の輪、届かない所を赤い矢印で示します。`
+        : `給水口か水源（青い矢印）かスプリンクラー（黄色の矢印）を{place}選びます。給水口・水源1つにスプリンクラー${def.maxLinks}台まで。畑の上も通せます。`;
     } else if (def?.placement === 'wire') {
       hintText = buildMode.lineStart
         ? `つなぐ先の電柱か設備の接続口（矢印）を{place}選びます。電線は最大${game.data.config.power?.wireMaxLength ?? 100}mで、届く範囲を緑の輪、届かない接続口を赤い矢印で示します。1本つなぐと終わるので、次の電線はもう一度始点から選びます。設備どうしは直接つなげません。`
@@ -819,7 +847,7 @@ export class Hud {
       hintText = 'セルの角（頂点）に{place}電柱を立てます。';
     } else if (isLine) {
       hintText = buildMode.lineStart
-        ? `終点を<kb>クリック</kb><touch>タップして「終点を決定」</touch><pad>照準に合わせて[A]</pad>。高さを変えると${buildMode.liftMode === 'stair' ? '階段式（3ブロックで1段）' : '垂直式（リフト）'}で上下します。<kb>右クリック／</kb>{cancel} で取り消し。`
+        ? `終点を<kb>クリック</kb><touch>タップして「終点を決定」</touch><pad>照準に合わせて[A]</pad>。${def.onFloor ? '床の高さに沿って敷きます。' : `高さを変えると${buildMode.liftMode === 'stair' ? '階段式（3ブロックで1段）' : '垂直式（リフト）'}で上下します。`}<kb>右クリック／</kb>{cancel} で取り消し。`
         : `<kb>ドラッグでなぞった向きに敷く、または始点をクリック</kb><touch>1本指でなぞった向きに敷く、または始点をタップして「始点を決定」</touch><pad>[A]を押したまま[LS]で動かすと、なぞって敷く。短く押すと始点を決める</pad>。${buildMode.canCurve ? (buildMode.curveMode ? `カーブ中: 1マスなら${buildMode.curveMode === 1 ? '左' : '右'}に曲がる角を置き、曲がり角は必ずカーブになります（{rotate} で向き）。` : '「カーブ」で角のベルトを置けます。') : ''}${def?.kind === 'pipe' && !def.junction ? '設備の液体口やパイプの端から引くとつながり、曲がり角はなめらかに曲がります（隣に置いただけではつながりません）。' : ''}`;
     } else hintText = '<kb>クリックで設置、右クリックで撤去。{moveUp}{moveLeft}{moveDown}{moveRight} で視点移動、ホイールでズーム。ベルトの端の近くでは搬入出口がそろう位置に吸着します。</kb><touch>1本指で置く場所を選んで「設置する」。</touch><pad>照準に[A]で設置。[LS]視点移動 [RS]左右で回す・上下でズーム。</pad>';
     // スマホの移動は、選んでいる物によらずいつも2本指（#744）
@@ -994,8 +1022,6 @@ export class Hud {
     this.compassBar?.update();
     const mode = game.mining.active ? '採掘中' : game.buildMode.active ? '建築モード' : game.driving ? '運転中' : game.riding ? '乗車中' : '探索';
     this.updateDriveBar();
-    // クリエイティブ中はメニューの「クリエイティブ」ボタンを点灯させて示す
-    this.creativeButton.classList.toggle('is-active', game.creative);
     if (this.modeLabel.textContent !== mode) this.modeLabel.textContent = mode;
     this.updateBiomeLabel();
     this.updateClock();

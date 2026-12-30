@@ -3,10 +3,11 @@
  * 農場・牧場と信号回路（2026-12-05）。ほかの設備と違い、マス単位の状態を持つ。
  *
  * - 作物: 畑土台（foundation の surface: 'farm'）をクワで耕してから植える。植えた後は「育った秒数」だけ持ち、1秒ごとに進める。
- *   近く（4マス以内）に水の入った水槽土台か水の流れがないと、育つ速さが半分。
+ *   近く（4マス以内）に水の入った水源か水の流れがないと、育つ速さが半分。
  * - 畑の1マス（2026-12-16）: 畑土台（2×2）から置いた4枚は plot（左下の角）を持ち、2×2 をまとめて植える・刈る・肥料をまく。
  *   スプリンクラー（kind water_trough、def.sprinkler）は2×2で、自分を真ん中にした3×3の畑のうち Mk.1（cross）は上下左右の4マス、
- *   Mk.2（ring）は周りの8マスに水をまく。ハーフ（1×1）の畑は古いセーブの物だけで、1マスずつ扱う。
+ *   Mk.2（ring）は周りの8マスに水をまく。水は、給水ホースでつないだ給水口（パイプで水が入る）か水源から来る（仕様 #852・#853）。
+ * - 水源（仕様 #853）: 水パックで水を入れる。周りか、つないだスプリンクラーの畑で作物が育っている間だけ減る。ハーフ（1×1）の畑は古いセーブの物だけで、1マスずつ扱う。
  * - 落とし物の山: 1マス1種類、最大1スタック。10分で消える。上限 500 マス（古い順に消す。2026-12-23 からPCもスマホと同じ）。
  * - 水の流れ: 水パック入りの投入機に信号が入っている間、正面へ平らな土台の上をまっすぐ最大8マス。
  *   壁・柵・設備で止まる。流れの上の山は1秒に1マス流れ、育ちきった作物は刈られて山になる。
@@ -17,6 +18,7 @@
  */
 import { localToWorldCell } from './shapes.js';
 import { AnimalSystem } from './animals.js';
+import { isHoseSourceDef } from './power.js';
 
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const cellKey = (x, z) => `${x},${z}`;
@@ -50,12 +52,20 @@ export const TRANSFORMER_MODES = {
 export const REPEATER_DELAYS = [1, 2, 3, 4];
 export const repeaterDelayText = (delay = 1) => `${(delay / 10).toFixed(1)}秒`;
 
+/** スプリンクラーが水をまく畑（自分から見た 2×2 の区画の位置）。水の計算と水しぶきの絵の両方が使う */
+export const SPRINKLER_PLOTS = {
+  cross: DIRS4,
+  ring: [...DIRS4, [1, 1], [1, -1], [-1, 1], [-1, -1]],
+};
+
 export class FarmWorld {
   constructor(game) {
     this.game = game;
     this.config = {
       growSeconds: 300,
       waterRange: 4,
+      packWater: 50, // 水パック1個で水源に入る量。4個で満タン（仕様 #853）
+      packSeconds: 150, // 水パック1個ぶんが、作物が育っている間にもつ秒数。満タンで約10分
       waterLength: 8,
       pileLifeSeconds: 600,
       pileCap: 500,
@@ -71,7 +81,7 @@ export class FarmWorld {
     /** 水の流れ "x,z" → { dir: [dx, dz], y, from } */
     this.water = new Map();
     this.waterDirty = true;
-    /** 銅線の強さ "x,z" → 0..15 */
+    /** 銅線の強さ 設備ID → 0..15 */
     this.wireStrength = new Map();
     this.animals = new AnimalSystem(game, this);
     this.tickCounter = 0;
@@ -270,18 +280,68 @@ export class FarmWorld {
     return out;
   }
 
-  /** 近くに水（水の入った水槽土台・水の流れ）があるか */
+  /** 水源・スプリンクラーに水があるか。スプリンクラーは、つないだ給水口か水源に水が入っていれば届く */
+  hasWater(building) {
+    if (!this.data.buildings.get(building.typeId).sprinkler) return building.fluidStore?.amount > 0;
+    if (this.partsVersion !== this.version) this.indexParts();
+    return this.hoseSourceOf.get(building.id)?.fluidStore?.amount > 0;
+  }
+
+  /** 置いてある水源（水パックで水を入れる物） */
+  waterSources() {
+    if (this.partsVersion !== this.version) this.indexParts();
+    return this.troughs.filter((building) => !this.data.buildings.get(building.typeId).sprinkler);
+  }
+
+  /** 左下 (x0, z0) から width × depth の中で、作物が育っているか */
+  growingIn(x0, z0, width, depth) {
+    for (let x = x0; x < x0 + width; x += 1) {
+      for (let z = z0; z < z0 + depth; z += 1) {
+        const crop = this.crops.get(cellKey(x, z));
+        if (crop && !this.isMature(crop)) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * 水源の水を減らす。周りか、つないだスプリンクラーの畑で作物が育っている間だけ（水パック1個ぶんで packSeconds 秒）。
+   * 速さは、つないだ台数で変わらない（2026-12-30 ユーザー決定）
+   */
+  drinkStep(seconds) {
+    const { waterRange: range, packWater, packSeconds } = this.config;
+    for (const building of this.waterSources()) {
+      if (!(building.fluidStore?.amount > 0)) continue;
+      const { width, depth } = this.data.buildings.get(building.typeId).size;
+      const used = this.growingIn(building.x - range, building.z - range, width + range * 2, depth + range * 2)
+        || this.troughs.some((sprinkler) => this.hoseSourceOf.get(sprinkler.id) === building
+          && SPRINKLER_PLOTS[this.data.buildings.get(sprinkler.typeId).sprinkler].some(([px, pz]) => this.growingIn(sprinkler.x + px * 2, sprinkler.z + pz * 2, 2, 2)));
+      if (used) building.fluidStore.amount = Math.max(0, building.fluidStore.amount - (packWater * seconds) / packSeconds);
+    }
+  }
+
+  /** 水パック1個を水源に入れる。入れられたら true */
+  pourWater(building) {
+    const capacity = this.data.buildings.get(building.typeId).fluidCapacity;
+    const amount = building.fluidStore?.amount ?? 0;
+    if (amount >= capacity) return false;
+    building.fluidStore = { item: 'water', amount: Math.min(capacity, amount + this.config.packWater) };
+    for (const entry of this.crops.values()) entry.wetCheck = undefined; // すぐに速く育ち始める
+    return true;
+  }
+
+  /** 近くに水（水の入った水源・スプリンクラー・水の流れ）があるか */
   hydrated(x, z) {
+    if (this.partsVersion !== this.version) this.indexParts();
     const range = this.config.waterRange;
     for (const building of this.troughs ?? []) {
-      if (!(building.fluidStore?.amount > 0)) continue;
       const def = this.data.buildings.get(building.typeId);
+      if (!this.hasWater(building)) continue;
       if (def.sprinkler) {
         // スプリンクラー: 自分（2×2）を真ん中にした3×3の畑のマス。Mk.1 は上下左右、Mk.2 は周り8つ
         const bx = Math.floor((x - building.x) / 2);
         const bz = Math.floor((z - building.z) / 2);
-        if (bx === 0 && bz === 0) continue;
-        if (def.sprinkler === 'ring' ? Math.max(Math.abs(bx), Math.abs(bz)) === 1 : Math.abs(bx) + Math.abs(bz) === 1) return true;
+        if (SPRINKLER_PLOTS[def.sprinkler].some(([px, pz]) => px === bx && pz === bz)) return true;
         continue;
       }
       const w = def.size.width;
@@ -450,15 +510,31 @@ export class FarmWorld {
     const dispensers = [];
     const collectors = [];
     const troughs = [];
+    /** スプリンクラーのID → 給水ホースでつないだ給水口か水源 */
+    this.hoseSourceOf = new Map();
     for (const building of this.factory.buildings.values()) {
       const def = this.data.buildings.get(building.typeId);
       switch (def?.kind) {
-        case 'signal_wire': wires.set(cellKey(building.x, building.z), building); break;
+        case 'signal_wire': {
+          // 上の階と下の階の銅線が同じマスに重なることがあるので、マスごとに並べる
+          const key = cellKey(building.x, building.z);
+          if (wires.has(key)) wires.get(key).push(building);
+          else wires.set(key, [building]);
+          break;
+        }
         case 'transformer': transformers.push(building); break;
         case 'repeater': repeaters.push(building); break;
         case 'dispenser': dispensers.push(building); break;
         case 'collector': collectors.push(building); break;
         case 'water_trough': troughs.push(building); break;
+        case 'wire': {
+          if (!def.hose) break;
+          const ends = building.ends.map((id) => this.factory.buildings.get(id));
+          const source = ends.find((end) => isHoseSourceDef(this.data.buildings.get(end?.typeId)));
+          const sprinkler = ends.find((end) => end !== source);
+          if (source && sprinkler) this.hoseSourceOf.set(sprinkler.id, source);
+          break;
+        }
         default: break;
       }
     }
@@ -480,6 +556,11 @@ export class FarmWorld {
     return localToWorldCell(def, building, 0, def.size.depth);
   }
 
+  /** そのマスの銅線のうち、高さ y の物とつながる物（段差は1段まで。2026-12-30 ユーザー決定） */
+  wiresAt(x, z, y) {
+    return (this.wires?.get(cellKey(x, z)) ?? []).filter((wire) => Math.abs((wire.y ?? 0) - (y ?? 0)) <= 1);
+  }
+
   /** 変圧器の出力（モード: on / off / pulse） */
   transformerOutput(building) {
     building.wantsPower = true;
@@ -496,51 +577,47 @@ export class FarmWorld {
 
   circuitStep() {
     if (this.partsVersion !== this.version) this.indexParts();
-    const wires = this.wires;
     const strength = new Map();
     const queue = [];
-    const inject = (x, z, value) => {
-      const key = cellKey(x, z);
-      if (!wires.has(key) || (strength.get(key) ?? 0) >= value) return;
-      strength.set(key, value);
-      queue.push([x, z, value]);
+    const inject = (x, z, y, value) => {
+      for (const wire of this.wiresAt(x, z, y)) {
+        if ((strength.get(wire.id) ?? 0) >= value) continue;
+        strength.set(wire.id, value);
+        queue.push([wire, value]);
+      }
     };
-    /** 部品から直接信号が入るマス "x,z" → true */
-    const direct = new Set();
+    /** 部品から直接信号が入るマス "x,z" → 部品の高さの並び */
+    const direct = new Map();
+    const emit = (part, value) => {
+      const front = this.frontCell(part);
+      inject(front.x, front.z, part.y, value);
+      const key = cellKey(front.x, front.z);
+      direct.set(key, [...(direct.get(key) ?? []), part.y ?? 0]);
+    };
+    const directAt = (x, z, y) => (direct.get(cellKey(x, z)) ?? []).some((from) => Math.abs(from - (y ?? 0)) <= 1);
+    const wireOnAt = (x, z, y) => this.wiresAt(x, z, y).some((wire) => strength.has(wire.id));
     for (const building of this.transformers) {
       const out = this.transformerOutput(building);
       building.signal = out;
-      if (out <= 0) continue;
-      const front = this.frontCell(building);
-      inject(front.x, front.z, out);
-      direct.add(cellKey(front.x, front.z));
+      if (out > 0) emit(building, out);
     }
-    for (const building of this.repeaters) {
-      if (building.output) {
-        const front = this.frontCell(building);
-        inject(front.x, front.z, 15);
-        direct.add(cellKey(front.x, front.z));
-      }
-    }
+    for (const building of this.repeaters) if (building.output) emit(building, 15);
     while (queue.length) {
-      const [x, z, value] = queue.shift();
+      const [wire, value] = queue.shift();
       if (value <= 1) continue;
-      for (const [dx, dz] of DIRS4) inject(x + dx, z + dz, value - 1);
+      for (const [dx, dz] of DIRS4) inject(wire.x + dx, wire.z + dz, wire.y, value - 1);
     }
     const changed = strength.size !== this.wireStrength.size || [...strength].some(([key, value]) => this.wireStrength.get(key) !== value);
     this.wireStrength = strength;
     if (changed) this.wireVersion += 1;
-    for (const building of wires.values()) building.signal = strength.get(cellKey(building.x, building.z)) ?? 0;
+    for (const stack of this.wires.values()) for (const wire of stack) wire.signal = strength.get(wire.id) ?? 0;
 
     /** マスに信号が入っているか: 隣の銅線が1以上か、部品から直接 */
-    const poweredCell = (x, z) => {
-      if (direct.has(cellKey(x, z))) return true;
-      return DIRS4.some(([dx, dz]) => (strength.get(cellKey(x + dx, z + dz)) ?? 0) > 0);
-    };
+    const poweredCell = ({ x, z, y }) => directAt(x, z, y) || DIRS4.some(([dx, dz]) => wireOnAt(x + dx, z + dz, y));
     // 中継器: 後ろのマスに信号があれば、遅れの後に正面へ 15
     for (const building of this.repeaters) {
       const back = this.backCell(building);
-      const input = (strength.get(cellKey(back.x, back.z)) ?? 0) > 0 || direct.has(cellKey(back.x, back.z));
+      const input = wireOnAt(back.x, back.z, building.y) || directAt(back.x, back.z, building.y);
       const delay = building.delay ?? 1;
       building.history = building.history ?? [];
       building.history.push(input);
@@ -553,7 +630,7 @@ export class FarmWorld {
       building.signal = building.output ? 15 : 0;
     }
     for (const building of this.dispensers) {
-      const on = poweredCell(building.x, building.z);
+      const on = poweredCell(building);
       building.signal = on ? 15 : 0;
       if (on && !building.wasOn) this.fireDispenser(building);
       if (!on && building.flowing) {
@@ -562,7 +639,7 @@ export class FarmWorld {
       }
       building.wasOn = on;
     }
-    for (const building of this.collectors) building.signal = poweredCell(building.x, building.z) ? 15 : 0;
+    for (const building of this.collectors) building.signal = poweredCell(building) ? 15 : 0;
   }
 
   /** 投入機: 信号がオンになった瞬間に中の品物を正面に使う */
@@ -646,6 +723,7 @@ export class FarmWorld {
     if (this.tickCounter % this.tps !== 0) return;
     // 1秒ごと
     this.growStep(1);
+    if (this.tickCounter % (this.tps * 10) === 0) this.drinkStep(10);
     this.flowStep();
     const now = this.game.loop.tickCount;
     const life = this.config.pileLifeSeconds * this.tps;

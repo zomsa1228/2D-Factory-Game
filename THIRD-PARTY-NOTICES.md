@@ -136,6 +136,10 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 
 ---
 
+## Universal Animation Library 2（主人公の剣・種まき・収穫の動き）
+
+`assets/hero.glb`（と `assets/heroGlbData.js`）の主人公の剣の3連続・種まき・収穫の動きは、Quaternius（https://quaternius.com/ ）の Universal Animation Library 2 無料版（https://quaternius.com/packs/universalanimationlibrary2.html ）を主人公の骨格に移し替えて作っています。CC0 1.0 Universal（パブリックドメイン、https://creativecommons.org/publicdomain/zero/1.0/ ）。元のファイルは同梱していません。
+
 ## Poly Pizza の3Dモデル（家畜）
 
 `assets/animals/animalGlbData.js` の家畜のモデルは Poly Pizza（https://poly.pizza/ ）から入手しました。使う動きだけ残し、大きさ・向き・材質を変えています。
@@ -189,6 +193,12 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
   Overflow / Reaction / Investment / Sweet Dreams / Call Me Again / Take Care / Access / Destiny / Waffle / My Hometown / Make It / Workshop — Music by zukisuzuki
 - 著作権は zukisuzuki に帰属します。商用利用可・クレジット任意。音源データそのままの二次配布・転売、Content ID や JASRAC などへの登録、AI の学習への利用は禁止です。
 - `music/zs/*.b64.txt` は 96kbps に再圧縮し、ゲームの中でだけ戻して鳴らせる形にしたものです。曲のファイルとして取り出して使わないでください。
+
+## Suno（草原の BGM）
+
+- https://suno.com/ ・ 利用条件: https://help.suno.com/en/articles/2425345
+- 使用曲: Grassland 2（Suno の無料プランで作成）。非商用のみ。広告や販売などで収益を得るときは、その前に差し替えること。
+- `music/zs/grassland_2.b64.txt` は、上の zukisuzuki の曲と同じ形に変換したものです。
 
 ## PeriTune（BGM、曲のファイルが無いときの代わり）
 

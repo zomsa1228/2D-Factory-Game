@@ -7,6 +7,7 @@
  * - 攻撃で倒すと品物を落とす（地面の落とし物の山）。子どもは何も落とさない。
  * - ダメージを受けると、攻撃された向きと反対へ2秒ほど走って逃げ、そのあと普段の歩き方に戻る。反撃はしない。
  * - 柵・壁・設備は越えない。柵の扉が開いていても自分からは出ない。プレイヤーが体で押すと動く（開いた扉も通れる）。
+ * - 巨大Hubの敷地には、押しても入らない。中にいたら出入口のすぐ外へ移る（giantHub.js）。
  * - 鶏は生きている間、5〜10分ごとに卵を1つ落とす。
  */
 const cellKey = (x, z) => `${x},${z}`;
@@ -94,6 +95,7 @@ export class AnimalSystem {
   cellBlocked(fromX, fromZ, cx, cz, y, pushed = false) {
     const factory = this.factory;
     if (!factory.grid.isInside(cx, cz)) return true;
+    if (factory.giantHub.bansMob(cx, cz, y)) return true; // Hub の中へは、押されても入らない
     if (factory.walls.blocksFlow(fromX, fromZ, cx, cz, y)) return true;
     const floor = factory.floorBelow(cx + 0.5, cz + 0.5, y + 0.6);
     if (floor > y + 0.55 || floor < y - 1.2) return true;
@@ -207,11 +209,20 @@ export class AnimalSystem {
     return true;
   }
 
+  /** 巨大Hubの中にいたら、出入口のすぐ外へ移す（建てたとき・前のセーブ） */
+  leaveHub(animal) {
+    const { giantHub } = this.factory;
+    if (!giantHub.bansMob(animal.x, animal.z, animal.y)) return;
+    const spot = giantHub.spotOutside(animal, (x, z) => this.animalInCell(x, z));
+    if (spot) Object.assign(animal, spot, { target: null, fleeUntil: 0 });
+  }
+
   tick(dt) {
     if (!this.list.size) return;
     const now = this.now;
     const player = this.game.player.position;
     for (const animal of this.list.values()) {
+      this.leaveHub(animal);
       const def = ANIMALS[animal.type];
       let vx = 0;
       let vz = 0;
@@ -303,7 +314,10 @@ export class AnimalSystem {
         parent.loveUntil = 0;
         parent.breedReadyAt = now + BREED_COOLDOWN;
       }
-      this.spawn(animal.type, (animal.x + partner.x) / 2, (animal.z + partner.z) / 2, { adult: false });
+      // 親の間が Hub の角にかかるときは、子どもは親のいる所に生まれる
+      const middle = { x: (animal.x + partner.x) / 2, z: (animal.z + partner.z) / 2 };
+      const { x, z } = this.factory.giantHub.bansMob(middle.x, middle.z, animal.y) ? animal : middle;
+      this.spawn(animal.type, x, z, { adult: false });
       this.game.events.emit('farm:breed', { animal });
     }
   }
@@ -318,7 +332,7 @@ export class AnimalSystem {
       const distance = 14 + random() * 26;
       const x = Math.floor(center.x + Math.sin(angle) * distance);
       const z = Math.floor(center.z + Math.cos(angle) * distance);
-      const free = (cx, cz) => factory.grid.isInside(cx, cz) && !factory.grid.get(cx, cz) && factory.slopeDirAt(cx, cz) < 0;
+      const free = (cx, cz) => factory.grid.isInside(cx, cz) && !factory.giantHub.contains(cx, cz) && !factory.grid.get(cx, cz) && factory.slopeDirAt(cx, cz) < 0;
       let ok = true;
       for (let dx = -1; dx <= 1 && ok; dx += 1) for (let dz = -1; dz <= 1 && ok; dz += 1) ok = free(x + dx, z + dz);
       if (!ok) continue;

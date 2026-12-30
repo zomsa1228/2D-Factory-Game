@@ -8,10 +8,10 @@
  * - 背景はユーザー提供の主人公のループ動画（images/title-loop.mp4、9秒・音なし）。タイトル画面の背景専用。
  *   動画が流れ始めるまでと、流せないとき（動きを減らす設定・データ節約・省電力など）は、同じ絵の静止画
  *   （images/title-bg.webp）を見せる
- * - ニューゲーム: 大きさとシードを選ぶ（ブラウザ内セーブがあれば2回押しで上書きを確かめる）
+ * - ニューゲーム: 大きさ・シード・チュートリアルを選び、数値エディタも開ける（ここだけ。2026-12-30 ユーザー決定）（ブラウザ内セーブがあれば2回押しで上書きを確かめる）
  * - ロード: 前回の続き（ブラウザ内セーブ）・JSONファイル・貼り付け・動作テスト用セーブ。どれもワールドを作ってから読み込む
  * - オプション: ゲームと同じオプション画面（panels 'options'）を、ゲームの代わりの最小限の部品（設定・効果音）で開く。
- *   Mod の追加・削除はゲームのデータを読み込むときに効くのでタイトルでは出さず、Mod のタブには数値エディタだけを出す
+ *   Mod の追加・削除はゲームのデータを読み込むときに効くのでタイトルでは出さない
  * - 操作: マウス・タッチ、キーボード（↑↓/W S で選ぶ・Enter/Space で決定・Esc で戻る）、
  *   コントローラー（十字・左スティックで選ぶ・A 決定・B 戻る・LB RB タブ。ゲームの gamepad.js はまだ無いのでここで読む）
  */
@@ -19,9 +19,10 @@ import { el } from './dom.js';
 import { icon } from './icons.js';
 import { padHint, setBindingResolvers } from './padGlyphs.js';
 import { refreshGuides, watchInputMode } from './inputGuide.js';
-import { seedFromText } from '../systems/worldSession.js';
+import { seedFromText, cleanWorldName, WORLD_NAME_MAX } from '../systems/worldSession.js';
 import { showEndlessWorldDialog } from './endlessWorldDialog.js';
 import { Panels } from './panels.js';
+import { TuningEditor } from '../editor/tuningEditor.js';
 import { applyUiInsets, GameSettings } from '../systems/gameSettings.js';
 import { setViewScaleSetting } from './viewScale.js';
 import { AudioSystem } from '../core/audio.js';
@@ -72,10 +73,12 @@ export class TitleScreen {
     this.config = null;
     /** フェーズの名前（セーブには番号だけが入っている） */
     this.phases = [];
+    this.biomes = [];
     const loadJson = (path) => fetch(path).then((response) => response.json());
     this.configReady = Promise.all([
       loadJson('data/systems/config.json').then((config) => { this.config = config; }).catch(() => {}),
       loadJson('data/phases/phases.json').then((file) => { this.phases = file.phases ?? []; }).catch(() => {}),
+      loadJson('data/world/biomes.json').then((file) => { this.biomes = file.biomes ?? []; }).catch(() => {}),
     ]);
 
     const item = (index, label, onclick) => el('button', { class: 'title-menu__item', type: 'button', onclick: () => {
@@ -301,10 +304,13 @@ export class TitleScreen {
   }
 
   /* ---------------- ニューゲーム ---------------- */
+  /** 数値エディタで変えた、これから作るワールドの値 */
+  tuning = {};
+
   async showNewGame() {
     await Promise.all([this.configReady, saveStore.init()]); // クラウドのセーブも確かめてから（2026-12-08）
     const world = this.config?.world ?? { sizes: {} };
-    // 選べるのは標準・広大・無限だけ（2026-12-16 ユーザー決定。legacy は古いセーブ用）
+    // 選べるのは通常・無限だけ（2026-12-30 ユーザー決定。legacy は古いセーブ用）
     const sizes = Object.entries(world.sizes ?? {}).filter(([, entry]) => !entry.legacy);
     const hadSave = Boolean(this.browserSave());
     const preferred = world.newSize ?? world.size;
@@ -313,20 +319,47 @@ export class TitleScreen {
     const warning = el('p', { class: 'title-newgame__note title-newgame__note--warn' });
     const startButton = el('button', { class: 'title-newgame__start', type: 'button' }, [el('span', { text: 'はじめる' })]);
     const seedInput = el('input', { class: 'title-newgame__seed', type: 'text', id: 'title-seed', autocomplete: 'off', placeholder: '空欄でランダム' });
+    const nameInput = el('input', { class: 'title-newgame__seed', type: 'text', id: 'title-world-name', autocomplete: 'off', maxlength: WORLD_NAME_MAX, placeholder: '空欄でもよい' });
     const sizeButtons = sizes.map(([id, entry]) => el('button', {
       class: 'title-size', type: 'button', 'data-size': id, 'aria-pressed': String(id === selected),
       onclick: () => { selected = id; update(); },
     }, [el('span', { class: 'title-size__name', text: entry.name }), el('span', { class: 'title-size__detail', text: entry.endless ? 'どこまでも続く' : `${entry.side}×${entry.side}` })]));
+    // 始まりのバイオーム（#849）。降りる場所は、選んだバイオームの中からゲームが決める
+    let startBiome = Object.keys(world.startBiomes ?? {})[0];
+    const biomeButtons = Object.entries(world.startBiomes ?? {}).map(([id, level]) => el('button', {
+      class: 'title-size', type: 'button', 'data-biome': id, 'aria-pressed': String(id === startBiome),
+      onclick: () => { startBiome = id; update(); },
+    }, [el('span', { class: 'title-size__name', text: this.biomes.find((biome) => biome.id === id)?.name ?? id }), el('span', { class: 'title-size__detail', text: level })]));
     // チュートリアルあり／なしは、ここでだけ選ぶ（#745。Hub の画面では飛ばせない）
     let tutorial = true;
     const tutorialButtons = [[true, 'あり', '操作を一つずつ案内'], [false, 'なし', '案内なしで開始']].map(([value, name, detail]) => el('button', {
       class: 'title-size', type: 'button', 'data-tutorial': String(value), 'aria-pressed': String(value === tutorial),
       onclick: () => { tutorial = value; update(); },
     }, [el('span', { class: 'title-size__name', text: name }), el('span', { class: 'title-size__detail', text: detail })]));
+    // 数値エディタは、ワールドを作るここでだけ開ける。変えた値は作るワールドのセーブに入る（2026-12-30 ユーザー決定）
+    const tuningName = el('span', { class: 'title-size__name' });
+    const showTuning = () => {
+      const count = Object.keys(this.tuning).length;
+      tuningName.textContent = `数値エディタ${count ? `（${count}件変更）` : ''}`;
+    };
+    const tuningButton = el('button', { class: 'title-size', type: 'button', onclick: () => {
+      this.click();
+      new TuningEditor(document.body, {
+        values: this.tuning,
+        onChange: (values) => { this.tuning = values; showTuning(); },
+        onClick: () => this.click(),
+        onClose: () => {
+          this.clearPadFocus();
+          if (!this.padMode && !isTouchOnly()) tuningButton.focus({ preventScroll: true });
+        },
+      });
+    } }, [tuningName]);
+    showTuning();
     const update = () => {
       armed = false;
       for (const button of tutorialButtons) button.setAttribute('aria-pressed', String(button.dataset.tutorial === String(tutorial)));
       for (const button of sizeButtons) button.setAttribute('aria-pressed', String(button.dataset.size === selected));
+      for (const button of biomeButtons) button.setAttribute('aria-pressed', String(button.dataset.biome === startBiome));
       const entry = world.sizes?.[selected];
       const notes = [];
       if (entry?.endless) notes.push('無限ワールドは重く、端末によっては不安定です。はじめる前に確認画面が出ます。');
@@ -338,7 +371,7 @@ export class TitleScreen {
     };
     startButton.addEventListener('click', () => {
       const entry = world.sizes?.[selected];
-      const settings = () => ({ size: selected, seed: seedFromText(seedInput.value), tutorial });
+      const settings = () => ({ name: nameInput.value, size: selected, seed: seedFromText(seedInput.value), startBiome, tutorial, tuning: this.tuning });
       if (entry?.endless) {
         // 無限ワールドは危険を並べた確認画面で同意してから作る（ゲームが無いのでJSON書き出しは出ない）
         showEndlessWorldDialog(null, document.body, () => this.start({ kind: 'new', settings: settings() }));
@@ -360,13 +393,29 @@ export class TitleScreen {
         el('span', { class: 'title-newgame__label', text: 'ワールドの大きさ' }),
         el('div', { class: 'title-newgame__sizes' }, sizeButtons),
       ]),
-      el('label', { class: 'title-newgame__group', for: 'title-seed' }, [
-        el('span', { class: 'title-newgame__label', text: 'シード値（同じシードなら同じ地形）' }),
-        seedInput,
+      el('div', { class: 'title-newgame__pair' }, [
+        el('label', { class: 'title-newgame__group', for: 'title-world-name' }, [
+          el('span', { class: 'title-newgame__label', text: 'ワールド名' }),
+          nameInput,
+        ]),
+        el('label', { class: 'title-newgame__group', for: 'title-seed' }, [
+          el('span', { class: 'title-newgame__label', text: 'シード値（同じシードなら同じ地形）' }),
+          seedInput,
+        ]),
       ]),
-      el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': 'チュートリアル' }, [
-        el('span', { class: 'title-newgame__label', text: 'チュートリアル' }),
-        el('div', { class: 'title-newgame__sizes title-newgame__sizes--two' }, tutorialButtons),
+      el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': '始まりのバイオーム' }, [
+        el('span', { class: 'title-newgame__label', text: '始まりのバイオーム' }),
+        el('div', { class: 'title-newgame__sizes title-newgame__sizes--biomes' }, biomeButtons),
+      ]),
+      el('div', { class: 'title-newgame__pair' }, [
+        el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': 'チュートリアル' }, [
+          el('span', { class: 'title-newgame__label', text: 'チュートリアル' }),
+          el('div', { class: 'title-newgame__sizes title-newgame__sizes--two' }, tutorialButtons),
+        ]),
+        el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': 'オプション' }, [
+          el('span', { class: 'title-newgame__label', text: 'オプション' }),
+          tuningButton,
+        ]),
       ]),
       warning,
       el('div', { class: 'title-newgame__actions' }, [this.backButton(), startButton]),
@@ -413,7 +462,7 @@ export class TitleScreen {
       this.click();
       this.start({ kind: 'continue' });
     } }, [
-      el('span', { class: 'title-load__name', text: '前回の続きから' }),
+      el('span', { class: 'title-load__name', text: saved?.world.name ? `前回の続きから: ${cleanWorldName(saved.world.name)}` : '前回の続きから' }),
       el('span', { class: 'title-load__detail', text: saved ? `${whenText ? `${whenText}・` : ''}${progressDetail ? `${progressDetail}・` : ''}${saveStore.cloudState === 'on' ? 'クラウド' : 'ブラウザ内'}のセーブ・${this.sizeName(saved.world)}・シード ${saved.world.seed}` : saveStore.hasOldSave ? OLD_SAVE_MESSAGE : 'ブラウザ内のセーブはまだありません' }),
     ]);
 

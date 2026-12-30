@@ -226,8 +226,44 @@ export function gripAround(radius) {
 
 function segmentDistance(p, [a, b]) {
   const d = b.subtract(a);
-  const k = Math.min(1, Math.max(0, Vector3.Dot(p.subtract(a), d) / d.lengthSquared()));
+  const k = Math.min(1, Math.max(0, Vector3.Dot(p.subtract(a), d) / (d.lengthSquared() || 1)));
   return Vector3.Distance(p, a.add(d.scale(k)));
+}
+
+/** 指が届く範囲（手の座標、m）と、関節ごとの曲げの限り（ラジアン） */
+const REACH = [[-0.08, 0.08], [-0.14, 0.05], [-0.01, 0.21]];
+const CURL_MAX = [1.4, 1.6, 1.1];
+/** 手のひらの中心線（手の座標の z）・厚みの半分・動かしてよい幅（m） */
+const PALM = [0.045, 0.065, 0.085];
+const PALM_THICK = 0.0145;
+const PALM_MOVE = 0.03;
+
+/** 点 p が、三角形のどれかから r より近いか */
+function nearTriangles(p, list, r) {
+  const { x, y, z } = p;
+  for (let i = 0; i < list.length; i += 9) {
+    let far = false;
+    for (let c = 0; c < 3 && !far; c += 1) {
+      const v = c === 0 ? x : c === 1 ? y : z;
+      far = Math.max(list[i + c], list[i + c + 3], list[i + c + 6]) < v - r || Math.min(list[i + c], list[i + c + 3], list[i + c + 6]) > v + r;
+    }
+    if (!far && triangleDistance(p, list, i) < r) return true;
+  }
+  return false;
+}
+
+function triangleDistance(p, list, i) {
+  const [a, b, c] = [0, 3, 6].map((k) => new Vector3(list[i + k], list[i + k + 1], list[i + k + 2]));
+  const n = Vector3.Cross(b.subtract(a), c.subtract(a));
+  const area = n.length();
+  if (area > 1e-12) {
+    n.scaleInPlace(1 / area);
+    const height = Vector3.Dot(p.subtract(a), n);
+    const q = p.subtract(n.scale(height));
+    const inside = [[a, b], [b, c], [c, a]].every(([u, v]) => Vector3.Dot(Vector3.Cross(v.subtract(u), q.subtract(u)), n) >= 0);
+    if (inside) return Math.abs(height);
+  }
+  return Math.min(segmentDistance(p, [a, b]), segmentDistance(p, [b, c]), segmentDistance(p, [c, a]));
 }
 
 export class FpArm {
@@ -326,8 +362,9 @@ export class FpArm {
    * @param {BABYLON.Vector3} [o.pole] 肘を出す向き
    * @param {number} [o.turn] 向きの寄り方（1 秒あたり、0 ならすぐ）
    * @param {number} [o.dt]
+   * @param {number} [o.bend] 手首が折れてよい角度（ラジアン）。超える分は、握りも肘の曲がりも変えずに肩を動かして直す
    */
-  place({ shoulder, contact, along, back, grip = null, pole = null, turn = 0, dt = 0 }) {
+  place({ shoulder, contact, along, back, grip = null, pole = null, turn = 0, dt = 0, bend = null }) {
     const sc = this.scale;
     const side = this.side;
     // 手の向き: 前の向きからなめらかに
@@ -361,7 +398,20 @@ export class FpArm {
     p = p.subtract(dir.scale(Vector3.Dot(p, dir)));
     if (p.lengthSquared() < 1e-8) p = new Vector3(side, 0, 0);
     p.normalize();
-    const E = S.add(dir.scale(a)).add(p.scale(h));
+    let E = S.add(dir.scale(a)).add(p.scale(h));
+    if (bend !== null) {
+      const hand = axisRow(basis, 2);
+      const fore = W.subtract(E).normalize();
+      const angle = Math.acos(Math.min(1, Math.max(-1, Vector3.Dot(hand, fore))));
+      if (angle > bend) {
+        // 前腕を手の向きへ寄せ、上腕も同じだけ回す（肘の曲がりはそのまま）
+        const q = Quaternion.RotationAxis(Vector3.Cross(fore, hand).normalize(), angle - bend);
+        const upper = E.subtract(S).applyRotationQuaternion(q);
+        E = W.subtract(fore.applyRotationQuaternion(q).scale(L2));
+        S = E.subtract(upper);
+      }
+    }
+    this.wrist = W;
     // 腕の骨の向き: 骨の先へ Z、甲（Y）は手の甲の向きを骨に直交させたもの（ねじれを前腕に分ける）
     const handBack = axisRow(basis, 1);
     const elbowOut = p;
@@ -374,6 +424,68 @@ export class FpArm {
     this.setBoneLocal('Wrist', absWrist.multiply(Matrix.Invert(absFore)));
     this.sleeveEnd.position = new Vector3(0, 0, this.sleeveShows(S, S.subtract(E).normalize()) ? -SLEEVE.extra : 0);
     this.applyFingers();
+  }
+
+  /** 手の近くの三角形だけを、手の座標へ移す */
+  nearHand(triangles) {
+    const { m } = Matrix.Invert(frame(this.basis, this.wrist));
+    const sc = this.scale;
+    const near = [];
+    const t = new Float32Array(9);
+    for (let i = 0; i < triangles.length; i += 9) {
+      for (let k = 0; k < 9; k += 3) {
+        const x = triangles[i + k] / sc;
+        const y = triangles[i + k + 1] / sc;
+        const z = triangles[i + k + 2] / sc;
+        for (let c = 0; c < 3; c += 1) t[k + c] = x * m[c] + y * m[4 + c] + z * m[8 + c] + m[12 + c];
+      }
+      if ([0, 1, 2].every((c) => Math.max(t[c], t[c + 3], t[c + 6]) > REACH[c][0] && Math.min(t[c], t[c + 3], t[c + 6]) < REACH[c][1])) near.push(...t);
+    }
+    return near;
+  }
+
+  /**
+   * 手のひらが物に触れる所まで、手を手のひらの向きに動かす（place の後に呼ぶ）
+   * @returns {BABYLON.Vector3} 直した握りの点（place の grip）
+   */
+  fitPalm(grip, triangles) {
+    const near = this.nearHand(triangles);
+    const touches = (y) => PALM.some((z) => nearTriangles(new Vector3(0, y, z), near, PALM_THICK));
+    let y = PALM_MOVE; // 甲の側へ離した所から近づける
+    while (y > -PALM_MOVE && !touches(y)) y -= 0.001;
+    if (y <= -PALM_MOVE) return grip; // 触れる物が無い
+    this.wrist = this.wrist.add(axisRow(this.basis, 1).scale(y));
+    return grip.subtract(new Vector3(0, y, 0));
+  }
+
+  /**
+   * 今の手の位置のまま、指を関節ごとに物へ触れるまで曲げた形を作る（place の後に呼ぶ）。触れる物が無い指は shape のまま
+   * @param {object} shape もとの指の形（HAND_SHAPES）
+   * @param {string[]} fingers 曲げる指（親指のほか）
+   * @param {Float32Array} triangles 握る物の三角形（親の座標、1枚につき 9 個）
+   */
+  fitFingers(shape, fingers, triangles) {
+    const near = this.nearHand(triangles);
+    const fit = { ...shape };
+    for (const finger of fingers) {
+      const angles = [];
+      let touched = false;
+      let parent = Matrix.Identity();
+      for (let j = 0; j < 3; j += 1) {
+        const rest = this.rest[this.index[`${finger}${j + 1}`]];
+        const length = j < 2 ? this.rest[this.index[`${finger}${j + 2}`]].getTranslation().length() : HAND.tip;
+        const pose = (angle) => fingerRotation(finger, j, angle, this.side).multiply(rest).multiply(parent);
+        const hit = (angle) => [0.45, 0.75, 1].some((k) => nearTriangles(Vector3.TransformCoordinates(new Vector3(0, 0, length * k), pose(angle)), near, HAND.finger));
+        let angle = -0.1;
+        while (angle < CURL_MAX[j] && !hit(angle + 0.05)) angle += 0.05;
+        if (angle < CURL_MAX[j]) touched = true;
+        else if (!touched) angle = shape[finger][j];
+        angles.push(angle);
+        parent = pose(angle);
+      }
+      if (touched) fit[finger] = angles;
+    }
+    return fit;
   }
 
   /** 腕の肩側の端が画面の中に見えるか（S = 肩、out = 肩から先へ伸ばす向き。腕の座標） */

@@ -73,6 +73,10 @@ export class Player {
     this.onAreaLimit = null;
     /** 突き飛ばされている間の向きと残りの距離 { x, z, left }（敵の突進 #775） */
     this.knock = null;
+    /** 剣の踏み込み { x, z, path, t, moved }（path = [[秒, 進んだ距離]…]）。歩く速さとは別に体を運ぶ */
+    this.lunge = null;
+    /** 踏み込む先 (x, z) の向きに相手がいて、これ以上近づかないとき true を返す（main が設定） */
+    this.lungeBlocked = null;
     /** 採掘中など、移動を止めたいとき true */
     this.movementLocked = false;
   }
@@ -233,6 +237,7 @@ export class Player {
     const from = { x: this.position.x, z: this.position.z };
     this.moveAxis('x', this.velocity.x * dt);
     this.moveAxis('z', this.velocity.z * dt);
+    if (this.lunge) this.stepLunge(dt);
     this.keepInArea(from);
     if (this.knock && (this.knock.left <= 0 || (this.velocity.x === 0 && this.velocity.z === 0))) {
       this.knock = null;
@@ -315,6 +320,37 @@ export class Player {
     this.moveState = PlayerMoveState.NORMAL;
     this.carryingMomentum = false;
     this.faceTowards(Math.atan2(x, z), 0.6); // 当たってきた方を向いたまま下がる
+  }
+
+  /** 剣の踏み込みを始める。向き (x, z) へ path どおりに進む */
+  startLunge(x, z, path) {
+    this.lunge = { x, z, path, t: 0, moved: 0 };
+  }
+
+  /** 踏み込みの1Tick分。歩いて進んだ分は差し引く。壁・設備・相手の手前と、段の端で止まる */
+  stepLunge(dt) {
+    const { lunge } = this;
+    const { path } = lunge;
+    if (!this.onGround || this.swimming || this.knock || this.movementLocked || this.moveState !== PlayerMoveState.NORMAL) {
+      this.lunge = null;
+      return;
+    }
+    lunge.t += dt;
+    let i = 1;
+    while (i < path.length - 1 && lunge.t > path[i][0]) i += 1;
+    const [t0, d0] = path[i - 1];
+    const [t1, d1] = path[i];
+    const goal = d0 + (d1 - d0) * Math.min(1, (lunge.t - t0) / (t1 - t0));
+    const walked = Math.max(0, this.velocity.x * lunge.x + this.velocity.z * lunge.z) * dt;
+    const step = goal - lunge.moved - walked;
+    lunge.moved = goal;
+    if (step > 0 && !this.lungeBlocked?.(lunge.x, lunge.z)) {
+      this.stayOnFloor = true;
+      this.moveAxis('x', lunge.x * step);
+      this.moveAxis('z', lunge.z * step);
+      this.stayOnFloor = false;
+    }
+    if (lunge.t >= path[path.length - 1][0]) this.lunge = null;
   }
 
   /** 突き飛ばされている間の速度。このTickで残りの距離を使い切る */
@@ -466,13 +502,13 @@ export class Player {
     this.onAreaLimit?.();
   }
 
-  /** 1軸だけ移動し、通れないセルにめり込んだら押し戻す。しゃがんでいる間は、床の端から先へ出ない */
+  /** 1軸だけ移動し、通れないセルにめり込んだら押し戻す。しゃがんでいる間と剣の踏み込みでは、床の端から先へ出ない */
   moveAxis(axis, amount) {
     if (amount === 0) return;
     const before = this.position[axis];
     const inputSign = Math.sign(this.moveInput[axis]);
     const blocked = this.pushAxis(axis, amount);
-    if (this.isCrouching && this.onGround && this.surfaceAt(this.position.x, this.position.z, this.position.y + 0.3) < this.position.y - (this.config.stepHeight ?? 0.35)) {
+    if ((this.isCrouching || this.stayOnFloor) && this.onGround && this.surfaceAt(this.position.x, this.position.z, this.position.y + 0.3) < this.position.y - (this.config.stepHeight ?? 0.35)) {
       this.position[axis] = before;
       this.velocity[axis] = 0;
     } else if (blocked && inputSign === Math.sign(amount)) this.sideStep(axis, inputSign);
@@ -544,6 +580,7 @@ export class Player {
     this.position.set(saved.x, saved.y ?? 0, saved.z);
     this.velocity.set(0, 0, 0);
     this.knock = null;
+    this.lunge = null;
     this.facingAngle = saved.facingAngle ?? Math.PI;
     this.health = saved.health ?? this.maxHealth;
     this.onGround = this.position.y <= this.surfaceAt(this.position.x, this.position.z, this.position.y + 0.3) + 0.01;

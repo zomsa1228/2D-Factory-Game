@@ -188,7 +188,12 @@ export class TutorialGuide {
     this.root.classList.toggle('is-building', this.game.buildMode.active);
     const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
     set(this.eyebrow, `チュートリアル ${lesson.stage}`);
-    set(this.count, `${index + 1} / ${lesson.goals.length}`);
+    // 燃料切れなどで前の目標に戻っても、進んだ数は減らさない（2.75.0）
+    const { seen } = this.memory;
+    const reachKey = `reach:${lesson.stage}`;
+    const reached = Math.min(lesson.goals.length, Math.max(index + 1, Number(seen[reachKey]) || 0));
+    if (seen[reachKey] !== reached) seen[reachKey] = reached;
+    set(this.count, `${reached} / ${lesson.goals.length}`);
     set(this.goalText, lesson.goals[index].label);
     setGuide(this.text, step.text);
     setGuide(this.role, step.role ?? '');
@@ -238,7 +243,9 @@ export class TutorialGuide {
     }
     const header = panels.panel.querySelector(':scope > .panel__header');
     if (header) {
-      if (header.nextElementSibling !== this.root) header.after(this.root);
+      // Hub ではタブの下に出す（案内の行数が変わっても、タブの位置を動かさない）
+      const above = panels.panel.querySelector(':scope > .hub-tabs') ?? header;
+      if (above.nextElementSibling !== this.root) above.after(this.root);
     } else if (this.root.parentElement !== panels.panel) panels.panel.prepend(this.root);
   }
 
@@ -493,7 +500,8 @@ export class TutorialGuide {
     const position = this.game.player.position;
     this.moveFrom ??= { x: position.x, z: position.z };
     if (this.memory.seen.move) return null;
-    if (this.distanceTo(this.moveFrom) > 2.5) {
+    // もうポッドを壊していれば、動き方は分かっている
+    if (this.distanceTo(this.moveFrom) > 2.5 || !this.game.escapePod) {
       this.memory.seen.move = true;
       return null;
     }

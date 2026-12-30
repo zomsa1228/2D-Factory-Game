@@ -50,6 +50,7 @@ export const UI_TARGETS = [
   { id: 'logi', group: 'dialogs', label: '通信（Logi のセリフ）', selector: '.logi-comms__card', fallback: { land: [0.247, 0.7, 0.506, 0.11], port: [0.019, 0.83, 0.961, 0.055], compact: [0.019, 0.83, 0.961, 0.055] } },
   { id: 'tutorial', group: 'dialogs', label: 'チュートリアルの案内', selector: '.tutorial-guide:not(.is-inline)', fallback: { land: [0.012, 0.3, 0.254, 0.2], port: [0.019, 0.17, 0.961, 0.1], compact: [0.019, 0.17, 0.961, 0.08] } },
   { id: 'toasts', group: 'dialogs', label: '通知', selector: '.hud-toasts', fallback: { land: [0.257, 0.111, 0.487, 0.083], port: [0.019, 0.162, 0.961, 0.037], compact: [0.019, 0.25, 0.961, 0.03] } },
+  { id: 'bgmTitle', group: 'dialogs', label: 'BGM の曲名', selector: '.bgm-title', fallback: { land: [0.73, 0.13, 0.15, 0.07], port: [0.68, 0.25, 0.3, 0.035], compact: [0.68, 0.25, 0.3, 0.035] } },
   { id: 'pause', group: 'dialogs', label: '一時停止の画面', selector: '.pause-dialog', fallback: { land: [0.25, 0.3, 0.5, 0.4], port: [0.04, 0.4, 0.92, 0.2] } },
   { id: 'guard', group: 'dialogs', label: '負荷の警告', selector: '.guard-dialog:not(.pause-dialog)', fallback: { land: [0.112, 0.164, 0.776, 0.671], port: [0, 0.292, 1, 0.415] } },
 ];

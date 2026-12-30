@@ -2,45 +2,16 @@
  * ゲームの出来事に効果音を割り当てる
  * 音そのものは core/audio.js。ここは「いつ・どの音を」だけを決める
  *
- * 工場の音（ループ）は設備の種類ごとに1本だけ鳴らす。
- * - 近くで動いている設備を0.5秒ごとに数え、距離で弱めて足し合わせる
- * - 足し合わせた値は 1 - e^(-x) で頭打ちにする（10台でも100台でもうるさくなりすぎない）
- * - 左右の振り分けは、聞こえる設備の位置の重み付き平均
- * - 鳴っているループは最大でも種類の数（7本）なので、設備が何台あっても再生の負荷は増えない
+ * 設備1台ずつとベルトの音は、置いてある場所から鳴らす（factoryAudio.js）。ここは、どれが動いているかを0.5秒ごとに数えて渡す
  */
 import { rotatedSize } from '../world/buildGrid.js';
 import { GunAudio } from './gunAudio.js';
 import { VehicleFx } from './vehicleFx.js';
+import { FactoryAudio, MACHINE_RANGE, BELT_RANGE, loopOf } from './factoryAudio.js';
 
-const MACHINE_RANGE = 18; // 設備の音が聞こえる距離（マス）
-const BELT_RANGE = 10; // ベルトの音が聞こえる距離
 const FACTORY_RANGE = 48; // 遠くの工場のざわめきが聞こえる距離
 const VEHICLE_RANGE = 24;
 const ENEMY_RANGE = 26; // 敵の音が聞こえる距離
-
-/** 設備の種類（buildings.json の kind）→ ループ音の名前 */
-const LOOP_OF_KIND = {
-  miner: 'miner',
-  processor: 'production',
-  fluid_extractor: 'fluid',
-  pump: 'fluid',
-  generator: 'generator',
-  belt: 'belt',
-};
-/** 設備の id ごとの上書き（火を使う設備は燃える音、間欠泉発電所は電気のうなり。2026-12-09 Sonniss） */
-const LOOP_OF_ID = {
-  smelter: 'fire',
-  foundry: 'fire',
-  roaster: 'fire',
-  blast_furnace: 'fire',
-  cooker: 'fire',
-  biomass_burner: 'fire',
-  coal_generator: 'fire',
-  geyser_power_plant: 'electric',
-};
-const MACHINE_LOOPS = ['production', 'miner', 'generator', 'fluid', 'belt', 'fire', 'electric'];
-/** 1台ぶんの重み（大きいほど少ない台数で最大の音量に近づく） */
-const LOOP_WEIGHT = { production: 0.7, miner: 0.8, generator: 0.8, fluid: 0.6, belt: 0.25, fire: 0.7, electric: 0.8 };
 
 const LIGHT_KINDS = new Set(['belt', 'pipe', 'wire', 'signal_wire', 'pole', 'fence', 'roof', 'foundation', 'paint', 'rail', 'truck_route', 'splitter', 'merger', 'pipe_junction']);
 /** 設置の重さ（音・揺れ・つぶれ方に使う）: light / medium / heavy / huge */
@@ -57,6 +28,7 @@ export class SoundHooks {
   constructor(game) {
     this.game = game;
     game.gunAudio ??= new GunAudio(game);
+    this.factoryAudio = new FactoryAudio(game);
     const { events } = game;
     const audio = game.audio;
     this.scanTimer = 0;
@@ -80,18 +52,26 @@ export class SoundHooks {
     events.on('farm:pickup', () => audio.play('pickup', { rate: 1.15 }));
     events.on('tree:depleted', (node) => audio.play('treeFall', { at: node?.x != null ? { x: node.x, z: node.z } : null }));
     // 武器: 剣・短剣は振る音（当たれば斬る音）、銃は発砲音（外れたときはたまに跳弾）
-    events.on('combat:attack', ({ equip, hit }) => {
+    events.on('combat:attack', ({ equip, hit }) => { // hit は剣・槍だけ。弾と矢の当たりは combat:landed
       const heavy = (equip.damage ?? 0) >= 25;
       if (equip.type === 'melee') audio.play(hit ? (heavy ? 'slashSword' : 'slashDagger') : (heavy ? 'swingSword' : 'swingDagger'));
       else if (equip.type === 'thrust') audio.play(hit ? 'spearStab' : 'swingSword', hit ? undefined : { rate: 0.85 });
-      else if (equip.type === 'bow') audio.play('whip', { rate: 1.45, volume: 0.6 });
-      else if (equip.model && game.gunAudio.fire(equip)) {
+      else if (equip.type === 'bow') {
+        audio.play('whip', { rate: 1.45, volume: 0.6 });
+        audio.play('arrowRelease');
+      } else if (equip.model && game.gunAudio.fire(equip)) {
         // 銃ごとの発砲音（2026-12-16 銃の全面入替）。ポンプ式は撃ったあとにポンプの音
         if (equip.pumpAction) setTimeout(() => game.gunAudio.cue(equip, 'pump'), (equip.pumpDelaySeconds ?? 0.2) * 1000);
       }
       // 2026-12-16: 銃はすべて銃ごとの音（gunAudio）。持ってすぐの1発目は読み込み中で鳴らないことがある
-      if (equip.type !== 'melee' && equip.type !== 'thrust' && equip.type !== 'bow' && !hit && Math.random() < 0.2) audio.play('ricochet');
-      if (equip.type === 'bow' && hit) setTimeout(() => audio.play('arrowHit'), 120);
+    });
+    // 弾の風切り音（2026-12-30 ユーザー指示）。銃声は変えずに、小さく重ねる
+    events.on('combat:attack', ({ equip }) => {
+      if (equip.ammo && equip.type !== 'bow') audio.play('shotWhoosh', { rate: 1.3 });
+    });
+    // 弾・矢が何かに当たって止まった: 外れた弾はたまに跳弾、矢は相手に刺さる音
+    events.on('combat:landed', ({ equip, hit }) => {
+      if (equip.type === 'bow') { if (hit) audio.play('arrowHit'); } else if (!hit && Math.random() < 0.2) audio.play('ricochet');
     });
     // 標的に当たった音（銃弾の着弾）。倒したときは重い金属音
     events.on('combat:hit', ({ target, killed }) => {
@@ -131,7 +111,7 @@ export class SoundHooks {
         }
       }
       if (def?.kind === 'wire') audio.play('wireConnect', { at, range: 30 });
-      if ((LOOP_OF_ID[def?.id] ?? LOOP_OF_KIND[def?.kind]) && def.kind !== 'belt') this.pendingStart.add(building);
+      if (loopOf(def)) this.pendingStart.add(building);
     });
     events.on('building:removed', ({ building, replaced }) => {
       if (game.buildMode?.active && !replaced) audio.play('remove', { at: this.centerOf(building), range: 40 });
@@ -302,6 +282,7 @@ export class SoundHooks {
       rightZ = Math.cos(camera.alpha);
     }
     game.audio.listener = { x, z, rightX, rightZ };
+    this.factoryAudio.updateListener(vehicle);
   }
 
   /** 毎フレーム: ジャンプの検出と、ループ音（工場・車両）の大きさ */
@@ -323,47 +304,37 @@ export class SoundHooks {
     this.scanVehicles();
   }
 
-  /** 工場の音: 種類ごとに、近くで動いている設備の音を足し合わせる */
+  /** 工場の音: 近くで動いている設備とベルトを集めて、置いてある場所から鳴らす */
   scanMachines() {
     const { game } = this;
     const audio = game.audio;
     const { x: lx, z: lz } = audio.listener;
-    const sum = {};
-    const panSum = {};
-    for (const name of MACHINE_LOOPS) {
-      sum[name] = 0;
-      panSum[name] = 0;
-    }
+    const ear = this.factoryAudio.ear;
+    const near = (at, range) => Math.hypot(at.x - ear.x, at.y - ear.y, at.z - ear.z) < range;
+    const machines = [];
+    const belts = [];
     let factoryCount = 0;
     for (const building of game.factory.buildings.values()) {
-      const dx = building.x - lx;
-      const dz = building.z - lz;
-      if (Math.abs(dx) > FACTORY_RANGE || Math.abs(dz) > FACTORY_RANGE) continue;
+      if (Math.abs(building.x - lx) > FACTORY_RANGE || Math.abs(building.z - lz) > FACTORY_RANGE) continue;
       const def = game.data.buildings.get(building.typeId);
-      const loop = LOOP_OF_ID[def?.id] ?? LOOP_OF_KIND[def?.kind];
-      if (!loop) continue;
-      const active = loop === 'belt' ? building.items?.length > 0 : def.kind === 'generator' ? building.generating > 0 : building.running;
-      if (!active) continue;
-      if (loop !== 'belt') {
-        factoryCount += 1;
-        if (this.pendingStart.has(building)) {
-          this.pendingStart.delete(building);
-          audio.play('machineStart', { at: this.centerOf(building), range: 24 });
-        }
+      const y = building.y ?? 0;
+      if (def?.kind === 'belt') {
+        if (!building.items?.length) continue;
+        const at = { x: building.x + 0.5, y: y + 0.5, z: building.z + 0.5 };
+        if (near(at, BELT_RANGE)) belts.push(at);
+        continue;
       }
-      const range = loop === 'belt' ? BELT_RANGE : MACHINE_RANGE;
-      if (Math.abs(dx) > range + 4 || Math.abs(dz) > range + 4) continue;
-      const at = loop === 'belt' ? { x: building.x + 0.5, z: building.z + 0.5 } : this.centerOf(building);
-      const weight = audio.falloff(at, range) * LOOP_WEIGHT[loop];
-      if (weight <= 0) continue;
-      sum[loop] += weight;
-      panSum[loop] += weight * audio.panOf(at);
+      const loop = loopOf(def);
+      if (!loop || !(def.kind === 'generator' ? building.generating > 0 : building.running)) continue;
+      const at = { ...this.centerOf(building), y: y + (def.size?.height ?? 1) / 2 };
+      if (near(at, MACHINE_RANGE)) machines.push({ building, loop, at });
+      factoryCount += 1;
+      if (this.pendingStart.has(building)) {
+        this.pendingStart.delete(building);
+        audio.play('machineStart', { at: this.centerOf(building), range: 24 });
+      }
     }
-    for (const name of MACHINE_LOOPS) {
-      const level = 1 - Math.exp(-sum[name]); // 頭打ちにする
-      const pan = sum[name] > 0 ? panSum[name] / sum[name] : 0;
-      audio.setLoop(name, level, 1, pan);
-    }
+    this.factoryAudio.update(machines, belts);
     // 遠くの工場のざわめき: 動いている設備が多いほど少しずつ大きく（最大でも控えめ）
     this.machineLevel = Math.min(0.8, Math.sqrt(factoryCount) * 0.12);
     audio.setLoop('machine', this.machineLevel);

@@ -21,11 +21,12 @@ export class Fishing {
   findWater(range) {
     const game = this.game;
     const terrain = game.factory.terrain;
-    if (!terrain?.isLake) return { cell: null, reason: '水辺で使ってください' };
+    if (!terrain?.isLake) return { cell: null };
     const p = game.player.position;
     const forward = game.cameraRig.groundForward();
     let best = null;
     let wetlandOnly = false;
+    let otherWater = false; // 魚のいない水（丸い池など）
     const r = Math.ceil(range);
     for (let dx = -r; dx <= r; dx += 1) {
       for (let dz = -r; dz <= r; dz += 1) {
@@ -38,7 +39,10 @@ export class Fishing {
           wetlandOnly = true;
           continue;
         }
-        if (!this.fishable(x, z)) continue;
+        if (!this.fishable(x, z)) {
+          otherWater = true;
+          continue;
+        }
         // 向いている方向に近いほど、また遠すぎないほど良い
         const facing = ((x + 0.5 - p.x) * forward.x + (z + 0.5 - p.z) * forward.z) / distance;
         const score = facing * 2 - Math.abs(distance - range * 0.6) * 0.3;
@@ -46,7 +50,9 @@ export class Fishing {
       }
     }
     if (best) return { cell: best };
-    return { cell: null, reason: wetlandOnly ? '湿地の池には魚がいません（海・海辺・川で釣れます）' : '近くに釣りができる水がありません（海・海辺・川）' };
+    // 近くに水が無ければ理由も返さない（何も出さない。仕様 #833）
+    if (wetlandOnly) return { cell: null, reason: '湿地の池には魚がいません（海・海辺・川で釣れます）' };
+    return { cell: null, reason: otherWater ? '近くに釣りができる水がありません（海・海辺・川）' : undefined };
   }
 
   /** 釣れる水か（海・海辺・川。湿地の池と丸い池は釣れない） */
@@ -81,7 +87,7 @@ export class Fishing {
     }
     const { cell, reason } = this.findWater(equip.range ?? 6);
     if (!cell) {
-      game.hud.toast(reason, 'warn');
+      if (reason) game.hud.toast(reason, 'warn');
       return;
     }
     const y = game.factory.surfaceHeight?.(cell.x, cell.z) ?? 0;

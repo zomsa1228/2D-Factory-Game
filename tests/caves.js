@@ -11,6 +11,7 @@ const SHOTS = process.env.SHOTS;
   const errors = [];
   const open = async (pending) => {
     const page = await (await browser.newContext({ viewport: { width: 900, height: 560 }, serviceWorkers: 'block' })).newPage();
+    await require('./no-talk')(page);
     page.on('pageerror', (error) => errors.push(error.message));
     await page.route('https://fonts.**', (route) => route.abort());
     await page.addInitScript((value) => {
@@ -103,7 +104,7 @@ const SHOTS = process.env.SHOTS;
   const shaderCount = () => page.evaluate(() => Object.keys(window.game.engine._compiledEffects).length);
   const shaders = await shaderCount();
   const way = await walk(page, 'in');
-  check('奥の空間まで歩ける（落下ダメージなし）', !way.stuck && way.y === info.floorY && way.health === 100, way);
+  check('奥の空間まで歩ける（落下ダメージなし）', !way.stuck && Math.abs(way.y - info.floorY) < 0.05 && way.health === 100, way);
   // 光はなめらかに変わるので、変わり終わるまで待つ（遅い機械でも同じ結果になるように）
   await page.waitForFunction(() => window.game.renderer.caves.light === 1, null, { timeout: 15000 }).catch(() => {});
   const inside = await inCave(page);

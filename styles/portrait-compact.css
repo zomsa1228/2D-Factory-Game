@@ -105,7 +105,6 @@ body.is-compact-portrait .logi-comms__who { font-size: 10px; }
 body.is-compact-portrait .logi-comms__signal { height: 10px; }
 body.is-compact-portrait .logi-comms__text { font-size: 12px; line-height: 1.45; min-height: 1.45em; margin: 0; }
 body.is-compact-portrait .logi-comms__hint { font-size: 9px; }
-body.is-compact-portrait .logi-comms:not(.is-dialog) .logi-comms__hint { display: none; }
 body.is-compact-portrait .logi-comms.is-dialog { bottom: calc(24px + var(--safe-bottom)); width: calc(100% - 16px); }
 body.is-compact-portrait .logi-comms.is-dialog .logi-comms__text { font-size: 13px; }
 /* 右上の✕は札の中の右上に置く（上に飛び出すと課題に重なる） */

@@ -316,7 +316,9 @@ body {
   inset: 0;
   display: grid;
   place-items: center;
+  align-content: center;
   font-size: 10px;
+  line-height: 1; /* 行の高さが枠を超えると、文字の下が切れる */
   text-shadow: 0 1px 0 #000;
 }
 
@@ -480,8 +482,10 @@ body:has(.panel-overlay:not([hidden])) .power-alert { visibility: hidden; }
 .power-row__state.is-off { color: var(--warn); }
 .power-row__place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink-dim); text-align: right; }
 .power-row__numbers { grid-column: 1 / -1; font-size: 12px; color: var(--ink-dim); }
-/* スマホの右上のメニューは幅が無いので、電力と一時停止はオプションから開く */
-body.is-touch .hud-menu :is(.btn--power, .btn--pause) { display: none; }
+/* メニュー（仕様 #845）: アイコンの下に名前、3列 */
+.panel[data-kind="menu"] { width: min(420px, 100%); }
+.menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.menu-grid__item { flex-direction: column; gap: 4px; min-height: 60px; padding: 4px; white-space: nowrap; }
 /* 一時停止（#734）: 止まった工場が見えるよう、後ろは少しだけ暗くする */
 .guard-backdrop.pause-backdrop { background: rgba(6, 8, 10, 0.35); }
 .guard-dialog.pause-dialog { position: relative; width: min(400px, 100%); border-color: var(--plate-edge); border-top-color: var(--line); }
@@ -604,6 +608,15 @@ body.is-touch .hud-menu :is(.btn--power, .btn--pause) { display: none; }
   background: rgba(10, 12, 14, 0.35);
   padding: calc(12px + var(--safe-top)) 12px calc(12px + var(--safe-bottom));
 }
+
+/* 中身の高さがタブで変わる画面は、上をそろえてタブの位置を動かさない */
+.panel-overlay.is-top { align-items: start; }
+.panel-overlay.is-top > .panel { scrollbar-gutter: stable; }
+
+/* 説明の行数がタブで変わっても、下の位置がずれないように重ねて高さを取る */
+.panel__subtitles { display: grid; }
+.panel__subtitles > * { grid-area: 1 / 1; }
+.panel__subtitles > [aria-hidden="true"] { visibility: hidden; }
 
 .panel {
   width: min(480px, 100%);
@@ -728,6 +741,9 @@ body.is-touch .hud-menu :is(.btn--power, .btn--pause) { display: none; }
   gap: 8px;
   align-items: center;
 }
+
+/* ベルトの一区間: 品物ごとに「取り出す」が付く */
+.belt-items li { grid-template-columns: auto 1fr auto auto; }
 
 .req-list li {
   display: grid;
@@ -2999,13 +3015,13 @@ body.is-touch .btn__key { display: none; }
 }
 .gear-window__figure {
   position: absolute;
-  left: 50%;
-  bottom: 14px;
-  height: calc(100% - 22px);
-  transform: translateX(-50%);
-  user-select: none;
-  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;
 }
+.gear-window__figure:active { cursor: grabbing; }
 .gear-slot {
   position: absolute;
   display: grid;
@@ -3253,21 +3269,6 @@ body.is-touch.is-driving .hud-bottom {
 .drive-bar.is-empty .drive-bar__info {
   color: var(--warn);
 }
-
-/* 持ち物画面のキャラ（3D）: 装備ウィンドウいっぱいのキャンバス。横ドラッグで向きを回す */
-.gear-window__figure--3d {
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: 100%;
-  height: 100%;
-  transform: none;
-  pointer-events: auto;
-  cursor: grab;
-  touch-action: pan-y;
-}
-.gear-window__figure--3d:active { cursor: grabbing; }
 
 /* ---------- 読み込みバー（2026-11-30）: 線と目盛りの無骨なバー ---------- */
 .loading__box {
@@ -3949,6 +3950,27 @@ body.is-touch .xfer-ghost { margin-top: -64px; width: 52px; height: 52px; }
 .hud-ammo__group .item-icon { width: 20px; height: 20px; }
 .hud-ammo__group.is-empty .hud-ammo__num { color: var(--warn, #e2694f); }
 .slot-grid--storage { align-content: start; }
+/* 品物のポップアップ: 品名・分類・説明（2.75.0） */
+.item-popup {
+  position: absolute;
+  z-index: 6;
+  max-width: min(280px, calc(100% - 12px));
+  padding: 7px 10px;
+  background: var(--plate-solid);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.item-popup[hidden] { display: none; }
+.item-popup__name { font-size: 13px; font-weight: normal; }
+.item-popup__category { margin-left: 8px; font-size: 11px; color: var(--ink-dim); }
+.item-popup__note { margin: 4px 0 0; font: 12px/1.5 var(--font-body); }
+/* 倉庫・クラウド倉庫: アイコンの下にいつも品名を出す（2.75.0） */
+.slot-grid--named { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); max-height: 236px; }
+.slot-grid--named .slot { aspect-ratio: auto; min-height: 64px; padding: 3px 2px 2px; grid-template-rows: auto 1fr; justify-items: center; align-items: start; }
+.slot-grid--named .slot__count { top: 20px; bottom: auto; }
+.slot__name { max-width: 100%; font: 10px/1.2 var(--font-body); text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; pointer-events: none; }
 /* 縦画面は左にはみ出すので、弾の表示と体力ゲージを横に並べて中央にそろえる */
 @media (orientation: portrait) and (max-width: 600px) {
   .hud-vitals { gap: 8px; align-items: center; }
@@ -3967,9 +3989,14 @@ body.is-touch .xfer-ghost { margin-top: -64px; width: 52px; height: 52px; }
 @media (orientation: landscape) and (max-height: 520px) {
   .gear-slot--back { left: 6px; }
   .gear-slot--parachute { right: 6px; }
+}
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  /* 枠の高さ（文字を入れて60px）より間を広く取る。詰めると下の枠が上の枠の文字に重なる */
   .gear-slot--head { top: 1%; }
-  .gear-slot--body, .gear-slot--hand { top: 25%; }
-  .gear-slot--back, .gear-slot--parachute { top: 49%; }
+  .gear-slot--body { top: 28%; }
+  .gear-slot--back { top: 55%; }
+  .gear-slot--hand { top: 19%; }
+  .gear-slot--parachute { top: 46%; }
   .gear-slot--foot { top: 73%; }
 }
 
