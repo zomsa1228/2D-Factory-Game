@@ -2,8 +2,9 @@
  * tuning.js
  * 数値エディタ（src/editor/tuningEditor.js）で変えた値の一覧・保存・当て方（2026-12-25 ユーザー決定）。
  *
- * - 元の JSON（config.json・biomes.json・recipes.json・phases.json）は書き換えない。変えた値だけをこの端末
- *   （localStorage）に { 場所: 値 } で持ち、ゲームのデータを読み込むとき（dataLoader.js）に重ねる。
+ * - 元の JSON（config.json・biomes.json・recipes.json・phases.json）は書き換えない。変えた値だけを { 場所: 値 } で
+ *   セーブに持ち、ゲームのデータを読み込むとき（dataLoader.js）に重ねる。変えられるのはワールドを作るときだけで、
+ *   そのワールドだけに効く（2026-12-30 ユーザー決定。それまでは端末で共通だった）。
  * - 調整できる数値を足すときは FIELD_GROUPS に1行足すだけでよい。場所が JSON に無い行は画面に出ない。
  * - レシピとフェーズ（仕様 #844）は、数値のほかに、品物の一覧（type: 'list'）と、設備を解放する課題（type: 'step'）を持つ。
  * - min / max は、ゲームが止まったり動けなくなったりしない範囲。標準の値ではない（標準の値は JSON の値）。
@@ -290,8 +291,8 @@ export function stuckSteps(source, values) {
   return [];
 }
 
-/** 変えた値（画面の単位）。{ 場所: 値 } */
-export function readTuning() {
+/** 端末で共通だったころ（2.95.0 まで）の値。そのころのセーブだけに使い、新しく書き込むことはない */
+function oldTuning() {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}');
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
@@ -300,16 +301,8 @@ export function readTuning() {
   }
 }
 
-/** @returns {boolean} 保存できたか */
-export function writeTuning(values) {
-  try {
-    if (Object.keys(values).length) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(values));
-    else window.localStorage.removeItem(STORAGE_KEY);
-    return true;
-  } catch {
-    return false;
-  }
-}
+/** そのセーブのワールドの、変えた値（画面の単位）。{ 場所: 値 } */
+export const tuningOfSave = (saved) => saved?.tuning ?? oldTuning();
 
 function listProblem({ label, items, maxSolid, maxFluid, maxAmount, standard }, list) {
   if (!Array.isArray(list) || !list.length) return `${label}を1つ以上入れてください`;
