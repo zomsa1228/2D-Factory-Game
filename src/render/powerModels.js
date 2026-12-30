@@ -96,7 +96,7 @@ export function buildWireModel(scene, path, hose = false) {
   return { root };
 }
 
-/** 設備の電線の接続口（背面の壁に付く小さな受け口と碍子）。正面(-Z)が壁の外向き */
+/** 設備の電線の接続口（本体の面に付く小さな受け口と碍子）。正面(-Z)が壁の外向き */
 export function buildPowerConnectorModel(scene) {
   const root = new TransformNode('power_connector', scene);
   const kit = new ModelKit(scene, 'power_connector');
@@ -107,10 +107,9 @@ export function buildPowerConnectorModel(scene) {
   kit.build(root);
   // 2026-12-16 仕様「電源口を光らせる」: 差し込み口のまわりに光る枠（材質は1つを共有し、電線を張る間は明るくする）
   const light = powerPortGlowMaterial(scene);
-  glowBox(scene, light, 0.34, 0.045, 0.03, 0, 0.0, 0.03, root);
-  glowBox(scene, light, 0.34, 0.045, 0.03, 0, -0.33, 0.03, root);
-  glowBox(scene, light, 0.045, 0.33, 0.03, -0.17, -0.33, 0.03, root);
-  glowBox(scene, light, 0.045, 0.33, 0.03, 0.17, -0.33, 0.03, root);
+  // 枠は受け口（y -0.19〜0.15）をぴったり囲み、奥は設備の面まで届かせる
+  for (const y of [0.15, -0.235]) glowBox(scene, light, 0.385, 0.045, 0.11, 0, y, 0.07, root);
+  for (const x of [-0.17, 0.17]) glowBox(scene, light, 0.045, 0.34, 0.11, x, -0.19, 0.07, root);
   return { root };
 }
 

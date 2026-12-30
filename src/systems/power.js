@@ -19,8 +19,8 @@
  *
  * 単位: 電力 MW、エネルギー MJ（1 MW を 1秒 = 1 MJ）。蓄電量の表示は MWh（= 3600 MJ）。
  */
-import { footprintCells, footprintCenter, rotatedSize } from '../world/buildGrid.js';
-import { DIRS, turn } from '../world/directions.js';
+import { footprintCells, footprintCenter } from '../world/buildGrid.js';
+import { DIRS, SIDE_OFFSET, turn } from '../world/directions.js';
 
 /** 電力グラフ（#722）に残す長さ: 2秒ごとの平均を300点＝10分（仮の値）。ゲームが止まっている間は進まない。セーブには入れない */
 export const HISTORY_STEP_SECONDS = 2;
@@ -99,9 +99,15 @@ export function lineMaxLength(lineDef, config) {
   return lineDef?.maxLength ?? config.power?.wireMaxLength ?? 100;
 }
 
+/** 接続口の碍子が、付いている面から外へ出る長さ（powerModels の接続口の形と合わせる） */
+const CONNECTOR_REACH = 0.12;
+
 /**
- * 電線をかける位置（ワールド座標）。電柱は碍子、設備は背面の壁から少し出た接続口。
- * 設備の接続口の高さは設備の高さの 0.7 倍（0.6〜2.2）。def.powerPort = { y } で個別に変えられる。
+ * 電線をかける位置（ワールド座標）。電柱は碍子、設備は本体の面に付いた接続口。
+ * 設備の接続口は def.powerPort = { side, offset, y, inset } で決める（回転0のとき）。
+ *   side: 'back' / 'left' / 'right'（ports と同じ向き）、offset: 面に沿った位置（back は x、left・right は z。中心が0）、
+ *   y: 床からの高さ、inset: 占有範囲の端から本体の面までの奥行き。
+ * 値はモデルの面を測り、ベルト・液体の口を避けた物。全設備を tests/power-port.js で確かめる
  */
 export function connectorPoint(def, building) {
   const baseY = building.y ?? 0;
@@ -109,11 +115,13 @@ export function connectorPoint(def, building) {
   const center = footprintCenter(building.x, building.z, def.size, building.rotation);
   // 給水ホースは、給水口・スプリンクラーの真ん中の柱につなぐ
   if (isHoseAnchorDef(def)) return { x: center.x, y: baseY + (def.hoseHeight ?? 0.6), z: center.z };
-  const size = rotatedSize(def.size, building.rotation);
-  const back = DIRS[turn(building.rotation, 2)];
-  const half = back.x !== 0 ? size.width / 2 : size.depth / 2;
-  const height = def.powerPort?.y ?? Math.min(2.2, Math.max(0.6, (def.size.height ?? 1) * 0.7));
-  return { x: center.x + back.x * (half + 0.12), y: baseY + height, z: center.z + back.z * (half + 0.12), side: turn(building.rotation, 2) };
+  const { side: face = 'back', offset = 0, inset = 0, y = Math.min(2.2, Math.max(0.6, (def.size.height ?? 1) * 0.7)) } = def.powerPort ?? {};
+  const side = turn(building.rotation, SIDE_OFFSET[face]);
+  const out = DIRS[side];
+  // offset の正の向き（回転0で back は +x、left・right は +z）
+  const along = DIRS[turn(building.rotation, SIDE_OFFSET[face === 'back' ? 'left' : 'back'])];
+  const reach = (face === 'back' ? def.size.depth : def.size.width) / 2 + CONNECTOR_REACH - inset;
+  return { x: center.x + out.x * reach + along.x * offset, y: baseY + y, z: center.z + out.z * reach + along.z * offset, side };
 }
 
 /** 電力網を再開できない理由（何MW足りないか）。足りていれば空文字 */
