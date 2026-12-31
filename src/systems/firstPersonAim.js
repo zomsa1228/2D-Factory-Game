@@ -322,7 +322,6 @@ export class FirstPersonAim {
       const now = event.buttons ?? 0;
       const before = this.mouseButtons;
       this.mouseButtons = now;
-      if ((event.defaultPrevented || this.game.logiComms?.holding) && now & ~before) return; // Logi の会話を進めるクリック
       const onCanvas = event.target === canvas || document.pointerLockElement === canvas;
       const pressed = (bit) => (now & bit) && !(before & bit);
       const released = (bit) => !(now & bit) && (before & bit);
@@ -357,7 +356,7 @@ export class FirstPersonAim {
     window.addEventListener('pointermove', (event) => {
       // 押したまま別のボタンを押す・離すと pointermove の button にそのボタンが入る（ただの移動は -1。ロック中に buttons が 0 で来るブラウザもあるので見ない）
       if (event.button !== -1 && event.button !== undefined) onButtons(event);
-      if (event.pointerType !== 'mouse' || !this.eyeMode || this.game.logiComms?.holding) return;
+      if (event.pointerType !== 'mouse' || !this.eyeMode) return;
       const locked = document.pointerLockElement === canvas;
       if (!locked && !this.holds.has('mouse')) return;
       // カーソルを固定した直後は、ブラウザが大きな移動量を1回送ってくることがあるので捨てる

@@ -19,7 +19,7 @@ import { el } from './dom.js';
 import { icon } from './icons.js';
 import { padHint, setBindingResolvers } from './padGlyphs.js';
 import { refreshGuides, watchInputMode } from './inputGuide.js';
-import { seedFromText, cleanWorldName, WORLD_NAME_MAX } from '../systems/worldSession.js';
+import { seedFromText, cleanWorldName, WORLD_NAME_MAX, TUTORIAL_MODES, tutorialSettings } from '../systems/worldSession.js';
 import { showEndlessWorldDialog } from './endlessWorldDialog.js';
 import { Panels } from './panels.js';
 import { TuningEditor } from '../editor/tuningEditor.js';
@@ -330,10 +330,10 @@ export class TitleScreen {
       class: 'title-size', type: 'button', 'data-biome': id, 'aria-pressed': String(id === startBiome),
       onclick: () => { startBiome = id; update(); },
     }, [el('span', { class: 'title-size__name', text: this.biomes.find((biome) => biome.id === id)?.name ?? id }), el('span', { class: 'title-size__detail', text: level })]));
-    // チュートリアルあり／なしは、ここでだけ選ぶ（#745。Hub の画面では飛ばせない）
-    let tutorial = true;
-    const tutorialButtons = [[true, 'あり', '操作を案内'], [false, 'なし', '案内なし']].map(([value, name, detail]) => el('button', {
-      class: 'title-size', type: 'button', 'data-tutorial': String(value), 'aria-pressed': String(value === tutorial),
+    // チュートリアルの始め方は、ワールドを作るときにだけ選ぶ（#745。Hub の画面では飛ばせない）
+    let tutorial = 'guided';
+    const tutorialButtons = TUTORIAL_MODES.map(([value, name, detail]) => el('button', {
+      class: 'title-size', type: 'button', 'data-tutorial': value, 'aria-pressed': String(value === tutorial),
       onclick: () => { tutorial = value; update(); },
     }, [el('span', { class: 'title-size__name', text: name }), el('span', { class: 'title-size__detail', text: detail })]));
     // 数値エディタは、ワールドを作るここでだけ開ける。変えた値は作るワールドのセーブに入る（2026-12-30 ユーザー決定）
@@ -357,7 +357,7 @@ export class TitleScreen {
     showTuning();
     const update = () => {
       armed = false;
-      for (const button of tutorialButtons) button.setAttribute('aria-pressed', String(button.dataset.tutorial === String(tutorial)));
+      for (const button of tutorialButtons) button.setAttribute('aria-pressed', String(button.dataset.tutorial === tutorial));
       for (const button of sizeButtons) button.setAttribute('aria-pressed', String(button.dataset.size === selected));
       for (const button of biomeButtons) button.setAttribute('aria-pressed', String(button.dataset.biome === startBiome));
       const entry = world.sizes?.[selected];
@@ -371,7 +371,7 @@ export class TitleScreen {
     };
     startButton.addEventListener('click', () => {
       const entry = world.sizes?.[selected];
-      const settings = () => ({ name: nameInput.value, size: selected, seed: seedFromText(seedInput.value), startBiome, tutorial, tuning: this.tuning });
+      const settings = () => ({ name: nameInput.value, size: selected, seed: seedFromText(seedInput.value), startBiome, ...tutorialSettings(tutorial), tuning: this.tuning });
       if (entry?.endless) {
         // 無限ワールドは危険を並べた確認画面で同意してから作る（ゲームが無いのでJSON書き出しは出ない）
         showEndlessWorldDialog(null, document.body, () => this.start({ kind: 'new', settings: settings() }));
@@ -407,10 +407,10 @@ export class TitleScreen {
         el('span', { class: 'title-newgame__label', text: '始まりのバイオーム' }),
         el('div', { class: 'title-newgame__sizes title-newgame__sizes--biomes' }, biomeButtons),
       ]),
-      el('div', { class: 'title-newgame__pair' }, [
+      el('div', { class: 'title-newgame__pair title-newgame__pair--tutorial' }, [
         el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': 'チュートリアル' }, [
           el('span', { class: 'title-newgame__label', text: 'チュートリアル' }),
-          el('div', { class: 'title-newgame__sizes title-newgame__sizes--two' }, tutorialButtons),
+          el('div', { class: 'title-newgame__sizes title-newgame__sizes--three' }, tutorialButtons),
         ]),
         el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': 'オプション' }, [
           el('span', { class: 'title-newgame__label', text: 'オプション' }),

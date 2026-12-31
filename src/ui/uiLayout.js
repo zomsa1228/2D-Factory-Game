@@ -47,7 +47,8 @@ export const UI_TARGETS = [
   { id: 'panel', group: 'dialogs', label: 'パネル（持ち物・設備・オプションなど）', selector: '.panel-overlay > .panel', preview: false, fallback: { land: [0.07, 0, 0.86, 1], port: [0, 0.014, 1, 0.968] } },
   { id: 'palette', group: 'dialogs', label: '建築メニュー', selector: '.build-palette', fallback: { land: [0.557, 0.145, 0.433, 0.839], port: [0.004, 0.515, 0.995, 0.478], compact: [0.01, 0.635, 0.98, 0.36] } },
   { id: 'mining', group: 'dialogs', label: '採掘', selector: '.mining', fallback: { land: [0.604, 0, 0.378, 1], port: [0.032, 0.643, 0.937, 0.343] } },
-  { id: 'logi', group: 'dialogs', label: '通信（Logi のセリフ）', selector: '.logi-comms__card', fallback: { land: [0.247, 0.7, 0.506, 0.11], port: [0.019, 0.83, 0.961, 0.055], compact: [0.019, 0.83, 0.961, 0.055] } },
+  // 2.116.0 で下から右上へ移したので id を替えた（前に下で動かした分を、右上の札に当てない）
+  { id: 'logiToast', group: 'dialogs', label: '通信（Logi のセリフ）', selector: '.logi-comms__card', fallback: { land: [0.525, 0.21, 0.267, 0.25], port: [0.39, 0.26, 0.59, 0.13], compact: [0.39, 0.26, 0.59, 0.13] } },
   { id: 'tutorial', group: 'dialogs', label: 'チュートリアルの案内', selector: '.tutorial-guide:not(.is-inline)', fallback: { land: [0.012, 0.3, 0.254, 0.2], port: [0.019, 0.17, 0.961, 0.1], compact: [0.019, 0.17, 0.961, 0.08] } },
   { id: 'toasts', group: 'dialogs', label: '通知', selector: '.hud-toasts', fallback: { land: [0.257, 0.111, 0.487, 0.083], port: [0.019, 0.162, 0.961, 0.037], compact: [0.019, 0.25, 0.961, 0.03] } },
   { id: 'bgmTitle', group: 'dialogs', label: 'BGM の曲名', selector: '.bgm-title', fallback: { land: [0.73, 0.13, 0.15, 0.07], port: [0.68, 0.25, 0.3, 0.035], compact: [0.68, 0.25, 0.3, 0.035] } },

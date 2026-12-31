@@ -343,6 +343,12 @@ export class Hud {
     setTimeout(() => toast.remove(), 3100);
   }
 
+  /** Logi のセリフを出す列。スマホはメニューの下が狭いので、通知の列のいちばん下に並べる（通知・曲名と重ならない） */
+  get talkSlot() {
+    const small = document.body.classList.contains('is-compact-portrait') || window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
+    return small ? this.toastArea : this.topRight;
+  }
+
   /** 流れ始めた BGM の曲名を、右端の上寄りに5秒出す（#868）。BGM が聞こえない設定の間は出さない */
   showBgmTitle(name) {
     const { audio } = this.game;

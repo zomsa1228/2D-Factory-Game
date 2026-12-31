@@ -86,15 +86,15 @@ export class TutorialGuide {
   }
 
   /* ---------------- 出す・閉じる ---------------- */
-  /** 覚えておくこと { hidden, seen }（hub.js がセーブする） */
+  /** 覚えておくこと { off, hidden, seen }（hub.js がセーブする） */
   get memory() {
     return this.game.hub.guide;
   }
 
-  /** 案内を出せるワールドか。「チュートリアルなし」で始めたワールド・クリエイティブ・ベンチマークでは出さない */
+  /** 案内を出せるワールドか。「案内なし」「スキップ」で始めたワールド・クリエイティブ・ベンチマークでは出さない */
   get available() {
     const { hub, creative, benchmarkMode, hubBuilding } = this.game;
-    return !creative && !benchmarkMode && !hub.tutorialSkipped && (hub.inTutorial || !hubBuilding);
+    return !creative && !benchmarkMode && !hub.guide.off && !hub.tutorialSkipped && (hub.inTutorial || !hubBuilding);
   }
 
   get hidden() {

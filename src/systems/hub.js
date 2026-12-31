@@ -126,7 +126,7 @@ export class HubSystem {
     this.history = []; // 完了した課題ID
     this.tutorialSkipped = false;
     this.ending = null; // エンディング（src/ui/ending.js）: { record: 最終納品の時点の記録, seen: 見たか }
-    this.guide = { hidden: false, seen: {} }; // チュートリアルの案内（tutorialGuide.js）: 閉じたか・一度見せた説明
+    this.guide = { off: false, hidden: false, seen: {} }; // チュートリアルの案内（tutorialGuide.js）: 「案内なし」で始めたか・閉じたか・一度見せた説明
     this.tickets = 0;
     this.ticketsEarned = 0;
     this.tickCount = 0;
@@ -598,7 +598,7 @@ export class HubSystem {
     this.factory.giantHub.loadFrom(saved.giantHub);
     this.tutorialSkipped = Boolean(saved.tutorialSkipped);
     this.ending = saved.ending ?? null;
-    this.guide = { hidden: Boolean(saved.guide?.hidden), seen: { ...saved.guide?.seen } };
+    this.guide = { off: Boolean(saved.guide?.off), hidden: Boolean(saved.guide?.hidden), seen: { ...saved.guide?.seen } };
     this.tickets = saved.tickets ?? 0;
     this.ticketsEarned = saved.ticketsEarned ?? this.tickets;
     this.history = (saved.history ?? []).filter((id) => this.taskById(id));

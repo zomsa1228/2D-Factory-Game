@@ -570,7 +570,9 @@ class Game {
       // ベンチマーク用のワールド: 前のセーブには触らない
     } else if (this.pendingWorld?.settings) {
       // 新しいワールド。前のワールドのブラウザ内セーブを上書きしておく
-      // 「チュートリアルなし」（#745）: 案内を出さず、フェーズ0を終えた状態から始める
+      // 「案内なし」: 課題は進めるが、光る印や手順の札を最後まで出さない
+      if (this.pendingWorld.settings.guide === false) this.hub.guide.off = true;
+      // 「スキップ」（#745・#768）: フェーズ0を終えた状態で、Hub の前から始める
       if (this.pendingWorld.settings.tutorial === false) {
         this.hub.skipTutorial();
         this.startWithHub();
@@ -936,7 +938,7 @@ class Game {
 
   resetWorld() {
     // 切った木なども元に戻すため、同じワールド設定で開き直す
-    this.switchWorld({ name: this.worldConfig.name, size: this.worldConfig.size, seed: this.worldConfig.seed, generator: this.worldConfig.generator, startBiome: this.worldConfig.startBiome, tuning: this.data.tuning });
+    this.switchWorld({ name: this.worldConfig.name, size: this.worldConfig.size, seed: this.worldConfig.seed, generator: this.worldConfig.generator, startBiome: this.worldConfig.startBiome, guide: !this.hub.guide.off, tuning: this.data.tuning });
   }
 
   /** セーブデータを適用する（saveSystem から呼ばれる） */
@@ -3526,13 +3528,6 @@ class Game {
       } else if (input.wasPressed('cancel') || input.wasPressed('pause')) this.pause.resume();
       return;
     }
-    // Logi の会話の間: 操作を止める（進めるのは logiComms.js と gamepad.js）
-    if (this.logiComms.holding) {
-      this.moveDirection = { x: 0, z: 0 };
-      this.wantsDash = false;
-      this.driveControls = { throttle: 0, steer: 0, brake: true };
-      return;
-    }
     if (input.wasPressed('pause') && this.pause.pause()) return;
 
     // 着陸シーン中（1.0.0 段階7b）: 操作を止める（ハッチから出て歩く動きだけシーンが渡す）
@@ -3865,11 +3860,10 @@ class Game {
     const deltaMs = Math.min(this.engine.getDeltaTime(), 1000);
     const deltaSeconds = deltaMs / 1000;
 
-    if (!this.pause.paused) this.logiComms.update(deltaSeconds);
     this.handleFrameInput(deltaSeconds);
-    if (this.pause.paused || this.logiComms.holding) {
-      // 一時停止中（#734）と Logi の会話の間: 時間を進めず、止まった景色と画面だけを描く
-      if (this.pause.paused) this.pause.update();
+    if (this.pause.paused) {
+      // 一時停止中（#734）: 時間を進めず、止まった景色と画面だけを描く
+      this.pause.update();
       this.farmRenderer.updateSpray(0); // 粒は描くたびに動くので、止める
       this.bgm.update(deltaSeconds);
       this.panels.updateFrame();
@@ -3886,6 +3880,7 @@ class Game {
     this.codex.update(deltaSeconds);
     this.areas.update(deltaSeconds);
     this.bgm.update(deltaSeconds);
+    this.logiComms.update(deltaSeconds);
 
     // ---- 描画への反映 ----
     const player = this.player;
