@@ -50,6 +50,11 @@ const TOAST_ICONS = { good: 'circle-check', warn: 'triangle-alert' };
 /** 操作の結果として鳴る音。これが鳴ったばかりの「できた」の通知は、成功の音を重ねない */
 const RESULT_SOUNDS = ['place', 'placeHeavy', 'remove', 'container', 'pickup', 'craft', 'shopBuy', 'save', 'tickets', 'taskDone', 'hubReady', 'celebrate', 'sonar', 'chargeSet', 'explosion'];
 
+/** 「・」でつないだ文を、語の途中で折り返さないかたまりに分ける */
+const phrases = (text) => text.split(/(?<=・)/).map((part) => el('span', { class: 'phrase', text: part }));
+/** 見出しを折り返してよい所（「・」の後ろ、ベルト｜コンベア、コンベア｜リフト）だけに改行の候補を入れる */
+const breakable = (text) => text.split(/(?<=・)|(?<=ベルト)(?=コンベア)|(?<=コンベア)(?=リフト)/).flatMap((part, i) => (i ? [el('wbr'), part] : [part]));
+
 export class Hud {
   constructor(game, root) {
     this.game = game;
@@ -160,7 +165,7 @@ export class Hud {
     this.driveTimer = el('span', { class: 'drive-bar__timer' });
     // PC のキー割り当て（スマホでは画面の運転ボタンを使うので出さない）
     this.driveKeys = el('span', { class: 'drive-bar__keys' }, [
-      guide('span', 'kb-only', 'アクセル {moveUp+}　ブレーキ {moveDown+}　ハンドル {moveLeft} {moveRight}　強ブレーキ {handbrake}'),
+      guide('span', 'kb-only', 'アクセル {moveUp+}　ブレーキ {moveDown+}　ハンドル {moveLeft}・{moveRight}　強ブレーキ {handbrake}'),
       el('span', { class: 'pad-only drive-bar__pad' }, [padHint('RT', 'アクセル'), padHint('LT', 'ブレーキ'), padHint('LS', 'ハンドル'), padHint('A', '強ブレーキ')]),
     ]);
     this.driveBar = el('div', { class: 'drive-bar', hidden: true }, [
@@ -706,7 +711,7 @@ export class Hud {
     });
     const items = groups.flatMap((entry) => entry.items);
     const list = groups.map((entry) => el('div', { class: 'palette-group', role: 'group', 'aria-label': entry.group.name }, [
-      groups.length > 1 ? el('div', { class: 'palette-group__label', text: entry.group.name }) : null,
+      groups.length > 1 ? el('div', { class: 'palette-group__label' }, [el('span', {}, breakable(entry.group.name))]) : null,
       el('div', { class: 'palette-group__items' }, entry.items),
     ]));
     function makeItem(def, index, group) {
@@ -911,7 +916,7 @@ export class Hud {
       const info = game.trainDriving
         ? guideText(`${train.name}を運転中・${train.status || ''}<kb>・前進 {moveUp+} ブレーキ・後退 {moveDown+} 分岐 {moveLeft} {moveRight}</kb><pad>・前進 [RT] ブレーキ・後退 [LT] 分岐 [LS]</pad>`)
         : `${train.name}・${train.state === 'dwell' ? '停車中（降りられます）' : next ? `次は ${next}` : train.status || '待機中'}`;
-      if (this.driveInfo.textContent !== info) this.driveInfo.textContent = info;
+      if (this.driveInfo.textContent !== info) this.driveInfo.replaceChildren(...phrases(info));
       this.driveBar.classList.toggle('is-empty', !game.rail.hasFuel(train));
       this.driveCargoButton.hidden = true;
       if (this.driveTimer.textContent) this.driveTimer.textContent = '';
@@ -933,7 +938,7 @@ export class Hud {
     const buttonText = carry || tank ? '積み荷' : '燃料';
     if (this.driveCargoLabel.textContent !== buttonText) this.driveCargoLabel.textContent = buttonText;
     this.driveBar.classList.toggle('is-empty', !vehicle.fuel && !((vehicle.fuelEnergy ?? 0) > 0));
-    if (this.driveInfo.textContent !== info) this.driveInfo.textContent = info;
+    if (this.driveInfo.textContent !== info) this.driveInfo.replaceChildren(...phrases(info));
     const now = game.timing.now;
     let timer = '';
     if (vehicle.race) {

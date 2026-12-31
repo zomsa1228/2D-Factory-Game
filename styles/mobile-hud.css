@@ -368,8 +368,8 @@ body.is-editing-hud .touch-controls .fps-ctl.is-selected {
   gap: 6px;
 }
 .fps-editor__buttons .btn {
-  padding: 6px 12px;
-  min-height: 0;
+  padding: 0 12px;
+  min-height: var(--control-h);
   font-size: 12px;
 }
 
@@ -424,8 +424,9 @@ body.is-editing-hud .touch-controls .fps-ctl.is-selected {
 }
 .fps-editor__select {
   max-width: calc(44 * var(--vw, 1vw));
+  min-height: var(--control-h);
   font-size: 12px;
-  padding: 3px 6px;
+  padding: 0 6px;
   color: var(--amber);
 }
 .fps-editor__row[hidden] {
@@ -515,8 +516,16 @@ body.is-ui-dragging .fps-editor__bar {
   opacity: 0.18;
   pointer-events: none;
 }
+.fps-editor__group { min-height: var(--control-h); white-space: nowrap; }
 @media (orientation: portrait) {
   .fps-editor__buttons .btn__label { white-space: nowrap; }
+}
+/* 縦のスマホ: タブは言葉の長さに合わせて1行に、ボタンは2つずつ同じ幅に並べる */
+@media (orientation: portrait) and (max-width: 600px) {
+  .fps-editor__groups { margin-right: 0; }
+  .fps-editor__group { flex: 1 1 auto; padding: 0 4px; font-size: 11px; }
+  .fps-editor__buttons { display: grid; grid-template-columns: 1fr 1fr; }
+  .fps-editor__buttons .btn { justify-content: center; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .fps-editor__hint { display: none; }
@@ -684,7 +693,7 @@ body.is-touch .touch-controls .fps-btn--use.is-idle::after { opacity: 0.4; }
     display: none;
   }
   .fps-editor__buttons .btn {
-    padding: 6px 8px;
+    padding: 0 8px;
   }
   /* 透明度の段が無いグループでは、大きさのスライダーに幅を全部使う */
   .fps-editor__sliders:has(> .fps-editor__row[hidden]) {
