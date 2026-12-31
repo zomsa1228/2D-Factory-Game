@@ -76,3 +76,10 @@
   `external-assets/` を見に行くこと。他所を探したり新しく採用したり
   する前に、既に候補として記録されているものを確認すること。
 - `AGENT.md` は無視してよい。従うのはこのCLAUDE.mdである。
+
+## アイテムの目録
+
+- アイテムを調べる時は、`data/items/items.json` を全部読まず、目録の道具で探すこと。
+  `node tools/catalog.mjs`（ジャンルと数）、`node tools/catalog.mjs 弾`（ジャンルの一覧）、
+  `node tools/catalog.mjs 剣`（1つの中身・行・レシピ・プログラムの中で名指ししている所）。
+- 目録は動かすたびに `items.json` から作られる。目録のデータを別のファイルに書かないこと。
