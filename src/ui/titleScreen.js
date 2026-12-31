@@ -332,7 +332,7 @@ export class TitleScreen {
     }, [el('span', { class: 'title-size__name', text: this.biomes.find((biome) => biome.id === id)?.name ?? id }), el('span', { class: 'title-size__detail', text: level })]));
     // チュートリアルあり／なしは、ここでだけ選ぶ（#745。Hub の画面では飛ばせない）
     let tutorial = true;
-    const tutorialButtons = [[true, 'あり', '操作を一つずつ案内'], [false, 'なし', '案内なしで開始']].map(([value, name, detail]) => el('button', {
+    const tutorialButtons = [[true, 'あり', '操作を案内'], [false, 'なし', '案内なし']].map(([value, name, detail]) => el('button', {
       class: 'title-size', type: 'button', 'data-tutorial': String(value), 'aria-pressed': String(value === tutorial),
       onclick: () => { tutorial = value; update(); },
     }, [el('span', { class: 'title-size__name', text: name }), el('span', { class: 'title-size__detail', text: detail })]));
@@ -342,7 +342,7 @@ export class TitleScreen {
       const count = Object.keys(this.tuning).length;
       tuningName.textContent = `数値エディタ${count ? `（${count}件変更）` : ''}`;
     };
-    const tuningButton = el('button', { class: 'title-size', type: 'button', onclick: () => {
+    const tuningButton = el('button', { class: 'title-size title-newgame__tuning', type: 'button', onclick: () => {
       this.click();
       new TuningEditor(document.body, {
         values: this.tuning,
@@ -391,7 +391,7 @@ export class TitleScreen {
       this.head('01', 'ニューゲーム'),
       el('div', { class: 'title-newgame__group', role: 'group', 'aria-label': 'ワールドの大きさ' }, [
         el('span', { class: 'title-newgame__label', text: 'ワールドの大きさ' }),
-        el('div', { class: 'title-newgame__sizes' }, sizeButtons),
+        el('div', { class: 'title-newgame__sizes title-newgame__sizes--two' }, sizeButtons),
       ]),
       el('div', { class: 'title-newgame__pair' }, [
         el('label', { class: 'title-newgame__group', for: 'title-world-name' }, [
@@ -399,7 +399,7 @@ export class TitleScreen {
           nameInput,
         ]),
         el('label', { class: 'title-newgame__group', for: 'title-seed' }, [
-          el('span', { class: 'title-newgame__label', text: 'シード値（同じシードなら同じ地形）' }),
+          el('span', { class: 'title-newgame__label' }, ['シード値', el('span', { class: 'title-newgame__label-note', text: '（同じ値で同じ地形）' })]),
           seedInput,
         ]),
       ]),
@@ -476,7 +476,7 @@ export class TitleScreen {
       el('span', { class: 'title-load__detail', text: '書き出したセーブ（JSON）' }),
     ]);
 
-    const paste = el('textarea', { class: 'title-load__paste', rows: 2, spellcheck: 'false', placeholder: 'セーブデータ（JSON）を貼り付け' });
+    const paste = el('textarea', { class: 'title-load__paste', rows: 2, spellcheck: 'false', placeholder: 'JSONを貼り付け' });
     const pasteButton = el('button', { class: 'title-newgame__back', type: 'button', onclick: () => {
       if (!paste.value.trim()) {
         fail('貼り付け欄が空です。');

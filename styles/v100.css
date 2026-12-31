@@ -411,13 +411,13 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 
 /* ---------- ガンスミス台（2026-12-23 作り直し）: 製作は種類のタブ＋小分け、カスタマイズは倉庫と同じ枠 ---------- */
 .gunsmith__switch { display: flex; flex-wrap: wrap; gap: 8px; }
-.gunsmith__switch .btn { min-height: 44px; padding: 4px 16px; font-size: 14px; }
+.gunsmith__switch .btn { padding: 4px 16px; font-size: 14px; }
 /* タブも小分けも、横に滑らせずに全部見えるよう折り返す */
 .gunsmith__tabs { flex-wrap: wrap; }
-.panel .gunsmith__tabs .tab { min-height: 44px; padding: 4px 12px; font-size: 13px; }
+.panel .gunsmith__tabs .tab { padding: 4px 12px; font-size: 13px; }
 .gunsmith__subs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .gunsmith__subs-label { min-width: 48px; font-size: 12px; color: var(--ink-dim); }
-.gunsmith__sub { min-height: 44px; padding: 4px 12px; font-size: 13px; }
+.gunsmith__sub { padding: 4px 12px; font-size: 13px; }
 .btn.gunsmith__sub.is-active { color: var(--ink); background: var(--plate-raised); border-color: var(--line); box-shadow: inset 0 -2px 0 var(--line); }
 .craft-grid--wide { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }
 .craft-grid--wide .craft-tile { aspect-ratio: auto; min-height: 88px; padding: 16px 4px 4px; }
@@ -452,7 +452,7 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
   .gunsmith__slot .item-icon { width: 36px; height: 36px; }
 }
 @media (min-width: 701px), (orientation: landscape) and (max-height: 520px) {
-  .gunsmith__cells { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .gunsmith__cells { grid-template-columns: repeat(4, minmax(0, 1fr)); } /* 枠は7つ。6列だと1つだけ余り、説明も細切れに折り返す */
 }
 /* 画面全体の縮小（スマホ）を掛けたあとでも 44px を下回らないように */
 body.is-touch .panel .gunsmith__tabs .tab,
@@ -613,7 +613,7 @@ body.is-fps canvas { cursor: none; }
 .title-newgame, .guard-dialog, .mining { position: relative; }
 .ui-close-x {
   position: absolute; top: 6px; right: 6px; z-index: 3;
-  width: 34px; height: 34px; display: grid; place-items: center;
+  width: var(--control-h); height: var(--control-h); padding: 0; display: grid; place-items: center;
   background: rgba(20, 26, 32, 0.9); color: var(--ink, #e3e6e8);
   border: 1px solid var(--plate-edge, #3a4048); border-radius: var(--radius, 4px);
   font-size: 18px; line-height: 1; cursor: pointer;
@@ -838,8 +838,9 @@ body.is-touch .hud-menu .btn--view { display: none; }
 .challenge-list__row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; background: rgba(255, 255, 255, 0.03); }
 .challenge-list__row.is-done { border-color: rgba(99, 227, 209, 0.45); }
 .challenge-list__text { flex: 1; display: grid; gap: 2px; min-width: 0; }
-.challenge-list__text span { font-size: 12px; opacity: 0.8; }
-.challenge-levels { flex-wrap: wrap; }
+.challenge-list__text span { font-size: 12px; color: var(--ink-dim); }
+.challenge-list .btn { flex: none; width: 92px; padding-inline: 4px; }
+.challenge-levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); }
 
 /* ---------- 2.10.0 基礎UI・操作（2026-12-16） ---------- */
 /* 素材・チケットが足りない: 弱い文字と点線の枠だけ（赤・灰色・半透明にしない。仕様 #62・#416・#689、DESIGN.md）。
@@ -967,7 +968,7 @@ body.is-touch .save-info > div { grid-template-columns: 6em 1fr; gap: 6px; font-
 body.is-touch .sound-settings__row--mute { grid-template-columns: 20px 6.5em 1fr 2.2em; gap: 6px; }
 body.is-touch .sound-settings__mute { width: 20px; height: 20px; min-height: 0; padding: 0; border: 0; background: none; }
 body.is-touch .sound-settings__mute .icon { width: 13px; height: 13px; }
-body.is-touch .sort-button, body.is-touch .take-all { min-height: 26px; padding: 2px 8px; font-size: 11px; }
+body.is-touch .sort-button, body.is-touch .take-all { padding: 2px 8px; font-size: 11px; }
 body.is-touch .inventory-tools { margin-bottom: 4px; }
 /* スマホ縦の建築中: セリフは建築メニューのすぐ上へ（メニューに重ねない） */
 @media (orientation: portrait) {
@@ -1049,7 +1050,7 @@ html body:not(.is-touch):has(.launch-button:not(.launch-button--panel):not([hidd
 .route-item__note { font: 12px/1.4 var(--font-body); color: var(--ink-dim); }
 .route-item__note.is-warn { color: var(--warn, #f2876a); }
 .route-item__settings { display: flex; flex-wrap: wrap; gap: 4px; }
-.route-item__settings .select { font-size: 12px; padding: 4px; }
+.route-item__settings .select { font-size: 12px; padding-inline: 4px; }
 /* スマホ縦: 路線図を上、一覧を下に積む */
 @media (orientation: portrait) and (max-width: 760px) {
   .route-map { grid-template-columns: minmax(0, 1fr); }
@@ -1325,3 +1326,94 @@ html body:not(.is-touch):has(.build-palette:not([hidden])):has(#ui-root > .sonar
 @media (orientation: landscape) and (max-height: 520px) {
   body.is-touch .mining__hp { padding-right: 36px; }
 }
+
+/* ほかの画面のずれ（2.115.1、2026-12-31 ユーザー「他のUiでも似た問題ある」） */
+/* 燃料を入れるボタン: 名前の長さで幅が変わらないよう、同じ幅の列に並べる */
+/* 前はスマホだけ56pxだった。2.115.0 から、ほかのボタンと同じ高さにする */
+.panel :is(.challenge-list, .challenge-levels) .btn { min-height: var(--control-h); }
+.fuel-buttons { display: grid; align-items: stretch; grid-template-columns: repeat(auto-fill, minmax(min(204px, 100%), 1fr)); }
+.fuel-buttons .btn { padding-inline: 4px; font-size: 12px; letter-spacing: -0.02em; }
+/* 3つ並ぶ物は、狭い画面でも2つ＋1つに分けない */
+.machine-flow:has(> .buffer:nth-child(3):last-child) > .buffer { flex-basis: 90px; }
+.choice-list:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.choice-list:has(> :nth-child(3):last-child) .choice-list__item { padding-inline: 8px; }
+/* 品物の名前は「…」で切らず、2段まで使って全部出す */
+.craft-grid:not(.craft-grid--wide) { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); }
+.craft-grid:not(.craft-grid--wide) .craft-tile { aspect-ratio: auto; height: 100%; min-height: 74px; padding: 10px 2px 3px; }
+.craft-tile__name { white-space: normal; overflow-wrap: anywhere; min-height: 2.4em; }
+.creative-item__name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.craft-tile__name, .creative-item__name { word-break: normal; text-wrap: balance; } /* 長い1語でも、最後の1文字だけを次の段に残さない */
+/* 持ち物の見出し: 右のボタンと同じ高さにそろえ、区切り線は端まで引く */
+.xfer-inv-head { margin: 12px 0 6px; padding-top: 8px; border-top: 1px solid var(--plate-edge); }
+.xfer-inv-head > .xfer-inv-title { margin: 0; padding: 0; border: 0; }
+.binding-name__note { display: block; font-size: 11px; line-height: 1.3; color: var(--ink-dim); }
+/* 建築メニュー */
+.build-palette { word-break: auto-phrase; }
+.palette-group__label { word-break: keep-all; overflow-wrap: anywhere; }
+.palette-item { width: 146px; padding-left: 18px; padding-right: 4px; }
+.palette-item__key { left: 5px; }
+.palette-item:has(> .palette-item__memo) { padding-right: 28px; }
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  .palette-item { width: auto; padding-inline: 7px; }
+  .palette-group:has(> .palette-group__label) { grid-template-columns: 60px minmax(0, 1fr); }
+}
+/* 運転の表示: 画面の半分で折り返さない。狭いときは「・」の所だけで折り返し、切らない */
+.drive-bar { width: max-content; }
+.drive-bar__gauge { flex: none; }
+.phrase { display: inline-block; }
+html body.is-touch.is-driving .drive-bar .drive-bar__info { display: block; max-width: none; overflow: visible; white-space: normal; line-height: 1.25; }
+/* 装備の枠: 名前の長さに関係なく、左右それぞれ縦一列にそろえる */
+.gear-slot { width: 74px; }
+.gear-slot--head, .gear-slot--body, .gear-slot--back { left: calc(50% - 133px); }
+.gear-slot--hand, .gear-slot--parachute, .gear-slot--foot { right: calc(50% - 133px); }
+/* 左右の段もそろえる（足の名前が床の線に重ならない） */
+.gear-slot--hand { top: 2%; }
+.gear-slot--parachute { top: 26%; }
+.gear-slot--foot { top: 50%; }
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  .gear-slot { width: 68px; }
+  .gear-slot--head, .gear-slot--body, .gear-slot--back { left: 0; }
+  .gear-slot--hand, .gear-slot--parachute, .gear-slot--foot { right: 0; }
+  .gear-slot--hand { top: 1%; }
+  .gear-slot--parachute { top: 28%; }
+  .gear-slot--foot { top: 55%; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  /* 横画面は幅が狭いので、枠を左右の端へ寄せる */
+  .gear-slot--head, .gear-slot--body, .gear-slot--back { left: 6px; justify-items: start; }
+  .gear-slot--hand, .gear-slot--parachute, .gear-slot--foot { right: 6px; justify-items: end; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .gear-slot__label { font-size: 10px; letter-spacing: -0.06em; }
+}
+/* タブレット: 運転の表示を、左のハンドルと右のペダルの間に収める */
+@media (min-width: 601px) and (min-height: 521px) {
+  body.is-touch.is-driving .drive-bar { max-width: calc(100 * var(--vw, 1vw) - 386px); }
+}
+/* 幅の狭いスマホ: 速度の欄を詰めて、路面や積み荷の言葉を途中で切らない */
+@media (orientation: portrait) and (max-width: 359px) {
+  .fuel-buttons { grid-template-columns: 1fr 1fr; }
+  body.is-touch.is-driving .drive-bar { gap: 6px; }
+  .drive-bar__speed { font-size: 20px; min-width: 1.6em; }
+  .drive-bar__text { font-size: 11px; }
+  .drive-bar .drive-bar__buttons .btn { padding-inline: 6px; }
+  .drive-bar .phrase { white-space: nowrap; }
+}
+
+/* ================================================================
+   大きさと改行をそろえる（2.115.0、2026-12-31 ユーザー「ボタンサイズや入力欄のサイズが他とずれていてUIとして統一感がない」「テキストの意図しない改行とかも込みで」）
+   画面の中のボタン・入力欄・選択欄・タブは、全部 --control-h の高さ。新しい画面で高さを個別に決めない。
+   :where で弱くしてあるので、わざと大きくした物（製作ボタン・一時停止・ガンスミス台のタッチなど）はそちらが勝つ
+   ================================================================ */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  :root { --control-h: 32px; --control-h-sm: 26px; }
+}
+:where(:is(.panel, .guard-dialog) :is(.btn, .tab, .input, .select)) { min-height: var(--control-h); }
+:where(:is(.panel, .guard-dialog) :is(.btn--sm, .btn--small), .panel .craft-row__buttons .btn) { min-height: var(--control-h-sm); }
+:where(:is(.panel, .guard-dialog) .btn) { justify-content: center; }
+:where(.panel, .guard-dialog) :is(.input, .select) { padding-block: 0; }
+
+/* 日本語は語の途中や最後の1文字だけで折り返さない。短い名前・見出し・ボタンは、折り返すなら行の長さをそろえる */
+.panel, .guard-dialog, .tuning, .title-screen, .hud-task, .hud-toasts { word-break: auto-phrase; text-wrap: pretty; }
+:is(.panel, .guard-dialog, .tuning, .title-screen) :is(button, label, h2, h3, th),
+.tuning__name, .binding-name, .gunsmith__cell-note { text-wrap: balance; }
