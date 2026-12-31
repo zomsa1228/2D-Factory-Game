@@ -1165,7 +1165,7 @@
       },
       "placement": "ground",
       "buildable": false,
-      "stacks": 40,
+      "stacks": 48,
       "manualOnly": true,
       "deathCrate": true,
       "cost": [],
@@ -4974,7 +4974,7 @@
           "amount": 6
         }
       ],
-      "description": "毛から布を作る。"
+      "description": "毛か綿から布を作る。どちらを使うかはレシピで選ぶ。"
     },
     {
       "id": "transformer",

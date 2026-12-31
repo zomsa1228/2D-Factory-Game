@@ -127,9 +127,9 @@ export class Combat {
   }
 
   /** 回復用の食事を1つ使う */
-  eat(itemId, equip, tick) {
+  eat(itemId, equip, tick, hotbar) {
     if (this.player.health >= this.player.maxHealth) return { ok: false, reason: '体力は満タンです' };
-    if (this.inventory.remove(itemId, 1) < 1) return { ok: false, reason: 'もう持っていません' };
+    if (hotbar.consume(itemId, 1) < 1) return { ok: false, reason: 'もう持っていません' };
     this.player.heal(equip.heal ?? 30);
     this.setCooldown(tick, equip);
     return { ok: true };

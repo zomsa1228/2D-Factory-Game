@@ -2155,8 +2155,7 @@ export class BuildMode {
       }
       // タッチは候補マスだけ見せる（タップした所に普通のプレビューを出さない）。終点の上でも出さない
       if (this.pointerIsTouch || this.tailTouchKind(this.cursor) === 'tail') {
-        renderer.hideLineGhost();
-        if (renderer.ghost) renderer.ghost.isVisible = false;
+        renderer.hideGhost();
         this.lastCheck = { ok: true };
         return;
       }

@@ -528,7 +528,7 @@ export class TitleScreen {
       inventory: { onChange() {} },
       events: { on() {} },
       hud: { showPerf: false, refreshMute() {}, toast() {} },
-      input: { keyCapture: null },
+      input: { keyCapture: null, consumeDigit: () => null },
       // スマホでは文言をタッチ向けにする（ボタン配置の編集はゲームの中だけ）
       touch: isTouchOnly() ? { enabled: true, openLayoutEditor: null } : null,
       lastCompatibilityReport: null,

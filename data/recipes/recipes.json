@@ -5945,6 +5945,24 @@
       ]
     },
     {
+      "id": "cloth_cotton",
+      "name": "布（綿）",
+      "building": "spinner",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "cotton",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cloth",
+          "amount": 1
+        }
+      ]
+    },
+    {
       "id": "craft_bread",
       "name": "パン",
       "building": "workbench",

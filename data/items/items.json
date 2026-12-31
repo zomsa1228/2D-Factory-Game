@@ -5314,7 +5314,7 @@
       "category": "farm",
       "color": "#f4f1e8",
       "stackSize": 64,
-      "note": "畑で綿の種から育てる。混合機で硝酸と合わせると無煙火薬になる"
+      "note": "畑で綿の種から育てる。紡績機で布に、混合機で硝酸と合わせると無煙火薬になる"
     },
     {
       "id": "carrot",
@@ -5456,7 +5456,7 @@
       "category": "basic_part",
       "color": "#d8d2c2",
       "stackSize": 64,
-      "note": "毛を紡績機で加工。パラシュートの素材"
+      "note": "毛か綿を紡績機で加工。パラシュートの素材"
     },
     {
       "id": "fertilizer",

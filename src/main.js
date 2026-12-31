@@ -60,7 +60,7 @@ import { TimingSystem } from './systems/timing.js';
 import { RailSystem } from './systems/rail.js';
 import { LineSystem } from './systems/lines.js';
 import { BuildMode } from './systems/buildMode.js';
-import { Hotbar } from './systems/hotbar.js';
+import { HOTBAR_SIZE, Hotbar } from './systems/hotbar.js';
 import { Gear } from './systems/gear.js';
 import { Sonar } from './systems/sonar.js';
 import { Combat, Projectiles, normalizeAngle } from './systems/combat.js';
@@ -231,7 +231,7 @@ class Game {
       world.removedRocks = this.removedRocks;
     }
 
-    this.inventory = new Inventory(data.config.inventory.playerStackSlots, (itemId) => data.stackSize(itemId));
+    this.inventory = new Inventory(HOTBAR_SIZE + data.config.inventory.playerStackSlots, (itemId) => data.stackSize(itemId), HOTBAR_SIZE);
     this.factory = new Factory(data, this.grid, this.inventory, this.events);
     this.factory.terrain = this.layout.terrain;
     // 調べる対象の区画（targetIndex.js）にも、鉱床・木ができたとき・無くなったときに登録・解除する
@@ -1190,7 +1190,9 @@ class Game {
     this.timing.loadFrom(saved.timing);
     // バッグを着けたセーブは、増えた枠ごと読み込む（仕様 4-5）
     this.inventory.resize(this.gear.stacksFor(this.gear.fits('back', saved.gear?.back) ? saved.gear.back : null));
-    this.inventory.loadFrom(saved.inventory, saved.inventoryLayout);
+    // 2.114.0 より前のセーブの並びには、ホットバーの9枠が無い（この後 hotbar.loadFrom が登録していた物を移す）
+    const layout = saved.inventoryLayout;
+    this.inventory.loadFrom(saved.inventory, layout && !saved.hotbar?.inInventory ? [...new Array(HOTBAR_SIZE).fill(null), ...layout] : layout);
     this.refundUnplaced(refunds);
     this.refundRemovedBuildings(removedBuildings);
     migrateSaveVersion(saved, this);
@@ -1275,7 +1277,7 @@ class Game {
     // 空のスロットを選んでいたセーブは、そこへ道具が入っても手には持たない
     if (tools.includes(this.hotbar.selectedEntry?.item)) this.hotbar.holster();
     if (stored) this.hud.toast('持ち物がいっぱいのため、ピッケルなどの道具を クラウド倉庫に入れました', 'warn');
-    else if (tools.some((id) => this.hotbar.slotOfItem(id) < 0)) this.hud.toast('ホットバーに空きがないため、ピッケルなどの道具は持ち物にあります。持ち物画面でホットバーに登録してください', 'warn');
+    else if (tools.some((id) => this.hotbar.slotOfItem(id) < 0)) this.hud.toast('ホットバーに空きがないため、ピッケルなどの道具は持ち物にあります。持ち物画面でホットバーの枠へ動かしてください', 'warn');
   }
 
   /* ------------------------------------------------------------ */
@@ -1764,7 +1766,7 @@ class Game {
     // 鉱床の距離は中心から 0.6 引いて測るので、その分だけ広く取る
     const nearby = this.factory.targetIndex.near(position.x, position.z, Math.max(range, miningRange + 0.6));
     for (const { kind, ref: building } of nearby) {
-      if (kind !== 'building' || !groups.has('facility')) continue;
+      if (kind !== 'building' || !(groups.has('facility') || groups.has('door'))) continue;
       const def = this.data.buildings.get(building.typeId);
       const rect = interactionRect(def, building);
       // 占有範囲（エリア一体の設備は端末）の長方形までの距離
@@ -2003,7 +2005,7 @@ class Game {
   /** 手に持った容器を1個、別の容器に替える（空き容器 → 水パック、水パック → 空き容器）。入りきらなければ false */
   swapContainer(from, to) {
     if (this.creative) return true;
-    this.inventory.remove(from, 1);
+    this.hotbar.consume(from, 1);
     if (this.inventory.add(to, 1) > 0) return true;
     this.inventory.add(from, 1);
     this.hud.toast(`持ち物がいっぱいで、${this.data.itemName(to)}を持てません`, 'warn');
@@ -2127,7 +2129,7 @@ class Game {
       return;
     }
     const planted = this.farm.plant(spot.x, spot.z, item, this.creative ? Infinity : this.inventory.count(item));
-    if (planted && !this.creative) this.inventory.remove(item, planted);
+    if (planted && !this.creative) this.hotbar.consume(item, planted);
     this.fpAim?.playTool('use');
     if (planted) {
       const cells = this.farm.plotCells(spot.x, spot.z); // 畑（2×2）の真ん中を向く
@@ -2190,9 +2192,9 @@ class Game {
     } else if (target.action === 'till') {
       farm.till(target.x, target.z);
     } else if (target.action === 'fertilize') {
-      if (farm.fertilize(target.x, target.z, target.item)) this.inventory.remove(target.item, 1);
+      if (farm.fertilize(target.x, target.z, target.item)) this.hotbar.consume(target.item, 1);
     } else if (target.action === 'feed') {
-      if (farm.animals.feed(target.animal, target.item)) this.inventory.remove(target.item, 1);
+      if (farm.animals.feed(target.animal, target.item)) this.hotbar.consume(target.item, 1);
       else this.hud.toast('今は食べません', 'warn');
     } else if (target.action === 'scoop') {
       if (this.swapContainer('empty_canister', 'packaged_water')) {
@@ -2546,7 +2548,7 @@ class Game {
       }
       // スマホで手に物を持っているときは選んだままにしない（次に「使う」を押したとき、また開いてしまう）
       const keep = event.pointerType !== 'touch' || !heldEquip(this);
-      if (keep && target.key && targetGroup(target) === 'facility') this.targeting.lockKey = target.key;
+      if (keep && target.key && !heldToolTarget(this) && ['facility', 'door'].includes(targetGroup(target))) this.targeting.lockKey = target.key;
       this.interact(target);
     });
   }
@@ -2557,9 +2559,7 @@ class Game {
   /** 画面クリック（タップ）で使う物を選んでいれば、そのスロットの中身（採掘ツールなら null） */
   actionEntry() {
     if (this.buildMode.active || this.driving || this.riding || this.mining.active || this.panels.isOpen) return null;
-    const entry = this.hotbar.selectedEntry;
-    if (!entry || entry.tool === 'hand_tool') return null;
-    return entry;
+    return this.hotbar.selectedEntry;
   }
 
   resetActionState() {
@@ -2589,7 +2589,7 @@ class Game {
       // 2026-12-05 ユーザー「画面タップで使うは廃止」: スマホのタップは対象を選ぶだけ（攻撃・使うはボタンで）
       if (isTouch || event.button !== 0) return;
       // 左クリック = 攻撃・使う（2026-12-05 ユーザー「使うと攻撃は統合、選択してるホットバーのアイテムで変える」）
-      const equip = entry.tool ? null : this.hotbar.equipOf(entry);
+      const equip = this.hotbar.equipOf(entry);
       if (!equip) return;
       // 食べ物・種・ピッケルなどの道具を持っていても、届く物を押したらそちらを優先（離したときに実行）。
       // 何もない所や届かない物を押したら、食べる・蒔く・近くの物に道具を使う
@@ -2662,7 +2662,7 @@ class Game {
     }
     if (equip?.type !== 'food') return;
     if (!this.combat.canAct(tick)) return;
-    const result = this.combat.eat(entry.item, equip, tick);
+    const result = this.combat.eat(entry.item, equip, tick, this.hotbar);
     if (result.ok) this.fpAim?.playTool('eat');
     this.hud.toast(result.ok ? `${this.hotbar.nameOf(entry)}を食べて体力が回復しました` : result.reason, result.ok ? 'good' : 'warn');
   }
@@ -2716,6 +2716,7 @@ class Game {
     const target = this.interactionTarget ?? this.targeting.toolTarget;
     if (target) {
       this.interact(target);
+      if (heldToolTarget(this)) this.targeting.lockKey = null; // 選んだ扉を開けたら、次は手の道具を使えるように
       return;
     }
     // 周りに対象が無いときは何も出さない（仕様 #833）。対象はあるのに使えないときだけ理由を出す
@@ -2779,10 +2780,6 @@ class Game {
   useItemDown() {
     if (!this.canUseButtons()) return;
     const entry = this.hotbar.selectedEntry;
-    if (entry?.tool) {
-      this.useSelectedTool();
-      return;
-    }
     const equip = entry ? this.hotbar.equipOf(entry) : null;
     if (equip && WEAPON_TYPES.has(equip.type)) return;
     // 素手・空きスロット: 選んでいる対象に使う（設備を開く・乗るなど）
@@ -2798,7 +2795,7 @@ class Game {
       this.useSelectedTool();
       return;
     }
-    // ピッケル・斧・クワ・鎌: 近くの効く物に使う（道具を持っている間は施設を選べない）
+    // ピッケル・斧・クワ・鎌: 近くの効く物に使う（道具を持っている間に選べる施設は扉だけ）
     if (equip.type === 'tool') {
       this.interactButton();
       return;
@@ -2838,7 +2835,7 @@ class Game {
     if (equip.type === 'rock_bomb') {
       // 石除去爆弾: 足元に置いて、数秒後に爆発（使い切り。2026-12-25 ユーザー「足元に設置したい」）
       if (!this.creative && this.inventory.count(entry.item) <= 0) return;
-      if (!this.creative) this.inventory.remove(entry.item, 1);
+      if (!this.creative) this.hotbar.consume(entry.item, 1);
       this.rockBombs.place(equip);
       this.fpAim?.playTool('throw');
       this.hud.toast(`石除去爆弾を足元に置きました。${equip.fuseSeconds ?? 3}秒後に爆発します。離れてください`, 'warn');

@@ -2016,11 +2016,7 @@ export class WorldRenderer {
 
   /** 線を引く設備のプレビュー（セルごとの半透明の箱と進行方向の矢印） */
   showLineGhost(pieces, isValid, started, { arrows = true, flat = false, corner = false, cube = null } = {}) {
-    this.hideGhostPorts();
-    if (this.ghost) {
-      this.ghost.isVisible = false;
-      this.ghostArrow.isVisible = false;
-    }
+    this.hideGhost(); // 直前に選んでいた設備や電線のプレビューを残さない
     if (!this.lineGhostPool) {
       this.lineGhostPool = [];
       this.lineGhostArrows = [];
@@ -2515,7 +2511,7 @@ export class WorldRenderer {
   /** スクリーン座標にある鉱床や設備を探す */
   pickObject(screenX, screenY, accepts = null) {
     const ray = this.screenRay?.(screenX, screenY);
-    const pickable = (mesh) => mesh.isPickable && mesh.metadata?.pickType && (!accepts || accepts(mesh.metadata.pickType));
+    const pickable = (mesh) => mesh.isPickable && mesh.metadata?.pickType && (!accepts || accepts(mesh.metadata.pickType, mesh.metadata));
     const hit = ray ? this.scene.pickWithRay(ray, pickable) : this.scene.pick(screenX, screenY, pickable);
     return this.pickedInfo(hit);
   }

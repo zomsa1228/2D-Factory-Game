@@ -15,11 +15,12 @@
  *   無ければ + のすぐ近くの施設を選ぶ。横や後ろの物は選ばない。
  * - ターゲットにできるのは施設だけ（2026-12-23）。道具・餌は選ばずに近くの物へ使うので、↓ を出さずに
  *   toolTarget へ入れる（カーソル・+ の先の物を優先し、無ければ一番近い物。一人称は + に近い物）。
+ * - 道具を持っている間も、扉（柵の扉・家の扉）だけはターゲットにできる（2026-12-30）。
  * - ベルトは一区間（分岐機・合流機・施設で途切れるまで）で1つの対象。設備が近くに無いときだけ自動で選び、
  *   切り替えでは設備と並べて選べる（2026-12-25 ユーザー決定）。
  * - 切り替えたときは小さなカチッという音（ui-click）。
  */
-import { pickFilter, selectableGroups, toolGroups } from './handTools.js';
+import { heldToolTarget, pickFilter, selectableGroups, toolGroups } from './handTools.js';
 
 /** 一人称で「+ のすぐ近く」とみなす角度と、十字キーで選べる「前」の角度（ラジアン） */
 const NEAR_CENTER = 0.42;
@@ -76,8 +77,10 @@ export class TargetSelector {
       current = pointed ?? (this.lockKey && list.find((c) => c.key === this.lockKey)) ?? null;
       if (!current && !touch) current = list[0] ?? null;
     }
-    this.current = current || null;
     this.toolTarget = (hover && near.find((c) => c.key === hover)) || (eye ? this.closestToCenter(near) : near[0]) || null;
+    // 道具を持っている間のボタンは、道具の効く物が先（扉は十字キー・切り替えで選ぶか、直接押せば開く。2026-12-30 ユーザー決定）
+    if (current && this.toolTarget && heldToolTarget(game) && this.lockKey !== current.key) current = null;
+    this.current = current || null;
   }
 
   /** 一人称で、視線の向きからどれだけ横にずれているか（ラジアン）。設備は床の範囲のどこかが視線に重なれば 0 */
