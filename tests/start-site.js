@@ -84,12 +84,13 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
       const warning = document.querySelector('.title-newgame__note--warn');
       warning.hidden = false;
       warning.textContent = 'ブラウザ内のセーブ（前回の続き）は新しいワールドで上書きされます。';
+      const bottom = document.querySelector('.title-side').getBoundingClientRect().bottom; // ここより下は切れて見えない
       const boxes = [...document.querySelectorAll('[data-biome], #title-world-name, #title-seed, .title-newgame__start')].map((node) => node.getBoundingClientRect());
       document.querySelector('[data-biome="hills"]').click();
       return {
         sizes: [...document.querySelectorAll('[data-size]')].map((node) => node.dataset.size + (node.getAttribute('aria-pressed') === 'true' ? '*' : '')).join(), names: [...document.querySelectorAll('[data-size] .title-size__name')].map((node) => node.textContent).join(),
         first, levels: [...document.querySelectorAll('[data-biome] .title-size__detail')].map((node) => (node.offsetHeight ? node.textContent : '')).join(), count: boxes.length - 3, chosen: [...document.querySelectorAll('[data-biome][aria-pressed="true"]')].map((node) => node.dataset.biome),
-        inside: boxes.every((box) => box.top >= 0 && box.bottom <= window.innerHeight && box.left >= 0 && box.right <= window.innerWidth), size: [...document.querySelectorAll('[data-biome]')].map((node) => node.getBoundingClientRect()).every((box) => box.width >= 44 && box.height >= 44),
+        inside: boxes.every((box) => box.top >= 0 && box.bottom <= Math.min(window.innerHeight, bottom) && box.left >= 0 && box.right <= window.innerWidth), size: [...document.querySelectorAll('[data-biome]')].map((node) => node.getBoundingClientRect()).every((box) => box.width >= 44 && box.height >= 44),
       };
     });
     check(`${width}×${height}: 6つから選べて、難しさが出て、最初は草原`, view.count === 6 && view.first === 'plains' && view.levels === 'やさしい,ふつう,ふつう,ふつう,むずかしい,むずかしい' && view.chosen.join() === 'hills', view);
