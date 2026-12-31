@@ -619,6 +619,7 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   .title-newgame__title { font-size: 14px; }
   .title-newgame__label, .title-newgame__note { font-size: 10px; }
   .title-size { min-height: 40px; padding: 2px; }
+  .title-newgame__sizes--biomes .title-size { min-height: 44px; } /* 名前と難しさの2段。指で押せる広さを保つ */
   .title-size__name { font-size: 12px; }
   .title-size__detail { font-size: 9px; }
   .title-newgame__seed { height: var(--control-h); padding: 0 8px; }
