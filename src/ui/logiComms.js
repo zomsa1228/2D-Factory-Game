@@ -1,12 +1,11 @@
 /**
  * logiComms.js
  * 1.0.0 段階7b: AI「Logi」の通信の字幕（仕様1.7）。
- * - ふだん: 画面下に短く出す。全部読み終わるまでゲームの時間と操作を止め、自動では進まない（2026-12-30 ユーザー決定）。
- *   画面（パネル）・採掘・見渡しなどの最中は出さずに待ち、終わったら出す。
+ * - ふだん: 右上の曲名の下に、邪魔にならないトーストで出す。プレイは止めず、読む時間がたつと次へ（2026-12-31 ユーザー決定）。札を押すと早送り→次へ。
+ *   画面（パネル）・採掘・見渡しなどの最中は出さずに待ち、終わったら出す。置き場所は hud.js の talkSlot。
  * - 会話（着陸後の自己紹介）: playDialog() でタップごとに進む。右上の「スキップ」で全部飛ばせる。
  * 文字は1文字ずつ出す（タップで全部出す）。
- * セリフ送り（2026-12-15 ユーザー決定）: 1回目は全文を表示、2回目で次へ。画面のどこでもタップ・クリック、Enter・Space、パッドの A。
- * スマホは縦横とも画面の下に小さく出す（2026-12-15 ユーザー「スマホのセリフUIは下に小さく」。styles/v100.css）。
+ * セリフ送り（2026-12-15 ユーザー決定）: 1回目は全文を表示、2回目で次へ。会話は画面のどこでもタップ・クリック、Enter・Space、パッドの A。ふだんは札のタップ・クリックか Enter。
  */
 import { el } from './dom.js';
 import { guide } from './inputGuide.js';
@@ -18,9 +17,8 @@ export class LogiComms {
   constructor(game, root) {
     this.game = game;
     this.queue = [];
-    this.current = null; // { line, shown, elapsed }
+    this.current = null; // { line, shown, elapsed, hold }
     this.dialog = null; // { resolve }
-    this.holding = false; // ふだんの通信で、ゲームの時間を止めているか
     this.eatClick = false;
     this.eatenPointers = new Set();
     this.who = el('span', { class: 'logi-comms__who' });
@@ -48,9 +46,9 @@ export class LogiComms {
       event.stopPropagation();
       this.advance();
     });
-    root.append(this.node);
-    // 会話の間は、枠の外も含めて画面のどこを押しても先へ進む。下のボタンやゲームの操作には渡さない（2026-12-30 ユーザー決定）。
-    // ほかの window の処理（入力方法の切り替えなど）は動かすので、一人称の射撃は defaultPrevented を見て止める（firstPersonAim.js）
+    this.root = root;
+    (game.hud?.talkSlot ?? root).append(this.node);
+    // 会話の間は画面のどこを押しても、ふだんは札を押すと先へ進む。札が消えた後の下のボタンやゲームの操作には渡さない
     window.addEventListener('pointerdown', (event) => {
       this.eatClick = this.takesPress(event);
       if (!this.eatClick) return;
@@ -70,15 +68,12 @@ export class LogiComms {
       event.preventDefault();
       event.stopPropagation();
     }, { capture: true });
-    for (const type of ['pointermove', 'wheel']) {
-      window.addEventListener(type, (event) => { if (this.holding) event.stopPropagation(); }, { capture: true, passive: true });
-    }
-    // PC のセリフ送り（2026-12-16）: Enter・Space。1回目は全文を出し、2回目で次へ（タップ・パッドの A と同じ）
+    // PC のセリフ送り（2026-12-16）: Enter（会話中は Space も）。1回目は全文を出し、2回目で次へ（タップ・パッドの A と同じ）
     window.addEventListener('keydown', (event) => {
       if (!this.current || this.node.hidden || event.repeat || this.game.pause?.paused) return;
       if (event.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
       const isEnter = event.code === 'Enter' || event.code === 'NumpadEnter';
-      if (!isEnter && event.code !== 'Space') return;
+      if (!isEnter && !(event.code === 'Space' && this.current.line.dialog)) return;
       event.preventDefault();
       event.stopPropagation();
       this.advance();
@@ -89,9 +84,17 @@ export class LogiComms {
     return Boolean(this.current);
   }
 
-  /** この押しを会話が受け取るか（スキップのボタンと、手前に開いた画面はそのまま押せる） */
+  /**
+   * この押しを通信が受け取るか（スキップのボタンと、手前に開いた画面はそのまま押せる）。
+   * スマホのふだんの札は CSS でタップを通すので、位置で見る。小さい画面で札がボタンやスティックにかかったときは、ボタンを優先する（仕様 #773）
+   */
   takesPress(event) {
-    if (!this.current || this.node.hidden || !(this.holding || this.dialog)) return false;
+    if (!this.current || this.node.hidden) return false;
+    if (!this.dialog && !this.card.contains(event.target)) {
+      if (!event.target.closest?.('canvas, .fps-zone')) return false;
+      const card = this.card.getBoundingClientRect();
+      if (event.clientX < card.left || event.clientX > card.right || event.clientY < card.top || event.clientY > card.bottom) return false;
+    }
     if (this.game.panels?.isOpen || this.game.gamepad?.topModal()) return false;
     return !event.target.closest?.('.logi-comms__skip, .landing-skip');
   }
@@ -102,19 +105,10 @@ export class LogiComms {
     return Boolean(game.panels?.isOpen || game.mining?.active || game.overview?.active || game.loadGuard?.paused || game.touch?.editing || game.gamepad?.topModal());
   }
 
-  /** ゲームの時間を止める・動かす（一時停止と同じ止め方。pauseMenu.js） */
-  hold(on) {
-    if (this.holding === on) return;
-    this.holding = on;
-    if (on) this.game.pause.freeze();
-    else this.game.pause.unfreeze();
-  }
-
   clear() {
     this.queue = [];
     this.current = null;
     this.node.hidden = true;
-    this.hold(false);
     if (this.dialog) {
       const { resolve } = this.dialog;
       this.dialog = null;
@@ -158,7 +152,6 @@ export class LogiComms {
     if (!line) {
       this.current = null;
       this.node.hidden = true;
-      this.hold(false);
       if (this.dialog) {
         const { resolve } = this.dialog;
         this.dialog = null;
@@ -166,7 +159,7 @@ export class LogiComms {
       }
       return;
     }
-    this.current = { line, shown: 0, elapsed: 0 };
+    this.current = { line, shown: 0, elapsed: 0, hold: 0 };
     this.node.hidden = false;
     this.node.classList.toggle('is-dialog', line.dialog);
     this.node.classList.toggle('is-player', line.speaker === 'player');
@@ -174,13 +167,20 @@ export class LogiComms {
     this.who.textContent = line.name ?? 'Logi';
     this.text.textContent = '';
     // コントローラーは A で次へ・B でスキップ（2026-12-10。gamepad.js の handleStory）
-    this.hint.replaceChildren(guide('span', '', `<kb>クリック・Enter で次へ</kb><touch>タップで次へ</touch><pad>[A]次へ${line.dialog ? '　[B]スキップ' : ''}</pad>`));
+    this.hint.replaceChildren(...(line.dialog ? [guide('span', '', '<kb>クリック・Enter で次へ</kb><touch>タップで次へ</touch><pad>[A]次へ　[B]スキップ</pad>')] : []));
+    this.place();
     this.skip.hidden = !line.dialog;
     // 出るたびに軽く弾む
     this.card.classList.remove('is-in');
     void this.card.offsetWidth;
     this.card.classList.add('is-in');
     this.game.audio?.play?.('commsBeep');
+  }
+
+  /** 会話は画面の下、ふだんは曲名や通知と同じ列（画面の向きや建築メニューで替わる） */
+  place() {
+    const slot = this.current.line.dialog ? this.root : this.game.hud.talkSlot;
+    if (this.node.parentNode !== slot) slot.append(this.node);
   }
 
   /** タップ: 文字を出し切る → 次へ */
@@ -199,11 +199,10 @@ export class LogiComms {
   update(dt) {
     const current = this.current;
     if (!current) return;
-    // 着陸シーンの会話は、シーンが操作を止めている
     const covered = !current.line.dialog && this.mustWait;
     if (this.node.hidden !== covered) this.node.hidden = covered;
-    this.hold(!covered && !current.line.dialog);
     if (covered) return;
+    this.place();
     const full = current.line.text;
     if (current.shown < full.length) {
       current.elapsed += dt;
@@ -212,6 +211,11 @@ export class LogiComms {
         current.shown = shown;
         this.text.textContent = full.slice(0, shown);
       }
+      return;
     }
+    if (current.line.dialog) return; // 会話はタップで進む
+    current.hold += dt;
+    // 読む時間: 文字数に応じて 3〜9 秒
+    if (current.hold >= Math.min(9, Math.max(3, full.length * 0.09))) this.next();
   }
 }

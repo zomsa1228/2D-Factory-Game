@@ -918,18 +918,9 @@ body.is-touch .hud-menu .btn--view { display: none; }
 .mining__hp.is-hit .mining__hp-bar { animation: mining-hp-hit 0.2s ease-out; }
 @keyframes mining-hp-hit { 40% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
 
-/* スマホのセリフ（2026-12-15 ユーザー「スマホのセリフUIは下に小さく」）: 縦横とも画面の下、体力バーのすぐ上に小さく。
-   会話の間は操作を止めるので、操作ボタンに少し重なってもよい。会話（着陸後）は HUD が隠れるのでいちばん下 */
-html body.is-touch .logi-comms,
-html body.is-compact-portrait .logi-comms:not(.is-dialog) {
-  top: auto;
-  bottom: calc(var(--logi-touch-bottom, 64px) + var(--safe-bottom));
-  width: min(400px, calc(100% - 16px));
-}
+/* スマホのセリフ: 小さい字で。会話（着陸後）は HUD が隠れるのでいちばん下 */
 html body.is-touch .logi-comms.is-dialog,
 html body.is-compact-portrait .logi-comms.is-dialog { top: auto; bottom: calc(16px + var(--safe-bottom)); width: min(480px, calc(100% - 16px)); }
-@media (orientation: portrait) { html body.is-touch { --logi-touch-bottom: 80px; } }
-@media (orientation: landscape) { html body.is-touch { --logi-touch-bottom: 78px; } html body.is-touch .logi-comms:not(.is-dialog) { width: min(380px, calc(100% - 380px)); } }
 html body.is-touch .logi-comms__card { padding: 3px 28px 3px 8px; row-gap: 0; column-gap: 6px; background: linear-gradient(90deg, rgba(14, 22, 26, 0.82), rgba(18, 26, 31, 0.7)); }
 html body.is-touch .logi-comms:not(.is-dialog) .logi-comms__card { padding-right: 8px; }
 html body.is-touch .logi-comms__who { font-size: 9px; }
@@ -969,21 +960,6 @@ body.is-touch .sound-settings__mute { width: 20px; height: 20px; min-height: 0; 
 body.is-touch .sound-settings__mute .icon { width: 13px; height: 13px; }
 body.is-touch .sort-button, body.is-touch .take-all { padding: 2px 8px; font-size: 11px; }
 body.is-touch .inventory-tools { margin-bottom: 4px; }
-/* スマホ縦の建築中: セリフは建築メニューのすぐ上へ（メニューに重ねない） */
-@media (orientation: portrait) {
-  html body.is-touch:has(.build-palette:not([hidden])) .logi-comms:not(.is-dialog) { bottom: calc(var(--build-palette-gap, 0px) + 4px); }
-}
-@media (orientation: landscape) {
-  html body.is-touch:has(.build-palette:not([hidden])) .logi-comms:not(.is-dialog) {
-    left: calc(var(--build-palette-left, calc(100 * var(--vw, 1vw))) / 2);
-    width: min(360px, calc(var(--build-palette-left, calc(100 * var(--vw, 1vw))) - 16px - var(--safe-left)));
-  }
-}
-/* PC: セリフは建築メニュー・打ち上げボタンの上へ（重ねない。2026-12-23） */
-@media (min-height: 521px) {
-  html body:not(.is-touch):has(.build-palette:not([hidden])) .logi-comms:not(.is-dialog) { bottom: calc(var(--build-palette-gap, 0px) + 8px); }
-}
-html body:not(.is-touch):has(.launch-button:not(.launch-button--panel):not([hidden])) .logi-comms:not(.is-dialog) { bottom: calc(228px + var(--safe-bottom)); }
 @media (pointer: coarse) {
   .challenge-list .btn, .challenge-levels .btn { min-height: 56px; } /* スマホでは画面を0.8倍に縮めるので、押せる大きさ（44px以上）になるように */
 }
@@ -1295,6 +1271,23 @@ body.is-compact-portrait .tutorial-guide:not(.is-inline) { top: calc(var(--pc-ta
   body.is-guiding:has(.tutorial-guide.is-building) .hud-toasts .bgm-title { justify-self: start; margin-right: 0; }
 }
 
+/* ふだんのセリフ（2026-12-31 ユーザー決定）: 右上の曲名の下のトースト。通知・曲名と同じ列に並べて、重ならないようにする（列は hud.js の talkSlot） */
+.logi-comms:not(.is-dialog) { position: relative; left: auto; bottom: auto; transform: none; order: 1; justify-self: end; width: 320px; max-width: 100%; }
+body.is-touch .logi-comms:not(.is-dialog) .logi-comms__card { pointer-events: none; } /* 押したことは logiComms.js が位置で受ける */
+html body.is-touch .logi-comms:not(.is-dialog) .logi-comms__text { word-break: normal; } /* 狭いので、文節で折らずに行を減らす */
+body.is-compact-portrait .logi-comms:not(.is-dialog) { width: 230px; }
+@media (max-width: 340px) { body.is-compact-portrait .logi-comms:not(.is-dialog) { width: 100%; } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .logi-comms:not(.is-dialog) { width: min(230px, calc(var(--build-palette-left, 9999px) - 14px)); max-width: none; }
+  .hud-toasts:has(.logi-comms) { grid-template-columns: minmax(0, 1fr); } /* 札が列より広いときは、左へはみ出させる */
+  /* 通知が無いときも、右上のメニューの下に出ている曲名の高さは空けておく */
+  .hud-toasts:not(:has(.toast:not([hidden]))) .logi-comms { margin-top: 32px; }
+  body:has(.build-palette:not([hidden])) .hud-toasts:not(:has(.toast:not([hidden]))) .logi-comms { margin-top: 52px; } /* 課題の札の下 */
+  /* 右端は、ソナーのボタンの左。建築中は、曲名と同じく建築メニューのすぐ左 */
+  .hud-toasts .logi-comms { margin-right: max(0px, calc(165px + min(420px, calc(100 * var(--vw, 1vw)) - 32px) / 2 - 50 * var(--vw, 1vw)), calc(50 * var(--vw, 1vw) + min(420px, calc(100 * var(--vw, 1vw)) - 32px) / 2 - var(--build-palette-left, 9999px) + 6px)); }
+  body.is-guiding:has(.tutorial-guide.is-building) .hud-toasts .logi-comms { justify-self: start; margin-right: 0; }
+}
+
 /* どれか1つを選ぶ設定（変圧器・中継器、#690） */
 .choice-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; }
 .choice-list__item {
@@ -1308,20 +1301,13 @@ body.is-compact-portrait .tutorial-guide:not(.is-inline) { top: calc(var(--pc-ta
 .choice-list__note { font-size: 12px; color: var(--ink-dim); }
 .choice-list__now { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--line); }
 
-/* PCの建築中: ソナーの状況表示が建築メニューの説明に重ならないよう、メニューの上に出す。通信（Logi）も出ているときは、その上にずらす（2.46.0） */
+/* PCの建築中: ソナーの状況表示が建築メニューの説明に重ならないよう、メニューの上に出す（2.46.0） */
 html body:not(.is-touch):has(.build-palette:not([hidden])) #ui-root > .sonar-status { bottom: calc(var(--build-palette-gap, 0px) + 8px); }
-html body:not(.is-touch):has(.build-palette:not([hidden])):has(#ui-root > .sonar-status:not([hidden])) .logi-comms:not(.is-dialog) { bottom: calc(var(--build-palette-gap, 0px) + 48px); }
 
 /* 運転中: 手に持った道具の説明が、運転の表示の後ろに重なって出ないようにする（2.46.0） */
 #ui-root:has(.drive-bar:not([hidden])) .hud-hotbar-label { display: none; }
 
-/* スマホの採掘中: セリフが採掘の画面の数字に重ならないよう、横画面は左に、縦画面は上にずらす。HP の数字は✕を避ける（2.46.0） */
-@media (orientation: landscape) {
-  html body.is-touch:has(.mining-layer:not([hidden])) .logi-comms:not(.is-dialog) { left: calc((100% - 380px) / 2); width: min(380px, calc(100% - 396px)); }
-}
-@media (orientation: portrait) {
-  html body.is-touch:has(.mining-layer:not([hidden])) .logi-comms:not(.is-dialog) { bottom: calc(300px + var(--safe-bottom)); }
-}
+/* スマホの採掘中: HP の数字は✕を避ける（2.46.0） */
 @media (orientation: landscape) and (max-height: 520px) {
   body.is-touch .mining__hp { padding-right: 36px; }
 }

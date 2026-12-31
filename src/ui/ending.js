@@ -29,7 +29,7 @@ export class Ending {
   get busy() {
     const game = this.game;
     return Boolean(
-      game.benchmarkMode || game.landing?.blocksInput || game.logiComms?.active || game.loadGuard.paused
+      game.benchmarkMode || game.landing?.blocksInput || game.logiComms?.dialog || game.loadGuard.paused
       || game.panels.isOpen || game.buildMode.active || game.mining.active || game.driving || game.riding
       || game.gamepad?.topModal(),
     );
