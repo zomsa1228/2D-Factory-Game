@@ -322,6 +322,7 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
   margin-left: -1px;
   background: linear-gradient(var(--teal, #63e3d1), transparent 70%);
 }
+/* 幅0の箱から印と文字をはみ出させて動かすと、Safari 系では前の絵が消えずに残る。中身と同じ幅の箱にして、別の層で動かす（2.118.3） */
 .compass-bar__marker {
   --pin: #63e3d1;
   position: absolute;
@@ -331,8 +332,9 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
   flex-direction: row;
   gap: 1px;
   align-items: center;
-  width: 0;
-  justify-content: center;
+  width: max-content;
+  translate: -50% 0;
+  will-change: transform;
   color: var(--pin);
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
 }
