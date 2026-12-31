@@ -294,8 +294,10 @@
 
 .title-newgame__head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
+  min-height: calc(var(--close-size) - 4px);
+  padding-right: var(--close-size);
 }
 
 .title-newgame__title {
@@ -633,7 +635,6 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
      打った文字は16pxのまま（16px未満だと iPhone が入力時に画面を拡大するため） */
   .title-load__paste::placeholder, .title-newgame__seed::placeholder { font-size: 11px; }
   .title-load__paste-row .title-newgame__back { font-size: 10px; padding-inline: 8px; }
-  .title-newgame .ui-close-x { top: 8px; right: 8px; width: 26px; height: 26px; font-size: 13px; }
 }
 
 /* ---------- スマホのニューゲーム: 名前とシード、チュートリアルと数値エディタを横に並べ、はじめるボタンまで画面に収める ---------- */
@@ -655,7 +656,7 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
 /* 背の低い横画面は見出しの行が無いので、大きさの2つの右に✕の場所を空け、説明の無いボタンは入力欄と同じ高さにする */
 @media (orientation: landscape) and (max-height: 520px) {
   .title-newgame > .title-newgame__head + .title-newgame__group,
-  .title-newgame > .title-newgame__head + .title-load__item { padding-right: 40px; }
+  .title-newgame > .title-newgame__head + .title-load__item { width: auto; margin-right: calc(var(--close-size) + 6px); } /* 枠も✕に重ねない */
   .title-newgame :is([data-size], [data-tutorial], .title-newgame__tuning) { min-height: var(--control-h); }
 }
 
@@ -676,7 +677,6 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
 .tuning__head { position: relative; padding: 12px 64px 8px 16px; }
 .tuning__title { margin: 0; font-size: 18px; font-weight: 700; }
 .tuning__lead, .tuning__note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-dim); }
-.tuning__head .ui-close-x { top: 8px; right: 12px; width: 44px; height: 44px; }
 
 .tuning__tabs { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--plate-edge); }
 .tuning__tabs .tab { min-height: 44px; }
@@ -804,6 +804,5 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
 /* 背の低い画面では、数値の並ぶ所を広く取る */
 @media (orientation: landscape) and (max-height: 520px) {
   .tuning__lead { display: none; }
-  .tuning__head .ui-close-x { top: 4px; }
   .tuning__tabs { margin-top: -36px; padding: 0 64px 0 140px; }
 }

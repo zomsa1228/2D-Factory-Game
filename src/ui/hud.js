@@ -492,7 +492,7 @@ export class Hud {
       const pod = this.game.escapePod;
       const steps = [
         pod || !hasParts ? { text: '脱出ポッドを壊して部品を取り出す', done: !pod && hasParts } : null,
-        { text: '建築メニューの「Hub・特殊」から Hub を置く', done: false },
+        { text: 'Hub を置く（建築メニューの「Hub・特殊」）', done: false },
       ].filter(Boolean);
       const list = el('ul', { class: 'hud-task__list' });
       for (const step of steps) {

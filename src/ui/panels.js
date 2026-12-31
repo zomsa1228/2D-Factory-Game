@@ -297,7 +297,7 @@ export class Panels {
 
   /** 右上の✕（2026-12-09 ユーザー「閉じれるUIの右上に❌を実装するのを基礎ルール」） */
   closeButton(extraClass = '') {
-    return el('button', { class: `btn btn--icon panel__close ${extraClass}`.trim(), type: 'button', 'aria-label': '閉じる', title: '閉じる（Esc）', onclick: () => this.close() }, [icon('x'), padHint('B', null, 'btn__padbadge')]);
+    return el('button', { class: `ui-close-x panel__close ${extraClass}`.trim(), type: 'button', 'aria-label': '閉じる', title: '閉じる（Esc）', onclick: () => this.close() }, [icon('x'), padHint('B', null, 'btn__padbadge')]);
   }
 
   /** 品物の一覧の文字（鉄板×12・銅線×3） */
@@ -1744,9 +1744,9 @@ export class Panels {
     return [
       this.header(def.name, def.description),
       el('div', { class: 'machine-flow' }, [
-        this.statBlock('送る量', `毎分 ${formatNumber((building.running ? building.pumped ?? 0 : 0) * 60, 0)} / ${def.fluidPerMinute} m³`),
+        this.statBlock('送る量（毎分）', `${formatNumber((building.running ? building.pumped ?? 0 : 0) * 60, 0)} / ${def.fluidPerMinute} m³`),
         this.statBlock('押し上げる高さ', `${this.game.data.config.fluids.pumpHead} 段`),
-        this.statBlock('入口・出口', `${list.some((entry) => entry.port.io === 'in') ? '入口あり' : '入口なし'}・${list.some((entry) => entry.port.io === 'out') ? '出口あり' : '出口なし'}`),
+        this.statBlock('入口・出口', `${list.some((entry) => entry.port.io === 'in') ? 'あり' : 'なし'}・${list.some((entry) => entry.port.io === 'out') ? 'あり' : 'なし'}`),
       ]),
       this.fluidSummary(building),
       this.powerSummary(building),
@@ -3199,7 +3199,7 @@ export class Panels {
           this.render();
         }, text: 'カメラを初期設定に戻す' })]),
       ]),
-      this.renderSoundSection(slider('factoryEar', '三人称で音を聞く位置（主人公〜カメラ）', 0, 100, 5, (value) => (value > 0 ? value < 100 ? `${value}%` : 'カメラ' : '主人公'))),
+      this.renderSoundSection(slider('factoryEar', '音を聞く位置（三人称）', 0, 100, 5, (value) => (value > 0 ? value < 100 ? `${value}%` : 'カメラ' : '主人公'))),
       el('div', { class: 'save-section' }, [
         el('h3', { class: 'save-section__title', text: '表示' }),
         // UIの大きさ（2026-12-16 ユーザー「アーティファクトで開くとUIがでかい」「10%〜200%をレンジで、オプションは最下層に適用ボタン」）。

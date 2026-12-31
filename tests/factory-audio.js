@@ -150,10 +150,10 @@ async function run(browser, screen, options, limit) {
   check(`${screen} 聞く位置: 0%=主人公、50%=真ん中、100%=カメラ、一人称=カメラ、見渡し=主人公`, Object.entries(ear).every(([k, v]) => k === 'was' || v < 0.01), ear);
 
   await page.evaluate(() => { game.frameScheduler.start?.(); game.panels.open('options'); });
-  const slider = page.getByLabel('三人称で音を聞く位置（主人公〜カメラ）').first();
+  const slider = page.getByLabel('音を聞く位置（三人称）').first();
   await slider.scrollIntoViewIfNeeded();
   check(`${screen} オプションの調整バーは最初は50%`, (await slider.inputValue()) === '50');
-  const box = await page.locator('.options-row', { hasText: '三人称で音を聞く位置' }).evaluate((row) => { const r = row.getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth + 0.5, row.scrollWidth <= row.clientWidth + 1]; });
+  const box = await page.locator('.options-row', { hasText: '音を聞く位置' }).evaluate((row) => { const r = row.getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth + 0.5, row.scrollWidth <= row.clientWidth + 1]; });
   check(`${screen} 調整バーが画面からはみ出さない`, box.every(Boolean), box);
   if (OUT) await page.screenshot({ path: `${OUT}/factory-audio-${screen}.png` });
   await slider.fill('20');
