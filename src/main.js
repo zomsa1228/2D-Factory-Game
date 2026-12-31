@@ -574,6 +574,7 @@ class Game {
       if (this.pendingWorld.settings.guide === false) this.hub.guide.off = true;
       // 「スキップ」（#745・#768）: フェーズ0を終えた状態で、Hub の前から始める
       if (this.pendingWorld.settings.tutorial === false) {
+        this.inventory.add('sword', 1); // スキップだけ、剣を最初から持つ（2026-12-31 ユーザー決定）
         this.hub.skipTutorial();
         this.startWithHub();
       }
@@ -1637,6 +1638,7 @@ class Game {
     const z = hub.z - Math.floor((size.depth - small.depth) / 2);
     if (!this.factory.place(this.hubTypeId, x, z, 0, null, { free: true }).ok) return false;
     this.syncGiantHub(); // HQ のベッドを復活地点にする
+    this.inventory.remove('wood', this.inventory.count('wood')); // Hub の場所の木をどけた分。最初の持ち物に木材は入れない
     // 南の出入口（x 4〜9）の真ん中の前に、Hub を向いて立つ
     const front = { x: x + 7, z: z - 2.5 };
     front.y = this.factory.surfaceHeight(front.x, front.z);
