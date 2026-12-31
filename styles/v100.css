@@ -411,13 +411,13 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
 
 /* ---------- ガンスミス台（2026-12-23 作り直し）: 製作は種類のタブ＋小分け、カスタマイズは倉庫と同じ枠 ---------- */
 .gunsmith__switch { display: flex; flex-wrap: wrap; gap: 8px; }
-.gunsmith__switch .btn { min-height: 44px; padding: 4px 16px; font-size: 14px; }
+.gunsmith__switch .btn { padding: 4px 16px; font-size: 14px; }
 /* タブも小分けも、横に滑らせずに全部見えるよう折り返す */
 .gunsmith__tabs { flex-wrap: wrap; }
-.panel .gunsmith__tabs .tab { min-height: 44px; padding: 4px 12px; font-size: 13px; }
+.panel .gunsmith__tabs .tab { padding: 4px 12px; font-size: 13px; }
 .gunsmith__subs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .gunsmith__subs-label { min-width: 48px; font-size: 12px; color: var(--ink-dim); }
-.gunsmith__sub { min-height: 44px; padding: 4px 12px; font-size: 13px; }
+.gunsmith__sub { padding: 4px 12px; font-size: 13px; }
 .btn.gunsmith__sub.is-active { color: var(--ink); background: var(--plate-raised); border-color: var(--line); box-shadow: inset 0 -2px 0 var(--line); }
 .craft-grid--wide { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }
 .craft-grid--wide .craft-tile { aspect-ratio: auto; min-height: 88px; padding: 16px 4px 4px; }
@@ -452,7 +452,7 @@ body.is-touch .touch-controls .fps-btn--map { --d: 44px; }
   .gunsmith__slot .item-icon { width: 36px; height: 36px; }
 }
 @media (min-width: 701px), (orientation: landscape) and (max-height: 520px) {
-  .gunsmith__cells { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .gunsmith__cells { grid-template-columns: repeat(4, minmax(0, 1fr)); } /* 枠は7つ。6列だと1つだけ余り、説明も細切れに折り返す */
 }
 /* 画面全体の縮小（スマホ）を掛けたあとでも 44px を下回らないように */
 body.is-touch .panel .gunsmith__tabs .tab,
@@ -613,7 +613,7 @@ body.is-fps canvas { cursor: none; }
 .title-newgame, .guard-dialog, .mining { position: relative; }
 .ui-close-x {
   position: absolute; top: 6px; right: 6px; z-index: 3;
-  width: 34px; height: 34px; display: grid; place-items: center;
+  width: var(--control-h); height: var(--control-h); display: grid; place-items: center;
   background: rgba(20, 26, 32, 0.9); color: var(--ink, #e3e6e8);
   border: 1px solid var(--plate-edge, #3a4048); border-radius: var(--radius, 4px);
   font-size: 18px; line-height: 1; cursor: pointer;
@@ -967,7 +967,7 @@ body.is-touch .save-info > div { grid-template-columns: 6em 1fr; gap: 6px; font-
 body.is-touch .sound-settings__row--mute { grid-template-columns: 20px 6.5em 1fr 2.2em; gap: 6px; }
 body.is-touch .sound-settings__mute { width: 20px; height: 20px; min-height: 0; padding: 0; border: 0; background: none; }
 body.is-touch .sound-settings__mute .icon { width: 13px; height: 13px; }
-body.is-touch .sort-button, body.is-touch .take-all { min-height: 26px; padding: 2px 8px; font-size: 11px; }
+body.is-touch .sort-button, body.is-touch .take-all { padding: 2px 8px; font-size: 11px; }
 body.is-touch .inventory-tools { margin-bottom: 4px; }
 /* スマホ縦の建築中: セリフは建築メニューのすぐ上へ（メニューに重ねない） */
 @media (orientation: portrait) {
@@ -1049,7 +1049,7 @@ html body:not(.is-touch):has(.launch-button:not(.launch-button--panel):not([hidd
 .route-item__note { font: 12px/1.4 var(--font-body); color: var(--ink-dim); }
 .route-item__note.is-warn { color: var(--warn, #f2876a); }
 .route-item__settings { display: flex; flex-wrap: wrap; gap: 4px; }
-.route-item__settings .select { font-size: 12px; padding: 4px; }
+.route-item__settings .select { font-size: 12px; padding-inline: 4px; }
 /* スマホ縦: 路線図を上、一覧を下に積む */
 @media (orientation: portrait) and (max-width: 760px) {
   .route-map { grid-template-columns: minmax(0, 1fr); }
@@ -1325,3 +1325,21 @@ html body:not(.is-touch):has(.build-palette:not([hidden])):has(#ui-root > .sonar
 @media (orientation: landscape) and (max-height: 520px) {
   body.is-touch .mining__hp { padding-right: 36px; }
 }
+
+/* ================================================================
+   大きさと改行をそろえる（2.115.0、2026-12-31 ユーザー「ボタンサイズや入力欄のサイズが他とずれていてUIとして統一感がない」「テキストの意図しない改行とかも込みで」）
+   画面の中のボタン・入力欄・選択欄・タブは、全部 --control-h の高さ。新しい画面で高さを個別に決めない。
+   :where で弱くしてあるので、わざと大きくした物（製作ボタン・一時停止・ガンスミス台のタッチなど）はそちらが勝つ
+   ================================================================ */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  :root { --control-h: 32px; --control-h-sm: 26px; }
+}
+:where(:is(.panel, .guard-dialog) :is(.btn, .tab, .input, .select)) { min-height: var(--control-h); }
+:where(:is(.panel, .guard-dialog) :is(.btn--sm, .btn--small), .panel .craft-row__buttons .btn) { min-height: var(--control-h-sm); }
+:where(:is(.panel, .guard-dialog) .btn) { justify-content: center; }
+:where(.panel, .guard-dialog) :is(.input, .select) { padding-block: 0; }
+
+/* 日本語は語の途中や最後の1文字だけで折り返さない。短い名前・見出し・ボタンは、折り返すなら行の長さをそろえる */
+.panel, .guard-dialog, .tuning, .title-screen, .hud-task, .hud-toasts { word-break: auto-phrase; text-wrap: pretty; }
+:is(.panel, .guard-dialog, .tuning, .title-screen) :is(button, label, h2, h3, th),
+.tuning__name, .binding-name, .gunsmith__cell-note { text-wrap: balance; }

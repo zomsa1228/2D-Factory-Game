@@ -36,6 +36,9 @@
   --radius: 0;
   --cut: 10px;
   --gap: 8px;
+  /* 画面の中のボタン・入力欄・選択欄・タブの高さ（全画面で同じ。DESIGN.md の button）。--control-h-sm は見出しの横や行の中の小さいボタン */
+  --control-h: 36px;
+  --control-h-sm: 28px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -105,6 +108,7 @@ body {
 
 /* ---------- ボタン ---------- */
 .btn {
+  box-sizing: border-box; /* label のボタン（ファイルを読み込む など）も同じ高さにする */
   font: inherit;
   font-family: var(--font-pixel);
   color: var(--ink);
@@ -164,8 +168,8 @@ body {
 }
 
 .btn--icon {
-  width: 34px;
-  height: 34px;
+  width: var(--control-h);
+  height: var(--control-h);
   justify-content: center;
   padding: 0;
   font-size: 18px;
@@ -3503,7 +3507,6 @@ body.is-pad .pad-focus { filter: brightness(1.25); }
 /* ---------------- オプション（2026-12-03） ---------------- */
 .options-quick { margin-top: 0; }
 .options-tabs { flex-wrap: wrap; margin-top: 4px; }
-.options-tabs .tab { min-height: 36px; }
 .options-body { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
 .options-row { grid-template-columns: 11.5em 1fr 3.2em; }
 .options-value { font-family: var(--font-mono); text-align: right; }
@@ -3512,8 +3515,8 @@ body.is-pad .pad-focus { filter: brightness(1.25); }
 .binding-name { color: var(--ink); }
 .binding-slot {
   min-width: 6.5em;
-  min-height: 34px;
   justify-content: center;
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 14px;
 }
@@ -3525,14 +3528,13 @@ body.is-pad .pad-focus { filter: brightness(1.25); }
   animation: binding-blink 0.9s steps(2, start) infinite;
 }
 .binding-slot .pad-glyph { margin: 0; }
-.binding-clear { min-width: 34px; min-height: 34px; }
 @keyframes binding-blink { 50% { opacity: 0.7; } }
 @media (prefers-reduced-motion: reduce) { .binding-slot.is-waiting { animation: none; } }
 .pad-hint.is-unbound { display: none !important; }
 @media (max-width: 560px) {
   .options-row { grid-template-columns: 1fr 3.2em; }
   .options-row > span:first-child { grid-column: 1 / -1; }
-  .binding-slot { min-width: 4.8em; font-size: 13px; }
+  .binding-slot { min-width: 4.8em; padding-inline: 4px; font-size: 13px; }
 }
 .options-body > .save-status:empty { display: none; }
 
@@ -3798,7 +3800,7 @@ body:not(.is-touch):has(.hud-hotbar-label:not([hidden])) .hud-prompt {
 
 /* セーブのQRコード転送（src/ui/qrTransfer.js。路線図メーカーと同じ方式） */
 .qr-tabs { display: flex; gap: 6px; }
-.qr-tabs .btn { flex: 1; min-height: 40px; }
+.qr-tabs .btn { flex: 1; }
 .qr-tabs .btn[aria-pressed='true'] { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); }
 .qr-body, .qr-pane { display: grid; gap: 6px; }
 .qr-body[hidden], .qr-pane[hidden] { display: none; }
@@ -3815,7 +3817,6 @@ body:not(.is-touch):has(.hud-hotbar-label:not([hidden])) .hud-prompt {
 .qr-prog:empty { display: none; }
 .qr-prog i { width: 12px; height: 12px; border: 1px solid var(--plate-edge-strong); background: var(--well); }
 .qr-prog i.on { background: var(--good); border-color: var(--good); }
-@media (pointer: coarse) { .qr-seg .btn, .qr-ctl .btn { min-height: 44px; } }
 
 /* ---------- 装備枠: ピッケル・斧（2026-12-03 ユーザー指示「インベントリーから装備して使う」） ---------- */
 button.gear-slot {
@@ -3912,8 +3913,8 @@ body.is-touch .xfer-ghost { margin-top: -64px; width: 52px; height: 52px; }
 .xfer-split__head { display: flex; align-items: center; gap: 8px; }
 .xfer-split__name { flex: 1; min-width: 0; font-size: 13px; }
 .xfer-split__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.xfer-split__row .btn { min-width: 44px; min-height: 36px; }
-.xfer-split__num { width: 5em; min-height: 36px; text-align: center; }
+.xfer-split__row .btn { min-width: 44px; min-height: var(--control-h); }
+.xfer-split__num { width: 5em; min-height: var(--control-h); text-align: center; }
 .xfer-split__hint { margin: 0; font-size: 12px; color: var(--ink-dim); }
 .slot-grid--box-small { max-height: 104px; }
 .xfer-box-title { margin: 8px 0 4px; font-size: 13px; color: var(--ink-dim); }

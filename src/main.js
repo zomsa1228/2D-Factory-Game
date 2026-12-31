@@ -4088,6 +4088,7 @@ class Game {
  * ゲーム内で新規作成・別ワールドの読み込みをして開き直したとき・?seed=・?title=0 はタイトルを出さずにすぐ読み込む。
  */
 function launch() {
+  document.documentElement.lang = 'ja'; // 語の区切りでの折り返し（word-break: auto-phrase）は日本語の指定が要る（2.115.0）
   saveStore.init(); // ブラウザ内セーブ（この端末・クラウド）を先に読み始める（2026-12-08）
   if (new URLSearchParams(location.search).get('benchmark') === '1') {
     boot({ kind: 'benchmark' });

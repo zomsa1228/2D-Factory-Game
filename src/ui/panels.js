@@ -3954,8 +3954,8 @@ export class Panels {
     const biomeSelect = el('select', { class: 'input', id: 'new-world-biome' }, Object.entries(world.startBiomes ?? {}).map(([id, level]) => el('option', { value: id, text: `${game.data.biomes.find((biome) => biome.id === id)?.name ?? id}（${level}）` })));
     // チュートリアルあり／なしは、ワールドを作るときにだけ選ぶ（#745）
     const tutorialSelect = el('select', { class: 'input', id: 'new-world-tutorial' }, [
-      el('option', { value: 'on', text: 'あり（操作を一つずつ案内）' }),
-      el('option', { value: 'off', text: 'なし（案内なしで開始）' }),
+      el('option', { value: 'on', text: 'あり（操作を案内）' }),
+      el('option', { value: 'off', text: 'なし（案内なし）' }),
     ]);
     const nameInput = el('input', { class: 'input', id: 'new-world-name', type: 'text', autocomplete: 'off', maxlength: WORLD_NAME_MAX, placeholder: '空欄でもよい' });
     const settings = () => ({ name: nameInput.value, size: select.value, seed: seedFromText(seedInput.value), startBiome: biomeSelect.value, tutorial: tutorialSelect.value === 'on' });
