@@ -49,18 +49,6 @@ export class PauseMenu {
     const { game } = this;
     if (!this.available) return false;
     this.paused = true;
-    this.freeze();
-    game.panels.close();
-    game.fpAim?.releaseLock();
-    this.status.textContent = '';
-    this.backdrop.hidden = false;
-    this.resumeButton.focus({ preventScroll: true });
-    return true;
-  }
-
-  /** ゲームの時間を止める（一時停止と、Logi の会話の間。logiComms.js） */
-  freeze() {
-    const { game } = this;
     this.pausedAt = performance.now();
     game.loop.paused = true;
     // 押しっぱなしの攻撃・道具は取りやめる（弓は射らずに戻す）
@@ -69,19 +57,21 @@ export class PauseMenu {
     if (game.useHeld?.type === 'chainsaw') game.chainsaw.stop();
     game.useHeld = null;
     game.touch?.resetDrive();
+    game.panels.close();
+    game.fpAim?.releaseLock();
     game.audio?.setWorldPaused(true);
+    this.status.textContent = '';
+    this.backdrop.hidden = false;
+    this.resumeButton.focus({ preventScroll: true });
+    return true;
   }
 
   resume() {
     if (!this.paused) return;
+    const { game } = this;
     this.paused = false;
     this.backdrop.hidden = true;
     this.resumeButton.blur();
-    this.unfreeze();
-  }
-
-  unfreeze() {
-    const { game } = this;
     game.loop.paused = false;
     game.loop.accumulatedMs = 0;
     this.shiftTimers(performance.now() - this.pausedAt);

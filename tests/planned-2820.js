@@ -111,12 +111,15 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
       const comms = game.logiComms;
       window.testComms = comms;
       comms.clear();
+      // 押す前に、読む時間がたって消えないようにする
+      const { next } = comms;
+      comms.next = () => { next.call(comms); if (comms.current) comms.current.hold = -600; };
       comms.enqueue([{ speaker: 'logi', text: 'ひとつめのお知らせです。' }, { speaker: 'logi', text: 'ふたつめのお知らせです。' }]);
     });
     await page.waitForFunction(() => { const box = document.querySelector('.loading'); return !box || getComputedStyle(box).display === 'none'; }, null, { timeout: 40000 });
     const card = page.locator('.logi-comms__card');
     await page.screenshot({ path: `${OUT}/talk-${label}.png` });
-    await page.waitForFunction(() => { const { current } = window.testComms; return window.testComms.holding && current.shown === current.line.text.length; }, null, { timeout: 20000 });
+    await page.waitForFunction(() => { const { current } = window.testComms; return current.shown === current.line.text.length; }, null, { timeout: 20000 });
     // 1回目で2つめへ。2つめは、文字の途中なら全文→終わり、出きっていれば終わり
     const texts = [];
     while (texts.length < 3 && texts.at(-1) !== null) {

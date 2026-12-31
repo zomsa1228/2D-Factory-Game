@@ -311,8 +311,12 @@
   gap: 6px;
 }
 
-/* チュートリアルとオプション（数値エディタ）。横向きのスマホでは横に並べる */
-.title-newgame__pair { display: grid; gap: inherit; }
+/* 名前とシード、チュートリアルとオプション（数値エディタ）を横に並べる。
+   見出しの行と欄の行を左右で共有する（subgrid）ので、片方の見出しが折り返しても、欄の上端と高さはそろう */
+.title-newgame__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+/* 始め方は3つあるので、縦長の画面ではオプションを下の段に回す */
+.title-newgame__pair--tutorial { grid-template-columns: minmax(0, 1fr); }
+.title-newgame__pair > .title-newgame__group { grid-row: span 2; grid-template-rows: subgrid; }
 
 .title-newgame__label {
   font-size: 12px;
@@ -326,13 +330,13 @@
 }
 
 .title-newgame__sizes--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.title-newgame__sizes--biomes .title-size { min-height: 44px; align-content: center; }
-.title-newgame__sizes--biomes .title-size__detail { display: block; font-size: 10px; }
 
 .title-size {
   display: grid;
+  align-content: center;
   gap: 1px;
-  padding: 6px 4px;
+  min-height: 48px;
+  padding: 4px;
   font: inherit;
   color: var(--ink);
   background: var(--plate-raised);
@@ -361,7 +365,9 @@
 .title-newgame__seed {
   font: inherit;
   font-size: 16px; /* iOS が勝手に拡大しないよう16px */
-  padding: 7px 10px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 10px;
   color: var(--ink);
   background: var(--well);
   border: 1px solid var(--plate-edge);
@@ -454,8 +460,9 @@
 .title-load__paste {
   font: inherit;
   font-size: 16px;
-  min-height: 44px;
-  padding: 6px 8px;
+  height: 44px;
+  line-height: 24px;
+  padding: 9px 10px;
   resize: none;
   color: var(--ink);
   background: var(--well);
@@ -537,10 +544,12 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
 }
 
 /* ---------- 横長の画面のニューゲーム: バイオームを1列に並べ、はじめるボタンまで画面に収める ---------- */
-@media (orientation: landscape) and (min-width: 601px) {
+@media (min-width: 601px) {
   .title-screen.is-newgame .title-side { width: min(480px, 100%); }
   .title-newgame__sizes--biomes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .title-newgame__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 601px) {
+  .title-newgame__pair--tutorial { grid-template-columns: minmax(0, 4fr) minmax(0, 3fr); }
 }
 @media (orientation: landscape) and (max-height: 800px) {
   .title-newgame { gap: 8px; }
@@ -562,7 +571,6 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   .title-menu__item { min-height: 42px; padding-block: 5px; }
   .title-menu__label { font-size: 16px; }
   .title-newgame { gap: 7px; padding: 10px; }
-  .title-newgame__back, .title-newgame__start { min-height: 38px; padding-block: 5px; }
   .title-hints { display: none; }
   /* ニューゲームを開いている間はタイトルを小さくして、はじめるボタンまで画面に収める */
   .title-screen.is-newgame .title-brand__eyebrow,
@@ -572,16 +580,14 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   .title-screen.is-newgame .title-side { width: min(420px, 100%); }
   .title-newgame__sizes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .title-newgame__sizes--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .title-newgame__sizes--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .title-newgame__pair--tutorial { grid-template-columns: minmax(0, 10fr) minmax(0, 9fr); }
   .title-newgame__sizes--biomes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .title-newgame__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .title-size { padding: 5px 2px; }
   .title-size__detail { display: none; }
+  .title-newgame__sizes--biomes .title-size__detail { display: block; }
   .title-newgame__head { display: none; }
   .title-newgame { gap: 6px; }
-  .title-newgame__seed { padding: 5px 10px; }
   .title-load__item { padding: 5px 10px; }
-  .title-load__paste { min-height: 36px; height: 36px; }
-  .title-load__paste-row .title-newgame__back { min-height: 36px; padding-block: 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -612,29 +618,29 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   .title-newgame { gap: 6px; padding: 9px 10px; }
   .title-newgame__title { font-size: 14px; }
   .title-newgame__label, .title-newgame__note { font-size: 10px; }
-  .title-size { padding: 4px 2px; }
+  .title-size { min-height: 40px; padding: 2px; }
   .title-size__name { font-size: 12px; }
   .title-size__detail { font-size: 9px; }
-  .title-newgame__seed { padding: 4px 8px; }
-  .title-newgame__back, .title-newgame__start { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+  .title-newgame__seed { height: var(--control-h); padding: 0 8px; }
+  .title-newgame__back, .title-newgame__start { min-height: var(--control-h); padding: 4px 10px; font-size: 12px; }
   .title-load__item { padding: 5px 9px; }
   .title-load__name { font-size: 12px; }
   .title-load__detail { font-size: 9px; }
-  .title-load__paste { min-height: 32px; height: 32px; padding: 3px 6px; }
-  .title-load__paste-row .title-newgame__back { min-height: 32px; font-size: 11px; padding-block: 3px; }
+  .title-load__paste { height: var(--control-h); line-height: 22px; padding: 4px 8px; }
   .title-load__more summary { font-size: 10px; }
   /* 入力欄の中の案内文字（2026-12-16 ユーザー「テキストを入力するところの中の文字がでかい」）。
      打った文字は16pxのまま（16px未満だと iPhone が入力時に画面を拡大するため） */
   .title-load__paste::placeholder, .title-newgame__seed::placeholder { font-size: 11px; }
-  .title-load__paste { line-height: 1.2; }
   .title-load__paste-row .title-newgame__back { font-size: 10px; padding-inline: 8px; }
-  .title-newgame .ui-close-x { top: 8px; right: 8px; width: 26px; height: 26px; min-width: 0; min-height: 0; font-size: 13px; padding: 0; }
+  .title-newgame .ui-close-x { top: 8px; right: 8px; width: 26px; height: 26px; font-size: 13px; }
 }
 
 /* ---------- スマホのニューゲーム: 名前とシード、チュートリアルと数値エディタを横に並べ、はじめるボタンまで画面に収める ---------- */
 @media (max-width: 600px) and (orientation: portrait) {
   .title-screen.is-newgame .title-side { width: 100%; }
-  .title-newgame__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 359px) {
+  .title-newgame__label-note { display: none; } /* 1行に収まらない */
 }
 @media (max-width: 600px) and (max-height: 700px), (orientation: landscape) and (max-height: 360px) {
   .title-screen.is-newgame .title-brand { display: none; }
@@ -643,6 +649,13 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   .title-screen.is-newgame .title-side { width: min(480px, 100%); }
   .title-newgame { gap: 4px; padding: 6px 10px; }
   .title-newgame__group { gap: 3px; }
+}
+
+/* 背の低い横画面は見出しの行が無いので、大きさの2つの右に✕の場所を空け、説明の無いボタンは入力欄と同じ高さにする */
+@media (orientation: landscape) and (max-height: 520px) {
+  .title-newgame > .title-newgame__head + .title-newgame__group,
+  .title-newgame > .title-newgame__head + .title-load__item { padding-right: 40px; }
+  .title-newgame :is([data-size], [data-tutorial], .title-newgame__tuning) { min-height: var(--control-h); }
 }
 
 /* ---------- 数値エディタ（src/editor/tuningEditor.js） ---------- */

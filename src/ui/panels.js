@@ -5,7 +5,7 @@
  */
 import { powerShortText, wireLength } from '../systems/power.js';
 import { levelGapText } from '../systems/conveyor.js';
-import { seedFromText, cleanWorldName, WORLD_NAME_MAX } from '../systems/worldSession.js';
+import { seedFromText, cleanWorldName, WORLD_NAME_MAX, TUTORIAL_MODES, tutorialSettings } from '../systems/worldSession.js';
 import { renderEnding } from './ending.js';
 import { el, itemIcon, formatNumber } from './dom.js';
 import { PowerView } from './powerView.js';
@@ -3952,13 +3952,10 @@ export class Panels {
     updateWarning();
     // 始まりのバイオーム（#849）。降りる場所は、選んだバイオームの中からゲームが決める
     const biomeSelect = el('select', { class: 'input', id: 'new-world-biome' }, Object.entries(world.startBiomes ?? {}).map(([id, level]) => el('option', { value: id, text: `${game.data.biomes.find((biome) => biome.id === id)?.name ?? id}（${level}）` })));
-    // チュートリアルあり／なしは、ワールドを作るときにだけ選ぶ（#745）
-    const tutorialSelect = el('select', { class: 'input', id: 'new-world-tutorial' }, [
-      el('option', { value: 'on', text: 'あり（操作を一つずつ案内）' }),
-      el('option', { value: 'off', text: 'なし（案内なしで開始）' }),
-    ]);
+    // チュートリアルの始め方は、ワールドを作るときにだけ選ぶ（#745）
+    const tutorialSelect = el('select', { class: 'input', id: 'new-world-tutorial' }, TUTORIAL_MODES.map(([value, name, detail]) => el('option', { value, text: `${name}（${detail}）` })));
     const nameInput = el('input', { class: 'input', id: 'new-world-name', type: 'text', autocomplete: 'off', maxlength: WORLD_NAME_MAX, placeholder: '空欄でもよい' });
-    const settings = () => ({ name: nameInput.value, size: select.value, seed: seedFromText(seedInput.value), startBiome: biomeSelect.value, tutorial: tutorialSelect.value === 'on' });
+    const settings = () => ({ name: nameInput.value, size: select.value, seed: seedFromText(seedInput.value), startBiome: biomeSelect.value, ...tutorialSettings(tutorialSelect.value) });
     return el('div', { class: 'save-section' }, [
       el('h3', { class: 'save-section__title', text: '新しいワールド' }),
       el('p', { class: 'save-note', text: `今のワールド: ${world.name ? `${world.name}・` : ''}${sizeLabel(world.sizes?.[world.size])}・シード ${world.seed}。今のワールドは先に保存（JSON書き出し）しておいてください。` }),

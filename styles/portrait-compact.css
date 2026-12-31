@@ -94,12 +94,7 @@ body.is-compact-portrait.pc-task-folded .hud-task::after {
   border-top: 4px solid var(--ink-faint, #8c9297);
 }
 
-/* ---------- 通信（Logi のセリフ）: 課題の下に細く。会話（着陸後）は下のまま字を小さく ---------- */
-body.is-compact-portrait .logi-comms:not(.is-dialog) {
-  top: calc(var(--pc-task-bottom, 74px) + 4px);
-  bottom: auto;
-  width: calc(100% - 16px);
-}
+/* ---------- 通信（Logi のセリフ）: 字を小さく。ふだんは通知の列のいちばん下（v100.css） ---------- */
 body.is-compact-portrait .logi-comms__card { padding: 4px 30px 4px 9px; row-gap: 0; column-gap: 6px; }
 body.is-compact-portrait .logi-comms__who { font-size: 10px; }
 body.is-compact-portrait .logi-comms__signal { height: 10px; }
@@ -107,11 +102,8 @@ body.is-compact-portrait .logi-comms__text { font-size: 12px; line-height: 1.45;
 body.is-compact-portrait .logi-comms__hint { font-size: 9px; }
 body.is-compact-portrait .logi-comms.is-dialog { bottom: calc(24px + var(--safe-bottom)); width: calc(100% - 16px); }
 body.is-compact-portrait .logi-comms.is-dialog .logi-comms__text { font-size: 13px; }
-/* 右上の✕は札の中の右上に置く（上に飛び出すと課題に重なる） */
-body.is-compact-portrait .logi-comms:not(.is-dialog) .logi-comms__skip { top: 2px; right: 2px; height: 24px; }
-body.is-compact-portrait .logi-comms:not(.is-dialog) .logi-comms__skip svg { width: 14px; height: 14px; }
 
-/* ---------- 通知: 通信（無ければ課題）の下に、小さく ---------- */
+/* ---------- 通知: 課題の下に、小さく ---------- */
 body.is-compact-portrait .hud-toasts {
   top: calc(var(--pc-logi-bottom, 74px) + 4px);
   width: calc(calc(100 * var(--vw, 1vw)) - 16px);
