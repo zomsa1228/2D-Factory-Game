@@ -57,7 +57,8 @@ const TARGETS = [['PC', { viewport: { width: 1280, height: 760 } }], ['縦', dev
   const only = process.env.ONLY; // ONLY=スキップ などで1つだけ
   await Promise.all(TARGETS.filter(([name]) => !only || only === name).map(async ([name, options]) => {
     const page = await start('plain', options);
-    const begin = await page.evaluate(() => ({ landing: Boolean(game.landing || game.introPending), core: Boolean(game.factory.giantHub.core) }));
+    const begin = await page.evaluate(() => ({ landing: Boolean(game.landing || game.introPending), core: Boolean(game.factory.giantHub.core), wood: game.inventory.count('wood'), sword: game.inventory.count('sword') }));
+    check(`${name}・案内なし: 木材も剣も持たずに始まる`, !begin.wood && !begin.sword, begin);
     check(`${name}・案内なし: 着陸から始まり、Hub は無い`, begin.landing && !begin.core, begin);
     const s = await lesson(page);
     for (const [label, at] of [['Hub の前', s.before], ['0-1', s.after]]) {
@@ -81,14 +82,17 @@ const TARGETS = [['PC', { viewport: { width: 1280, height: 760 } }], ['縦', dev
 
   if (!only || only === '案内あり') {
     const page = await start('guided', TARGETS[0][1]);
+    const held = await page.evaluate(() => game.inventory.count('wood') + game.inventory.count('sword'));
+    check('案内あり: 木材も剣も持たずに始まる', held === 0, held);
     const guided = await lesson(page);
     check('案内あり: 今までどおり案内の札が出る', guided.before.card && guided.after.card && guided.after.inTutorial, guided);
     await page.context().close();
   }
   if (!only || only === 'スキップ') {
     const skip = await start('skip', TARGETS[0][1]);
-    const skipped = await skip.evaluate(() => ({ core: Boolean(game.factory.giantHub.core), landing: Boolean(game.landing), inTutorial: game.hub.inTutorial, card: !game.tutorialGuide.root.hidden }));
+    const skipped = await skip.evaluate(() => ({ core: Boolean(game.factory.giantHub.core), landing: Boolean(game.landing), inTutorial: game.hub.inTutorial, card: !game.tutorialGuide.root.hidden, sword: game.inventory.count('sword'), wood: game.inventory.count('wood') }));
     check('スキップ: Hub があり、課題は終えた扱い', skipped.core && !skipped.landing && !skipped.inTutorial && !skipped.card, skipped);
+    check('スキップ: 剣を1本持ち、木材は無い', skipped.sword === 1 && skipped.wood === 0, skipped);
   }
   check('エラーが出ない', !errors.length, errors);
   await browser.close();
