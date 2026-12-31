@@ -2363,7 +2363,7 @@ class Game {
     this.playerModel.root.setEnabled(false);
     document.body.classList.add('is-driving');
     this.touch.resetDrive();
-    this.hud.toast(guideText('運転: <kb>アクセル {moveUp+}、ブレーキ {moveDown+}（止まると後退）、ハンドル {moveLeft} {moveRight}</kb><touch>右下のアクセル・ブレーキ（止まると後退）、左下の ← → でハンドル</touch><pad>アクセル [RT]、ブレーキ [LT]（止まると後退）、ハンドル [LS]</pad>、{exitVehicle} で降りる'));
+    this.hud.toast(guideText('運転: <kb>アクセル {moveUp+}、ブレーキ {moveDown+}（止まると後退）、ハンドル {moveLeft}・{moveRight}</kb><touch>右下のアクセル・ブレーキ（止まると後退）、左下の ← → でハンドル</touch><pad>アクセル [RT]、ブレーキ [LT]（止まると後退）、ハンドル [LS]</pad>、{exitVehicle} で降りる'));
     this.events.emit('drive:changed', vehicle);
   }
 

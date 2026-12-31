@@ -80,6 +80,12 @@ const PAD_HELP = [
   ['会話・着陸', 'A・X・RT 次へ / B スキップ / メニュー(≡) オプション'],
 ];
 
+/** 操作の名前: 「（…）」の説明は下の段に小さく出し、語の途中で折り返さない */
+function bindingName(label) {
+  const at = label.lastIndexOf('（');
+  return at > 0 && label.endsWith('）') ? [label.slice(0, at), el('span', { class: 'binding-name__note', text: label.slice(at) })] : [label];
+}
+
 export class Panels {
   constructor(game, root) {
     this.game = game;
@@ -774,7 +780,7 @@ export class Panels {
   fuelButtons(key, fuels) {
     const { data, inventory } = this.game;
     const endpoint = this.transfer.endpoints.get(key);
-    return el('div', { class: 'panel__actions' }, [
+    return el('div', { class: 'panel__actions fuel-buttons' }, [
       ...fuels.map(({ item }) => el('button', {
         class: 'btn fuel-button',
         dataset: { item },
@@ -988,7 +994,7 @@ export class Panels {
         driving ? null : el('button', { class: 'btn btn--primary', type: 'button', onclick: () => game.enterVehicle(vehicle), text: '運転する' }),
         driving ? null : el('button', { class: 'btn', type: 'button', onclick: () => this.collectVehicle(vehicle, def), text: '回収する' }),
       ]),
-      guide('p', 'panel__subtitle', '運転: <kb>アクセル {moveUp+}、ブレーキ {moveDown+}（止まると後退）、ハンドル {moveLeft} {moveRight}、強いブレーキ {handbrake}</kb><touch>右下のアクセル・ブレーキ（止まると後退）、左下の ← → でハンドル</touch><pad>[RT]アクセル [LT]ブレーキ（止まると後退）[LS]ハンドル [A]強いブレーキ</pad>、{exitVehicle} で降りる。土台（道路）の上は速く、未舗装は遅く滑りやすい。'),
+      guide('p', 'panel__subtitle', '運転: <kb>アクセル {moveUp+}、ブレーキ {moveDown+}（止まると後退）、ハンドル {moveLeft}・{moveRight}、強いブレーキ {handbrake}</kb><touch>右下のアクセル・ブレーキ（止まると後退）、左下の ← → でハンドル</touch><pad>[RT]アクセル [LT]ブレーキ（止まると後退）[LS]ハンドル [A]強いブレーキ</pad>、{exitVehicle} で降りる。土台（道路）の上は速く、未舗装は遅く滑りやすい。'),
     ];
     return content;
   }
@@ -2341,7 +2347,7 @@ export class Panels {
         itemIcon(data, first.item),
         first.amount > 1 ? el('span', { class: 'craft-tile__amount', text: `×${first.amount}` }) : null,
         el('span', { class: 'craft-tile__count shop-tile__price' }, [icon('ticket', { size: 12 }), String(entry.price)]),
-        el('span', { class: 'craft-tile__name', text: label }),
+        el('span', { class: 'craft-tile__name', text: entry.items.length > 1 ? label : data.itemName(first.item) }), // 1種類なら個数は左上の ×n だけ
       ])]);
     });
     return [
@@ -3271,7 +3277,7 @@ export class Panels {
         keyRows.push(el('tr', { class: 'binding-group' }, [el('th', { colspan: '4', text: group })]));
       }
       keyRows.push(el('tr', {}, [
-        el('td', { class: 'binding-name', text: action.label }),
+        el('td', { class: 'binding-name' }, bindingName(action.label)),
         el('td', {}, [keySlot(action, 0)]),
         el('td', {}, [keySlot(action, 1)]),
         el('td', {}, [settings.keys[action.id]?.[1] ? clearButton(() => {
@@ -3281,7 +3287,7 @@ export class Panels {
       ]));
     }
     const padRows = PAD_ACTIONS.map((action) => el('tr', {}, [
-      el('td', { class: 'binding-name', text: action.label }),
+      el('td', { class: 'binding-name' }, bindingName(action.label)),
       el('td', {}, [padSlot(action, 0)]),
       el('td', {}, [padSlot(action, 1)]),
       el('td', {}, [settings.pad[action.id]?.[1] ? clearButton(() => {
