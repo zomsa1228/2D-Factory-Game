@@ -1324,25 +1324,7 @@ html body:not(.is-touch):has(.build-palette:not([hidden])):has(#ui-root > .sonar
   body.is-touch .mining__hp { padding-right: 36px; }
 }
 
-/* ================================================================
-   大きさと改行をそろえる（2.115.0、2026-12-31 ユーザー「ボタンサイズや入力欄のサイズが他とずれていてUIとして統一感がない」「テキストの意図しない改行とかも込みで」）
-   画面の中のボタン・入力欄・選択欄・タブは、全部 --control-h の高さ。新しい画面で高さを個別に決めない。
-   :where で弱くしてあるので、わざと大きくした物（製作ボタン・一時停止・ガンスミス台のタッチなど）はそちらが勝つ
-   ================================================================ */
-@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
-  :root { --control-h: 32px; --control-h-sm: 26px; }
-}
-:where(:is(.panel, .guard-dialog) :is(.btn, .tab, .input, .select)) { min-height: var(--control-h); }
-:where(:is(.panel, .guard-dialog) :is(.btn--sm, .btn--small), .panel .craft-row__buttons .btn) { min-height: var(--control-h-sm); }
-:where(:is(.panel, .guard-dialog) .btn) { justify-content: center; }
-:where(.panel, .guard-dialog) :is(.input, .select) { padding-block: 0; }
-
-/* 日本語は語の途中や最後の1文字だけで折り返さない。短い名前・見出し・ボタンは、折り返すなら行の長さをそろえる */
-.panel, .guard-dialog, .tuning, .title-screen, .hud-task, .hud-toasts { word-break: auto-phrase; text-wrap: pretty; }
-:is(.panel, .guard-dialog, .tuning, .title-screen) :is(button, label, h2, h3, th),
-.tuning__name, .binding-name, .gunsmith__cell-note { text-wrap: balance; }
-
-/* ほかの画面のずれ（2.115.0、2026-12-31 ユーザー「他のUiでも似た問題ある」） */
+/* ほかの画面のずれ（2.115.1、2026-12-31 ユーザー「他のUiでも似た問題ある」） */
 /* 燃料を入れるボタン: 名前の長さで幅が変わらないよう、同じ幅の列に並べる */
 .fuel-buttons { display: grid; align-items: stretch; grid-template-columns: repeat(auto-fill, minmax(min(204px, 100%), 1fr)); }
 .fuel-buttons .btn { padding-inline: 4px; font-size: 12px; letter-spacing: -0.02em; }
@@ -1412,3 +1394,21 @@ html body.is-touch.is-driving .drive-bar .drive-bar__info { display: block; max-
   .drive-bar .drive-bar__buttons .btn { padding-inline: 6px; }
   .drive-bar .phrase { white-space: nowrap; }
 }
+
+/* ================================================================
+   大きさと改行をそろえる（2.115.0、2026-12-31 ユーザー「ボタンサイズや入力欄のサイズが他とずれていてUIとして統一感がない」「テキストの意図しない改行とかも込みで」）
+   画面の中のボタン・入力欄・選択欄・タブは、全部 --control-h の高さ。新しい画面で高さを個別に決めない。
+   :where で弱くしてあるので、わざと大きくした物（製作ボタン・一時停止・ガンスミス台のタッチなど）はそちらが勝つ
+   ================================================================ */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  :root { --control-h: 32px; --control-h-sm: 26px; }
+}
+:where(:is(.panel, .guard-dialog) :is(.btn, .tab, .input, .select)) { min-height: var(--control-h); }
+:where(:is(.panel, .guard-dialog) :is(.btn--sm, .btn--small), .panel .craft-row__buttons .btn) { min-height: var(--control-h-sm); }
+:where(:is(.panel, .guard-dialog) .btn) { justify-content: center; }
+:where(.panel, .guard-dialog) :is(.input, .select) { padding-block: 0; }
+
+/* 日本語は語の途中や最後の1文字だけで折り返さない。短い名前・見出し・ボタンは、折り返すなら行の長さをそろえる */
+.panel, .guard-dialog, .tuning, .title-screen, .hud-task, .hud-toasts { word-break: auto-phrase; text-wrap: pretty; }
+:is(.panel, .guard-dialog, .tuning, .title-screen) :is(button, label, h2, h3, th),
+.tuning__name, .binding-name, .gunsmith__cell-note { text-wrap: balance; }
