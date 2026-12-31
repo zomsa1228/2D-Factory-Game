@@ -613,7 +613,7 @@ body.is-fps canvas { cursor: none; }
 .title-newgame, .guard-dialog, .mining { position: relative; }
 .ui-close-x {
   position: absolute; top: 6px; right: 6px; z-index: 3;
-  width: var(--control-h); height: var(--control-h); display: grid; place-items: center;
+  width: var(--control-h); height: var(--control-h); padding: 0; display: grid; place-items: center;
   background: rgba(20, 26, 32, 0.9); color: var(--ink, #e3e6e8);
   border: 1px solid var(--plate-edge, #3a4048); border-radius: var(--radius, 4px);
   font-size: 18px; line-height: 1; cursor: pointer;
