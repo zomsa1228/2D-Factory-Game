@@ -314,6 +314,8 @@
 /* 名前とシード、チュートリアルとオプション（数値エディタ）を横に並べる。
    見出しの行と欄の行を左右で共有する（subgrid）ので、片方の見出しが折り返しても、欄の上端と高さはそろう */
 .title-newgame__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+/* 始め方は3つあるので、縦長の画面ではオプションを下の段に回す */
+.title-newgame__pair--tutorial { grid-template-columns: minmax(0, 1fr); }
 .title-newgame__pair > .title-newgame__group { grid-row: span 2; grid-template-rows: subgrid; }
 
 .title-newgame__label {
@@ -546,6 +548,9 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   .title-screen.is-newgame .title-side { width: min(480px, 100%); }
   .title-newgame__sizes--biomes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+@media (min-width: 601px) {
+  .title-newgame__pair--tutorial { grid-template-columns: minmax(0, 4fr) minmax(0, 3fr); }
+}
 @media (orientation: landscape) and (max-height: 800px) {
   .title-newgame { gap: 8px; }
   .title-screen.is-newgame .title-brand__name { font-size: clamp(32px, calc(6 * var(--vw, 1vw)), 80px); }
@@ -575,6 +580,8 @@ body.is-touch:not(.is-pad) .title-hints { display: none; }
   .title-screen.is-newgame .title-side { width: min(420px, 100%); }
   .title-newgame__sizes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .title-newgame__sizes--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .title-newgame__sizes--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .title-newgame__pair--tutorial { grid-template-columns: minmax(0, 10fr) minmax(0, 9fr); }
   .title-newgame__sizes--biomes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .title-size__detail { display: none; }
   .title-newgame__sizes--biomes .title-size__detail { display: block; }

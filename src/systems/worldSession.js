@@ -104,3 +104,8 @@ export function seedFromText(text) {
   }
   return hash >>> 0;
 }
+
+/** ワールドを作るときに選ぶチュートリアルの始め方 [値, 名前, 説明]（2026-12-31 ユーザー決定） */
+export const TUTORIAL_MODES = [['guided', '案内あり', '課題と案内'], ['plain', '案内なし', '課題だけ'], ['skip', 'スキップ', 'Hub完成から']];
+/** 始め方をワールドの設定に直す（tutorial: false = 課題ごと飛ばす、guide: false = 課題は進めるが案内を出さない） */
+export const tutorialSettings = (mode) => ({ tutorial: mode !== 'skip', guide: mode !== 'plain' });
