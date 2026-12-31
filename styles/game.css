@@ -530,7 +530,7 @@ body:has(.panel-overlay:not([hidden])) .power-alert { visibility: hidden; }
   left: 50%;
   bottom: calc(10px + var(--safe-bottom));
   transform: translateX(-50%);
-  width: min(900px, calc(calc(100 * var(--vw, 1vw)) - 24px));
+  width: min(930px, calc(calc(100 * var(--vw, 1vw)) - 24px));
   background: var(--plate);
   border: 1px solid var(--plate-edge);
   border-top: 3px solid var(--amber);

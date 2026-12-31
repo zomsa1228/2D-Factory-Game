@@ -22,6 +22,27 @@ const uneven = (selector) => {
     const tops = [...range.getClientRects()].map((rect) => rect.top);
     if (Math.max(...tops) - Math.min(...tops) > 8) found.push(`折り返し: ${node.textContent}`);
   }
+  // 名前や表示が「…」で切れていない
+  for (const node of root.querySelectorAll('.craft-tile__name, .creative-item__name, .drive-bar__info, .fps-editor__group')) {
+    if (node.checkVisibility() && (node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 2)) found.push(`切れ: ${node.textContent}`);
+  }
+  // 同じ役目で並ぶ物は幅がそろう。装備の枠は左右それぞれ縦一列
+  for (const group of ['.fuel-buttons .btn', '.challenge-list .btn', '.challenge-levels .btn', '.choice-list__item', '.fps-editor__buttons .btn']) {
+    if (group.startsWith('.fps') && (innerWidth > 600 || innerWidth > innerHeight)) continue; // 縦のスマホだけ2列
+    const widths = [...root.querySelectorAll(group)].map((node) => node.getBoundingClientRect().width);
+    if (widths.length && Math.max(...widths) - Math.min(...widths) > 1) found.push(`幅が違う: ${group}`);
+  }
+  const boxes = (names) => names.map((slot) => root.querySelector(`.gear-slot--${slot} .gear-slot__box`)?.getBoundingClientRect().left).filter((left) => left !== undefined);
+  for (const column of [['head', 'body', 'back'], ['hand', 'parachute', 'foot']]) {
+    const lefts = boxes(column);
+    if (lefts.length && Math.max(...lefts) - Math.min(...lefts) > 1) found.push(`装備の枠のずれ: ${column}`);
+  }
+  for (const node of root.querySelectorAll('.phrase, .fps-editor__group')) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const tops = [...range.getClientRects()].map((rect) => rect.top);
+    if (node.checkVisibility() && Math.max(...tops) - Math.min(...tops) > 6) found.push(`折り返し: ${node.textContent}`);
+  }
   return found;
 };
 (async () => {
@@ -48,11 +69,11 @@ const uneven = (selector) => {
     await page.goto(`${base}index.html?creative=1&title=0&seed=12345`);
     await page.waitForFunction(() => window.game?.hud && game.player && game.loop?.tickCount > 3, null, { timeout: 120000 });
     await page.evaluate(() => { game.loadGuard.config.sustainSeconds = 1e9; game.story.fire = () => {}; game.logiComms.clear(); });
-    for (const [kind, label, tab] of [['save', 'セーブ'], ['options', '設定', 'settings'], ['options', '操作設定', 'controls'], ['creative', 'クリエイティブ'], ['map', 'マップ'], ['inventory', '持ち物'], ['hub', '納品']]) {
-      await page.evaluate(([k, t]) => { if (t) game.panels.optionsTab = t; game.panels.open(k); }, [kind, tab]);
+    for (const [kind, label, tab] of [['save', 'セーブ'], ['options', '設定', 'settings'], ['options', '操作設定', 'controls'], ['creative', 'クリエイティブ'], ['map', 'マップ'], ['inventory', '持ち物'], ['hub', '納品'], ['hub', 'クラフトテーブル', 'workbench'], ['hub', 'ショップ', 'shop']]) {
+      await page.evaluate(([k, t]) => { if (k === 'options') game.panels.optionsTab = t; if (k === 'hub') game.panels.hubTab = t ?? 'deliver'; game.panels.open(k); }, [kind, tab]);
       await check(label, '.panel');
     }
-    for (const [id, label] of [['truck_terminal', 'ターミナルの設定'], ['gun_workbench', 'ガンスミス台']]) {
+    for (const [id, label] of [['truck_terminal', 'ターミナルの設定'], ['gun_workbench', 'ガンスミス台'], ['equipment_workshop', '装備製作台'], ['challenge_terminal', 'チャレンジ端末'], ['transformer', '変圧器'], ['coal_generator', '石炭発電機']]) {
       await page.evaluate((type) => {
         const { x, z } = game.player.position;
         for (let d = 6; d < 60; d += 3) for (const [dx, dz] of [[d, 0], [0, d], [-d, 0], [0, -d]]) {
@@ -62,6 +83,20 @@ const uneven = (selector) => {
         throw new Error(`${type} を置けない`);
       }, id);
       await check(label, '.panel');
+    }
+    await page.evaluate(() => {
+      const { x, z } = game.player.position;
+      window.car = game.vehicles.spawn('truck', x + 4, z + 4, 0);
+      game.panels.open('vehicle', car.id);
+    });
+    await check('トラック', '.panel');
+    await page.evaluate(() => { game.panels.close(); game.enterVehicle(car); });
+    await page.waitForSelector('.drive-bar:not([hidden]) .phrase');
+    await check('運転の表示', '.drive-bar');
+    await page.evaluate(() => game.exitVehicle());
+    if (options.hasTouch) {
+      await page.evaluate(() => game.touch.openLayoutEditor());
+      await check('UI配置の調整', '.fps-editor__bar');
     }
   }));
   await browser.close();
