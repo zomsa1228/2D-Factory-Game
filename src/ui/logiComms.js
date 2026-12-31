@@ -91,7 +91,7 @@ export class LogiComms {
   takesPress(event) {
     if (!this.current || this.node.hidden) return false;
     if (!this.dialog && !this.card.contains(event.target)) {
-      if (!event.target.closest?.('canvas, .fps-zone')) return false;
+      if (!event.target.matches?.('canvas, .fps-zone, .fps-zone *, .hud-topright')) return false; // .hud-topright は、札が入っている列そのもの
       const card = this.card.getBoundingClientRect();
       if (event.clientX < card.left || event.clientX > card.right || event.clientY < card.top || event.clientY > card.bottom) return false;
     }

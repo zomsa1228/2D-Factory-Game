@@ -570,7 +570,9 @@ class Game {
       // ベンチマーク用のワールド: 前のセーブには触らない
     } else if (this.pendingWorld?.settings) {
       // 新しいワールド。前のワールドのブラウザ内セーブを上書きしておく
-      // 「チュートリアルなし」（#745）: 案内を出さず、フェーズ0を終えた状態から始める
+      // 「案内なし」: 課題は進めるが、光る印や手順の札を最後まで出さない
+      if (this.pendingWorld.settings.guide === false) this.hub.guide.off = true;
+      // 「スキップ」（#745・#768）: フェーズ0を終えた状態で、Hub の前から始める
       if (this.pendingWorld.settings.tutorial === false) {
         this.hub.skipTutorial();
         this.startWithHub();
@@ -936,7 +938,7 @@ class Game {
 
   resetWorld() {
     // 切った木なども元に戻すため、同じワールド設定で開き直す
-    this.switchWorld({ name: this.worldConfig.name, size: this.worldConfig.size, seed: this.worldConfig.seed, generator: this.worldConfig.generator, startBiome: this.worldConfig.startBiome, tuning: this.data.tuning });
+    this.switchWorld({ name: this.worldConfig.name, size: this.worldConfig.size, seed: this.worldConfig.seed, generator: this.worldConfig.generator, startBiome: this.worldConfig.startBiome, guide: !this.hub.guide.off, tuning: this.data.tuning });
   }
 
   /** セーブデータを適用する（saveSystem から呼ばれる） */

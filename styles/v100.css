@@ -1287,6 +1287,10 @@ body.is-compact-portrait .logi-comms:not(.is-dialog) { width: 230px; }
   .hud-toasts .logi-comms { margin-right: max(0px, calc(165px + min(420px, calc(100 * var(--vw, 1vw)) - 32px) / 2 - 50 * var(--vw, 1vw)), calc(50 * var(--vw, 1vw) + min(420px, calc(100 * var(--vw, 1vw)) - 32px) / 2 - var(--build-palette-left, 9999px) + 6px)); }
   body.is-guiding:has(.tutorial-guide.is-building) .hud-toasts .logi-comms { justify-self: start; margin-right: 0; }
 }
+/* 案内は左半分なので、幅のある横画面では、案内の右にふだんと同じ高さで出す（下の方位と時刻にかからない） */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
+  body.is-guiding:not(:has(.build-palette:not([hidden]))) .hud-toasts:not(:has(.toast:not([hidden]))) .logi-comms { margin-top: calc(68px - var(--guide-bottom, 36px)); }
+}
 
 /* どれか1つを選ぶ設定（変圧器・中継器、#690） */
 .choice-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; }
