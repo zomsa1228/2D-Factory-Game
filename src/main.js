@@ -44,6 +44,7 @@ import { CodexSystem } from './systems/codex.js';
 import { LandingScene } from './systems/landingScene.js';
 import { HubUpgrade } from './ui/giantHubUi.js';
 import { FactoryOverview } from './systems/factoryOverview.js';
+import { HowToNotice } from './ui/howto.js';
 import { TutorialGuide } from './ui/tutorialGuide.js';
 import { buildEscapePodModel } from './render/models.js';
 import { PortraitCompact } from './ui/portraitCompact.js';
@@ -511,6 +512,7 @@ class Game {
     this.miningDialog = new MiningDialog(this, uiRoot);
     this.logiComms = new LogiComms(this, uiRoot);
     this.tutorialGuide = new TutorialGuide(this, uiRoot); // チュートリアルの案内（#745）
+    this.howto = new HowToNotice(this, uiRoot); // ヒント集の印（#796）
     // スマホ縦画面のコンパクトUI（2026-12-10）
     this.portraitCompact = new PortraitCompact(this);
     // 採掘で押したとき: キャラが振り下ろし、画面を揺らして押したことを伝える（成功は強め、ずれは弱め）
@@ -711,6 +713,7 @@ class Game {
     this.enemies.reset();
     this.farm.loadFrom(null); // 新しいワールド: 近くに家畜の群れを置く
     this.codex.loadFrom(null);
+    this.howto?.loadFrom(null);
     this.restoreTrees([]);
     this.cameraRig.setDirection(0);
     this.cameraRig.camera.target.set(this.player.position.x, 0, this.player.position.z);
@@ -1239,6 +1242,7 @@ class Game {
     this.farm.loadFrom(saved.farm ?? null);
     this.enemies.reset(); // 敵の位置はセーブに残さず、湧き直す
     this.codex.loadFrom(saved.codex ?? null, saved.story ?? null);
+    this.howto?.loadFrom(saved.howto ?? null);
     this.moveToolsToHand(saved);
     if (typeof saved.cameraYaw === 'number') this.cameraRig.setView(saved.cameraYaw, saved.cameraPitch);
     else this.cameraRig.setDirection(saved.cameraDirection ?? 0);
@@ -2141,6 +2145,7 @@ class Game {
     if (planted && !this.creative) this.hotbar.consume(item, planted);
     this.fpAim?.playTool('use');
     if (planted) {
+      this.events.emit('farm:planted', { item });
       const cells = this.farm.plotCells(spot.x, spot.z); // 畑（2×2）の真ん中を向く
       this.handWork('plant', cells.reduce((sum, c) => sum + c.x + 0.5, 0) / cells.length, cells.reduce((sum, c) => sum + c.z + 0.5, 0) / cells.length);
     }
@@ -4043,6 +4048,7 @@ class Game {
     this.ending.update(deltaSeconds);
     this.miningDialog.updateFrame();
     this.tutorialGuide.update();
+    this.howto.update(deltaSeconds);
 
     this.scene.render();
     this.input.endFrame();

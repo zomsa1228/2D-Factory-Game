@@ -1176,6 +1176,118 @@ body.is-touch .build-camera .btn__short { display: block; font-size: 10px; line-
 .ending__record dd { margin: 4px 0 0; font-family: var(--font-mono); font-size: 16px; }
 .ending__note { margin: 0; max-width: 32em; font-size: 12px; line-height: 1.6; color: var(--ink-dim); }
 .ending__continue { min-height: calc(44px / var(--ui-zoom, 1)); padding: 8px 24px; }
+/* ---------- ヒント集（動く How To、#796。src/ui/howto.js） ---------- */
+.panel[data-kind="howto"] { width: min(1040px, 100%); grid-auto-rows: max-content; }
+.howto { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; }
+.howto__list { height: 0; min-height: 100%; /* 高さは右の中身に合わせる */ overflow-y: auto; overscroll-behavior: contain; }
+.howto__group { margin: 12px 0 4px; font-size: 13px; font-weight: 500; color: var(--line); }
+.howto__group:first-child { margin-top: 0; }
+.howto__row, .howto__step {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+  color: var(--ink-dim);
+  background: var(--well);
+  border: 0;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+.howto__row { margin-bottom: 2px; }
+.howto__row[aria-current="true"], .howto__step[aria-current] { color: var(--ink); background: var(--plate-raised); border-left-color: var(--line); }
+.howto__head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.howto__back { display: none; flex: none; white-space: nowrap; }
+.howto__title { margin: 0; font-size: 18px; line-height: 1.35; }
+.howto-fig { box-sizing: border-box; max-width: calc(54 * var(--vh, 1vh) * 360 / 210); background: var(--well); border: 1px solid var(--plate-edge); }
+.howto-fig svg { display: block; width: 100%; height: auto; overflow: hidden; font-family: var(--font-body); }
+.howto-fig__view { display: block; padding: 2px 10px; font-size: 12px; color: var(--ink-dim); }
+.howto-fig__text { font-size: 12px; }
+.howto-fig__text.is-big { font-size: 15px; }
+.howto__player { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; }
+.howto__player:empty { display: none; }
+.howto__steps { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.howto__step { align-items: baseline; gap: 8px; background: none; }
+.howto__count { flex: none; font-family: var(--font-mono); font-size: 13px; }
+.howto__step[aria-current] .howto__count { color: var(--line); }
+.howto__crumbs { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 8px; }
+.howto__crumbs span { padding: 1px 8px; font-size: 12px; color: var(--ink-dim); background: var(--well); border: 1px solid var(--plate-edge); }
+.howto__crumbs span:last-child { color: var(--line); border-color: var(--line-dim, #3f6b7f); }
+.howto__ask { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
+.howto__text { margin: 0 0 8px; font-size: 14px; line-height: 1.6; }
+.howto__answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 6px; }
+.panel .howto__answer { justify-content: flex-start; gap: 8px; padding-block: 6px; text-align: left; }
+.howto__lamp { flex: none; width: 14px; height: 14px; border: 1px solid #0b0f12; }
+/* 幅の足りない画面: 一覧と中身を切り替える */
+@media (max-width: 900px) {
+  .panel[data-kind="howto"] { width: min(620px, 100%); }
+  .howto { grid-template-columns: minmax(0, 1fr); }
+  .howto__list { height: auto; min-height: 0; overflow: visible; }
+  .howto.is-detail .howto__list, .howto:not(.is-detail) .howto__view { display: none; }
+  .howto__back { display: inline-flex; }
+}
+@media (orientation: portrait) and (max-width: 600px) { .howto-fig { max-width: none; margin-inline: -10px; border-inline: 0; } } /* 図の中の字が小さくならないよう、枠の端まで使う */
+/* 横画面のスマホ: 図の右に文を並べて、送らずに読めるようにする */
+@media (orientation: landscape) and (max-height: 520px) {
+  .panel[data-kind="howto"] { width: 100%; }
+  .howto__list { columns: 2; column-gap: 12px; }
+  .howto__group { break-after: avoid; }
+  .howto__row { break-inside: avoid; }
+  .howto__cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+  .howto-fig { max-width: none; }
+  .howto__player:first-child, .howto__crumbs { margin-top: 0; }
+}
+
+/* 課題の札の下に出す How To の印。位置は howto.js */
+.howto-mark {
+  position: absolute;
+  z-index: 29;
+  box-sizing: border-box;
+  display: flex;
+  width: max-content;
+  max-width: min(320px, calc(100 * var(--vw, 1vw) - 20px));
+  min-height: calc(var(--close-size) + 2 * var(--close-gap) + 2px); /* ✕の上下の間を、ほかの画面と同じにする */
+  background: var(--plate);
+  border: 1px solid var(--line);
+  pointer-events: auto;
+}
+.howto-mark[hidden] { display: none; }
+.howto-mark__open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px calc(var(--close-size) + 2 * var(--close-gap)) 4px 12px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  text-wrap: balance;
+  word-break: auto-phrase;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-left: 3px solid var(--line);
+  cursor: pointer;
+}
+.howto-mark__open .icon { flex: none; color: var(--line); }
+.howto-mark__pad { display: block; font-size: 12px; color: var(--ink-dim); }
+/* 通知と電力不足の表示は、印に当たるときだけ印の下から並べる（量は howto.js の makeRoom） */
+.hud-toasts { translate: 0 var(--howto-toasts, 0px); }
+.power-alert { margin-top: var(--howto-alert, 0px); }
+body.is-compact-portrait.is-guiding .power-alert { top: calc(var(--guide-bottom, 74px) + 4px); }
+@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  .howto-mark { max-width: min(270px, calc(100 * var(--vw, 1vw) - 16px)); }
+  .howto-mark__open { padding-left: 8px; gap: 6px; font-size: 12px; }
+}
+/* 横画面の建築中は、右の建築メニューの手前で折り返す */
+@media (orientation: landscape) and (max-height: 520px) {
+  body:has(.build-palette:not([hidden])) .howto-mark { max-width: min(270px, calc(var(--build-palette-left, 9999px) - 16px - var(--safe-left, 0px))); }
+}
 /* ---------- チュートリアルの案内（2.26.0、#745。src/ui/tutorialGuide.js） ---------- */
 .tutorial-guide {
   position: absolute;

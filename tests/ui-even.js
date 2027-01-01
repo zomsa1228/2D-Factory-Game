@@ -119,6 +119,10 @@ const zoomText = () => {
       }, id);
       await check(label, '.panel');
     }
+    for (const [id, label] of [[null, 'ヒント集'], ['split', 'How To'], ['stuck', '困ったとき']]) {
+      await page.evaluate((howto) => game.panels.open('howto', howto), id);
+      await check(label, '.panel');
+    }
     // 採掘: 数字は1行、枠は画面の中
     await page.evaluate(() => {
       game.panels.close();

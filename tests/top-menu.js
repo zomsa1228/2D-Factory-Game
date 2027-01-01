@@ -5,7 +5,7 @@ const TARGETS = [
   ['PC', { viewport: { width: 1366, height: 768 } }], ['pad', { viewport: { width: 1280, height: 720 } }],
   ['縦', devices['iPhone 13']], ['横', devices['iPhone 13 landscape']], ['小さい縦', small(320, 568)], ['小さい横', small(568, 320)], ['iPad', devices['iPad Mini']],
 ];
-const ITEMS = ['一時停止', 'セーブ', '電力', '図鑑', 'クリエイティブ', 'ゲームに戻る'];
+const ITEMS = ['一時停止', 'セーブ', '電力', '図鑑', 'ヒント集', 'クリエイティブ', 'ゲームに戻る'];
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   let fails = 0;
@@ -64,13 +64,13 @@ const ITEMS = ['一時停止', 'セーブ', '電力', '図鑑', 'クリエイテ
 
     await press('.btn--menu');
     await page.waitForTimeout(500);
-    check('中身は6つ', (await page.evaluate(() => [...document.querySelectorAll('.menu-grid .btn')].map((n) => n.innerText.trim()))).join() === ITEMS.join());
+    check('中身は7つ', (await page.evaluate(() => [...document.querySelectorAll('.menu-grid .btn')].map((n) => n.innerText.trim()))).join() === ITEMS.join());
     check('メニューが画面の中・文字が切れない', (await outside('.panel, .menu-grid .btn')).length === 0, (await outside('.panel, .menu-grid .btn')).join());
     if (process.env.OUT_DIR) await page.screenshot({ path: `${process.env.OUT_DIR}/top-menu-${name}.png` });
     check('開いただけでは止まらない', await page.evaluate(() => !game.pause.paused && !game.loop.paused));
     await press('.menu-grid .btn--primary');
     check('ゲームに戻る', await until(() => !game.panels.isOpen && document.querySelector('.panel-overlay').hidden));
-    for (const [label, panel] of [['セーブ', 'save'], ['電力', 'power'], ['図鑑', 'codex'], ['クリエイティブ', 'creative']]) {
+    for (const [label, panel] of [['セーブ', 'save'], ['電力', 'power'], ['図鑑', 'codex'], ['ヒント集', 'howto'], ['クリエイティブ', 'creative']]) {
       await press('.btn--menu');
       await press(`.menu-grid .btn:has-text("${label}")`);
       check(`${label}を開く`, await kind() === panel, String(await kind()));

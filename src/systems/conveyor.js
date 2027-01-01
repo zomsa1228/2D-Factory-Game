@@ -124,6 +124,7 @@ export class ConveyorSystem {
 
     // 角のベルト: 平らなベルトで、背面からは入らず片方の側面だけから入るものはカーブとして描く（見た目だけ）
     const curveChanged = [];
+    let sideBlocked = 0; // 横から突き当てて、品物が入らないベルト
     for (const building of buildings.values()) {
       const def = this.data.buildings.get(building.typeId);
       if (def.kind !== 'belt') continue;
@@ -136,11 +137,14 @@ export class ConveyorSystem {
       // 横からの合流（サイドロード）は不可（2026-12-05 ユーザー）。後ろが空で片側だけのとき（角）だけ横から入る
       const sources = this.inLinks.get(building.id) ?? [];
       building.sideLocked = !(shapeKind(building) === 'flat' && !sources[0] && Boolean(sources[1]) !== Boolean(sources[2]));
+      if (building.sideLocked) sideBlocked += [sources[1], sources[2]].filter((source) => source && this.data.buildings.get(source.typeId).kind === 'belt').length;
       if ((building.curve ?? 0) !== curve) {
         building.curve = curve;
         curveChanged.push(building);
       }
     }
+    if (sideBlocked > (this.sideBlocked ?? 0)) this.factory.events?.emit('conveyor:sideBlocked', sideBlocked);
+    this.sideBlocked = sideBlocked;
     if (curveChanged.length) this.factory.events?.emit('conveyor:curveChanged', curveChanged);
 
     this.rebuildRuns();
