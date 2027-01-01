@@ -237,6 +237,18 @@ export function toTouch(px) {
   return toUi(px) / touchScale;
 }
 
+/**
+ * 文字サイズ設定が掛かった iPhone のアプリでは、大きさを決めた要素は決めたとおりに出るのに、親から受け継ぐ要素（<dd> の中の <span> など）だけが
+ * 約1.7倍になる（2026-12-31 ユーザーのスクショ: 採掘の「毎分89個」）。そこで、決めた大きさを --fs にも入れ、
+ * 大きさを決めていない要素にも var(--fs) で同じ値を直接決める。大きさは変わらず、「受け継ぐ文字」だけが無くなる
+ */
+let leafSizes = null;
+function declareLeafSizes() {
+  leafSizes = document.createElement('style');
+  leafSizes.textContent = ':where(body *:not(svg *)) { font-size: var(--fs); } :where(body *)::before, :where(body *)::after { font-size: var(--fs); }';
+  document.head.prepend(leafSizes); // どの指定よりも弱く
+}
+
 /** 読み込んだ CSS の文字の大きさに、「文字の大きさ」の設定と拡大の打ち消しを当てる */
 function applyTextScale() {
   const k = isTextZoomed() ? textZoom.k : 1;
@@ -247,7 +259,9 @@ function applyTextScale() {
   else root.style.setProperty('--text-f', textFactor().toFixed(4));
   const art = 1 / k;
   const touch = text / touchScale;
-  if (Math.abs(text - fontFactor) < 0.002 && Math.abs(art - artFactor) < 0.002 && Math.abs(touch - touchFactor) < 0.002) return;
+  const zoomed = isTextZoomed() && !leafSizes;
+  if (zoomed) declareLeafSizes();
+  if (!zoomed && Math.abs(text - fontFactor) < 0.002 && Math.abs(art - artFactor) < 0.002 && Math.abs(touch - touchFactor) < 0.002) return;
   fontFactor = text;
   artFactor = art;
   touchFactor = touch;
@@ -262,12 +276,19 @@ function applyTextScale() {
       let original = fontOriginals.get(style);
       if (!original) {
         const declared = declaredFontSize(style);
+        if (leafSizes && declared?.value === 'inherit') { // 親の大きさを使う指定も、受け継がずに同じ値を直接書く
+          style.setProperty('--fs', 'inherit');
+          style.setProperty('font-size', 'var(--fs)', declared.priority);
+          return;
+        }
         if (!declared || RELATIVE_FONT.test(declared.value) || !ABSOLUTE_FONT.test(declared.value)) return;
         original = { ...declared, art: ART_TEXT.test(selector), touch: TOUCH_TEXT.test(selector) };
         fontOriginals.set(style, original);
       }
       const factor = original.art ? art : original.touch ? touch : text;
-      style.setProperty('font-size', factor === 1 ? original.value : `calc((${original.value}) * ${factor.toFixed(4)})`, original.priority);
+      const size = factor === 1 ? original.value : `calc((${original.value}) * ${factor.toFixed(4)})`;
+      style.setProperty('font-size', size, original.priority);
+      if (leafSizes) style.setProperty('--fs', size, original.priority);
     });
   }
 }

@@ -607,21 +607,28 @@ body.is-fps canvas { cursor: none; }
 .hud-clock--mobile[hidden] { display: none !important; }
 
 /* 右上の✕（全画面の決まり、2026-12-09） */
-.panel__header > .panel__close { margin-left: auto; flex-shrink: 0; }
 .panel { position: relative; }
-.panel__close--float { position: absolute; top: 8px; right: 8px; z-index: 2; }
 
 /* 自前の画面（タイトルの下位画面・確認ダイアログ・採掘）の✕ */
 .title-newgame, .guard-dialog, .mining { position: relative; }
 .ui-close-x {
-  position: absolute; top: 6px; right: 6px; z-index: 3;
-  width: var(--control-h); height: var(--control-h); padding: 0; display: grid; place-items: center;
+  /* 大きさと位置は全画面で同じ。画面ごとに変えない。スマホで 0.8 倍に縮める画面（--ui-zoom）では、その分を割り戻す */
+  position: absolute; z-index: 3;
+  top: calc(var(--close-gap) / var(--ui-zoom, 1)); right: calc(var(--close-gap) / var(--ui-zoom, 1));
+  width: calc(var(--close-size) / var(--ui-zoom, 1)); height: calc(var(--close-size) / var(--ui-zoom, 1));
+  box-sizing: border-box; padding: 0; display: grid; place-items: center;
   background: rgba(20, 26, 32, 0.9); color: var(--ink, #e3e6e8);
   border: 1px solid var(--plate-edge, #3a4048); border-radius: var(--radius, 4px);
   font-size: 18px; line-height: 1; cursor: pointer;
 }
+.ui-close-x > .icon { width: calc(18px / var(--ui-zoom, 1)); height: calc(18px / var(--ui-zoom, 1)); }
+.is-touch .ui-close-x::after { content: ''; position: absolute; inset: -8px; } /* 押せる範囲は44px */
+/* ✕の場所を空ける: 見出しは✕の左まで。続く中身は✕の下から始まる */
+.panel, .guard-dialog, .mining { --close-room: calc((var(--close-size) + var(--close-gap)) / var(--ui-zoom, 1)); }
+.panel__header { box-sizing: border-box; min-height: calc(var(--close-room) - 4px); padding-right: var(--close-room); }
+.guard-dialog:has(> .ui-close-x) > :is(.guard-dialog__eyebrow, .guard-dialog__title) { padding-right: calc(var(--close-room) - 8px); }
+.mining__title { box-sizing: border-box; width: 100%; min-height: calc(var(--close-room) - 8px); padding-inline: var(--close-room); display: grid; place-items: center; text-align: center; text-wrap: balance; }
 .ui-close-x:hover { border-color: var(--amber, #f2a33a); color: var(--amber, #f2a33a); }
-.title-newgame .ui-close-x { top: 18px; right: 18px; }
 
 /* スマホでも負荷表示（F3）を出す（2026-12-09 ユーザー「スマホでもf3の表示出せよ」）。オプションの「負荷表示」で切り替え */
 .is-touch .hud-perf:not([hidden]) {
@@ -669,12 +676,12 @@ body.is-fps canvas { cursor: none; }
   background: rgba(6, 8, 10, 0.72);
 }
 .bench-result__panel {
-  position: relative; width: min(760px, 100%); max-height: calc(100% - 8px); overflow: auto;
+  position: relative; box-sizing: border-box; width: min(794px, 100%); max-height: calc(100% - 8px); overflow: auto;
   padding: 16px 16px 14px; background: rgba(18, 22, 27, 0.98); color: var(--ink, #e3e6e8);
   border: 1px solid var(--plate-edge, #3a4048); border-top: 3px solid var(--amber, #f2a33a); border-radius: var(--radius, 4px);
   font-size: 13px;
 }
-.bench-result__title { margin: 0 44px 8px 0; font-size: 18px; letter-spacing: 0.06em; }
+.bench-result__title { margin: 0 var(--close-size) 8px 0; font-size: 18px; letter-spacing: 0.06em; }
 .bench-result__stopped { color: #f0b36a; margin: 0 0 8px; }
 .bench-common { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0 0 10px; }
 .bench-common dt { color: #9aa3ab; }
@@ -1177,7 +1184,7 @@ body.is-touch .build-camera .btn__short { display: block; font-size: 10px; line-
   top: calc(226px + var(--safe-top));
   width: min(310px, calc(100% - 20px));
   box-sizing: border-box;
-  padding: 10px 40px 12px 14px;
+  padding: 10px 52px 12px 14px;
   color: var(--ink);
   background: var(--plate);
   border: 1px solid var(--plate-edge);
@@ -1185,7 +1192,6 @@ body.is-touch .build-camera .btn__short { display: block; font-size: 10px; line-
   pointer-events: auto;
 }
 .tutorial-guide[hidden] { display: none; }
-.tutorial-guide .ui-close-x { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; min-width: 0; min-height: 0; padding: 0; }
 .tutorial-guide__head { display: flex; gap: 10px; align-items: baseline; font-size: 12px; color: var(--amber); }
 .tutorial-guide__count { font-family: var(--font-mono); color: var(--ink-dim); }
 .tutorial-guide__goal { margin: 1px 0 6px; font-size: 13px; color: var(--ink-dim); }
@@ -1227,7 +1233,7 @@ body.is-touch .tutorial-guide:not(.is-inline) { top: calc(178px + var(--safe-top
   .tutorial-guide:not(.is-inline) { top: calc(150px + var(--safe-top)); left: 8px; width: calc(100% - 16px); }
 }
 @media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
-  .tutorial-guide { padding: 5px 38px 6px 10px; }
+  .tutorial-guide { padding: 5px 40px 6px 10px; }
   .tutorial-guide__head { display: inline-flex; margin-right: 8px; }
   .tutorial-guide__goal { display: inline; margin: 0; font-size: 12px; }
   .tutorial-guide__text { font-size: 13px; line-height: 1.45; }
@@ -1314,11 +1320,6 @@ html body:not(.is-touch):has(.build-palette:not([hidden])) #ui-root > .sonar-sta
 /* 運転中: 手に持った道具の説明が、運転の表示の後ろに重なって出ないようにする（2.46.0） */
 #ui-root:has(.drive-bar:not([hidden])) .hud-hotbar-label { display: none; }
 
-/* スマホの採掘中: HP の数字は✕を避ける（2.46.0） */
-@media (orientation: landscape) and (max-height: 520px) {
-  body.is-touch .mining__hp { padding-right: 36px; }
-}
-
 /* ほかの画面のずれ（2.115.1、2026-12-31 ユーザー「他のUiでも似た問題ある」） */
 /* 燃料を入れるボタン: 名前の長さで幅が変わらないよう、同じ幅の列に並べる */
 /* 前はスマホだけ56pxだった。2.115.0 から、ほかのボタンと同じ高さにする */
@@ -1326,9 +1327,13 @@ html body:not(.is-touch):has(.build-palette:not([hidden])) #ui-root > .sonar-sta
 .fuel-buttons { display: grid; align-items: stretch; grid-template-columns: repeat(auto-fill, minmax(min(204px, 100%), 1fr)); }
 .fuel-buttons .btn { padding-inline: 4px; font-size: 12px; letter-spacing: -0.02em; }
 /* 3つ並ぶ物は、狭い画面でも2つ＋1つに分けない */
-.machine-flow:has(> .buffer:nth-child(3):last-child) > .buffer { flex-basis: 90px; }
+.machine-flow:has(> .buffer:nth-child(3):last-child) > .buffer { flex-basis: 84px; }
 .choice-list:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .choice-list:has(> :nth-child(3):last-child) .choice-list__item { padding-inline: 8px; }
+/* 縦のスマホでは、説明の付いた選択肢を縦に並べる（3列だと説明が3段に折り返す） */
+@media (orientation: portrait) and (max-width: 600px) {
+  .choice-list:has(> :nth-child(3):last-child) { grid-template-columns: 1fr; }
+}
 /* 品物の名前は「…」で切らず、2段まで使って全部出す */
 .craft-grid:not(.craft-grid--wide) { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); }
 .craft-grid:not(.craft-grid--wide) .craft-tile { aspect-ratio: auto; height: 100%; min-height: 74px; padding: 10px 2px 3px; }
@@ -1385,6 +1390,11 @@ html body.is-touch.is-driving .drive-bar .drive-bar__info { display: block; max-
 /* 幅の狭いスマホ: 速度の欄を詰めて、路面や積み荷の言葉を途中で切らない */
 @media (orientation: portrait) and (max-width: 359px) {
   .fuel-buttons { grid-template-columns: 1fr 1fr; }
+  .fuel-buttons .btn { text-wrap: balance; }
+  .binding-table .binding-slot { min-width: 3.6em; font-size: 12px; }
+  .xfer-split__row { gap: 4px; }
+  .xfer-split__row .btn { min-width: 40px; padding-inline: 4px; }
+  .xfer-split__num { width: 4em; }
   body.is-touch.is-driving .drive-bar { gap: 6px; }
   .drive-bar__speed { font-size: 20px; min-width: 1.6em; }
   .drive-bar__text { font-size: 11px; }
@@ -1398,7 +1408,7 @@ html body.is-touch.is-driving .drive-bar .drive-bar__info { display: block; max-
    :where で弱くしてあるので、わざと大きくした物（製作ボタン・一時停止・ガンスミス台のタッチなど）はそちらが勝つ
    ================================================================ */
 @media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
-  :root { --control-h: 32px; --control-h-sm: 26px; }
+  :root { --control-h: 32px; --control-h-sm: 26px; --close-size: 28px; }
 }
 :where(:is(.panel, .guard-dialog) :is(.btn, .tab, .input, .select)) { min-height: var(--control-h); }
 :where(:is(.panel, .guard-dialog) :is(.btn--sm, .btn--small), .panel .craft-row__buttons .btn) { min-height: var(--control-h-sm); }
@@ -1406,6 +1416,12 @@ html body.is-touch.is-driving .drive-bar .drive-bar__info { display: block; max-
 :where(.panel, .guard-dialog) :is(.input, .select) { padding-block: 0; }
 
 /* 日本語は語の途中や最後の1文字だけで折り返さない。短い名前・見出し・ボタンは、折り返すなら行の長さをそろえる */
-.panel, .guard-dialog, .tuning, .title-screen, .hud-task, .hud-toasts { word-break: auto-phrase; text-wrap: pretty; }
+:is(.panel, .guard-dialog, .tuning, .title-screen, .hud-task, .hud-toasts, .mining, .tutorial-guide, .fps-editor__bar, .drive-bar, .bench-result) { word-break: auto-phrase; text-wrap: pretty; }
+/* Safari（iPhone）は auto-phrase を知らず、語の途中で折り返す。短い名前・数値・ボタンは「・」「（」「、」と空白だけで折り返し、
+   それでも入らない長い語だけを途中で折り返す。長い説明文はふつうに折り返す（2.118.5） */
+@supports not (word-break: auto-phrase) {
+  :is(.panel, .guard-dialog, .tuning, .title-screen, .fps-editor__bar) :is(button, label, h2, h3, th, dt, dd),
+  :is(.buffer__label, .buffer__value, .binding-name, .choice-list__note, .task-head__index, .route-item__note, .mining__bonus, .hud-task__name) { word-break: keep-all; overflow-wrap: anywhere; }
+}
 :is(.panel, .guard-dialog, .tuning, .title-screen) :is(button, label, h2, h3, th),
 .tuning__name, .binding-name, .gunsmith__cell-note { text-wrap: balance; }

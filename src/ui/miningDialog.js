@@ -32,6 +32,7 @@ export class MiningDialog {
     this.rate = el('span', { class: 'num' });
     this.combo = el('span', { class: 'num' });
     this.mined = el('span', { class: 'num' });
+    this.minedBonus = el('small', { class: 'mining__mined-bonus' });
     this.efficiency = el('span', { class: 'num' });
     this.speedFill = el('div', { class: 'mining__speed-fill' });
     this.note = el('p', { class: 'mining__note' });
@@ -45,9 +46,9 @@ export class MiningDialog {
     ]);
 
     const stats = el('dl', { class: 'mining__stats' }, [
-      el('div', {}, [el('dt', { text: '採掘済み' }), el('dd', {}, [this.mined])]),
+      el('div', {}, [el('dt', { text: '採掘済み' }), el('dd', {}, [this.mined, this.minedBonus])]),
       el('div', {}, [el('dt', { text: '連続成功' }), el('dd', {}, [this.combo])]),
-      el('div', {}, [el('dt', { text: 'ペース' }), el('dd', {}, [this.rate])]),
+      el('div', {}, [el('dt', { text: '毎分' }), el('dd', {}, [this.rate])]),
       el('div', {}, [el('dt', { text: '成功率' }), el('dd', {}, [this.efficiency])]),
     ]);
 
@@ -108,8 +109,8 @@ export class MiningDialog {
   }
 
   flash({ hit, taken = 1, bonus = 0, repeat = false }) {
-    // 1個は必ず取れる。拍に合えば「成功 +2」のようにボーナス込みの数を出す
-    this.judge.textContent = taken <= 0 ? '満杯' : hit ? `成功 +${taken}` : `+${taken}`;
+    // 1個は必ず取れる。拍に合えば「成功」と「+2」の2段でボーナス込みの数を出す
+    this.judge.textContent = taken <= 0 ? '満杯' : hit ? `成功\n+${taken}` : `+${taken}`;
     this.judge.dataset.result = hit ? 'hit' : repeat ? 'hit' : 'miss';
     this.judge.classList.remove('is-pop');
     void this.judge.offsetWidth; // アニメーションを再生し直す
@@ -134,16 +135,17 @@ export class MiningDialog {
     const scale = 1 + (1 - mining.beatPhase) * 1.6;
     this.ring.style.transform = `translate(-50%, -50%) scale(${scale})`;
 
-    this.rate.textContent = `毎分${formatNumber(mining.itemsPerMinute, 0)}個`;
+    this.rate.textContent = `${formatNumber(mining.itemsPerMinute, 0)}個`;
     this.combo.textContent = `${mining.combo}`;
-    this.mined.textContent = mining.bonusCount ? `${mining.minedCount}（ボーナス${mining.bonusCount}）` : `${mining.minedCount}`;
+    this.mined.textContent = `${mining.minedCount}`;
+    this.minedBonus.textContent = mining.bonusCount ? `ボーナス${mining.bonusCount}` : '';
     this.efficiency.textContent = `${Math.round(mining.efficiency * 100)}%`;
     this.updateHp();
 
     // 次の成功で取れるボーナスと、次の段階までの連続成功
     const { comboPerExtraBonus = 5, maxBonusItems = 3 } = mining.config;
     const next = mining.nextBonus;
-    this.bonusLabel.textContent = `拍に合わせると +1 に加えてボーナス +${next}${next >= maxBonusItems ? '（最大）' : ''}`;
+    this.bonusLabel.textContent = `拍に合うと +1 とボーナス +${next}${next >= maxBonusItems ? '（最大）' : ''}`;
     const ratio = next >= maxBonusItems ? 1 : (mining.combo % comboPerExtraBonus) / comboPerExtraBonus;
     this.speedFill.style.width = `${Math.max(4, ratio * 100)}%`;
 
