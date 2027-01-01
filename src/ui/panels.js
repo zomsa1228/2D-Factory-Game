@@ -3171,8 +3171,9 @@ export class Panels {
     const slider = (key, label, min, max, step, format = (value) => `${Number(value).toFixed(1)}×`) => {
       const value = el('span', { class: 'sound-settings__value options-value', text: format(settings.get(key)) });
       const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(settings.get(key)), 'aria-label': label, oninput: (event) => {
-        value.textContent = format(event.target.value);
-        settings.set(key, Number(event.target.value));
+        const next = Number(event.target.value); // 入力欄の値は文字なので、表示にも数にしてから渡す
+        value.textContent = format(next);
+        settings.set(key, next);
       } });
       return el('label', { class: 'field sound-settings__row options-row' }, [el('span', { text: label }), input, value]);
     };
