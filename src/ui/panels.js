@@ -3192,7 +3192,7 @@ export class Panels {
         check('invertX', '左右を反転する'),
         check('invertY', '上下を反転する'),
         check('firstPersonView', `一人称視点で遊ぶ（${guideText('<kb>{view} キー・右上の目のボタン</kb><touch>{view} ボタン</touch><pad>{view}</pad>')}でも切り替え）`, (on) => game.fpAim?.toggleView(on)),
-        slider('cameraHeight', '近いときのカメラの高さ', CAMERA_HEIGHT_RANGE.min, CAMERA_HEIGHT_RANGE.max, 0.1, (value) => `+${value.toFixed(1)}`),
+        slider('nearCameraHeight', '近いときのカメラの高さ', CAMERA_HEIGHT_RANGE.min, CAMERA_HEIGHT_RANGE.max, 0.1, (value) => (value <= CAMERA_HEIGHT_RANGE.min ? '足元' : value >= CAMERA_HEIGHT_RANGE.max ? '顔' : value.toFixed(1))),
         slider('fpFov', '一人称の視野角', FP_FOV_RANGE.min, FP_FOV_RANGE.max, 1, (value) => `${value}°`),
         slider('fpMotion', '一人称の揺れと傾き', 0, 100, 10, (value) => `${value}%`),
         check('driveCameraFollow', '運転中はカメラを車の後ろに回す'),

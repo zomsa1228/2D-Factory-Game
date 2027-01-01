@@ -28,6 +28,7 @@ const NEAR_SECONDS = 0.2; // 透かす動きとの切り替わり
 const NEAR_MARGIN = 0.3; // 物の手前に空ける距離
 const NEAR_SIDE = 0.22; // 左右と下の線をずらす幅
 const NEAR_RADIUS_MIN = 0.3;
+const NEAR_FLOOR = NEAR_MARGIN + NEAR_SIDE; // 足元の高さから、カメラをこれより下げない
 
 const VIEW_GROUP = 2;
 const VIEW_NEAR = 0.02;
@@ -82,7 +83,8 @@ export class CameraRig {
     // 近いときは、建物や地形の手前で止まる。reachFrom(from, to) は、さえぎられずに進める割合（main.js が渡す）。
     // Babylon.js の camera.checkCollisions はメッシュごとの判定で、まとめ描き（thin instance）の設備に当たらないので使えない
     this.reachFrom = null;
-    this.raise = 0; // 近いときに、距離と角度を変えずに真上へ上げる高さ（設定 cameraHeight。main.js が入れる）
+    this.focusHeight = 1.5; // 近いときに見る点の、足元からの高さ。カメラも同じだけ上下する（設定 nearCameraHeight。main.js が入れる）
+    this.freeRadius = 0; // 建物や地形で止める前の距離
     this.near = 0; // 近いときの動きへの切り替わり（0 → 1）
     this.nearRadius = Infinity; // 建物や地形の手前で止めた距離
     this.tooClose = false; // 止めた所が主人公に近すぎるので、主人公を隠す
@@ -466,7 +468,7 @@ export class CameraRig {
 
   /** 寄りの度合い（closeness: 既定の距離 → 全身、faceness: 全身 → 顔）と、見る点を上げる高さ */
   updateCloseness(deltaSeconds) {
-    const { zoomDefault, closeZoom, zoomMin, closeFocusHeight, faceAboveNeck } = this.config;
+    const { zoomDefault, closeZoom, zoomMin, faceAboveNeck } = this.config;
     const rate = 1 - Math.exp(-deltaSeconds * 10);
     const ease = (now, from, to) => {
       const want = this.mode === 'play' ? Math.min(1, Math.max(0, (from - this.zoom) / (from - to))) : 0;
@@ -475,8 +477,12 @@ export class CameraRig {
     };
     this.closeness = ease(this.closeness, zoomDefault, closeZoom);
     this.faceness = ease(this.faceness, closeZoom, zoomMin);
-    const close = (closeFocusHeight + this.raise) * this.closeness;
-    const wantLift = close + (this.headHeight + faceAboveNeck - close) * this.faceness;
+    const face = this.headHeight + faceAboveNeck;
+    // 足元を見る設定で見上げると、カメラが地面に潜る。顔の高さまでは、寄せる代わりに真上へ逃がす
+    const aboveFloor = NEAR_FLOOR - this.freeRadius * Math.cos(this.playBeta());
+    const focus = Math.max(this.focusHeight, Math.min(face, aboveFloor));
+    const close = focus * this.closeness;
+    const wantLift = close + (face - close) * this.faceness;
     // 顔の近くでしゃがんだときなどに、見る点が一度に跳ばないようにする
     const lift = this.faceness ? this.closeLift + (wantLift - this.closeLift) * (1 - Math.exp(-deltaSeconds * 10)) : wantLift;
     this.camera.target.y += lift - this.closeLift;
@@ -492,6 +498,7 @@ export class CameraRig {
       return;
     }
     const wanted = camera.radius;
+    const floor = camera.target.y - this.closeLift + NEAR_MARGIN; // 足元を見ているときに、立っている地面で止まらないように
     const sin = Math.sin(camera.beta);
     const back = new Vector3(Math.cos(camera.alpha) * sin, Math.cos(camera.beta), Math.sin(camera.alpha) * sin);
     const right = this.groundRight();
@@ -500,7 +507,9 @@ export class CameraRig {
     for (const [side, down] of [[0, 0], [NEAR_SIDE, 0], [-NEAR_SIDE, 0], [0, NEAR_SIDE]]) {
       const from = new Vector3(camera.target.x + right.x * side, camera.target.y - down, camera.target.z + right.z * side);
       const full = wanted + NEAR_MARGIN;
-      clear = Math.min(clear, this.reachFrom(from, from.add(back.scale(full))) * full - NEAR_MARGIN);
+      const to = from.add(back.scale(full));
+      from.y = Math.max(from.y, floor);
+      clear = Math.min(clear, this.reachFrom(from, to) * full - NEAR_MARGIN);
     }
     clear = Math.max(NEAR_RADIUS_MIN, clear);
     this.nearRadius = Math.min(wanted, clear <= this.nearRadius ? clear : this.nearRadius + (clear - this.nearRadius) * (1 - Math.exp(-deltaSeconds * 5)));
@@ -577,6 +586,7 @@ export class CameraRig {
       // 見ている点で、縦に halfHeight×2 ブロックが映る距離
       // 構えは画角を狭めて寄せる（カメラの位置は変えないので、建物の中に入らない）
       camera.radius = halfHeight / Math.tan(this.baseFov / 2);
+      this.freeRadius = camera.radius;
       camera.fov = 2 * Math.atan(Math.tan(this.baseFov / 2) / this.ads);
       if (this.mode !== 'play') this.clampRadiusAboveGround();
       this.stopBeforeSolids(deltaSeconds);

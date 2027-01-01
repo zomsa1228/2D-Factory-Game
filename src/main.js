@@ -490,9 +490,9 @@ class Game {
       applyUiInsets(settings);
       setViewScaleSetting(settings.get('uiScale'), settings.get('textScale'));
       this.cameraRig.fpFovDegrees = settings.get('fpFov');
-      this.cameraRig.raise = settings.get('cameraHeight');
+      this.cameraRig.focusHeight = settings.get('nearCameraHeight');
     });
-    this.cameraRig.raise = this.settings.get('cameraHeight'); // 近いときのカメラの高さ（2027-01-01）
+    this.cameraRig.focusHeight = this.settings.get('nearCameraHeight'); // 近いときのカメラの高さ（2027-01-01）
     this.cameraRig.fpFovDegrees = this.settings.get('fpFov'); // 一人称の視野角（2026-12-24）
     applyUiInsets(this.settings); // UIの全体範囲（2026-12-16）
     setViewScaleSetting(this.settings.get('uiScale'), this.settings.get('textScale')); // UIの大きさ・文字の大きさ（2026-12-16・2026-12-24）

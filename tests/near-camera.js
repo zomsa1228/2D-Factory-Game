@@ -57,18 +57,18 @@ const OUT = process.env.OUT_DIR;
   /* 高さの設定 */
   const raised = await look(open, 3);
   await shot('open');
-  await page.evaluate(() => game.settings.set('cameraHeight', 0));
+  await page.evaluate(() => game.settings.set('nearCameraHeight', 0));
   const flat = await look(open, 3);
   const farFlat = await look(open, 17);
   const faceFlat = await look(open, 0.8);
-  await page.evaluate(() => game.settings.set('cameraHeight', 0.8));
+  await page.evaluate(() => game.settings.set('nearCameraHeight', 1.5));
   const farRaised = await look(open, 17);
   const faceRaised = await look(open, 0.8);
-  check('高さだけ上がり、距離と角度は同じ', same(raised.lift - flat.lift, 0.8) && same(raised.radius, flat.radius) && same(raised.pitch, flat.pitch), [raised, flat]);
+  check('高さだけ上がり、距離と角度は同じ', same(raised.lift, 1.5) && same(flat.lift, 0) && same(raised.radius, flat.radius) && same(raised.pitch, flat.pitch), [raised, flat]);
   check('始まりの距離と、顔まで寄ったときの高さは変わらない', same(farRaised.lift, farFlat.lift) && same(faceRaised.lift, faceFlat.lift), [farRaised, farFlat, faceRaised, faceFlat]);
   await page.evaluate(() => game.panels.open('options'));
   const slider = page.locator('input[type="range"][aria-label="近いときのカメラの高さ"]');
-  check('オプションで変えられる', JSON.stringify(await slider.evaluate((e) => [e.min, e.max, e.step, e.value])) === '["0","1.5","0.1","0.8"]');
+  check('オプションで変えられる', JSON.stringify(await slider.evaluate((e) => [e.min, e.max, e.step, e.value])) === '["0","1.5","0.1","1.5"]');
   if (OUT) { await slider.scrollIntoViewIfNeeded(); await shot('options'); }
   // つまみを1つずつ動かして、数値の表示と設定の両方が変わるか（2.122.1: 表示の計算で止まり、どちらも変わらなかった）。UIと文字の大きさは「適用」で当てるので除く
   const moved = await page.evaluate(() => [...document.querySelectorAll('.options-row input[type="range"]')].filter((e) => e.offsetParent && !e.closest('.ui-scale-setting')).map((e) => {
@@ -85,17 +85,27 @@ const OUT = process.env.OUT_DIR;
   await slider.focus();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
-  check('高さを2目盛り下げると、表示も設定も 0.6 になる', await slider.evaluate((e) => e.parentElement.querySelector('.options-value').textContent === '+0.6' && game.settings.get('cameraHeight') === 0.6));
+  check('最初は「顔」で、2目盛り下げると表示も設定も 1.3 になる', await slider.evaluate((e) => e.parentElement.querySelector('.options-value').textContent === '1.3' && game.settings.get('nearCameraHeight') === 1.3));
   await page.evaluate(() => game.panels.close());
   const lowered = await look(open, 3);
-  check('変えた高さがカメラに効く', same(lowered.lift - flat.lift, 0.6), [lowered, flat]);
-  await page.evaluate(() => game.settings.set('cameraHeight', 0.8));
+  check('変えた高さがカメラに効く', same(lowered.lift, 1.3), [lowered, flat]);
+  await page.evaluate(() => game.settings.set('nearCameraHeight', 1.5));
 
   /* 見上げる */
   const config = await page.evaluate(() => game.data.config.camera);
   const up = await page.evaluate((z) => { window.look(z, 3); game.cameraRig.orbit(0, -200); window.step(); return window.look(z, 3, game.cameraRig.pitchDegrees); }, open);
   check('近いときは見上げられる', same(up.pitch, config.nearPitchMin, 0.1), up);
   await shot('up');
+  // 足元の高さ: 立っている地面で止まらず、見上げても潜らない（主人公が消えない）
+  await page.evaluate(() => game.settings.set('nearCameraHeight', 0));
+  const feet = { level: await look(open, 3), mid: await look(open, 3, 0), up: await look(open, 3, -20), wide: await look(open, 5.9) };
+  check('高さを足元にしても、地面で止まらない', Object.values(feet).every((v) => !v.hidden) && same(feet.level.radius, flat.radius) && same(feet.mid.radius, flat.radius), feet);
+  await look(open, 3);
+  await shot('feet');
+  await look(open, 3, -20);
+  await shot('feet-up');
+  await page.evaluate(() => game.settings.set('nearCameraHeight', 1.5));
+  await look(open, 3);
   const aim = await page.evaluate(() => { const p = game.player.position; const a = game.aimPointFrom({ x: 450, y: 20 }); return a && { dx: a.x - p.x, dz: a.z - p.z }; });
   check('空を指しても、その方角を狙える', aim && aim.dz > 100 && Math.abs(aim.dx) < 20, aim);
   const back = await look(open, 17, -60);
