@@ -93,7 +93,7 @@ import { ANIMALS } from './systems/animals.js';
 import { wallBox } from './systems/walls.js';
 import { SeeThrough } from './render/seeThrough.js';
 import { AreaSystem } from './systems/areas.js';
-import { BgmSystem, HUB_AROUND_RADIUS } from './systems/bgm.js';
+import { BgmSystem } from './systems/bgm.js';
 // 調べる対象の優先順位（1.0.0 仕様 7.3）: 施設 > 駅 > 乗り物 > 資源 > 電線などのオブジェクト。小さいほど先
 const STATION_KINDS = new Set(['station', 'truck_terminal', 'cargo_platform']);
 const OBJECT_KINDS = new Set(['pole', 'pipe', 'pump', 'fence', 'transformer', 'repeater', 'gate', 'collector', 'dispenser']);
@@ -143,6 +143,8 @@ function sizeNameOf(worldBase, side) {
   return Object.entries(worldBase.sizes ?? {}).find(([, entry]) => entry.side === side)?.[0] ?? 'small';
 }
 
+/** Hub を建てるまで出られない円の半径（マス） */
+const START_AREA_RADIUS = 48;
 /** 攻撃ボタンで使う武器の種類（それ以外の装備は「使う」ボタン） */
 /** 剣の踏み込みを、相手の体の端からこの距離（マス）で止める */
 const LUNGE_GAP = 0.9;
@@ -1650,12 +1652,12 @@ class Game {
     return true;
   }
 
-  /** Hub を建てるまで出られない円（脱出ポッドの真ん中から、Hub の周りと同じ広さ）。一度でも Hub を建てたら・クリエイティブでは null */
+  /** Hub を建てるまで出られない円（脱出ポッドの真ん中から START_AREA_RADIUS 以内）。一度でも Hub を建てたら・クリエイティブでは null */
   get startArea() {
     if (this.hubEverBuilt || this.creative || this.benchmarkMode) return null;
     const pod = this.escapePodSpot();
     const { size } = this.data.buildings.get('escape_pod');
-    return { x: pod.x + size.width / 2, z: pod.z + size.depth / 2, radius: HUB_AROUND_RADIUS };
+    return { x: pod.x + size.width / 2, z: pod.z + size.depth / 2, radius: START_AREA_RADIUS };
   }
 
   /** 2.52.0 より前のセーブには Hub を建てたことがあるかの記録が無いので、進み具合から決める（途中の人を閉じ込めないよう、迷うときは建てたことにする） */
@@ -1663,7 +1665,7 @@ class Game {
     if ([...this.factory.buildings.values()].some((building) => building.typeId !== 'escape_pod')) return true;
     if (saved.hub?.history?.length && !saved.hub.tutorialSkipped) return true;
     const spot = this.escapePodSpot();
-    return Math.hypot(saved.player.x - spot.x, saved.player.z - spot.z) > HUB_AROUND_RADIUS;
+    return Math.hypot(saved.player.x - spot.x, saved.player.z - spot.z) > START_AREA_RADIUS;
   }
 
   /**
