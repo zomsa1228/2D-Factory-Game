@@ -70,7 +70,26 @@ const OUT = process.env.OUT_DIR;
   const slider = page.locator('input[type="range"][aria-label="近いときのカメラの高さ"]');
   check('オプションで変えられる', JSON.stringify(await slider.evaluate((e) => [e.min, e.max, e.step, e.value])) === '["0","1.5","0.1","0.8"]');
   if (OUT) { await slider.scrollIntoViewIfNeeded(); await shot('options'); }
+  // つまみを1つずつ動かして、数値の表示と設定の両方が変わるか（2.122.1: 表示の計算で止まり、どちらも変わらなかった）。UIと文字の大きさは「適用」で当てるので除く
+  const moved = await page.evaluate(() => [...document.querySelectorAll('.options-row input[type="range"]')].filter((e) => e.offsetParent && !e.closest('.ui-scale-setting')).map((e) => {
+    const text = () => e.parentElement.querySelector('.options-value')?.textContent;
+    const before = { text: text(), values: JSON.stringify(game.settings.values), value: e.value };
+    const send = (value) => { e.value = value; e.dispatchEvent(new Event('input', { bubbles: true })); };
+    send(Number(e.value) === Number(e.max) ? e.min : e.max);
+    const ok = text() !== before.text && JSON.stringify(game.settings.values) !== before.values;
+    send(before.value);
+    return { label: e.getAttribute('aria-label'), ok, back: text() === before.text };
+  }));
+  console.log(moved.map((m) => `     ${m.ok && m.back ? 'ok' : 'NG'} ${m.label}`).join('\n'));
+  check('オプションのつまみを動かすと、数値の表示と設定が変わる', moved.some((m) => m.label === '近いときのカメラの高さ') && moved.every((m) => m.ok && m.back), moved);
+  await slider.focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  check('高さを2目盛り下げると、表示も設定も 0.6 になる', await slider.evaluate((e) => e.parentElement.querySelector('.options-value').textContent === '+0.6' && game.settings.get('cameraHeight') === 0.6));
   await page.evaluate(() => game.panels.close());
+  const lowered = await look(open, 3);
+  check('変えた高さがカメラに効く', same(lowered.lift - flat.lift, 0.6), [lowered, flat]);
+  await page.evaluate(() => game.settings.set('cameraHeight', 0.8));
 
   /* 見上げる */
   const config = await page.evaluate(() => game.data.config.camera);
