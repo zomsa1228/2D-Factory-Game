@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAGIC = b'LGB1'
 KEY = b'Logistories-BGM/zukisuzuki-in-game-only'
 TRACKS = ['grassland-2', 'overflow', 'reaction', 'investment', 'sweet-dreams', 'call-me-again', 'take-care',
-          'access', 'destiny', 'waffle', 'my-hometown', 'make-it', 'workshop']
+          'access', 'destiny', 'waffle', 'my-hometown', 'workshop']
 
 
 def scramble(data):

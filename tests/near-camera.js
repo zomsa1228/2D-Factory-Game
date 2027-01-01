@@ -1,0 +1,98 @@
+// 近いときのカメラ（高さの設定・見上げる・建物の手前で止まる）。使い方: python3 -m http.server 8765 を起動してから node tests/near-camera.js
+// Playwright が必要です。1つでも失敗したら終了コード 1。OUT_DIR を付けると画面も保存する
+const { chromium } = require('playwright');
+const BASE = process.env.BASE_URL || 'http://localhost:8765/';
+const OUT = process.env.OUT_DIR;
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  let fails = 0;
+  const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${ok ? '' : JSON.stringify(extra)}`); if (!ok) fails += 1; };
+  const errors = [];
+  const page = await (await browser.newContext({ viewport: { width: 900, height: 520 }, serviceWorkers: 'block' })).newPage();
+  await require('./no-talk')(page);
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('https://fonts.**', (route) => route.abort());
+  await page.goto(`${BASE}index.html?title=0&seed=12345&creative=1&tutorial=0`);
+  await page.waitForFunction(() => window.game?.hud && window.game.playerModel?.headY && window.game.frameScheduler, null, { timeout: 90000 });
+  const base = await page.evaluate(() => {
+    const { game } = window;
+    const { factory, player, cameraRig: rig } = game;
+    game.loadGuard.config.sustainSeconds = 1e9;
+    game.frameScheduler.stop();
+    game.engine.getDeltaTime = () => 50;
+    const render = game.scene.render.bind(game.scene);
+    game.scene.render = () => {};
+    window.step = (n = 60) => { for (let i = 0; i < n; i += 1) game.frame(); };
+    window.draw = () => { game.scene.render = render; window.step(4); game.scene.render = () => {}; };
+    const clear = (cx, cz) => { for (let i = -1; i < 20; i += 1) for (let j = -1; j < 8; j += 1) if (factory.grid.get(cx + i, cz + j)) return false; return true; };
+    let x = Math.floor(player.position.x) + 40;
+    let z = Math.floor(player.position.z) + 6;
+    for (let n = 0; n < 4000 && !clear(x, z); n += 1) { x += 3; if (n % 60 === 59) { x -= 180; z += 5; } }
+    let top = -Infinity;
+    for (let i = -6; i < 16; i += 1) for (let j = -14; j < 12; j += 1) top = Math.max(top, factory.groundTop(x + i, z + j));
+    const y = top + 1;
+    for (let i = -6; i < 16; i += 1) for (let j = -14; j < 12; j += 1) factory.place('foundation', x + i, z + j, 0, null, { free: true, y });
+    for (const dx of [-3, 0, 3, 6]) factory.place('coal_generator', x + dx, z, 0, null, { free: true, y });
+    window.look = (pz, zoom, pitch = 34) => {
+      player.position.set(x + 1.5, y, pz);
+      player.velocity.set(0, 0, 0);
+      player.peakY = y;
+      rig.setDirection(0);
+      rig.pitchDegrees = pitch;
+      rig.applyZoom(zoom);
+      player.faceTowards(rig.yaw + Math.PI, 99);
+      window.step();
+      const { camera } = rig;
+      return { radius: camera.radius, pitch: 90 - (camera.beta * 180) / Math.PI, lift: rig.closeLift, near: rig.near, hidden: !game.playerModel.root.isEnabled(), ghosts: game.seeThrough.ghosts.size, z: camera.globalPosition.z };
+    };
+    return { x, y, z };
+  });
+  const look = (...args) => page.evaluate((a) => window.look(...a), args);
+  const shot = async (name) => { if (OUT) { await page.evaluate(() => draw()); await page.screenshot({ path: `${OUT}/near-${name}.png` }); } };
+  const same = (a, b, e = 0.02) => Math.abs(a - b) < e;
+  const open = base.z - 8;
+  const behind = base.z + 5.5; // すぐ後ろ（カメラ側）に発電機
+
+  /* 高さの設定 */
+  const raised = await look(open, 3);
+  await shot('open');
+  await page.evaluate(() => game.settings.set('cameraHeight', 0));
+  const flat = await look(open, 3);
+  const farFlat = await look(open, 17);
+  const faceFlat = await look(open, 0.8);
+  await page.evaluate(() => game.settings.set('cameraHeight', 0.8));
+  const farRaised = await look(open, 17);
+  const faceRaised = await look(open, 0.8);
+  check('高さだけ上がり、距離と角度は同じ', same(raised.lift - flat.lift, 0.8) && same(raised.radius, flat.radius) && same(raised.pitch, flat.pitch), [raised, flat]);
+  check('始まりの距離と、顔まで寄ったときの高さは変わらない', same(farRaised.lift, farFlat.lift) && same(faceRaised.lift, faceFlat.lift), [farRaised, farFlat, faceRaised, faceFlat]);
+  await page.evaluate(() => game.panels.open('options'));
+  const slider = page.locator('input[type="range"][aria-label="近いときのカメラの高さ"]');
+  check('オプションで変えられる', JSON.stringify(await slider.evaluate((e) => [e.min, e.max, e.step, e.value])) === '["0","1.5","0.1","0.8"]');
+  if (OUT) { await slider.scrollIntoViewIfNeeded(); await shot('options'); }
+  await page.evaluate(() => game.panels.close());
+
+  /* 見上げる */
+  const config = await page.evaluate(() => game.data.config.camera);
+  const up = await page.evaluate((z) => { window.look(z, 3); game.cameraRig.orbit(0, -200); window.step(); return window.look(z, 3, game.cameraRig.pitchDegrees); }, open);
+  check('近いときは見上げられる', same(up.pitch, config.nearPitchMin, 0.1), up);
+  await shot('up');
+  const aim = await page.evaluate(() => { const p = game.player.position; const a = game.aimPointFrom({ x: 450, y: 20 }); return a && { dx: a.x - p.x, dz: a.z - p.z }; });
+  check('空を指しても、その方角を狙える', aim && aim.dz > 100 && Math.abs(aim.dx) < 20, aim);
+  const back = await look(open, 17, -60);
+  check('離れると、今までの角度の下限に戻る', same(back.pitch, config.pitchMin, 0.1), back);
+
+  /* 建物の手前で止まる */
+  const near = await look(behind, 5);
+  check('近いときは、後ろの建物の手前で止まり、透かさない', near.radius < 5 && near.ghosts === 0 && near.near === 1, near);
+  await shot('stop');
+  const hug = await look(behind - 1, 3);
+  check('背中がふさがっているときは、主人公を隠して前を見せる', hug.hidden && hug.radius < 0.85, hug);
+  const clearAgain = await look(open, 3);
+  check('広い所へ出ると、元の距離に戻り、主人公が見える', same(clearAgain.radius, flat.radius, 0.05) && !clearAgain.hidden, clearAgain);
+  const far = await look(behind, 9);
+  check('離れているときは、今までどおり透かす', far.near === 0 && far.ghosts > 0 && far.radius > 10, far);
+  check('エラーなし', errors.length === 0, errors);
+  await browser.close();
+  process.exit(fails ? 1 : 0);
+})();

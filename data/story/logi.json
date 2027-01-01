@@ -539,6 +539,19 @@
       ]
     },
     {
+      "id": "biome_basin",
+      "on": {
+        "type": "biome",
+        "id": "basin"
+      },
+      "seq": [
+        {
+          "speaker": "logi",
+          "text": "盆地です。山に囲まれていて、敵の反応もありません。静かですね。工場を建てれば、すぐにうるさくなります。"
+        }
+      ]
+    },
+    {
       "id": "dist_150",
       "on": {
         "type": "distance",

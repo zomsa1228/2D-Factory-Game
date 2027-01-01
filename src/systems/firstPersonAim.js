@@ -657,7 +657,7 @@ export class FirstPersonAim {
     }
 
     // キャラは一人称の間は消す（カメラが頭の中に入るため）。乗り物などで消しているときは触らない
-    const hideBody = this.blend > 0.55;
+    const hideBody = this.blend > 0.55 || rig.tooClose;
     // 着陸シーンでポッドの中にいる間は、表示に戻さない（2026-12-17 降りてくる前からキャラが外に立っていた）
     if (hideBody !== this.bodyHidden && !game.landing?.hidesPlayer) {
       this.bodyHidden = hideBody;

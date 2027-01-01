@@ -3,8 +3,8 @@
  * BGM（仕様 13.6）。2.17.0 で曲を zukisuzuki（https://zukisuzukibgm.com/）に入れ替えた（BGM仕様書 2026-12-17）。
  *
  * 2.78.0 で草原だけ Grassland 2（Suno で作成、2026-12-29 ユーザー）にした。丘陵は Overflow のまま。
- * - いる場所で曲を決める。優先順: Hub 内部 > Hub 周辺 > 町 > バイオーム。
- *   Hub 内部 = 複合施設の敷地（15×15、建つ前は Hub 本体の 5×5）。Hub 周辺 = 敷地の真ん中から HUB_AROUND_RADIUS 以内。
+ * - いる場所で曲を決める。優先順: Hub 内部 > 町 > バイオーム（Hub 周辺の曲は 2.119.0 でやめた。2027-01-01 ユーザー）。
+ *   Hub 内部 = 複合施設の敷地（巨大Hub は建物の中。前の Hub は 15×15、建つ前は Hub 本体の 5×5）。
  *   町はエリア判定（systems/areas.js）のまま、BGM だけ1曲（My Hometown）に統合。昼夜で曲は分けない。
  * - 山岳・沖にも曲を付けた（Destiny / Waffle）。
  * - 場所が変わっても、約4秒そこに留まってから約3秒かけてクロスフェードする（境目を行き来しても曲がばたばた変わらない）。
@@ -28,7 +28,6 @@ const TRACKS = {
   destiny: { name: 'Destiny', fallback: null },
   waffle: { name: 'Waffle', fallback: null },
   my_hometown: { name: 'My Hometown', fallback: 'pastorale3' },
-  make_it: { name: 'Make It', fallback: 'prairie' },
   workshop: { name: 'Workshop', fallback: 'resort' },
 };
 
@@ -37,6 +36,7 @@ const BIOME_MUSIC = {
   plains: { track: 'grassland_2' },
   hills: { track: 'overflow' },
   plateau: { track: 'reaction' },
+  basin: { track: 'overflow' },
   desert: { track: 'investment' },
   geyser: { track: 'investment' },
   forest: { track: 'sweet_dreams' },
@@ -55,6 +55,7 @@ const WOODS = { day: { springBirds: 1 }, night: { owl: 1 } };
 const BIOME_AMBIENT = {
   plains: FIELD,
   hills: FIELD,
+  basin: FIELD,
   forest: WOODS,
   woodland: WOODS,
   plateau: { day: { grass: 1 } },
@@ -69,10 +70,7 @@ const BIOME_AMBIENT = {
 /** Hub を建てたあとの環境音の大きさ */
 const AMBIENT_WITH_MUSIC = 0.5;
 const TOWN_TRACK = 'my_hometown';
-const HUB_AROUND_TRACK = 'make_it';
 const HUB_INSIDE_TRACK = 'workshop';
-/** Hub 周辺の広さ（複合施設の真ん中からの距離、マス）。仮値 */
-export const HUB_AROUND_RADIUS = 48;
 /** 複合施設の大きさと、その中の Hub 本体の位置（systems/hub.js の HUB_COMPLEX_SIZE・HUB_AT と同じ） */
 const HUB_SITE = { size: 15, hubX: 5, hubZ: 0 };
 
@@ -130,22 +128,16 @@ export class BgmSystem {
     return this.game.audio;
   }
 
-  /** Hub の中か周りか（'inside' / 'around' / null） */
-  hubZone(x, z) {
+  /** Hub の中にいるか */
+  insideHub(x, z) {
     const hub = this.game.hubBuilding;
-    if (!hub) return null;
-    if (hub.typeId !== 'hub') {
-      if (this.game.factory.giantHub.contains(x, z)) return 'inside';
-      const center = this.game.hubCenter;
-      return Math.hypot(x - center.x, z - center.z) <= HUB_AROUND_RADIUS ? 'around' : null;
-    }
+    if (!hub) return false;
+    if (hub.typeId !== 'hub') return this.game.factory.giantHub.contains(x, z);
     const built = this.game.hubComplexBuilt;
     const minX = built ? hub.x - HUB_SITE.hubX : hub.x;
     const minZ = built ? hub.z - HUB_SITE.hubZ : hub.z;
     const size = built ? HUB_SITE.size : 5;
-    if (x >= minX && x <= minX + size && z >= minZ && z <= minZ + size) return 'inside';
-    if (Math.hypot(x - (minX + size / 2), z - (minZ + size / 2)) <= HUB_AROUND_RADIUS) return 'around';
-    return null;
+    return x >= minX && x <= minX + size && z >= minZ && z <= minZ + size;
   }
 
   /** いまの場所から決まる場面 { key, track, ambient } */
@@ -158,9 +150,7 @@ export class BgmSystem {
     if (!this.hubSeen && !game.hubBuilding) return { key: 'before_hub', track: null, ambient: this.ambientOf(biome, 1) };
     this.hubSeen = true;
     const ambient = this.ambientOf(biome, AMBIENT_WITH_MUSIC);
-    const hub = this.hubZone(position.x, position.z);
-    if (hub === 'inside') return { key: 'hub_inside', track: HUB_INSIDE_TRACK, ambient };
-    if (hub === 'around') return { key: 'hub_around', track: HUB_AROUND_TRACK, ambient };
+    if (this.insideHub(position.x, position.z)) return { key: 'hub_inside', track: HUB_INSIDE_TRACK, ambient };
     if (game.areas?.townAt?.(position.x, position.z)) return { key: 'town', track: TOWN_TRACK, ambient };
     // 同じ曲を使うバイオーム同士は同じ場面にする（森林→疎林で曲を最初からにしない）
     return { key: `b_${entry.track}`, track: entry.track, ambient };

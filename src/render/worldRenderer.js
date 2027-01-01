@@ -2498,10 +2498,15 @@ export class WorldRenderer {
     return point;
   }
 
+  /** 画面の点から景色の中へ伸びる線 */
+  pointerRay(screenX, screenY) {
+    return this.screenRay?.(screenX, screenY) ?? this.scene.createPickingRay(screenX, screenY, Matrix.Identity(), this.scene.activeCamera);
+  }
+
   /** スクリーン座標から、高さ height の水平面上の点を求める（建築中の高さ指定用） */
   pickPlanePoint(screenX, screenY, height) {
     if (!height) return this.pickGroundPoint(screenX, screenY);
-    const ray = this.screenRay?.(screenX, screenY) ?? this.scene.createPickingRay(screenX, screenY, Matrix.Identity(), this.scene.activeCamera);
+    const ray = this.pointerRay(screenX, screenY);
     if (Math.abs(ray.direction.y) < 1e-6) return null;
     const t = (height - ray.origin.y) / ray.direction.y;
     if (t < 0) return null;
@@ -2518,7 +2523,7 @@ export class WorldRenderer {
 
   /** スクリーン座標の線上にある物を、手前から順に全部返す（手前の物に隠れた物も含む。撤去の高さ切り替え用） */
   pickObjects(screenX, screenY) {
-    const ray = this.screenRay?.(screenX, screenY) ?? this.scene.createPickingRay(screenX, screenY, Matrix.Identity(), this.scene.activeCamera);
+    const ray = this.pointerRay(screenX, screenY);
     const hits = this.scene.multiPickWithRay(ray, (mesh) => mesh.isPickable && mesh.metadata?.pickType) ?? [];
     return hits.sort((a, b) => a.distance - b.distance).map((hit) => this.pickedInfo(hit)).filter(Boolean);
   }
