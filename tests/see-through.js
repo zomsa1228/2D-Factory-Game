@@ -147,7 +147,7 @@ const OUT = process.env.OUT_DIR;
     const kept = [...slots.hidden].every((id) => slots.byId.get(id).every((part) => part.buffer[part.slot * 16 + 15] === 0)) && slots.hidden.size > 0;
     window.go(x + 3, y, z + 3);
     const inside = window.kinds();
-    window.go(x + 3, y, z + 12);
+    window.go(x + 3, y, z - 3); // 家の手前の床の上
     return { outside, kept, inside, hidden: slots.hidden.size };
   });
   check('家の裏では、間の壁と屋根が透ける', r.outside.includes('wall') && r.outside.includes('roof'), r);
