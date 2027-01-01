@@ -83,7 +83,8 @@ export function makeWorldConfig(base, settings = {}) {
   // 地形は始まりの場所を特別扱いせずに作り、選んだバイオーム startBiome の中から降りる場所を選ぶ。仕様 #849）
   // 2.107.0（2026-12-30）: 新しいワールドは 7（似たバイオームを離し、狭いバイオームを周りに合わせる。仕様 #863・#864。ほかの作り方は 6 と同じ）
   // 2.108.0（2026-12-30）: 新しいワールドは 8（1段の段差は、ゆるい所なら坂、きつい所なら段にする。仕様 #866。地面の段とバイオームは 7 と同じ）
-  const generator = Number(settings.generator ?? 8);
+  // 2.120.0（2027-01-01）: 新しいワールドは 9（間欠泉の土地は荒地の中だけ。仕様 #863）
+  const generator = Number(settings.generator ?? 9);
   const startBiome = generator >= 6 ? (base.startBiomes?.[settings.startBiome] ? settings.startBiome : Object.keys(base.startBiomes ?? {})[0]) : undefined;
   return { ...base, name: cleanWorldName(settings.name), size, seed, startBiome, sizeX: side, sizeZ: side, endless, generator, chunkedWorld: endless || Boolean(entry?.chunked) || generator >= 2 };
 }

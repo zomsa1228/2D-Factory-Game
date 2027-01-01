@@ -97,7 +97,7 @@ const middle = (id) => levels[id].sort((a, b) => a - b)[levels[id].length >> 1];
 check('草原 → 台地 → 山岳の順に高い', middle('plains') < middle('plateau') && middle('plateau') < middle('mountains'), `${middle('plains')} → ${middle('plateau')} → ${middle('mountains')} 段`);
 // 段差の形（仕様 #866）: 1段の段差は、ゆるい所（前後8マスで2段まで）ならほとんど坂、きつい所なら全部段のまま。地面の段は生成7と同じ
 {
-  const world = make(11);
+  const world = make(11, 8); // 生成9は、消えた間欠泉の所だけ段が変わる
   const before = make(11, 7);
   const slopes = world.slopeResolver();
   const out = {};
@@ -118,6 +118,29 @@ check('草原 → 台地 → 山岳の順に高い', middle('plains') < middle('
   check('ゆるい所の段差はほとんど坂', count.sloped / count.gentle > 0.9, `${count.sloped}/${count.gentle}`);
   check('きつい所の段差は段のまま', count.steep > 50 && count.steepSloped === 0, `${count.steepSloped}/${count.steep}`);
   check('地面の段は生成7と同じ', same);
+}
+// 間欠泉は荒地の中だけ（2.120.0、仕様 #863）。ほかの所の高さと水は生成8と同じ。硫黄は2か所残る
+for (const seed of [4, 6, 7]) {
+  const world = make(seed);
+  const before = make(seed, 8);
+  const out = {};
+  const old = {};
+  const geyser = index('geyser');
+  const desert = index('desert');
+  const count = { kept: 0, gone: 0, added: 0, outside: 0, moved: 0 }; // moved = 前も間欠泉でなかった所で、高さか水が変わった数
+  for (let z = 1600; z < 3500; z += 6) for (let x = 1600; x < 3500; x += 6) {
+    world.computeCell(x, z, out);
+    before.computeCell(x, z, old);
+    if (old.biome !== geyser && (out.level !== old.level || out.lake !== old.lake || out.deep !== old.deep)) count.moved += 1;
+    if (out.biome === geyser) {
+      count[old.biome === geyser ? 'kept' : 'added'] += 1;
+      if (world.patches.biomeAt(x, z, world.terrainCell(x, z, {}).biome) !== desert) count.outside += 1;
+    } else if (old.biome === geyser) count.gone += 1;
+  }
+  check(`${seed}: 間欠泉は荒地の中だけ`, count.kept > 0 && count.gone > 0 && count.added === 0 && count.outside === 0, JSON.stringify(count));
+  check(`${seed}: ほかの所の高さと水は生成8と同じ`, count.moved === 0);
+  const sulfur = world.fixedNodes.filter((node) => node.resource === 'sulfur');
+  check(`${seed}: 硫黄が2か所、間欠泉の中にある`, sulfur.length === 2 && sulfur.every((node) => world.computeCell(node.x, node.z, out).biome === geyser));
 }
 check('前の版のワールドは前のまま', make(11, 6).patches === null);
 

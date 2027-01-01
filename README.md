@@ -450,8 +450,13 @@ BGM は **zukisuzuki**（https://zukisuzukibgm.com/ ）の曲です（商用可�
 | Destiny | 山岳（風の音も一緒に鳴ります） |
 | Waffle | 沖（波の音も一緒に鳴ります） |
 | My Hometown | 町（農場・町・都市のどれでも） |
-| Make It | Hub の周り |
 | Workshop | Hub の中（敷地の中） |
+
+外した曲（ゲームには入っていません）:
+
+| 曲名 | 前に流れていた場所 | 外した版 |
+|---|---|---|
+| Make It（zukisuzuki） | Hub の周り | 2.119.0 |
 
 規約で音源データそのままの二次配布が禁止されているため、曲はゲームの中でだけ鳴らせる形（`music/zs/*.b64.txt`、`tools/pack-bgm.py` で作成）にしています。曲のファイルが無いときは、前の **PeriTune**（https://peritune.com/ 、CC BY 4.0）の曲 Prairie / Desert2 / Sketch_Forest / Limpid_Water / Deep_Sea / Sea_Breeze / Pastorale3 / Resort（`music/*.mp3`）で鳴ります。山岳の風の音は Sonniss の Loop Weather Wind Whipping、沖の波の音は効果音ラボ「海岸1」をループに加工したものです。守ること: Content ID・JASRAC などに登録しない。曲のファイルだけを取り出して再配布しない。
 
