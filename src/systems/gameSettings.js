@@ -125,6 +125,9 @@ const SHOW_PERF_VERSION = 1;
 /** 一人称の視野角（横、度）の範囲。最大 120 は 2026-12-24 ユーザー指定 */
 export const FP_FOV_RANGE = { min: 60, max: 120 };
 
+/** 近いときにカメラを真上へ上げる高さ（ブロック）の範囲 */
+export const CAMERA_HEIGHT_RANGE = { min: 0, max: 1.5 };
+
 const DEFAULTS = {
   cameraSensitivity: 1, // マウス・タッチのドラッグ
   padCameraSensitivity: 1, // コントローラーの右スティック
@@ -138,6 +141,7 @@ const DEFAULTS = {
   vsync: true,
   fpsLimit: 240, // 60 / 120 / 240（frameScheduler.FPS_LIMITS）
   firstPersonView: false, // 普段の視点を一人称にする（2026-12-10。H キー・目のボタンで切り替え）
+  cameraHeight: 0.8, // 近いときにカメラを真上へ上げる高さ（ブロック。2027-01-01 ユーザー「高さは設定で変えれるように」）
   fpFov: 72, // 一人称の視野角（横、度。2026-12-24 ユーザー「設定でFPS視点時の視野角を変更できるように」）
   fpMotion: 100, // 一人称のダッシュ・スライディングの揺れ・傾き・視野の広がり（%、0 で止める。2026-12-25 ユーザー「酔わない範囲で」）
   factoryEar: 50, // 三人称で工場の音を聞く位置（%。0 = 主人公、100 = カメラ。2026-12-30 ユーザー「三人称の位置はオプションで変更可能デフォは真ん中」。仕様 #771）
@@ -223,6 +227,7 @@ export class GameSettings {
     if (!isUiScale(this.values.uiScale)) this.values.uiScale = DEFAULTS.uiScale;
     if (!isTextScale(this.values.textScale)) this.values.textScale = DEFAULTS.textScale;
     this.values.fpFov = Math.min(FP_FOV_RANGE.max, Math.max(FP_FOV_RANGE.min, this.values.fpFov));
+    this.values.cameraHeight = Math.min(CAMERA_HEIGHT_RANGE.max, Math.max(CAMERA_HEIGHT_RANGE.min, this.values.cameraHeight));
     this.values.fpMotion = Math.min(100, Math.max(0, this.values.fpMotion));
     // 負荷表示の既定がオンだった頃の保存（showPerfVersion なし）は、一度だけオフに戻す（2026-12-17）
     if (stored.showPerfVersion !== SHOW_PERF_VERSION) this.values.showPerf = false;
@@ -355,7 +360,7 @@ export class GameSettings {
   }
 
   resetCamera() {
-    for (const key of ['cameraSensitivity', 'padCameraSensitivity', 'invertX', 'invertY', 'driveCameraFollow', 'fpFov', 'fpMotion']) this.values[key] = DEFAULTS[key];
+    for (const key of ['cameraSensitivity', 'padCameraSensitivity', 'invertX', 'invertY', 'driveCameraFollow', 'cameraHeight', 'fpFov', 'fpMotion']) this.values[key] = DEFAULTS[key];
     this.changed();
   }
 }
