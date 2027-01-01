@@ -8,10 +8,14 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
   let fails = 0;
   const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${ok ? '' : JSON.stringify(extra)}`); if (!ok) fails += 1; };
   const errors = [];
-  const open = async () => {
+  const open = async (generator = null) => {
     const page = await (await browser.newContext({ viewport: { width: 640, height: 400 }, serviceWorkers: 'block' })).newPage();
     page.on('pageerror', (error) => errors.push(error.message));
     await page.route('https://fonts.**', (route) => route.abort());
+    if (generator) await page.route('**/worldSession.js', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace(/settings\.generator \?\? \d+/, `settings.generator ?? ${generator}`) });
+    });
     await page.goto(`${BASE}index.html?title=0&seed=12345`);
     await page.waitForFunction(() => window.game?.hud && window.game.player && window.game.bgm, null, { timeout: 90000 });
     return page;
@@ -142,7 +146,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
   check('セーブして読み込んでも同じ', r.same && r.record === 1 && r.core && r.parts === 101, r);
 
   /* ---------- 小さい Hub からの建て替え ---------- */
-  const old = await open();
+  const old = await open(8); // 小さい Hub があるのは前のワールドだけなので、前の地形で確かめる
   r = await old.evaluate(() => {
     const { game } = window;
     const { factory, hub, layout } = game;
