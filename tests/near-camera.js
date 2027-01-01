@@ -61,14 +61,14 @@ const OUT = process.env.OUT_DIR;
   const flat = await look(open, 3);
   const farFlat = await look(open, 17);
   const faceFlat = await look(open, 0.8);
-  await page.evaluate(() => game.settings.set('cameraHeight', 0.5));
+  await page.evaluate(() => game.settings.set('cameraHeight', 0.8));
   const farRaised = await look(open, 17);
   const faceRaised = await look(open, 0.8);
-  check('高さだけ上がり、距離と角度は同じ', same(raised.lift - flat.lift, 0.5) && same(raised.radius, flat.radius) && same(raised.pitch, flat.pitch), [raised, flat]);
+  check('高さだけ上がり、距離と角度は同じ', same(raised.lift - flat.lift, 0.8) && same(raised.radius, flat.radius) && same(raised.pitch, flat.pitch), [raised, flat]);
   check('始まりの距離と、顔まで寄ったときの高さは変わらない', same(farRaised.lift, farFlat.lift) && same(faceRaised.lift, faceFlat.lift), [farRaised, farFlat, faceRaised, faceFlat]);
   await page.evaluate(() => game.panels.open('options'));
   const slider = page.locator('input[type="range"][aria-label="近いときのカメラの高さ"]');
-  check('オプションで変えられる', JSON.stringify(await slider.evaluate((e) => [e.min, e.max, e.step, e.value])) === '["0","1.5","0.1","0.5"]');
+  check('オプションで変えられる', JSON.stringify(await slider.evaluate((e) => [e.min, e.max, e.step, e.value])) === '["0","1.5","0.1","0.8"]');
   if (OUT) { await slider.scrollIntoViewIfNeeded(); await shot('options'); }
   await page.evaluate(() => game.panels.close());
 

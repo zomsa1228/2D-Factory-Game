@@ -16,7 +16,7 @@ const OUT = process.env.OUT_DIR;
   // 決まった場所の地形を使うので、前の地形（生成5）のワールドで確かめる
   await page.route('**/worldSession.js', async (route) => {
     const response = await route.fetch();
-    await route.fulfill({ response, body: (await response.text()).replace('settings.generator ?? 8', 'settings.generator ?? 5') });
+    await route.fulfill({ response, body: (await response.text()).replace(/settings\.generator \?\? \d+/, 'settings.generator ?? 5') });
   });
   await page.goto(`${BASE}index.html?title=0&seed=12345&creative=1&tutorial=0`);
   await page.waitForFunction(() => window.game?.hud && window.game.player && window.game.frameScheduler, null, { timeout: 90000 });

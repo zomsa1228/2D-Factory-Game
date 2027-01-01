@@ -47,7 +47,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8765/';
     return out;
   });
   check('最初の距離は変わらない', cam.start);
-  check('全身が映る距離では、胸より設定の分だけ上を見る', Math.abs(cam.body.lift - 1.5) < 0.01 && cam.body.face < 0.01, cam.body);
+  check('全身が映る距離では、胸より設定の分だけ上を見る', Math.abs(cam.body.lift - 1.8) < 0.01 && cam.body.face < 0.01, cam.body);
   check('顔と胸まで寄れる', Math.abs(cam.near.zoom - 0.8) < 0.01 && Math.abs(cam.near.lift - 1.52) < 0.06, cam.near);
   check('ホイールで少しずつ寄る', cam.steps >= 4 && cam.steps < 30, cam.steps);
   check('しゃがんでも顔を見る', Math.abs(cam.crouch.look - cam.crouch.head) < 0.15, cam.crouch);

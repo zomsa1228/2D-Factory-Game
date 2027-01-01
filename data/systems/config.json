@@ -174,7 +174,7 @@
     "closePitchMin": 5,
     "_faceComment": "全身が映る距離から、さらに顔まで寄ったとき（closeZoom → zoomMin）の見え方。faceAboveNeck=見る点の、頭の骨（首の付け根側）からの高さ（ブロック）。しゃがみ・スライディング・泳ぎでも顔に合う",
     "faceAboveNeck": 0.05,
-    "_nearComment": "2027-01-01 ユーザー決定: 近いときだけ、見上げられるようにし、建物や地形の手前でカメラを止める。nearZoom=この距離より近いとき、nearPitchMin=一番低い角度（負は見上げる）",
+    "_nearComment": "2027-01-01 ユーザー決定: 近いときだけ、見上げられるようにし、建物や地形の手前でカメラを止める。高さは設定 cameraHeight（最初 0.8、2027-01-01 ユーザー決定）。nearZoom=この距離より近いとき、nearPitchMin=一番低い角度（負は見上げる）。この2つは試作を見せて異論が無かった値",
     "nearZoom": 6,
     "nearPitchMin": -30,
     "zoomMax": 44,
