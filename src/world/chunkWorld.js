@@ -44,6 +44,10 @@ const BIOME_PATCH_GENERATOR = 7;
 const STEEPNESS_GENERATOR = 8;
 /** この版から、間欠泉の土地は荒地の中の変化として作る: 荒地の外には出ず、荒地が狭くて周りに合わさった所でも消える（2.120.0。仕様 #863） */
 const DESERT_GEYSER_GENERATOR = 9;
+/** この版から、日本の地形を手本にした地形を入れる: 盆地・扇状地・谷底平野・河岸段丘・平野の台地・砂丘・三角州。間欠泉は山へ移す（2.122.0。仕様 #873） */
+const LANDFORM_GENERATOR = 10;
+/** サブバイオームの番号（セルの sub。0 = なし） */
+export const SUB_BIOME = { FAN: 1, VALLEY: 2, TERRACE: 3, DUNE: 4, TABLE: 5, DELTA: 6, GEYSER: 7 };
 const NEIGHBORS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 const NODE_CELL = 32; // 鉱床の区画の大きさ
 
@@ -113,6 +117,251 @@ class LazyNodeMap extends Map {
       if (match) this.world.nodesOfChunk(Math.floor(Number(match[1]) / CHUNK), Math.floor(Number(match[2]) / CHUNK));
     }
     return super.get(id);
+  }
+}
+
+/**
+ * 生成10からの地形（仕様 #873）。どれもマスの座標とノイズだけで決まるので、どのチャンクから作っても同じになる。
+ * 距離は全部マス。「山の縁」は山脈のノイズが EDGE になる線。
+ */
+class Landforms {
+  /** 山の縁になる山脈ノイズの値と、そこから山が高くなりきるまで */
+  static EDGE = 0.555;
+  static MOUNTAIN = [0.515, 0.72];
+  /** 山すその丘の高さ（段）と、台地になるノイズの幅 */
+  static HILL = 2.2;
+  static PLATEAU = [0.5, 0.68];
+  /** 谷底の高さ（段） */
+  static FLOOR = 1.2;
+  /** 川から出る扇状地が届く距離 */
+  static FAN = 150;
+  /** 三角州の枝分かれを探す区画の大きさ */
+  static REGION = 512;
+
+  constructor(noise, params) {
+    this.noise = noise;
+    this.seaScale = params.seaScale ?? 1400;
+    this.seaLevel = params.seaLevel ?? 0.4;
+    this.creekScale = params.riverScale ?? 520;
+    this.riverScale = params.bigRiverScale ?? 1700;
+    this.rangeScale = params.mountainRangeScale ?? 1100;
+    /** 区画 → 三角州（小さいので捨てない） */
+    this.deltas = new Map();
+  }
+
+  /** 山のまわりの台地を減らした、低い所から山までの段 */
+  terrace(rangeValue, plateauValue) {
+    const [from] = Landforms.MOUNTAIN;
+    const [low, high] = Landforms.PLATEAU;
+    return Math.max(smoothstep(from - 0.05, from + 0.01, rangeValue) * Landforms.HILL, stairs((plateauValue - low) / (high - low)));
+  }
+
+  /**
+   * 山と川のまわりの形。
+   * @param cell { cx, cz, warpX, warpZ, rangeValue, raised, mountains, mountainMask, plateauMask, inland, creek, river, climate }
+   *   creek・river は岸からの距離の元 { distance, half, value }（value = 川の線からのノイズの差）、climate は { desert, lakes }
+   * @returns {{ raised: number, mountains: number, sub: number, basin: boolean, riverside: number }}
+   */
+  carve(cell) {
+    const n = this.noise;
+    const { cx, cz, rangeValue, mountainMask, plateauMask, inland } = cell;
+    let { raised, mountains } = cell;
+    let sub = 0;
+    const creekValue = cell.creek.value * this.creekScale;
+    const riverValue = cell.river.value * this.riverScale;
+    // 川岸までの距離。ノイズの平らな所で近く見積もりすぎないよう、値の差からも下限を取る
+    const riverside = Math.max(0, Math.min(Math.max(cell.creek.distance, creekValue / 3.2) - cell.creek.half, Math.max(cell.river.distance, riverValue / 3.2) - cell.river.half));
+    // 山から遠い平野では、山と谷の形は出ない
+    if (rangeValue < 0.25 && raised < 1) return this.lowland(cell, { raised, mountains, sub, basin: false, riverside });
+
+    const range = (x, z) => n.mountainMask((x + cell.warpX) / this.rangeScale, (z + cell.warpZ) / this.rangeScale);
+    const gx = (range(cx + 4, cz) - range(cx - 4, cz)) / 8;
+    const gz = (range(cx, cz + 4) - range(cx, cz - 4)) / 8;
+    const steep = Math.max(4e-4, Math.hypot(gx, gz));
+    /** 山の縁までの距離。正 = 山の外 */
+    const outside = (Landforms.EDGE - rangeValue) / steep;
+
+    // 盆地（甲府盆地が手本）: 山脈の芯で、川に沿って広く低くする。縁には扇状地が並ぶ
+    const width = 200 * smoothstep(0.66, 0.73, rangeValue) * (0.75 + 0.5 * n.clump(cx / 160 + 31, cz / 160 + 11));
+    const inBasin = width > 60 ? width - Math.min(creekValue, riverValue) / 0.9 : -Infinity;
+    if (inBasin > -26) {
+      const low = smoothstep(-26, 0, inBasin);
+      const lobe = smoothstep(0.3, 0.65, n.clump(cx / 110 + 55, cz / 110 - 21));
+      const apron = inBasin > 0 ? Math.max(0, 1 - inBasin / (30 + 60 * lobe)) * 3.4 * lobe : 0;
+      raised = raised * (1 - low) + (Landforms.FLOOR + apron) * low;
+      mountains *= 1 - low;
+      if (inBasin > 0) return { raised, mountains: 0, sub: apron > 0.5 ? SUB_BIOME.FAN : 0, basin: true, riverside };
+    }
+
+    // 坂の上の方に本当に山がある所だけ、扇状地にする
+    const up = (Math.max(0, outside) + 50) / steep;
+    const foothill = outside < Landforms.FAN && range(cx + gx * up, cz + gz * up) > Landforms.EDGE + 0.025;
+
+    // 谷底平野と河岸段丘: 川の両側を平らに削り、その外を2段ずつ上げる。川が山を出た所は扇状地になる
+    const floor = 14 * (0.6 + 0.8 * n.clump(cx / 90 + 7, cz / 90 - 3))
+      + (foothill ? 1 : 0.25) * Math.min(90, Math.max(0, outside) * 0.6) * (1 - smoothstep(Landforms.FAN, Landforms.FAN + 120, outside));
+    const past = riverside - floor;
+    const fan = foothill && outside > 0 && past < 0 ? Math.max(0, 1 - Math.hypot(outside, riverside) / Landforms.FAN) * 2.95 : 0;
+    const bottom = outside <= 0 ? Landforms.FLOOR : fan;
+    const bench = 14 * smoothstep(0.3, 0.6, n.clump(cx / 70 - 20, cz / 70 + 9));
+    const cap = past < 0 ? bottom : past < bench ? bottom + 2 : past < bench * 2 ? bottom + 4 : bottom + (bench > 2 ? 4 : 0) + (past - bench * 2) * 0.7;
+    const before = raised;
+    if (fan > 0) {
+      raised = fan;
+      mountains = 0;
+      sub = SUB_BIOME.FAN;
+    } else if (before > cap) {
+      raised = cap;
+      if (past < 0) {
+        mountains = 0;
+        if (before > 3.5) sub = SUB_BIOME.VALLEY;
+      } else if (past < bench * 2 && before > cap + 1 && before > 3.5) {
+        mountains = Math.min(mountains, 3);
+        sub = SUB_BIOME.TERRACE;
+      }
+    }
+
+    if (inland > 0.3 && inBasin < -26) {
+      // 間欠泉: 山の中の川沿いと、山すその平らな所（荒地には出さない）
+      if (n.desertGeyser(cx / 150 + 7, cz / 150 - 19) > 0.6) {
+        const valley = outside <= 0 && riverside < 50 && mountainMask > 0.1;
+        if (valley || (foothill && !cell.climate.desert && outside > 0 && outside < 110 && plateauMask < 0.6)) {
+          return { raised: valley ? Landforms.FLOOR : Math.min(raised, 1.6), mountains: 0, sub: SUB_BIOME.GEYSER, basin: false, riverside };
+        }
+      }
+      // 山すそに並ぶ扇状地（広島が手本）
+      const lobe = smoothstep(0.45, 0.62, n.clump(cx / 60 - 71, cz / 60 + 33));
+      const reach = 20 + 90 * lobe;
+      if (!sub && foothill && lobe > 0.15 && outside > 0 && outside < reach && plateauMask < 0.6) {
+        raised = Math.max(Math.min(raised, 0.6), (1 - outside / reach) * 4.2 * lobe + 0.3);
+        sub = SUB_BIOME.FAN;
+      }
+    }
+    return this.lowland(cell, { raised, mountains, sub, basin: false, riverside });
+  }
+
+  /** 平野の台地（武蔵野台地が手本）: 2段か4段の平らな台地を、小さい谷が切り分ける。荒地と湿地には作らない */
+  lowland(cell, form) {
+    if (form.sub || form.raised >= 2.2 || cell.inland <= 0.35 || cell.climate.desert || cell.climate.lakes) return form;
+    const n = this.noise;
+    const { cx, cz } = cell;
+    const value = n.continent(cx / 420 + 13, cz / 420 - 37);
+    if (value < 0.47) return form;
+    const gully = Math.abs(n.hills(cx / 210 + 5, cz / 210 + 77) - 0.5) * 210 / 1.6;
+    const height = (smoothstep(0.47, 0.478, value) + smoothstep(0.52, 0.528, value)) * 2 * smoothstep(4, 16, gully) * smoothstep(12, 26, form.riverside);
+    if (height <= 0.9) return form;
+    return { ...form, raised: Math.max(form.raised, height + 0.1), sub: SUB_BIOME.TABLE };
+  }
+
+  /** 砂丘の高さ（段）。0 なら砂丘ではない */
+  dune(cx, cz, shore) {
+    const n = this.noise;
+    const from = shore ? 0.5 : 0.56;
+    const zone = n.desertGeyser(cx / 260 + 90, cz / 260 - 40);
+    if (zone <= from) return 0;
+    const wave = (cx * 0.8 + cz * 0.6 + (n.warp(cx / 120, cz / 120) - 0.5) * 90) / 26;
+    const phase = wave - Math.floor(wave);
+    // 風上はゆるく、風下は急
+    return (phase < 0.72 ? phase / 0.72 : (1 - phase) / 0.28) * (shore ? 2.4 : 3.6) * smoothstep(from, from + 0.06, zone);
+  }
+
+  /**
+   * 三角州（広島の太田川が手本）: 大河が海へ出る手前で枝分かれする、扇の形の低い土地。海岸の線は変えない。
+   * @returns {'land' | 'branch' | null} branch = 枝の川
+   */
+  deltaAt(cx, cz) {
+    for (const delta of this.deltasAround(Math.floor(cx / Landforms.REGION), Math.floor(cz / Landforms.REGION))) {
+      const dx = cx - delta.x;
+      const dz = cz - delta.z;
+      const r = Math.hypot(dx, dz);
+      if (r > delta.radius) continue;
+      const angle = Math.atan2(dx * delta.toSea.z - dz * delta.toSea.x, dx * delta.toSea.x + dz * delta.toSea.z);
+      // 扇の中の位置（-1〜1）。まっすぐな線にならないよう、少しゆらす
+      const at = angle / delta.half + (this.noise.clump(cx / 60 + 17, cz / 60 - 63) - 0.5) * 0.3 * Math.min(1, r / 120);
+      if (Math.abs(at) > 1) continue;
+      return delta.branches.some((branch) => Math.abs(at - branch) * delta.half * r < 3 + 1.5 * r / delta.radius) ? 'branch' : 'land';
+    }
+    return null;
+  }
+
+  /** 区画 (i, j) とその周り8区画の三角州。マスごとに聞かれるので、同じ区画が続く間は前の答えを使う */
+  deltasAround(i, j) {
+    if (this.around?.i !== i || this.around.j !== j) {
+      const list = [];
+      for (let b = j - 1; b <= j + 1; b += 1) for (let a = i - 1; a <= i + 1; a += 1) list.push(...this.deltasIn(a, b));
+      this.around = { i, j, list };
+    }
+    return this.around.list;
+  }
+
+  /** 区画 (i, j) の中に河口がある三角州 */
+  deltasIn(i, j) {
+    const key = `${i},${j}`;
+    let list = this.deltas.get(key);
+    if (!list) this.deltas.set(key, (list = this.findDeltas(i * Landforms.REGION, j * Landforms.REGION)));
+    return list;
+  }
+
+  findDeltas(x0, z0) {
+    const n = this.noise;
+    const sea = (x, z) => n.sea(x / this.seaScale, z / this.seaScale) - this.seaLevel;
+    const river = (x, z) => n.bigRiver(x / this.riverScale, z / this.riverScale) - 0.5;
+    const slope = (f, x, z) => [(f(x + 8, z) - f(x - 8, z)) / 16, (f(x, z + 8) - f(x, z - 8)) / 16];
+    const list = [];
+    const step = 32;
+    const limit = (value) => Math.max(-step, Math.min(step, value));
+    for (let z = z0; z < z0 + Landforms.REGION; z += step) for (let x = x0; x < x0 + Landforms.REGION; x += step) {
+      const corners = [[x, z], [x + step, z], [x, z + step], [x + step, z + step]];
+      const crosses = (f) => { const signs = corners.map(([a, b]) => f(a, b) > 0); return signs.some((sign) => sign !== signs[0]); };
+      if (!crosses(sea) || !crosses(river)) continue;
+      // 海岸と大河が交わる点（河口）へ寄せる
+      let mx = x + step / 2;
+      let mz = z + step / 2;
+      for (let k = 0; k < 4; k += 1) {
+        const a = slope(sea, mx, mz);
+        const b = slope(river, mx, mz);
+        const det = a[0] * b[1] - a[1] * b[0];
+        if (Math.abs(det) < 1e-9) break;
+        const u = sea(mx, mz);
+        const v = river(mx, mz);
+        mx -= limit((u * b[1] - v * a[1]) / det);
+        mz -= limit((v * a[0] - u * b[0]) / det);
+      }
+      if (Math.abs(mx - x - step / 2) > 40 || Math.abs(mz - z - step / 2) > 40) continue;
+      const a = slope(sea, mx, mz);
+      const length = Math.hypot(a[0], a[1]);
+      const toSea = { x: -a[0] / length, z: -a[1] / length };
+      // 沖に海が広がっている所だけ（細い海峡や池には作らない）
+      const open = (ahead, side) => sea(mx + toSea.x * ahead - toSea.z * side, mz + toSea.z * ahead + toSea.x * side) < 0;
+      if (![[120, 0], [260, 0], [340, 0], [200, 130], [200, -130]].every(([ahead, side]) => open(ahead, side))) continue;
+      // 川を陸側へさかのぼった所が、枝分かれの始まり
+      let px = mx;
+      let pz = mz;
+      let last = { x: -toSea.x, z: -toSea.z };
+      let land = true;
+      for (let k = 0; k < 18 && land; k += 1) {
+        const [bx, bz] = slope(river, px, pz);
+        const size = Math.hypot(bx, bz);
+        const way = (-bz * last.x + bx * last.z) < 0 ? -1 : 1;
+        last = { x: (-bz / size) * way, z: (bx / size) * way };
+        px += last.x * 10;
+        pz += last.z * 10;
+        const [cx, cz] = slope(river, px, pz);
+        const back = river(px, pz) / (cx * cx + cz * cz);
+        px -= limit(back * cx);
+        pz -= limit(back * cz);
+        land = sea(px, pz) > 0;
+      }
+      const inland = (mx - px) * toSea.x + (mz - pz) * toSea.z;
+      if (!land || inland < 110 || sea(px - toSea.x * 60, pz - toSea.z * 60) < 0) continue;
+      if (list.some((other) => Math.hypot(other.x - px, other.z - pz) < 260)) continue;
+      const half = 0.62 + 0.28 * n.clump(px / 70 + 3, pz / 70 - 8);
+      // 枝の川は1〜2本（ユーザー「三角州小さい川は減らそう」）。本流と扇の縁のまん中を通す
+      const main = Math.atan2((mx - px) * toSea.z - (mz - pz) * toSea.x, inland) / half;
+      const branches = [(main - 1) / 2, (main + 1) / 2].filter((branch) => Math.abs(branch - main) > 0.3);
+      list.push({ x: px, z: pz, toSea, radius: inland * 1.7, half, branches });
+    }
+    return list;
   }
 }
 
@@ -340,6 +589,7 @@ export class ChunkedWorld {
     this.seaOpenIndex = biomes.findIndex((biome) => biome.id === 'sea_open');
     this.plateauIndex = biomes.findIndex((biome) => biome.id === 'plateau');
     this.geyserIndex = biomes.findIndex((biome) => biome.id === 'geyser');
+    this.basinIndex = biomes.findIndex((biome) => biome.id === 'basin');
     this.desertIndex = biomes.findIndex((biome) => biome.id === 'desert');
     this.seasideIndex = biomes.findIndex((biome) => biome.id === 'seaside');
     this.plainsIndex = Math.max(0, biomes.findIndex((biome) => biome.id === 'plains'));
@@ -367,6 +617,7 @@ export class ChunkedWorld {
     this.onChunkLoaded = null;
     this.onChunkUnloaded = null;
     this.scratch = { level: 0, biome: 0, lake: 0, height: 0 };
+    this.landforms = this.generator >= LANDFORM_GENERATOR ? new Landforms(this.noise, this.params) : null;
 
     /** 進行に要る遠くの資源の距離帯（生成3。仕様2.3「スポーンから一定の距離帯に最低1つ、内側には出ない」） */
     this.resourceBands = this.generator >= 3 ? this.computeBands(worldConfig.resourceBands ?? {}, this.generator >= 6 ? worldConfig.resourceBandScale ?? 1 : 1) : {};
@@ -512,7 +763,8 @@ export class ChunkedWorld {
   computeCell(x, z, out = this.scratch) {
     this.terrainCell(x, z, out);
     if (this.patches && this.inside(x, z)) out.biome = this.patches.biomeAt(x, z, out.biome);
-    if (out.geyser && out.biome === this.desertIndex) out.biome = this.geyserIndex;
+    // 生成9は荒地に残った所だけ、生成10からは荒地以外（山岳の谷と山すそ）だけ
+    if (out.geyser && Boolean(this.landforms) !== (out.biome === this.desertIndex)) out.biome = this.geyserIndex;
     return out;
   }
 
@@ -695,7 +947,8 @@ export class ChunkedWorld {
     const shore = p.shoreWidth ?? 0.035;
     const isSea = seaValue < seaLevel;
     const isOpenSea = seaValue < seaLevel - (p.shallowWidth ?? 0.04);
-    const isShore = !isSea && seaValue < seaLevel + shore;
+    const delta = this.landforms && !isSea && seaValue < seaLevel + 0.2 ? this.landforms.deltaAt(cx, cz) : null;
+    const isShore = !isSea && (delta !== null || seaValue < seaLevel + shore);
     const coast = smoothstep(seaLevel + shore, seaLevel + shore * 3, seaValue);
 
     // 等高線（値 0.5）からの距離（マス）
@@ -703,14 +956,15 @@ export class ChunkedWorld {
       const v = (px, pz) => noise(px / scale, pz / scale);
       const gx = (v(cx + 1, cz) - v(cx - 1, cz)) / 2;
       const gz = (v(cx, cz + 1) - v(cx, cz - 1)) / 2;
-      return Math.abs(v(cx, cz) - 0.5) / Math.max(1e-5, Math.hypot(gx, gz));
+      const value = Math.abs(v(cx, cz) - 0.5);
+      return { value, distance: value / Math.max(1e-5, Math.hypot(gx, gz)) };
     };
     // 小川（幅5〜8）
-    const creekDistance = contour(n.river, p.riverScale ?? 520);
+    const { value: creekValue, distance: creekDistance } = contour(n.river, p.riverScale ?? 520);
     const creekHalf = (5 + 3 * n.riverWidth(cx / 300, cz / 300)) / 2;
-    const isCreek = nearStart < 0.5 && creekDistance < creekHalf;
+    const isCreek = nearStart < 0.5 && creekDistance < creekHalf && !delta;
     // 大河（幅10〜20、深い）
-    const bigDistance = contour(n.bigRiver, p.bigRiverScale ?? 1700);
+    const { value: bigValue, distance: bigDistance } = contour(n.bigRiver, p.bigRiverScale ?? 1700);
     const bigHalf = (10 + 10 * n.riverWidth(cx / 500 + 31, cz / 500 - 17)) / 2;
     const isBigRiver = nearStart < 0.2 && bigDistance < bigHalf;
     const bank = Math.min(smoothstep(creekHalf, creekHalf + 8, creekDistance), smoothstep(bigHalf, bigHalf + 14, bigDistance));
@@ -741,37 +995,58 @@ export class ChunkedWorld {
     const stepped = this.generator >= BIOME_PATCH_GENERATOR;
     const inland = stepped ? smoothstep(seaLevel + shore, seaLevel + shore * 5, seaValue) : 1;
     const rangeValue = n.mountainMask((cx + warpX) / rangeScale, (cz + warpZ) / rangeScale) - (1 - inland) * 0.25;
-    const mountainMask = smoothstep(0.55, 0.74, rangeValue);
+    const mountainMask = smoothstep(...(this.landforms ? Landforms.MOUNTAIN : [0.55, 0.74]), rangeValue);
     const ridge = n.ridge((cx + warpX * 0.5) / (p.ridgeScale ?? 300), (cz + warpZ * 0.5) / (p.ridgeScale ?? 300));
     const mountains = mountainMask * (0.2 + 0.8 * Math.pow(ridge, 1.4)) * (p.mountainHeight ?? 30);
     const foot = ([from, to], value) => stairs((value - from) / (to - from));
-    const terrace = stepped ? Math.max(foot(p.mountainFoot ?? [0.24, 0.5], rangeValue), foot(p.plateauFoot ?? [0.4, 0.66], plateauMask - (1 - inland) * 0.26)) : plateau;
+    const terrace = this.landforms ? this.landforms.terrace(rangeValue, plateauMask - (1 - inland) * 0.26) : stepped ? Math.max(foot(p.mountainFoot ?? [0.24, 0.5], rangeValue), foot(p.plateauFoot ?? [0.4, 0.66], plateauMask - (1 - inland) * 0.26)) : plateau;
     // 間欠泉の土地（暖かい所の、まとまった範囲）
     const geyserT = n.geyser(cx / (p.geyserScale ?? 520), cz / (p.geyserScale ?? 520));
     // 生成4: 砂漠（荒地）の中にも、小さめの間欠泉の土地を点々と作る（仕様 #409・#26）
     const inDesert = this.generator >= 4 && climate === this.desertIndex
       && n.desertGeyser(cx / (p.desertGeyserScale ?? 150), cz / (p.desertGeyserScale ?? 150)) > (p.desertGeyserThreshold ?? 0.64);
-    const isGeyser = (this.generator < DESERT_GEYSER_GENERATOR || climate === this.desertIndex) && (inDesert || (geyserT > (p.geyserThreshold ?? 0.69) && temperature > 0.42)) && mountains < 2 && (stepped ? terrace < 2.5 : plateauT < 0.5) && nearStart < 0.2;
+    const isGeyser = !this.landforms && (this.generator < DESERT_GEYSER_GENERATOR || climate === this.desertIndex) && (inDesert || (geyserT > (p.geyserThreshold ?? 0.69) && temperature > 0.42)) && mountains < 2 && (stepped ? terrace < 2.5 : plateauT < 0.5) && nearStart < 0.2;
 
-    const raised = stepped ? terrace + mountains : Math.max(plateau, mountains);
-    const height = (rolling * (isGeyser ? 0.4 : 1) + raised) * startFade * bank * coast;
+    let raised = stepped ? terrace + mountains : Math.max(plateau, mountains);
+    let form = null;
+    let dune = 0;
+    out.sub = 0;
+    if (delta) {
+      raised = 0.2;
+      out.sub = SUB_BIOME.DELTA;
+    } else if (this.landforms && !isSea) {
+      const desert = climate === this.desertIndex;
+      form = this.landforms.carve({
+        cx, cz, warpX, warpZ, rangeValue, raised, mountains, mountainMask, plateauMask, inland,
+        creek: { distance: creekDistance, half: creekHalf, value: creekValue }, river: { distance: bigDistance, half: bigHalf, value: bigValue },
+        climate: { desert, lakes: Boolean(this.biomes[climate].lakes) },
+      });
+      raised = form.raised;
+      out.sub = form.sub;
+      if (isShore || (desert && raised < 1.5 && !form.sub && !form.basin && form.riverside > 20)) dune = this.landforms.dune(cx, cz, isShore);
+      if (dune) out.sub = SUB_BIOME.DUNE;
+    }
+    const height = (rolling * (isGeyser ? 0.4 : out.sub ? 0.25 : 1) + raised) * startFade * bank * coast + dune * bank;
     let level = Math.max(0, Math.min(this.maxLevel, Math.floor(height)));
 
     let biome = climate;
     out.geyser = false;
     if (isSea && this.seaIndex >= 0) biome = isOpenSea && this.seaOpenIndex >= 0 ? this.seaOpenIndex : this.seaIndex;
     else if (isShore && this.seasideIndex >= 0) biome = this.seasideIndex;
-    else if (mountains > 3.5 && this.mountainsIndex >= 0) biome = this.mountainsIndex;
-    else if ((stepped ? terrace > 3.5 : plateauT > 0.5) && this.plateauIndex >= 0) biome = this.plateauIndex;
+    else if (form?.basin && this.basinIndex >= 0) biome = this.basinIndex;
+    // 削る前の高さで決める: 谷底や段丘は、山岳や台地の中の変化（サブバイオーム）なので
+    else if (mountains > 3.5 && out.sub !== SUB_BIOME.FAN && this.mountainsIndex >= 0) biome = this.mountainsIndex;
+    else if ((stepped ? terrace > 3.5 && out.sub !== SUB_BIOME.FAN : plateauT > 0.5) && this.plateauIndex >= 0) biome = this.plateauIndex;
     else if (isGeyser && this.geyserIndex >= 0) {
       if (this.generator >= DESERT_GEYSER_GENERATOR) out.geyser = true;
       else biome = this.geyserIndex;
     }
+    if (out.sub === SUB_BIOME.GEYSER) out.geyser = true;
     if (startDistance < this.siteRadius + 2) biome = this.plainsIndex;
 
     out.deep = 0;
     let lake = 0;
-    if (isSea || isCreek || isBigRiver) {
+    if (isSea || isCreek || isBigRiver || delta === 'branch') {
       lake = 1;
       level = 0;
       if ((isSea && isOpenSea) || (isBigRiver && bigDistance < bigHalf - 1.5)) out.deep = 1;
@@ -1393,6 +1668,8 @@ export class ChunkedWorld {
         const x = Math.floor(this.hubCenter.x + Math.cos(angle) * radius);
         const z = Math.floor(this.hubCenter.z + Math.sin(angle) * radius);
         if (!this.inside(x, z)) continue;
+        // 間欠泉の候補でない所は、広さを数える前にふるい落とす（結果は同じで、速い）
+        if (this.generator >= DESERT_GEYSER_GENERATOR && biomeIndex === this.geyserIndex && !this.terrainCell(x, z).geyser) continue;
         const cell = this.computeCell(x, z);
         if (cell.biome !== biomeIndex || cell.lake) continue;
         if (first && Math.hypot(first.x - x, first.z - z) < 24) continue;

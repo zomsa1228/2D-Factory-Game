@@ -36,6 +36,7 @@ const BIOME_MUSIC = {
   plains: { track: 'grassland_2' },
   hills: { track: 'overflow' },
   plateau: { track: 'reaction' },
+  basin: { track: 'overflow' },
   desert: { track: 'investment' },
   geyser: { track: 'investment' },
   forest: { track: 'sweet_dreams' },
@@ -54,6 +55,7 @@ const WOODS = { day: { springBirds: 1 }, night: { owl: 1 } };
 const BIOME_AMBIENT = {
   plains: FIELD,
   hills: FIELD,
+  basin: FIELD,
   forest: WOODS,
   woodland: WOODS,
   plateau: { day: { grass: 1 } },

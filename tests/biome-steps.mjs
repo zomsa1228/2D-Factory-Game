@@ -1,7 +1,8 @@
 // 生成7の地形の確認: 1か所のバイオームの最低の広さ（仕様 #863）、似たバイオームを離す（#864）、低い所から山まで段々に上がる（#865）、傾きで段差の形を分ける（#866）
+// 生成10の地形（仕様 #873）: 盆地・扇状地・三角州などのサブバイオーム、山の谷と山すその間欠泉
 // 使い方: node tests/biome-steps.mjs（ブラウザは使いません。1つでも失敗したら終了コード 1）
 import { readFileSync } from 'node:fs';
-import { ChunkedWorld } from '../src/world/chunkWorld.js';
+import { ChunkedWorld, SUB_BIOME } from '../src/world/chunkWorld.js';
 import { makeWorldConfig } from '../src/systems/worldSession.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
@@ -68,7 +69,7 @@ for (const seed of [11, 33]) {
 const touch = {};
 const levels = {};
 for (const seed of [11, 22, 44]) {
-  const world = make(seed);
+  const world = make(seed, 9); // 生成10で、山のまわりの台地を減らした
   const N = 360;
   const out = {};
   const kind = [];
@@ -121,7 +122,7 @@ check('草原 → 台地 → 山岳の順に高い', middle('plains') < middle('
 }
 // 間欠泉は荒地の中だけ（2.120.0、仕様 #863）。ほかの所の高さと水は生成8と同じ。硫黄は2か所残る
 for (const seed of [4, 6, 7]) {
-  const world = make(seed);
+  const world = make(seed, 9);
   const before = make(seed, 8);
   const out = {};
   const old = {};
@@ -141,6 +142,41 @@ for (const seed of [4, 6, 7]) {
   check(`${seed}: ほかの所の高さと水は生成8と同じ`, count.moved === 0);
   const sulfur = world.fixedNodes.filter((node) => node.resource === 'sulfur');
   check(`${seed}: 硫黄が2か所、間欠泉の中にある`, sulfur.length === 2 && sulfur.every((node) => world.computeCell(node.x, node.z, out).biome === geyser));
+}
+// 生成10（2.122.0、仕様 #873）: 盆地とサブバイオーム。海の形は生成9と同じ
+{
+  const subs = Object.entries(SUB_BIOME);
+  const total = { land: 0, basin: 0, sea: 0, desertGeyser: 0, lowGeyser: 0, highest: 0, oldHighest: 0, basinHigh: 0, deltaHigh: 0 };
+  const seen = Object.fromEntries(subs.map(([name]) => [name, 0]));
+  for (const seed of [1, 2, 4, 7]) {
+    const world = make(seed);
+    const before = make(seed, 9);
+    const out = {};
+    const old = {};
+    for (let z = 200; z < 4900; z += 20) for (let x = 200; x < 4900; x += 20) {
+      world.computeCell(x, z, out);
+      before.computeCell(x, z, old);
+      if (WATER.has(out.biome) !== WATER.has(old.biome)) total.sea += 1;
+      if (WATER.has(out.biome) || out.lake) continue;
+      total.land += 1;
+      total.highest = Math.max(total.highest, out.level);
+      total.oldHighest = Math.max(total.oldHighest, old.level);
+      if (out.biome === index('basin')) { total.basin += 1; if (out.level > 6) total.basinHigh += 1; }
+      for (const [name, number] of subs) if (out.sub === number) seen[name] += 1;
+      if (out.sub === SUB_BIOME.DELTA && out.level > 1) total.deltaHigh += 1;
+      if (out.biome === index('geyser') && world.patches.biomeAt(x, z, world.terrainCell(x, z, {}).biome) === index('desert')) total.desertGeyser += 1;
+    }
+    const sulfur = world.fixedNodes.filter((node) => node.resource === 'sulfur');
+    check(`${seed}: 生成10でも硫黄が2か所、間欠泉の中にある`, sulfur.length === 2 && sulfur.every((node) => world.computeCell(node.x, node.z, out).biome === index('geyser')));
+    check(`${seed}: 山岳の鉱石がそろう`, ['nickel_ore', 'lead_ore', 'zinc_ore'].every((resource) => world.extraNodes.some((node) => node.resource === resource)));
+  }
+  check('サブバイオームが全部出る', Object.values(seen).every((value) => value > 20), JSON.stringify(seen));
+  check('盆地は陸の2〜8%', total.basin / total.land > 0.02 && total.basin / total.land < 0.08, percent(total.basin / total.land));
+  check('海の形は生成9と同じ', total.sea === 0, `違い ${total.sea}`);
+  check('山は前より高くならない', total.highest <= total.oldHighest, `${total.oldHighest} → ${total.highest} 段`);
+  check('盆地は低い', total.basinHigh === 0, `${total.basinHigh}`);
+  check('三角州は低い（1段まで）', total.deltaHigh === 0, `${total.deltaHigh}`);
+  check('間欠泉は荒地に出ない', total.desertGeyser === 0, `${total.desertGeyser}`);
 }
 check('前の版のワールドは前のまま', make(11, 6).patches === null);
 
