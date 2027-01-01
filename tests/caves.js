@@ -193,7 +193,8 @@ const SHOTS = process.env.SHOTS;
     game.player.loadFrom({ x: room.x + 0.5, y: cave.floorY, z: room.z + 0.5, health: 100 });
     game.caveExplorer.update();
     const at = (x, y, z) => ({ center: { x, y, z }, radius: 0.4 });
-    const other = cave.rooms[cave.rooms.length - 1];
+    // いちばん遠い空間（最後の空間は、洞窟によっては最初の空間からまっすぐ見える所にある）
+    const other = cave.rooms.reduce((far, entry) => (Math.hypot(entry.x - room.x, entry.z - room.z) > Math.hypot(far.x - room.x, far.z - room.z) ? entry : far));
     const origin = { x: room.x + 0.5, y: cave.floorY + 1, z: room.z + 0.5 };
     const seen = {
       same: game.caveExplorer.canHit(at(room.x + 3.5, cave.floorY + 0.8, room.z + 0.5)),
