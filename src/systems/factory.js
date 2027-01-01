@@ -456,7 +456,9 @@ export class Factory {
   }
 
   /** 点 (x, y, z) が、弾・矢を止める物（地形・洞窟の岩・人がぶつかる設備・屋根）の中か。練習用の標的は当たり判定（combat.js）に任せる */
-  blocksShot(x, y, z) {
+  blocksShot(x, y, z, hiddenAbove = Infinity) {
+    const hidden = y > hiddenAbove; // 切り取って見えない屋根と洞窟の岩（カメラ用）
+    if (hidden && this.cave) return false;
     const cx = Math.floor(x);
     const cz = Math.floor(z);
     const cave = this.caveCell(cx, cz);
@@ -464,7 +466,7 @@ export class Factory {
     if (cave && !cave.open && (this.cave || y < cave.ceil)) {
       if (y > cave.ceil || y < CaveField.floorAt(cave, x, z)) return true;
     } else if (y < this.terrainSurface(x, z)) return true;
-    if (this.roofs.inSpan(cx, cz, y, y)) return true;
+    if (!hidden && this.roofs.inSpan(cx, cz, y, y)) return true;
     const cy = Math.floor(y);
     const ramp = this.rampAt(cx, cy, cz);
     if (ramp && y < this.foundationSurface(ramp, x, z)) return true;
@@ -473,7 +475,7 @@ export class Factory {
   }
 
   /** 点 from から to へまっすぐ進む弾・矢が、止まるまでに進む割合（0〜1）。止まらなければ 1 */
-  shotReach(from, to) {
+  shotReach(from, to, hiddenAbove) {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const dz = to.z - from.z;
@@ -490,7 +492,7 @@ export class Factory {
       // マスの境目に立つ壁（厚みが無いので、またいだときに調べる）
       if (nx !== cx && this.walls.blocksWalker('v', Math.max(nx, cx), z, z + 1e-3, y - 0.05, 0, 0.05)) return (i - 1) / steps;
       if (nz !== cz && this.walls.blocksWalker('h', Math.max(nz, cz), x, x + 1e-3, y - 0.05, 0, 0.05)) return (i - 1) / steps;
-      if (this.blocksShot(x, y, z)) return (i - 1) / steps;
+      if (this.blocksShot(x, y, z, hiddenAbove)) return (i - 1) / steps;
       cx = nx;
       cz = nz;
     }

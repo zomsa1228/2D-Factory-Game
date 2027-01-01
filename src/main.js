@@ -448,6 +448,7 @@ class Game {
     this.renderer.surfaceAt = (x, z) => this.factory.surfaceHeight(x, z);
     // 洞窟の中では、上の山を隠しているので山をよけない
     this.cameraRig.heightAt = (x, z) => (this.caveExplorer.cave ? this.caveExplorer.cave.floorY : this.factory.surfaceHeight(x, z));
+    this.cameraRig.reachFrom = (from, to) => this.cameraReach(from, to);
     this.seeThrough = new SeeThrough(this.scene, { renderer: this.renderer, factory: this.factory, config: data.config.camera.seeThrough });
     // マップの目印のうち「光の柱」をフィールドに立てる（1.0.0）
     // アタッチメントを付け替えて弾数が減ったら、はみ出た弾を持ち物へ戻す
@@ -3786,9 +3787,17 @@ class Game {
   /* ------------------------------------------------------------ */
   /* メインループ                                                    */
   /* ------------------------------------------------------------ */
-  /** 建物や地形に隠れないようにする相手。一人称・建築・見渡し・着陸の間は無し */
+  /** 近いときのカメラが、from から to へさえぎられずに進める割合。切り取って見えない屋根と洞窟の岩は通す */
+  cameraReach(from, to) {
+    const { factory, caveExplorer } = this;
+    const inside = Boolean(caveExplorer?.cave);
+    const hiddenAbove = inside ? caveExplorer.cutY : this.roofHideAbove;
+    return factory.inLayer(inside, () => factory.shotReach(from, to, hiddenAbove));
+  }
+
+  /** 建物や地形に隠れないようにする相手。一人称・建築・見渡し・着陸の間と、カメラが物の手前で止まる近い距離では無し */
   seeThroughSubject() {
-    if (this.cameraRig.mode !== 'play' || this.cameraRig.fpBlend || this.landing?.blocksInput) return null;
+    if (this.cameraRig.mode !== 'play' || this.cameraRig.fpBlend || this.cameraRig.near >= 1 || this.landing?.blocksInput) return null;
     const riddenTrain = this.riding ? this.rail.trains.get(this.riding) : null;
     const ride = riddenTrain ? this.ridePose(riddenTrain) : this.driving ? this.vehicles.vehicles.get(this.driving) : null;
     const position = ride ? new BABYLON.Vector3(ride.x, ride.y ?? 0, ride.z) : this.player.position;
@@ -3801,7 +3810,8 @@ class Game {
     const { position, bodyHeight } = this.player;
     const head = position.y + bodyHeight - 0.05;
     const inside = this.factory.roofs.covers(Math.floor(position.x), Math.floor(position.z), head);
-    this.renderer.roofs.setHideAbove(this.buildMode.roofCut ?? (inside ? head : Infinity));
+    this.roofHideAbove = this.buildMode.roofCut ?? (inside ? head : Infinity);
+    this.renderer.roofs.setHideAbove(this.roofHideAbove);
   }
 
   /**
@@ -3939,7 +3949,7 @@ class Game {
       let aimLeadZ = 0;
       // 1.0.0 E8: 止まったとき・向きを変えたときに先読みが残って画面が行き過ぎて戻っていた。
       // 先読みを小さめにし、縮むとき（止まる・切り返す）は速く戻す
-      const lead = 0.16 * (1 - this.cameraRig.faceness); // 顔まで寄ったら先読みしない（主人公が画面から外れる）
+      const lead = 0.16 * (1 - Math.max(this.cameraRig.faceness, this.cameraRig.near)); // 近いときは先読みしない（主人公が画面から外れる）
       const wantX = player.velocity.x * lead + aimLeadX;
       const wantZ = player.velocity.z * lead + aimLeadZ;
       const shrinking = Math.hypot(wantX, wantZ) < Math.hypot(this.cameraLead.x, this.cameraLead.z) - 0.05
