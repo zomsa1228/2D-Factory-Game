@@ -3518,7 +3518,7 @@ body.is-pad .pad-focus { filter: brightness(1.25); }
 .options-quick { margin-top: 0; }
 .options-tabs { flex-wrap: wrap; margin-top: 4px; }
 .options-body { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
-.options-row { grid-template-columns: 11.5em 1fr 3.2em; }
+.options-row { grid-template-columns: 12.5em 1fr 3.2em; }
 .options-value { font-family: var(--font-mono); text-align: right; }
 .binding-table td { vertical-align: middle; padding-top: 4px; padding-bottom: 4px; }
 .binding-table .binding-group th { color: var(--amber); font-size: 12px; letter-spacing: 0.08em; padding-top: 10px; background: transparent; }

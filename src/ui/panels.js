@@ -34,7 +34,7 @@ import { ItemPopup, renderCodex, renderUnlocks, taskProgress } from './codex.js'
 import { overviewSignature, renderHubRecord, renderHubUpgrade, renderOverview } from './giantHubUi.js';
 import { padHint, padGlyph, PAD_WORDS } from './padGlyphs.js';
 import { guide, guideText, inputMode } from './inputGuide.js';
-import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey, FP_FOV_RANGE, CAMERA_HEIGHT_RANGE } from '../systems/gameSettings.js';
+import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey, FP_FOV_RANGE, CAMERA_TILT_RANGE } from '../systems/gameSettings.js';
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
 import { GEAR_SLOTS } from '../systems/gear.js';
 import { HOTBAR_SIZE } from '../systems/hotbar.js';
@@ -3187,12 +3187,14 @@ export class Panels {
     return [
       el('div', { class: 'save-section' }, [
         el('h3', { class: 'save-section__title', text: 'カメラ' }),
-        slider('cameraSensitivity', inputMode() === 'kb' ? 'マウスの感度' : 'ドラッグの感度', 0.2, 3, 0.1),
-        slider('padCameraSensitivity', 'コントローラーの感度', 0.2, 3, 0.1),
+        // 並びと名前は 2027-01-01 ユーザー指定
+        slider('cameraSensitivity', 'カメラ感度（マウス）', 0.2, 3, 0.1),
+        slider('padCameraSensitivity', 'カメラ感度（スティック）', 0.2, 3, 0.1),
+        slider('touchCameraSensitivity', 'カメラ感度（タッチ）', 0.2, 3, 0.1),
+        slider('cameraTilt', 'カメラの注視角度設定', CAMERA_TILT_RANGE.min, CAMERA_TILT_RANGE.max, 5, (value) => String(value)),
         check('invertX', '左右を反転する'),
         check('invertY', '上下を反転する'),
         check('firstPersonView', `一人称視点で遊ぶ（${guideText('<kb>{view} キー・右上の目のボタン</kb><touch>{view} ボタン</touch><pad>{view}</pad>')}でも切り替え）`, (on) => game.fpAim?.toggleView(on)),
-        slider('nearCameraHeight', '近いときのカメラの高さ', CAMERA_HEIGHT_RANGE.min, CAMERA_HEIGHT_RANGE.max, 0.1, (value) => (value <= CAMERA_HEIGHT_RANGE.min ? '足元' : value >= CAMERA_HEIGHT_RANGE.max ? '顔' : value.toFixed(1))),
         slider('fpFov', '一人称の視野角', FP_FOV_RANGE.min, FP_FOV_RANGE.max, 1, (value) => `${value}°`),
         slider('fpMotion', '一人称の揺れと傾き', 0, 100, 10, (value) => `${value}%`),
         check('driveCameraFollow', '運転中はカメラを車の後ろに回す'),

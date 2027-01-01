@@ -438,7 +438,7 @@ export class FirstPersonAim {
   /** スマホのなぞり（px） */
   lookPixels(dx, dy) {
     const settings = this.game.settings;
-    const scale = (TOUCH_RAD_PER_PX * (settings.get('cameraSensitivity') ?? 1)) / this.zoomSensitivityDivisor();
+    const scale = (TOUCH_RAD_PER_PX * (settings.get('touchCameraSensitivity') ?? 1)) / this.zoomSensitivityDivisor();
     const flipX = settings.get('invertX') ? -1 : 1;
     const flipY = settings.get('invertY') ? -1 : 1;
     this.look(dx * scale * flipX, -dy * scale * flipY);

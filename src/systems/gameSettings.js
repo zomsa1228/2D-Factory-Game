@@ -125,12 +125,13 @@ const SHOW_PERF_VERSION = 1;
 /** 一人称の視野角（横、度）の範囲。最大 120 は 2026-12-24 ユーザー指定 */
 export const FP_FOV_RANGE = { min: 60, max: 120 };
 
-/** 近いときに見る点の、足元からの高さ（ブロック）の範囲。0=足元、1.5=顔（2027-01-01 ユーザー「足〜顔の位置ぐらいまで」） */
-export const CAMERA_HEIGHT_RANGE = { min: 0, max: 1.5 };
+/** カメラの傾き（%）。0=足元が画面の真ん中、100=いちばん下寄りに映して前を広く見せる */
+export const CAMERA_TILT_RANGE = { min: 0, max: 100 };
 
 const DEFAULTS = {
-  cameraSensitivity: 1, // マウス・タッチのドラッグ
+  cameraSensitivity: 1, // マウス
   padCameraSensitivity: 1, // コントローラーの右スティック
+  touchCameraSensitivity: 1, // タッチのドラッグ（2.122.2 まではマウスと共通）
   invertX: false,
   invertY: false,
   // 2026-12-04 ユーザー「車に乗ってる時はカメラ追従してくれた方が楽」: 運転中はカメラが車の後ろへ回る
@@ -141,7 +142,7 @@ const DEFAULTS = {
   vsync: true,
   fpsLimit: 240, // 60 / 120 / 240（frameScheduler.FPS_LIMITS）
   firstPersonView: false, // 普段の視点を一人称にする（2026-12-10。H キー・目のボタンで切り替え）
-  nearCameraHeight: 1.5, // 近いときのカメラの高さ（足元から、ブロック。2027-01-01 ユーザー「高さは設定で変えれるように」）。2.122.1 までの cameraHeight は胸からの高さで、数の意味が違うので引き継がない
+  cameraTilt: 50, // カメラの傾き（2027-01-01 ユーザー「近寄ってない時でも」。仕様 #841。「近いときのカメラの高さ」はこれにまとめた）
   fpFov: 72, // 一人称の視野角（横、度。2026-12-24 ユーザー「設定でFPS視点時の視野角を変更できるように」）
   fpMotion: 100, // 一人称のダッシュ・スライディングの揺れ・傾き・視野の広がり（%、0 で止める。2026-12-25 ユーザー「酔わない範囲で」）
   factoryEar: 50, // 三人称で工場の音を聞く位置（%。0 = 主人公、100 = カメラ。2026-12-30 ユーザー「三人称の位置はオプションで変更可能デフォは真ん中」。仕様 #771）
@@ -218,6 +219,7 @@ function canShare(a, b) {
 export class GameSettings {
   constructor() {
     const stored = readStored();
+    stored.touchCameraSensitivity ??= stored.cameraSensitivity; // マウスと共通だった頃に変えた値を、タッチにも引き継ぐ
     this.values = { ...DEFAULTS };
     for (const key of Object.keys(DEFAULTS)) {
       if (typeof stored[key] === typeof DEFAULTS[key]) this.values[key] = stored[key];
@@ -227,7 +229,7 @@ export class GameSettings {
     if (!isUiScale(this.values.uiScale)) this.values.uiScale = DEFAULTS.uiScale;
     if (!isTextScale(this.values.textScale)) this.values.textScale = DEFAULTS.textScale;
     this.values.fpFov = Math.min(FP_FOV_RANGE.max, Math.max(FP_FOV_RANGE.min, this.values.fpFov));
-    this.values.nearCameraHeight = Math.min(CAMERA_HEIGHT_RANGE.max, Math.max(CAMERA_HEIGHT_RANGE.min, this.values.nearCameraHeight));
+    this.values.cameraTilt = Math.min(CAMERA_TILT_RANGE.max, Math.max(CAMERA_TILT_RANGE.min, this.values.cameraTilt));
     this.values.fpMotion = Math.min(100, Math.max(0, this.values.fpMotion));
     // 負荷表示の既定がオンだった頃の保存（showPerfVersion なし）は、一度だけオフに戻す（2026-12-17）
     if (stored.showPerfVersion !== SHOW_PERF_VERSION) this.values.showPerf = false;
@@ -360,7 +362,7 @@ export class GameSettings {
   }
 
   resetCamera() {
-    for (const key of ['cameraSensitivity', 'padCameraSensitivity', 'invertX', 'invertY', 'driveCameraFollow', 'nearCameraHeight', 'fpFov', 'fpMotion']) this.values[key] = DEFAULTS[key];
+    for (const key of ['cameraSensitivity', 'padCameraSensitivity', 'touchCameraSensitivity', 'invertX', 'invertY', 'driveCameraFollow', 'cameraTilt', 'fpFov', 'fpMotion']) this.values[key] = DEFAULTS[key];
     this.changed();
   }
 }

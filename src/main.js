@@ -490,9 +490,9 @@ class Game {
       applyUiInsets(settings);
       setViewScaleSetting(settings.get('uiScale'), settings.get('textScale'));
       this.cameraRig.fpFovDegrees = settings.get('fpFov');
-      this.cameraRig.focusHeight = settings.get('nearCameraHeight');
+      this.cameraRig.tilt = settings.get('cameraTilt') / 100;
     });
-    this.cameraRig.focusHeight = this.settings.get('nearCameraHeight'); // 近いときのカメラの高さ（2027-01-01）
+    this.cameraRig.tilt = this.settings.get('cameraTilt') / 100; // カメラの傾き（2027-01-01）
     this.cameraRig.fpFovDegrees = this.settings.get('fpFov'); // 一人称の視野角（2026-12-24）
     applyUiInsets(this.settings); // UIの全体範囲（2026-12-16）
     setViewScaleSetting(this.settings.get('uiScale'), this.settings.get('textScale')); // UIの大きさ・文字の大きさ（2026-12-16・2026-12-24）
@@ -2465,7 +2465,7 @@ class Game {
       if (!drag.moved && Math.hypot(point.x - drag.start.x, point.y - drag.start.y) > DRAG_THRESHOLD_PX) drag.moved = true;
       if (drag.moved) {
         // オプションのカメラ感度・反転
-        const sensitivity = this.settings.get('cameraSensitivity');
+        const sensitivity = this.settings.get(isTouchDrag(event) ? 'touchCameraSensitivity' : 'cameraSensitivity');
         const flipX = this.settings.get('invertX') ? -1 : 1;
         const flipY = this.settings.get('invertY') ? -1 : 1;
         // 構えている（一人称）間・一人称視点のなぞり（マウスは右・中ドラッグ）は視点を回す

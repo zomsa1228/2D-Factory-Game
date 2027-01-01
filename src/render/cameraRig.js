@@ -83,14 +83,15 @@ export class CameraRig {
     // 近いときは、建物や地形の手前で止まる。reachFrom(from, to) は、さえぎられずに進める割合（main.js が渡す）。
     // Babylon.js の camera.checkCollisions はメッシュごとの判定で、まとめ描き（thin instance）の設備に当たらないので使えない
     this.reachFrom = null;
-    this.focusHeight = 1.5; // 近いときに見る点の、足元からの高さ。カメラも同じだけ上下する（設定 nearCameraHeight。main.js が入れる）
+    this.tilt = 0.5; // カメラの傾き 0〜1。上げるほどカメラと見る点を真上へ動かし、主人公を画面の下寄りに映す（設定 cameraTilt。main.js が入れる）
+    this.tiltOn = 1; // 建築・見渡しの間は傾きを抜く（1 → 0）
     this.freeRadius = 0; // 建物や地形で止める前の距離
     this.near = 0; // 近いときの動きへの切り替わり（0 → 1）
     this.nearRadius = Infinity; // 建物や地形の手前で止めた距離
     this.tooClose = false; // 止めた所が主人公に近すぎるので、主人公を隠す
 
     // 寄りの視点（2026-12-23 ユーザー「キャラもっと近くで見ても悪くないのでカメラ近づけれるようにしよう」）。
-    // 既定の距離より近づくほど closeness が 0 → 1 になり、見る点を足元から胸へ上げ（closeLift）、見下ろし角を浅くする。
+    // 既定の距離より近づくほど closeness が 0 → 1 になり、見る点を上げ（closeLift）、見下ろし角を浅くする。
     this.closeness = 0;
     this.closeLift = 0;
     // 全身が映る距離（closeZoom）からさらに顔まで寄る度合い（0 → 1）と、足元から頭の骨までの高さ（main.js が毎フレーム入れる）
@@ -468,7 +469,7 @@ export class CameraRig {
 
   /** 寄りの度合い（closeness: 既定の距離 → 全身、faceness: 全身 → 顔）と、見る点を上げる高さ */
   updateCloseness(deltaSeconds) {
-    const { zoomDefault, closeZoom, zoomMin, faceAboveNeck } = this.config;
+    const { zoomDefault, closeZoom, zoomMin, faceAboveNeck, tiltNear, tiltFar } = this.config;
     const rate = 1 - Math.exp(-deltaSeconds * 10);
     const ease = (now, from, to) => {
       const want = this.mode === 'play' ? Math.min(1, Math.max(0, (from - this.zoom) / (from - to))) : 0;
@@ -477,11 +478,14 @@ export class CameraRig {
     };
     this.closeness = ease(this.closeness, zoomDefault, closeZoom);
     this.faceness = ease(this.faceness, closeZoom, zoomMin);
+    this.tiltOn += ((this.mode === 'play' ? 1 : 0) - this.tiltOn) * rate;
+    if (this.mode !== 'play' && this.tiltOn < 1e-3) this.tiltOn = 0;
     const face = this.headHeight + faceAboveNeck;
-    // 足元を見る設定で見上げると、カメラが地面に潜る。顔の高さまでは、寄せる代わりに真上へ逃がす
+    // 傾きが小さいまま見上げると、カメラが地面に潜る。顔の高さまでは、寄せる代わりに真上へ逃がす
     const aboveFloor = NEAR_FLOOR - this.freeRadius * Math.cos(this.playBeta());
-    const focus = Math.max(this.focusHeight, Math.min(face, aboveFloor));
-    const close = focus * this.closeness;
+    const screen = 2 * this.freeRadius * Math.tan(this.baseFov / 2); // 見ている点で、画面の縦に映るブロック数
+    const tilt = this.tilt * this.tiltOn * (tiltNear * this.closeness + tiltFar * screen * (1 - this.closeness));
+    const close = Math.max(tilt, Math.min(face, aboveFloor) * this.closeness);
     const wantLift = close + (face - close) * this.faceness;
     // 顔の近くでしゃがんだときなどに、見る点が一度に跳ばないようにする
     const lift = this.faceness ? this.closeLift + (wantLift - this.closeLift) * (1 - Math.exp(-deltaSeconds * 10)) : wantLift;
