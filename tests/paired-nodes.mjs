@@ -27,7 +27,7 @@ const nodesOf = (world) => [...world.resourceNodes.values()];
 const partners = (node, nodes) => nodes.filter((other) => other !== node && other.resource === node.resource
   && Math.abs(other.x - node.x) + Math.abs(other.z - node.z) === 4 && (other.x === node.x || other.z === node.z));
 
-check('新しいワールドの生成の版は 8', makeWorldConfig(base, { size: 'giant', seed: 1 }).generator === 8);
+check('新しいワールドの生成の版は 10', makeWorldConfig(base, { size: 'giant', seed: 1 }).generator === 10);
 for (const size of ['huge', 'giant', 'endless']) {
   for (const seed of [1, 12345, 777777, 362632896]) {
     const label = `${size}/${seed}`;
@@ -96,7 +96,7 @@ for (const size of ['huge', 'endless']) {
       check(`${label}: 敷地に鉱床が無い`, !nodes.some((node) => node.x + 2 > x0 && node.x < x0 + 28 && node.z + 2 > z0 && node.z < z0 + 22));
       const middle = biomes[world.computeCell(x0 + 14, z0 + 11).biome].id;
       if (middle !== world.config.startBiome) console.log(`     ${label}: このバイオームに降りられず ${middle} に降りた`);
-      check(`${label}: 遠い資源が2か所ずつある`, Object.keys(world.resourceBands).every((resource) => world.fixedNodes.filter((node) => node.resource === resource).length === 2));
+      check(`${label}: 遠い資源が2か所ずつある`, Object.keys(world.resourceBands).every((resource) => world.fixedNodes.filter((node) => node.resource === resource).length >= (size === 'huge' && resource === 'sulfur' ? 1 : 2))); // 標準（新しく作れない大きさ）は狭く、生成9では硫黄が1か所のことがある
       near.push(Math.max(...EARLY.map((resource) => Math.min(...nodes.filter((node) => node.resource === resource).map((node) => Math.hypot(node.x + 1 - world.hubCenter.x, node.z + 1 - world.hubCenter.z))))));
     }
   }

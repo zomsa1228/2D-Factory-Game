@@ -23,6 +23,13 @@ const FP_WORLD_NEAR = 0.2;
 const FP_FOV_MAX = 120; // 走って広がるときも、この角度は超えない（設定の最大と同じ）
 const FP_FOV_DEFAULT = 72; // 一人称の横の画角の初期値（設定 fpFov で変えられる）
 
+// 近いときのカメラ（建物や地形の手前で止まる）。距離はブロック
+const NEAR_SECONDS = 0.2; // 透かす動きとの切り替わり
+const NEAR_MARGIN = 0.3; // 物の手前に空ける距離
+const NEAR_SIDE = 0.22; // 左右と下の線をずらす幅
+const NEAR_RADIUS_MIN = 0.3;
+const NEAR_FLOOR = NEAR_MARGIN + NEAR_SIDE; // 足元の高さから、カメラをこれより下げない
+
 const VIEW_GROUP = 2;
 const VIEW_NEAR = 0.02;
 
@@ -71,11 +78,20 @@ export class CameraRig {
     this.followTarget = new Vector3(0, 0, 0);
 
     // heightAt(x, z) は地面の表面の高さ（main.js が factory.surfaceHeight を渡す）。
-    // 探索中のカメラは建物や地形をよけない。間に入った物は半透明にする（seeThrough.js）
+    // 離れているときのカメラは建物や地形をよけない。間に入った物は半透明にする（seeThrough.js）
     this.heightAt = null;
+    // 近いときは、建物や地形の手前で止まる。reachFrom(from, to) は、さえぎられずに進める割合（main.js が渡す）。
+    // Babylon.js の camera.checkCollisions はメッシュごとの判定で、まとめ描き（thin instance）の設備に当たらないので使えない
+    this.reachFrom = null;
+    this.tilt = 0.5; // カメラの傾き 0〜1。上げるほどカメラと見る点を真上へ動かし、主人公を画面の下寄りに映す（設定 cameraTilt。main.js が入れる）
+    this.tiltOn = 1; // 建築・見渡しの間は傾きを抜く（1 → 0）
+    this.freeRadius = 0; // 建物や地形で止める前の距離
+    this.near = 0; // 近いときの動きへの切り替わり（0 → 1）
+    this.nearRadius = Infinity; // 建物や地形の手前で止めた距離
+    this.tooClose = false; // 止めた所が主人公に近すぎるので、主人公を隠す
 
     // 寄りの視点（2026-12-23 ユーザー「キャラもっと近くで見ても悪くないのでカメラ近づけれるようにしよう」）。
-    // 既定の距離より近づくほど closeness が 0 → 1 になり、見る点を足元から胸へ上げ（closeLift）、見下ろし角を浅くする。
+    // 既定の距離より近づくほど closeness が 0 → 1 になり、見る点を上げ（closeLift）、見下ろし角を浅くする。
     this.closeness = 0;
     this.closeLift = 0;
     // 全身が映る距離（closeZoom）からさらに顔まで寄る度合い（0 → 1）と、足元から頭の骨までの高さ（main.js が毎フレーム入れる）
@@ -99,10 +115,28 @@ export class CameraRig {
     this.tpTarget = null; // 三人称の見ている点（一人称の間もこちらで追従を続ける）
   }
 
+  /** 近いときの動き（見上げる・建物や地形の手前で止まる）にする距離か。離れているときは、間の物を透かす */
+  get isNear() {
+    return this.mode === 'play' && this.closeUpAllowed && this.zoom < this.config.nearZoom;
+  }
+
+  /** 近づいているとき、顔が見えるよう見下ろし角を浅くする量（度） */
+  closeDrop() {
+    return (this.config.closePitchDrop ?? 0) * (this.closeness ?? 0);
+  }
+
+  /** ドラッグで下げられる角度の下限。近いときは見上げる角度（負）まで */
+  lowestPitch() {
+    const { pitchMin = 25, nearPitchMin } = this.config;
+    return pitchMin + (nearPitchMin + this.closeDrop() - pitchMin) * (this.near ?? 0);
+  }
+
   /** プレイヤーの決めた見下ろし角。近づいているときは、顔が見えるよう浅くする */
   basePitch() {
-    const drop = (this.config.closePitchDrop ?? 0) * (this.closeness ?? 0);
-    return drop ? Math.max(this.config.closePitchMin ?? 5, this.pitchDegrees - drop) : this.pitchDegrees;
+    const drop = this.closeDrop();
+    const pitch = Math.max(this.lowestPitch(), this.pitchDegrees);
+    const { closePitchMin = 5, nearPitchMin } = this.config;
+    return drop ? Math.max(closePitchMin + (nearPitchMin - closePitchMin) * (this.near ?? 0), pitch - drop) : pitch;
   }
 
   playBeta() {
@@ -126,8 +160,9 @@ export class CameraRig {
     if (deltaYaw) this.manualYawAt = performance.now(); // 運転中の追従は、手で回した直後は待つ
     this.camera.alpha -= deltaYaw;
     if (deltaPitch && this.mode === 'play') {
-      const { pitchMin = 25, pitchMax = 70 } = this.config;
-      this.pitchDegrees = Math.min(pitchMax, Math.max(pitchMin, this.pitchDegrees + deltaPitch));
+      const { pitchMax = 70 } = this.config;
+      const lowest = this.lowestPitch();
+      this.pitchDegrees = Math.min(pitchMax, Math.max(lowest, Math.max(lowest, this.pitchDegrees) + deltaPitch));
       if (!this.betaTransition) this.camera.beta = this.playBeta();
     }
     this.directionIndex = Math.round(this.yaw / (Math.PI / 2));
@@ -434,7 +469,7 @@ export class CameraRig {
 
   /** 寄りの度合い（closeness: 既定の距離 → 全身、faceness: 全身 → 顔）と、見る点を上げる高さ */
   updateCloseness(deltaSeconds) {
-    const { zoomDefault, closeZoom, zoomMin, closeFocusHeight, faceAboveNeck } = this.config;
+    const { zoomDefault, closeZoom, zoomMin, faceAboveNeck, tiltNear, tiltFar } = this.config;
     const rate = 1 - Math.exp(-deltaSeconds * 10);
     const ease = (now, from, to) => {
       const want = this.mode === 'play' ? Math.min(1, Math.max(0, (from - this.zoom) / (from - to))) : 0;
@@ -443,12 +478,47 @@ export class CameraRig {
     };
     this.closeness = ease(this.closeness, zoomDefault, closeZoom);
     this.faceness = ease(this.faceness, closeZoom, zoomMin);
-    const close = closeFocusHeight * this.closeness;
-    const wantLift = close + (this.headHeight + faceAboveNeck - close) * this.faceness;
+    this.tiltOn += ((this.mode === 'play' ? 1 : 0) - this.tiltOn) * rate;
+    if (this.mode !== 'play' && this.tiltOn < 1e-3) this.tiltOn = 0;
+    const face = this.headHeight + faceAboveNeck;
+    // 傾きが小さいまま見上げると、カメラが地面に潜る。顔の高さまでは、寄せる代わりに真上へ逃がす
+    const aboveFloor = NEAR_FLOOR - this.freeRadius * Math.cos(this.playBeta());
+    const screen = 2 * this.freeRadius * Math.tan(this.baseFov / 2); // 見ている点で、画面の縦に映るブロック数
+    const tilt = this.tilt * this.tiltOn * (tiltNear * this.closeness + tiltFar * screen * (1 - this.closeness));
+    const close = Math.max(tilt, Math.min(face, aboveFloor) * this.closeness);
+    const wantLift = close + (face - close) * this.faceness;
     // 顔の近くでしゃがんだときなどに、見る点が一度に跳ばないようにする
     const lift = this.faceness ? this.closeLift + (wantLift - this.closeLift) * (1 - Math.exp(-deltaSeconds * 10)) : wantLift;
     this.camera.target.y += lift - this.closeLift;
     this.closeLift = lift;
+  }
+
+  /** 近いとき: 見ている点からカメラまでの間に建物や地形があれば、その手前まで寄せる。寄せるのはすぐ、戻すのはゆっくり */
+  stopBeforeSolids(deltaSeconds) {
+    const { camera } = this;
+    if (!this.near || !this.reachFrom) {
+      this.nearRadius = Infinity;
+      this.tooClose = false;
+      return;
+    }
+    const wanted = camera.radius;
+    const floor = camera.target.y - this.closeLift + NEAR_MARGIN; // 足元を見ているときに、立っている地面で止まらないように
+    const sin = Math.sin(camera.beta);
+    const back = new Vector3(Math.cos(camera.alpha) * sin, Math.cos(camera.beta), Math.sin(camera.alpha) * sin);
+    const right = this.groundRight();
+    let clear = wanted;
+    // 画面の端が壁や地面に入らないよう、左右と下にずらした線でも調べる
+    for (const [side, down] of [[0, 0], [NEAR_SIDE, 0], [-NEAR_SIDE, 0], [0, NEAR_SIDE]]) {
+      const from = new Vector3(camera.target.x + right.x * side, camera.target.y - down, camera.target.z + right.z * side);
+      const full = wanted + NEAR_MARGIN;
+      const to = from.add(back.scale(full));
+      from.y = Math.max(from.y, floor);
+      clear = Math.min(clear, this.reachFrom(from, to) * full - NEAR_MARGIN);
+    }
+    clear = Math.max(NEAR_RADIUS_MIN, clear);
+    this.nearRadius = Math.min(wanted, clear <= this.nearRadius ? clear : this.nearRadius + (clear - this.nearRadius) * (1 - Math.exp(-deltaSeconds * 5)));
+    camera.radius = wanted + (this.nearRadius - wanted) * this.near;
+    this.tooClose = camera.radius < Math.min(wanted, this.tooClose ? 1 : 0.85);
   }
 
   /** 毎フレーム呼ぶ（描画側の処理） */
@@ -472,7 +542,7 @@ export class CameraRig {
     // 追従（少し遅れて付いていく）
     // 水平はきびきび、高さ（段差・土台）はゆっくり追って、段を上り下りしても画面が跳ねないようにする
     // 顔まで寄ったときは、少しの遅れでも画面から外れるので、すぐ付いていく
-    const followRate = 1 - Math.exp(-deltaSeconds * (9 + 31 * this.faceness));
+    const followRate = 1 - Math.exp(-deltaSeconds * (9 + 31 * Math.max(this.faceness, this.near)));
     const heightRate = 1 - Math.exp(-deltaSeconds * 5);
     // 一人称の間は camera.target を目の前の点に書き換えるので、三人称の見ている点は tpTarget で持つ
     // tpTarget は足元の点。寄りの視点で上げた分（closeLift）は含めない
@@ -507,6 +577,7 @@ export class CameraRig {
     // ズーム
     const wantedZoom = this.mode === 'play' ? Math.max(this.targetZoom, this.zoomMinNow()) : this.targetZoom;
     this.zoom += (wantedZoom - this.zoom) * (1 - Math.exp(-deltaSeconds * 8));
+    this.near = this.isNear ? Math.min(1, this.near + deltaSeconds / NEAR_SECONDS) : Math.max(0, this.near - deltaSeconds / NEAR_SECONDS);
     this.updateCloseness(deltaSeconds);
     // 構え（1.0.0 銃のサイト）: 倍率ぶん寄せて遠くを大きく見る
     this.ads = (this.ads ?? 1) + ((this.adsTarget ?? 1) - (this.ads ?? 1)) * (1 - Math.exp(-deltaSeconds * 10));
@@ -519,8 +590,10 @@ export class CameraRig {
       // 見ている点で、縦に halfHeight×2 ブロックが映る距離
       // 構えは画角を狭めて寄せる（カメラの位置は変えないので、建物の中に入らない）
       camera.radius = halfHeight / Math.tan(this.baseFov / 2);
+      this.freeRadius = camera.radius;
       camera.fov = 2 * Math.atan(Math.tan(this.baseFov / 2) / this.ads);
       if (this.mode !== 'play') this.clampRadiusAboveGround();
+      this.stopBeforeSolids(deltaSeconds);
       this.applyFirstPerson(aspect);
       this.updateDistanceShift(deltaSeconds);
     } else {

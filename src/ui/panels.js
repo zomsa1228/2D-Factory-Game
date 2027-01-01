@@ -34,7 +34,7 @@ import { ItemPopup, renderCodex, renderUnlocks, taskProgress } from './codex.js'
 import { overviewSignature, renderHubRecord, renderHubUpgrade, renderOverview } from './giantHubUi.js';
 import { padHint, padGlyph, PAD_WORDS } from './padGlyphs.js';
 import { guide, guideText, inputMode } from './inputGuide.js';
-import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey, FP_FOV_RANGE } from '../systems/gameSettings.js';
+import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey, FP_FOV_RANGE, CAMERA_TILT_RANGE } from '../systems/gameSettings.js';
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
 import { GEAR_SLOTS } from '../systems/gear.js';
 import { HOTBAR_SIZE } from '../systems/hotbar.js';
@@ -3171,8 +3171,9 @@ export class Panels {
     const slider = (key, label, min, max, step, format = (value) => `${Number(value).toFixed(1)}×`) => {
       const value = el('span', { class: 'sound-settings__value options-value', text: format(settings.get(key)) });
       const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(settings.get(key)), 'aria-label': label, oninput: (event) => {
-        value.textContent = format(event.target.value);
-        settings.set(key, Number(event.target.value));
+        const next = Number(event.target.value); // 入力欄の値は文字なので、表示にも数にしてから渡す
+        value.textContent = format(next);
+        settings.set(key, next);
       } });
       return el('label', { class: 'field sound-settings__row options-row' }, [el('span', { text: label }), input, value]);
     };
@@ -3186,8 +3187,11 @@ export class Panels {
     return [
       el('div', { class: 'save-section' }, [
         el('h3', { class: 'save-section__title', text: 'カメラ' }),
-        slider('cameraSensitivity', inputMode() === 'kb' ? 'マウスの感度' : 'ドラッグの感度', 0.2, 3, 0.1),
-        slider('padCameraSensitivity', 'コントローラーの感度', 0.2, 3, 0.1),
+        // 並びと名前は 2027-01-01 ユーザー指定
+        slider('cameraSensitivity', 'カメラ感度（マウス）', 0.2, 3, 0.1),
+        slider('padCameraSensitivity', 'カメラ感度（スティック）', 0.2, 3, 0.1),
+        slider('touchCameraSensitivity', 'カメラ感度（タッチ）', 0.2, 3, 0.1),
+        slider('cameraTilt', 'カメラの注視角度設定', CAMERA_TILT_RANGE.min, CAMERA_TILT_RANGE.max, 5, (value) => String(value)),
         check('invertX', '左右を反転する'),
         check('invertY', '上下を反転する'),
         check('firstPersonView', `一人称視点で遊ぶ（${guideText('<kb>{view} キー・右上の目のボタン</kb><touch>{view} ボタン</touch><pad>{view}</pad>')}でも切り替え）`, (on) => game.fpAim?.toggleView(on)),
