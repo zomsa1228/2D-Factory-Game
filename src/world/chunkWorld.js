@@ -42,6 +42,8 @@ const SPACED_TREES_GENERATOR = 6;
 const BIOME_PATCH_GENERATOR = 7;
 /** この版から、傾きで1段の段差の形を分ける: ゆるい所は坂、きつい所は段のまま（仕様 #866） */
 const STEEPNESS_GENERATOR = 8;
+/** この版から、間欠泉の土地は荒地の中の変化として作る: 荒地の外には出ず、荒地が狭くて周りに合わさった所でも消える（2.120.0。仕様 #863） */
+const DESERT_GEYSER_GENERATOR = 9;
 const NEIGHBORS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 const NODE_CELL = 32; // 鉱床の区画の大きさ
 
@@ -119,6 +121,7 @@ class LazyNodeMap extends Map {
  * 上下左右につながった同じバイオームが minCells マスに足りなければ、周りでいちばん多く接しているバイオームに変える。
  * - 変えるのはバイオームの番号だけ。段と水は変わらない
  * - fixed（海・海辺・間欠泉）は狭くてもそのまま。海の番号に変えることもない
+ * - 生成9からの間欠泉は、荒地として広さを数え、荒地のまま残った所だけ computeCell で間欠泉にする
  * - どのマスから聞いても同じ答えになる（広さは、つながりを最後まで数えるか、minCells に届くまで数えて決める）
  */
 class BiomePatches {
@@ -509,10 +512,11 @@ export class ChunkedWorld {
   computeCell(x, z, out = this.scratch) {
     this.terrainCell(x, z, out);
     if (this.patches && this.inside(x, z)) out.biome = this.patches.biomeAt(x, z, out.biome);
+    if (out.geyser && out.biome === this.desertIndex) out.biome = this.geyserIndex;
     return out;
   }
 
-  /** computeCell と同じ。ただし biome は、狭い所を周りに合わせる前の番号（段と水だけ要るときは、こちらの方が軽い） */
+  /** computeCell と同じ。ただし biome は、狭い所を周りに合わせる前の番号で、生成9からの間欠泉は out.geyser に分けて入る（段と水だけ要るときは、こちらの方が軽い） */
   terrainCell(x, z, out = this.scratch) {
     if (this.generator >= 3) return this.computeCellV3(x, z, out);
     if (this.generator >= 2) return this.computeCellV2(x, z, out);
@@ -747,18 +751,22 @@ export class ChunkedWorld {
     // 生成4: 砂漠（荒地）の中にも、小さめの間欠泉の土地を点々と作る（仕様 #409・#26）
     const inDesert = this.generator >= 4 && climate === this.desertIndex
       && n.desertGeyser(cx / (p.desertGeyserScale ?? 150), cz / (p.desertGeyserScale ?? 150)) > (p.desertGeyserThreshold ?? 0.64);
-    const isGeyser = (inDesert || (geyserT > (p.geyserThreshold ?? 0.69) && temperature > 0.42)) && mountains < 2 && (stepped ? terrace < 2.5 : plateauT < 0.5) && nearStart < 0.2;
+    const isGeyser = (this.generator < DESERT_GEYSER_GENERATOR || climate === this.desertIndex) && (inDesert || (geyserT > (p.geyserThreshold ?? 0.69) && temperature > 0.42)) && mountains < 2 && (stepped ? terrace < 2.5 : plateauT < 0.5) && nearStart < 0.2;
 
     const raised = stepped ? terrace + mountains : Math.max(plateau, mountains);
     const height = (rolling * (isGeyser ? 0.4 : 1) + raised) * startFade * bank * coast;
     let level = Math.max(0, Math.min(this.maxLevel, Math.floor(height)));
 
     let biome = climate;
+    out.geyser = false;
     if (isSea && this.seaIndex >= 0) biome = isOpenSea && this.seaOpenIndex >= 0 ? this.seaOpenIndex : this.seaIndex;
     else if (isShore && this.seasideIndex >= 0) biome = this.seasideIndex;
     else if (mountains > 3.5 && this.mountainsIndex >= 0) biome = this.mountainsIndex;
     else if ((stepped ? terrace > 3.5 : plateauT > 0.5) && this.plateauIndex >= 0) biome = this.plateauIndex;
-    else if (isGeyser && this.geyserIndex >= 0) biome = this.geyserIndex;
+    else if (isGeyser && this.geyserIndex >= 0) {
+      if (this.generator >= DESERT_GEYSER_GENERATOR) out.geyser = true;
+      else biome = this.geyserIndex;
+    }
     if (startDistance < this.siteRadius + 2) biome = this.plainsIndex;
 
     out.deep = 0;
