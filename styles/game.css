@@ -493,6 +493,7 @@ body:has(.panel-overlay:not([hidden])) .power-alert { visibility: hidden; }
 .panel[data-kind="menu"] { width: min(420px, 100%); }
 .menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .menu-grid__item { flex-direction: column; gap: 4px; min-height: 60px; padding: 4px; white-space: nowrap; }
+.menu-grid__item:last-child { grid-column: 1 / -1; flex-direction: row; gap: 8px; min-height: 44px; } /* 戻るボタンは下に1段 */
 /* 一時停止（#734）: 止まった工場が見えるよう、後ろは少しだけ暗くする */
 .guard-backdrop.pause-backdrop { background: rgba(6, 8, 10, 0.35); }
 .guard-dialog.pause-dialog { position: relative; width: min(442px, 100%); border-color: var(--plate-edge); border-top-color: var(--line); }

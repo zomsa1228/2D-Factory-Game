@@ -913,6 +913,7 @@ export class BuildMode {
     const { conveyor } = this.game.factory;
     const texts = new Set(buildings.flatMap((building) => conveyor.levelGapsOf(building)).map((gap) => levelGapText(gap, this.game.data.buildings.get(gap.machine.typeId).name)));
     for (const text of texts) this.game.hud.toast(text, 'warn');
+    if (texts.size) this.game.events.emit('conveyor:levelGap');
   }
 
   /**

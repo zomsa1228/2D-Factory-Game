@@ -50,6 +50,7 @@ export const UI_TARGETS = [
   // 2.116.0 で下から右上へ移したので id を替えた（前に下で動かした分を、右上の札に当てない）
   { id: 'logiToast', group: 'dialogs', label: '通信（Logi のセリフ）', selector: '.logi-comms__card', fallback: { land: [0.525, 0.21, 0.267, 0.25], port: [0.39, 0.26, 0.59, 0.13], compact: [0.39, 0.26, 0.59, 0.13] } },
   { id: 'tutorial', group: 'dialogs', label: 'チュートリアルの案内', selector: '.tutorial-guide:not(.is-inline)', fallback: { land: [0.012, 0.3, 0.254, 0.2], port: [0.019, 0.17, 0.961, 0.1], compact: [0.019, 0.17, 0.961, 0.08] } },
+  { id: 'howtoMark', group: 'dialogs', label: 'How To の印', selector: '.howto-mark', fallback: { land: [0.17, 0.27, 0.3, 0.12], port: [0.019, 0.17, 0.7, 0.055], compact: [0.019, 0.17, 0.7, 0.055] } },
   { id: 'toasts', group: 'dialogs', label: '通知', selector: '.hud-toasts', fallback: { land: [0.257, 0.111, 0.487, 0.083], port: [0.019, 0.162, 0.961, 0.037], compact: [0.019, 0.25, 0.961, 0.03] } },
   { id: 'bgmTitle', group: 'dialogs', label: 'BGM の曲名', selector: '.bgm-title', fallback: { land: [0.73, 0.13, 0.15, 0.07], port: [0.68, 0.25, 0.3, 0.035], compact: [0.68, 0.25, 0.3, 0.035] } },
   { id: 'pause', group: 'dialogs', label: '一時停止の画面', selector: '.pause-dialog', fallback: { land: [0.25, 0.3, 0.5, 0.4], port: [0.04, 0.4, 0.92, 0.2] } },

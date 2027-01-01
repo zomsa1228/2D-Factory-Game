@@ -197,8 +197,8 @@ const fontOriginals = new Map(); // CSSStyleDeclaration → { value, priority, a
 let fontFactor = 1;
 let artFactor = 1;
 let touchFactor = 1;
-/** 文字でも絵として扱うもの（題字・ボタンの絵の中の字）。枠と一緒に「UIの大きさ」で変わり、「文字の大きさ」では変えない */
-const ART_TEXT = /\.title-brand__name|\.pad-svg__text/;
+/** 文字でも絵として扱うもの（題字・ボタンの絵の中の字・How To の図の中の字）。枠と一緒に「UIの大きさ」で変わり、「文字の大きさ」では変えない */
+const ART_TEXT = /\.title-brand__name|\.pad-svg__text|\.howto-fig__text/;
 /** 操作ボタンの中の文字（入れ物が縮む分を打ち消す） */
 const TOUCH_TEXT = /\.(fps-btn|fps-dpad|fps-stick|drive-pad)/;
 const RELATIVE_FONT = /(^|[^r])em\b|%|^(inherit|initial|unset|revert|smaller|larger)$/;

@@ -30,6 +30,7 @@ import { insertWagon, canRunBothWays } from '../systems/rail.js';
 import { AUDIO_BUSES } from '../core/audio.js';
 import { BGM_CREDITS } from '../systems/bgm.js';
 import { icon } from './icons.js';
+import { HowToBook } from './howto.js';
 import { ItemPopup, renderCodex, renderUnlocks, taskProgress } from './codex.js';
 import { overviewSignature, renderHubRecord, renderHubUpgrade, renderOverview } from './giantHubUi.js';
 import { padHint, padGlyph, PAD_WORDS } from './padGlyphs.js';
@@ -151,6 +152,8 @@ export class Panels {
       if (station) this.routeMap.select('train', null);
       else this.routeMap.select('truck', this.game.lines.ofKind('truck').find((line) => this.game.lines.hasStop(line, context))?.id ?? null);
     }
+    if (kind === 'howto') (this.howtoBook ??= new HowToBook(this.game)).open(context);
+    if (kind === 'machine') this.game.howto?.machineOpened(this.game.factory.buildings.get(context));
     this.current = { kind, context };
     if (this.transfer) this.transfer.pick = null;
     this.overlay.hidden = false;
@@ -191,7 +194,7 @@ export class Panels {
 
   /** 内容が変わったときに作り直す（入力中のテキストは保持したいので save は除外） */
   refresh() {
-    if (!this.current || this.current.kind === 'save' || this.current.kind === 'help' || this.current.kind === 'mods' || this.current.kind === 'options' || this.current.kind === 'menu' || this.current.kind === 'codex' || this.current.kind === 'ending') return;
+    if (!this.current || this.current.kind === 'save' || this.current.kind === 'help' || this.current.kind === 'mods' || this.current.kind === 'options' || this.current.kind === 'menu' || this.current.kind === 'codex' || this.current.kind === 'howto' || this.current.kind === 'ending') return;
     // アイテムをドラッグしている間は作り直さない（離したら作り直す）
     if (this.transfer?.dragging) {
       this.pendingRender = true;
@@ -228,6 +231,7 @@ export class Panels {
       train: () => this.renderTrain(this.current.context),
       routes: () => [this.header('路線図', '鉄道の全部の路線です。線か一覧の路線を押すと、停車する駅の順番を直せます。'), ...this.routeMap.render(null)],
       codex: () => renderCodex(this),
+      howto: () => this.howtoBook.render(this), // ヒント集（仕様 #796）
       power: () => (this.powerView ??= new PowerView(this.game)).render(this, this.current.context),
       map: () => (this.mapView ??= new MapView(this.game)).render(),
     };
@@ -682,6 +686,7 @@ export class Panels {
       const from = new Map((data.recipes.get(building.recipeId)?.inputs ?? []).map((entry) => [entry.item, this.transfer.centerOf(this.inputXfer(building, entry.item).key)]));
       if (building.output) from.set(building.output.item, this.transfer.centerOf(this.outputXfer(building).key));
       const result = factory.setRecipe(building, recipeId);
+      if (result.ok) this.game.events.emit('factory:recipeChosen', this.game.data.recipes.get(recipeId));
       if (!result.ok) hud.toast(result.reason, 'warn');
       const back = Object.fromEntries(Object.entries(result.back ?? {}).filter(([, amount]) => amount > 0));
       if (Object.keys(back).length) hud.toast(`中にあった ${this.itemList(back)} を持ち物に戻しました`);
@@ -2897,6 +2902,7 @@ export class Panels {
         item('save', 'セーブ', () => this.open('save')),
         item('zap', '電力', () => this.open('power')),
         item('book-open', '図鑑', () => this.open('codex')),
+        item('lightbulb', 'ヒント集', () => this.open('howto')),
         item('flask-conical', 'クリエイティブ', () => this.open('creative'), { class: game.creative ? 'is-active' : '', title: 'クリエイティブモード（動作テスト用・全開放・資源不要）' }),
         item('play', game.pause.paused ? '一時停止に戻る' : 'ゲームに戻る', () => this.close(), { class: 'btn--primary' }),
       ]),
@@ -4119,6 +4125,10 @@ export class Panels {
     if (!this.current || this.transfer.dragging) return;
     if (this.panel.classList.contains('panel--routes')) {
       this.routeMap.update();
+      return;
+    }
+    if (this.current.kind === 'howto') {
+      this.howtoBook.update();
       return;
     }
     if (this.current.kind === 'map') {
