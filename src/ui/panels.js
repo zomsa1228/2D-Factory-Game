@@ -34,7 +34,7 @@ import { ItemPopup, renderCodex, renderUnlocks, taskProgress } from './codex.js'
 import { overviewSignature, renderHubRecord, renderHubUpgrade, renderOverview } from './giantHubUi.js';
 import { padHint, padGlyph, PAD_WORDS } from './padGlyphs.js';
 import { guide, guideText, inputMode } from './inputGuide.js';
-import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey, FP_FOV_RANGE } from '../systems/gameSettings.js';
+import { KEY_ACTIONS, PAD_ACTIONS, PAD_BINDABLE, keyLabel, isReservedKey, FP_FOV_RANGE, CAMERA_HEIGHT_RANGE } from '../systems/gameSettings.js';
 import { SCAN_KINDS } from '../systems/equipmentTools.js';
 import { GEAR_SLOTS } from '../systems/gear.js';
 import { HOTBAR_SIZE } from '../systems/hotbar.js';
@@ -3191,6 +3191,7 @@ export class Panels {
         check('invertX', '左右を反転する'),
         check('invertY', '上下を反転する'),
         check('firstPersonView', `一人称視点で遊ぶ（${guideText('<kb>{view} キー・右上の目のボタン</kb><touch>{view} ボタン</touch><pad>{view}</pad>')}でも切り替え）`, (on) => game.fpAim?.toggleView(on)),
+        slider('cameraHeight', '近いときのカメラの高さ', CAMERA_HEIGHT_RANGE.min, CAMERA_HEIGHT_RANGE.max, 0.1, (value) => `+${value.toFixed(1)}`),
         slider('fpFov', '一人称の視野角', FP_FOV_RANGE.min, FP_FOV_RANGE.max, 1, (value) => `${value}°`),
         slider('fpMotion', '一人称の揺れと傾き', 0, 100, 10, (value) => `${value}%`),
         check('driveCameraFollow', '運転中はカメラを車の後ろに回す'),

@@ -82,6 +82,7 @@ export class CameraRig {
     // 近いときは、建物や地形の手前で止まる。reachFrom(from, to) は、さえぎられずに進める割合（main.js が渡す）。
     // Babylon.js の camera.checkCollisions はメッシュごとの判定で、まとめ描き（thin instance）の設備に当たらないので使えない
     this.reachFrom = null;
+    this.raise = 0; // 近いときに、距離と角度を変えずに真上へ上げる高さ（設定 cameraHeight。main.js が入れる）
     this.near = 0; // 近いときの動きへの切り替わり（0 → 1）
     this.nearRadius = Infinity; // 建物や地形の手前で止めた距離
     this.tooClose = false; // 止めた所が主人公に近すぎるので、主人公を隠す
@@ -474,7 +475,7 @@ export class CameraRig {
     };
     this.closeness = ease(this.closeness, zoomDefault, closeZoom);
     this.faceness = ease(this.faceness, closeZoom, zoomMin);
-    const close = closeFocusHeight * this.closeness;
+    const close = (closeFocusHeight + this.raise) * this.closeness;
     const wantLift = close + (this.headHeight + faceAboveNeck - close) * this.faceness;
     // 顔の近くでしゃがんだときなどに、見る点が一度に跳ばないようにする
     const lift = this.faceness ? this.closeLift + (wantLift - this.closeLift) * (1 - Math.exp(-deltaSeconds * 10)) : wantLift;

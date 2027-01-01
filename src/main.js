@@ -488,7 +488,9 @@ class Game {
       applyUiInsets(settings);
       setViewScaleSetting(settings.get('uiScale'), settings.get('textScale'));
       this.cameraRig.fpFovDegrees = settings.get('fpFov');
+      this.cameraRig.raise = settings.get('cameraHeight');
     });
+    this.cameraRig.raise = this.settings.get('cameraHeight'); // 近いときのカメラの高さ（2027-01-01）
     this.cameraRig.fpFovDegrees = this.settings.get('fpFov'); // 一人称の視野角（2026-12-24）
     applyUiInsets(this.settings); // UIの全体範囲（2026-12-16）
     setViewScaleSetting(this.settings.get('uiScale'), this.settings.get('textScale')); // UIの大きさ・文字の大きさ（2026-12-16・2026-12-24）
@@ -2980,6 +2982,9 @@ class Game {
   /** 画面上の点を、照準の高さの水平面上の点にする */
   aimPointFrom(point) {
     if (!point) return null;
+    // 空を指しているとき（近いカメラで見上げている間など）は、その方角の遠くを狙う
+    const { origin, direction } = this.renderer.pointerRay(point.x, point.y);
+    if (direction.y >= 0) return { x: origin.x + direction.x * 1000, z: origin.z + direction.z * 1000 };
     const height = this.playerFloor() + this.data.config.combat.aimHeight;
     const hit = this.renderer.pickPlanePoint(point.x, point.y, height || 0.0001);
     return hit ? { x: hit.x, z: hit.z } : null;
