@@ -6,6 +6,7 @@
  * - いる場所で曲を決める。優先順: Hub 内部 > 町 > バイオーム（Hub 周辺の曲は 2.119.0 でやめた。2027-01-01 ユーザー）。
  *   Hub 内部 = 複合施設の敷地（巨大Hub は建物の中。前の Hub は 15×15、建つ前は Hub 本体の 5×5）。
  *   町はエリア判定（systems/areas.js）のまま、BGM だけ1曲（My Hometown）に統合。昼夜で曲は分けない。
+ *   バイオームはメインの方で決める。間欠泉（サブバイオーム）では、その土地の元のバイオームの曲（2.125.0、2027-01-02 ユーザー）。
  * - 山岳・沖にも曲を付けた（Destiny / Waffle）。
  * - 場所が変わっても、約4秒そこに留まってから約3秒かけてクロスフェードする（境目を行き来しても曲がばたばた変わらない）。
  * - Hub を建てるまでは曲を流さず、環境音だけにする。建てたら待たずに曲が始まる（2.52.0、2026-12-24 ユーザー）。
@@ -38,7 +39,6 @@ const BIOME_MUSIC = {
   plateau: { track: 'reaction' },
   basin: { track: 'overflow' },
   desert: { track: 'investment' },
-  geyser: { track: 'investment' },
   forest: { track: 'sweet_dreams' },
   woodland: { track: 'sweet_dreams' },
   wetland: { track: 'call_me_again' },
@@ -146,12 +146,13 @@ export class BgmSystem {
     const story = game.story;
     const biome = story?.currentBiome?.() ?? 'plains';
     const position = story?.playerPosition?.() ?? game.player.position;
-    const entry = BIOME_MUSIC[biome] ?? BIOME_MUSIC.plains;
     if (!this.hubSeen && !game.hubBuilding) return { key: 'before_hub', track: null, ambient: this.ambientOf(biome, 1) };
     this.hubSeen = true;
     const ambient = this.ambientOf(biome, AMBIENT_WITH_MUSIC);
     if (this.insideHub(position.x, position.z)) return { key: 'hub_inside', track: HUB_INSIDE_TRACK, ambient };
     if (game.areas?.townAt?.(position.x, position.z)) return { key: 'town', track: TOWN_TRACK, ambient };
+    const main = biome === 'geyser' ? game.factory.terrain.mainBiomeAt?.(Math.floor(position.x), Math.floor(position.z)).id : biome;
+    const entry = BIOME_MUSIC[main] ?? BIOME_MUSIC.plains;
     // 同じ曲を使うバイオーム同士は同じ場面にする（森林→疎林で曲を最初からにしない）
     return { key: `b_${entry.track}`, track: entry.track, ambient };
   }

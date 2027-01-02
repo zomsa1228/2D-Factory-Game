@@ -1038,6 +1038,7 @@ export class ChunkedWorld {
     else if (mountains > 3.5 && out.sub !== SUB_BIOME.FAN && this.mountainsIndex >= 0) biome = this.mountainsIndex;
     else if ((stepped ? terrace > 3.5 && out.sub !== SUB_BIOME.FAN : plateauT > 0.5) && this.plateauIndex >= 0) biome = this.plateauIndex;
     else if (isGeyser && this.geyserIndex >= 0) {
+      out.main = climate;
       if (this.generator >= DESERT_GEYSER_GENERATOR) out.geyser = true;
       else biome = this.geyserIndex;
     }
@@ -1805,6 +1806,16 @@ export class ChunkedWorld {
 
   biomeAt(x, z) {
     return this.biomes[this.biomeIndexAt(x, z)];
+  }
+
+  /** メインのバイオーム。間欠泉（サブバイオーム）の中では、その土地の元のバイオームを返す（BGM 用） */
+  mainBiomeAt(x, z) {
+    const index = this.biomeIndexAt(x, z);
+    if (index !== this.geyserIndex) return this.biomes[index];
+    const cell = this.terrainCell(x, z, {});
+    // 生成8までは、間欠泉が元の番号を上書きしている
+    if (cell.biome === this.geyserIndex) return this.biomes[cell.main];
+    return this.biomes[this.patches ? this.patches.biomeAt(x, z, cell.biome) : cell.biome];
   }
 
   /** 地面に最初からある物（外周・湖・鉱床・木・岩）。切った木は除く */
